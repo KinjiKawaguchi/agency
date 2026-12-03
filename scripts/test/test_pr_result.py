@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import re
 import os
 import subprocess
 import sys
@@ -25,14 +27,27 @@ def load(name: str):
 
 RESULT = load('pr_result')
 AREAS = tuple(RESULT.AREA_JOBS)
+# The workflow a job calls, where it is not `<area>.yml`.
+WORKFLOW_OF = {
+    'area-android-client': 'android-client.yml',
+    'area-android-inbox': 'android-inbox.yml',
+    'area-android-protocol': 'android-protocol.yml',
+    'area-desktop-prototype': 'desktop-prototype.yml',
+    'area-desktop-installer': 'desktop-windows-installer.yml',
+    'area-mutation-rust': 'mutation-rust.yml',
+    'area-mutation-web': 'mutation-web.yml',
+    'area-proofs-kani': 'proto-kani.yml',
+    'area-proofs-tla': 'tla-model.yml',
+}
 
 
 def run_needs(picked: set[str], results: dict[str, str] | None = None, changes: str = 'success') -> dict:
     """The `needs` of pr-result when `picked` areas were picked: each picked area passed, the others were skipped, unless `results` says otherwise."""
     outputs = {area: ('true' if area in picked else 'false') for area in AREAS}
     needs = {'changes': {'result': changes, 'outputs': outputs}}
-    for area, job in RESULT.AREA_JOBS.items():
-        needs[job] = {'result': 'success' if area in picked else 'skipped', 'outputs': {}}
+    for area, jobs in RESULT.AREA_JOBS.items():
+        for job in jobs:
+            needs[job] = {'result': 'success' if area in picked else 'skipped', 'outputs': {}}
     for job, result in (results or {}).items():
         needs[job] = {'result': result, 'outputs': {}}
     return needs
@@ -87,10 +102,25 @@ class Verdict(unittest.TestCase):
         self.assertFalse(RESULT.verdict(run_needs({'rust'}, {'area-new': 'failure'}))[0])
         self.assertTrue(RESULT.verdict(run_needs({'rust'}, {'area-new': 'skipped'}))[0])
 
-    def test_an_area_without_a_job_yet_is_not_judged(self) -> None:
-        needs = run_needs({'rust'})
-        needs['changes']['outputs'].update({'android': 'true', 'mutation': 'true'})
-        self.assertTrue(RESULT.verdict(needs)[0])
+    def test_every_job_of_an_area_with_several_is_held_to_the_pick(self) -> None:
+        for area, jobs in RESULT.AREA_JOBS.items():
+            for job in jobs:
+                with self.subTest(area=area, job=job):
+                    ok, lines = RESULT.verdict(run_needs({area}, {job: 'failure'}))
+                    self.assertFalse(ok)
+                    self.assertTrue(any(job in line and 'failure' in line for line in lines), lines)
+                    self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'skipped'}))[0], 'a job of a picked area that was skipped')
+                    self.assertFalse(RESULT.verdict(run_needs(set(), {job: 'success'}))[0], 'a job of an area not picked that ran')
+
+    def test_the_mutation_and_proof_areas_are_not_judged(self) -> None:
+        for area, jobs in RESULT.ADVISORY_AREA_JOBS.items():
+            with self.subTest(area=area):
+                needs = run_needs({'rust'})
+                needs['changes']['outputs'][area] = 'true'
+                self.assertTrue(RESULT.verdict(needs)[0], 'picked and not waited for')
+                for result in ('failure', 'cancelled', 'skipped', 'success'):
+                    needs.update({job: {'result': result, 'outputs': {}} for job in jobs})
+                    self.assertTrue(RESULT.verdict(needs)[0], f'{jobs} {result}')
 
     def test_a_job_that_is_not_in_the_results_is_not_a_pass(self) -> None:
         needs = run_needs({'rust'})
@@ -100,15 +130,47 @@ class Verdict(unittest.TestCase):
     def test_the_command_exits_with_the_verdict(self) -> None:
         import json
         script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
-        def exit_code(needs: str | None) -> int:
-            env = {key: value for key, value in os.environ.items() if key != 'NEEDS'}
+        def exit_code(needs: str | None, base: str | None = 'main', default: str | None = 'main') -> int:
+            env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+            env.update({'BASE_REF': base, 'DEFAULT_BRANCH': default})
             if needs is not None:
                 env['NEEDS'] = needs
+            env = {key: value for key, value in env.items() if value is not None}
             return subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True).returncode
         self.assertEqual(exit_code(json.dumps(run_needs({'web'}))), 0)
         self.assertEqual(exit_code(json.dumps(run_needs({'web'}, {'area-web': 'failure'}))), 1)
         self.assertEqual(exit_code('not json'), 1)
         self.assertEqual(exit_code(None), 1)
+        passing = json.dumps(run_needs({'web'}))
+        self.assertEqual(exit_code(passing, base='feat/other'), 1, 'a pull request to another branch is not judged')
+        self.assertEqual(exit_code(passing, base=None), 1, 'a base that is not known is not main')
+        self.assertEqual(exit_code(passing, default=None), 1, 'a default branch that is not known is not a match')
+        self.assertEqual(exit_code(passing, base='', default=''), 1, 'two empty names are not the same branch')
+        self.assertEqual(exit_code(passing, base='release', default='release'), 0, 'the default branch is whatever the repository says')
+
+    def test_the_log_of_a_wrong_base_says_which_base_and_which_default_branch(self) -> None:
+        import json
+        script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
+        env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+        env.update({'NEEDS': json.dumps(run_needs({'web'})), 'BASE_REF': 'feat/other', 'DEFAULT_BRANCH': 'main'})
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('feat/other', done.stdout, 'a red pr-result must say why in the log')
+        self.assertIn('main', done.stdout)
+        self.assertIn('web: picked=true', done.stdout, 'the lines of the areas are still printed beside the base')
+        env['BASE_REF'] = 'main'
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0)
+        self.assertNotIn('goes to', done.stdout, 'a pull request to the default branch has no wrong-base line')
+
+    def test_a_base_other_than_the_default_branch_is_named_and_a_name_cannot_start_a_log_line(self) -> None:
+        self.assertEqual(RESULT.base_problems('main', 'main'), [])
+        for base, default in ((None, 'main'), ('main', None), ('', '')):
+            self.assertIn('not known', RESULT.base_problems(base, default)[0])
+        line = RESULT.base_problems('feat/x', 'main')[0]
+        self.assertIn('feat/x', line)
+        self.assertIn('main', line)
+        self.assertNotIn('\n', RESULT.base_problems('a\n::error::b', 'main')[0])
 
     def test_a_value_of_the_event_with_a_control_character_does_not_start_a_log_line(self) -> None:
         ok, lines = RESULT.verdict(run_needs({'rust'}, {'area-rust': '::error::x\nfailure'}))
@@ -150,18 +212,28 @@ class PrYml(unittest.TestCase):
         cls.jobs = cls.document['jobs']
 
     def test_every_area_of_the_script_has_a_job_that_calls_its_workflow_when_picked(self) -> None:
-        for area, job in RESULT.AREA_JOBS.items():
-            with self.subTest(area=area):
-                self.assertIn(job, self.jobs)
-                self.assertEqual(self.jobs[job]['needs'], 'changes')
-                self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
-                self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{area}.yml')
-                self.assertEqual(self.jobs['changes']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
+        for area, jobs in {**RESULT.AREA_JOBS, **RESULT.ADVISORY_AREA_JOBS}.items():
+            self.assertEqual(self.jobs['changes']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
+            for job in jobs:
+                with self.subTest(area=area, job=job):
+                    self.assertIn(job, self.jobs)
+                    self.assertEqual(self.jobs[job]['needs'], 'changes')
+                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
+                    self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
+                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
     def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
         area_jobs = {name for name in self.jobs if name.startswith('area-')}
-        self.assertEqual(area_jobs, set(RESULT.AREA_JOBS.values()))
-        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | area_jobs)
+        self.assertEqual(area_jobs, RESULT.JUDGED_JOBS | RESULT.ADVISORY_JOBS)
+        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
+
+    def test_every_workflow_the_entry_calls_can_be_called(self) -> None:
+        for name, job in self.jobs.items():
+            if 'uses' not in job:
+                continue
+            with self.subTest(job=name):
+                called = yaml.safe_load((ROOT / job['uses']).read_text())
+                self.assertIn('workflow_call', called.get('on', called.get(True)), f"{job['uses']} cannot be called")
 
     def test_pr_result_runs_whatever_the_other_jobs_did(self) -> None:
         self.assertEqual(self.jobs['pr-result']['if'], 'always()')
@@ -185,7 +257,8 @@ class PrYml(unittest.TestCase):
         picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'
         printed = subprocess.run([sys.executable, '-I', '-B', str(picker), '--all'], capture_output=True, text=True, check=True).stdout
         names = {line.split('=')[0] for line in printed.splitlines()}
-        self.assertTrue(set(RESULT.AREA_JOBS) <= names, set(RESULT.AREA_JOBS) - names)
+        areas = set(RESULT.AREA_JOBS) | set(RESULT.ADVISORY_AREA_JOBS)
+        self.assertTrue(areas <= names, areas - names)
 
     def pick_step(self) -> dict:
         return next(step for step in self.jobs['changes']['steps'] if step.get('id') == 'pick')
@@ -226,15 +299,85 @@ class PrYml(unittest.TestCase):
             git('checkout', '-q', '--detach', head)
             self.assertNotEqual(subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', f'{base}:scripts/ci/pick-checks.py'], capture_output=True).returncode, 0)
             output, summary = scratch / 'output', scratch / 'summary'
-            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
+            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'EVENT_NAME': 'pull_request', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
             done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertIn('web=true', output.read_text().splitlines())
             self.assertIn('rust=false', output.read_text().splitlines())
+            # A run by hand has no pull request to diff: it picks every area.
+            output.write_text('')
+            done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env={**env, 'EVENT_NAME': 'workflow_dispatch', 'BASE_SHA': '', 'HEAD_SHA': ''}, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            lines = output.read_text().splitlines()
+            self.assertGreaterEqual(len(lines), len(AREAS))
+            self.assertEqual([line for line in lines if not line.endswith('=true')], [], 'an area a run by hand does not pick')
+            self.assertTrue(set(AREAS) <= {line.split('=')[0] for line in lines})
 
-    def test_it_listens_to_pull_requests_only_and_one_run_for_each_replaces_the_one_before(self) -> None:
-        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request'})
-        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number }}', 'cancel-in-progress': True})
+    def test_a_base_change_runs_the_workflow_again_and_every_event_runs_everything(self) -> None:
+        trigger = self.document.get('on', self.document.get(True))['pull_request']
+        self.assertEqual(set(trigger['types']), {'opened', 'synchronize', 'reopened', 'edited'})
+        for name, job in self.document['jobs'].items():
+            if name.startswith('area-') or name in ('changes', 'pr-result'):
+                self.assertNotIn('github.event.action', str(job.get('if', '')), f'{name} is skipped for some events: a skipped pr-result on a head can hide a failure')
+
+    def test_pr_result_is_given_the_base_and_the_default_branch_of_the_repository(self) -> None:
+        step = next(step for step in self.document['jobs']['pr-result']['steps'] if 'verdict' in step.get('run', ''))
+        self.assertEqual(step['env']['BASE_REF'], '${{ github.event.pull_request.base.ref }}')
+        self.assertEqual(step['env']['DEFAULT_BRANCH'], '${{ github.event.repository.default_branch }}')
+
+    def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
+        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
+        # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
+        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number || github.ref }}', 'cancel-in-progress': True})
+
+
+
+class TheRunByHand(unittest.TestCase):
+    """pr.yml run by hand judges only the branch it is for: a release snapshot's."""
+
+    def verdict(self, event: str, ref: str, **extra: str) -> subprocess.CompletedProcess:
+        env = {key: value for key, value in os.environ.items() if not key.startswith(('GITHUB_', 'BASE_', 'DEFAULT_'))}
+        env.update({'NEEDS': json.dumps(run_needs(set(AREAS))), 'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref, **extra})
+        return subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'pr_result.py'), 'verdict'], env=env, capture_output=True, text=True)
+
+    def test_a_run_by_hand_on_a_feature_branch_is_not_a_pass(self) -> None:
+        done = self.verdict('workflow_dispatch', 'refs/heads/feat/anything')
+        self.assertNotEqual(done.returncode, 0, 'pr-result passes a run by hand on a branch that is no snapshot branch')
+        self.assertIn('feat/anything', done.stdout)
+
+    def test_a_run_by_hand_on_the_snapshot_branch_still_passes(self) -> None:
+        self.assertEqual(self.verdict('workflow_dispatch', 'refs/heads/test/keep-data-v1.2.3').returncode, 0)
+
+    def test_a_run_by_hand_on_a_near_miss_is_not_a_pass(self) -> None:
+        for ref in ('refs/heads/test/keep-data-v1.2', 'refs/heads/test/keep-data-v1.2.3-x', 'refs/heads/x/test/keep-data-v1.2.3',
+                    'refs/heads/test/keep-data-v1.2.3\n', 'test/keep-data-v1.2.3', 'refs/tags/test/keep-data-v1.2.3', ''):
+            self.assertNotEqual(self.verdict('workflow_dispatch', ref).returncode, 0, repr(ref))
+
+    def test_a_pull_requests_own_run_does_not_need_a_snapshot_branch(self) -> None:
+        self.assertEqual(self.verdict('pull_request', 'refs/pull/7/merge', BASE_REF='main', DEFAULT_BRANCH='main').returncode, 0)
+
+    def test_a_run_by_hand_has_no_base_and_needs_none(self) -> None:
+        self.assertEqual(self.verdict('workflow_dispatch', 'refs/heads/test/keep-data-v1.2.3').returncode, 0)
+
+    def test_a_pull_request_with_no_base_is_not_a_pass(self) -> None:
+        # The base is not defaulted in the workflow: an empty one on a pull request must fail, not take the default branch's name.
+        done = self.verdict('pull_request', 'refs/pull/7/merge', DEFAULT_BRANCH='main')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('base', done.stdout)
+        self.assertNotEqual(self.verdict('pull_request', 'refs/pull/7/merge', BASE_REF='main').returncode, 0)
+
+    def test_a_run_by_hand_on_a_snapshot_branch_does_not_hide_a_failed_area(self) -> None:
+        env = {key: value for key, value in os.environ.items() if not key.startswith(('GITHUB_', 'BASE_', 'DEFAULT_'))}
+        env.update({'NEEDS': json.dumps(run_needs(set(AREAS), {'area-rust': 'failure'})), 'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/test/keep-data-v1.2.3'})
+        done = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'pr_result.py'), 'verdict'], env=env, capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+
+    def test_the_snapshot_workflow_dispatches_on_the_branches_that_count(self) -> None:
+        """The two patterns are one: the branch release-snapshot.yml accepts is the branch pr-result accepts."""
+        text = (ROOT / '.github' / 'workflows' / 'release-snapshot.yml').read_text()
+        found = re.search(r"grep -qE '\^(test/keep-data-v\S+)\$'", text)
+        self.assertIsNotNone(found)
+        self.assertEqual('refs/heads/' + found.group(1), RESULT.DISPATCH_REF.pattern)
 
 
 if __name__ == '__main__':

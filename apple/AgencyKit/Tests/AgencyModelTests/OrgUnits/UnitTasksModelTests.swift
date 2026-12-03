@@ -124,6 +124,20 @@ struct UnitTasksModelTests {
         #expect(UnitTaskList.rows(of: projects).map(\.epic.ticket.ref) == ["C", "B", "A", "E", "D"])
     }
 
+    @Test("the board has a column for each of four states, an empty one too, the finished ones only when asked for, and one for an unknown state only when a task is in it")
+    func boardColumns() {
+        let none = UnitTaskItems.items(of: [team("t", loose: [ticket("A", "backlog"), ticket("B", "done")])]).tasks
+        let plain = UnitTaskList.columns(of: none, showDone: false)
+        #expect(plain.map(\.state) == [.inProgress, .release, .next, .backlog], "no column of the finished, and the empty ones are still there")
+        #expect(plain.map(\.tasks.count) == [0, 0, 0, 1])
+        #expect(UnitTaskList.columns(of: none, showDone: true).map(\.state) == [.inProgress, .release, .next, .backlog, .done])
+        let strange = UnitTaskItems.items(of: [team("t", loose: [ticket("A", "inProgress", priority: "low"), ticket("B", "inProgress", priority: "high"), ticket("C", "unknown")])]).tasks
+        let columns = UnitTaskList.columns(of: strange, showDone: false)
+        #expect(columns.map(\.state) == [.inProgress, .release, .next, .backlog, .unknown], "no task is left off the board")
+        #expect(columns[0].tasks.map(\.ticket.ref) == ["B", "A"], "the highest priority first")
+        #expect(UnitTaskList.boardMost == 40)
+    }
+
     // MARK: Narrowing
 
     @Test("a priority narrows by the effective priority, and none is a task with no priority or one this app does not know")

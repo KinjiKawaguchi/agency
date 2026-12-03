@@ -5,12 +5,13 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import { I18nProvider } from '../../../i18n'
-import { budgetChart, budgetFunding, teamBudget } from '../../../test/unitBudget'
+import { budgetChart, budgetFunding, sameFunding, teamBudget } from '../../../test/unitBudget'
 import type { UnitBudgets } from '../../../api/clientApi'
+import type { BudgetFunding } from './fundingAnswers'
 import { POLL_MS } from '../../../api/queries'
 import BudgetTab from './BudgetTab'
 
-function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; wait?: Promise<void>; fail?: () => boolean } = {}) {
+function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding; wait?: Promise<void>; fail?: () => boolean } = {}) {
   const calls: string[] = []
   const api = createApiClient(async request => {
     const path = new URL(request.url).pathname
@@ -24,10 +25,11 @@ function show(options: { allocation?: UnitBudgets; allocationStatus?: number; pa
       const amount = path.includes('/design/') ? 10 : path.includes('/product/') ? 30 : 60
       return Response.json(teamBudget(options.zero ? 0 : amount, options.partial === true && path.includes('/lab/'), options.differentWeek === true && path.includes('/lab/') ? '2026-12-07' : '2026-11-30'))
     }
-    if (path === '/api/funding') return options.accessStatus === undefined ? Response.json(budgetFunding.funding) : Response.json({ error: 'fixture access refusal' }, { status: options.accessStatus })
+    const funding = options.funding ?? budgetFunding
+    if (path === '/api/funding') return options.accessStatus === undefined ? Response.json(funding.funding) : Response.json({ error: 'fixture access refusal' }, { status: options.accessStatus })
     if (path.endsWith('/progress')) {
       const status = options.fundingOutcome?.() ?? options.fundingStatus
-      return status !== undefined ? Response.json({ error: 'fixture funding failure' }, { status }) : Response.json(budgetFunding)
+      return status !== undefined ? Response.json({ error: 'fixture funding failure' }, { status }) : Response.json(funding)
     }
     throw new Error(`Unexpected fixture call: ${path}`)
   })
@@ -210,6 +212,24 @@ const allocations: UnitBudgets = {
   units: [{ unit: 'design', capUsd: 200, spentUsd: 100, state: 'ok', givenUsd: 150 },
     { unit: 'product', capUsd: 150, spentUsd: 30, state: 'ok' }, { unit: 'research', spentUsd: 60 }],
 }
+it.each([
+  ['ja', '制作チームの契約', '調査チームの契約', '「調査チームの契約」（調査ノード）と同じ契約だと伝えています。', '「制作チームの契約」（このノード）と同じ契約だと伝えています。', '「max」（https://far.example.test）と同じ契約だと伝えています。'],
+  ['en', '制作チームの契約', '調査チームの契約', 'Reports the same subscription as “調査チームの契約” on 調査ノード.', 'Reports the same subscription as “制作チームの契約” on このノード.', 'Reports the same subscription as “max” on https://far.example.test.'],
+] as const)('says on both cards that two subscriptions report the same one, as the node says (%s)', async (locale, home, remote, homeSays, remoteSays, unread) => {
+  show({ funding: sameFunding, locale })
+  const homeCard = (await screen.findByRole('heading', { name: home })).closest('article')!
+  const remoteCard = screen.getByRole('heading', { name: remote }).closest('article')!
+  expect(within(homeCard).getByText(homeSays)).toBeInTheDocument()
+  expect(within(homeCard).getByText(unread)).toBeInTheDocument()
+  expect(within(remoteCard).getByText(remoteSays)).toBeInTheDocument()
+  expect(within(remoteCard).queryByText(homeSays)).toBeNull()
+  expect(screen.queryByRole('heading', { name: '調査チームのAPIキー' })).toBeNull()
+})
+it('says nothing of the same subscription when the node names none', async () => {
+  show()
+  await screen.findByRole('heading', { name: '制作チームの契約' })
+  expect(screen.queryByText(/同じ契約/)).toBeNull()
+})
 it('orders weekly spend, allocation, breakdown and subscriptions with separate access', async () => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   await screen.findByRole('heading', { name: '制作チームの契約' })

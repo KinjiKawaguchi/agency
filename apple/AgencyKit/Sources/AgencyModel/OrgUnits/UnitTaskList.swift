@@ -111,6 +111,22 @@ public enum UnitTaskList {
         }
     }
 
+    /// The states the board has a column for, from what is being worked on to what waits; the finished ones are added when asked for.
+    public static let boardStates: [TicketStatus] = [.inProgress, .release, .next, .backlog]
+
+    /// How many items one column of the board shows; the rest are counted.
+    public static let boardMost = 40
+
+    /// The columns of the board: one for each of `boardStates` (an empty one is still a column), the finished ones after them when `showDone`, and a column for a state this app does
+    /// not know only when a task is in it, so that no task is left off the board. Each column has its highest priority first.
+    public static func columns(of tasks: [UnitTask], showDone: Bool) -> [StateGroup] {
+        var states = boardStates + (showDone ? [.done] : [])
+        if tasks.contains(where: { $0.ticket.status == .unknown }) { states.append(.unknown) }
+        return states.map { state in
+            StateGroup(state: state, tasks: byPriority(tasks.filter { $0.ticket.status == state }) { $0.ticket.effectivePriority })
+        }
+    }
+
     /// The projects by state, then by priority, highest first, and the order the nodes gave inside one of both.
     public static func rows(of projects: [UnitProject]) -> [UnitProject] {
         func rank(_ project: UnitProject) -> Int { UnitTaskItems.stateOrder.firstIndex(of: project.epic.ticket.status) ?? UnitTaskItems.stateOrder.count }
