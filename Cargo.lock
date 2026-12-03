@@ -58,6 +58,7 @@ dependencies = [
  "objc2-local-authentication",
  "p256",
  "reqwest",
+ "rustix",
  "scrypt",
  "security-framework",
  "serde",

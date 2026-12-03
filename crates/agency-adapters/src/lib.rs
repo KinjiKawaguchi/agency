@@ -30,6 +30,7 @@ mod org_cache;
 mod org_versions;
 pub mod peers;
 mod plugin_files;
+pub mod plugin_runner;
 mod push_facts;
 pub mod raw_path;
 pub mod refusal_log;
