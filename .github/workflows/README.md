@@ -39,7 +39,7 @@ How they fit together:
 | `mutation-web.yml` | `pull_request`, `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). |
 | `pr-title.yml` | `pull_request` | Checks that the title is a Conventional Commits title: it becomes the commit title of the squash merge. |
-| `pr.yml` | `pull_request` | `changes` picks the areas, each picked area calls its workflow, and `pr-result` says whether every picked area passed. |
+| `pr.yml` | `pull_request`, `workflow_dispatch` | `changes` picks the areas, each picked area calls its workflow, and `pr-result` says whether every picked area passed. By hand it picks every area and counts only on a snapshot branch (`test/keep-data-vX.Y.Z`), where `release-snapshot.yml` runs it. |
 | `proto-kani.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The Kani proofs of the protocol crate's acceptance gates (`docs/proto-proofs.md`; advisory). |
 | `release-please.yml` | `push` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. |
 | `release-snapshot.yml` | `workflow_call`, `workflow_dispatch` | Keeps what a node release wrote under `testdata/releases/` and opens the pull request for it. |

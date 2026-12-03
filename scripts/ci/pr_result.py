@@ -44,6 +44,10 @@ ADVISORY_AREA_JOBS = {
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
 PASSED = 'success'
+# A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
+# there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
+# request's head that never tested that merge.
+DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
 LEFT_OUT = 'skipped'
 CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
 
@@ -79,6 +83,13 @@ def verdict(needs: dict) -> tuple[bool, list[str]]:
     unknown = sorted(job for job in needs if job not in known and (needs[job] or {}).get('result') not in (PASSED, LEFT_OUT))
     problems.extend(f'{printable(job)}: {printable((needs[job] or {}).get("result"))}' for job in unknown)
     return not problems, problems or lines
+
+
+def dispatch_problems(event: str | None, ref: str | None) -> list[str]:
+    """Why a run by hand does not count: it is not on a snapshot branch. A pull request's own run has none."""
+    if event != 'workflow_dispatch' or DISPATCH_REF.fullmatch(ref or ''):
+        return []
+    return [f"a run by hand on {printable(ref or 'no branch')} is not a pass: pr.yml is run by hand only on a snapshot branch (test/keep-data-vX.Y.Z)"]
 
 
 def base_problems(base: str | None, default: str | None) -> list[str]:
@@ -132,9 +143,12 @@ def main(argv: list[str]) -> int:
             print('pr-result: the results of the jobs cannot be read')
             return 1
         ok, lines = verdict(needs)
-        wrong_base = base_problems(os.environ.get('BASE_REF'), os.environ.get('DEFAULT_BRANCH'))
-        print('\n'.join(wrong_base + lines))
-        return 0 if ok and not wrong_base else 1
+        event = os.environ.get('GITHUB_EVENT_NAME')
+        refused = dispatch_problems(event, os.environ.get('GITHUB_REF'))
+        # A run by hand has no pull request, so no base; the pick of one is every area, and the ref it may run on is held above.
+        wrong_base = [] if event == 'workflow_dispatch' else base_problems(os.environ.get('BASE_REF'), os.environ.get('DEFAULT_BRANCH'))
+        print('\n'.join(refused + wrong_base + lines))
+        return 0 if ok and not refused and not wrong_base else 1
     if argv[1:] == ['timings']:
         print('### Time of each job\n')
         print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import re
 import os
 import subprocess
 import sys
@@ -297,11 +299,19 @@ class PrYml(unittest.TestCase):
             git('checkout', '-q', '--detach', head)
             self.assertNotEqual(subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', f'{base}:scripts/ci/pick-checks.py'], capture_output=True).returncode, 0)
             output, summary = scratch / 'output', scratch / 'summary'
-            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
+            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'EVENT_NAME': 'pull_request', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
             done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertIn('web=true', output.read_text().splitlines())
             self.assertIn('rust=false', output.read_text().splitlines())
+            # A run by hand has no pull request to diff: it picks every area.
+            output.write_text('')
+            done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env={**env, 'EVENT_NAME': 'workflow_dispatch', 'BASE_SHA': '', 'HEAD_SHA': ''}, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            lines = output.read_text().splitlines()
+            self.assertGreaterEqual(len(lines), len(AREAS))
+            self.assertEqual([line for line in lines if not line.endswith('=true')], [], 'an area a run by hand does not pick')
+            self.assertTrue(set(AREAS) <= {line.split('=')[0] for line in lines})
 
     def test_a_base_change_runs_the_workflow_again_and_every_event_runs_everything(self) -> None:
         trigger = self.document.get('on', self.document.get(True))['pull_request']
@@ -315,9 +325,59 @@ class PrYml(unittest.TestCase):
         self.assertEqual(step['env']['BASE_REF'], '${{ github.event.pull_request.base.ref }}')
         self.assertEqual(step['env']['DEFAULT_BRANCH'], '${{ github.event.repository.default_branch }}')
 
-    def test_it_listens_to_pull_requests_only_and_one_run_for_each_replaces_the_one_before(self) -> None:
-        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request'})
-        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number }}', 'cancel-in-progress': True})
+    def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
+        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
+        # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
+        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number || github.ref }}', 'cancel-in-progress': True})
+
+
+
+class TheRunByHand(unittest.TestCase):
+    """pr.yml run by hand judges only the branch it is for: a release snapshot's."""
+
+    def verdict(self, event: str, ref: str, **extra: str) -> subprocess.CompletedProcess:
+        env = {key: value for key, value in os.environ.items() if not key.startswith(('GITHUB_', 'BASE_', 'DEFAULT_'))}
+        env.update({'NEEDS': json.dumps(run_needs(set(AREAS))), 'GITHUB_EVENT_NAME': event, 'GITHUB_REF': ref, **extra})
+        return subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'pr_result.py'), 'verdict'], env=env, capture_output=True, text=True)
+
+    def test_a_run_by_hand_on_a_feature_branch_is_not_a_pass(self) -> None:
+        done = self.verdict('workflow_dispatch', 'refs/heads/feat/anything')
+        self.assertNotEqual(done.returncode, 0, 'pr-result passes a run by hand on a branch that is no snapshot branch')
+        self.assertIn('feat/anything', done.stdout)
+
+    def test_a_run_by_hand_on_the_snapshot_branch_still_passes(self) -> None:
+        self.assertEqual(self.verdict('workflow_dispatch', 'refs/heads/test/keep-data-v1.2.3').returncode, 0)
+
+    def test_a_run_by_hand_on_a_near_miss_is_not_a_pass(self) -> None:
+        for ref in ('refs/heads/test/keep-data-v1.2', 'refs/heads/test/keep-data-v1.2.3-x', 'refs/heads/x/test/keep-data-v1.2.3',
+                    'refs/heads/test/keep-data-v1.2.3\n', 'test/keep-data-v1.2.3', 'refs/tags/test/keep-data-v1.2.3', ''):
+            self.assertNotEqual(self.verdict('workflow_dispatch', ref).returncode, 0, repr(ref))
+
+    def test_a_pull_requests_own_run_does_not_need_a_snapshot_branch(self) -> None:
+        self.assertEqual(self.verdict('pull_request', 'refs/pull/7/merge', BASE_REF='main', DEFAULT_BRANCH='main').returncode, 0)
+
+    def test_a_run_by_hand_has_no_base_and_needs_none(self) -> None:
+        self.assertEqual(self.verdict('workflow_dispatch', 'refs/heads/test/keep-data-v1.2.3').returncode, 0)
+
+    def test_a_pull_request_with_no_base_is_not_a_pass(self) -> None:
+        # The base is not defaulted in the workflow: an empty one on a pull request must fail, not take the default branch's name.
+        done = self.verdict('pull_request', 'refs/pull/7/merge', DEFAULT_BRANCH='main')
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn('base', done.stdout)
+        self.assertNotEqual(self.verdict('pull_request', 'refs/pull/7/merge', BASE_REF='main').returncode, 0)
+
+    def test_a_run_by_hand_on_a_snapshot_branch_does_not_hide_a_failed_area(self) -> None:
+        env = {key: value for key, value in os.environ.items() if not key.startswith(('GITHUB_', 'BASE_', 'DEFAULT_'))}
+        env.update({'NEEDS': json.dumps(run_needs(set(AREAS), {'area-rust': 'failure'})), 'GITHUB_EVENT_NAME': 'workflow_dispatch', 'GITHUB_REF': 'refs/heads/test/keep-data-v1.2.3'})
+        done = subprocess.run([sys.executable, '-I', '-B', str(ROOT / 'scripts' / 'ci' / 'pr_result.py'), 'verdict'], env=env, capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+
+    def test_the_snapshot_workflow_dispatches_on_the_branches_that_count(self) -> None:
+        """The two patterns are one: the branch release-snapshot.yml accepts is the branch pr-result accepts."""
+        text = (ROOT / '.github' / 'workflows' / 'release-snapshot.yml').read_text()
+        found = re.search(r"grep -qE '\^(test/keep-data-v\S+)\$'", text)
+        self.assertIsNotNone(found)
+        self.assertEqual('refs/heads/' + found.group(1), RESULT.DISPATCH_REF.pattern)
 
 
 if __name__ == '__main__':

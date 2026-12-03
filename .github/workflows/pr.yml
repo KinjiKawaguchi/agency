@@ -6,18 +6,22 @@ name: pr
 # The mutation and proof areas report beside pr-result and are not waited for; merge_group is not listened to
 # (no queue is used: the merge daemon's trains are pull requests).
 #
+# A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
+# (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
+#
 # The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change (and of a title or body edit,
 # which runs everything again: a skipped pr-result on the same head could read as a pass and hide an earlier failure), and pr-result fails
 # for a base other than the default branch.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number }}
+  group: pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,12 +50,17 @@ jobs:
         id: pick
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -o pipefail
           git show "refs/remotes/origin/$DEFAULT_BRANCH:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
-          python3 -I -B "$RUNNER_TEMP/pick-checks.py" --repo . "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            python3 -I -B "$RUNNER_TEMP/pick-checks.py" --all | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          else
+            python3 -I -B "$RUNNER_TEMP/pick-checks.py" --repo . "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          fi
 
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
   area-repo:
