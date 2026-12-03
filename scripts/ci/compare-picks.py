@@ -120,6 +120,8 @@ def drift(row: Row) -> list[str]:
 
 
 def verdict(row: Row) -> str:
+    if not row.sha:
+        return "not compared: pr.yml never ran on it"
     if row.picked is None:
         return "not compared: pr.yml not finished"
     if row.recomputed is None:
@@ -138,8 +140,17 @@ def table(rows: list[Row]) -> str:
     lines = ["| PR | head | picked by pr.yml | picks today | needed | verdict |", "| --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         recomputed = None if row.recomputed is None else [area for area in PICK.AREAS if area in row.recomputed]
-        lines.append(f"| #{row.number} | `{row.sha[:8]}` | {names(row.picked)} | {names(recomputed)} | {names(sorted(row.needed))} | {verdict(row)} |")
+        lines.append(f"| #{row.number} | {f'`{row.sha[:8]}`' if row.sha else '-'} | {names(row.picked)} | {names(recomputed)} | {names(sorted(row.needed))} | {verdict(row)} |")
     return "\n".join(lines)
+
+
+def pull_requests_of(gh: Repo, run: dict) -> list[int]:
+    """The numbers of the pull requests a run belongs to. GitHub empties `pull_requests` of a run once its pull request is merged, so those are
+    asked from the commit: the pull requests it is in whose branch is the one the run was started for."""
+    if run.get("pull_requests"):
+        return [pull["number"] for pull in run["pull_requests"]]
+    pulls = gh.get(f"commits/{run['head_sha']}/pulls")
+    return [pull["number"] for pull in pulls if pull["head"]["ref"] == run.get("head_branch")]
 
 
 def pr_yml_heads(gh: Repo, wanted: list[int] | None, last: int | None) -> dict[int, list[str]]:
@@ -150,8 +161,8 @@ def pr_yml_heads(gh: Repo, wanted: list[int] | None, last: int | None) -> dict[i
         if not runs:
             break
         for run in sorted(runs, key=lambda each: each["created_at"]):
-            for pull in run.get("pull_requests") or []:
-                heads = found.setdefault(pull["number"], [])
+            for number in pull_requests_of(gh, run):
+                heads = found.setdefault(number, [])
                 if run["head_sha"] not in heads:
                     heads.append(run["head_sha"])
     numbers = wanted if wanted is not None else sorted(found, reverse=True)[: last or 0]
@@ -185,6 +196,8 @@ def pick_from_git(repo: str, remote: str, base: Base, sha: str) -> list[str] | N
 def compare(gh: Repo, heads: dict[int, list[str]], pick: Callable[[Base, str], list[str] | None], base: Callable[[int], Base]) -> list[Row]:
     rows = []
     for number, shas in heads.items():
+        if not shas:  # asked for by number, and pr.yml never ran on it: a row, so that an empty table cannot read as "no wrong skip"
+            rows.append(Row(number, "", None, None, {}))
         for sha in shas:
             head = read_head(gh, sha)
             rows.append(Row(number, sha, picked_by_pr_yml(head.check_runs), pick(base(number), sha), needed_areas(head.check_runs, head.workflow_files)))

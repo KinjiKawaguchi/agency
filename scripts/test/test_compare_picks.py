@@ -149,8 +149,15 @@ class ReadingGithubTest(unittest.TestCase):
 
     def test_a_pull_request_pr_yml_never_ran_on_has_no_heads(self):
         listing = 'actions/workflows/pr.yml/runs?event=pull_request&per_page=100&page=%d'
-        gh = FakeRepo({listing % 1: {'workflow_runs': [{'head_sha': 'a', 'created_at': '1', 'pull_requests': []}]}, listing % 2: {'workflow_runs': []}})
+        gh = FakeRepo({listing % 1: {'workflow_runs': [self.runs(9, 'a', '1')]}, listing % 2: {'workflow_runs': []}})
         self.assertEqual(COMPARE.pr_yml_heads(gh, [4], None), {4: []})
+
+    def test_a_run_of_a_merged_pull_request_has_none_listed_and_is_found_from_its_commit(self):
+        listing = 'actions/workflows/pr.yml/runs?event=pull_request&per_page=100&page=%d'
+        merged = {'head_sha': 'm1', 'head_branch': 'feat/x', 'created_at': '1', 'pull_requests': []}
+        gh = FakeRepo({listing % 1: {'workflow_runs': [merged]}, listing % 2: {'workflow_runs': []},
+                       'commits/m1/pulls': [{'number': 6, 'head': {'ref': 'feat/x'}}, {'number': 7, 'head': {'ref': 'other'}}]})
+        self.assertEqual(COMPARE.pr_yml_heads(gh, [6, 7], None), {6: ['m1'], 7: []})
 
     def test_a_head_is_its_check_runs_and_the_file_names_of_its_workflow_runs(self):
         gh = FakeRepo({'commits/abc/check-runs?per_page=100': [run('changes')],
@@ -170,6 +177,17 @@ class ReadingGithubTest(unittest.TestCase):
         rows = COMPARE.compare(gh, {8: ['h1']}, lambda base, sha: seen.append((base, sha)) or ['repo'], lambda number: COMPARE.Base('main', f'base-{number}'))
         self.assertEqual(seen, [(COMPARE.Base('main', 'base-8'), 'h1')])
         self.assertEqual([COMPARE.verdict(row) for row in rows], ['WRONG SKIP web (web / test)'])
+
+
+class NoRunTest(unittest.TestCase):
+    def test_a_pull_request_pr_yml_never_ran_on_gets_a_row_that_says_so(self):
+        rows = COMPARE.compare(FakeRepo({}), {5: []}, lambda base, sha: self.fail('no head to read'), lambda number: self.fail('no base to read'))
+        self.assertEqual(COMPARE.table(rows).splitlines()[2], '| #5 | - | ? | ? | - | not compared: pr.yml never ran on it |')
+
+    def test_it_is_a_row_beside_the_heads_of_the_others(self):
+        gh = FakeRepo({'commits/h1/check-runs?per_page=100': pr_yml({'repo'}), 'actions/runs?head_sha=h1&per_page=100': []})
+        rows = COMPARE.compare(gh, {5: [], 8: ['h1']}, lambda base, sha: ['repo'], lambda number: COMPARE.Base('main', 'origin/main'))
+        self.assertEqual([(row.number, COMPARE.verdict(row)) for row in rows], [(5, 'not compared: pr.yml never ran on it'), (8, 'ok')])
 
 
 class PickFromGitTest(unittest.TestCase):
