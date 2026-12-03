@@ -5,8 +5,10 @@ name: criteria
 # in them; an edit of one is a flag, which the author answers with a line `Criteria changed: <why>` in the body. scripts/ci/criteria.md
 # says it in full, scripts/ci/criteria_held.py decides.
 #
-# The check reads the pull requests through the API only. The script is checked out from the base branch, not from the pull request, so
-# that a pull request cannot change the code that judges it, and the token is read-only. It is not a required check yet.
+# The check reads the pull requests through the API only. The script is checked out from the default branch by name (its tip now), not from
+# the pull request and not from the base commit the pull request recorded: that one may be older than the script, so a pull request opened
+# before this check landed found no script. The pull request cannot change the code that judges it, and the token is read-only. It is not a
+# required check yet.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -31,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Check that the criteria this pull request implements are kept
         env:
