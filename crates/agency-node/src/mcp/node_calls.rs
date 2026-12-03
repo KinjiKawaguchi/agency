@@ -36,26 +36,44 @@ pub struct LoopbackNode {
     timeout: Duration,
 }
 
-impl LoopbackNode {
-    /// What a call that failed says. A node that was not reached is not running (or not there); one that was reached and
-    /// answered late is running and busy, which a reader must not mistake for the first.
-    fn failure(&self, error: &reqwest::Error) -> String {
-        if error.is_timeout() {
-            format!(
-                "the node at {} took the call but did not answer within {} seconds; it is running, and probably still reading GitHub or its teams' nodes: try again in a minute",
-                self.base,
-                self.timeout.as_secs()
-            )
-        } else if error.is_connect() {
-            format!(
-                "cannot reach the node at {}: is it running? ({error})",
-                self.base
-            )
-        } else {
-            format!("the node did not answer: {error}")
-        }
+/// What a call to the node at `base` that failed says. A node that was not reached is not running (or not there); one
+/// that was reached and answered late is running and busy, which a reader must not mistake for the first.
+fn failure(base: &str, timeout: Duration, error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        format!(
+            "the node at {base} took the call but did not answer within {} seconds; it is running, and probably still reading GitHub or its teams' nodes: try again in a minute",
+            timeout.as_secs()
+        )
+    } else if error.is_connect() {
+        format!("cannot reach the node at {base}: is it running? ({error})")
+    } else {
+        format!("the node did not answer: {error}")
     }
+}
 
+/// The node's answer to `sent`, a call to the node at `base` waited for at most `timeout`.
+pub(super) async fn answer_of(
+    sent: reqwest::RequestBuilder,
+    base: &str,
+    timeout: Duration,
+) -> Result<Answer, String> {
+    let response = sent
+        .send()
+        .await
+        .map_err(|error| failure(base, timeout, &error))?;
+    let status = response.status().as_u16();
+    let text = response.text().await.map_err(|error| {
+        if error.is_timeout() {
+            failure(base, timeout, &error)
+        } else {
+            format!("the node's answer was cut: {error}")
+        }
+    })?;
+    let body = serde_json::from_str(&text).unwrap_or(Value::Null);
+    Ok(Answer { status, body })
+}
+
+impl LoopbackNode {
     pub fn new(base: impl Into<String>) -> Result<Self, String> {
         Self::waiting(base, TIMEOUT)
     }
@@ -111,17 +129,7 @@ impl LoopbackNode {
     }
 
     async fn answer(&self, sent: reqwest::RequestBuilder) -> Result<Answer, String> {
-        let response = sent.send().await.map_err(|error| self.failure(&error))?;
-        let status = response.status().as_u16();
-        let text = response.text().await.map_err(|error| {
-            if error.is_timeout() {
-                self.failure(&error)
-            } else {
-                format!("the node's answer was cut: {error}")
-            }
-        })?;
-        let body = serde_json::from_str(&text).unwrap_or(Value::Null);
-        Ok(Answer { status, body })
+        answer_of(sent, &self.base, self.timeout).await
     }
 }
 
