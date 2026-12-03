@@ -7,6 +7,7 @@
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
 #   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
+#   MUTANTS_STOP_SIGNAL  what stops the run at its time limit (default INT, which cargo-mutants answers by writing what it has judged)
 #   MUTANTS_DIFF     a diff to read instead of the pull request's own
 #   MUTANTS_WORK     where the run writes (default target/mutants-run)
 set -euo pipefail
@@ -34,7 +35,7 @@ fi
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
 # what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
 set +e
-timeout --signal=INT --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
+timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
   cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
   --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
   --cargo-arg=--locked --output "${work}"

@@ -11,7 +11,7 @@
 #   broke   one caught, then an error of its own (a full disk)     (exit 1)
 #   none    no mutant in this share: nothing is written                    (exit 0)
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
-#   slow    waits to be interrupted, then writes the one it judged (exit 1)
+#   slow    has judged one, then waits to be stopped by the time limit
 echo "$*" >> "${FAKE_STATE:?}/calls"
 if [ "${1:-}" = mutants ]; then
   out=""
@@ -44,9 +44,10 @@ if [ "${1:-}" = mutants ]; then
     none) ;;
     nobase) echo "ERROR baseline failed" >&2; exit 4 ;;
     slow)
-      trap 'write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"; exit 1' INT
-      sleep 20 &
-      wait
+      # It has judged one mutant when the limit comes, and is stopped with a signal that ends it (no trap: a step of a workflow may start with
+      # SIGINT ignored, which a shell cannot undo).
+      write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"
+      sleep 30
       ;;
   esac
   exit 0

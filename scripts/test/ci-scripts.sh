@@ -125,7 +125,7 @@ mutants nobase
 expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1
 summary_has "no baseline" "No mutant was judged (cargo-mutants exit 4)."
 
-mutants slow MUTANTS_MINUTES=0.02
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
 expect "a run that reaches its time limit still reports what it judged and exits 0" "$status" 0
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
