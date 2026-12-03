@@ -29,6 +29,7 @@ pub mod metrics;
 mod org_cache;
 mod org_versions;
 pub mod peers;
+mod plugin_files;
 mod push_facts;
 pub mod raw_path;
 pub mod refusal_log;

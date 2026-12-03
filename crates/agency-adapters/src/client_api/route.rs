@@ -37,6 +37,10 @@ impl Route {
         Self::new("POST", path)
     }
 
+    pub const fn put(path: &'static str) -> Self {
+        Self::new("PUT", path)
+    }
+
     pub const fn delete(path: &'static str) -> Self {
         Self::new("DELETE", path)
     }

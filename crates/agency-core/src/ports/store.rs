@@ -348,6 +348,14 @@ pub trait OwnOriginStore {
     fn save_own_origins(&self, origins: &[String]) -> Result<()>;
 }
 
+/// The owner's switches of the available plugins and their attachments (`plugins`), kept in the data directory.
+pub trait PluginStore {
+    /// None switched on and none attached when nothing was ever kept; an error when something is kept that cannot be
+    /// read, which must never be written over.
+    fn plugin_state(&self) -> Result<crate::plugins::PluginState>;
+    fn save_plugin_state(&self, state: &crate::plugins::PluginState) -> Result<()>;
+}
+
 pub trait Store:
     ConfigStore
     + OrgStore
@@ -370,6 +378,7 @@ pub trait Store:
     + OwnOriginStore
     + GuestStore
     + AuditStore
+    + PluginStore
     + Send
     + Sync
 {
@@ -397,6 +406,7 @@ impl<
             + OwnOriginStore
             + GuestStore
             + AuditStore
+            + PluginStore
             + Send
             + Sync,
     > Store for T
