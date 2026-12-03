@@ -32,12 +32,3 @@ internal interface MessageDraftStore {
     fun write(previous: DraftSnapshot, text: String): DraftSnapshot?
     fun removeHome(origin: String)
 }
-
-internal class FileMessageDraftStore(private val directory: java.io.File,
-    private val syncFile: (java.io.FileOutputStream) -> Unit = { it.fd.sync() },
-    private val syncDirectory: (java.io.File) -> Unit) : MessageDraftStore {
-    override fun read(scope: DraftScope): DraftSnapshot = throw DraftUnavailable()
-    override fun write(previous: DraftSnapshot, text: String): DraftSnapshot? = throw DraftUnavailable()
-    override fun replaceUnreadable(previous: DraftReplacement, text: String): DraftSnapshot? = throw DraftUnavailable()
-    override fun removeHome(origin: String): Unit = throw DraftUnavailable()
-}

@@ -444,3 +444,28 @@ retained locally, never delivered. A locally stopped message offers retry of its
 original signed document and discard. A node-refused or node-expired message
 offers only returning its words to the field for a new explicit send. There is
 no automatic re-signing and no added status while a kept message retries.
+
+The app module's reusable `MessageDraftStore` persists exact editing text in the
+private, backup-excluded `message-drafts` directory (see [data](../docs/data.md)).
+A `read` returns a scoped generation/revision ticket. `write(ticket, text)`
+returns the next ticket on success, null for a superseded ticket, or throws a
+fixed `DraftUnavailable` for storage failure. Never log drafts or attach them to
+failure reports. Clear a submitted draft only with its captured ticket; a newer
+edit has a different revision even when it returns to the same text. Other
+conversations do not invalidate the ticket.
+
+`removeHome` atomically rotates the home marker before deleting all old-generation
+conversation files, without reading corrupt contents. Reopening finishes cleanup.
+Old tickets cannot resurrect it after a new sign-in.
+All operations share a process-wide lock; multi-process writers are unsupported.
+The host integration is still separate: serialize its draft writes, retain
+unsaved field text in memory, retry after the next edit, and call `removeHome`
+on disconnect. A stale ticket requires a fresh read and reconciliation, not an
+automatic overwrite. The [bounded lifecycle model](../spec/android-drafts/README.md)
+and JVM criteria cover this storage boundary.
+
+A known stored record that cannot be read throws `DraftUnreadable`, carrying a
+scoped recovery ticket without text. Only an explicit edit may call
+`replaceUnreadable(ticket, text)`. It refuses a retired generation or a record
+another edit has already repaired. If no record exists, `read` returns an
+ordinary empty draft; a failed marker read is a generic storage failure, not proof of a draft.
