@@ -461,8 +461,10 @@ class Workflow(unittest.TestCase):
         self.assertLess(give.index("comment(gh,"), give.index('gh.write("DELETE"'))
 
     def test_the_mutation_run_ends_red_on_a_survivor_which_condition_two_reads(self):
-        text = (ROOT / ".github/workflows/mutation-rust.yml").read_text()
-        self.assertIn("MUTANTS_BLOCKING: 1", text)
+        jobs = yaml.safe_load((ROOT / ".github/workflows/mutation-rust.yml").read_text())["jobs"]
+        for name in ("mutation-rust", "client-protocol"):
+            step = next(step for step in jobs[name]["steps"] if "mutants-in-diff.sh" in step.get("run", ""))
+            self.assertEqual(step["env"]["MUTANTS_BLOCKING"], 1, f"the {name} job's run is the one whose red a survivor makes")
 
 
 if __name__ == "__main__":

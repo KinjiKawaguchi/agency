@@ -127,6 +127,7 @@ blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]
 limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
 started="${SECONDS}"
 set +e
+# shellcheck disable=SC2016  # $1 and $@ are the inner shell's: it changes to the workspace and runs cargo-mutants there
 timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
   bash -c 'cd -- "$1" && shift && exec "$@"' mutants-in-diff "${root}" cargo mutants --in-diff "${mutate_diff}" --shard "${shard}" --no-shuffle \
   --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
