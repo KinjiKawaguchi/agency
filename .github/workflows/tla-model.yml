@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tla-model-${{ github.event.pull_request.number }}
+  group: tla-model-${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
