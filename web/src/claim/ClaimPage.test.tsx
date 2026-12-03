@@ -127,11 +127,72 @@ describe('claiming a seat by link', () => {
     const user = userEvent.setup()
     const { node } = land({ claim: { ...SEAT, failWith: 'other-email' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
-    expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+    // A node that does not list `signOut` cannot say, so the path of Access is drawn, as before.
+    expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
     expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
     expect(node.claim.state()).toBeUndefined()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+  })
+
+  describe('the sign-out the node names', () => {
+    const OTHER_EMAIL = { ...SEAT, failWith: 'other-email' } as const
+    const aboutReads = (requests: Array<{ method: string; url: string }>) => requests.filter((one) => one.url.endsWith('/api/about'))
+
+    it.each([
+      ['a path of the host', '/cdn-cgi/access/logout'],
+      ['an https address of a gateway', 'https://login.example.com/logout?next=%2Fclaim'],
+    ])('draws the sign-out where the node says it is: %s', async (_name, place) => {
+      land({ claim: OTHER_EMAIL, signOut: place })
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+    })
+
+    it('draws no sign-out when the node lists the capability and has none, and still offers to try again', async () => {
+      const { requests } = land({ claim: OTHER_EMAIL, signOut: false })
+      expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+      await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
+      await act(async () => {})
+      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    })
+
+    it.each(['javascript:alert(1)', '//elsewhere.example/logout', 'http://login.example.com/logout', 'logout', '/\\elsewhere.example'])('draws no sign-out for an address it will not follow: %s', async (place) => {
+      const { requests } = land({ claim: OTHER_EMAIL, signOut: place })
+      expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+      await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
+      await act(async () => {})
+      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+    })
+
+    it('draws nothing in its place while the node has not said, and when it cannot be read', async () => {
+      const node = createMockNode({ claim: OTHER_EMAIL, signOut: '/cdn-cgi/access/logout' })
+      window.sessionStorage.setItem('agency.claimCode', CODE)
+      let release: (() => void) | undefined
+      const held = new Promise<void>((resolve) => (release = resolve))
+      let failAbout = false
+      const client = createApiClient(async (request) => {
+        if (new URL(request.url, 'http://mock.local').pathname === '/api/about') {
+          await held
+          if (failAbout) return new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+        }
+        return node.handle(request)
+      })
+      failAbout = true
+      renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
+      expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      release?.()
+      await act(async () => {})
+      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    })
+
+    it('does not read what the node says about itself when the page has no sign-out to draw', async () => {
+      const { requests } = land({ claim: { ...SEAT, failWith: 'expired' }, signOut: '/cdn-cgi/access/logout' })
+      expect(await screen.findByRole('alert')).toHaveTextContent('expired')
+      await act(async () => {})
+      expect(aboutReads(requests)).toHaveLength(0)
+    })
   })
 
   it('says the node cannot be reached, keeps the code, and claims when it is tried again', async () => {
