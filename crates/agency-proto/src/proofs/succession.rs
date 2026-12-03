@@ -21,7 +21,7 @@ fn marked(_: &OrgDefinition, _: &SignedOrg) -> bool {
 }
 
 #[kani::proof]
-#[kani::unwind(65)]
+#[kani::unwind(66)]
 #[kani::use_stub_set(gates)]
 #[kani::stub(crate::unit_keys::check_unmarked, permitted_unit)]
 #[kani::stub(crate::unit_keys::is_marked, marked)]
@@ -42,21 +42,38 @@ fn unit_authority_is_never_root() {
 }
 
 #[kani::proof]
-#[kani::unwind(65)]
+#[kani::unwind(66)]
 #[kani::use_stub_set(gates)]
 fn chain_cannot_skip_a_version_or_signature_link() {
     let version: u8 = kani::any();
     let next_version: u16 = kani::any();
     let linked: bool = kani::any();
-    let signed: bool = kani::any();
+    let signed_by_current: bool = kani::any();
+    let same_signer: bool = kani::any();
+    let same_org: bool = kani::any();
+    let second_candidate_key: bool = kani::any();
     let current = document(u64::from(version) + 1, "p", None);
-    let next = document(
+    let mut next = document(
         u64::from(next_version),
-        if signed { "r" } else { "u" },
+        if signed_by_current { "r" } else { "u" },
         Some(if linked { "p" } else { "q" }.into()),
     );
+    next.body.root.public_key = key(second_candidate_key);
+    next.signer = Id::parse(if same_signer { "a" } else { "b" }).unwrap();
+    next.body.org = Id::parse(if same_org { "a" } else { "b" }).unwrap();
+    let result = verify_successor(&current, &next);
+    if matches!(result, Ok(Succession::Root)) {
+        // Independent of the candidate's proposed root key.
+        assert!(signed_by_current);
+        assert!(next.verify(crate::Kind::Org, &current.body.root.public_key));
+        assert!(same_signer && same_org);
+    }
     assert_eq!(
-        verify_successor(&current, &next).is_ok(),
-        u64::from(next_version) == current.body.version + 1 && linked && signed,
+        matches!(result, Ok(Succession::Root)),
+        u64::from(next_version) == current.body.version + 1
+            && linked
+            && signed_by_current
+            && same_signer
+            && same_org,
     );
 }
