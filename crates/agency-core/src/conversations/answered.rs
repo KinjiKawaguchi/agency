@@ -64,8 +64,8 @@ pub(super) fn is_waiting(record: &ConversationRecord) -> bool {
 }
 
 /// Whether the node stopped asking the agent for a reply to the latest message that waits or was delivered: a held
-/// reply named it up to `HELD_ANSWERS` and so ended its wait (`ends_the_wait`), and no reply that was not held came
-/// after the message. Where this holds, the conversation is not awaiting a reply either.
+/// reply named it up to `HELD_ANSWERS` and so ended its wait (`ends_the_wait`), and no reply that was not held named
+/// it (a reply to an older message does not count). Where this holds, the conversation is not awaiting a reply either.
 pub fn has_stopped_asking(records: &[&ConversationRecord]) -> bool {
     let Some(at) = records.iter().rposition(|record| is_waiting(record)) else {
         return false;
@@ -74,13 +74,11 @@ pub fn has_stopped_asking(records: &[&ConversationRecord]) -> bool {
         return false;
     };
     let after = &records[at + 1..];
-    let is_reply =
-        |record: &&&ConversationRecord| matches!(record.entry, RecordEntry::Reply { .. });
     let ends_it = |record: &&&ConversationRecord| {
         matches!(&record.entry, RecordEntry::Held { in_reply_to, .. } if in_reply_to.contains(id))
             && ends_the_wait(records.iter().copied(), &record.entry)
     };
-    after.iter().any(|record| ends_it(&record)) && !after.iter().any(|record| is_reply(&record))
+    after.iter().any(|record| ends_it(&record)) && !has_reply(records.iter().copied(), id)
 }
 
 #[cfg(test)]
@@ -218,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reply_after_the_message_that_was_not_held_means_the_node_did_not_stop() {
+    fn a_reply_that_names_the_message_and_was_not_held_means_the_node_did_not_stop() {
         let id = EnvelopeId::from_bytes([1; 16]);
         let mut records = vec![message(&id, MessageState::Delivered)];
         records.extend((1..=HELD_ANSWERS).map(|n| held_for(&[&id], n)));
@@ -228,6 +226,25 @@ mod tests {
             in_reply_to: vec![id.clone()],
         }));
         assert!(!stopped(&records));
+    }
+
+    #[test]
+    fn a_reply_to_an_older_message_does_not_hide_the_stop() {
+        let (old, new) = (
+            EnvelopeId::from_bytes([1; 16]),
+            EnvelopeId::from_bytes([2; 16]),
+        );
+        let mut records = vec![
+            message(&old, MessageState::Delivered),
+            message(&new, MessageState::Delivered),
+            record(RecordEntry::Reply {
+                id: "r-1".into(),
+                text: "About the first.".into(),
+                in_reply_to: vec![old.clone()],
+            }),
+        ];
+        records.extend((1..=HELD_ANSWERS).map(|n| held_for(&[&new], n)));
+        assert!(stopped(&records));
     }
 
     #[test]
