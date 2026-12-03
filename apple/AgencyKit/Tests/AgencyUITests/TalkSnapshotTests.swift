@@ -76,11 +76,14 @@ struct TalkSnapshotTests {
         return kept
     }
 
-    private func conversation(keeping kept: [PendingMessage] = [], draft: String = "") async throws -> ConversationStore {
+    /// - Parameter running: the agent is working, as the list beside it says; otherwise it is away, which the conversation says with a notice.
+    private func conversation(keeping kept: [PendingMessage] = [], draft: String = "", running: Bool = false) async throws -> ConversationStore {
+        let json = running ? Self.conversationJSON.replacingOccurrences(of: #""state":"away","readAt""#, with: #""state":"working","readAt""#) : Self.conversationJSON
+        #expect(!running || json != Self.conversationJSON, "the fixture says the agent is away, so there is a state to change")
         let outbox = MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody())
         for message in kept { try outbox.keep(message) }
         let store = ConversationStore(
-            org: "acme", team: "app", talkWith: "lead", agentLabel: "Lead", source: OneConversation(answer: decode(ConversationAnswer.self, Self.conversationJSON)),
+            org: "acme", team: "app", talkWith: "lead", agentLabel: "Lead", source: OneConversation(answer: decode(ConversationAnswer.self, json)),
             outbox: outbox, drafts: MemoryTalkDrafts(), retry: .never
         )
         await store.refresh()
@@ -135,7 +138,8 @@ struct TalkSnapshotTests {
     func besideTheList() async throws {
         let store = TalkStore(source: ListSource(list: list()), retry: .never)
         await store.refresh()
-        let ready = try await conversation()
+        // The list says Lead is working, so the pane beside it does too.
+        let ready = try await conversation(running: true)
         let kit = TalkKit(store: store, outbox: MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody()), deviceCustody: nil) { _ in ready }
         let lead = TalkTarget(org: "acme", team: "app", talkWith: "lead")
         for scheme in [ColorScheme.light, .dark] {
@@ -151,7 +155,7 @@ struct TalkSnapshotTests {
             // The composer is a text view of the system, which is not drawn offscreen, so the pane is the thread alone.
             let thread = ConversationThread(store: ready, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in }).padding(Theme.gutter)
             let open = Snapshot.capture("talk-wide", TalkSplit(list: rows, pane: thread).frame(height: 900), scheme: scheme, width: 800)
-            let none = Snapshot.capture("talk-wide-choose", TalkSplit(list: rows, pane: TalkChoosePrompt()).frame(height: 300), scheme: scheme, width: 800)
+            let none = Snapshot.capture("talk-wide-choose", TalkSplit(list: rows, pane: TalkChoosePrompt()).frame(height: 420), scheme: scheme, width: 800)
             #expect(open.size.width == 800 && none.size.width == 800, "the two halves fit the window")
         }
     }

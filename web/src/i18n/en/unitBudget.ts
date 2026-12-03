@@ -42,6 +42,7 @@ export const unitBudget = {
   overThreshold: 'The threshold has been exceeded',
   reset: (time: string) => `The allowance resets at ${time}.`,
   noUsage: 'Usage has not been read yet.',
+  sameAs: (source: string, node: string) => `Reports the same subscription as “${source}” on ${node}.`,
   noSubscriptions: 'This node has no subscriptions to show.',
   notShown: 'This node does not show its subscriptions here.',
   notOffered: 'This node does not offer subscription reads.',

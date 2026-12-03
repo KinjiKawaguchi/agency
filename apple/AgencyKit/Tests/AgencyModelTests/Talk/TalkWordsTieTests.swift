@@ -74,6 +74,8 @@ struct TalkWordsTieTests {
         // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
         "composer.sendWith",
         "readAgain",
+        // The line of a reply the agent wrote again after a held one: the iPhone draws it in its own change (the web is first).
+        "writtenAgain",
     ]
 
     @Test("each word of the conversation is the web's, read from the web's file")

@@ -34,10 +34,15 @@ CLIENTS = ('web', 'apple', 'android', 'desktop')
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
-      '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml', '.github/workflows/android.yml',
-      '.github/workflows/desktop.yml', '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml',
-      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
+      '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
+      '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
+    (('.github/workflows/android-client.yml', '.github/workflows/android-inbox.yml', '.github/workflows/android-protocol.yml'), ('android', 'workflows', 'repo'),
+     'an Android check workflow: it runs, and is linted'),
+    (('.github/workflows/desktop-prototype.yml', '.github/workflows/desktop-windows-installer.yml'), ('desktop', 'workflows', 'repo'),
+     'a desktop check workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
+    (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
@@ -52,7 +57,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'), ('mutation', 'repo'), 'runs the Rust mutants'),
-    (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
@@ -68,6 +73,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('Cargo.toml', 'Cargo.lock'), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
+    (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ model of the held owner change stands for'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.

@@ -19,7 +19,7 @@ reads the source with the parser cargo-mutants reads it with: an added line insi
 its own (a nested function is the function of a listed mutant; any other item holds a mutant's span).
 
     mutants_unjudged.py --files <diff> [<config>]
-    mutants_unjudged.py <diff> <list.json> <items.json> [<config>]
+    mutants_unjudged.py <diff> <list.json> <items.json> [<config>] [--test-code <file>]
     mutants_unjudged.py --inside <root> <diff> [<manifest>]
     mutants_unjudged.py --outside <root> <diff> [<manifest>]
     mutants_unjudged.py --below <directory> <diff>
@@ -35,6 +35,11 @@ prints `path:line: text` for each unjudged line and exits 1; it exits 0 when the
 cannot give is not guessed): a listing or an items file that is not one, no items for a file, and a file name that git still writes in quotes
 (the diff is made with `core.quotePath=false`, which leaves those with a quote, a tab or a newline in them). Lines are counted by `\n` alone,
 as git does, and the files are read as they are: a lone `\r` or `\x0b` in a comment is not a line end.
+
+An added line in code compiled for tests only (`#[cfg(test)]` or `#[test]` on an item, `#![cfg(test)]` on a file: `rust-items` says where) is not
+unjudged: no mutant can be made of it and it holds no decision of the program. With `--test-code <file>` those lines are written to the file as
+`path:first-last`, one run to a line, for the summary to show them. A test attribute on anything but an item (a statement, a field, a generic
+parameter) says nothing of how far test code goes, so the lines it is on stay unjudged.
 
 A Rust file that is in no member of the workspace at `<root>` (`desktop/` is a workspace of its own) is one that cargo-mutants of the root does not
 reach, so this run judges nothing of it and has no business naming its lines: `--inside` prints the diff of the files that are in the root's workspace
@@ -113,10 +118,12 @@ class Item(NamedTuple):
 
 
 class FileItems(NamedTuple):
-    """What rust-items says of a file: the items nested in a function body, and the spans an attribute naming `mutants` is on."""
+    """What rust-items says of a file: the items nested in a function body, the spans an attribute naming `mutants` (or a test attribute that is
+    not on an item) is on, and the spans of code compiled for tests only (a test attribute on an item or on the file)."""
 
     nested: list[Item]
     marked: list[Span]
+    tests: list[Span]
 
 
 class Listing(NamedTuple):
@@ -151,6 +158,7 @@ def items_by_file(raw: dict) -> dict[str, FileItems]:
         path: FileItems(
             [Item(item["kind"], (position(item["start"]), position(item["end"]))) for item in entry["nested"]],
             [(position(mark["start"]), position(mark["end"])) for mark in entry["marked"]],
+            [(position(mark["start"]), position(mark["end"])) for mark in entry["tests"]],
         )
         for path, entry in raw.items()
     }
@@ -284,8 +292,23 @@ def changed_files(diff: str, config: dict) -> list[str]:
     return list(dict.fromkeys(paths))
 
 
+class Judged(NamedTuple):
+    """The added lines of a change outside the test files, apart: those that no mutant is made of, and those in code compiled for tests only."""
+
+    unjudged: list[Added]
+    test_code: list[Added]
+
+
 def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, FileItems]) -> list[Added]:
-    """The added lines that no mutant is made of.
+    return judge(diff, mutants, config, items).unjudged
+
+
+def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileItems]) -> Judged:
+    """The added lines that no mutant is made of, and those in code compiled for tests only.
+
+    A line inside code compiled for tests only (`#[cfg(test)]` or `#[test]` on an item, or `#![cfg(test)]` on the file) is `test_code`, whatever
+    else the listing or a mark says: no mutant can be made of it, and it holds no decision of the program. It is told apart from the rest so that
+    a reviewer is shown it and the run is not red for it.
 
     A line inside a node that an attribute naming `mutants` is on is named whatever the listing says: cargo-mutants makes no mutant of a
     function, a statement or an expression it marks, and which kinds of node it reads the mark on is its own business.
@@ -296,11 +319,15 @@ def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, File
     """
     listings = listings_by_file(mutants)
     found: list[Added] = []
+    in_tests: list[Added] = []
     for added in added_lines(diff):
         if not is_code(added.text) or machine_ready.is_test_file(added.path, config):
             continue
         listing = listings.get(added.path, Listing([], set()))
         in_file = items[added.path]  # KeyError: rust-items was not asked about the file
+        if any(holds_line(span, added.line) for span in in_file.tests):
+            in_tests.append(added)
+            continue
         if any(holds_line(span, added.line) for span in in_file.marked):
             found.append(added)
             continue
@@ -309,7 +336,24 @@ def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, File
         in_a_span = any(holds_line(span, added.line) for span in [*listing.mutant_spans, *listing.function_spans])
         if not (in_a_span and every_nested_item_judged):
             found.append(added)
-    return found
+    return Judged(found, in_tests)
+
+
+def line_ranges(diff: str, lines: list[Added]) -> list[str]:
+    """`path:first-last` for the runs of `lines` (the lines of one file, in the order of the diff); a blank or comment line added between two of them
+    does not end a run, and a line of code that is not one of `lines`, or one the change leaves as it was, does."""
+    added_numbers: dict[str, set[int]] = {}
+    for added in added_lines(diff):
+        if not is_code(added.text):
+            added_numbers.setdefault(added.path, set()).add(added.line)
+    runs: list[list] = []
+    for line in lines:
+        last = runs[-1] if runs else None
+        if last and last[0] == line.path and all(number in added_numbers.get(line.path, set()) for number in range(last[2] + 1, line.line)):
+            last[2] = line.line
+        else:
+            runs.append([line.path, line.line, line.line])
+    return [f"{path}:{first}" if first == last else f"{path}:{first}-{last}" for path, first, last in runs]
 
 
 def default_config() -> Path:
@@ -324,17 +368,19 @@ def print_changed_files(arguments: list[str]) -> int:
     return 0
 
 
-def print_unjudged(arguments: list[str]) -> int:
+def print_unjudged(arguments: list[str], test_code_file: str | None = None) -> int:
     diff = read_text(arguments[0])
     mutants = json.loads(read_text(arguments[1]))
     if not isinstance(mutants, list):
         raise ValueError("the listing is not a list of mutants")
     items = items_by_file(json.loads(read_text(arguments[2])))
     config = json.loads(read_text(arguments[3] if len(arguments) == 4 else default_config()))
-    found = unjudged(diff, mutants, config, items)
-    for added in found:
+    judged = judge(diff, mutants, config, items)
+    for added in judged.unjudged:
         print(f"{added.path}:{added.line}: {added.text.strip()[:100]}")
-    return 1 if found else 0
+    if test_code_file is not None:
+        Path(test_code_file).write_text("".join(f"{run}\n" for run in line_ranges(diff, judged.test_code)), encoding="utf-8")
+    return 1 if judged.unjudged else 0
 
 
 def print_workspace_split(mode: str, arguments: list[str]) -> int:
@@ -350,9 +396,14 @@ def print_workspace_split(mode: str, arguments: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     arguments = argv[1:]
+    test_code_file = None
+    if "--test-code" in arguments[:-1]:
+        at = arguments.index("--test-code")
+        test_code_file = arguments[at + 1]
+        arguments = arguments[:at] + arguments[at + 2:]
     mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"], ["--below"], ["--relative"]) else None
     allowed = {"--files": (1, 2), "--inside": (2, 3), "--outside": (2, 3), "--below": (2, 2), "--relative": (2, 2), None: (3, 4)}[mode]
-    if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1]:
+    if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1] or (test_code_file is not None and mode is not None):
         print(__doc__, file=sys.stderr)
         return 2
     if hasattr(sys.stdout, "reconfigure"):
@@ -363,7 +414,7 @@ def main(argv: list[str]) -> int:
         if mode in ("--below", "--relative"):
             sys.stdout.write((below if mode == "--below" else relative_to)(read_text(arguments[2]), arguments[1]))
             return 0
-        return print_unjudged(arguments) if mode is None else print_workspace_split(mode, arguments[1:])
+        return print_unjudged(arguments, test_code_file) if mode is None else print_workspace_split(mode, arguments[1:])
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"mutants_unjudged: cannot read the input: {error!r}", file=sys.stderr)
         return 2

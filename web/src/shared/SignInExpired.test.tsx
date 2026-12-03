@@ -84,7 +84,7 @@ describe('an expired sign-in', () => {
     const { client, state } = clientWithSignIn({ hostname: () => 'localhost', isOnline: () => true })
     state.isExpired = true
     renderApp({ client })
-    expect(await screen.findByText(/Could not reach/)).toHaveTextContent('Could not reach the node: Failed to fetch')
+    expect(await screen.findByText('The node cannot be reached. Try again in a moment.')).toBeInTheDocument()
     expect(screen.queryByText(EXPIRED)).not.toBeInTheDocument()
   })
 

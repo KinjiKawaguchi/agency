@@ -9,7 +9,8 @@ How they fit together:
 - **A pull request** runs `ci.yml`, whose jobs call the reusable check workflows (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`): these checks are the
   required ones today. `pr.yml` runs beside it: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its
   reusable workflow, and `pr-result` judges them; its checks are advisory until the ruleset requires `pr-result`. The Android, desktop, mutation and proof
-  workflows still choose their own paths and run on a pull request by their own trigger. The workflows that read a pull request through the API only
+  workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict), and still run on
+  a pull request by their own trigger beside it until those are dropped. The workflows that read a pull request through the API only
   (`criteria`, `machine-ready`, `pr-changes`, `pr-title`) run beside them.
 - **A reusable workflow** has `workflow_call` (and `workflow_dispatch`, to run it by hand from the Actions tab). Its checks report as `<job of the caller> / <job>`
   when another workflow calls it, and by the job's own name when it runs by its own trigger.
@@ -38,7 +39,7 @@ How they fit together:
 | `mutation-web.yml` | `pull_request`, `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). |
 | `pr-title.yml` | `pull_request` | Checks that the title is a Conventional Commits title: it becomes the commit title of the squash merge. |
-| `pr.yml` | `pull_request` | `changes` picks the areas, each picked area calls its workflow, and `pr-result` says whether every picked area passed. |
+| `pr.yml` | `pull_request`, `workflow_dispatch` | `changes` picks the areas, each picked area calls its workflow, and `pr-result` says whether every picked area passed. By hand it picks every area and counts only on a snapshot branch (`test/keep-data-vX.Y.Z`), where `release-snapshot.yml` runs it. |
 | `proto-kani.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The Kani proofs of the protocol crate's acceptance gates (`docs/proto-proofs.md`; advisory). |
 | `release-please.yml` | `push` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. |
 | `release-snapshot.yml` | `workflow_call`, `workflow_dispatch` | Keeps what a node release wrote under `testdata/releases/` and opens the pull request for it. |
@@ -48,6 +49,6 @@ How they fit together:
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format, the tests of the workspace, clippy and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
-| `tla-model.yml` | `pull_request` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught (advisory). |
+| `tla-model.yml` | `pull_request`, `workflow_call` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught (advisory). |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |

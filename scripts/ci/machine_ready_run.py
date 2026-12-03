@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 
-from machine_ready import Result, decide, eligible
+from machine_ready import Result, decide, eligible, is_leg, not_judged
 
 BOT = "github-actions[bot]"
 CONFIG_PATH = ".github/machine-ready.json"
@@ -131,6 +131,16 @@ def settle(gh, repo: str, number: int, head: str, results: list[Result], config:
     return "not eligible: " + "; ".join(f"{result.rule}: {result.detail}" for result in results if not result.ok)
 
 
+def with_not_judged(gh, repo: str, run: dict) -> dict:
+    """A leg of the mutation run that finished green, with what its warnings say of the mutants it left (`not_judged`): such a leg is green because
+    nothing it judged was wrong, not because it judged all it was given. Only a leg that has annotations is asked about, and one call each."""
+    annotated = (run.get("output") or {}).get("annotations_count") or 0
+    if not is_leg(run["name"]) or run.get("conclusion") != "success" or not annotated:
+        return run
+    annotations = gh.pages(f"repos/{repo}/check-runs/{int(run['id'])}/annotations?per_page=100")
+    return {**run, "not_judged": not_judged(annotations)}
+
+
 def evaluate(gh, repo: str, number: int, head: str, own: str) -> str:
     pr = read_pr(gh, repo, number)
     if pr["head_sha"] != head:
@@ -138,7 +148,7 @@ def evaluate(gh, repo: str, number: int, head: str, own: str) -> str:
     branch = default_branch(gh, repo)
     config = read_config(gh, repo, branch)
     files = gh.pages(f"repos/{repo}/pulls/{number}/files?per_page=100")
-    runs = gh.pages(f"repos/{repo}/commits/{head}/check-runs?per_page=100", "check_runs")
+    runs = [with_not_judged(gh, repo, run) for run in gh.pages(f"repos/{repo}/commits/{head}/check-runs?per_page=100", "check_runs")]
     results = decide(pr, files, runs, required_checks(gh, repo, branch), config, repo, branch, own)
     return settle(gh, repo, number, head, results, config)
 

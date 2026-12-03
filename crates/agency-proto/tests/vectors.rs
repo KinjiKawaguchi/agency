@@ -110,6 +110,11 @@ fn vectors_match_testdata() {
         "fundingAccount": funding_account_vector(),
         "orgWithTargets": org_with_targets(&key, &org_in_units(&key, &org_moved_to_units(&key, &org))),
     });
+    // The json! above is at the macro's recursion limit, so the newest entries join it here.
+    let actual = with_entries(
+        actual,
+        [("p256HighS", p256_high_s(&canonical_of(&comment).unwrap()))],
+    );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {
         std::fs::write(path, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
@@ -120,4 +125,16 @@ fn vectors_match_testdata() {
     )
     .unwrap();
     assert_eq!(actual, expected);
+}
+
+/// `vectors` with `entries` added at the top level.
+fn with_entries<const N: usize>(
+    vectors: serde_json::Value,
+    entries: [(&str, serde_json::Value); N],
+) -> serde_json::Value {
+    let serde_json::Value::Object(mut map) = vectors else {
+        unreachable!("the vectors are an object")
+    };
+    map.extend(entries.map(|(name, value)| (name.to_owned(), value)));
+    serde_json::Value::Object(map)
 }
