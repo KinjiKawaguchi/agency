@@ -46,7 +46,16 @@ export const inbox = {
   loading: 'Reading the requests.',
   empty: { title: 'No requests', text: 'New ones from your teams appear here.' },
   noMatch: { title: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
-  failed: { title: 'Requests could not be read', retry: 'Read again' },
+  failed: {
+    title: 'Requests could not be read',
+    retry: 'Read again',
+    /** The node does not answer: no connection, or no answer in time. */
+    unreachable: 'The node cannot be reached. Try again in a moment.',
+    /** The node answered and did not give the requests (401, 403, another 4xx). It says only what happened; reading again is by hand. */
+    refused: 'The node did not give the requests.',
+    /** Any other failed answer: one that cannot be read or is too large, a redirect, a 5xx. */
+    other: 'The node could not give the requests just now. Try again in a moment.',
+  },
   detail: {
     back: 'Inbox',
     from: (name: string, when: string) => `From ${name} · ${when}`,

@@ -2,7 +2,8 @@
 # Mutation testing of the Rust lines a pull request changes: cargo-mutants puts each deciding line wrong, one at a time, and runs the tests,
 # which must fail. A mutant they let through is a survivor, and the summary of the run names it (file, line, the change made).
 #
-# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out.
+# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when the run
+# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then).
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -34,6 +35,10 @@ fi
 # It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
 # what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
+# The time limit is known by the clock, not by `timeout`'s status: the Rust coreutils of ubuntu-26.04 answer 137 where GNU's answer 124, so an
+# error status after the limit has passed is the limit (a real kill by the runner comes sooner, and stays an error).
+limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
+started="${SECONDS}"
 set +e
 timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
   cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
@@ -41,6 +46,7 @@ timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTE
   --cargo-arg=--locked --output "${work}"
 status=$?
 set -e
+case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds}" ] && status=124 ;; esac
 
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
@@ -78,7 +84,7 @@ timeouts="$(named Timeout)"
 
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
 case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
-if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ]; }; then
+if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || [ "${judged}" -lt "${planned}" ]; }; then
   exit 1
 fi
 exit 0

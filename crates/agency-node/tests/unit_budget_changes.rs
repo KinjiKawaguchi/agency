@@ -292,6 +292,112 @@ async fn a_held_change_is_checked_again_when_it_is_signed() {
     assert_eq!(budget_of(&alice, "web"), Some(60));
 }
 
+/// The held change `handle` as its file is.
+fn held_file(alice: &Running, handle: &str) -> pending_root::PendingRootChange {
+    let all = alice.node.store().pending_roots();
+    all.into_iter().find(|one| one.id == handle).unwrap()
+}
+
+/// A run of `agency root-sign` that stops after the version is kept and before the held change is settled: here the
+/// version cannot be queued for the other team's node (the outbox cannot be written), so `sign_held` ends at that point,
+/// as a node that stopped there would. The change is read as signed, so a later run does not sign it again, even once a
+/// command has taken the budget back to what it was (TLC's counterexample to `AppliedOnce` in spec/owner-changes).
+#[tokio::test]
+async fn a_change_whose_version_is_out_is_not_signed_again_after_a_stop_before_it_was_settled() {
+    use std::os::unix::fs::PermissionsExt;
+    let (alice, _) = with_guest().await;
+    put_org_in_units(
+        &alice,
+        json!([
+            { "id": "product", "label": "Product", "head": "alice" },
+            { "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() } },
+            { "id": "site", "label": "Site", "parent": "product", "team": { "node": "https://bob.example" } },
+            { "id": "web", "label": "Web", "parent": "product" },
+        ]),
+        json!([]),
+        &[("alice", "product")],
+        "product",
+    );
+    // bob's node lists every capability, so the version may be signed and is queued for it.
+    let at = agency_proto::clock::format(alice.node.now());
+    let bob = agency_core::peer_about::PeerAbout {
+        about: Some(agency_proto::about::About::of_release("0.2.0")),
+        read_at: Some(at.clone()),
+        tried_at: at,
+        ..agency_core::peer_about::PeerAbout::default()
+    };
+    let abouts = std::collections::BTreeMap::from([("https://bob.example".to_owned(), bob)]);
+    alice
+        .node
+        .store()
+        .save_peer_abouts(&id("acme"), &abouts)
+        .unwrap();
+    alice.root_keys.ask_presence(true);
+    let handle = pending(request(&alice, set("web", 50)).unwrap());
+    let version = body(&alice).version;
+    let outbox = alice.data_dir().join("outbox");
+    std::fs::create_dir_all(&outbox).unwrap();
+    std::fs::set_permissions(&outbox, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let stopped =
+        pending_root::sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle)).await;
+    std::fs::set_permissions(&outbox, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(stopped.is_err(), "the run ends before it settles");
+    assert_eq!(body(&alice).version, version + 1, "the version is kept");
+    assert_eq!(budget_of(&alice, "web"), Some(50));
+    assert!(held_ids(&alice).is_empty(), "it is signed, not waiting");
+    alice.root_keys.ask_presence(false);
+    set_budgets(&alice.node, &id("acme"), vec![(id("web"), None)]).unwrap();
+    alice.root_keys.ask_presence(true);
+    let again = pending_root::sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle))
+        .await
+        .unwrap();
+    assert!(again.signed.is_empty());
+    assert_eq!(budget_of(&alice, "web"), None, "the command's");
+    assert_eq!(
+        body(&alice).version,
+        version + 2,
+        "the command's version only"
+    );
+    assert!(
+        pending_root::refuse(&alice.node, &handle).is_err(),
+        "a signed change is not refused"
+    );
+}
+
+/// A mark names a version only with its digest: a node that stopped before the version was published, and a version a
+/// command wrote later under the same number, leave the change waiting, and it is signed as any other.
+#[tokio::test]
+async fn a_mark_whose_version_was_never_published_leaves_the_change_waiting() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let handle = pending(request(&alice, set("app", 50)).unwrap());
+    let next = body(&alice).version + 1;
+    let stopped = pending_root::PendingRootChange {
+        signing: Some(pending_root::SigningMark {
+            version: next,
+            digest: "a version that was never published".into(),
+        }),
+        ..held_file(&alice, &handle)
+    };
+    alice.node.store().put_pending_root(&stopped).unwrap();
+    assert_eq!(held_ids(&alice), vec![handle.clone()]);
+    alice.root_keys.ask_presence(false);
+    given(&alice, &[("web", 70)]);
+    alice.root_keys.ask_presence(true);
+    assert_eq!(
+        body(&alice).version,
+        next,
+        "a command wrote the version the mark names"
+    );
+    assert_eq!(
+        held_ids(&alice),
+        vec![handle],
+        "another version under the same number"
+    );
+    assert_eq!(sign_all(&alice).await.signed.len(), 1);
+    assert_eq!(budget_of(&alice, "app"), Some(50));
+}
+
 /// A unit's label is text someone wrote: it stays inside its quotes in the presence prompt and cannot read as a change.
 #[tokio::test]
 async fn a_crafted_unit_label_stays_inside_its_quotes_in_the_prompt() {

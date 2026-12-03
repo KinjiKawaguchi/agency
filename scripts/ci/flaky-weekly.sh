@@ -57,7 +57,8 @@ done
 while IFS=$'\t' read -r id branch url total window; do
   [ -n "$id" ] || continue
   [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
-  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name == "rust" or .name == "web" or .name == "e2e") | .id')"
+  # The jobs that write a flaky report: named for the job of ci.yml alone before the checks became reusable workflows, `<job of ci.yml> / <job>` since.
+  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | IN("rust", "web", "e2e", "rust / test", "web / test", "e2e / browser")) | .id')"
   for job in $jobs; do
     gh api "repos/$repo/check-runs/$job/annotations" --paginate \
       | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"

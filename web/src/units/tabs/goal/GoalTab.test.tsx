@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../../../api/client'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
@@ -29,6 +30,32 @@ it('reads the numbers a few times, not again and again, for a viewer the node re
   await new Promise((resolve) => setTimeout(resolve, 1500))
   await waitFor(() => expect(reads).toBeGreaterThan(0))
   expect(reads, 'a refused read is not asked again every time the tab and the page trade places').toBeLessThanOrEqual(12)
+})
+
+it('does not ask a viewer the node refuses the numbers to again when the window comes back', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW })
+  let reads = 0
+  const client = createApiClient((request) => {
+    if (new URL(request.url).pathname === '/api/orgs/acme/outcomes') reads += 1
+    return node.handle(request)
+  })
+  renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+  await card('Activation')
+  await waitFor(() => expect(reads).toBeGreaterThan(0))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const settled = reads
+  try {
+    for (let comeBack = 0; comeBack < 3; comeBack += 1) {
+      await act(async () => {
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+      })
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(reads, 'a refusal is the same at every read, so coming back to the window does not ask for it again').toBe(settled)
+  } finally {
+    focusManager.setFocused(undefined)
+  }
 })
 
 it('shows the nearest target above as a reference, and does not give it to the unit', async () => {
