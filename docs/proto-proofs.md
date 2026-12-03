@@ -73,7 +73,7 @@ overflow checks, and memory checks remain enabled: hitting the bound is a failed
 verification, not a proof.
 
 The `proto-kani` CI check is initially advisory: it is not a required ruleset
-check and the merge daemon lists that exact name as advisory. A proof failure
+check and `.github/advisory-checks` lists that exact name as advisory. A proof failure
 still appears as a failed job. It must not become a train requirement until its
 runtime and reproducibility have been reviewed.
 

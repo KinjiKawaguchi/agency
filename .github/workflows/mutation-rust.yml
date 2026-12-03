@@ -16,12 +16,13 @@ on:
       - scripts/ci/mutants-in-diff.sh
       - .github/workflows/mutation-rust.yml
       - '.github/actions/**'
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mutation-rust-${{ github.ref }}
+  group: mutation-rust-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -3,7 +3,7 @@
 //! message written to it. They are the owner's routes, since on the node's machine every loopback client is the
 //! owner; the agent's name in the path is what the checks of `agency_core::agent_tools` hold each call to.
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
-use agency_core::agent_tools;
+use agency_core::agent_tools::{self, By};
 use agency_core::error::Error;
 use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask};
 use agency_proto::runtime::Decided;
@@ -74,7 +74,7 @@ async fn post_close(
     let result = async {
         let (org, team) = team_of(&org, &team)?;
         let close: AgentClose = json_body(&bytes, "closing")?;
-        agent_tools::close(&api.node, &org, &team, &name, close).await?;
+        agent_tools::close(&api.node, &org, &team, &name, By::OwnersMachine, close).await?;
         Ok(Decided {})
     };
     respond(result.await)
@@ -86,7 +86,7 @@ async fn get_directory(
 ) -> Response {
     let result = async {
         let (org, team) = team_of(&org, &team)?;
-        agent_tools::directory(&api.node, &org, &team, &name).await
+        agent_tools::directory(&api.node, &org, &team, &name, By::OwnersMachine).await
     };
     respond(result.await)
 }
@@ -104,7 +104,7 @@ async fn post_ask(
     let result = async {
         let (org, team) = team_of(&org, &team)?;
         let ask: Ask = json_body(&bytes, "request")?;
-        agent_tools::ask(&api.node, &org, &team, &name, ask).await
+        agent_tools::ask(&api.node, &org, &team, &name, By::OwnersMachine, ask).await
     };
     respond(result.await)
 }
@@ -115,7 +115,7 @@ async fn get_requests(
 ) -> Response {
     let result = async {
         let (org, team) = team_of(&org, &team)?;
-        agent_tools::inbox(&api.node, &org, &team, &name).await
+        agent_tools::inbox(&api.node, &org, &team, &name, By::OwnersMachine).await
     };
     respond(result.await)
 }
@@ -128,7 +128,7 @@ async fn post_reply(
     let result = async {
         let (org, team) = team_of(&org, &team)?;
         let reply: AgentReply = json_body(&bytes, "reply")?;
-        agent_tools::reply(&api.node, &org, &team, &name, reply).await?;
+        agent_tools::reply(&api.node, &org, &team, &name, By::OwnersMachine, reply).await?;
         Ok(Decided {})
     };
     respond(result.await)
@@ -142,7 +142,7 @@ async fn post_talk_reply(
     let result = async {
         let (org, team) = team_of(&org, &team)?;
         let reply: AgentTalkReply = json_body(&bytes, "answer")?;
-        agent_tools::talk_reply(&api.node, &org, &team, &name, reply).await
+        agent_tools::talk_reply(&api.node, &org, &team, &name, By::OwnersMachine, reply).await
     };
     respond(result.await)
 }
@@ -156,7 +156,8 @@ async fn post_agent_message(
     let result = async {
         let (org, team) = team_of(&org, &team)?;
         let to_send: agent_tools::ToSend = json_body(&bytes, "agent message")?;
-        agent_tools::write_agent_message(&api.node, &org, &team, &name, to_send).await
+        agent_tools::write_agent_message(&api.node, &org, &team, &name, By::OwnersMachine, to_send)
+            .await
     };
     respond(result.await)
 }
@@ -168,7 +169,7 @@ async fn get_agent_messages(
 ) -> Response {
     let result = async {
         let (org, team) = team_of(&org, &team)?;
-        agent_tools::agent_message_log(&api.node, &org, &team, &name).await
+        agent_tools::agent_message_log(&api.node, &org, &team, &name, By::OwnersMachine).await
     };
     respond(result.await)
 }
