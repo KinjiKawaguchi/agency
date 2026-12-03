@@ -97,6 +97,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
+    (('android/app/src/main/kotlin/agency/android/app/signing/**', 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'), ('android', 'proofs'), 'the authenticated signing lifecycle'),
     (('android/app/src/main/kotlin/agency/android/app/talk/drafts/**',), ('android', 'proofs'), 'the draft lifecycle model maps to this store'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),

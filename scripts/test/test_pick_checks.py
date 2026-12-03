@@ -65,6 +65,7 @@ EXAMPLES = {
     'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
     'the Apple apps and their scripts': ('apple/scripts/test/run.sh', {'apple'}),
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
+    'the authenticated signing lifecycle': ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt', {'android', 'proofs'}),
     'the draft lifecycle model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/drafts/FileMessageDraftStore.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
@@ -92,6 +93,12 @@ class RulesTest(unittest.TestCase):
             with self.subTest(why):
                 got, reason = PICK.areas_of(path)
                 self.assertEqual((set(got), reason), (areas, why), f'{path} is read by another rule')
+
+    def test_both_android_signing_paths_select_their_lifecycle_proof(self):
+        for path in ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/signing/MessageSigner.kt'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'android', 'proofs'})
 
     def test_a_rule_names_only_known_areas(self):
         for patterns, areas, why in PICK.RULES:

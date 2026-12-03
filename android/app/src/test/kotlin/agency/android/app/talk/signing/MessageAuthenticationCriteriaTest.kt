@@ -21,7 +21,6 @@ import org.robolectric.annotation.Config
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], shadows = [CapturedBiometricPrompt::class])
-@org.junit.Ignore("#1857: message signing criteria")
 class MessageAuthenticationCriteriaTest {
     @Before fun setup() { Dispatchers.setMain(UnconfinedTestDispatcher()); CapturedBiometricPrompt.failStart = false }
     @After fun reset() { Dispatchers.resetMain() }
