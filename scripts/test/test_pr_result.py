@@ -1,0 +1,188 @@
+"""The verdict of pr.yml's `pr-result` job and the table of times (agency#1823), and that pr.yml holds together with the script."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+PR_YML = ROOT / '.github' / 'workflows' / 'pr.yml'
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / 'scripts' / 'ci' / f'{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+RESULT = load('pr_result')
+AREAS = tuple(RESULT.AREA_JOBS)
+
+
+def run_needs(picked: set[str], results: dict[str, str] | None = None, changes: str = 'success') -> dict:
+    """The `needs` of pr-result when `picked` areas were picked: each picked area passed, the others were skipped, unless `results` says otherwise."""
+    outputs = {area: ('true' if area in picked else 'false') for area in AREAS}
+    needs = {'changes': {'result': changes, 'outputs': outputs}}
+    for area, job in RESULT.AREA_JOBS.items():
+        needs[job] = {'result': 'success' if area in picked else 'skipped', 'outputs': {}}
+    for job, result in (results or {}).items():
+        needs[job] = {'result': result, 'outputs': {}}
+    return needs
+
+
+class Verdict(unittest.TestCase):
+    def test_what_was_picked_passed_and_the_rest_was_left_out(self) -> None:
+        ok, lines = RESULT.verdict(run_needs({'rust', 'e2e'}))
+        self.assertTrue(ok, lines)
+
+    def test_a_change_that_picks_nothing_still_passes(self) -> None:
+        ok, lines = RESULT.verdict(run_needs(set()))
+        self.assertTrue(ok, lines)
+
+    def test_a_picked_area_that_failed_or_was_cancelled_fails(self) -> None:
+        for result in ('failure', 'cancelled'):
+            ok, lines = RESULT.verdict(run_needs({'rust', 'web'}, {'area-web': result}))
+            self.assertFalse(ok, result)
+            self.assertTrue(any('area-web' in line and result in line for line in lines), lines)
+
+    def test_a_picked_area_that_was_skipped_fails(self) -> None:
+        ok, lines = RESULT.verdict(run_needs({'rust'}, {'area-rust': 'skipped'}))
+        self.assertFalse(ok)
+        self.assertTrue(any('area-rust should be success' in line for line in lines), lines)
+
+    def test_an_area_that_was_not_picked_but_ran_fails(self) -> None:
+        ok, _ = RESULT.verdict(run_needs({'rust'}, {'area-web': 'success'}))
+        self.assertFalse(ok)
+
+    def test_a_changes_job_that_did_not_pass_fails_though_every_area_was_skipped(self) -> None:
+        for result in ('failure', 'cancelled', 'skipped'):
+            needs = run_needs(set(), changes=result)
+            ok, lines = RESULT.verdict(needs)
+            self.assertFalse(ok, result)
+            self.assertTrue(any(line.startswith('changes:') for line in lines), lines)
+
+    def test_no_changes_job_in_the_results_fails(self) -> None:
+        needs = run_needs(set())
+        del needs['changes']
+        self.assertFalse(RESULT.verdict(needs)[0])
+
+    def test_an_area_the_pick_does_not_answer_fails(self) -> None:
+        needs = run_needs({'rust'})
+        del needs['changes']['outputs']['web']
+        ok, lines = RESULT.verdict(needs)
+        self.assertFalse(ok)
+        self.assertTrue(any(line.startswith('web:') for line in lines), lines)
+        needs['changes']['outputs']['web'] = ''
+        self.assertFalse(RESULT.verdict(needs)[0])
+
+    def test_a_job_the_script_does_not_know_that_failed_fails(self) -> None:
+        self.assertFalse(RESULT.verdict(run_needs({'rust'}, {'area-new': 'failure'}))[0])
+        self.assertTrue(RESULT.verdict(run_needs({'rust'}, {'area-new': 'skipped'}))[0])
+
+    def test_an_area_without_a_job_yet_is_not_judged(self) -> None:
+        needs = run_needs({'rust'})
+        needs['changes']['outputs'].update({'android': 'true', 'mutation': 'true'})
+        self.assertTrue(RESULT.verdict(needs)[0])
+
+    def test_a_job_that_is_not_in_the_results_is_not_a_pass(self) -> None:
+        needs = run_needs({'rust'})
+        del needs['area-rust']
+        self.assertFalse(RESULT.verdict(needs)[0])
+
+    def test_the_command_exits_with_the_verdict(self) -> None:
+        import json
+        script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
+        def exit_code(needs: str | None) -> int:
+            env = {key: value for key, value in os.environ.items() if key != 'NEEDS'}
+            if needs is not None:
+                env['NEEDS'] = needs
+            return subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True).returncode
+        self.assertEqual(exit_code(json.dumps(run_needs({'web'}))), 0)
+        self.assertEqual(exit_code(json.dumps(run_needs({'web'}, {'area-web': 'failure'}))), 1)
+        self.assertEqual(exit_code('not json'), 1)
+        self.assertEqual(exit_code(None), 1)
+
+    def test_a_value_of_the_event_with_a_control_character_does_not_start_a_log_line(self) -> None:
+        ok, lines = RESULT.verdict(run_needs({'rust'}, {'area-rust': '::error::x\nfailure'}))
+        self.assertFalse(ok)
+        self.assertFalse(any('\n' in line for line in lines))
+
+
+class Timings(unittest.TestCase):
+    def job(self, name: str, created: str, started: str, completed: str, conclusion: str = 'success') -> dict:
+        return {'name': name, 'conclusion': conclusion, 'status': 'completed', 'created_at': created, 'started_at': started, 'completed_at': completed}
+
+    def test_the_wait_is_created_to_started_and_the_run_started_to_completed(self) -> None:
+        rows = RESULT.timings([self.job('rust / test', '2026-12-03T10:00:00Z', '2026-12-03T10:00:20Z', '2026-12-03T10:03:25Z')])
+        self.assertEqual(rows[-1], '| rust / test | success | 20 s | 3 min 5 s |')
+
+    def test_a_skipped_job_has_no_times_and_the_job_that_writes_the_table_is_not_in_it(self) -> None:
+        rows = RESULT.timings([
+            self.job('area-web', '2026-12-03T10:00:00Z', '2026-12-03T10:00:00Z', '2026-12-03T10:00:00Z', 'skipped'),
+            self.job('pr-result', '2026-12-03T10:00:00Z', '2026-12-03T10:00:05Z', '2026-12-03T10:00:09Z'),
+        ])
+        self.assertEqual(rows[2:], ['| area-web | skipped | - | - |'])
+
+    def test_a_job_that_has_not_finished_has_no_run_time(self) -> None:
+        rows = RESULT.timings([{'name': 'e2e', 'status': 'in_progress', 'conclusion': None, 'created_at': '2026-12-03T10:00:00Z', 'started_at': '2026-12-03T10:00:10Z', 'completed_at': None}])
+        self.assertEqual(rows[-1], '| e2e | in_progress | 10 s | - |')
+
+    def test_a_name_cannot_break_the_table_or_a_log_line(self) -> None:
+        rows = RESULT.timings([self.job('a | b\nc', '2026-12-03T10:00:00Z', '2026-12-03T10:00:00Z', '2026-12-03T10:00:01Z')])
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[-1].count('|'), 5)
+
+
+class PrYml(unittest.TestCase):
+    """pr.yml and pr_result.py name the same jobs, and the picker's areas are the ones the outputs carry."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.document = yaml.safe_load(PR_YML.read_text())
+        cls.jobs = cls.document['jobs']
+
+    def test_every_area_of_the_script_has_a_job_that_calls_its_workflow_when_picked(self) -> None:
+        for area, job in RESULT.AREA_JOBS.items():
+            with self.subTest(area=area):
+                self.assertIn(job, self.jobs)
+                self.assertEqual(self.jobs[job]['needs'], 'changes')
+                self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
+                self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{area}.yml')
+                self.assertEqual(self.jobs['changes']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
+
+    def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
+        area_jobs = {name for name in self.jobs if name.startswith('area-')}
+        self.assertEqual(area_jobs, set(RESULT.AREA_JOBS.values()))
+        self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | area_jobs)
+
+    def test_pr_result_runs_whatever_the_other_jobs_did(self) -> None:
+        self.assertEqual(self.jobs['pr-result']['if'], 'always()')
+
+    def test_the_areas_have_the_names_the_picker_prints(self) -> None:
+        picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'
+        printed = subprocess.run([sys.executable, '-I', '-B', str(picker), '--all'], capture_output=True, text=True, check=True).stdout
+        names = {line.split('=')[0] for line in printed.splitlines()}
+        self.assertTrue(set(RESULT.AREA_JOBS) <= names, set(RESULT.AREA_JOBS) - names)
+
+    def test_the_picker_is_the_base_commits_and_reads_the_change_from_base_to_head(self) -> None:
+        step = next(step for step in self.jobs['changes']['steps'] if step.get('id') == 'pick')
+        self.assertIn('git show "$BASE_SHA:scripts/ci/pick-checks.py"', step['run'])
+        self.assertIn('--repo . "$BASE_SHA" "$HEAD_SHA"', step['run'])
+        self.assertIn('set -o pipefail', step['run'])
+        self.assertEqual(step['env']['BASE_SHA'], '${{ github.event.pull_request.base.sha }}')
+        self.assertEqual(step['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
+
+    def test_it_listens_to_pull_requests_only_and_one_run_for_each_replaces_the_one_before(self) -> None:
+        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request'})
+        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number }}', 'cancel-in-progress': True})
+
+
+if __name__ == '__main__':
+    unittest.main()

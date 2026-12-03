@@ -29,6 +29,7 @@ on:
       - desktop-windows-installer
       - mutation-rust
       - mutation-web
+      - pr
       - pr-changes
       - pr-title
       - proto-kani
