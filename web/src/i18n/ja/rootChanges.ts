@@ -1,4 +1,4 @@
-// Changes held for the root key's signature. A file of its own with no runtime import, as `en/rootChanges.ts`.
+// Changes held for the signature of the root key. A file of its own with no runtime import, as en/rootChanges.ts.
 import type { Messages } from '../en'
 
 export const rootChanges: Messages['desk']['rootChanges'] = {

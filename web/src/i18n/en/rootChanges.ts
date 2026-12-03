@@ -1,5 +1,5 @@
-// Changes held for the root key's signature, as the inbox and a unit's budget tell them.
-// A file of its own with no runtime import, so that the desktop's word generator can read it.
+// Changes held for the signature of the root key, as the inbox and the budget of a unit tell them.
+// A file of its own with no runtime import, so that the word generator of the desktop can read it.
 import type { Around } from './around'
 
 export const rootChanges = {
