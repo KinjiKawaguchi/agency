@@ -1,0 +1,18 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..4ed7983 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,13 @@
++pub fn record(out: &mut Vec<bool>, n: u32) {
++    #[cfg_attr(miri, mutants::skip)]
++    out.push(n > 3);
++}
++
++pub fn keep(out: &mut Vec<bool>, ok: bool) {
++    out.push(ok);
++}
++
++pub fn gate(out: &mut Vec<bool>, n: u32) {
++    #[cfg_attr(miri, mutants::skip)]
++    keep(out, n > 4);
++}

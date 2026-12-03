@@ -1,0 +1,4 @@
+pub fn record(out: &mut Vec<bool>, n: u32) {
+    #[rustfmt::test]
+    out.push(n > 3);
+}

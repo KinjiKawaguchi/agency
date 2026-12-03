@@ -35,7 +35,8 @@
     "crates/*/src/**/*_tests.rs",
     "web/src/**/*.test.ts",
     "web/src/**/*.test.tsx",
-    "scripts/test/**"
+    "scripts/test/**",
+    "scripts/ci/rust-items/**"
   ],
   "notTestFiles": [
     "crates/*/src/bin/**"
