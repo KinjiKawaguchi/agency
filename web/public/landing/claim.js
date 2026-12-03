@@ -1,7 +1,8 @@
-// The script of the public landing page of a claim link (/claim). It runs before any sign-in, so it knows nothing of the node:
-// it takes the code from the address (`#code=…`), removes the fragment from the address at once, keeps the code in this
-// tab's session storage for the page that comes after the sign-in (/claim/continue), and words the page in the browser's
-// language. The code goes nowhere else: no request, no log, no other storage.
+// The script of the landing page of a claim link (/claim). Behind Cloudflare Access the person has signed in before it runs
+// (the code waited in the address's fragment through the sign-in); it knows nothing of the node either way: it takes the
+// code from the address (`#code=…`), removes the fragment from the address at once, keeps the code in this tab's session
+// storage for the next page (/claim/continue), and words the page in the browser's language. The code goes nowhere else:
+// no request, no log, no other storage.
 ;(function (scope) {
   const KEY = 'agency.claimCode'
   const SHAPE = /^[A-Za-z0-9_-]{8,200}$/
