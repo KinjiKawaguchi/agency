@@ -129,6 +129,27 @@ impl Words {
         }
     }
 
+    pub const fn failed_unreachable(self) -> &'static str {
+        match self {
+            Self::English => "The node cannot be reached. Try again in a moment.",
+            Self::Japanese => "ノードに接続できません。少し待って、もう一度試してください。",
+        }
+    }
+
+    pub const fn failed_refused(self) -> &'static str {
+        match self {
+            Self::English => "The node did not give this device the requests.",
+            Self::Japanese => "ノードは、この端末にリクエストの一覧を渡しませんでした。",
+        }
+    }
+
+    pub const fn failed_other(self) -> &'static str {
+        match self {
+            Self::English => "The node could not give the requests just now. Try again in a moment.",
+            Self::Japanese => "ノードがいま、リクエストを返せませんでした。少し待って、もう一度試してください。",
+        }
+    }
+
     pub const fn back(self) -> &'static str {
         match self {
             Self::English => "Inbox",

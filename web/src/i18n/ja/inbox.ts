@@ -44,7 +44,13 @@ export const inbox: Messages['desk']['inbox'] = {
   loading: '読み込み中です。',
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。' },
   noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
-  failed: { title: 'リクエストを読み込めませんでした', retry: 'もう一度読み込む' },
+  failed: {
+    title: 'リクエストを読み込めませんでした',
+    retry: 'もう一度読み込む',
+    unreachable: 'ノードに接続できません。少し待って、もう一度試してください。',
+    refused: 'ノードは、この端末にリクエストの一覧を渡しませんでした。',
+    other: 'ノードがいま、リクエストを返せませんでした。少し待って、もう一度試してください。',
+  },
   detail: {
     back: 'インボックス',
     from: (name, when) => `${name} から · ${when}`,
