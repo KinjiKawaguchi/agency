@@ -10,7 +10,7 @@ import { Loading, Skeleton } from '../shared/Skeleton'
 import { formatKpiValue } from './format'
 import { replacedIn } from './numberInput'
 import '../i18n/areas/outcomes'
-import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 /** Every number entered for a KPI, newest first, with where it came from; one that a later entry for its day replaced is marked, not hidden. */
 export function NumberHistory({ org, kpi }: { org: string; kpi: KpiInfo }) {
@@ -34,7 +34,7 @@ export function NumberHistory({ org, kpi }: { org: string; kpi: KpiInfo }) {
         <ol className="oc-entries" aria-label={`${text.title}: ${kpi.label}`}>
           {entries.map((entry, index) => (
             <li key={`${entry.enteredAt}/${entry.date}/${index}`} className={replaced[index] === true ? 'is-replaced' : undefined}>
-              <b>{fmt.shortDate(entry.date)}</b> {formatKpiValue(entry.value, kpi, locale, t.evaluation.units)}
+              <b>{fmt.shortDate(entry.date)}</b> {formatKpiValue(entry.value, kpi, locale, t.durationUnits)}
               <span className="muted">
                 {' · '}
                 {entry.source.kind === 'manual' ? text.manual : text.connector(entry.source.name)}

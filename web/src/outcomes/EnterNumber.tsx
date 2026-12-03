@@ -9,7 +9,7 @@ import { useToast } from '../shared/Toasts'
 import { formatKpiValue } from './format'
 import { checkNumber, type Problem } from './numberInput'
 import '../i18n/areas/outcomes'
-import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 interface Props {
   org: string
@@ -31,7 +31,7 @@ export function EnterNumber({ org, kpi, today }: Props) {
   const save = useMutation({
     mutationFn: (input: Parameters<typeof api.enterNumber>[1]) => api.enterNumber(org, input),
     onSuccess: (entry) => {
-      toast(text.saved(formatKpiValue(entry.value, kpi, locale, t.evaluation.units), entry.date))
+      toast(text.saved(formatKpiValue(entry.value, kpi, locale, t.durationUnits), entry.date))
       setForm((now) => ({ ...now, value: '', note: '' }))
       void queryClient.invalidateQueries({ queryKey: ['outcomes', org] })
       void queryClient.invalidateQueries({ queryKey: ['readings', org] })
