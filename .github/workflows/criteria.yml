@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   criteria-held:
+    # The daemon's train drafts close nothing; the other advisory checks skip them too.
+    if: ${{ !startsWith(github.head_ref, 'train/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -25,6 +25,12 @@ The reason an ignored test names in its title (`it.skip('is loading (#1733)', ..
 
 Blank lines and comments may go. A `#` is a comment only outside Rust (`#[test]` is an attribute); a `*` only as `* text` or `*/`.
 
+An added line is judged only for what can switch a test off: the ignore markers, and `it.only`, `xit`, `xdescribe`, `xtest`, `fit`, `fdescribe`,
+`#[cfg(`, `XCTSkipIf`, `XCTSkipUnless`, `assume...(`, `todo!(`, `unimplemented!(`, and a `return` on a line of its own. The list is not complete: the reviewer of the
+implementation reads what was added in a held file. Other known limits: whitespace inside a string is not compared, a line removed in one test and added in another
+counts as kept (lines are matched as a bag, not by place), and a pull request that does not say `Closes`/`Implements #N` is not checked at all (the keyword is what
+ties it to the issue). A file name or line is printed with its control characters replaced, so that it cannot start a workflow command.
+
 A flag fails the check unless the body has a line `Criteria changed: <why>`: that line is the author's answer, and it stays in the body for
 the reader of the *what*. The other answer is to move the change to a criteria pull request. A pull request with no `Closes #N`, or whose
 issues have no merged criteria pull request, passes.

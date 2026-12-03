@@ -49,6 +49,26 @@ class Lines(unittest.TestCase):
         self.assertIn("loses or changes", self.kept("-  it.skip('is loading (#5)', () => {", "+  it('is not loading', () => {"))
         self.assertIn("loses or changes", self.kept("-  expect(count (#5)).toBe(1)", "+  expect(count).toBe(1)"))
 
+    def test_an_added_line_that_switches_a_test_off_is_flagged(self):
+        for line in ['+  it.only("x", () => {', '+  xit("x", () => {', '+  test.only("x", () => {', '+  fit("x", () => {', '+  xdescribe("x", () => {', '+  xtest("x", () => {', '+  fdescribe("x", () => {', "+#[cfg(any())]", '+#[cfg(feature = "x")]',
+                     "+    try XCTSkipIf(true)", "+    try XCTSkipUnless(false)", "+    assumeTrue(false)", "+    Assume.assumeTrue(false)",
+                     "+    todo!()", "+    unimplemented!();", "+    return;", "+    return", "+        return  ;"]:
+            self.assertIn("switch a test off", self.kept(line) or "", line)
+
+    def test_an_added_line_that_only_looks_like_a_switch_is_not_flagged(self):
+        for line in ["+    let rest = items.iter().skip(1);", "+    return value;", "+    return compute(a);", "+  it('only runs once', () => {", "+  expect(only).toBe(1)",
+                     "+    let fit = fitness(a);", "+    assert!(later.is_some());", "+  describe('skipping', () => {"]:
+            self.assertIsNone(self.kept(line), line)
+
+    def test_a_skip_is_an_ignore_marker_only_of_a_test(self):
+        self.assertIn("ignore marker", self.kept('+  it.skip("x", () => {') or "")
+        self.assertIn("ignore marker", self.kept('+  describe.skip("x", () => {') or "")
+        self.assertIsNone(self.kept("+    let rest = items.iter().skip(1);"))
+        self.assertIn("loses or changes", self.kept("-    let rest = items.iter().skip(1);", "+    let rest = items.iter();") or "")
+
+    def test_a_control_character_of_a_name_does_not_start_a_line(self):
+        self.assertEqual(ch.printable("a.rs\n::error::x\r\x1b[0m"), "a.rs?::error::x??[0m")
+
     def test_the_ignore_off_and_new_tests_added_is_fine(self):
         self.assertIsNone(self.kept("-#[ignore]", "+#[test]", "+fn new_one() { assert!(true); }"))
 
@@ -253,6 +273,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(document["permissions"], {"contents": "read"})
         job = document["jobs"]["criteria-held"]
         self.assertEqual(job["permissions"], {"contents": "read", "pull-requests": "read", "issues": "read"})
+        self.assertEqual(job["if"], "${{ !startsWith(github.head_ref, 'train/') }}")
         checkout = job["steps"][0]
         self.assertEqual(checkout["with"]["ref"], "${{ github.event.pull_request.base.sha }}")
         self.assertIs(checkout["with"]["persist-credentials"], False)

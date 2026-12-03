@@ -34,12 +34,23 @@ TEST_FILES = [
     r"scripts/test/.+",
 ]
 # What turns a test off. Taking it off is how an implementation turns a criterion on, so it is not a change of the criterion.
-IGNORE_MARKERS = re.compile(r'#\[ignore(?:\s*=\s*"[^"]*")?\]|\.skip\b|@Ignore(?:\([^)]*\))?|@Disabled(?:\([^)]*\))?|throw XCTSkip\([^)]*\)')
+IGNORE_MARKERS = re.compile(r'#\[ignore(?:\s*=\s*"[^"]*")?\]|\b(?P<word>it|test|describe)\.skip\b|@Ignore(?:\([^)]*\))?|@Disabled(?:\([^)]*\))?|throw XCTSkip\([^)]*\)')
+# What else an added line can do to switch a test off: run only some tests, rename a test to one that is not run, compile it out, skip it on a
+# condition, or end it before its first assertion. The list is not complete: an added line is judged by these and no further.
+SWITCHES_OFF = re.compile(
+    r"\b(?:it|test|describe)\.only\b|\b(?:xit|xdescribe|xtest|fit|fdescribe)\(|#\[cfg\(|\bXCTSkip(?:If|Unless)\b|\b[aA]ssume\w*\(|\b(?:todo|unimplemented)!\(|^\s*return\s*;?\s*$"
+)
 # The reason an ignored test names in its title (`it.skip("is loading (#1733)", ...)`) goes with the marker when the test is turned on.
 TITLE_REASON = re.compile(r"[ \t]*\(#\d+\)(?=['\"`])")
-TODO = re.compile(r"\.todo\b")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+TODO = re.compile(r"\b(?:it|test|describe)\.todo\b")
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|implements)[ \t]+#(\d+)", re.IGNORECASE)
 ANSWER = re.compile(r"^[ \t]*Criteria changed:[ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
+
+
+def printable(text: str) -> str:
+    """The text with its control characters replaced, so that a file name cannot start a line of its own (`::error::` is a command)."""
+    return CONTROL.sub("?", text)
 
 
 def is_test_file(path: str) -> bool:
@@ -51,7 +62,7 @@ def criteria_marker(number: int) -> re.Pattern[str]:
 
 
 def normal(line: str) -> str:
-    return " ".join(TITLE_REASON.sub("", IGNORE_MARKERS.sub("", line)).split())
+    return " ".join(TITLE_REASON.sub("", IGNORE_MARKERS.sub(lambda marker: marker.group("word") or "", line)).split())
 
 
 def changed(patch: str, sign: str) -> list[str]:
@@ -76,6 +87,8 @@ def kept_lines(patch: str, name: str) -> str | None:
     for line in changed(patch, "+"):
         if IGNORE_MARKERS.search(line):
             return f"adds the ignore marker in `{line.strip()[:70]}`"
+        if SWITCHES_OFF.search(line):
+            return f"adds a line that can switch a test off: `{line.strip()[:70]}`"
     added = Counter(normal(line) for line in changed(patch, "+"))
     for line in changed(patch, "-"):
         text = line.strip()
@@ -154,7 +167,7 @@ def main() -> int:
     except (subprocess.CalledProcessError, KeyError, ValueError) as error:
         print(f"criteria-held could not read the pull request: {type(error).__name__}", file=sys.stderr)
         return 1
-    text = "\n".join(f"- {line}" for line in lines)
+    text = "\n".join(f"- {printable(line)}" for line in lines)
     print(f"{'ok' if ok else 'FLAGGED'}\n{text}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
