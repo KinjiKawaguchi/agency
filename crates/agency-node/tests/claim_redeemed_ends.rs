@@ -9,6 +9,7 @@ use agency_core::ErrorKind;
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
+use agency_proto::{Custody, Device, Timestamp};
 use common::access::{access_token, behind_access_with_runtime, PUBLIC_HOST};
 use common::{id, Running};
 
@@ -228,5 +229,86 @@ async fn an_ended_claim_is_not_told_as_waiting() {
         told.is_err(),
         "the ended claim is told as {:?}",
         told.map(|one| one.state)
+    );
+}
+
+/// What a signing run does before the mark: the seat becomes a member of the version with `key` as its device.
+fn host_as_the_signing_does(alice: &Running, seat: &str, email: &str, key: &AccountKey) {
+    let public = key.public();
+    let device = Device::new(
+        public.device_id(),
+        "Firefox on Windows".to_owned(),
+        public.clone(),
+        Timestamp::parse(&alice.node.now_text()).unwrap(),
+    )
+    .with_custody(Custody::Browser);
+    seats::host_seat(&alice.node, &id("acme"), &id(seat), device, email).unwrap();
+}
+
+fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
+    alice
+        .node
+        .store()
+        .claims()
+        .into_iter()
+        .find(|(_, record)| record.email == CAROL)
+        .expect("carol's claim")
+        .1
+        .state
+}
+
+#[tokio::test]
+async fn confirm_marks_the_claim_of_a_member_a_stopped_signing_made_after_the_claim_ended() {
+    let (alice, _) = redeemed_and_almost_over().await;
+    // The signing published the member's version and the node stopped before the mark; the end falls meanwhile.
+    host_as_the_signing_does(&alice, "carol", CAROL, &key(0x71));
+    alice.clock.advance(Duration::seconds(1));
+    assert!(
+        !claims::is_claimant(&alice.node, CAROL),
+        "the claim has ended"
+    );
+
+    claims::confirm(
+        &alice.node,
+        &id("acme"),
+        &id("carol"),
+        &key(0x71).public().pairing_code(),
+    )
+    .await
+    .expect("the member's claim is marked, whatever its end");
+
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Confirmed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
+    );
+}
+
+#[tokio::test]
+async fn confirm_refuses_an_ended_claim_when_the_member_has_another_key() {
+    let (alice, _) = redeemed_and_almost_over().await;
+    host_as_the_signing_does(&alice, "carol", CAROL, &key(0x72));
+    alice.clock.advance(Duration::seconds(1));
+
+    let refused = claims::confirm(
+        &alice.node,
+        &id("acme"),
+        &id("carol"),
+        &key(0x71).public().pairing_code(),
+    )
+    .await
+    .expect_err("an ended claim whose key is not the member's is not confirmed");
+
+    assert_eq!(refused.kind, ErrorKind::NotFound);
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Redeemed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
     );
 }

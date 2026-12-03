@@ -345,6 +345,17 @@ fn plain(code: &str) -> String {
         .to_lowercase()
 }
 
+/// Whether `seat` is a member this node hosts with `key` as one of its devices: the version a signing published.
+fn is_hosted_with(doc: &SignedOrg, seat: &Id, key: &PublicKey) -> bool {
+    doc.body.member(seat).is_some_and(|member| {
+        member.is_hosted()
+            && member
+                .devices
+                .iter()
+                .any(|device| &device.public_key == key)
+    })
+}
+
 /// The owner confirms the claim of `seat`: `pairing` is the code the owner read off the person's screen, and it
 /// must be the pairing code of the key the node holds (so a stale list, or a claim that was replaced, cannot be
 /// confirmed). The node then makes the seat a member it hosts (`seats::host_seat`, which checks the seat and the key
@@ -355,14 +366,20 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
     let versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
     let now = node.now();
-    let Some((digest, mut record)) = claim_of(node, org, seat, |state| is_waiting(state, now))
-    else {
+    let doc = load(node, org)?;
+    // A claim that waits, or one whose key the seat's member has already: a signing that stopped between the publish
+    // and the mark left that one, and its time may have run out since.
+    let Some((digest, mut record)) = claim_of(node, org, seat, |state| {
+        is_waiting(state, now)
+            || matches!(state, ClaimState::Redeemed(redemption)
+                if is_hosted_with(&doc, seat, &redemption.public_key))
+    }) else {
         if claim_of(node, org, seat, |state| {
             matches!(state, ClaimState::Confirmed(_))
         })
         .is_some()
         {
-            return load(node, org);
+            return Ok(doc);
         }
         return Err(Error::not_found(format!(
             "no claim of seat {seat} waits in org {org}"
@@ -377,14 +394,7 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
             "that is not the pairing code of the key this claim holds; compare it again on the person's screen",
         ));
     }
-    let doc = load(node, org)?;
-    let is_hosted_already = doc.body.member(seat).is_some_and(|member| {
-        member.is_hosted()
-            && member
-                .devices
-                .iter()
-                .any(|device| device.public_key == redemption.public_key)
-    });
+    let is_hosted_already = is_hosted_with(&doc, seat, &redemption.public_key);
     let doc = if is_hosted_already {
         doc
     } else {
