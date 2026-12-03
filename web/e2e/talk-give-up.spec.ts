@@ -39,7 +39,9 @@ for (const lang of ['en', 'ja'] as const) {
         await page.goto(`/talk/acme/app/lead?theme=${theme}&lang=${lang}`)
         const words = lang === 'en' ? 'Not sent. The home node cannot be reached.' : '送れませんでした。ホームノードに届きません。'
         await expect(page.locator('.talk-thread li.is-kept')).toContainText(words)
-        await expect(page.locator('.tray')).toContainText(words)
+        // The tray points at the conversation, where the reason is told.
+        await expect(page.locator('.tray')).toContainText(lang === 'en' ? 'Not sent' : '送れませんでした')
+        await expect(page.locator('.tray')).not.toContainText(lang === 'en' ? 'cannot be reached' : '届きません')
         expect(await pageScrollsSideways(page)).toBe(false)
         await page.screenshot({ path: `${DIRECTORY}/talk-give-up-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled' })
       })
