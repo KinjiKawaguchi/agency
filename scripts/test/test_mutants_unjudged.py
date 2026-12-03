@@ -5,6 +5,7 @@
 The captured cases in scripts/test/mutants-unjudged/ are what the real cargo-mutants listed for a probe crate (test_mutants_unjudged_live.py
 lists them again when cargo-mutants is installed, and fails when it says anything else); the rest stand a listing in by hand.
 """
+import collections
 import contextlib
 import io
 import json
@@ -25,18 +26,15 @@ CONFIG = json.loads((ROOT / ".github" / "machine-ready.json").read_text())
 FILE = "crates/agency-core/src/limits.rs"
 
 
-SOURCES = {"all-added": "all-added.rs.txt", "skip": "skip-head.rs.txt", "nested": "nested.rs.txt"}
-
-
 def captured(name: str) -> list[str]:
-    """The lines of `src/lib.rs` that the captured change adds and the captured listing does not take in."""
-    source = (CAPTURED / SOURCES[name]).read_text()
-    found = mu.unjudged((CAPTURED / f"{name}.diff").read_text(), json.loads((CAPTURED / f"{name}.json").read_text()), CONFIG, lambda path: source)
+    """The lines of `src/lib.rs` that the captured change adds and the captured listing and items do not take in."""
+    items = mu.items_by_file(json.loads((CAPTURED / f"{name}.items.json").read_text()))
+    found = mu.unjudged((CAPTURED / f"{name}.diff").read_text(), json.loads((CAPTURED / f"{name}.json").read_text()), CONFIG, items)
     return [f"{added.line}" for added in found]
 
 
-def no_source(path: str) -> str:
-    return ""
+def no_items() -> dict:
+    return collections.defaultdict(list)
 
 
 def diff_adding(path: str, first: int, *lines: str, removed: tuple[str, ...] = ()) -> str:
@@ -44,22 +42,38 @@ def diff_adding(path: str, first: int, *lines: str, removed: tuple[str, ...] = (
     return f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -{first},{len(removed)} +{first},{len(lines)} @@\n{body}"
 
 
+def span(first: tuple[int, int], last: tuple[int, int]) -> dict:
+    return {"start": {"line": first[0], "column": first[1]}, "end": {"line": last[0], "column": last[1]}}
+
+
 def mutant(path: str, line: int, function: tuple[int, int] | None = None) -> dict:
-    def span(first: int, last: int) -> dict:
-        return {"start": {"line": first, "column": 1}, "end": {"line": last, "column": 2}}
-
-    return {"file": path, "span": span(line, line), "function": {"function_name": "f", "span": span(*function)} if function else None}
+    return {"file": path, "span": span((line, 1), (line, 2)), "function": {"function_name": "f", "span": span((function[0], 1), (function[1], 2))} if function else None}
 
 
-def run_main(diff: str, mutants: object, config: object = CONFIG) -> tuple[int, str]:
+def mutant_in(path: str, own: tuple[tuple[int, int], tuple[int, int]], function: tuple[tuple[int, int], tuple[int, int]]) -> dict:
+    return {"file": path, "span": span(*own), "function": {"function_name": "f", "span": span(*function)}}
+
+
+def paths_of(diff: str) -> dict:
+    """An empty list of items for each file the diff adds lines to (none of them has an item written in a function)."""
+    try:
+        return {added.path: [] for added in mu.added_lines(diff)}
+    except ValueError:
+        return {}
+
+
+def run_main(diff: str, mutants: object, config: object = CONFIG, items: object = None) -> tuple[int, str]:
     with tempfile.TemporaryDirectory() as folder:
         root = pathlib.Path(folder)
         (root / "change.diff").write_text(diff)
         (root / "list.json").write_text(mutants if isinstance(mutants, str) else json.dumps(mutants))
         (root / "config.json").write_text(config if isinstance(config, str) else json.dumps(config))
+        listed = items if items is not None else paths_of(diff)
+        (root / "items.json").write_text(listed if isinstance(listed, str) else json.dumps(listed))
         out = io.StringIO()
+        arguments = ["mutants_unjudged.py", str(root / "change.diff"), str(root / "list.json"), str(root / "items.json"), str(root / "config.json")]
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            status = mu.main(["mutants_unjudged.py", str(root / "change.diff"), str(root / "list.json"), str(root / "config.json")], no_source)
+            status = mu.main(arguments)
         return status, out.getvalue()
 
 
@@ -77,6 +91,13 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         self.assertNotIn("6", captured("nested"))
         self.assertNotIn("7", captured("nested"))
         self.assertNotIn("11", captured("nested"))
+
+    def test_a_braced_const_argument_before_the_body_does_not_hide_a_nested_function(self):
+        self.assertEqual(captured("where"), ["5", "6", "7", "8"])
+
+    def test_a_nested_function_with_mutants_of_its_own_is_judged_and_the_items_around_it_are_not(self):
+        # inner (2-5) and the method open (8-11) have mutants; `struct Gate;` (6), the header of the impl (7) and its closing brace (12) have none
+        self.assertEqual(captured("owned"), ["6", "7", "12"])
 
     def test_a_function_under_a_mark_spelled_with_a_comment_is_not_judged(self):
         self.assertEqual(captured("all-added")[:2], ["11", "12"])
@@ -110,65 +131,85 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
 
 
 class WhichLinesCount(unittest.TestCase):
-    def found(self, diff: str, mutants: list[dict]) -> list[str]:
-        return [f"{added.path}:{added.line}" for added in mu.unjudged(diff, mutants, CONFIG, no_source)]
+    def found(self, diff: str, mutants: list[dict], items: dict | None = None) -> list[str]:
+        return [f"{added.path}:{added.line}" for added in mu.unjudged(diff, mutants, CONFIG, no_items() if items is None else items)]
 
-    def nested_found(self, source: str, mutants: list[dict], line: int) -> list[str]:
-        diff = diff_adding("src/lib.rs", line, "x")
-        return [f"{added.line}" for added in mu.unjudged(diff, mutants, CONFIG, lambda path: source)]
+    def nested_found(self, mutants: list[dict], nested: list[mu.Item], line: int) -> list[str]:
+        return [x.rsplit(":", 1)[1] for x in self.found(diff_adding("src/lib.rs", line, "x"), mutants, {"src/lib.rs": nested})]
 
-    def test_a_line_of_a_nested_function_counts_only_when_that_function_has_mutants_of_its_own(self):
-        source = "fn outer() {\n    fn inner() {\n        1\n    }\n    inner()\n}\n"
+    def test_a_line_of_a_nested_function_counts_only_when_that_function_is_the_function_of_a_mutant(self):
         outer = mutant("src/lib.rs", 2, (1, 6))
-        inner = mutant("src/lib.rs", 3, (2, 4))
-        inner["function"]["function_name"] = "inner"
-        outer["function"]["function_name"] = "outer"
-        self.assertEqual(self.nested_found(source, [outer], 3), ["3"])
-        self.assertEqual(self.nested_found(source, [outer, inner], 3), [])
-        self.assertEqual(self.nested_found(source, [outer], 5), [])
+        inner = mutant_in("src/lib.rs", ((3, 9), (3, 10)), ((2, 5), (4, 6)))
+        nested = [mu.Item("fn", ((2, 5), (4, 6)))]
+        self.assertEqual(self.nested_found([outer], nested, 3), ["3"])
+        self.assertEqual(self.nested_found([outer, inner], nested, 3), [])
+        self.assertEqual(self.nested_found([outer], nested, 5), [])
 
-    def test_a_nested_function_is_known_by_its_name_and_where_it_ends(self):
-        source = "fn outer() {\n    fn inner() {\n        1\n    }\n    inner()\n}\nfn inner() {\n    2\n}\n"
+    def test_a_nested_function_is_known_by_where_it_starts_and_ends_to_the_column(self):
         outer = mutant("src/lib.rs", 2, (1, 6))
-        outer["function"]["function_name"] = "outer"
-        other = mutant("src/lib.rs", 8, (7, 9))
-        other["function"]["function_name"] = "inner"
-        self.assertEqual(self.nested_found(source, [outer, other], 3), ["3"])
+        wrong_column = mutant_in("src/lib.rs", ((3, 9), (3, 10)), ((2, 6), (4, 6)))
+        wrong_end = mutant_in("src/lib.rs", ((3, 9), (3, 10)), ((2, 5), (4, 7)))
+        nested = [mu.Item("fn", ((2, 5), (4, 6)))]
+        self.assertEqual(self.nested_found([outer, wrong_column], nested, 3), ["3"])
+        self.assertEqual(self.nested_found([outer, wrong_end], nested, 3), ["3"])
+
+    def test_an_item_that_is_not_a_function_needs_a_mutant_inside_it_that_holds_the_line(self):
+        outer = mutant("src/lib.rs", 2, (1, 6))
+        const = mu.Item("item", ((3, 5), (3, 30)))
+        inside = mutant_in("src/lib.rs", ((3, 20), (3, 25)), ((1, 1), (6, 2)))
+        beside = mutant_in("src/lib.rs", ((4, 5), (4, 6)), ((1, 1), (6, 2)))
+        self.assertEqual(self.nested_found([outer], [const], 3), ["3"])
+        self.assertEqual(self.nested_found([outer, beside], [const], 3), ["3"])
+        self.assertEqual(self.nested_found([outer, inside], [const], 3), [])
 
     def test_the_innermost_item_decides_for_a_line_in_a_function_in_a_function_in_a_function(self):
-        source = "fn a() {\n    fn b() {\n        fn c() {\n            1\n        }\n    }\n}\n"
-        mutants = []
-        for name, body, whole in (("a", 2, (1, 7)), ("b", 3, (2, 6))):
-            made = mutant("src/lib.rs", body, whole)
-            made["function"]["function_name"] = name
-            mutants.append(made)
-        self.assertEqual(self.nested_found(source, mutants, 4), ["4"])
+        a_body = mutant_in("src/lib.rs", ((2, 5), (6, 6)), ((1, 1), (7, 2)))
+        b_body = mutant_in("src/lib.rs", ((3, 9), (5, 10)), ((2, 5), (6, 6)))
+        nested = [mu.Item("fn", ((2, 5), (6, 6))), mu.Item("fn", ((3, 9), (5, 10)))]
+        self.assertEqual(self.nested_found([a_body, b_body], nested, 4), ["4"])
 
-    def test_a_file_is_read_once_however_many_lines_the_change_adds_to_it(self):
-        reads = []
+    def test_a_line_that_holds_two_items_side_by_side_is_judged_only_when_both_are(self):
+        outer = mutant("src/lib.rs", 2, (1, 4))
+        judged = mutant_in("src/lib.rs", ((3, 20), (3, 21)), ((3, 5), (3, 30)))
+        nested = [mu.Item("fn", ((3, 5), (3, 30))), mu.Item("fn", ((3, 40), (3, 60)))]
+        self.assertEqual(self.nested_found([outer, judged], nested, 3), ["3"])
+        self.assertEqual(self.nested_found([outer, judged], nested[:1], 3), [])
 
-        def read(path: str) -> str:
-            reads.append(path)
-            return "fn f() {\n    1\n}\n"
+    def test_a_method_of_an_impl_in_a_function_is_judged_by_its_own_mutants_and_the_impl_header_is_not(self):
+        outer = mutant("src/lib.rs", 2, (1, 9))
+        method = mutant_in("src/lib.rs", ((5, 13), (5, 18)), ((4, 9), (6, 10)))
+        nested = [mu.Item("item", ((3, 5), (7, 6))), mu.Item("fn", ((4, 9), (6, 10)))]
+        self.assertEqual(self.nested_found([outer, method], nested, 5), [])
+        self.assertEqual(self.nested_found([outer, method], nested, 4), [])
+        self.assertEqual(self.nested_found([outer, method], nested, 3), ["3"])
 
-        diff = diff_adding("src/lib.rs", 1, "fn f() {", "    1", "}")
-        mu.unjudged(diff, [mutant("src/lib.rs", 2, (1, 3))], CONFIG, read)
-        self.assertEqual(reads, ["src/lib.rs"])
+    def test_a_mutant_that_fills_the_item_exactly_judges_it_and_one_that_starts_or_ends_outside_does_not(self):
+        outer = mutant("src/lib.rs", 2, (1, 6))
+        const = mu.Item("item", ((3, 5), (3, 30)))
+        exact = mutant_in("src/lib.rs", ((3, 5), (3, 30)), ((1, 1), (6, 2)))
+        starts_before = mutant_in("src/lib.rs", ((3, 4), (3, 30)), ((1, 1), (6, 2)))
+        ends_after = mutant_in("src/lib.rs", ((3, 5), (3, 31)), ((1, 1), (6, 2)))
+        self.assertEqual(self.nested_found([outer, exact], [const], 3), [])
+        self.assertEqual(self.nested_found([outer, starts_before], [const], 3), ["3"])
+        self.assertEqual(self.nested_found([outer, ends_after], [const], 3), ["3"])
+
+    def test_two_items_of_the_same_span_are_both_innermost(self):
+        outer = mutant("src/lib.rs", 2, (1, 6))
+        inside = mutant_in("src/lib.rs", ((3, 20), (3, 21)), ((1, 1), (6, 2)))
+        twin = [mu.Item("item", ((3, 5), (3, 30))), mu.Item("fn", ((3, 5), (3, 30)))]
+        self.assertEqual(self.nested_found([outer, inside], twin[:1], 3), [])
+        self.assertEqual(self.nested_found([outer, inside], twin, 3), ["3"])
+
+    def test_a_file_with_no_items_given_is_an_answer_it_cannot_give(self):
+        with self.assertRaises(KeyError):
+            mu.unjudged(diff_adding(FILE, 5, "let a = 1;"), [mutant(FILE, 5)], CONFIG, {})
 
     def test_a_character_that_python_but_not_git_ends_a_line_at_moves_no_line_number(self):
         existing = mutant("src/lib.rs", 5, (4, 6))
         for separator in ("\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"):
             with self.subTest(repr(separator)):
                 diff = diff_adding("src/lib.rs", 1, f"// n{separator} {separator} ", "#[mutants::skip]", "fn s() { decide(); }")
-                self.assertEqual([f"{added.line}" for added in mu.unjudged(diff, [existing], CONFIG, no_source)], ["2", "3"])
-
-    def test_the_same_characters_in_a_source_line_move_no_line_number_of_a_nested_item(self):
-        outer = mutant("src/lib.rs", 3, (2, 5))
-        outer["function"]["function_name"] = "outer"
-        for separator in ("\r", "\x0b", "\x0c", "\x85", "\u2028"):
-            with self.subTest(repr(separator)):
-                source = f"// note{separator} x\nfn outer() {{\n    fn inner() {{}}\n}}\n"
-                self.assertEqual(self.nested_found(source, [outer], 3), ["3"])
+                self.assertEqual([f"{added.line}" for added in mu.unjudged(diff, [existing], CONFIG, no_items())], ["2", "3"])
 
     def test_the_diff_file_is_read_with_its_line_ends_as_they_are(self):
         existing = mutant("src/lib.rs", 5, (4, 6))
@@ -181,25 +222,7 @@ class WhichLinesCount(unittest.TestCase):
         lines = ["// n", "#[mutants::skip]", "fn s() { decide(); }"]
         header, body = diff_adding("src/lib.rs", 1, *lines).split("@@\n", 1)
         diff = header + "@@\n" + body.replace("\n", "\r\n")
-        self.assertEqual([f"{added.line}" for added in mu.unjudged(diff, [existing], CONFIG, no_source)], ["2", "3"])
-
-    def test_the_files_are_read_with_their_line_ends_as_they_are(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = pathlib.Path(folder) / "a.rs"
-            path.write_bytes(b"// note\r x\r\ny\n")
-            self.assertEqual(mu.read_source(str(path)), "// note\r x\r\ny\n")
-
-    def test_a_source_that_cannot_be_read_exits_2(self):
-        def unreadable(path: str) -> str:
-            raise FileNotFoundError(path)
-
-        with tempfile.TemporaryDirectory() as folder:
-            root = pathlib.Path(folder)
-            (root / "change.diff").write_text(diff_adding(FILE, 5, "x"))
-            (root / "list.json").write_text("[]")
-            with contextlib.redirect_stderr(io.StringIO()):
-                status = mu.main(["mutants_unjudged.py", str(root / "change.diff"), str(root / "list.json")], unreadable)
-        self.assertEqual(status, 2)
+        self.assertEqual([f"{added.line}" for added in mu.unjudged(diff, [existing], CONFIG, no_items())], ["2", "3"])
 
     def test_a_line_in_the_span_of_a_mutant_is_judged(self):
         self.assertEqual(self.found(diff_adding(FILE, 5, "let a = 1;"), [mutant(FILE, 5)]), [])
@@ -289,12 +312,53 @@ class WhatItSays(unittest.TestCase):
             root = pathlib.Path(folder)
             (root / "change.diff").write_text(diff_adding(FILE, 5, "let caf\u00e9 = 1;"), encoding="utf-8")
             (root / "list.json").write_text("[]")
-            (root / "crates" / "agency-core" / "src").mkdir(parents=True)
-            (root / FILE).write_text("let caf\u00e9 = 1;\n", encoding="utf-8")
+            (root / "items.json").write_text(json.dumps({FILE: []}))
             env = {**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
             script = str(ROOT / "scripts" / "ci" / "mutants_unjudged.py")
-            done = subprocess.run([sys.executable, "-B", script, str(root / "change.diff"), str(root / "list.json")], env=env, cwd=root, capture_output=True)
+            arguments = [sys.executable, "-B", script, str(root / "change.diff"), str(root / "list.json"), str(root / "items.json")]
+            done = subprocess.run(arguments, env=env, cwd=root, capture_output=True)
         self.assertEqual((done.returncode, done.stdout.decode("utf-8")), (1, f"{FILE}:5: let caf\u00e9 = 1;\n"), done.stderr)
+
+    def test_items_that_are_not_given_or_not_items_exit_2_and_never_guess(self):
+        diff = diff_adding(FILE, 5, "let a = 1;")
+        for items in ({}, "not json", "[]", {FILE: [{"kind": "fn"}]}, {FILE: [{"kind": "fn", "start": [1], "end": [2, 3]}]}):
+            with self.subTest(items):
+                self.assertEqual(run_main(diff, [mutant(FILE, 5)], CONFIG, items)[0], 2)
+
+    def test_files_names_the_rust_files_outside_the_tests_that_get_code_once_each(self):
+        diff = (diff_adding(FILE, 5, "let a = 1;", "let b = 2;") + diff_adding("crates/agency-core/tests/units.rs", 1, "let c = 3;")
+                + diff_adding("docs/a.md", 1, "x") + diff_adding("crates/agency-core/src/only_comments.rs", 1, "// note", "")
+                + diff_adding("crates/agency-core/src/other.rs", 1, "let d = 4;"))
+        with tempfile.TemporaryDirectory() as folder:
+            (pathlib.Path(folder) / "change.diff").write_text(diff)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                status = mu.main(["mutants_unjudged.py", "--files", str(pathlib.Path(folder) / "change.diff")])
+        self.assertEqual((status, out.getvalue().splitlines()), (0, [FILE, "crates/agency-core/src/other.rs"]))
+
+    def test_files_leaves_out_what_the_given_config_says_is_a_test(self):
+        diff = diff_adding(FILE, 5, "let a = 1;") + diff_adding("crates/agency-core/src/other.rs", 1, "let b = 2;")
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "change.diff").write_text(diff)
+            (root / "config.json").write_text(json.dumps({**CONFIG, "testFiles": [FILE]}))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                status = mu.main(["mutants_unjudged.py", "--files", str(root / "change.diff"), str(root / "config.json")])
+        self.assertEqual((status, out.getvalue().splitlines()), (0, ["crates/agency-core/src/other.rs"]))
+
+    def test_the_kind_of_an_item_decides_how_it_is_judged(self):
+        diff = diff_adding(FILE, 3, "x")
+        listing = [mutant(FILE, 2, (1, 6)), {**mutant(FILE, 3), "span": span((3, 20), (3, 25))}]
+        as_item = {FILE: [{"kind": "item", "start": [3, 5], "end": [3, 30]}]}
+        as_function = {FILE: [{"kind": "fn", "start": [3, 5], "end": [3, 30]}]}
+        self.assertEqual(run_main(diff, listing, CONFIG, as_item), (0, ""))
+        self.assertEqual(run_main(diff, listing, CONFIG, as_function)[0], 1)
+
+    def test_files_of_a_diff_that_cannot_be_read_exits_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(mu.main(["mutants_unjudged.py", "--files", "/nonexistent/a.diff"]), 2)
+            self.assertEqual(mu.main(["mutants_unjudged.py", "--files"]), 2)
 
     def test_a_file_name_that_git_still_writes_in_quotes_exits_2_and_never_guesses(self):
         for quoted in ('"b/src/\\303\\251.rs"', '"b/src/a\\"b.rs"', '"b/src/a\\tb.rs"'):
@@ -304,7 +368,7 @@ class WhatItSays(unittest.TestCase):
 
     def test_a_file_that_is_not_there_exits_2(self):
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(mu.main(["mutants_unjudged.py", "/nonexistent/a.diff", "/nonexistent/b.json"]), 2)
+            self.assertEqual(mu.main(["mutants_unjudged.py", "/nonexistent/a.diff", "/nonexistent/b.json", "/nonexistent/c.json"]), 2)
 
     def test_the_wrong_number_of_arguments_exits_2(self):
         with contextlib.redirect_stderr(io.StringIO()):

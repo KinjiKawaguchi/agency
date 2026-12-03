@@ -4,8 +4,8 @@
 #
 # Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when the run
 # stopped at its time limit with mutants left unjudged ("no survivor" is no answer then), or when an added line outside the test files is one
-# that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py: a function under
-# `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
+# that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py, and rust-items for the
+# items inside a function body: a function under `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -40,18 +40,28 @@ fi
 # read is an error, never "none".
 unjudged=""
 if [ "${shard%%/*}" = 0 ]; then
+  here="$(dirname "$0")"
+  stop_unjudged() { printf '%s\n\n%s\n' "${title}" "$1" | say; exit 1; }
   listed="${work}/mutants-listed.json"
-  if ! cargo mutants --list --json --in-diff "${diff_file}" > "${listed}"; then
-    printf '%s\n\ncargo-mutants could not list the mutants of the change, so what it makes none of is not known.\n' "${title}" | say
-    exit 1
+  cargo mutants --list --json --in-diff "${diff_file}" > "${listed}" \
+    || stop_unjudged 'cargo-mutants could not list the mutants of the change, so what it makes none of is not known.'
+  # The items written inside a function body, from the parser cargo-mutants reads the source with: a body's mutant spans them all.
+  python3 -I -B "${here}/mutants_unjudged.py" --files "${diff_file}" > "${work}/rust-files.txt" \
+    || stop_unjudged 'The files of the change could not be read (mutants_unjudged.py).'
+  mapfile -t rust_files < "${work}/rust-files.txt"
+  items="${work}/rust-items.json"
+  if [ "${#rust_files[@]}" -gt 0 ]; then
+    CARGO_TARGET_DIR="${work}/rust-items-target" cargo run --quiet --locked --manifest-path "${here}/rust-items/Cargo.toml" -- "${rust_files[@]}" > "${items}" \
+      || stop_unjudged 'rust-items could not read the changed sources, so where the items inside a function are is not known.'
+  else
+    echo '{}' > "${items}"
   fi
   set +e
-  unjudged="$(python3 -I -B "$(dirname "$0")/mutants_unjudged.py" "${diff_file}" "${listed}")"
+  unjudged="$(python3 -I -B "${here}/mutants_unjudged.py" "${diff_file}" "${listed}" "${items}")"
   unjudged_status=$?
   set -e
   if [ "${unjudged_status}" -gt 1 ]; then
-    printf '%s\n\nThe list of the mutants could not be read (mutants_unjudged.py exit %s).\n' "${title}" "${unjudged_status}" | say
-    exit 1
+    stop_unjudged "The list of the mutants could not be read (mutants_unjudged.py exit ${unjudged_status})."
   fi
 fi
 # shellcheck disable=SC2016  # the backticks are for Markdown

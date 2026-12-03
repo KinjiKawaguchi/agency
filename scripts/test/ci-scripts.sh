@@ -87,7 +87,8 @@ mutants caught
 expect "mutants that are all caught exit 0" "$status" 0
 summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
 summary_has "all caught" "Every mutant that compiled was caught by a test."
-expect "cargo mutants is asked for the listing of the diff, then given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/changes.diff
+expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/changes.diff
+run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- crates/agency-core/src/a.rs
 mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
 case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a change that every line of is taken in names lines: $(cat "$work/summary")" ;; esac
 
@@ -160,6 +161,7 @@ case "$(cat "$work/summary")" in *"src/é.rs:1: fn a() {}"*) ;; *) fail "the non
 mutants caught FAKE_LIST_NONE=1
 expect "report only, a line no mutant is made of is named and the run exits 0" "$status" 0
 summary_has "unjudged" "Added lines no mutant is made of"
+# shellcheck disable=SC2016  # the backticks are for Markdown
 summary_has "unjudged" '- `crates/agency-core/src/a.rs:1: new`'
 summary_has "unjudged" "3 of 3 mutants judged"
 mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
@@ -167,7 +169,7 @@ expect "asked to block, a run that judged everything it had but left a line unju
 summary_has "unjudged, blocking" "Every mutant that compiled was caught by a test."
 mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 MUTANTS_SHARD=1/4
 expect "another share than the first does not ask, and is not red for it" "$status" 0
-case "$(cat "$work/state/calls")" in *"--list"*) fail "a share that is not the first asks for the listing: $(cat "$work/state/calls")" ;; esac
+case "$(cat "$work/state/calls")" in *"--list"* | *"rust-items"*) fail "a share that is not the first asks for the listing or the items: $(cat "$work/state/calls")" ;; esac
 mutants none FAKE_LIST_NONE=1
 summary_has "no mutant at all" "No mutant fell to this share."
 summary_has "no mutant at all" "Added lines no mutant is made of"
@@ -183,6 +185,13 @@ expect "and nothing is mutated" "$(grep -c -- '--in-place' "$work/state/calls")"
 mutants caught FAKE_LIST_JUNK=1
 expect "a listing that cannot be read fails the run" "$status" 1
 summary_has "junk listing" "could not be read"
+mutants caught FAKE_ITEMS_FAILS=1
+expect "items that cannot be read fail the run, so that nobody reads them as none" "$status" 1
+summary_has "items fail" "rust-items could not read the changed sources"
+expect "and nothing is mutated either" "$(grep -c -- '--in-place' "$work/state/calls")" 0
+mutants caught FAKE_ITEMS_JUNK=1
+expect "items that are not JSON fail the run" "$status" 1
+summary_has "junk items" "could not be read"
 
 mutants nobase
 expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1

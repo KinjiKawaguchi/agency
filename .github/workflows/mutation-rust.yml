@@ -16,7 +16,7 @@ on:
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
       - scripts/ci/mutants_unjudged.py
-      - scripts/ci/rust_nesting.py
+      - scripts/ci/rust-items/**
       - scripts/test/mutants-unjudged/**
       - scripts/test/test_mutants_unjudged_live.py
       - scripts/ci/mutants-shards.sh
@@ -91,7 +91,7 @@ jobs:
           tool: cargo-mutants@27.1.0
       # The first share finds the added lines no mutant is made of by reading what this cargo-mutants lists (scripts/ci/mutants_unjudged.py): a
       # cargo-mutants that spells its answer or decides what to skip differently would blind that, so the answer for the probes is checked first.
-      - name: Check that cargo-mutants lists what the probes captured
+      - name: Check that cargo-mutants and rust-items say what the probes captured
         if: ${{ startsWith(matrix.shard, '0/') }}
         run: python3 -I -B -m unittest discover -s scripts/test -p test_mutants_unjudged_live.py
       - name: Put the changed lines wrong, one at a time
