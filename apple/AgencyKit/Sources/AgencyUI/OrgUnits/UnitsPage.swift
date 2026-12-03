@@ -8,7 +8,7 @@ import SwiftUI
 /// teams' views say each member is doing; while either is read only what is not a value stays and the rest is bars, and a read that failed says so in its own region.
 struct UnitsPage: View {
     /// From this width the page stands beside the tree.
-    static let splitFrom: CGFloat = 720
+    static let splitFrom: CGFloat = Theme.splitFrom
     /// The tree's own width when the page is beside it.
     static let treeWidth: CGFloat = 340
 
