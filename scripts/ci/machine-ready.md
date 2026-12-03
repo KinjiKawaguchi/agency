@@ -12,7 +12,12 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    without the label `hold` (anyone may put `hold` on to keep the machine away).
 2. **checks**: every check run of the head has finished and passed, the advisory ones too (`pr-changes`, `mutation-*`, `proto-kani`, ...),
    and each check the ruleset requires is there.
-3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged).
+3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged), and
+   no added line outside the test files that no mutant is made of. cargo-mutants makes no mutant of a line under `mutants::skip` or under a
+   `cfg(...)` that names `test` anywhere in its condition (`any`, `all` and `not` too), so a decision written there passes every leg with
+   nothing having judged it. An added line with either, or a Rust patch the API does not give (too large to read), leaves the pull request to a
+   reviewer. The mark is read in the lines the pull request adds, an attribute over several lines whole; one in a comment or a string is read
+   the same way, so that it errs to the reviewer. The answer names the file and the line.
 4. **paths**: no changed file is on the spec-side list of `.github/machine-ready.json`: keys, signing, admission, the protocol, the node's
    routes, stored data, the glossary, the lint and budget files, and the workflows and scripts of CI. That list (and the ruleset) is
    read at the repository's default branch, never at the pull request's own base, and it lists itself.

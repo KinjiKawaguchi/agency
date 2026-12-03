@@ -250,7 +250,7 @@ class LinesNoMutantIsMadeOf(unittest.TestCase):
 
     def test_a_cfg_that_does_not_name_test_is_left_to_the_mutation_run(self):
         for line in ['#[cfg(feature = "test-utils")]', "#[cfg(unix)]", "#[cfg_attr(test, derive(Debug))]", "#[cfg(any(unix, windows))]",
-                     "let contest = 1;", "let testing = cfg!(test);", "// the mutants run skips nothing here", "#[derive(Debug)]"]:
+                     "#[cfg(testing)]", "#[cfg(not(attest))]", "let skipped = mutants::skipped(1);", "let contest = 1;", "let testing = cfg!(test);", "// the mutants run skips nothing here", "#[derive(Debug)]"]:
             with self.subTest(line):
                 self.assertTrue(mr.eligible(decide(files=rust(added(line)))))
 
@@ -264,8 +264,14 @@ class LinesNoMutantIsMadeOf(unittest.TestCase):
         self.assertTrue(mr.eligible(decide(files=rust(patch))))
         self.assertTrue(mr.eligible(decide(files=rust("@@ -1,2 +1,1 @@\n-#[mutants::skip]\n-#[cfg(any(test, unix))]\n+let b = 3;\n"))))
 
-    def test_a_mention_in_a_comment_is_read_as_the_mark_so_that_it_errs_to_the_reviewer(self):
-        self.assertEqual(failed(decide(files=rust(added("// not #[mutants::skip], which would hide this", "let a = 1;")))), {"mutants"})
+    def test_a_mention_in_a_comment_or_a_string_is_read_as_the_mark_so_that_it_errs_to_the_reviewer(self):
+        for line in ["// not #[mutants::skip], which would hide this", 'let hint = "mutants::skip";']:
+            with self.subTest(line):
+                self.assertEqual(failed(decide(files=rust(added(line, "let a = 1;")))), {"mutants"})
+
+    def test_an_attribute_over_several_lines_is_named_on_one(self):
+        result = mutants_result(rust(added("#[cfg(any(", "    unix,", "    test,", "))]")))
+        self.assertIn("cfg(any( unix, test, ))", result.detail)
 
     def test_the_mark_is_read_in_every_hunk_of_a_patch(self):
         patch = added("let a = 1;") + added("#[mutants::skip]", first=40)
@@ -289,9 +295,15 @@ class LinesNoMutantIsMadeOf(unittest.TestCase):
         self.assertIn("crates/agency-core/src/a.rs:12 mutants::skip", result.detail)
         self.assertIn("crates/agency-core/src/a.rs:14 cfg(test)", result.detail)
 
+    def test_a_removed_line_takes_no_number_in_the_new_file(self):
+        patch = "@@ -3,3 +3,2 @@\n keep\n-removed\n+#[mutants::skip]\n"
+        self.assertIn("crates/agency-core/src/funding_pick.rs:4 mutants::skip", mutants_result(rust(patch)).detail)
+
     def test_the_answer_names_at_most_three_and_says_how_many_more(self):
-        patch = added(*["#[mutants::skip]"] * 5)
-        self.assertIn("2 more", mutants_result(rust(patch)).detail)
+        detail = mutants_result(rust(added(*["#[mutants::skip]"] * 5))).detail
+        self.assertIn("2 more", detail)
+        self.assertIn(":3 mutants::skip", detail)
+        self.assertNotIn(":4 mutants::skip", detail)
 
     def test_a_change_to_rust_with_no_patch_to_read_goes_to_a_reviewer(self):
         for status in ("added", "modified", "changed", "copied"):
