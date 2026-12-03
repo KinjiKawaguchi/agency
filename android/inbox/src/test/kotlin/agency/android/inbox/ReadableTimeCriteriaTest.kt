@@ -109,6 +109,23 @@ class ReadableTimeCriteriaTest {
             .assertDoesNotExist()
     }
 
+    @Ignore("#1959")
+    @Test fun retryableDecisionDisplaysOneLineWithoutChangingTheKeptReasonOrRetry() {
+        val item = fixtureItem()
+        val draft = ItemDraft(item.key, "go", "")
+        val command = DecisionCommand(DecisionScope("https://node.example", item.accountId), "session", "decision",
+            item.response(draft)!!, DecisionNotes(item.request.title, "Release"))
+        val recent = RecentDecision(command, item, draft,
+            result = DecisionResult.Retryable(Instant.parse(valid), DecisionReason.fromNode(reason, 503)))
+        val words = InboxWords.forLanguage("en")
+        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), false, words, true, {}, {}) } }
+        compose.onNodeWithText("First line?Second line").assertExists()
+        absentFromSemantics(reason)
+        assertEquals(reason, (recent.result as DecisionResult.Retryable).reason?.text)
+        compose.onNodeWithContentDescription(words.text("decided.resendFor", "title" to item.request.title))
+            .assertExists().assertIsEnabled()
+    }
+
     private fun absentFromSemantics(raw: String) {
         compose.onAllNodes(hasText(raw, substring = true) or hasContentDescription(raw, substring = true),
             useUnmergedTree = true).assertCountEquals(0)
