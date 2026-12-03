@@ -106,6 +106,14 @@ cases = [
      "each_node_answer_is_told_as_one_kind"),
     ("failure-update", "list.rs", "Error::UpdateApp => Self::UpdateApp,", "Error::UpdateApp => Self::Other,",
      "each_node_answer_is_told_as_one_kind"),
+    ("time-month-days", "time.rs", "|| day > days_in_month(year, month)", "|| day > 31",
+     "only_the_protocols_one_form_is_read"),
+    ("time-leap", "time.rs", "2 if is_leap(year) => 29,", "2 if true => 29,",
+     "only_the_protocols_one_form_is_read"),
+    ("time-hour", "time.rs", "if hour > 23 ||", "if hour > 24 ||",
+     "only_the_protocols_one_form_is_read"),
+    ("time-fraction", "time.rs", 'format!("{digits:0<3}")', 'format!("{digits:0>3}")',
+     "a_node_time_is_its_milliseconds_since_the_epoch"),
 ]
 
 

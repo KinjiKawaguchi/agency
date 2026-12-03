@@ -68,6 +68,16 @@ run_case(("root-value-order", "templates.rs",
           'format!("{member} のブラウザやアプリ「{label}」の追加")',
           'format!("{label} のブラウザやアプリ「{member}」の追加")',
           "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
+for name, deciding, replacement, test in [
+    ("ago-future", "if elapsed < MINUTE {", "if (0..MINUTE).contains(&elapsed) {",
+     "each_span_is_said_in_its_own_unit_at_the_webs_bounds"),
+    ("ago-hours", "} else if elapsed < 2 * DAY {", "} else if elapsed < DAY {",
+     "each_span_is_said_in_its_own_unit_at_the_webs_bounds"),
+    ("ago-half", "let count = (elapsed - unit / 2 + unit - 1) / unit;", "let count = (elapsed + unit / 2) / unit;",
+     "a_half_rounds_as_the_web_rounds_it"),
+    ("ago-group", "is_multiple_of(3)", "is_multiple_of(4)", "counts_are_grouped_by_threes"),
+]:
+    run_case((name, "ago.rs", deciding, replacement, test), "desktop-words")
 run_case(("inbox-reason", "inbox/titles.rs",
           "Failure::Refused => (words.failed_title(), Some(words.failed_refused())),",
           "Failure::Refused => (words.failed_title(), Some(words.failed_other())),",
