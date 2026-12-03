@@ -6,6 +6,7 @@ import { DeskPage } from '../desk/DeskPage'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
 import { Notices } from '../notifications/Notices'
+import { GlobalNotice } from '../shared/GlobalNotice'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { SendingTray } from '../outbox/SendingTray'
@@ -53,6 +54,7 @@ function AppShell({ path }: { path: string }) {
     <div className="shell">
       <MainNav />
       <div className="shell-body">
+        <GlobalNotice />
         <ShellTop />
         <Notices />
         <main className="page">
