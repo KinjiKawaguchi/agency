@@ -164,3 +164,15 @@ fn the_place_tag_narrows_to_the_team_in_place_of_its_org_and_back() {
         [Scope::Org(elsewhere.org)]
     );
 }
+
+#[test]
+fn a_poster_name_with_a_reordering_character_is_said_with_a_question_mark() {
+    let inbox = loaded(vec![team_with(
+        vec![overlay(&post("hi", None), json!({"from": "ali\u{202E}ce"}))],
+        json!({}),
+    )]);
+    assert_eq!(
+        opened(&inbox).posts[0].poster,
+        Poster::Named("ali?ce".into())
+    );
+}

@@ -106,6 +106,32 @@ fn a_request_relayed_to_the_owner_is_listed_only_through_mine() {
 }
 
 #[test]
+fn the_nodes_names_titles_and_texts_are_read_printable_from_both_answers() {
+    let me = changed(ME, |value| {
+        value["orgs"][0]["label"] = json!("Ac\u{202E}me");
+    });
+    let team = changed(LOCAL, |value| {
+        let request = &mut value["view"]["requests"][0];
+        request["title"] = json!("Ship\u{202E} it");
+        request["thread"] = json!([{"from": "ali\u{202E}ce", "text": "one\ntwo\u{2066}", "at": "2026-01-02T00:00:00Z"}]);
+    });
+    let inbox = FixtureTransport::new()
+        .with("/api/me", 200, me)
+        .with(TEAM_PATH, 200, team)
+        .client()
+        .inbox()
+        .unwrap();
+    assert_eq!(inbox.me().orgs[0].label, "Ac?me");
+    let request = &inbox.teams()[0].view.requests[0];
+    assert_eq!(request.title, "Ship? it");
+    let post = &request.thread.as_ref().unwrap()[0];
+    assert_eq!(
+        (post.from.as_str(), post.text.as_str()),
+        ("ali?ce", "one\ntwo?")
+    );
+}
+
+#[test]
 fn replica_error_keeps_its_view_kind_and_both_timestamps() {
     let body = changed(REPLICA, |value| {
         value["source"]["error"] = json!("read failed");
