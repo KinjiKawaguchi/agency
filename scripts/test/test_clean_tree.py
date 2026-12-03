@@ -93,6 +93,11 @@ class CleanTreeTest(unittest.TestCase):
         (self.repo / 'testdata' / 'vectors.json').write_text('{"a": 2}\n')
         self.assertEqual(self.check().returncode, 1)
 
+    def test_a_line_ending_rewrite_the_run_hid_with_autocrlf_still_fails(self):
+        git(self.repo, 'config', 'core.autocrlf', 'true')
+        (self.repo / 'testdata' / 'vectors.json').write_bytes(b'{"a": 1}\r\n')
+        self.assertEqual(self.check().returncode, 1)
+
     def test_a_mode_change_the_run_hid_with_filemode_false_still_fails(self):
         git(self.repo, 'config', 'core.fileMode', 'false')
         (self.repo / 'testdata' / 'vectors.json').chmod(0o755)
@@ -115,6 +120,10 @@ STEP = 'run: |\n          set -o pipefail\n          ' + COMMAND + '\n'
 
 
 class WorkflowStepsTest(unittest.TestCase):
+    def test_the_script_tests_job_writes_no_bytecode_into_the_tree(self):
+        job = (WORKFLOWS / 'ci.yml').read_text().split('\n  linux-scripts:\n')[1].split('\n  release-snapshot:')[0]
+        self.assertIn("PYTHONDONTWRITEBYTECODE: '1'", job)
+
     def test_each_job_runs_the_check_from_the_commit_with_git_and_bash_by_their_path(self):
         found = {name: (WORKFLOWS / name).read_text().count('check-clean-tree.sh" |') for name in ('rust.yml', 'web.yml', 'e2e.yml', 'ci.yml')}
         self.assertEqual(found, {'rust.yml': 1, 'web.yml': 1, 'e2e.yml': 2, 'ci.yml': 1})

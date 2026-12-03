@@ -33,7 +33,7 @@ export GIT_INDEX_FILE="$scratch/index"
 git read-tree "$expected"
 # A path with a newline or another odd character is written by git in quotes (without -z), and the lines are indented, so that no file name
 # starts a line where the runner reads a workflow command. A configured excludes file and a file mode setting are not taken from the checkout.
-changed="$(git -c core.excludesFile=/dev/null -c core.attributesFile=/dev/null -c core.fsmonitor=false -c core.fileMode=true status --porcelain --untracked-files=all)"
+changed="$(git -c core.excludesFile=/dev/null -c core.attributesFile=/dev/null -c core.fsmonitor=false -c core.fileMode=true -c core.autocrlf=false -c core.eol=lf status --porcelain --untracked-files=all)"
 [ -z "$changed" ] || fail "a tracked file changed or was committed (M, D, A), or a file was left that no .gitignore names (??):" "$changed"
 if [ -s .git/info/attributes ]; then
   fail "a line was added to .git/info/attributes, which can make a changed file look as it was:" "$(cat .git/info/attributes)"
