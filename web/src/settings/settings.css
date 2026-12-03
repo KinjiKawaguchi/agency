@@ -54,10 +54,6 @@
   border-top: none;
 }
 
-.settings-row:hover {
-  background: var(--hover);
-}
-
 .settings-row[aria-current='true'] {
   border-radius: var(--radius-control);
   background: var(--accent-soft);
@@ -132,7 +128,6 @@
 
 .settings-seg button[aria-pressed='true'] {
   border-bottom-color: var(--ink);
-  background: none;
   color: var(--ink);
   font-weight: 700;
 }
