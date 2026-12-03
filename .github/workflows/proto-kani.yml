@@ -8,6 +8,7 @@ on:
       - 'Cargo.lock'
       - '.github/workflows/proto-kani.yml'
       - 'docs/proto-proofs.md'
+      - '.github/actions/**'
   workflow_dispatch:
 
 permissions:

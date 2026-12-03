@@ -48,6 +48,25 @@ def run_blocks(text: str) -> list[str]:
     return blocks
 
 
+def path_filters(text: str) -> list[list[str]]:
+    """The items of each `paths:` filter of a workflow, written as a list or inline."""
+    filters, lines, index = [], text.splitlines(), 0
+    while index < len(lines):
+        found = re.match(r'(\s*)paths:(.*)', lines[index])
+        index += 1
+        if not found:
+            continue
+        if found.group(2).strip().startswith('['):
+            filters.append(found.group(2).strip().strip('[]').split(','))
+            continue
+        items = []
+        while index < len(lines) and re.match(r'\s+- ', lines[index]):
+            items.append(re.sub(r'^\s+- ', '', lines[index]).strip())
+            index += 1
+        filters.append(items)
+    return filters
+
+
 class ActionsTest(unittest.TestCase):
     def test_there_are_actions(self):
         self.assertGreaterEqual(len(action_files()), 5)
@@ -101,6 +120,16 @@ class ActionsTest(unittest.TestCase):
             for marker, action in SHARED.items():
                 with self.subTest(f'{path.name}: {marker}'):
                     self.assertNotIn(marker, text, f'use .github/actions/{action}')
+
+    def test_a_workflow_that_filters_by_path_runs_when_an_action_it_uses_changes(self):
+        for path in sorted(WORKFLOWS.glob('*.yml')):
+            text = path.read_text()
+            if './.github/actions/' not in text:
+                continue
+            filters = path_filters(text)
+            for index, paths in enumerate(filters):
+                with self.subTest(f'{path.name}: filter {index + 1} of {len(filters)}'):
+                    self.assertTrue(any(item.strip('\'" ') == '.github/actions/**' for item in paths), 'list .github/actions/** in the paths')
 
     def test_a_workflow_that_is_still_inline_still_needs_the_exception(self):
         for name in sorted(STILL_INLINE):

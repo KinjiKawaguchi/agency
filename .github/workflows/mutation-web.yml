@@ -17,6 +17,7 @@ on:
       - web/vitest.mutation.config.ts
       - web/scripts/mutate-diff.ts
       - .github/workflows/mutation-web.yml
+      - '.github/actions/**'
 
 permissions:
   contents: read
