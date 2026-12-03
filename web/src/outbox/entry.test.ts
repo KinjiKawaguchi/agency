@@ -1,5 +1,5 @@
 import type { Envelope, Signed } from '../api/clientApi'
-import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, type KeptDecision } from './entry'
+import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, ticketKey, type KeptDecision } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>
 const entry = (overrides: Partial<KeptDecision> = {}): KeptDecision => ({
@@ -67,6 +67,12 @@ describe('a kept decision after a try', () => {
     expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'judge' } } as unknown as Signed<Envelope>)).toBe('answer')
     expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'prioritize' } } as unknown as Signed<Envelope>)).toBe('priority')
     expect(priorityKey('acme', 'app', 'app#12')).toBe('priority:acme:app:app#12')
+  })
+
+  it('names the decisions that make a ticket by the kind of the envelope, and keys them by their own id, apart from a request’s and a priority’s', () => {
+    expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'createTicket' } } as unknown as Signed<Envelope>)).toBe('ticket')
+    expect(ticketKey('acme', 'app', 'e-1')).toBe('ticket:acme:app:e-1')
+    expect(ticketKey('acme', 'app', 'e-1')).not.toBe(priorityKey('acme', 'app', 'e-1'))
   })
 
   it('stays as it was while the sign-in is gone: no attempt is counted', () => {

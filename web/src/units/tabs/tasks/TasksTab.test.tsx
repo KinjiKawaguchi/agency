@@ -1,11 +1,8 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
-import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import type { OrgChart } from '../../../api/clientApi'
 import { createApiClient } from '../../../api/client'
-import { ApiProvider } from '../../../api/context'
-import { createQueryClient } from '../../../app/queryClient'
-import { I18nProvider } from '../../../i18n'
+import { TabProviders } from './TabProviders'
 import { createMockNode } from '../../../mock/node'
 import TasksTab from './TasksTab'
 
@@ -35,18 +32,17 @@ function tab(answer: (request: Request) => Response | Promise<Response>, locale:
     return answer(request)
   })
   const view = render(
-    <QueryClientProvider client={createQueryClient([0, 0])}>
-      <ApiProvider client={client}>
-        <I18nProvider initial={locale}>
-          <TasksTab org={org} chart={chart} unit="top" />
-        </I18nProvider>
-      </ApiProvider>
-    </QueryClientProvider>,
+    <TabProviders client={client} locale={locale}>
+      <TasksTab org={org} chart={chart} unit="top" />
+    </TabProviders>,
   )
   return { ...view, asked }
 }
 
 /** Long enough for a read that would be made again to be made: nothing waits on a timer that short, so a request that is not repeated by now is not coming. */
+/** Nothing of the tab is drawn: no tasks, no bars, no failure (the providers around it draw their own, empty, regions). */
+const drawsNothing = (container: HTMLElement): boolean => container.querySelector('.ut, [aria-busy], [role="alert"], .region-failed') === null
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 200))
 
 describe('the タスク tab of a unit’s page', () => {
@@ -83,7 +79,7 @@ describe('the タスク tab of a unit’s page', () => {
   it('is nothing at all for a viewer the node answers 403, and the node is not asked again', async () => {
     const view = tab(() => json({ error: 'Only the owner reads it.' }, 403))
     await settle()
-    expect(view.container).toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(true)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
     expect(view.asked).toHaveLength(1)
@@ -94,21 +90,21 @@ describe('the タスク tab of a unit’s page', () => {
   it('is nothing at all for an org the node says is not theirs (404)', async () => {
     const view = tab(() => json({ error: 'Not found.' }, 404))
     await settle()
-    expect(view.container).toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(true)
     expect(view.asked).toHaveLength(1)
   })
 
   it('is nothing at all for a member the node hosts, and nothing is asked of the node', async () => {
     const view = tab(() => json(sample), 'en', { tickets: true, moreOrgs: false, guest: { member: 'carol', label: 'Carol' } })
     await settle()
-    expect(view.container).toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(true)
     expect(view.asked).toHaveLength(0)
   })
 
   it('is nothing at all on a node that does not list the capability, and nothing is asked of it', async () => {
     const view = tab(() => json(sample), 'en', { moreOrgs: false })
     await settle()
-    expect(view.container).toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(true)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(view.asked).toHaveLength(0)
   })
@@ -116,7 +112,7 @@ describe('the タスク tab of a unit’s page', () => {
   it('is nothing at all for an org that is not one the viewer reads, though the node answers for their own', async () => {
     const view = tab(() => json(sample), 'en', { tickets: true, moreOrgs: false }, 'elsewhere')
     await settle()
-    expect(view.container).toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(true)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -128,7 +124,7 @@ describe('the タスク tab of a unit’s page', () => {
     )
     await settle()
     expect(view.asked.length).toBeGreaterThanOrEqual(2)
-    expect(view.container).toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(true)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
@@ -136,7 +132,7 @@ describe('the タスク tab of a unit’s page', () => {
   it('is the region’s failure, with its retry, for its own org’s failed read beside an org that reads', async () => {
     const view = tab((request) => (new URL(request.url).pathname.includes('/orgs/acme/') ? json({ error: 'The node is unavailable.' }, 503) : json({ ...sample, org: 'lab' })), 'en', { tickets: true, moreOrgs: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(view.container).not.toBeEmptyDOMElement()
+    expect(drawsNothing(view.container)).toBe(false)
   })
 
   it('shows the bars, not nothing, while its own org is still being read beside an org that has read', async () => {
