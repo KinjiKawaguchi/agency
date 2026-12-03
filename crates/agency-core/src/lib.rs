@@ -78,6 +78,7 @@ pub mod recovery_key_state;
 pub mod reorganize;
 pub mod routes;
 pub mod seats;
+pub mod secrets;
 pub mod ships;
 pub mod signed_decisions;
 pub mod talk_check;
