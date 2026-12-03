@@ -14,7 +14,8 @@ pub const AHEAD_SECONDS: i64 = 30;
 /// The most calls one key makes in a minute.
 pub const CALLS_A_MINUTE: usize = 60;
 
-/// The most signatures kept: past it, the one signed first goes, as for signed reads.
+/// The most signatures kept. A full record refuses new calls until its first one is too old to keep, rather than drop
+/// one whose copy could then be taken again.
 const SIGNATURES_KEPT: usize = 10_000;
 
 /// Whether a call signed at `signed_at` is in time at `now`: at most `SKEW_SECONDS` old and at most `AHEAD_SECONDS`
@@ -35,8 +36,18 @@ pub enum Taken {
     Once,
     /// A signature taken already while its time is good.
     Copy,
-    /// Its key made `CALLS_A_MINUTE` calls in the last minute: neither taken nor counted, so it may be sent again.
-    TooMany,
+    /// Its key made `CALLS_A_MINUTE` calls in the last minute: neither taken nor counted, so it may be sent again after
+    /// the seconds given.
+    TooMany(u64),
+    /// The node keeps `SIGNATURES_KEPT` signatures already: neither taken nor counted, so it may be sent again after the
+    /// seconds given, when the first one kept is too old to keep.
+    Full(u64),
+}
+
+/// Whole seconds from `now` until `then`, rounded up, and at least 1: what a `Retry-After` says.
+fn seconds_until(then: OffsetDateTime, now: OffsetDateTime) -> u64 {
+    let milliseconds = (then - now).whole_milliseconds().max(1);
+    u64::try_from((milliseconds + 999) / 1000).unwrap_or(1)
 }
 
 #[derive(Default)]
@@ -59,18 +70,13 @@ impl Seen {
         });
     }
 
-    fn keep(&mut self, signature: &str, signed_at: OffsetDateTime) {
-        if self.signatures.len() >= SIGNATURES_KEPT {
-            let first = self
-                .signatures
-                .iter()
-                .min_by_key(|(_, at)| **at)
-                .map(|(signature, _)| signature.clone());
-            if let Some(first) = first {
-                self.signatures.remove(&first);
-            }
+    /// When the record has room again: once the first signature kept is too old to keep. `None` while it has room.
+    fn room_at(&self) -> Option<OffsetDateTime> {
+        if self.signatures.len() < SIGNATURES_KEPT {
+            return None;
         }
-        self.signatures.insert(signature.to_owned(), signed_at);
+        let first = self.signatures.values().min()?;
+        Some(*first + Duration::seconds(SKEW_SECONDS) + Duration::milliseconds(1))
     }
 }
 
@@ -100,7 +106,7 @@ impl AgentCalls {
     }
 
     /// Takes the call of the key `fingerprint` signed with `signature`, under one lock: first the rate, without
-    /// counting, then the signature once, then the count. Only a signature that checked out is offered, so only granted
+    /// counting, then the signature once, then the room to keep it, then the count. Only a signature that checked out is offered, so only granted
     /// keys fill this.
     pub fn take(
         &self,
@@ -111,14 +117,21 @@ impl AgentCalls {
     ) -> Taken {
         let mut seen = self.seen();
         seen.forget_old(now);
-        let made = seen.recent.get(fingerprint).map_or(0, VecDeque::len);
-        if made >= CALLS_A_MINUTE {
-            return Taken::TooMany;
+        let full_minute = seen
+            .recent
+            .get(fingerprint)
+            .filter(|calls| calls.len() >= CALLS_A_MINUTE)
+            .and_then(|calls| calls.front().copied());
+        if let Some(first) = full_minute {
+            return Taken::TooMany(seconds_until(first + Duration::minutes(1), now));
         }
         if seen.signatures.contains_key(signature) {
             return Taken::Copy;
         }
-        seen.keep(signature, signed_at);
+        if let Some(room_at) = seen.room_at() {
+            return Taken::Full(seconds_until(room_at, now));
+        }
+        seen.signatures.insert(signature.to_owned(), signed_at);
         seen.recent
             .entry(fingerprint.to_owned())
             .or_default()
@@ -205,7 +218,11 @@ mod tests {
             );
         }
         let late = now() + seconds(59);
-        assert_eq!(calls.take("a", "x", late, late), Taken::TooMany);
+        assert_eq!(
+            calls.take("a", "x", late, late),
+            Taken::TooMany(1),
+            "until a minute after the first call"
+        );
         assert_eq!(calls.take("b", "y", late, late), Taken::Once, "another key");
         let minute = now() + seconds(60);
         assert_eq!(
@@ -215,19 +232,55 @@ mod tests {
         );
         assert_eq!(
             calls.take("a", "z", minute, minute),
-            Taken::TooMany,
+            Taken::TooMany(1),
             "and it was counted"
         );
     }
 
     #[test]
-    fn at_most_so_many_signatures_are_kept_and_the_one_signed_first_goes() {
-        let mut seen = Seen::default();
-        for n in 0..=SIGNATURES_KEPT {
-            seen.keep(&format!("s{n}"), now() + Duration::milliseconds(n as i64));
+    fn a_full_record_refuses_a_new_call_until_its_first_signature_is_too_old_and_drops_none() {
+        let calls = AgentCalls::new(now());
+        {
+            let mut seen = calls.seen();
+            for n in 0..SIGNATURES_KEPT {
+                let at = now() + Duration::milliseconds(n as i64);
+                seen.signatures.insert(format!("s{n}"), at);
+            }
         }
-        assert_eq!(seen.signatures.len(), SIGNATURES_KEPT);
-        assert!(!seen.signatures.contains_key("s0"));
-        assert!(seen.signatures.contains_key("s1"));
+        let later = now() + seconds(10);
+        assert_eq!(
+            calls.take("a", "new", later, later),
+            Taken::Full(291),
+            "until the first one kept, signed 10 s before, is more than 300 s old"
+        );
+        assert_eq!(
+            calls.take("a", "s0", later, later),
+            Taken::Copy,
+            "the first one is still known"
+        );
+        {
+            let seen = calls.seen();
+            assert_eq!(seen.signatures.len(), SIGNATURES_KEPT, "none dropped");
+            assert!(!seen.signatures.contains_key("new"));
+            assert!(seen.recent.is_empty(), "a refused call is not counted");
+        }
+        let room = now() + seconds(SKEW_SECONDS) + Duration::milliseconds(1);
+        assert_eq!(
+            calls.take("a", "new", room, room),
+            Taken::Once,
+            "once the first one is too old"
+        );
+    }
+
+    #[test]
+    fn a_retry_after_is_whole_seconds_rounded_up_and_at_least_one() {
+        assert_eq!(seconds_until(now() + Duration::milliseconds(1), now()), 1);
+        assert_eq!(
+            seconds_until(now() + Duration::milliseconds(1001), now()),
+            2
+        );
+        assert_eq!(seconds_until(now() + seconds(60), now()), 60);
+        assert_eq!(seconds_until(now() - seconds(5), now()), 1);
+        assert_eq!(seconds_until(now(), now()), 1, "never 0");
     }
 }

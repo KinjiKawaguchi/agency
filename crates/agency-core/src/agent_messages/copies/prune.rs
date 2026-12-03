@@ -98,6 +98,7 @@ mod tests {
 
     fn written_at(n: u8, at: &str) -> CopiedMessage {
         CopiedMessage {
+            via: None,
             message: MessageFromAgent {
                 id: EnvelopeId::from_bytes([n; 16]),
                 org: Id::parse("acme").unwrap(),
@@ -141,6 +142,7 @@ mod tests {
     #[test]
     fn past_a_thousand_of_a_team_its_oldest_go_first_and_no_other_teams() {
         let of_ops = CopiedMessage {
+            via: None,
             message: MessageFromAgent {
                 from_team: Id::parse("ops").unwrap(),
                 ..written_at(250, "2026-12-08T10:00:00Z").message

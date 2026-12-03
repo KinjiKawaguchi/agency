@@ -1,0 +1,136 @@
+//! The requests agents filed with an agent key (`agent-asks.json`, docs/data.md), so that the view the node serves says
+//! so (`Request::via`): the node keeps the mark itself, and a runtime has no say in it. An entry is kept while its
+//! request is in the team's view, and marked once its key is revoked. It is written under the grants' lock, which the
+//! CLI's revoke holds too.
+use crate::error::Result;
+use crate::ports::AgentKeyStore;
+use agency_proto::clock::{self, OffsetDateTime};
+use agency_proto::view::{VIA_AGENT_KEY, VIA_REVOKED_AGENT_KEY};
+use agency_proto::{Id, TeamView};
+use serde::{Deserialize, Serialize};
+
+/// A request an agent filed with an agent key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentAsk {
+    pub org: Id,
+    pub team: Id,
+    /// The request's id, as the runtime gave it.
+    pub request: String,
+    /// The agent that filed it.
+    pub participant: String,
+    /// The fingerprint of the key it was filed with.
+    pub fingerprint: String,
+    pub at: String,
+    /// When that key was revoked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<String>,
+}
+
+/// What a request just filed with a key is, and the view of its team it was filed against.
+pub struct Filed<'a> {
+    pub org: &'a Id,
+    pub team: &'a Id,
+    pub participant: &'a str,
+    pub request: &'a str,
+    pub fingerprint: &'a str,
+    /// The view of the team (both turns) read before the request was filed: an entry of the team whose request is not
+    /// in it is dropped.
+    pub open: &'a TeamView,
+}
+
+/// Notes a request filed with a key, and drops the entries of its team whose request has left the team's view.
+pub fn note_ask(
+    store: &(impl AgentKeyStore + ?Sized),
+    filed: &Filed,
+    now: OffsetDateTime,
+) -> Result<()> {
+    let _lock = store.lock_agent_keys(true)?;
+    let is_open = |id: &str| filed.open.requests.iter().any(|request| request.id == id);
+    // The request just filed is not in that view yet; a request that left it is gone for good.
+    let kept: Vec<AgentAsk> = store
+        .agent_asks()?
+        .into_iter()
+        .filter(|ask| (&ask.org, &ask.team) != (filed.org, filed.team) || is_open(&ask.request))
+        .collect();
+    let filed = AgentAsk {
+        org: filed.org.clone(),
+        team: filed.team.clone(),
+        request: filed.request.to_owned(),
+        participant: filed.participant.to_owned(),
+        fingerprint: filed.fingerprint.to_owned(),
+        at: clock::format(now),
+        revoked_at: None,
+    };
+    store.save_agent_asks(&[kept, vec![filed]].concat())
+}
+
+/// The asks with those of the key `fingerprint` marked revoked at `now`. The caller holds the grants' lock.
+pub(super) fn revoked(
+    asks: Vec<AgentAsk>,
+    fingerprint: &str,
+    now: OffsetDateTime,
+) -> Vec<AgentAsk> {
+    asks.into_iter()
+        .map(
+            |ask| match ask.fingerprint == fingerprint && ask.revoked_at.is_none() {
+                true => AgentAsk {
+                    revoked_at: Some(clock::format(now)),
+                    ..ask
+                },
+                false => ask,
+            },
+        )
+        .collect()
+}
+
+/// `view` with each request's `via` as this node's record says, whatever the runtime said of it.
+pub fn marked(view: TeamView, asks: &[AgentAsk]) -> TeamView {
+    let via_of = |id: &str| {
+        asks.iter()
+            .find(|ask| (&ask.org, &ask.team, ask.request.as_str()) == (&view.org, &view.team, id))
+            .map(|ask| match ask.revoked_at {
+                Some(_) => VIA_REVOKED_AGENT_KEY,
+                None => VIA_AGENT_KEY,
+            })
+            .map(str::to_owned)
+    };
+    let requests = view
+        .requests
+        .iter()
+        .cloned()
+        .map(|request| agency_proto::view::Request {
+            via: via_of(&request.id),
+            ..request
+        })
+        .collect();
+    TeamView { requests, ..view }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ask(request: &str, fingerprint: &str) -> AgentAsk {
+        AgentAsk {
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            request: request.into(),
+            participant: "backend".into(),
+            fingerprint: fingerprint.into(),
+            at: "2026-12-03T10:00:00Z".into(),
+            revoked_at: None,
+        }
+    }
+
+    #[test]
+    fn a_revoke_marks_only_its_keys_asks_and_keeps_the_first_time() {
+        let first = clock::parse("2026-12-03T11:00:00Z").unwrap();
+        let later = clock::parse("2026-12-03T12:00:00Z").unwrap();
+        let marked = revoked(vec![ask("a-1", "k1"), ask("a-2", "k2")], "k1", first);
+        let times: Vec<Option<&str>> = marked.iter().map(|one| one.revoked_at.as_deref()).collect();
+        assert_eq!(times, [Some("2026-12-03T11:00:00Z"), None]);
+        let again = revoked(marked, "k1", later);
+        assert_eq!(again[0].revoked_at.as_deref(), Some("2026-12-03T11:00:00Z"));
+    }
+}

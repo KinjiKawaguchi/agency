@@ -102,11 +102,19 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
                 "a copy of an agent call with the key {fingerprint} that was already taken"
             )))
         }
-        Taken::TooMany => {
+        Taken::TooMany(seconds) => {
             return Err(Error::new(
                 ErrorKind::TooMany,
-                format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in a minute"),
-            ))
+                format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in {seconds} seconds"),
+            )
+            .retry_after(seconds))
+        }
+        Taken::Full(seconds) => {
+            return Err(Error::new(
+                ErrorKind::TooMany,
+                format!("this node holds as many agent calls as it keeps for now; call again in {seconds} seconds"),
+            )
+            .retry_after(seconds))
         }
     }
     stamp(node, &key, call.caller, now);

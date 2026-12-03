@@ -143,6 +143,7 @@ fn question(id: &str, title: &str, to: Option<&String>, at: &Timestamp) -> Reque
             target: id.to_owned(),
         },
         waiting: None,
+        via: None,
     }
 }
 
@@ -258,6 +259,7 @@ fn asked_request(id: &str, from: &str, ask: Ask) -> Request {
             target: id.to_owned(),
         },
         waiting: Some(RequestTurn::Owner),
+        via: None,
     }
 }
 

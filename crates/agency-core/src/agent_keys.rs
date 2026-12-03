@@ -14,6 +14,7 @@ use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::runtime::RESERVED_NAMES;
 use agency_proto::{Id, PublicKey};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// How long a grant lasts when its owner names no number of days.
 pub const DEFAULT_DAYS: u32 = 90;
@@ -91,6 +92,15 @@ pub struct NewGrant {
     pub participant: String,
     pub public_key: PublicKey,
     pub days: u32,
+}
+
+/// The fingerprints of the keys a grant holds at `now`: neither revoked nor expired.
+pub fn holding(grants: &[AgentKeyGrant], now: OffsetDateTime) -> BTreeSet<String> {
+    grants
+        .iter()
+        .filter(|grant| grant.state(now) == GrantState::Active)
+        .map(|grant| grant.public_key.fingerprint())
+        .collect()
 }
 
 /// The grants still kept at `now`: those that have not reached their expiry, revoked or not.
@@ -236,13 +246,18 @@ pub fn revoke_grant(
 ) -> Result<AgentKeyGrant> {
     let _lock = store.lock_agent_keys(true)?;
     let (grants, grant) = revoke(&store.agent_keys()?, prefix, now)?;
+    // Read before anything is written, so that a record that does not parse leaves the grant as it was.
+    let asks = store.agent_asks()?;
     store.save_agent_keys(&grants)?;
+    store.save_agent_asks(&asks::revoked(asks, &grant.public_key.fingerprint(), now))?;
     Ok(grant)
 }
 
 mod admission;
+mod asks;
 mod calls;
 pub use admission::{admit, Call, CallAuth};
+pub use asks::{marked, note_ask, AgentAsk, Filed};
 pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
 
 #[cfg(test)]
