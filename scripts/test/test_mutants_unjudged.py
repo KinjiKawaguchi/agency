@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import mutants_unjudged as mu  # noqa: E402
 
 CAPTURED = pathlib.Path(__file__).resolve().parent / "mutants-unjudged"
-CONFIG = json.loads((ROOT / ".github" / "machine-ready.json").read_text())
+CONFIG = json.loads((ROOT / ".github" / "test-files.json").read_text())
 FILE = "crates/agency-core/src/limits.rs"
 
 

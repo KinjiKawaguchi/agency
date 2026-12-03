@@ -7,8 +7,6 @@ rules:
     ignore:
       # #1752 until 2027-03-31: workflow_run is how a late held run is approved.
       - approve-release-checks.yml
-      # #1810 until 2027-03-31: workflow_run is how a label is put on a pull request from the default branch's code.
-      - machine-ready.yml:19
   excessive-permissions:
     ignore:
       # #1753 until 2027-03-31: the write scope of the whole workflow (contents), to be given to each job.
