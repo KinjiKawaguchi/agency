@@ -58,7 +58,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "case .loading, nil: UnitsLoadingView()", "the tree is loading until the node answers, never empty"),
         ("UnitsPage.swift", "case .failed(let reason): FailedRegion(what: Ja.OrgUnits.what,", "a failed read says so in its own region"),
         ("UnitsPage.swift", "geometry.size.width >= Self.splitFrom", "whether the page stands beside the tree is read from the layout pass, never from a state set after it"),
-        ("UnitsPage.swift", "static let splitFrom: CGFloat = 720", "the page stands beside the tree from 720 points"),
+        ("UnitsPage.swift", "static let splitFrom: CGFloat = Theme.splitFrom", "the page stands beside the tree from the width a list and its page share (720 points)"),
         ("UnitsPage.swift", "tree.navigationDestination(isPresented:", "on a phone the page is pushed over the tree"),
         ("UnitTreeView.swift", "shift = CGFloat(UnitLayout.shift(depth: row.depth, indent: Double(Self.indent)))", "the tree slides left by the model's shift for the row being read"),
         ("UnitTreeView.swift", "UnitLayout.stack(of: path(of: reading.unit, isOnItsUnitsWay: reading.isOnItsUnitsWay))", "the units above the row at the top are the model's stack"),
