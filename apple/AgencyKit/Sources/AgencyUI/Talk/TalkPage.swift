@@ -16,7 +16,7 @@ struct TalkPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Talk.title).font(.title3.weight(.semibold)).wrapping()
-                banner
+                TalkBanner(store: store, onSignInAgain: onSignInAgain)
                 if store.hasAnswered { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }
             }
             .padding(Theme.gutter)
@@ -24,9 +24,15 @@ struct TalkPage: View {
         .refreshable { await store.refresh() }
         .polling { await store.refresh() }
     }
+}
 
-    @ViewBuilder
-    private var banner: some View {
+/// What stands under the heading until the node has answered, or when it could not: the shape of the rows while it is read, its failure with a way to try again, and the sign-in
+/// that ended with the way to sign in again.
+struct TalkBanner: View {
+    let store: TalkStore
+    let onSignInAgain: () -> Void
+
+    var body: some View {
         if store.needsSignIn {
             VStack(alignment: .leading, spacing: 8) {
                 Text(Ja.Desk.signInEnded).font(.subheadline).wrapping()

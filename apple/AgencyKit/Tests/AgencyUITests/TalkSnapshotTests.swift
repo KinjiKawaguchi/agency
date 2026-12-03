@@ -48,6 +48,14 @@ struct TalkSnapshotTests {
         func conversations() async throws -> ConversationList { list }
     }
 
+    /// A node whose list cannot be read: the network is down, or the sign-in has ended.
+    private struct CannotRead: TalkSource {
+        let error: NodeError
+        func me() async throws -> Me { throw error }
+        func about() async throws -> About { throw error }
+        func conversations() async throws -> ConversationList { throw error }
+    }
+
     private struct OneConversation: ConversationSource {
         let answer: ConversationAnswer
         func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer { answer }
@@ -104,6 +112,23 @@ struct TalkSnapshotTests {
             expectFits(Snapshot.capture("talk-list-no-match", TalkContent(store: store, onOpen: { _ in }, filter: TalkListFilter(query: "zzz")), scheme: scheme), "the list no word matches")
         }
         expectFits(Snapshot.capture("talk-list-loading", VStack(alignment: .leading) { Text(Ja.Talk.title); TalkRowsLoading() }), "the bars of the rows while they are read")
+    }
+
+    @Test("the list that could not be read says so with a way to try again, the sign-in that ended with the way to sign in again, and the rows are bars while it is read, in both schemes")
+    func theListThatCannotBeRead() async {
+        let down = TalkStore(source: CannotRead(error: .unreadable("offline")), retry: .never)
+        let signedOut = TalkStore(source: CannotRead(error: .sessionExpired), retry: .never)
+        await down.refresh()
+        await signedOut.refresh()
+        #expect(!down.hasAnswered && !down.needsSignIn && signedOut.needsSignIn)
+        for scheme in [ColorScheme.light, .dark] {
+            for (name, store) in [("talk-list-failed", down), ("talk-list-signed-out", signedOut)] {
+                let view = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkBanner(store: store, onSignInAgain: {}) }
+                expectFits(Snapshot.capture(name, view, scheme: scheme), name)
+            }
+            let reading = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkRowsLoading() }
+            expectFits(Snapshot.capture("talk-list-loading", reading.frame(maxWidth: .infinity, alignment: .leading), scheme: scheme), "the bars of the rows")
+        }
     }
 
     @Test("beside a conversation from the width the units share: the list at the left with the open row marked, and the pane that asks to choose while none is open")
