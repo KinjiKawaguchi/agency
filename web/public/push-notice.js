@@ -1,7 +1,8 @@
 // What a push notification says and where it leads, as plain functions that use nothing of the worker. The service
 // worker (sw.js) loads this file and only calls it, so that what decides is tested (src/pwa/pushNotice.test.ts).
 // The payload is the node's notice, as the iPhone's is: `{ agency: { type?, org?, team?, request?, id? }, badge?, title?,
-// body?, detail? }`. A request has `title` (the team's label) and `body` (its title); a device or a refused decision has a
+// label?, detail? }`. A request has `label` (the team's) and `detail` (its title), which go in the body after a title of
+// its own, so that no text a team's node wrote is ever the title; a device or a refused decision has a
 // `detail` (the device's label, the decision's title). Text is there only when the node allows it (`hideTitles` leaves it
 // out); without it the notification says only what kind it is, and nothing is added to it. A recovery of an org that was
 // started (`type: "recovery"`, `org`, and `startedAt`, `finishesAt` when the node gives them) and a held root change (`type:
@@ -22,6 +23,8 @@
     en: {
       app: 'Agency',
       request: 'A request is waiting for you',
+      requestTitle: 'A request for you',
+      requestBody: (label, title) => label + ': \u201c' + title + '\u201d',
       device: (label) => (label === undefined ? 'A device is waiting to be added' : 'Device \u201c' + label + '\u201d is waiting to be added'),
       decision: (title) => (title === undefined ? 'A decision was refused' : 'The decision on \u201c' + title + '\u201d was refused'),
       reply: (label) => (label === undefined ? 'An AI agent replied' : 'AI agent \u201c' + label + '\u201d replied'),
@@ -33,6 +36,8 @@
     ja: {
       app: 'Agency',
       request: 'あなたを待っているリクエストがあります',
+      requestTitle: 'あなた宛てのリクエスト',
+      requestBody: (label, title) => label + ': \u300c' + title + '\u300d',
       device: (label) => (label === undefined ? 'ブラウザやアプリが追加を待っています' : 'ブラウザやアプリ\u300c' + label + '\u300d\u304c追加を待っています'),
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
       reply: (label) => (label === undefined ? 'エージェントが返信しました' : 'エージェント\u300c' + label + '\u300dが返信しました'),
@@ -143,9 +148,10 @@
     const tag = tagOf(payload)
     const url = targetOf(payload)
     if (kind === 'request') {
-      const title = cut(payload.title, TITLE_CHARS)
-      const body = cut(payload.body, BODY_CHARS)
-      return title !== undefined && body !== undefined ? { title, body, tag, url } : { title: words.app, body: words.request, tag, url }
+      const label = cut(payload.label, TITLE_CHARS)
+      const detail = cut(payload.detail, BODY_CHARS)
+      if (label === undefined || detail === undefined) return { title: words.app, body: words.request, tag, url }
+      return { title: words.requestTitle, body: words.requestBody(label, detail).slice(0, BODY_CHARS), tag, url }
     }
     // A recovery and a held root change are worded here, in the viewer's language: the node's English names a time in its own way
     // and a label, and the desk (where a tap leads) says the rest. A recovery says its times in the viewer's locale and zone.
