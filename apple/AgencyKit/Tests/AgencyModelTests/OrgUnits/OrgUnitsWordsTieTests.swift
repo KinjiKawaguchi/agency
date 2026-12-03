@@ -42,7 +42,9 @@ struct OrgUnitsWordsTieTests {
         // The words of the unit page (`page.*`) are the page's own, compared where the page is (agency#1578).
         let page = Set(web.entries.keys.filter { $0.hasPrefix("page.") })
         let seen = Set(Self.pairs().map(\.key))
-        let unseen = Set(web.entries.keys).subtracting(seen).subtracting(page)
+        // The select of orgs and the sentence for a node too old to give the org screen are the web's own: the apps ask the account's orgs in their own way.
+        let webOnly: Set<String> = ["chooseOrg", "oldNode.title", "oldNode.text"]
+        let unseen = Set(web.entries.keys).subtracting(seen).subtracting(page).subtracting(webOnly)
         #expect(unseen.isEmpty && seen.subtracting(Set(web.entries.keys)).isEmpty, "unseen: \(unseen.sorted()), gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
     }
 }

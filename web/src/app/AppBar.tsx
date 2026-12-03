@@ -17,7 +17,7 @@ import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
 import './shell.css'
 
-type PagePath = '/desk' | '/overview' | '/org' | '/tickets' | '/talk' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
+type PagePath = '/desk' | '/overview' | '/org/{-$org}/{-$unit}' | '/tickets' | '/talk' | '/people' | '/costs' | '/evaluation' | '/live' | '/outcomes' | '/settings'
 
 interface Group {
   key: 'desk' | 'talk' | 'organization' | 'settings'
@@ -45,7 +45,7 @@ const GROUPS: readonly Group[] = [
     key: 'organization',
     label: (t) => t.nav.organization,
     pages: [
-      { to: '/org', label: (t) => t.nav.org },
+      { to: '/org/{-$org}/{-$unit}', label: (t) => t.nav.org },
       { to: '/tickets', label: (t) => t.nav.tickets },
       { to: '/people', label: (t) => t.nav.people },
       { to: '/overview', label: (t) => t.nav.overview },
@@ -70,7 +70,9 @@ function ApprovalCount({ isReading, count }: { isReading: boolean; count: number
   return count > 0 ? <span className="nav-count approvals" aria-hidden="true">{count}</span> : null
 }
 
-const isOn = (path: string, to: PagePath): boolean => path === to || path.startsWith(`${to}/`)
+/** The address a menu page stands for: the page of a route with an optional part is on for the address without it, and for every address under it. */
+const addressOf = (to: PagePath): string => to.replace('/{-$org}/{-$unit}', '')
+const isOn = (path: string, to: PagePath): boolean => path === addressOf(to) || path.startsWith(`${addressOf(to)}/`)
 
 export function AppBar() {
   const { t } = useI18n()

@@ -1,6 +1,7 @@
 import sampleTickets from '../../../../testdata/client/tickets.json' with { type: 'json' }
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { en } from '../../i18n/en'
 import { createApiClient } from '../../api/client'
 import { renderApp } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
@@ -23,7 +24,7 @@ const open = (path: string, locale: 'en' | 'ja' = 'en', activityFailsWith?: numb
 describe('the page of a person or an agent', () => {
   it('opens from the name in the tree, with the member’s name, kind and the state their team gives', async () => {
     const user = userEvent.setup()
-    const { history } = open('/units/app')
+    const { history } = open('/org/acme/app')
     await user.click(await screen.findByRole('button', { name: 'App lead' }))
     await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
     expect(await screen.findByRole('heading', { level: 2, name: /App lead/ })).toBeInTheDocument()
@@ -33,15 +34,15 @@ describe('the page of a person or an agent', () => {
 
   it('goes back to the unit it was opened from', async () => {
     const user = userEvent.setup()
-    const { history } = open('/units/app?person=app-lead')
+    const { history } = open('/org/acme/app?person=app-lead')
     await user.click(await screen.findByRole('link', { name: '‹ App' }))
     await waitFor(() => expect(history.location.search).not.toContain('person='))
-    expect(history.location.pathname).toBe('/units/app')
+    expect(history.location.pathname).toBe('/org/acme/app')
     expect(await screen.findByRole('heading', { level: 2, name: 'App' })).toBeInTheDocument()
   })
 
   it('tells the recent activity of the agent by its runtime name, newest first, and none of another’s', async () => {
-    open('/units/app?person=app-lead')
+    open('/org/acme/app?person=app-lead')
     await screen.findByText('Recent activity')
     await waitFor(() => expect(document.querySelectorAll('.person-now .us-row').length).toBeGreaterThan(0))
     const rows = [...document.querySelectorAll('.person-now .us-row')]
@@ -52,17 +53,17 @@ describe('the page of a person or an agent', () => {
   })
 
   it('says where the member is, with the head marked, and links to the unit', async () => {
-    open('/units/app?person=app-lead')
+    open('/org/acme/app?person=app-lead')
     const where = await screen.findByText('Where they are')
     const section = where.closest('section') as HTMLElement
-    expect(within(section).getByRole('link', { name: 'App' })).toHaveAttribute('href', expect.stringContaining('/units/app'))
+    expect(within(section).getByRole('link', { name: 'App' })).toHaveAttribute('href', expect.stringContaining('/org/acme/app'))
     expect(section.textContent).toContain('Head')
   })
 
   it('says a state it cannot read for an agent the node gives no participant for, and a person’s state is shown only when the runtime gives it', async () => {
-    open('/units/dev?person=dev-lead')
+    open('/org/acme/dev?person=dev-lead')
     expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
-    open('/units/product?person=alice')
+    open('/org/acme/product?person=alice')
     expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
 
@@ -84,7 +85,7 @@ describe('the page of a person or an agent', () => {
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+      renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     }
     const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -110,7 +111,7 @@ describe('the page of a person or an agent', () => {
     it('says it in Japanese with the owner’s words', async () => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
       const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets' ? ok({ ...held, teams: [{ ...held.teams[0], epics: [], withoutEpic: [] }] })() : node.handle(request)))
-      renderApp({ path: '/units/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
+      renderApp({ path: '/org/acme/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
       expect(await screen.findByText('抱えているタスク')).toBeInTheDocument()
     })
 
@@ -128,7 +129,7 @@ describe('the page of a person or an agent', () => {
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/units/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
+      renderApp({ path: '/org/acme/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
       expect(await screen.findByText('作業中、リリース待ち、次にやるタスクは、ありません。', undefined, { timeout: 5000 })).toBeInTheDocument()
     })
 
@@ -142,7 +143,7 @@ describe('the page of a person or an agent', () => {
 
     it('says the tasks of an agent no team names cannot be found, and not that it holds none', async () => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
-      renderApp({ path: '/units/dev?person=dev-lead', node, client: createApiClient(node.handle), enrolled: true })
+      renderApp({ path: '/org/acme/dev?person=dev-lead', node, client: createApiClient(node.handle), enrolled: true })
       expect(await screen.findByText('Their tasks cannot be found, because no team names them.', undefined, { timeout: 5000 })).toBeInTheDocument()
       expect(screen.queryByText('No tasks in progress, waiting for release or next.')).not.toBeInTheDocument()
     })
@@ -155,21 +156,75 @@ describe('the page of a person or an agent', () => {
     })
   })
 
+  it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
+    open('/units/studio?person=bob')
+    const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
+    expect(screen.queryByText('What they are doing now')).not.toBeInTheDocument()
+    await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
+    expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
+    expect(now.textContent).not.toContain('A person’s state is shown only')
+  })
+
+  it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, nothingWaiting: true })
+    renderApp({ path: '/units/studio?person=bob', node, client: createApiClient(node.handle), enrolled: true })
+    expect(await screen.findByText('No requests are waiting for your answer.')).toBeInTheDocument()
+  })
+
+  it('reads as a count in each team, never as a team named after its number', () => {
+    const waiting = en.unitPerson.now.waiting
+    expect(waiting.some(4, [waiting.team('App', 3), waiting.team('Web', 1)])).toBe('4 requests are waiting for your answer (3 in App, 1 in Web).')
+    expect(waiting.some(1, [waiting.team('App', 1)])).toBe('1 request is waiting for your answer (1 in App).')
+  })
+
+  it('says it in Japanese on the viewer’s own page', async () => {
+    open('/units/studio?person=bob', 'ja')
+    const now = (await screen.findByText('あなた宛てのリクエスト')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.textContent).toMatch(/あなたの返事を待っているリクエストが \d+ 件あります（.+ \d+ 件）。/))
+    expect(within(now).getByRole('link', { name: 'インボックスで見る' })).toBeInTheDocument()
+  })
+
+  it('names the team of the org that cannot be read, and never says none for it', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => (isView(request) ? new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/units/studio?person=bob', node, client, enrolled: true })
+    expect(await screen.findByText('App cannot be read yet, so what waits there is not known.', undefined, { timeout: 10000 })).toBeInTheDocument()
+    expect(screen.queryByText('No requests are waiting for your answer.')).not.toBeInTheDocument()
+  }, 15000)
+
+  it('says nothing of a count while a team’s view has not answered: a loading bar, never the sentence for none', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
+    const client = createApiClient(async (request) => (isView(request) ? new Promise<Response>(() => {}) : node.handle(request)))
+    renderApp({ path: '/units/studio?person=bob', node, client, enrolled: true })
+    const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.querySelector('[aria-busy="true"]')).not.toBeNull())
+    expect(now.textContent).not.toContain('No requests are waiting')
+    expect(now.textContent).not.toContain('waiting for your answer')
+  })
+
+  it('keeps this org’s count when a team of another org cannot be read', async () => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, moreOrgs: true })
+    renderApp({ path: '/units/studio?person=bob', node, client: createApiClient(node.handle), enrolled: true })
+    const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
+    await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'), { timeout: 10000 })
+    expect(now.textContent).not.toContain('cannot be read')
+  }, 15000)
+
   it('says there is no such member for a name the org does not have', async () => {
-    open('/units/app?person=nobody')
+    open('/org/acme/app?person=nobody')
     expect(await screen.findByText('No such member')).toBeInTheDocument()
   })
 
   it('says it in Japanese, with the owner’s words', async () => {
-    open('/units/app?person=app-lead', 'ja')
+    open('/org/acme/app?person=app-lead', 'ja')
     expect(await screen.findByText('いまやっていること')).toBeInTheDocument()
     expect(screen.getByText('最近の動き')).toBeInTheDocument()
     expect(screen.getByText('所属')).toBeInTheDocument()
-    expect(screen.getByText('ライブ')).toBeInTheDocument()
+    expect(within(document.querySelector('.person-page') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
   })
 
   it.each([503, 404, 403])('says what happened cannot be read when the teams answer %s for their activity, never that nothing happened', async (status) => {
-    open('/units/app?person=app-lead', 'en', status)
+    open('/org/acme/app?person=app-lead', 'en', status)
     expect(await screen.findByText(/cannot be read yet/)).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
   })
@@ -177,7 +232,7 @@ describe('the page of a person or an agent', () => {
   it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/activity') ? new Promise<Response>(() => undefined) : node.handle(request)))
-    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     await screen.findByText('Recent activity')
     expect(document.querySelector('.person-now [aria-busy="true"] .skeleton')).not.toBeNull()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
@@ -187,7 +242,7 @@ describe('the page of a person or an agent', () => {
   it('draws a bar for the state in the head while the teams are read, and not "does not report its state"', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
     const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
-    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     await screen.findByRole('heading', { level: 2, name: /App lead/ })
     await waitFor(() => expect(document.querySelector('.person-head .skeleton')).not.toBeNull())
     expect(screen.queryByText('The team does not report its state.')).not.toBeInTheDocument()
@@ -196,17 +251,17 @@ describe('the page of a person or an agent', () => {
   it('does not say the tasks of an agent cannot be found while the teams that name it are read: a bar, with the heading’s words', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
-    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     const section = await screen.findByRole('region', { name: 'Tasks they hold' })
     await waitFor(() => expect(section.querySelector('.skeleton')).not.toBeNull())
     expect(screen.queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
   })
 
   it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {
-    open('/units/product?person=alice')
+    open('/org/acme/product?person=alice')
     await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
-    expect(screen.queryByText('Live')).not.toBeInTheDocument()
+    expect(within(document.querySelector('.person-page') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
   })
 
   it('says no team reports activity for an agent whose unit has no team under it, and not that nothing has happened', async () => {
@@ -218,13 +273,13 @@ describe('the page of a person or an agent', () => {
       const members = chart.members.map((one) => (one.id === 'carol' ? { ...one, kind: 'agent', unit: 'studio' } : one))
       return new Response(JSON.stringify({ ...chart, members }), { status: answer.status, headers: answer.headers })
     })
-    renderApp({ path: '/units/studio?person=carol', node, client, enrolled: true })
+    renderApp({ path: '/org/acme/studio?person=carol', node, client, enrolled: true })
     expect(await screen.findByText('No team under their unit reports activity.')).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
   })
 
   it('names the unit a member sits in as their main one and the others they head as also', async () => {
-    open('/units/dev?person=dev-lead')
+    open('/org/acme/dev?person=dev-lead')
     const section = (await screen.findByText('Where they are')).closest('section') as HTMLElement
     const placeOf = (name: string): string => within(section).getByRole('link', { name }).closest('.person-place')?.textContent ?? ''
     expect(placeOf('Development')).toContain('Main')

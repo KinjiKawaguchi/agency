@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// Speaking a message into the composer. A press asks for the permission (the first time), finds where the platform would recognize the language (on the
-/// device, or by its maker's servers, which the owner is asked about first), listens, and writes what it hears into the draft. **It only writes the draft:**
+/// Speaking a message into the composer. A press listens, and writes what it hears into the draft: when voice is off, or the language is recognized by the platform
+/// maker's servers and the owner has not agreed to that, it opens the voice row of the settings instead, where both are chosen (`VoiceSettingsStore`), and asks for nothing.
+/// Otherwise it asks for the permission (the first time), listens where the platform recognizes the language, and writes what it hears. **It only writes the draft:**
 /// it holds no way to sign, keep or send, so what is sent is what the owner reads in the composer and sends with the same press, and the same signature, as
 /// typed words. The words it writes are checked as typed ones are, because they are the draft.
 @MainActor
@@ -12,8 +13,6 @@ public final class VoiceInputStore {
         case idle
         /// Asking the owner for the microphone and the speech recognition.
         case asking
-        /// The language is recognized by the platform maker's servers: the owner is asked before the audio leaves the device.
-        case askingToUseServers(SpeechLanguage)
         case listening
         /// Stopped; what was heard is being finished.
         case stopping
@@ -29,61 +28,82 @@ public final class VoiceInputStore {
     /// The words heard of the phrase being spoken, shown apart from the draft until the phrase is finished. Never part of the draft, never signed: a phrase that does not
     /// finish (the run ends, fails, is left or is sent) is let go, and the draft holds only what the recognizer said was final.
     public private(set) var interim = ""
-    public private(set) var language: SpeechLanguage
+    /// What the voice row of the settings holds: whether voice is on, the language, and the agreement to the servers. The same object as the row's, so a change made there is the
+    /// next press's, in a conversation that is already open.
+    public let settings: VoiceSettingsStore
 
     @ObservationIgnored private let input: any SpeechInput
-    @ObservationIgnored private let preferences: any SpeechPreferences
     @ObservationIgnored private let canListen: @MainActor () -> Bool
     @ObservationIgnored private let write: @MainActor (_ words: String, _ separator: String) -> Void
+    @ObservationIgnored private let openSettings: @MainActor () -> Void
     @ObservationIgnored private var run: Task<Void, Never>?
     /// Which press this is, so that a press that was waiting (for the owner's permission) when the page was left starts nothing afterwards.
     @ObservationIgnored private var epoch = 0
     /// Which run of listening this is, so that the events of an earlier one are not read as the later one's.
     @ObservationIgnored private var runID = 0
+    /// The language of the run that is on: the words it hears are joined as that language is written, whatever the settings say meanwhile.
+    @ObservationIgnored private var spokenLanguage = SpeechLanguage.japanese
 
     /// - Parameters:
     ///   - canListen: whether listening may start now (not while a message is being signed).
     ///   - write: puts finished words at the end of the draft, after `separator` when the draft does not end in a space.
+    ///   - openSettings: shows the voice row of the settings, for a press that voice cannot answer until the owner has chosen there.
     public init(
-        input: any SpeechInput, preferences: any SpeechPreferences, canListen: @escaping @MainActor () -> Bool,
-        write: @escaping @MainActor (_ words: String, _ separator: String) -> Void
+        input: any SpeechInput, settings: VoiceSettingsStore, canListen: @escaping @MainActor () -> Bool,
+        write: @escaping @MainActor (_ words: String, _ separator: String) -> Void, openSettings: @escaping @MainActor () -> Void = {}
     ) {
         self.input = input
-        self.preferences = preferences
+        self.settings = settings
         self.canListen = canListen
         self.write = write
-        language = preferences.language() ?? .japanese
+        self.openSettings = openSettings
     }
 
     public var isListening: Bool { state == .listening }
 
-    /// Chooses the language of the voice, kept on the device. Not while listening: it would change under the words being heard.
-    public func choose(_ next: SpeechLanguage) {
-        guard state != .listening, state != .stopping, next != language else { return }
-        language = next
-        preferences.save(language: next)
-        if case .askingToUseServers = state { state = .idle }
+    /// The microphone's name: what a press does now. Only voice being off changes it from "start" (the press shows the settings where voice is switched on, as on the web);
+    /// a language that still waits for the agreement keeps it, and the press shows the same row.
+    public var micWord: String {
+        if isListening { return Ja.Talk.Voice.stop }
+        return settings.isOn ? Ja.Talk.Voice.start : Ja.Talk.Voice.off
     }
 
-    /// The button: starts listening, or stops it when it is on.
+    /// The button: starts listening, or stops it when it is on. When voice is off, or the language goes by the platform maker's servers and the owner has not agreed to that,
+    /// it opens the voice row of the settings and asks for nothing: nothing about voice is chosen under the field.
     public func press() async {
         switch state {
         case .listening:
             stop()
             return
-        case .asking, .askingToUseServers, .stopping:
+        case .asking, .stopping:
             return
         case .idle, .denied, .unavailable, .failed:
             break
         }
+        guard settings.isOn else {
+            openSettings()
+            return
+        }
         guard canListen() else { return }
+        let spoken = settings.language
+        let place = settings.place
+        switch place {
+        case .unavailable(let why):
+            state = .unavailable(why == .languageNotSupported ? Ja.Talk.Voice.languageNotSupported : Ja.Talk.Voice.notAvailableNow)
+            return
+        case .viaServers(isAgreed: false):
+            openSettings()
+            return
+        case .viaServers(isAgreed: true), .onDevice:
+            break
+        }
         epoch += 1
         let mine = epoch
         state = .asking
         let permission = await input.permission()
         // The page was left (or another press began) while the owner was being asked, or a message began to be signed: nothing starts afterwards.
         guard mine == epoch, state == .asking else { return }
-        guard canListen() else {
+        guard canListen(), settings.isOn else {
             state = .idle
             return
         }
@@ -91,26 +111,7 @@ public final class VoiceInputStore {
             state = .denied
             return
         }
-        switch input.availability(of: language) {
-        case .unavailable(let why):
-            state = .unavailable(why == .languageNotSupported ? Ja.Talk.Voice.languageNotSupported : Ja.Talk.Voice.notAvailableNow)
-        case .viaServers:
-            if preferences.acceptsServers(for: language) { listen(mayUseServers: true) } else { state = .askingToUseServers(language) }
-        case .onDevice:
-            listen(mayUseServers: false)
-        }
-    }
-
-    /// The owner's answer to the question about the platform maker's servers.
-    public func answerServers(accepting: Bool) {
-        guard case .askingToUseServers(let asked) = state, asked == language else { return }
-        preferences.save(acceptsServers: accepting, for: asked)
-        // The question may have been on screen while a message began to be signed: the microphone is not turned on then.
-        guard accepting, canListen() else {
-            state = .idle
-            return
-        }
-        listen(mayUseServers: true)
+        listen(in: spoken, mayUseServers: place != .onDevice)
     }
 
     /// Stops listening: what was heard is finished and written, then the state goes back to idle.
@@ -125,7 +126,7 @@ public final class VoiceInputStore {
     public func leave() {
         epoch += 1
         switch state {
-        case .asking, .askingToUseServers:
+        case .asking:
             state = .idle
         case .listening, .stopping:
             interim = ""
@@ -151,12 +152,13 @@ public final class VoiceInputStore {
         state = .idle
     }
 
-    private func listen(mayUseServers: Bool) {
+    private func listen(in spoken: SpeechLanguage, mayUseServers: Bool) {
         interim = ""
         state = .listening
+        spokenLanguage = spoken
         runID += 1
         let id = runID
-        let events = input.listen(in: language, mayUseServers: mayUseServers)
+        let events = input.listen(in: spoken, mayUseServers: mayUseServers)
         run = Task { [weak self] in
             for await event in events { self?.handle(event, run: id) }
         }
@@ -168,7 +170,7 @@ public final class VoiceInputStore {
         switch event {
         case .words(let heard, let isFinal):
             if isFinal {
-                write(heard, language.separator)
+                write(heard, spokenLanguage.separator)
                 interim = ""
             } else {
                 interim = heard

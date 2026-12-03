@@ -594,8 +594,8 @@ fn a_units_key_gives_no_weekly_budget_below_its_unit() {
     }
 }
 
-/// `base()` with a KPI, a unit `web` under `dev` that is no team and has a target, and a target on the team `app`:
-/// signed by the root key, which alone sets targets.
+/// `base()` with a KPI, a target on `dev` itself, a unit `web` under `dev` that is no team and has a target, and a target
+/// on the team `app`: signed by the root key, which alone sets targets.
 fn with_targets() -> SignedOrg {
     use agency_proto::outcome::KpiUnit;
     use agency_proto::target::{Target, TargetValue};
@@ -624,6 +624,12 @@ fn with_targets() -> SignedOrg {
         .position(|one| one.id == id("app"))
         .unwrap();
     body.units_mut()[app].targets = vec![target("41.5")];
+    let dev = body
+        .units_mut()
+        .iter()
+        .position(|one| one.id == id("dev"))
+        .unwrap();
+    body.units_mut()[dev].targets = vec![target("30")];
     let signed = Signed::sign(Kind::Org, body, id("alice"), &root()).unwrap();
     assert_eq!(verify_successor(&base(), &signed), Ok(Succession::Root));
     signed
@@ -634,7 +640,7 @@ fn a_units_key_changes_no_target_and_removes_no_unit_that_has_one() {
     let before = with_targets();
     let at =
         |body: &OrgDefinition, unit: &str| body.units().position(|one| one.id == id(unit)).unwrap();
-    let changes: [(&str, Edit); 4] = [
+    let changes: [(&str, Edit); 6] = [
         (
             "a target's value on a unit that is no team",
             Box::new(move |body| {
@@ -666,12 +672,28 @@ fn a_units_key_changes_no_target_and_removes_no_unit_that_has_one() {
                 body.units_mut()[app].targets.clear();
             }),
         ),
+        (
+            "its own unit's target changed",
+            Box::new(move |body| {
+                let dev = at(body, "dev");
+                body.units_mut()[dev].targets[0].value =
+                    agency_proto::target::TargetValue::parse("90").unwrap();
+            }),
+        ),
+        (
+            "its own unit's target taken out",
+            Box::new(move |body| {
+                let dev = at(body, "dev");
+                body.units_mut()[dev].targets.clear();
+            }),
+        ),
     ];
-    // A team unit below is kept whole by the residual already; the others are the targets' own rule.
+    // Its own unit and a team unit below are kept whole by the residual already, as a budget of its own is; the others
+    // are the targets' own rule.
     for (what, change) in changes {
         let next = unit_signed(&before, |body| change(body));
         let refusal = verify_successor(&before, &next).unwrap_err();
-        let expected = if what.starts_with("a team's") {
+        let expected = if what.starts_with("a team's") || what.starts_with("its own") {
             "changes only what is below"
         } else {
             "changes no target"

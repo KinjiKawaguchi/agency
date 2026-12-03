@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { TabAccess, TabProps } from '..'
 import { useApi } from '../../../api/context'
 import { outcomesQuery } from '../../../api/queries'
@@ -11,6 +12,18 @@ import { isNotTheOwner } from '../../../outcomes/useOutcomesAccess'
  */
 export function useResultsAccess({ org }: TabProps): TabAccess {
   const read = useQuery(outcomesQuery(useApi(), org, 90))
-  if (isNotTheOwner(read.error)) return 'none'
-  return read.isPending ? 'loading' : 'available'
+  // A read that goes again after it failed (a tab that mounts on the same query reads it again) is pending with no error until it answers: the refusal already seen
+  // stays until numbers arrive, and a read that failed before is not "loading" again, so the page does not take the row away and unmount the tab that is reading.
+  const [refusedOf, setRefusedOf] = useState<string | undefined>(undefined)
+  const isRefused = refusedOf === org
+  if (isNotTheOwner(read.error)) {
+    if (!isRefused) setRefusedOf(org)
+    return 'none'
+  }
+  if (read.data !== undefined) {
+    if (isRefused) setRefusedOf(undefined)
+    return 'available'
+  }
+  if (isRefused) return 'none'
+  return read.isPending && read.errorUpdatedAt === 0 ? 'loading' : 'available'
 }

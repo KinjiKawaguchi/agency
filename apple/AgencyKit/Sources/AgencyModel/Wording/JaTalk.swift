@@ -81,7 +81,6 @@ extension Ja {
             public static let characters = "文字"
             public static func field(_ agent: String) -> String { "\(agent)へのメッセージ" }
             public static func placeholder(_ agent: String) -> String { "\(agent)に伝えたいことや、頼みたいことを書きます" }
-            public static let keys = "Cmd または Ctrl と Enter で送ります"
             public static let send = "送る"
             public static let tooLong = "メッセージは 4,000 文字までです。"
             public static let hidden = "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。"

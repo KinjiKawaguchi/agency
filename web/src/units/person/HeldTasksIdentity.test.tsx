@@ -9,7 +9,7 @@ describe('the tasks an agent holds, when the teams that name it are not all read
   it.each([403, 404])('hides the section when tickets answer %s', async (status) => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient(request => new URL(request.url).pathname.endsWith('/tickets') ? Promise.resolve(json({ error: 'Refused' }, status)) : node.handle(request))
-    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     await screen.findByText('Where they are')
     await waitFor(() => expect(currentQueryClient().getQueryState(['tickets', 'acme'])?.status).toBe('error'))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument())
@@ -18,7 +18,7 @@ describe('the tasks an agent holds, when the teams that name it are not all read
   it('does not claim no team names the agent when the team views fail, and names the teams it could not read', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient(request => /\/teams\/[^/]+\/view$/.test(new URL(request.url).pathname) ? Promise.resolve(json({ error: 'The board is unavailable.' }, 503)) : node.handle(request))
-    renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+    renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     const section = await screen.findByRole('region', { name: 'Tasks they hold' })
     await waitFor(() => expect(section.querySelector('.skeleton')).toBeNull())
     expect(section).not.toHaveTextContent('Their tasks cannot be found, because no team names them.')
@@ -35,7 +35,7 @@ it('lists what the teams that were read give and names the team whose view could
     if (path === '/api/orgs/acme/teams/app/view') return json({ ...await answer.json(), agentParties: [{ name: 'lead', id: 'app-lead' }] })
     return answer
   })
-  renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+  renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
   await screen.findByRole('region', { name: 'Tasks they hold' })
   await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('cannot be read yet, so what they hold there is not known.'), { timeout: 8000 })
   // Nothing listed is not said as "no tasks" while a team that may name them is unread.
@@ -57,7 +57,7 @@ it('draws a bar, and neither a list nor an empty line, while another team that m
     }
     return answer
   })
-  renderApp({ path: '/units/app?person=app-lead', node, client, enrolled: true })
+  renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
   await screen.findByRole('region', { name: 'Tasks they hold' })
   // The team that has answered names the agent and the other is pending: the section waits for it, as a bar under the heading's words. The bar that stands in while the
   // section's code loads is the same region, so the wait is long enough for the code to be loaded, and the section is taken again after it.

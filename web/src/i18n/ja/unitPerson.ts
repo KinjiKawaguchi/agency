@@ -9,6 +9,16 @@ export const unitPerson: Messages['unitPerson'] = {
     live: 'ライブ',
     unreadable: 'チームは、状態を知らせていません。',
     human: '人の状態は、チームのランタイムが返すときだけ出ます。',
+    waiting: {
+      title: 'あなた宛てのリクエスト',
+      none: 'あなたの返事を待っているリクエストは、ありません。',
+      some: (count, perTeam) => `あなたの返事を待っているリクエストが ${count} 件あります（${perTeam.join('、')}）。`,
+      team: (team, count) => `${team} ${count} 件`,
+      inbox: 'インボックスで見る',
+      unread: 'あなたの返事を待っているリクエストは、まだ読めません。',
+      partial: (perTeam) => `あなたの返事を待っているリクエスト: ${perTeam.join('、')}。`,
+      teamsUnread: (teams) => `${teams.join('、')} は、まだ読めません。そこで待っているリクエストは分かりません。`,
+    },
   },
   recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属の単位の下に、動きを知らせるチームがありません。' },
   held: {

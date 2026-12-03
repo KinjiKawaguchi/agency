@@ -16,6 +16,8 @@ export interface Task {
   team: string
   ticket: ShownTicket
   project?: { key: string; title: string }
+  /** A ticket the owner asked for that the node has not taken yet: drawn as it was asked for, with a reference that is not the board's, and not opened. */
+  isProvisional?: boolean
 }
 
 /** A project: an epic, with its team. */
@@ -114,10 +116,32 @@ export interface StateGroup {
   tasks: readonly Task[]
 }
 
+/** The tasks that are in one state, highest priority first. */
+const inState = (tasks: readonly Task[], state: ShownStatus): readonly Task[] => byPriority(tasks.filter(({ ticket }) => ticket.status === state), ({ ticket }) => ticket.effectivePriority)
+
 /** The tasks in a group for each state that has one, in `STATE_ORDER`, each group with its highest priority first. */
 export function groupsOf(tasks: readonly Task[]): readonly StateGroup[] {
-  return STATE_ORDER.map((state) => ({ state, tasks: byPriority(tasks.filter(({ ticket }) => ticket.status === state), ({ ticket }) => ticket.effectivePriority) })).filter((group) => group.tasks.length > 0)
+  return STATE_ORDER.map((state) => ({ state, tasks: inState(tasks, state) })).filter((group) => group.tasks.length > 0)
 }
+
+/** The states the board has a column for: what is being worked on to what waits; the finished ones are added when asked for. */
+export const BOARD_STATES: readonly ShownStatus[] = ['inProgress', 'release', 'next', 'backlog']
+
+/** How many items one column of the board shows; the rest are counted. */
+export const BOARD_MOST = 40
+
+/**
+ * The columns of the board: one for each state of `BOARD_STATES` (an empty one is still a column), the finished ones after them when `showDone`, and a column for a state this page
+ * does not know only when a task is in it, so that no task is left off the board.
+ */
+export function columnsOf(tasks: readonly Task[], showDone: boolean): readonly StateGroup[] {
+  const states: ShownStatus[] = [...BOARD_STATES, ...(showDone ? (['done'] as const) : [])]
+  if (tasks.some(({ ticket }) => ticket.status === 'unknown')) states.push('unknown')
+  return states.map((state) => ({ state, tasks: inState(tasks, state) }))
+}
+
+/** The tasks of a project, in the order the nodes gave (a task has the project of its parent epic). */
+export const tasksOfProject = (tasks: readonly Task[], project: string): readonly Task[] => tasks.filter((task) => task.project?.key === project)
 
 /** The projects by state, then by priority, highest first. */
 export const projectRows = (projects: readonly Project[]): readonly Project[] =>
@@ -137,3 +161,33 @@ export const pageOf = (total: number, shown: number): { visible: number; rest: n
 export const openCount = (tasks: readonly Task[]): number => tasks.filter(({ ticket }) => ticket.status !== 'done').length
 
 export { progressOf }
+
+/** A place a new ticket can be made at: where the node said (`createWith`), and the project it is a child of, when it is one. */
+export interface Place {
+  /** The `createWith` the node gave: what a `createTicket` names. */
+  place: string
+  /** The project (by its key) the ticket becomes a child of; none for a ticket in no project. */
+  project?: { key: string; title: string }
+}
+
+/** A team of the unit that the owner can make a ticket for, with the places the node gave for it. */
+export interface Creatable {
+  team: string
+  places: readonly Place[]
+}
+
+/**
+ * The teams of the unit a ticket can be made for, and where: a team that gave `createWith` (a ticket in no project) and each of its projects that did. A team that gave none is
+ * not offered, and a place is never made up. No team gives none of them for a node that does not take new tickets.
+ */
+export function creatableOf(teams: readonly TeamTickets[]): readonly Creatable[] {
+  return teams
+    .map((team): Creatable => ({
+      team: team.team,
+      places: [
+        ...(team.createWith === undefined ? [] : [{ place: team.createWith }]),
+        ...team.epics.flatMap((epic) => (epic.createWith === undefined ? [] : [{ place: epic.createWith, project: { key: keyOf(team.team, epic.ref), title: shortTitle(epic.title) } }])),
+      ],
+    }))
+    .filter((creatable) => creatable.places.length > 0)
+}

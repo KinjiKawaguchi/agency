@@ -91,7 +91,7 @@ function HeldRead({ org, chart, names, unreadViews }: { org: string; chart: OrgC
         const backlog = text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)
         return (
           <p key={team} className="muted">
-            <Link className="person-held-link" to="/units/{-$unit}" params={{ unit: team }} search={{ org, tab: 'tasks', assignee: name }}>
+            <Link className="person-held-link" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', assignee: name }}>
               {backlog.link}
             </Link>
             {backlog.rest}

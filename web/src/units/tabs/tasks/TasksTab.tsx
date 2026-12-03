@@ -13,6 +13,8 @@ export interface TasksTabProps {
   org: string
   chart: OrgChart
   unit: string
+  assignee?: string | undefined
+  onAssignee?: ((assignee: string | undefined) => void) | undefined
 }
 
 /**
@@ -35,21 +37,21 @@ function TasksSkeleton() {
   )
 }
 
-function TasksOfOrg({ org, chart, unit }: TasksTabProps) {
+function TasksOfOrg({ org, chart, unit, assignee, onAssignee }: TasksTabProps) {
   const api = useApi()
   const { data } = useSuspenseQuery(ticketsQuery(api, org))
-  return <TasksView chart={chart} unit={unit} answer={data} />
+  return <TasksView chart={chart} unit={unit} answer={data} assignee={assignee} onAssignee={onAssignee} />
 }
 
 /**
  * The タスク tab of a unit's page: the unit's tasks and projects, read from the owner's tickets of the org. Whether the viewer has the tab is the page's to decide
  * (`useTasksAccess`), so a read that fails here, for any reason, is the region's failure, with its retry.
  */
-export default function TasksTab({ org, chart, unit }: TasksTabProps) {
+export default function TasksTab({ org, chart, unit, assignee, onAssignee }: TasksTabProps) {
   const { t } = useI18n()
   return (
     <Region what={t.unitTasks.what} skeleton={<TasksSkeleton />}>
-      <TasksOfOrg org={org} chart={chart} unit={unit} />
+      <TasksOfOrg org={org} chart={chart} unit={unit} assignee={assignee} onAssignee={onAssignee} />
     </Region>
   )
 }

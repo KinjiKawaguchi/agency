@@ -24,6 +24,7 @@
   border-radius: var(--radius-control);
   background: none;
   color: var(--ink-2);
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -81,4 +82,10 @@
 
 .participant-mark.is-away > .icon {
   opacity: 0.5;
+}
+
+/* A button of the set that stands for a condition that is on (the filter, while one narrows the list): the icon is darker, not another drawing. */
+.icon-button.is-on {
+  background: var(--accent-soft);
+  color: var(--ink);
 }

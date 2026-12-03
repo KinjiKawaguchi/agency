@@ -1,6 +1,6 @@
 import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
 import { readTickets, type ShownTicket, type TeamTickets } from '../../../api/ticketsAnswers'
-import { assigneesOf, groupsOf, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, projectRows, projectsMatching, shortTitle, STATE_ORDER, tasksMatching, type Task } from './taskModel'
+import { assigneesOf, BOARD_MOST, BOARD_STATES, columnsOf, creatableOf, groupsOf, tasksOfProject, itemsOf, keyOf, levelOf, NO_FILTERS, openCount, pageOf, PAGE, projectRows, projectsMatching, shortTitle, STATE_ORDER, tasksMatching, type Task } from './taskModel'
 
 const answer = readTickets(sample)
 const ticket = (ref: string, extra: Partial<ShownTicket> = {}): Task => ({ key: keyOf('app', ref), team: 'app', ticket: { ref, title: ref, status: 'next', pullRequests: [], ...extra } })
@@ -131,5 +131,64 @@ describe('the rows of the projects', () => {
     const epic = (ref: string, status: ShownTicket['status'], effectivePriority?: ShownTicket['effectivePriority']) => ({ key: ref, team: 'app', epic: { ref, title: ref, status, pullRequests: [], children: [], ...(effectivePriority === undefined ? {} : { effectivePriority }) } })
     const rows = projectRows([epic('a', 'done', 'highest'), epic('b', 'next'), epic('c', 'inProgress', 'low'), epic('d', 'inProgress', 'high'), epic('e', 'next')])
     expect(rows.map(({ key }) => key)).toEqual(['d', 'c', 'b', 'e', 'a'])
+  })
+})
+
+describe('the columns of the board', () => {
+  const tasks = [
+    ticket('a', { status: 'done' }),
+    ticket('b', { status: 'backlog', effectivePriority: 'low' }),
+    ticket('c', { status: 'inProgress' }),
+    ticket('d', { status: 'inProgress', effectivePriority: 'highest' }),
+    ticket('h', { status: 'unknown' }),
+  ]
+
+  it('are one for each state from what is being worked on to what waits, an empty one too, the highest priority first, and the finished ones left out', () => {
+    const columns = columnsOf(tasks.slice(0, 4), false)
+    expect(columns.map((column) => column.state)).toEqual([...BOARD_STATES])
+    expect(columns.map((column) => column.tasks.map(({ ticket: one }) => one.ref))).toEqual([['d', 'c'], [], [], ['b']])
+  })
+
+  it('add the finished ones after them when they are asked for', () => {
+    expect(columnsOf(tasks.slice(0, 4), true).map((column) => column.state)).toEqual(['inProgress', 'release', 'next', 'backlog', 'done'])
+    expect(columnsOf(tasks.slice(0, 4), true).at(-1)?.tasks.map(({ ticket: one }) => one.ref)).toEqual(['a'])
+  })
+
+  it('have a column for a state this page does not know only when a task is in it', () => {
+    expect(columnsOf(tasks.slice(0, 4), false).some((column) => column.state === 'unknown')).toBe(false)
+    expect(columnsOf(tasks, false).at(-1)).toMatchObject({ state: 'unknown' })
+    expect(columnsOf(tasks, false).at(-1)?.tasks).toHaveLength(1)
+  })
+
+  it(`show ${BOARD_MOST} items at most in one column`, () => {
+    expect(BOARD_MOST).toBe(40)
+  })
+})
+
+describe('the tasks of a project', () => {
+  it('are those whose project it is, in the order the nodes gave', () => {
+    const inProject = (ref: string, key: string): Task => ({ ...ticket(ref), project: { key, title: key } })
+    const tasks = [inProject('a', 'app/p1'), inProject('b', 'app/p2'), ticket('c'), inProject('d', 'app/p1')]
+    expect(tasksOfProject(tasks, 'app/p1').map(({ ticket: one }) => one.ref)).toEqual(['a', 'd'])
+    expect(tasksOfProject(tasks, 'app/p3')).toEqual([])
+  })
+})
+
+describe('where a ticket can be made', () => {
+  const team = (extra: Partial<TeamTickets>): TeamTickets => ({ org: 'acme', team: 'app', generatedAt: '2026-11-24T12:00:00Z', epics: [], withoutEpic: [], ...extra })
+  const epic = (ref: string, createWith?: string): TeamTickets['epics'][number] => ({ ref, title: `Epic: ${ref}`, status: 'next', pullRequests: [], children: [], ...(createWith === undefined ? {} : { createWith }) })
+
+  it('is the team’s own place and each project that gave one, never one that was made up', () => {
+    const creatable = creatableOf([team({ createWith: 'app', epics: [epic('app#10', 'app#10'), epic('app#11')] })])
+    expect(creatable).toEqual([{ team: 'app', places: [{ place: 'app' }, { place: 'app#10', project: { key: 'app/app#10', title: 'app#10' } }] }])
+  })
+
+  it('is a project’s place alone for a team that gave none for a ticket in no project, and nothing for a team that gave none', () => {
+    expect(creatableOf([team({ epics: [epic('app#10', 'app#10')] })])).toEqual([{ team: 'app', places: [{ place: 'app#10', project: { key: 'app/app#10', title: 'app#10' } }] }])
+    expect(creatableOf([team({ epics: [epic('app#10')] }), team({ team: 'web' })])).toEqual([])
+  })
+
+  it('keeps the teams in the order of the unit', () => {
+    expect(creatableOf([team({ team: 'a', createWith: 'a' }), team({ team: 'b' }), team({ team: 'c', createWith: 'c' })]).map((one) => one.team)).toEqual(['a', 'c'])
   })
 })

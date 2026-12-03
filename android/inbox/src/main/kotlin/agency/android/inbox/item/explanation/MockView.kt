@@ -1,6 +1,7 @@
 package agency.android.inbox.item.explanation
 
 import agency.android.client.inbox.explanation.Part
+import agency.android.inbox.LocalInboxMockBorderColor
 import android.content.Context
 import android.webkit.WebView
 import androidx.compose.foundation.border
@@ -43,7 +44,7 @@ private fun MockFrame(part: Part.Mock, createView: (Context, String, () -> Unit)
     DisposableEffect(view) { onDispose(release) }
     SideEffect { if (failed) release() }
     // Keep the embedded renderer inside its own layer as well as its layout bounds.
-    Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds().border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Box(Modifier.fillMaxWidth().height(320.dp).clipToBounds().border(1.dp, LocalInboxMockBorderColor.current)
         .testTag("explanation-mock")) {
         if (view == null || failed) Text(part.fallback,
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp).testTag("mock-fallback"),

@@ -1,5 +1,6 @@
 import AgencyKit
 import AgencyModel
+import AgencyUI
 import SwiftUI
 
 /// Asks for the home node address on the first launch.
@@ -18,7 +19,6 @@ struct SetupView: View {
             Text(Ja.Setup.prompt)
                 .foregroundStyle(.secondary)
             TextField(Ja.Setup.example, text: $input)
-                .textFieldStyle(.roundedBorder)
                 #if os(iOS)
                 .keyboardType(.URL)
                 .textContentType(.URL)
@@ -28,6 +28,7 @@ struct SetupView: View {
                 .submitLabel(.go)
                 .focused($isFieldFocused)
                 .onSubmit(connect)
+                .roundField(focused: $isFieldFocused)
             if let errorMessage {
                 Text(errorMessage)
                     .font(.footnote)

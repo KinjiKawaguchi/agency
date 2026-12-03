@@ -11,6 +11,10 @@ export interface TabProps {
   chart: OrgChart
   /** The unit whose page it is. */
   unit: string
+  /** The assignee the address narrows the tasks to (`?assignee=<runtime name>`, `none` for a task nobody holds), for the tab that lists tasks; the others ignore it. */
+  assignee?: string | undefined
+  /** Puts a choice of assignee in the address (nothing for all), keeping the rest of it. */
+  onAssignee?: (assignee: string | undefined) => void
 }
 
 /**
@@ -40,4 +44,5 @@ export const TAB_VIEWS: TabViews = {
   tasks: { view: lazy(() => import('./tasks/TasksTab')), useAccess: useTasksAccess },
   results: { view: lazy(() => import('./results/ResultsTab')), useAccess: useResultsAccess },
   budget: { view: lazy(() => import('./budget/BudgetTab')), useAccess: useBudgetAccess },
+  goal: { view: lazy(() => import('./goal/GoalTab')) },
 }
