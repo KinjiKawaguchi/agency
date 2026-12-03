@@ -82,16 +82,9 @@ internal class FileDecisionStore(private val directory: File,
         if (directory.exists()) syncDirectory(directory)
     } }
 
-    /** Validate only this home's namespace; an unrelated damaged file cannot block recovery. */
+    /** Confirmed discard uses the home namespace even when the contents cannot be read. */
     override fun removeHome(origin: String) = synchronized(lock) { outboxGuard {
         finishRetirement(origin)
-        val prefix = outboxHomePrefix(origin)
-        homeFiles().filter { it.name.startsWith(prefix) && it.name.endsWith(".json") }.forEach { file ->
-            val saved = readOutbox(file)
-            val scope = checkNotNull(saved.entries.firstOrNull()?.scope)
-            require(scope.origin == origin && file.name == outboxFileName(scope))
-            checkEntries(scope, saved.entries)
-        }
         paths.beginRetirement(origin)
         finishRetirement(origin)
     } }
