@@ -20,6 +20,43 @@ pub fn signed_read(key: &AccountKey) -> serde_json::Value {
     })
 }
 
+/// An agent's call with its agent key (`agency/v1/agent-call`), as the key of seed 11 makes it: a write with a body,
+/// and a read with a query, each with the canonical JSON the key signs.
+pub fn agent_call() -> serde_json::Value {
+    use agency_proto::agent_call::AgentCall;
+    let key = AccountKey::from_seed([11; 32]);
+    let target = "/fed/v1/teams/acme/app/agents/dev";
+    let body = "{\"inReplyTo\":[\"a0b1c2d3e4f5061728394a5b6c7d8e9f\"],\"text\":\"Done: the sign-in page is up. 🚀\"}";
+    let write = AgentCall::new(
+        "POST",
+        &format!("{target}/talk-reply"),
+        body.as_bytes(),
+        READ_DATE,
+        READ_AUDIENCE,
+    );
+    let read = AgentCall::new(
+        "GET",
+        &format!("{target}/agent-messages?limit=5"),
+        b"",
+        READ_DATE,
+        READ_AUDIENCE,
+    );
+    let vector = |call: &AgentCall, body: &str| {
+        serde_json::json!({
+            "body": body,
+            "canonical": agency_proto::canonical::canonical_of(call).unwrap(),
+            "signature": call.sign(&key),
+        })
+    };
+    serde_json::json!({
+        "seed": "0b".repeat(32),
+        "publicKey": String::from(key.public()),
+        "fingerprint": key.public().fingerprint(),
+        "write": vector(&write, body),
+        "read": vector(&read, ""),
+    })
+}
+
 /// The sample view of `testdata/teamview.sample.json` as a reader named `owner` is answered it.
 pub fn sample_answer() -> FederatedView {
     let text = include_str!("../../../../testdata/teamview.sample.json");

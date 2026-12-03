@@ -1,4 +1,19 @@
 {
+  "agentCall": {
+    "fingerprint": "fdf72a088f18f7399e8c52bce4484415",
+    "publicKey": "Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=",
+    "read": {
+      "body": "",
+      "canonical": "{\"audience\":\"02ae509c6b20999646d3c600687ee1bf\",\"bodySha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"date\":\"2026-11-24T12:00:00.123Z\",\"method\":\"GET\",\"target\":\"/fed/v1/teams/acme/app/agents/dev/agent-messages?limit=5\"}",
+      "signature": "/gfjHl5ocFU3FiIzoECJMWyGjwCPkpv0zhsVpNZFCxTCF19KG66TIoPg8UHzmdsm8zN3tYkYQtBZlG91Vk6cBw=="
+    },
+    "seed": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+    "write": {
+      "body": "{\"inReplyTo\":[\"a0b1c2d3e4f5061728394a5b6c7d8e9f\"],\"text\":\"Done: the sign-in page is up. 🚀\"}",
+      "canonical": "{\"audience\":\"02ae509c6b20999646d3c600687ee1bf\",\"bodySha256\":\"92e8c01bebe51d65831ebcf5de85fbbb600ad5e984de4a316dbfa9732c478e18\",\"date\":\"2026-11-24T12:00:00.123Z\",\"method\":\"POST\",\"target\":\"/fed/v1/teams/acme/app/agents/dev/talk-reply\"}",
+      "signature": "ypXPxsjhgnVIu0wsQq3MYH8R3kRsFR5YlH3bXrl3Gyhse/3B+Mmx9ar3xTdp26Y92tiQM7IOqLJzch6XbrEDCg=="
+    }
+  },
   "canonical": [
     {
       "canonical": "{\"text\":\"リリースは来週に 🚀 Ünïcødé\"}",
