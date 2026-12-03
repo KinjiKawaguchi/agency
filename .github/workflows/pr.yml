@@ -1,0 +1,110 @@
+name: pr
+
+# The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
+# reusable workflow, and `pr-result` says whether every area that was picked passed. It runs beside ci.yml, which still runs everything and
+# whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
+# The areas without a reusable workflow yet (android, desktop, mutation, proofs) are not run from here, and merge_group is not listened to
+# (no queue is used: the merge daemon's trains are pull requests).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # The picker is the default branch's tip, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
+  # says it selects everything, it cannot pick itself less. The base commit is only where the diff starts: it can predate the picker.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      repo: ${{ steps.pick.outputs.repo }}
+      rust: ${{ steps.pick.outputs.rust }}
+      apple: ${{ steps.pick.outputs.apple }}
+      web: ${{ steps.pick.outputs.web }}
+      e2e: ${{ steps.pick.outputs.e2e }}
+      workflows: ${{ steps.pick.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the areas the change needs
+        id: pick
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -o pipefail
+          git show "refs/remotes/origin/$DEFAULT_BRANCH:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
+          python3 -I -B "$RUNNER_TEMP/pick-checks.py" --repo . "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
+  area-repo:
+    needs: changes
+    if: needs.changes.outputs.repo == 'true'
+    uses: ./.github/workflows/repo.yml
+
+  # Rust: format, tests, clippy and the generated bindings (rust.yml).
+  area-rust:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    uses: ./.github/workflows/rust.yml
+
+  # The iPhone app's package and release scripts, tested on Linux (apple.yml).
+  area-apple:
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    uses: ./.github/workflows/apple.yml
+
+  # The web client: tests and build (web.yml).
+  area-web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web.yml
+
+  # The end-to-end runs, against the mock node and against real nodes (e2e.yml).
+  area-e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    uses: ./.github/workflows/e2e.yml
+
+  # A change to a workflow, read by the linters (workflows.yml).
+  area-workflows:
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    uses: ./.github/workflows/workflows.yml
+
+  # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
+  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The script is the default branch's, not the
+  # pull request's own: a pull request cannot change what its result is made of (one that changes the script is picked by the rule that
+  # selects everything, and a reviewer reads it).
+  pr-result:
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Every area the change picked passed, and the others were left out
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -I -B scripts/ci/pr_result.py verdict
+      - name: Write the wait and run time of each job to the summary
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: python3 -I -B scripts/ci/pr_result.py timings >> "$GITHUB_STEP_SUMMARY"

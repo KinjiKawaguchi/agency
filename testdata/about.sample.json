@@ -51,6 +51,7 @@
     "pushDevice",
     "readAudience",
     "richRequests",
+    "signOut",
     "targetChanges",
     "teamNodeNotices",
     "tickets",

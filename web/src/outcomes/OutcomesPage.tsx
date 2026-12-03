@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useApi } from '../api/context'
