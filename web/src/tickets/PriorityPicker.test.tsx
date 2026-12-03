@@ -70,8 +70,8 @@ describe('setting a task’s priority from the screen of all the work', () => {
     expect(await tray.findByRole('button', { name: /^Discard/ })).toBeInTheDocument()
     // It says the node refused it, and the same decision sent again would be refused again, so only discarding is offered.
     expect(tray.getByText('The node refused the decision.')).toBeInTheDocument()
-    // A priority has no request that goes back to the pile when it is discarded, so the tray does not say that.
-    expect(tray.queryByText(/back to the pile/i)).toBeNull()
+    // A priority gives nothing back when it is discarded, so the tray has no discard note at all (the message's own note is pinned in the Composer's tests).
+    expect(tray.queryByText(/^Discarding gives/)).toBeNull()
     expect(tray.queryByRole('button', { name: /^Send again/ })).toBeNull()
   })
 
