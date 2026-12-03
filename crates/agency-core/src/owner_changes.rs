@@ -268,12 +268,19 @@ pub(crate) fn quoted(text: &str) -> String {
 /// own refusals, against the definition now), made on a copy of the next version with the checks the commands make and
 /// against the nodes that must read it, then held for `agency root-sign` (`RootAnswer::Pending`) or, when the root key
 /// signs without asking, signed at once. The same request again while one waits answers the same handle.
+///
+/// From the read of the definition to the held file, or to the version signed at once, it holds the lock of the org's
+/// versions: two requests at once wait for each other, so that neither passes the limit or holds the change the other
+/// is holding on a count or a list read before the other wrote.
 pub(crate) fn request(
     node: &Node,
     org: &Id,
     change: OwnerChange,
     checks: impl FnOnce(&OrgDefinition) -> Result<()>,
 ) -> Result<RootAnswer> {
+    // An org this node does not have is refused before its lock file is made.
+    crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
+    let versions = crate::orgs::hold_versions(node, org)?;
     let current = crate::orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
     if !crate::orgs::is_root(node, &current) {
         return Err(Error::new(
@@ -286,7 +293,13 @@ pub(crate) fn request(
     change.apply(&mut trial)?;
     crate::capabilities::check_before_signing(node, &current.body, &trial)?;
     if !must_hold(node, &current) {
-        let doc = crate::orgs::amend(node, org, |body| change.apply(body))?;
+        let doc = crate::orgs::amend_with_held(
+            node,
+            org,
+            &versions,
+            |body| change.apply(body),
+            |_| Ok(()),
+        )?;
         return Ok(RootAnswer::Signed(Box::new(doc)));
     }
     let held = RootChange::Owner(change);
