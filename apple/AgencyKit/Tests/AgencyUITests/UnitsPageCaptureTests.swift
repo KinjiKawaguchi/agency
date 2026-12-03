@@ -151,6 +151,24 @@ struct UnitsPageCaptureTests {
         }
     }
 
+    private final class Link: @unchecked Sendable { var route: UnitRoute? }
+
+    @Test("a unit a link names is chosen, and the link is let go once taken; one of an org the account has not is never taken")
+    func unitOfALink() async {
+        let store = await store(people, states: true)
+        let link = Link()
+        link.route = UnitRoute(org: "acme", unit: "app")
+        let binding = Binding(get: { link.route }, set: { link.route = $0 })
+        let opened = capture(
+            "units-page-link", UnitsPage(store: store, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640
+        )
+        #expect(isDrawn(opened, x: 400...700, y: 10...120), "the unit the link names is drawn beside the tree")
+        #expect(link.route == nil, "the link is let go once the page has taken it")
+        link.route = UnitRoute(org: "elsewhere", unit: "app")
+        _ = capture("units-page-link-other", UnitsPage(store: store, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640)
+        #expect(link.route == UnitRoute(org: "elsewhere", unit: "app"), "an org the account has not is not chosen, and the link waits for the node to say")
+    }
+
     @Test("the page of a chosen unit stands beside the tree from 720 points, and is pushed over it on a phone")
     func pageOfAUnit() async {
         let store = await store(people, states: true)

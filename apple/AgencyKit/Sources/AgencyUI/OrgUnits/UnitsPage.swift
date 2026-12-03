@@ -16,6 +16,8 @@ struct UnitsPage: View {
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
+    /// The unit a link names (the router's), until this page has taken it.
+    private let toOpen: Binding<UnitRoute?>
 
     /// What each org's tree has folded and how many children each unit has asked to see: kept by org, so that choosing another org and coming back finds them.
     @State private var folded: [String: Set<String>] = [:]
@@ -24,11 +26,15 @@ struct UnitsPage: View {
     @State private var tab: UnitTab?
     /// The org this page draws, once the viewer has chosen one here: the org chart page's own choice is not moved by it, so the two pages do not take each other's org.
     @State private var orgID: String?
+    /// The unit the last link named: another org's tree is not this one's, except for the org the link chose.
+    @State private var requested: UnitRoute?
 
     /// - Parameter selected: the unit open when the page first draws, as an address or the last open unit would name it; `nil` opens none.
-    init(store: OrgChartStore, talk: TalkEntry? = nil, selected: String? = nil, onSignInAgain: @escaping () -> Void) {
+    ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
+    init(store: OrgChartStore, talk: TalkEntry? = nil, selected: String? = nil, toOpen: Binding<UnitRoute?> = .constant(nil), onSignInAgain: @escaping () -> Void) {
         self.store = store
         self.talk = talk
+        self.toOpen = toOpen
         self.onSignInAgain = onSignInAgain
         _selected = State(initialValue: selected)
     }
@@ -51,6 +57,21 @@ struct UnitsPage: View {
         }
         .refreshable { await store.refresh() }
         .polling { await store.refresh() }
+        .onChange(of: toOpen.wrappedValue, initial: true) { _, _ in takeLink() }
+        // A link that arrived before the node said which orgs the account has waits for it.
+        .onChange(of: store.orgs.map(\.id)) { _, _ in takeLink() }
+    }
+
+    /// The unit a link names: its org is the one this page draws, its tree is read when it was not yet, and the unit is the one chosen. Taken only once the node has said the org is
+    /// the account's; an org that is not is never chosen, and the viewer's own choice of a page ends the wait.
+    private func takeLink() {
+        guard let link = toOpen.wrappedValue, store.orgs.contains(where: { $0.id == link.org }) else { return }
+        requested = link
+        orgID = link.org
+        selected = link.unit
+        tab = nil
+        store.askForChartIfNeeded(of: link.org)
+        toOpen.wrappedValue = nil
     }
 
     @ViewBuilder
@@ -94,7 +115,7 @@ struct UnitsPage: View {
             )
         }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
-        .onChange(of: org) { _, _ in selected = nil }
+        .onChange(of: org) { _, now in if requested?.org != now { selected = nil } }
         .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
     }
 
