@@ -49,6 +49,7 @@ struct TalkWordsTieTests {
             ("voice.offTitle", [], W.Voice.off),
             ("keptState.sending", [], W.Kept.sending),
             ("readFailed", [], W.readFailed),
+            ("choose", [], W.choose),
             ("list", [], W.list),
             ("open", ["Lead"], W.open("Lead")),
             ("missing", ["acme", "app"], W.missing(org: "acme", team: "app")),
@@ -72,8 +73,7 @@ struct TalkWordsTieTests {
         "keptState.retrying", "keptState.failed",
         // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
         "composer.sendWith",
-        // The list beside the open conversation (a pane on the web); the iPhone has a list then a conversation.
-        "choose", "readAgain",
+        "readAgain",
         // The web's search of the node (its hint, the line while it runs, why it failed and the way to run it again): the iPhone's own search comes with #1805.
         "head.searchHintNode", "head.searching", "head.searchFailed", "head.searchBefore", "head.searchAgain",
     ]

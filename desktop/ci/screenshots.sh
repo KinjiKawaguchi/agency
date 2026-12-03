@@ -42,3 +42,4 @@ for locale in en ja; do
   for state in loading empty failed; do capture 1000 light "$state" "$locale"; done
 done
 python ci/startup_captures.py
+python ci/inbox_captures.py

@@ -1,3 +1,4 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'

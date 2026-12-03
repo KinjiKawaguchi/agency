@@ -11,6 +11,8 @@ extension Ja {
         public static let title = "話しかけられるエージェント"
         public static let menu = "会話"
         public static let talkTo = "話しかける"
+        /// In the pane beside the list, while no conversation is open.
+        public static let choose = "会話を選んでください"
         public static let gone = "このエージェントとの会話は、いまは開けません。"
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
         public static let unavailable = "このノードはエージェントとの会話に対応していません。"
