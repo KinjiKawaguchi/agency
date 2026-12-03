@@ -13,9 +13,13 @@ struct UnitsPage: View {
     static let treeWidth: CGFloat = 340
 
     let store: OrgChartStore
+    /// The owner's tickets, which the タスク tab draws and which says whether the tab is offered.
+    let tickets: TicketsStore
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
+    /// The unit a link names (the router's), until this page has taken it.
+    private let toOpen: Binding<UnitRoute?>
 
     /// What each org's tree has folded and how many children each unit has asked to see: kept by org, so that choosing another org and coming back finds them.
     @State private var folded: [String: Set<String>] = [:]
@@ -24,13 +28,24 @@ struct UnitsPage: View {
     @State private var tab: UnitTab?
     /// The org this page draws, once the viewer has chosen one here: the org chart page's own choice is not moved by it, so the two pages do not take each other's org.
     @State private var orgID: String?
+    /// The unit the last link named: another org's tree is not this one's, except for the org the link chose.
+    @State private var requested: UnitRoute?
 
-    /// - Parameter selected: the unit open when the page first draws, as an address or the last open unit would name it; `nil` opens none.
-    init(store: OrgChartStore, talk: TalkEntry? = nil, selected: String? = nil, onSignInAgain: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - selected: the unit open when the page first draws, as an address or the last open unit would name it; `nil` opens none.
+    ///   - tab: the tab of its page asked for, as an address would name it; `nil` opens the first the viewer has.
+    ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
+    init(
+        store: OrgChartStore, tickets: TicketsStore, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
+        onSignInAgain: @escaping () -> Void
+    ) {
         self.store = store
+        self.tickets = tickets
         self.talk = talk
+        self.toOpen = toOpen
         self.onSignInAgain = onSignInAgain
         _selected = State(initialValue: selected)
+        _tab = State(initialValue: tab)
     }
 
     /// Whether the width is one the page stands beside the tree in; the width is the geometry of this layout pass, so that the first drawing has it.
@@ -49,8 +64,26 @@ struct UnitsPage: View {
                 }
             }
         }
-        .refreshable { await store.refresh() }
+        .refreshable {
+            await store.refresh()
+            await tickets.refresh()
+        }
         .polling { await store.refresh() }
+        .onChange(of: toOpen.wrappedValue, initial: true) { _, _ in takeLink() }
+        // A link that arrived before the node said which orgs the account has waits for it.
+        .onChange(of: store.orgs.map(\.id)) { _, _ in takeLink() }
+    }
+
+    /// The unit a link names: its org is the one this page draws, its tree is read when it was not yet, and the unit is the one chosen. Taken only once the node has said the org is
+    /// the account's; an org that is not is never chosen, and the viewer's own choice of a page ends the wait.
+    private func takeLink() {
+        guard let link = toOpen.wrappedValue, store.orgs.contains(where: { $0.id == link.org }) else { return }
+        requested = link
+        orgID = link.org
+        selected = link.unit
+        tab = nil
+        store.askForChartIfNeeded(of: link.org)
+        toOpen.wrappedValue = nil
     }
 
     @ViewBuilder
@@ -73,7 +106,8 @@ struct UnitsPage: View {
     private func ready(_ chart: OrgChartAnswer, org: String, isSplit: Bool) -> some View {
         let tree = UnitTree(units: chart.units)
         // The members of every place are grouped once for the chart, not found again for each row.
-        let grouped = UnitMembers.all(in: chart, states: store.memberStates(of: org), talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
+        let states = store.memberStates(of: org)
+        let grouped = UnitMembers.all(in: chart, states: states, talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } })
         let rows = UnitLayout.rows(
             of: tree, folded: folded[org, default: []], limits: limits[org, default: [:]], members: { grouped[$0, default: []] }
         )
@@ -89,12 +123,16 @@ struct UnitsPage: View {
                     onShowMore: { more($0, in: org) },
                     onTalk: { open($0) }
                 ),
-                page: { unit in UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { _ in .none }, requested: $tab) { _ in EmptyView() } },
+                page: { unit in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org) }, requested: $tab) { tab in
+                        frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
+                    }
+                },
                 chart: chart, chosen: chosen, isSplit: isSplit
             )
         }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
-        .onChange(of: org) { _, _ in selected = nil }
+        .onChange(of: org) { _, now in if requested?.org != now { selected = nil } }
         .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
     }
 
@@ -117,6 +155,30 @@ struct UnitsPage: View {
             tree.navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })) {
                 page(unit).navigationTitle(unit?.label ?? Ja.OrgUnits.Page.back)
             }
+        }
+    }
+
+    /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; the タスク tab needs the owner's read of the org's tickets; each other tab says what it needs
+    /// when its own slice comes (agency#1578), and until then it is not offered.
+    private func access(of tab: UnitTab, org: String) -> TabAccess {
+        switch tab {
+        case .state: .available
+        case .tasks: tickets.access(of: org)
+        case .budget, .goal, .results: .none
+        }
+    }
+
+    @ViewBuilder
+    private func frame(of tab: UnitTab, unit: ChartUnit?, chart: OrgChartAnswer, tree: UnitTree, states: MemberStates, org: String) -> some View {
+        switch tab {
+        case .state:
+            if let unit {
+                UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org))
+            }
+        case .tasks:
+            if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
+        case .budget, .goal, .results:
+            EmptyView()
         }
     }
 

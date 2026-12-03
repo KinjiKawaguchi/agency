@@ -28,6 +28,9 @@ export const notices: Messages['notices'] = {
     reply: 'エージェントが返信しました',
   },
   devicesMark: (count) => `承認待ち ${count} 件`,
+  devicesUnread: '承認待ちのブラウザとアプリは、まだ読めません。',
+  requestsMark: (count) => `返事待ち ${count} 件`,
+  requestsUnread: 'あなたの返事を待っているリクエストは、まだ読めません。',
   destinations: {
     title: '通知の送信先',
     lead: 'このノードが通知を送るブラウザとアプリの一覧です。ブラウザやアプリを外すと、そこへの通知は自動で止まります。どのブラウザやアプリにも紐づかない登録は、ここで止めるか、そのブラウザやアプリで通知をオフにするまで残ります。',

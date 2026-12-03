@@ -96,7 +96,7 @@ for (const route of ROUTES) {
     // word, and a percentage are short values we format ourselves, so they are left as they are.
     // The menus are our own words, never an id or a path; they wrap onto rows, and every entry is held in sight by menu-ja.spec.ts.
     await page.evaluate(() => {
-      for (const element of Array.from(document.querySelectorAll('main *, .appbar *'))) {
+      for (const element of Array.from(document.querySelectorAll('main *, .rail *'))) {
         if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .mainnav, .subnav, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
           element.textContent = `${element.textContent} ${'x'.repeat(70)}`
         }

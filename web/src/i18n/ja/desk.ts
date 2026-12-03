@@ -1,18 +1,10 @@
 // The decision desk.
 import type { Messages } from '../en'
 import { inbox } from './inbox'
+import { rootChanges } from './rootChanges'
 
 export const desk: Messages['desk'] = {
-  rootChanges: {
-    label: '組織の鍵の署名を待っている変更',
-    title: (count) => `組織の鍵の署名を待っている変更が ${count} 件あります。`,
-    item: (what, org, when) => `${what}（${org}、${when}にリクエスト）`,
-    unknownChange: 'この画面では説明できない変更',
-    addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
-    addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の追加`,
-    removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の取り外し`,
-    command: ['まとめて署名するには、組織の鍵のノードで ', ' を実行してください。'],
-  },
+  rootChanges,
   recovery: {
     label: '組織の鍵の復旧',
     started: (org) => `${org} の組織の鍵の復旧が始まりました。`,
@@ -46,7 +38,6 @@ export const desk: Messages['desk'] = {
     sendAgainFor: (title: string) => `もう一度送る: ${title}`,
     discard: '破棄',
     discardFor: (title: string) => `破棄: ${title}`,
-    discardNote: '破棄すると、書いた内容つきでリクエストが山に戻ります。',
     discardMessageNote: '破棄すると、メッセージは会話に戻り、書き直せます。',
     more: (count: number) => `ほか ${count} 件`,
     // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。

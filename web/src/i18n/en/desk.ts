@@ -1,18 +1,10 @@
 // The decision desk.
 import type { Around } from './around'
 import { inbox } from './inbox'
+import { rootChanges } from './rootChanges'
 
 export const desk = {
-  rootChanges: {
-    label: 'Changes waiting for the root key',
-    title: (count: number) => (count === 1 ? '1 change waits for the root key’s signature.' : `${count} changes wait for the root key’s signature.`),
-    item: (what: string, org: string, when: string) => `${what} (${org}, asked ${when})`,
-    unknownChange: 'A change this page cannot describe',
-    addMember: (label: string, member: string) => `Add member ${label} (${member})`,
-    addDevice: (label: string, member: string) => `Add device ${label} for ${member}`,
-    removeDevice: (device: string, member: string) => `Remove device ${device} of ${member}`,
-    command: ['Sign them together on the root key’s node: run ', ' there.'] satisfies Around,
-  },
+  rootChanges,
   recovery: {
     label: 'Recovery of an org',
     started: (org: string) => `A recovery of ${org} was started.`,
@@ -47,7 +39,6 @@ export const desk = {
     sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
-    discardNote: 'Discarding gives the request back to the pile with what you wrote.',
     discardMessageNote: 'Discarding gives the message back to its conversation to write again.',
     more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.
@@ -89,3 +80,10 @@ export const desk = {
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
   },
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    desk: typeof desk
+  }
+}
