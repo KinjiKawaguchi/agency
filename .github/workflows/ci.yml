@@ -174,8 +174,9 @@ jobs:
       - name: Test the check that the tests left the tree as it was
         run: |
           shellcheck -x scripts/ci/check-clean-tree.sh
-          python3 -I -B -m unittest discover -s scripts/test -p 'test_clean_tree.py'
-      - uses: ./.github/actions/clean-tree
+          python3 -I -B -m unittest discover -s scripts/test -p 'test_clean_tree*.py'
+      - name: Check that the tests left the tree as it was
+        run: /usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
 
   # The newest release of the node has its data and answers kept in testdata/releases/ (docs/releasing.md, "Keeping what the
   # release wrote"): what a later build is tested on reading. Keeping them is a step after the tag, so nothing else stops a release
