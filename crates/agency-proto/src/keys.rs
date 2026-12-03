@@ -257,3 +257,7 @@ mod tests {
         assert_eq!(key.fingerprint().len(), 32);
     }
 }
+
+#[cfg(kani)]
+#[path = "proofs/mod.rs"]
+mod proofs;
