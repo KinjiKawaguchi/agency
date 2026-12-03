@@ -32,6 +32,6 @@ export const tickets: Messages['tickets'] = {
     label: (title) => `${title} の優先度`,
     placeholder: '優先度を決める…',
     clear: '外す（プロジェクトに従う）',
-    notSent: (reason) => `優先度を送れませんでした: ${reason}`,
+    notSent: '優先度を送れませんでした。',
   },
 }

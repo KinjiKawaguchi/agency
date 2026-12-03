@@ -32,7 +32,7 @@ export const tickets = {
     label: (title: string) => `Priority of ${title}`,
     placeholder: 'Set the priority…',
     clear: 'Clear it (take the project’s)',
-    notSent: (reason: string) => `Could not send the priority: ${reason}`,
+    notSent: 'The priority could not be sent.',
   },
 } as const
 
