@@ -24,7 +24,7 @@
       app: 'Agency',
       request: 'A request is waiting for you',
       requestTitle: 'A request for you',
-      requestBody: (label, title) => label + ': \u201c' + title + '\u201d',
+      requestBody: (label, title) => quoted(label, title, '\u201c', '\u201d'),
       device: (label) => (label === undefined ? 'A device is waiting to be added' : 'Device \u201c' + label + '\u201d is waiting to be added'),
       decision: (title) => (title === undefined ? 'A decision was refused' : 'The decision on \u201c' + title + '\u201d was refused'),
       reply: (label) => (label === undefined ? 'An AI agent replied' : 'AI agent \u201c' + label + '\u201d replied'),
@@ -37,7 +37,7 @@
       app: 'Agency',
       request: 'あなたを待っているリクエストがあります',
       requestTitle: 'あなた宛てのリクエスト',
-      requestBody: (label, title) => label + ': \u300c' + title + '\u300d',
+      requestBody: (label, title) => quoted(label, title, '\u300c', '\u300d'),
       device: (label) => (label === undefined ? 'ブラウザやアプリが追加を待っています' : 'ブラウザやアプリ\u300c' + label + '\u300d\u304c追加を待っています'),
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
       reply: (label) => (label === undefined ? 'エージェントが返信しました' : 'エージェント\u300c' + label + '\u300dが返信しました'),
@@ -52,9 +52,18 @@
   // testdata/label-hidden-chars.json, and a test holds this copy to it). The three subdivision flags (England, Scotland, Wales) stay whole and every other tag character is hidden.
   const HIDDEN = new RegExp('(\\u{1F3F4}(?:\\u{E0067}\\u{E0062}\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0067}\\u{E0062}\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0067}\\u{E0062}\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F})|[' + String.raw`\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB\u{E0001}\u{E0020}-\u{E007F}` + ']', 'gu')
   // The mark comes first, then the trim: `trim` takes U+FEFF and the control whitespace off, and the page would have said a mark there.
+  /** At most `length` characters, counted as the reader sees them (code points), so that no emoji is cut in two. */
   const cut = (value, length) => {
     const text = typeof value === 'string' ? value.replace(HIDDEN, (_all, kept) => kept ?? '?').trim() : ''
-    return text === '' ? undefined : text.slice(0, length)
+    return text === '' ? undefined : Array.from(text).slice(0, length).join('')
+  }
+
+  /** `<label>: <open><title><close>` in at most BODY_CHARS characters: the title is cut inside its quotes, ending with `…`, so the closing quote stays. */
+  const quoted = (label, title, open, close) => {
+    const room = BODY_CHARS - Array.from(label + ': ' + open + close).length
+    const chars = Array.from(title)
+    const inner = chars.length <= room ? title : chars.slice(0, Math.max(room - 1, 0)).join('') + '\u2026'
+    return label + ': ' + open + inner + close
   }
 
   /** A time as the viewer reads one (their locale and zone), or nothing when it is not a time. */
@@ -151,7 +160,7 @@
       const label = cut(payload.label, TITLE_CHARS)
       const detail = cut(payload.detail, BODY_CHARS)
       if (label === undefined || detail === undefined) return { title: words.app, body: words.request, tag, url }
-      return { title: words.requestTitle, body: words.requestBody(label, detail).slice(0, BODY_CHARS), tag, url }
+      return { title: words.requestTitle, body: words.requestBody(label, detail), tag, url }
     }
     // A recovery and a held root change are worded here, in the viewer's language: the node's English names a time in its own way
     // and a label, and the desk (where a tap leads) says the rest. A recovery says its times in the viewer's locale and zone.

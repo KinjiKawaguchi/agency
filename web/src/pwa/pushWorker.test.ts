@@ -176,6 +176,27 @@ describe('a notice pushed by the node', () => {
     expect(shown?.title).toBe('A request for you')
     expect(shown?.options.body.length).toBe(240)
   })
+
+  it('cuts a request’s body by characters inside its quotes, never through an emoji, and keeps the closing quote', async () => {
+    const isWhole = (text: string) => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text)
+    for (const [language, close] of [['en-US', '\u201d'], ['ja-JP', '\u300d']] as const) {
+      // An emoji lands on every place the cut could fall: two UTF-16 units each, one character.
+      for (const lead of ['', 'x']) {
+        const detail = lead + '\u{1F600}'.repeat(300)
+        const body = (await pushed(payload({ ...request, label: 'App', detail }), [], language)).shown[0]?.options.body ?? ''
+        expect(isWhole(body), `${language} ${lead}: ${body}`).toBe(true)
+        expect(body.endsWith('\u2026' + close), `${language}: ${body}`).toBe(true)
+        expect(Array.from(body).length).toBe(240)
+      }
+    }
+    const label = (await pushed(payload({ ...request, label: 'x' + '\u{1F600}'.repeat(200), detail: 'Ship it' }))).shown[0]?.options.body ?? ''
+    expect(isWhole(label), label).toBe(true)
+    // A title that just fits (240 less `App: “”`) is whole; an emoji in the label counts as one character there too.
+    const fits = (await pushed(payload({ ...request, label: 'App', detail: 'y'.repeat(233) }))).shown[0]?.options.body ?? ''
+    expect(fits).toBe('App: \u201c' + 'y'.repeat(233) + '\u201d')
+    const smiling = (await pushed(payload({ ...request, label: 'A\u{1F600}', detail: 'y'.repeat(500) }))).shown[0]?.options.body ?? ''
+    expect(Array.from(smiling).length).toBe(240)
+  })
 })
 
 describe('a tap on a notification', () => {
