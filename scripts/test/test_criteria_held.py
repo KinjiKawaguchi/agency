@@ -43,6 +43,12 @@ class Lines(unittest.TestCase):
     def test_a_todo_may_be_replaced_by_the_test(self):
         self.assertIsNone(self.kept('-  it.todo("shows the failure");', '+  it("shows the failure", () => {', "+  });"))
 
+    def test_the_reason_in_a_title_may_go_with_the_skip_and_no_other_word_of_it(self):
+        self.assertIsNone(self.kept("-  it.skip('is loading until the node answers (#5)', () => {", "+  it('is loading until the node answers', () => {"))
+        self.assertIsNone(self.kept('-  it.skip("is loading (#5)", () => {', '+  it("is loading", () => {'))
+        self.assertIn("loses or changes", self.kept("-  it.skip('is loading (#5)', () => {", "+  it('is not loading', () => {"))
+        self.assertIn("loses or changes", self.kept("-  expect(count (#5)).toBe(1)", "+  expect(count).toBe(1)"))
+
     def test_the_ignore_off_and_new_tests_added_is_fine(self):
         self.assertIsNone(self.kept("-#[ignore]", "+#[test]", "+fn new_one() { assert!(true); }"))
 

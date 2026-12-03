@@ -21,6 +21,8 @@ line) and the test files they **added**. In the implementation's diff, for those
 |---|---|
 | lines added; new test files; the ignore marker taken off (alone, or with the line kept); a `.todo` placeholder replaced | a removed or changed line (an assertion, `#[test]`, `#[should_panic]`, ...); a file deleted or renamed; an ignore marker put on (that turns a criterion off) |
 
+The reason an ignored test names in its title (`it.skip('is loading (#1733)', ...)`) may go with the marker when the test is turned on; no other word of the title may.
+
 Blank lines and comments may go. A `#` is a comment only outside Rust (`#[test]` is an attribute); a `*` only as `* text` or `*/`.
 
 A flag fails the check unless the body has a line `Criteria changed: <why>`: that line is the author's answer, and it stays in the body for

@@ -35,6 +35,8 @@ TEST_FILES = [
 ]
 # What turns a test off. Taking it off is how an implementation turns a criterion on, so it is not a change of the criterion.
 IGNORE_MARKERS = re.compile(r'#\[ignore(?:\s*=\s*"[^"]*")?\]|\.skip\b|@Ignore(?:\([^)]*\))?|@Disabled(?:\([^)]*\))?|throw XCTSkip\([^)]*\)')
+# The reason an ignored test names in its title (`it.skip("is loading (#1733)", ...)`) goes with the marker when the test is turned on.
+TITLE_REASON = re.compile(r"[ \t]*\(#\d+\)(?=['\"`])")
 TODO = re.compile(r"\.todo\b")
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|implements)[ \t]+#(\d+)", re.IGNORECASE)
 ANSWER = re.compile(r"^[ \t]*Criteria changed:[ \t]*(\S.*)$", re.IGNORECASE | re.MULTILINE)
@@ -49,7 +51,7 @@ def criteria_marker(number: int) -> re.Pattern[str]:
 
 
 def normal(line: str) -> str:
-    return " ".join(IGNORE_MARKERS.sub("", line).split())
+    return " ".join(TITLE_REASON.sub("", IGNORE_MARKERS.sub("", line)).split())
 
 
 def changed(patch: str, sign: str) -> list[str]:
