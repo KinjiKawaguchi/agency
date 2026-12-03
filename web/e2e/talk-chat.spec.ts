@@ -32,7 +32,7 @@ const boxes = (page: Page) =>
       return { top: box.top, bottom: box.bottom }
     }
     const page = document.scrollingElement as HTMLElement
-    return { dock: rect('.talk-dock'), lastItem: rect('.talk-thread > li', 'last'), thread: rect('.talk-thread'), head: rect('.talk-head'), viewport: window.innerHeight, scrolled: page.scrollTop, max: page.scrollHeight - window.innerHeight }
+    return { dock: rect('.talk-dock'), lastItem: rect('.talk-thread > li', 'last'), thread: rect('.talk-thread'), head: rect('.talk-head'), viewport: window.innerHeight, foot: ((rail) => (rail !== null && getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : window.innerHeight))(document.querySelector('.rail')), scrolled: page.scrollTop, max: page.scrollHeight - window.innerHeight }
   })
 
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) {
@@ -45,12 +45,13 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) 
     await page.waitForTimeout(300)
     let at = await boxes(page)
     expect(at.max - at.scrolled).toBeLessThanOrEqual(1)
-    expect(at.dock.bottom).toBeLessThanOrEqual(at.viewport + 1)
+    expect(at.dock.bottom).toBeLessThanOrEqual(at.foot + 1)
     expect(at.lastItem.bottom).toBeLessThanOrEqual(at.dock.top + 1)
     // Scrolled to the top of the page the box is still on screen, stuck at the foot.
     await page.evaluate(() => window.scrollTo(0, 0))
     at = await boxes(page)
-    expect(at.dock.bottom).toBeCloseTo(at.viewport, 0)
+    // The box is stuck at the foot of the screen, or on the main menu's bar where that stands at the foot.
+    expect(at.dock.bottom).toBeCloseTo(at.foot, 0)
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
@@ -68,5 +69,5 @@ test('keeps the last entry above the box when a long reply is typed into it', as
   await open(page, request, 40, { width: 390, height: 700 })
   await page.getByRole('textbox', { name: 'Message to Lead' }).fill('a\nb\nc\nd\ne\nf')
   const at = await boxes(page)
-  expect(at.dock.bottom).toBeLessThanOrEqual(at.viewport + 1)
+  expect(at.dock.bottom).toBeLessThanOrEqual(at.foot + 1)
 })

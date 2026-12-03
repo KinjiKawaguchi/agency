@@ -40,12 +40,12 @@
 /* The bar: docked to the bottom of what is read, joined to its edges. */
 .inbox-bar {
   position: sticky;
-  bottom: 0;
+  bottom: var(--tabbar-h);
   z-index: 3;
   display: flex;
   gap: 8px;
   margin: auto -16px -24px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px;
   border-top: 1px solid var(--border);
   background: var(--bg);
 }
@@ -109,8 +109,8 @@
   .desk-pile,
   .desk > .inbox-item {
     position: sticky;
-    top: 72px;
-    max-height: calc(100dvh - 72px - 16px);
+    top: 16px;
+    max-height: calc(100dvh - 16px - 16px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -147,8 +147,7 @@
 }
 
 @media (min-width: 1400px) {
-  main.page:has(.desk),
-  body:has(.desk) .appbar-in {
+  main.page:has(.desk) {
     max-width: 1760px;
   }
 
@@ -183,7 +182,7 @@
     position: sticky;
     top: 0;
     align-self: start;
-    max-height: calc(100dvh - 72px - 16px - 56px);
+    max-height: calc(100dvh - 16px - 16px - 56px);
     overflow-y: auto;
   }
 
