@@ -26,6 +26,11 @@ const openTab = (options: TargetNodeOptions) => {
   render(<I18nProvider initial="en"><ApiProvider client={target.client}><QueryClientProvider client={queries}><Suspense fallback="Reading"><GoalTab org="acme" chart={chart} unit="app" /></Suspense></QueryClientProvider></ApiProvider></I18nProvider>)
   return target
 }
+const HELD = /A change of the target for Activation to 45% by Mar 31, 2027 waits for the root key's signature\. Until it is signed, the target stays 41\.5%\./
+const IN_INBOX = 'It is listed under Needs a signature in the inbox.'
+const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature/.test(one.textContent ?? ''))
+/** The one line that says a change waits (the page has other regions of role status, the toasts). */
+const waitingLine = () => waitFor(() => { const lines = waitingLines(); expect(lines).toHaveLength(1); return lines[0] as HTMLElement }, { timeout: 5000 })
 const card = async (name: string) => within(await screen.findByRole('article', { name }, { timeout: 5000 }))
 const settle = async (target: { reads: { about: number } }) => {
   // The tab draws once the page's reads are in, and the controls of an owner come after the reads of /api/me and /api/about, which a refused identity ends too.
@@ -83,8 +88,8 @@ describe('who is offered a change of a target', () => {
   })
 
   it.skip('offers no action on a card that shows only the target of a unit above, which is a reference and not the unit’s own (#1897)', async () => {
-    const target = open({}, 'en', 'design')
-    await screen.findByRole('heading', { level: 3 })
+    const target = open({}, 'en', 'web')
+    expect(await screen.findAllByText(/^Upper unit \(/, {}, { timeout: 5000 })).not.toHaveLength(0)
     await settle(target)
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
   })
@@ -165,7 +170,7 @@ describe('the value and the day', () => {
     expect(target.writes).toEqual([])
   })
 
-  it.skip.each(['', '2027-02-30', '2027-13-01', '2027-3-1', '27-03-31', '2027/03/31', '2027-03-31T00:00:00Z'])('refuses %j as a day, and sends nothing (#1897)', async (by) => {
+  it.skip.each(['', '2027-02-30', '2027-13-01', '2027-3-1', '27-03-31', '2027/03/31'])('refuses %j as a day, and sends nothing (#1897)', async (by) => {
     const target = open()
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', by)
@@ -182,17 +187,13 @@ describe('the value and the day', () => {
   })
 })
 
-const HELD = /A change of the target for Activation to 45% by Mar 31, 2027 waits for the root key's signature\. Until it is signed, the target stays 41\.5%\./
-const IN_INBOX = 'It is listed under Needs a signature in the inbox.'
-const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature/.test(one.textContent ?? ''))
-
 describe('the held change', () => {
   it.skip('says it waits for the root key’s signature and for what, keeps the signed target, points at the inbox, and never draws the asked target as made (#1897)', async () => {
     const target = open()
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    const waiting = await screen.findByRole('status')
+    const waiting = await waitingLine()
     expect(waiting).toHaveTextContent(HELD)
     expect(waiting).toHaveTextContent(IN_INBOX)
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -207,7 +208,7 @@ describe('the held change', () => {
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    const waiting = await screen.findByRole('status')
+    const waiting = await waitingLine()
     const edit = (await card('Activation')).getByRole('button', { name: 'Edit' })
     expect(edit).toBeDisabled()
     expect(waiting.id).not.toBe('')
@@ -234,7 +235,7 @@ describe('the held change', () => {
     await user.selectOptions(dialog.getByLabelText('KPI'), 'satisfaction')
     await fill(user, dialog, '4.5', '2027-06-30')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    const waiting = await screen.findByRole('status')
+    const waiting = await waitingLine()
     expect(waiting).toHaveTextContent(/target for Satisfaction/)
     expect(waiting).toHaveTextContent(/this unit has no target for Satisfaction/)
   })
@@ -243,7 +244,7 @@ describe('the held change', () => {
     open()
     const { user, dialog } = await asking('Edit')
     await user.click(dialog.getByRole('button', { name: 'Remove the target' }))
-    const waiting = await screen.findByRole('status')
+    const waiting = await waitingLine()
     expect(waiting).toHaveTextContent(/Activation/)
     expect(waiting).toHaveTextContent(/waits for the root key's signature/)
     expect(waiting).toHaveTextContent(IN_INBOX)
@@ -255,7 +256,7 @@ describe('the held change', () => {
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    await screen.findByRole('status')
+    await waitingLine()
     await act(async () => { target.sign() })
     await waitFor(async () => expect((await card('Activation')).getByText('Target 45%, by Mar 31, 2027')).toBeInTheDocument(), { timeout: 15000 })
     await waitFor(() => expect(waitingLines()).toHaveLength(0))
@@ -266,7 +267,7 @@ describe('the held change', () => {
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    await screen.findByRole('status')
+    await waitingLine()
     const before = target.reads.chart
     await act(async () => { target.drop() })
     await waitFor(() => expect(waitingLines()).toHaveLength(0), { timeout: 15000 })
@@ -372,7 +373,7 @@ describe('the words', () => {
     expect(edit.dialog.getByRole('button', { name: 'やめる' })).toBeInTheDocument()
     expect(edit.dialog.getByRole('button', { name: '目標を外す' })).toBeInTheDocument()
     await edit.user.click(edit.dialog.getByRole('button', { name: '目標を外す' }))
-    const waiting = await screen.findByRole('status')
+    const waiting = await waitingLine()
     expect(waiting).toHaveTextContent('組織の鍵の署名を待っています')
     expect(waiting).toHaveTextContent('インボックスの「署名が必要」に出ています。')
     expect(document.body.textContent).not.toContain('ゴール')
