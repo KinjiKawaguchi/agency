@@ -1,0 +1,42 @@
+{
+  "label": "merge-ready",
+  "hold": "hold",
+  "baseBranch": "main",
+  "excludedBranchPrefixes": ["release-please--", "train/"],
+  "specSide": [
+    ".github/**",
+    "spec/**",
+    "crates/agency-proto/**",
+    "crates/agency-adapters/src/client_api.rs",
+    "crates/agency-adapters/src/client_api/**",
+    "testdata/**",
+    "bindings/**",
+    "docs/protocol.md",
+    "docs/data.md",
+    "docs/security.md",
+    "docs/glossary.md",
+    "docs/compatibility.md",
+    "docs/proto-proofs.md",
+    "web/budget.json",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo/**",
+    "renovate.json",
+    "release-please-config.json",
+    "scripts/check-*.sh",
+    "scripts/ci/**"
+  ],
+  "securityNames": [
+    "key", "sign", "admission", "invite", "member", "device", "pending_root", "owner_change", "read_auth", "recovery", "replay",
+    "expir", "auth", "token", "store", "root", "peer", "handoff", "audit", "access", "refusal"
+  ],
+  "testFiles": [
+    "crates/*/tests/**",
+    "crates/*/src/**/tests.rs",
+    "crates/*/src/**/*_tests.rs",
+    "web/src/**/*.test.ts",
+    "web/src/**/*.test.tsx",
+    "scripts/test/**"
+  ],
+  "refactorFiles": ["crates/agency-core/src/**/*.rs", "crates/agency-node/src/**/*.rs", "crates/agency-adapters/src/**/*.rs"]
+}
