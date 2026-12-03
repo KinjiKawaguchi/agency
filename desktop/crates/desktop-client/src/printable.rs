@@ -283,6 +283,12 @@ mod tests {
             shaped["id"]["label"], "a?b",
             "an identifier key holding more than strings is walked"
         );
+        let mixed = made_printable(json!({"blocks": ["a\u{202E}b", {"label": "c\u{202E}d"}]}));
+        assert_eq!(mixed["blocks"][0], "a?b");
+        assert_eq!(
+            mixed["blocks"][1]["label"], "c?d",
+            "a list under an identifier key that is not all strings is walked"
+        );
     }
 
     /// An option's text is the one line the owner chooses by, as on the web; its detail and a post's text keep lines.

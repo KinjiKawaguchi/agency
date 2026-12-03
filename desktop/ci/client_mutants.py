@@ -50,6 +50,8 @@ cases = [
      'only_identifiers_are_left_as_given_and_an_unnamed_key_is_printable'),
     ('printable-identifier-shape', "printable.rs", ' && is_identifier(&inside)', '',
      'only_identifiers_are_left_as_given_and_an_unnamed_key_is_printable'),
+    ('printable-identifier-list', 'printable.rs', 'items.iter().all(Value::is_string)', 'items.iter().any(Value::is_string)',
+     'only_identifiers_are_left_as_given_and_an_unnamed_key_is_printable'),
     ('printable-option-text', "printable.rs", '&& !(is_option && key == "text")', '&& true',
      'an_options_text_is_one_line_and_other_texts_keep_their_lines'),
     ('printable-options', "printable.rs", 'walk(other, key == OPTIONS)', 'walk(other, false)',
