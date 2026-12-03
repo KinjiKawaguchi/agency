@@ -39,7 +39,7 @@ extension Ja {
         public enum Head {
             public static let searchHint = "名前とチーム"
             public static let teams = "チーム"
-            public static func agents(_ shown: Int) -> String { "エージェント \(JaFormat.integer(shown)) つ" }
+            public static func agents(_ shown: Int) -> String { "\(JaFormat.integer(shown)) 体" }
             public static func waiting(_ shown: Int) -> String { "返信を待っている会話 \(JaFormat.integer(shown)) 件" }
             public static let noMatch = "あてはまるエージェントはいません。"
             public static func query(_ words: String) -> String { "「\(words)」" }

@@ -222,7 +222,7 @@ describe('the head of the list of agents', () => {
 
   it('says it in Japanese: 名前とチーム, the counts in the owner’s words', async () => {
     const user = await openList('ja')
-    expect(screen.getByText('エージェント 3 つ')).toBeInTheDocument()
+    expect(screen.getByText('3 体')).toBeInTheDocument()
     expect(screen.getByText('返信を待っている会話 1 件')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '検索' }))
     expect(screen.getByRole('searchbox', { name: '検索' })).toHaveAttribute('placeholder', '名前とチーム')
