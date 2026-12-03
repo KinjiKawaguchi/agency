@@ -23,6 +23,8 @@ use std::sync::PoisonError;
 pub const SIGN_IN_AGAIN: &str =
     "sign in again: this sign-in was made with a key the provider does not publish";
 /// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
+/// The refusal of a sign-in the provider vouched for that names nobody the node knows: no owner, guest or claimant.
+const NOBODY_KNOWN: &str = "this sign-in is not the node's owner or a guest of it";
 const NO_KEYS: &str = "the sign-in provider's keys cannot be read now; try again in a moment";
 
 /// Whether the request came through Cloudflare (its tunnel or proxy adds these headers).
@@ -101,10 +103,7 @@ async fn admit(
                     "refused an {} sign-in {why}",
                     access.provider().name()
                 ));
-                (
-                    StatusCode::FORBIDDEN,
-                    "this sign-in is not the node's owner or a guest of it",
-                )
+                (StatusCode::FORBIDDEN, NOBODY_KNOWN)
             }),
         Err(refusal) => Err(refused(api, access, refusal)),
     }
@@ -293,6 +292,13 @@ pub(super) async fn guard(
                 header::RETRY_AFTER,
                 axum::http::HeaderValue::from(crate::access::RETRY_SECONDS),
             );
+            return response;
+        }
+        // Of all the guard's refusals, only this one follows a sign-in the node verified: the claim routes may say
+        // where to sign out after it, and never after a request that holds no sign-in (`claimants::with_sign_out`).
+        Err((status, NOBODY_KNOWN)) => {
+            let mut response = refuse(status, NOBODY_KNOWN);
+            response.extensions_mut().insert(claimants::AfterSignIn);
             return response;
         }
         Err((status, message)) => return refuse(status, message),

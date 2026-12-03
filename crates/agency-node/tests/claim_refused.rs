@@ -2,6 +2,7 @@
 //! `GET /api/about` either: the refusal of the claim route itself says where to sign out (`ClaimRefused.signOut`), the
 //! place About gives, for the claim page to offer before the person signs in again. Behind Access and behind an
 //! OpenID Connect gateway, as the person on the wrong address, through the node's real admission.
+//! A request that holds no sign-in learns nothing of it.
 mod common;
 
 use agency_core::{claims, seats};
@@ -179,4 +180,40 @@ async fn behind_a_gateway_the_refusal_gives_the_gateways_sign_out_or_none() {
     assert_eq!(status, 403, "{answer}");
     assert!(answer.get("signOut").is_none(), "{answer}");
     assert!(answer["error"].is_string(), "{answer}");
+}
+
+/// The status and body of `method /api/claim` at the public host with no sign-in at all.
+async fn without_sign_in(running: &Running, method: Method) -> (u16, Value) {
+    let response = reqwest::Client::new()
+        .request(method, format!("{}/api/claim", running.url()))
+        .header("host", PUBLIC_HOST)
+        .header("cf-ray", "1")
+        .send()
+        .await
+        .unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+/// A request that holds no sign-in is refused before anyone is known, and learns no sign-out place: the place
+/// reaches only a person the provider vouched for (AgencyRed's case on #1926).
+#[tokio::test]
+async fn a_request_with_no_sign_in_learns_no_sign_out_place() {
+    let issuer = Issuer::start().await;
+    let (alice, _) = behind_oidc(&issuer, |setting| {
+        setting.with_sign_out_url(GATEWAY_SIGN_OUT)
+    })
+    .await;
+    for method in [Method::GET, Method::POST] {
+        let (status, answer) = without_sign_in(&alice, method.clone()).await;
+        assert!(status == 401 || status == 403, "{method} {status} {answer}");
+        assert!(answer.get("signOut").is_none(), "{method}: {answer}");
+    }
+
+    let (alice, _) = behind_access_with_runtime(Some("ABCDE12345.dev.example.agency")).await;
+    for method in [Method::GET, Method::POST] {
+        let (status, answer) = without_sign_in(&alice, method.clone()).await;
+        assert!(status == 401 || status == 403, "{method} {status} {answer}");
+        assert!(answer.get("signOut").is_none(), "{method}: {answer}");
+    }
 }

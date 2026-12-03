@@ -46,13 +46,21 @@ pub(super) fn may_write(method: &Method, path: &str) -> bool {
 /// The most bytes of a refusal's body that are read to carry it over: a refusal is `{ "error": <words> }`.
 const REFUSAL_BYTES: usize = 4096;
 
-/// Wraps the guard: every 403 of the claim routes, the guard's for a sign-in that is no claimant and the route's for
-/// another address, becomes `ClaimRefused` with the node's sign-out place, the one About gives. The person refused
-/// may not read About, and the claim page has no other way to learn where to sign out. No other route is touched.
+/// The mark of a 403 that follows a sign-in the node verified: the guard's for a sign-in that names nobody it knows,
+/// and the redeem's for another address than the link's. A refusal without it (no sign-in, a bad token, a remote
+/// address to a local node, a forwarded request) says nothing of where to sign out.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct AfterSignIn;
+
+/// Wraps the guard: a 403 of the claim routes that carries `AfterSignIn` becomes `ClaimRefused` with the node's
+/// sign-out place, the one About gives. The person refused may not read About, and the claim page has no other way
+/// to learn where to sign out. No other route and no other refusal is touched.
 pub(super) async fn with_sign_out(State(api): Shared, request: Request, next: Next) -> Response {
     let is_claim = request.uri().path() == CLAIM;
     let response = next.run(request).await;
-    if !is_claim || response.status() != StatusCode::FORBIDDEN {
+    let is_after_sign_in = response.extensions().get::<AfterSignIn>().is_some();
+    // The mark is put only on a 403.
+    if !is_claim || !is_after_sign_in {
         return response;
     }
     let bytes = axum::body::to_bytes(response.into_body(), REFUSAL_BYTES)
@@ -118,7 +126,12 @@ async fn post_claim(
         }
         Err(error) => Err(error),
     };
-    respond(result)
+    // The caller is a claimant, so a 403 here (another address than the link's) follows a verified sign-in.
+    let mut response = respond(result);
+    if response.status() == StatusCode::FORBIDDEN {
+        response.extensions_mut().insert(AfterSignIn);
+    }
+    response
 }
 
 #[cfg(test)]
