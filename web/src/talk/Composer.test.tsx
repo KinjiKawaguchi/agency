@@ -5,11 +5,12 @@ import { MAX_MESSAGE_CHARACTERS } from '../device/messageText'
 import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
 import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { renderApp } from '../test/render'
+import { writeAgain } from './writeAgain'
 import { createTestNode } from '../test/testDevice'
 
 const PATH = '/talk/acme/app/lead'
 const field = () => screen.findByRole('textbox', { name: 'Message to Lead' })
-const send = () => screen.getByRole('button', { name: /^Send/ })
+const send = () => screen.getByRole('button', { name: /^Send \(/ })
 const sendIsOn = () => waitFor(() => expect(send()).toBeEnabled())
 /** Sends what is written. Send stays off until the page has read which devices the org lists, so a click or a key made before that does nothing: it waits for the button first. */
 const sendNow = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
@@ -156,11 +157,13 @@ describe('writing to an agent', () => {
     // In the conversation, where it stands, and in the tray, where it can be sent again or discarded.
     const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
     const mine = await inThread.findByText('Please pause the deploy.')
-    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet/))
-    expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent(/Not sent yet/)
+    // On its way, the conversation says nothing of it: the tray is where the owner can see that it waits.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent(/Not sent yet/))
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Sending|Next try/)
+    expect(within(mine.closest('li') as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
     expect(node.messages()).toHaveLength(0)
     isDown = false
-    await user.click(screen.getByRole('button', { name: /^Send again/ }))
+    await user.click(within(screen.getByRole('region', { name: 'Sending messages' })).getByRole('button', { name: /^Send again/ }))
     await waitFor(() => expect(node.messages()).toHaveLength(1))
     expect(bodies.length).toBeGreaterThanOrEqual(2)
     expect(new Set(bodies).size).toBe(1)
@@ -201,7 +204,8 @@ describe('writing to an agent', () => {
     await sendNow(user)
     const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
     const mine = await inThread.findByText('One more')
-    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet. Next try/))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent(/Not sent yet. Next try/))
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Next try/)
     expect(screen.queryByText(/^Not sent: /)).not.toBeInTheDocument()
     const kept = JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]') as Array<{ nextAt: string }>
     expect(Date.parse(kept[0]?.nextAt ?? '') - Date.now()).toBeGreaterThanOrEqual(4_000)
@@ -236,7 +240,7 @@ describe('writing to an agent', () => {
     expect(within(tray).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
     // A message does give its words back, and the tray says so; no other kind of entry has this note.
     expect(within(tray).getByText('Discarding gives the message back to its conversation to write again.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Discard/ }))
+    await user.click(within(tray).getByRole('button', { name: /^Discard/ }))
     expect(await field()).toHaveValue('Please look at #12')
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
   })
@@ -260,8 +264,123 @@ describe('writing to an agent', () => {
     await sendNow(user)
     await screen.findAllByText(/Not sent: refused/)
     await user.type(await field(), 'second')
-    await user.click(screen.getByRole('button', { name: /^Discard/ }))
+    await user.click(within(screen.getByRole('region', { name: 'Sending messages' })).getByRole('button', { name: /^Discard/ }))
     expect(await field()).toHaveValue('first\n\nsecond')
+  })
+
+  describe('a message the node holds as expired or refused', () => {
+    const rowOf = async (words: string): Promise<HTMLElement> => (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText(words)).closest('li') as HTMLElement
+
+    it('keeps its line as the record and offers to send it again, which puts its words back in the box as a new message and sends nothing', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const expired = await rowOf('Stop the release.')
+      expect(expired).toHaveTextContent('Not delivered: it expired')
+      await user.click(within(expired).getByRole('button', { name: 'Send again' }))
+      expect(await field()).toHaveValue('Stop the release.')
+      expect(await field()).toHaveFocus()
+      expect(expired).toHaveTextContent('Not delivered: it expired')
+      expect(within(expired).queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
+      expect(node.messages()).toHaveLength(0)
+    })
+
+    it('does the same for a refused one, in front of what has been written since', async () => {
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const refused = await rowOf('Who is on call?')
+      expect(refused).toHaveTextContent('Not delivered: this device cannot write to agents')
+      await user.type(await field(), 'and another thing')
+      await user.click(within(refused).getByRole('button', { name: 'Send again' }))
+      expect(await field()).toHaveValue('Who is on call?\n\nand another thing')
+    })
+
+    it('puts the words in the box of their own conversation only', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await field()
+      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'someone-else', text: 'for another agent' }))
+      act(() => writeAgain({ org: 'acme', team: 'web', talkWith: 'lead', text: 'for another team' }))
+      expect(await field()).toHaveValue('')
+      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'lead', text: 'for this one' }))
+      expect(await field()).toHaveValue('for this one')
+    })
+
+    it('offers nothing on a message that is waiting or delivered', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const delivered = await rowOf('Where are we on the sign-in page?')
+      expect(within(delivered).queryByRole('button')).not.toBeInTheDocument()
+      const waiting = await rowOf('Send me the link when it is up.')
+      expect(within(waiting).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('says it in Japanese with one word, 再送信', async () => {
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Stop the release.')).closest('li') as HTMLElement
+      await user.click(within(row).getByRole('button', { name: '再送信' }))
+      expect(await screen.findByRole('textbox', { name: 'Leadへのメッセージ' })).toHaveValue('Stop the release.')
+    })
+  })
+
+  describe('a message whose sending stopped, in the conversation', () => {
+    const stopped = async (user: ReturnType<typeof userEvent.setup>, node = createTestNode({ conversations: true, refuseMessagesWith: 'only the owner writes to its agents' })) => {
+      renderApp({ path: PATH, node, enrolled: true })
+      await user.type(await field(), 'Please look at #12')
+      await sendNow(user)
+      const thread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
+      const row = (await thread.findByText('Please look at #12')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent: only the owner writes to its agents'))
+      return { row, node }
+    }
+
+    it('says why and offers to send it again or discard it, where the message is', async () => {
+      const user = userEvent.setup()
+      const { row } = await stopped(user)
+      expect(within(row).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+      expect(within(row).getByRole('button', { name: 'Discard' })).toBeInTheDocument()
+    })
+
+    it('gives the words back to the box when it is discarded there, and the message leaves the conversation', async () => {
+      const user = userEvent.setup()
+      const { row } = await stopped(user)
+      await user.click(within(row).getByRole('button', { name: 'Discard' }))
+      expect(await field()).toHaveValue('Please look at #12')
+      expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
+      expect(row).not.toBeInTheDocument()
+    })
+
+    it('sends the same signed message again from there, and shows it as the node says once taken', async () => {
+      const user = userEvent.setup()
+      let isRefusing = true
+      const node = createTestNode({ conversations: true })
+      const bodies: string[] = []
+      const client = createApiClient(async (request) => {
+        if (!isSend(request)) return node.handle(request)
+        bodies.push(await request.clone().text())
+        return isRefusing ? json({ error: 'not now' }, 403) : node.handle(request)
+      })
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await user.type(await field(), 'Once more')
+      await sendNow(user)
+      const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Once more')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent: not now'))
+      isRefusing = false
+      await user.click(within(row).getByRole('button', { name: 'Send again' }))
+      await waitFor(() => expect(node.messages()).toHaveLength(1))
+      expect(new Set(bodies).size).toBe(1)
+    })
+
+    it('says it in Japanese with the words of the tray', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true, refuseMessagesWith: 'only the owner writes to its agents' })
+      renderApp({ path: PATH, node, enrolled: true, locale: 'ja' })
+      await user.type(await screen.findByRole('textbox', { name: 'Leadへのメッセージ' }), 'お願いします')
+      await waitFor(() => expect(screen.getByRole('button', { name: /^送る/ })).toBeEnabled())
+      await user.click(screen.getByRole('button', { name: /^送る/ }))
+      const row = (await within(screen.getByRole('list', { name: 'Leadとの会話' })).findByText('お願いします')).closest('li') as HTMLElement
+      await waitFor(() => expect(within(row).getByRole('button', { name: '再送信' })).toBeInTheDocument())
+      expect(within(row).getByRole('button', { name: '破棄' })).toBeInTheDocument()
+    })
   })
 
   describe('with two agents', () => {
@@ -320,7 +439,7 @@ describe('writing to an agent', () => {
     it('says nothing when the team takes this device’s custody', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing(lead(['browser'])) }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send \(/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
@@ -333,14 +452,14 @@ describe('writing to an agent', () => {
     it('says nothing for a hardware key when the list has no word of the agent', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing() }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send \(/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
     it('says nothing for a key kept in hardware', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware' }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send \(/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
