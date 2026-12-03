@@ -75,7 +75,9 @@ impl InboxView {
             .flex_col()
             .gap_1()
             .child(
+                // A row of its own, so the heading keeps its width at the start of the line, where the loading state puts it.
                 div()
+                    .flex()
                     .debug_selector(move || {
                         format!(
                             "group-{group:?}-{}-{count}",
@@ -85,7 +87,6 @@ impl InboxView {
                     .child(
                         Button::new(SharedString::from(format!("group-{group:?}")))
                             .ghost()
-                            .w_full()
                             .label(format!(
                                 "{} {}   {count}",
                                 if expanded { "▾" } else { "▸" },
