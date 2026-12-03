@@ -108,6 +108,11 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e'})
         self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
 
+    def test_the_scripts_of_the_rust_mutation_run_select_the_mutation_area(self):
+        for path in ('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'mutation', 'repo'})
+
     def test_a_web_only_change_runs_no_rust_apple_android_or_desktop(self):
         picked = selected('web/src/app/shell.ts', 'web/src/components/Row.tsx')
         self.assertFalse(picked & {'rust', 'apple', 'android', 'desktop', 'proofs'})
@@ -126,7 +131,7 @@ class RulesTest(unittest.TestCase):
 
     def test_the_entry_and_the_check_workflows_the_shared_steps_and_the_picker_select_everything(self):
         names = ['pr', 'main', 'ci', 'rust', 'web', 'apple', 'android', 'desktop', 'e2e', 'repo', 'workflows', 'mutation', 'proofs']
-        for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py']:
+        for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py']:
             with self.subTest(path):
                 self.assertEqual(selected(path), ALL)
 

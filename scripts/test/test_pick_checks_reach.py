@@ -50,7 +50,7 @@ class WhatChecksRead(unittest.TestCase):
         self.assertTrue({'desktop', 'android'} <= selected('.cargo/config.toml'), sorted(selected('.cargo/config.toml')))
 
     def test_the_scripts_only_the_workflow_lint_job_runs_select_it(self):
-        # ci.yml's workflow-lint job runs these two (and no other job runs the test).
+        # workflows.yml's workflow-lint job runs these two (and no other job runs the test).
         for path in ('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'):
             with self.subTest(path=path):
                 self.assertIn('workflows', selected(path), f'{path} selects {sorted(selected(path))}')

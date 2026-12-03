@@ -34,10 +34,13 @@ name = "agency-desktop"
 version = "0.0.0"
 dependencies = [
  "desktop-client",
+ "desktop-components",
+ "desktop-inbox",
  "desktop-words",
  "gpui",
  "gpui-component",
  "log",
+ "serde_json",
 ]
 
 [[package]]

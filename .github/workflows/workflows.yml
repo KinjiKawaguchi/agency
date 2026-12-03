@@ -1,0 +1,48 @@
+name: workflows
+
+# A change to a workflow, read by the linters.
+# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # A change to a workflow is read for what a tool finds in one pass: values from the event in a script, the permissions of a
+  # job, what a job checks out, what a fork's run can reach (zizmor), and the syntax and expressions (actionlint). Every finding
+  # is fixed, or accepted in .github/zizmor.yml with its issue and a date (check-zizmor-ignores.sh). The job is not among the
+  # required checks yet: the lead adds it once it has run clean on the pull requests that change a workflow.
+  workflow-lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that each accepted finding names its issue and a date
+        run: |
+          shellcheck -x scripts/ci/check-zizmor-ignores.sh scripts/test/zizmor-ignores.sh
+          scripts/ci/check-zizmor-ignores.sh
+          scripts/test/zizmor-ignores.sh
+      # The binary is the release's, checked against the checksum written here. actionlint runs shellcheck on the scripts of the
+      # steps, which the runner has. The runner label ubuntu-26.04 is named in .github/actionlint.yaml.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+      - name: Check the workflows with actionlint
+        run: '"$RUNNER_TEMP/actionlint"'
+      - name: Check the workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows
+          min-severity: medium
+          advanced-security: false
+          version: 1.33.1

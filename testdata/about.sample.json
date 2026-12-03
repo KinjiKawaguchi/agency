@@ -17,6 +17,7 @@
   },
   "capabilities": [
     "activity",
+    "agentKeys",
     "agentMessageCopies",
     "agentMessages",
     "agentTools",
@@ -50,6 +51,7 @@
     "pushDevice",
     "readAudience",
     "richRequests",
+    "signOut",
     "targetChanges",
     "teamNodeNotices",
     "tickets",
