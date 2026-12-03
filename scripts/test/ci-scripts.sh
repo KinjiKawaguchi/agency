@@ -309,6 +309,55 @@ summary_has "no Rust line" "changes no Rust line"
 expect "and cargo mutants does not run" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
 
 # How many shards a change needs: the mutants it has, two to a shard, at most twelve shards.
+# A workspace of its own below the top of the repository (crates/agency-client-protocol), judged by a run of its own: cargo-mutants runs in that directory
+# with the diff of its files written relative to it, the summary names the files from the top, and what lies outside it is left to the root run.
+workspace=crates/agency-client-protocol
+changed=("$workspace/src/keys.rs")
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+mutants caught MUTANTS_ROOT="$workspace" FAKE_LIST_FILE=src/keys.rs FAKE_MUTANT_DIR=src MUTANTS_BLOCKING=1
+expect "a run of a workspace below the top, all caught, passes" "$status" 0
+summary_has "workspace" "Mutation testing of the Rust lines changed in $workspace (shard 0/1, report only)"
+summary_has "workspace" "3 of 3 mutants judged"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "workspace" '| `crates/agency-client-protocol/src/a.rs:1:1` | CaughtMutant | 10 |'
+case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "the listing of the workspace does not take in the line of the top-level path: $(cat "$work/summary")" ;; esac
+expect "the diff cargo-mutants is given is written relative to the workspace" "$(grep -c '^+++ b/src/keys.rs$' "$work/mutants-run/judged-relative.diff")" 1
+expect "and has no path from the top" "$(grep -c "$workspace" "$work/mutants-run/judged-relative.diff")" 0
+expect "cargo mutants lists and mutates with that diff, rust-items reads the files by their paths from the top" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/mutants-run/judged-relative.diff
+run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- $workspace/src/keys.rs
+mutants --in-diff $work/mutants-run/judged-relative.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+expect "cargo mutants runs in the workspace and rust-items at the top" "$(sed "s#$work/tree#TOP#" "$work/state/dirs" | tr '\n' ' ')" "TOP/$workspace TOP TOP/$workspace "
+mutants caught MUTANTS_ROOT="$workspace" FAKE_LIST_NONE=1 FAKE_MUTANT_DIR=src MUTANTS_BLOCKING=1
+expect "a line of the workspace that no mutant is made of is named by its path from the top, and the blocking run is red" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "workspace unjudged" "- \`$workspace/src/keys.rs:1: new\`"
+changed=("$workspace/src/keys.rs")
+mutants missed MUTANTS_ROOT="$workspace" FAKE_LIST_FILE=src/keys.rs FAKE_MUTANT_DIR=src MUTANTS_BLOCKING=1
+expect "a survivor of a workspace is red, whatever the root" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "workspace survivor" "- \`$workspace/src/units.rs:121:5:replace_is_exceeded_with_true\`"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "workspace timeout" "- \`$workspace/src/b.rs:7:3:replace_g_with_false\`"
+changed=("$workspace/src/keys.rs" crates/agency-core/src/a.rs desktop/crates/desktop-words/src/lib.rs)
+mutants caught MUTANTS_ROOT="$workspace" FAKE_LIST_FILE=src/keys.rs FAKE_MUTANT_DIR=src MUTANTS_BLOCKING=1
+expect "the files of other workspaces are not this run's: not given to cargo-mutants and not named" "$(grep -c 'agency-core\|desktop' "$work/mutants-run/judged-relative.diff" "$work/mutants-run/judged.diff" | tr '\n' ' ')" "$work/mutants-run/judged-relative.diff:0 $work/mutants-run/judged.diff:0 "
+case "$(cat "$work/summary")" in *"Not judged by this run"*) fail "a run of a workspace names the files of the root as not judged: $(cat "$work/summary")" ;; esac
+changed=(crates/agency-core/src/a.rs)
+mutants caught MUTANTS_ROOT="$workspace" MUTANTS_BLOCKING=1
+expect "a change with no file below the workspace is not red" "$status" 0
+summary_has "nothing below" "This pull request changes no Rust line of $workspace."
+expect "and nothing is listed, planned or mutated" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
+changed=("$workspace/src/keys.rs")
+mutants caught MUTANTS_ROOT="$workspace/" 
+expect "a root written with a slash at its end is refused, since it cannot be told from a file" "$status" 1
+mutants caught MUTANTS_ROOT=..
+expect "a root that leaves the repository is refused" "$status" 1
+changed=(crates/agency-core/src/a.rs)
+mutants caught
+expect "a run with no root is the root workspace's, as before" "$(sed "s#$work/tree#TOP#" "$work/state/dirs" | sort -u | tr '\n' ' ')" "TOP "
+mutants caught FAKE_LIST_EMPTY=1
+case "$(cat "$work/summary")" in *"in crates/"*) fail "the root run is named after a workspace: $(cat "$work/summary")" ;; esac
+
 shards_script="$PWD/scripts/ci/mutants-shards.sh"
 shards() { # shards <planned> [VAR=value...]: sets status, output (shards=, planned=, left=) and $work/summary
   rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"

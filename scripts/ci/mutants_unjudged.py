@@ -22,6 +22,8 @@ its own (a nested function is the function of a listed mutant; any other item ho
     mutants_unjudged.py <diff> <list.json> <items.json> [<config>]
     mutants_unjudged.py --inside <root> <diff> [<manifest>]
     mutants_unjudged.py --outside <root> <diff> [<manifest>]
+    mutants_unjudged.py --below <directory> <diff>
+    mutants_unjudged.py --relative <directory> <diff>
 
     <diff>        the change, as `git diff` writes it: the same file cargo-mutants was given as `--in-diff`
     <list.json>   what `cargo mutants --list --json --in-diff <diff>` printed
@@ -41,6 +43,12 @@ members are the members of `<root>/Cargo.toml` and of `<manifest>`, the manifest
 pattern may end in `*` and is matched against the directories of `<root>`, and `exclude` is honoured). A manifest with no `[workspace]` table is
 one package, which holds every file. Both are read so that a change that drops a member from the checked-out manifest does not move that member's
 files out of the mutation run, and one that adds a member has its files judged.
+
+`--below` and `--relative` are for a workspace that sits below the top of the repository (`crates/agency-client-protocol`, with a `[workspace]` of its
+own), judged by a run of its own: `--below` prints the diff of the files below `<directory>` as it is, with the paths from the top (what the check of
+the added lines reads), and `--relative` the same files with that part of their paths taken off, since cargo-mutants run in that directory matches a
+diff by paths relative to it. Only the file headers are rewritten, never a line of code. A `<directory>` that is not the name of a directory below the
+top is an error.
 
 A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
 (a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
@@ -235,6 +243,41 @@ def outside_workspace(diff: str, directories: list[str]) -> list[str]:
     return list(dict.fromkeys(path for path, _ in sections(diff) if path is not None and path.endswith(".rs") and not in_workspace(path, directories)))
 
 
+def check_directory(directory: str) -> None:
+    if directory in ("", ".") or directory.startswith("/") or directory.endswith("/") or ".." in directory.split("/"):
+        raise ValueError(f"not the name of a directory below the top: {directory!r}")
+
+
+def below(diff: str, directory: str) -> str:
+    """The diff of the files below `directory`, with their paths from the top."""
+    check_directory(directory)
+    return inside_workspace(diff, [directory])
+
+
+def relative_to(diff: str, directory: str) -> str:
+    """The diff of the files below `directory`, with `directory/` taken off the paths of their headers (the lines before the first hunk)."""
+    check_directory(directory)
+    prefix = re.escape(directory) + "/"
+
+    def header(row: str) -> str:
+        if row.startswith("diff --git "):
+            return re.sub(rf" ([ab])/{prefix}", r" \1/", row)
+        if row.startswith(("--- ", "+++ ")):
+            return re.sub(rf"^(--- |\+\+\+ )([ab])/{prefix}", r"\1\2/", row)
+        if row.startswith(("rename ", "copy ")):
+            return re.sub(rf"^((?:rename|copy) (?:from|to) ){prefix}", r"\1", row)
+        return row
+
+    kept = []
+    for path, rows in sections(diff):
+        if path is None or not path.startswith(directory + "/"):
+            continue
+        hunks_at = next((at for at, row in enumerate(rows) if row.startswith("@@")), len(rows))
+        kept.append([header(row) for row in rows[:hunks_at]] + rows[hunks_at:])
+    text = "\n".join(row for rows in kept for row in rows)
+    return text if not text or text.endswith("\n") else text + "\n"
+
+
 def changed_files(diff: str, config: dict) -> list[str]:
     """The Rust files outside the tests that the diff adds code to, in the order of the diff."""
     paths = [added.path for added in added_lines(diff) if is_code(added.text) and not machine_ready.is_test_file(added.path, config)]
@@ -307,8 +350,8 @@ def print_workspace_split(mode: str, arguments: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     arguments = argv[1:]
-    mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"]) else None
-    allowed = {"--files": (1, 2), "--inside": (2, 3), "--outside": (2, 3), None: (3, 4)}[mode]
+    mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"], ["--below"], ["--relative"]) else None
+    allowed = {"--files": (1, 2), "--inside": (2, 3), "--outside": (2, 3), "--below": (2, 2), "--relative": (2, 2), None: (3, 4)}[mode]
     if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1]:
         print(__doc__, file=sys.stderr)
         return 2
@@ -317,6 +360,9 @@ def main(argv: list[str]) -> int:
     try:
         if mode == "--files":
             return print_changed_files(arguments[1:])
+        if mode in ("--below", "--relative"):
+            sys.stdout.write((below if mode == "--below" else relative_to)(read_text(arguments[2]), arguments[1]))
+            return 0
         return print_unjudged(arguments) if mode is None else print_workspace_split(mode, arguments[1:])
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"mutants_unjudged: cannot read the input: {error!r}", file=sys.stderr)

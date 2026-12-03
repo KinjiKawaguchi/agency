@@ -7,7 +7,7 @@
 # that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py, and rust-items for the
 # items inside a function body: a function under `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
 # A Rust file in no member of the root Cargo workspace (desktop/ is a workspace of its own) is not judged and not named as unjudged: the run leaves
-# it out and the summary says so.
+# it out and the summary says so. A workspace of its own that has a run of its own (MUTANTS_ROOT) is judged there.
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -15,13 +15,23 @@
 #   MUTANTS_STOP_SIGNAL  what stops the run at its time limit (default INT, which cargo-mutants answers by writing what it has judged)
 #   MUTANTS_DIFF     a diff to read instead of the pull request's own
 #   MUTANTS_WORK     where the run writes (default target/mutants-run)
+#   MUTANTS_ROOT     the workspace to mutate when it is one of its own below the top of the repository, such as crates/agency-client-protocol (default .,
+#                    the root workspace). The run judges the files below it and nothing else: cargo-mutants runs in that directory, with the diff of those
+#                    files written relative to it (mutants_unjudged.py --relative), and the summary names every file by its path from the top.
 set -euo pipefail
 
 base="${1:-origin/${GITHUB_BASE_REF:-main}}"
 shard="${MUTANTS_SHARD:-0/1}"
 work="${MUTANTS_WORK:-target/mutants-run}"
-title="### Mutation testing of the Rust lines changed (shard ${shard}, report only)"
+root="${MUTANTS_ROOT:-.}"
+in_root=""
+shown=""
+if [ "${root}" != . ]; then in_root=" in ${root}"; shown="${root}/"; fi
+title="### Mutation testing of the Rust lines changed${in_root} (shard ${shard}, report only)"
 mkdir -p "${work}"
+# The run changes directory to the workspace it mutates, so the places it reads and writes are absolute.
+work="$(cd "${work}" && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
 
 say() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then tee -a "${GITHUB_STEP_SUMMARY}"; else cat; fi
@@ -41,19 +51,30 @@ fi
 # it, so the run judges nothing of it and the unjudged check below has nothing to say of it. The summary names those files, and what is left of
 # the diff is what everything below works on. Which files are in the workspace is read from ./Cargo.toml and from the Cargo.toml of the base: a pull
 # request that drops a member from its own manifest does not take that member's files out of the run. An answer that cannot be read is an error.
-here="$(dirname "$0")"
 cannot_split() { printf '%s\n\n%s\n' "${title}" 'The members of the workspace could not be read (mutants_unjudged.py, and Cargo.toml at the base), so which changed files this run judges is not known.' | say; exit 1; }
-base_manifest="${work}/base-Cargo.toml"
-git show "${base}:Cargo.toml" > "${base_manifest}" || cannot_split
-python3 -I -B "${here}/mutants_unjudged.py" --outside . "${diff_file}" "${base_manifest}" > "${work}/outside-workspace.txt" || cannot_split
-python3 -I -B "${here}/mutants_unjudged.py" --inside . "${diff_file}" "${base_manifest}" > "${work}/judged.diff" || cannot_split
 outside_note=""
-if [ -s "${work}/outside-workspace.txt" ]; then
-  # shellcheck disable=SC2016  # the backticks are for Markdown
-  outside_note="$(printf '**Not judged by this run**: Rust files outside the root Cargo workspace, which this cargo-mutants does not reach. A reviewer reads them.\n\n%s\n' "$(sed 's/^/- `/; s/$/`/' "${work}/outside-workspace.txt")")"
+mutate_diff="${work}/judged.diff"
+if [ "${root}" = . ]; then
+  base_manifest="${work}/base-Cargo.toml"
+  git show "${base}:Cargo.toml" > "${base_manifest}" || cannot_split
+  python3 -I -B "${here}/mutants_unjudged.py" --outside . "${diff_file}" "${base_manifest}" > "${work}/outside-workspace.txt" || cannot_split
+  python3 -I -B "${here}/mutants_unjudged.py" --inside . "${diff_file}" "${base_manifest}" > "${work}/judged.diff" || cannot_split
+  if [ -s "${work}/outside-workspace.txt" ]; then
+    # shellcheck disable=SC2016  # the backticks are for Markdown
+    outside_note="$(printf '**Not judged by this run**: Rust files outside the root Cargo workspace, which this cargo-mutants does not reach (a workspace of its own is judged by a run of its own where the workflow has one, MUTANTS_ROOT). A reviewer reads them.\n\n%s\n' "$(sed 's/^/- `/; s/$/`/' "${work}/outside-workspace.txt")")"
+  fi
+  judged_of="the root workspace"
+else
+  # A workspace of its own: its files, once as cargo-mutants in that directory reads them and once with their paths from the top, which the check of
+  # the added lines (the test files are told by those paths) and the summary use. A name that is not a directory below the top is an error.
+  bad_root() { printf '%s\n\n%s\n' "${title}" "MUTANTS_ROOT=${root} is not the name of a directory below the top of the repository." | say; exit 1; }
+  python3 -I -B "${here}/mutants_unjudged.py" --relative "${root}" "${diff_file}" > "${work}/judged-relative.diff" || bad_root
+  python3 -I -B "${here}/mutants_unjudged.py" --below "${root}" "${diff_file}" > "${work}/judged.diff" || bad_root
+  mutate_diff="${work}/judged-relative.diff"
+  judged_of="${root}"
 fi
 if [ ! -s "${work}/judged.diff" ]; then
-  printf '%s\n\nThis pull request changes no Rust line of the root workspace.\n\n%s\n' "${title}" "${outside_note}" | say
+  { printf '%s\n\nThis pull request changes no Rust line of %s.\n' "${title}" "${judged_of}"; [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"; } | say
   exit 0
 fi
 diff_file="${work}/judged.diff"
@@ -65,10 +86,16 @@ unjudged=""
 if [ "${shard%%/*}" = 0 ]; then
   stop_unjudged() { printf '%s\n\n%s\n' "${title}" "$1" | say; exit 1; }
   listed="${work}/mutants-listed.json"
-  cargo mutants --list --json --in-diff "${diff_file}" > "${listed}" \
+  (cd "${root}" && cargo mutants --list --json --in-diff "${mutate_diff}") > "${listed}" \
     || stop_unjudged 'cargo-mutants could not list the mutants of the change, so what it makes none of is not known.'
   # A change none of whose lines has a mutant (only files outside the workspace, say) is answered with nothing at all, not with `[]`.
   [ -s "${listed}" ] || echo '[]' > "${listed}"
+  if [ "${root}" != . ]; then
+    # It names the files as the workspace it ran in does; the diff the check reads has them from the top.
+    jq --arg shown "${shown}" 'map(.file |= $shown + .)' "${listed}" > "${listed}.top" \
+      || stop_unjudged 'The list of the mutants could not be read (it is not a list of mutants).'
+    mv "${listed}.top" "${listed}"
+  fi
   # The items written inside a function body, from the parser cargo-mutants reads the source with: a body's mutant spans them all.
   python3 -I -B "${here}/mutants_unjudged.py" --files "${diff_file}" > "${work}/rust-files.txt" \
     || stop_unjudged 'The files of the change could not be read (mutants_unjudged.py).'
@@ -101,7 +128,7 @@ limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", m
 started="${SECONDS}"
 set +e
 timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
-  cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
+  bash -c 'cd -- "$1" && shift && exec "$@"' mutants-in-diff "${root}" cargo mutants --in-diff "${mutate_diff}" --shard "${shard}" --no-shuffle \
   --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
   --cargo-arg=--locked --output "${work}"
 status=$?
@@ -122,15 +149,15 @@ fi
 judged="$(jq '.total_mutants' "${outcomes}")"
 planned="$(jq 'length' "${work}/mutants.out/mutants.json")"
 counts="$(jq -r '"\(.caught) caught, \(.missed) survived, \(.timeout) timed out, \(.unviable) did not compile"' "${outcomes}")"
-named() { jq -r --arg kind "$1" '.outcomes[] | select(.summary == $kind) | "- `" + .scenario.Mutant.name + "`"' "${outcomes}"; }
+named() { jq -r --arg kind "$1" --arg shown "${shown}" '.outcomes[] | select(.summary == $kind) | "- `" + $shown + .scenario.Mutant.name + "`"' "${outcomes}"; }
 survivors="$(named MissedMutant)"
 timeouts="$(named Timeout)"
 # What each judged mutant cost (its build and its tests, in seconds, the longest first): the number of shards is set from these (mutants-shards.sh).
 # shellcheck disable=SC2016  # the backticks are for Markdown
-costs="$(jq -r '
+costs="$(jq -r --arg shown "${shown}" '
   def secs: if type == "number" then . elif type == "object" then (.secs // 0) + ((.nanos // 0) / 1e9) else 0 end;
   [.outcomes[] | select(.scenario | type == "object")
-   | {name: .scenario.Mutant.name, summary: .summary, seconds: ([.phase_results[]?.duration | secs] | add // 0)}]
+   | {name: ($shown + .scenario.Mutant.name), summary: .summary, seconds: ([.phase_results[]?.duration | secs] | add // 0)}]
   | sort_by(-.seconds) | .[] | "| `\(.name)` | \(.summary) | \(.seconds | floor) |"' "${outcomes}")"
 
 {

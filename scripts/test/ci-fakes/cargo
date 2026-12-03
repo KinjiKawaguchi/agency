@@ -19,8 +19,10 @@
 #   FAKE_LIST_FAILS  the listing fails, as a diff it cannot read does
 #   FAKE_LIST_JUNK   the listing is not JSON
 #   FAKE_LIST_EMPTY  the listing is empty, as cargo-mutants answers a change that no mutant is made of in the workspace
+#   (FAKE_LIST_FILE: the file the one listed mutant is in, as the workspace cargo-mutants runs in names it; FAKE_MUTANT_DIR: the folder of the mutants it judges)
 #   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON)
 echo "$*" >> "${FAKE_STATE:?}/calls"
+echo "$PWD" >> "${FAKE_STATE}/dirs"
 if [ "${1:-}" = run ]; then
   [ -z "${FAKE_ITEMS_FAILS:-}" ] || { echo "rust-items: cannot parse" >&2; exit 1; }
   if [ -n "${FAKE_ITEMS_JUNK:-}" ]; then echo 'not json'; exit 0; fi
@@ -46,13 +48,13 @@ if [ "${1:-}" = mutants ]; then
     if [ -n "${FAKE_LIST_NONE:-}" ]; then echo '[]'; exit 0; fi
     if [ -n "${FAKE_LIST_JUNK:-}" ]; then echo 'not a list'; exit 0; fi
     if [ -n "${FAKE_LIST_EMPTY:-}" ]; then exit 0; fi
-    echo '[{"file":"crates/agency-core/src/a.rs","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"crates/agency-core/src/a.rs:1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
+    echo '[{"file":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"'","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"':1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
     exit 0 ;;
   esac
   out=""
   while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
   dir="$out/mutants.out"
-  mutant() { printf '{"scenario":{"Mutant":{"name":"crates/agency-core/src/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
+  mutant() { printf '{"scenario":{"Mutant":{"name":"%s/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "${FAKE_MUTANT_DIR:-crates/agency-core/src}" "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
   write() { # write <total> <caught> <missed> <timeout> <unviable> <planned> <outcomes...>
     mkdir -p "$dir"
     list="$(printf '%s,' "${@:7}")"
