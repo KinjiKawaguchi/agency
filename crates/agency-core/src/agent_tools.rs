@@ -23,10 +23,26 @@ use agency_proto::agent_tools::{
     Asked, TalkReplied,
 };
 use agency_proto::runtime::{RuntimeError, RESERVED_NAMES};
+use agency_proto::view::PersonKind;
 use agency_proto::{Id, TeamView};
 
+/// Who calls an agent's tools: a process on the node's own machine (`agency mcp` over loopback, which is the owner
+/// already), or the holder of an agent key (`agent_keys::admit`), which is held to an agent of the team and never to a
+/// participant name that is a member's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    OwnersMachine,
+    AgentKey,
+}
+
 /// The team `team` of `org` as this node runs it, and its view, when `name` is one of the view's participants.
-async fn agent_of(node: &Node, org: &Id, team: &Id, name: &str) -> Result<(HostedTeam, TeamView)> {
+async fn agent_of(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    name: &str,
+    by: By,
+) -> Result<(HostedTeam, TeamView)> {
     check_name("the agent's name", name).map_err(Error::bad_request)?;
     if RESERVED_NAMES.contains(&name) {
         return Err(Error::new(
@@ -37,6 +53,11 @@ async fn agent_of(node: &Node, org: &Id, team: &Id, name: &str) -> Result<(Hoste
     let hosted = node
         .hosted(org, team)
         .ok_or_else(|| Error::not_found(format!("this node runs no team {org}/{team}")))?;
+    let no_agent = || Error::not_found(format!("team {org}/{team} has no agent {name}"));
+    // A member's runtime name is a person's, whatever the runtime says of it: a key never acts as one.
+    if by == By::AgentKey && hosted.people.contains_key(name) {
+        return Err(no_agent());
+    }
     // Both turns: an agent reads and replies to its requests after they were answered, which no other reader sees.
     let view = node
         .runtime()
@@ -59,6 +80,13 @@ async fn agent_of(node: &Node, org: &Id, team: &Id, name: &str) -> Result<(Hoste
             "team {org}/{team} has no participant {name}"
         )));
     }
+    let is_agent = view
+        .people
+        .iter()
+        .any(|person| person.id == name && person.kind == PersonKind::Agent);
+    if by == By::AgentKey && !is_agent {
+        return Err(no_agent());
+    }
     Ok((hosted, view))
 }
 
@@ -68,8 +96,9 @@ pub async fn directory(
     org: &Id,
     team: &Id,
     name: &str,
+    by: By,
 ) -> Result<agency_proto::directory::Directory> {
-    agent_of(node, org, team, name).await?;
+    agent_of(node, org, team, name, by).await?;
     crate::directory::directory(node, org)
 }
 
@@ -98,9 +127,9 @@ fn refused(error: RuntimeError) -> Error {
 
 /// Files `ask` as a request of `name` in `team`, to the team's owner or to the participant `to` names. An agent with
 /// `limits::WAITING_REQUESTS` requests that wait for an answer is refused (429) before the runtime is run.
-pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, ask: Ask) -> Result<Asked> {
+pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: By, ask: Ask) -> Result<Asked> {
     let ask = ask.settled().map_err(Error::bad_request)?;
-    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let waiting = view
         .requests
         .iter()
@@ -131,8 +160,8 @@ fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
 }
 
 /// `name`'s own requests, with their threads, and the messages members wrote to it that reached its session.
-pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str) -> Result<AgentInbox> {
-    let (_, view) = agent_of(node, org, team, name).await?;
+pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: By) -> Result<AgentInbox> {
+    let (_, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
     let requests = view
         .requests
@@ -177,9 +206,16 @@ fn messages_to(records: &[ConversationRecord], name: &str) -> Vec<AgentMessage> 
 
 /// A reply of `name` in the thread of its own request `reply.request`. A request of another participant is refused
 /// before the runtime is run.
-pub async fn reply(node: &Node, org: &Id, team: &Id, name: &str, reply: AgentReply) -> Result<()> {
+pub async fn reply(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    name: &str,
+    by: By,
+    reply: AgentReply,
+) -> Result<()> {
     reply.check().map_err(Error::bad_request)?;
-    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let request = view
         .requests
         .iter()
@@ -205,9 +241,16 @@ pub async fn reply(node: &Node, org: &Id, team: &Id, name: &str, reply: AgentRep
 /// `name` closes its own request `close.request`, once it has acted on the answer (agency#1186). A request of another
 /// participant is refused (403) before the runtime is run; the runtime refuses one that still waits for its addressee
 /// (409), since only an answered request closes.
-pub async fn close(node: &Node, org: &Id, team: &Id, name: &str, close: AgentClose) -> Result<()> {
+pub async fn close(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    name: &str,
+    by: By,
+    close: AgentClose,
+) -> Result<()> {
     close.check().map_err(Error::bad_request)?;
-    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let request = view
         .requests
         .iter()
@@ -239,10 +282,11 @@ pub async fn talk_reply(
     org: &Id,
     team: &Id,
     name: &str,
+    by: By,
     reply: AgentTalkReply,
 ) -> Result<TalkReplied> {
     reply.check().map_err(Error::bad_request)?;
-    let (hosted, view) = agent_of(node, org, team, name).await?;
+    let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
     let records = node.store().conversation(org, team);
     let message = records

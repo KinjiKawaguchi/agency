@@ -37,7 +37,7 @@ pub struct AgentKeyGrant {
     /// When the key last made a call that the node let through.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_used_at: Option<String>,
-    /// The address that call came from (the tunnel's `CF-Connecting-IP`, else the peer's), so that a key used from
+    /// The address that call came from (the peer's, or the tunnel's `CF-Connecting-IP` when the peer is on this machine), so that a key used from
     /// somewhere unexpected is something the owner can see.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_caller: Option<String>,
@@ -110,10 +110,16 @@ pub fn add(
     new: NewGrant,
     now: OffsetDateTime,
 ) -> Result<(Vec<AgentKeyGrant>, AgentKeyGrant)> {
-    if config.hosted(&new.org, &new.team).is_none() {
+    let Some(hosted) = config.hosted(&new.org, &new.team) else {
         return Err(Error::not_found(format!(
             "this node runs no team {}/{}",
             new.org, new.team
+        )));
+    };
+    if hosted.people.contains_key(&new.participant) {
+        return Err(Error::bad_request(format!(
+            "{} is the name of a member of {}/{} (its `people`), not an agent: a key never acts as a member",
+            new.participant, new.org, new.team
         )));
     }
     check_name("the agent's name", &new.participant).map_err(Error::bad_request)?;
@@ -233,6 +239,11 @@ pub fn revoke_grant(
     store.save_agent_keys(&grants)?;
     Ok(grant)
 }
+
+mod admission;
+mod calls;
+pub use admission::{admit, Call, CallAuth};
+pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
 
 #[cfg(test)]
 mod tests;
