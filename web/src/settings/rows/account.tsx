@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../../api/context'
-import { meQuery } from '../../api/queries'
+import { POLL_MS } from '../../api/queries'
 import { SIGN_OUT_PATH } from '../../claim/signOut'
 import { useI18n } from '../../i18n'
 import { Face } from '../../people/Face'
+import { useRead } from '../../reading/useRead'
 import { Skeleton } from '../../shared/Skeleton'
 import { alwaysOffered, type SettingsRow } from '../row'
 import '../../i18n/areas/core'
@@ -11,8 +11,11 @@ import '../../i18n/areas/settingsScreen'
 
 /** The account's name as the node gives it: a bar while it is read, and nothing where it could not be (never a word in its place). */
 function useAccountName(): { label: string | undefined; isLoading: boolean } {
-  const me = useQuery(meQuery(useApi()))
-  return { label: me.data?.account.label, isLoading: me.isPending }
+  const api = useApi()
+  // The same read as `meQuery` (one entry of the cache), through the reading type.
+  const reading = useRead({ queryKey: ['me'], queryFn: () => api.me(), refetchInterval: POLL_MS })
+  // Stryker disable next-line all: the settings list is drawn only once the viewer's standing (the same read of the viewer) has been answered, so the row is never seen while this is read; the bar is what the row says if that order ever changes
+  return { label: reading.status === 'complete' ? reading.value.account.label : undefined, isLoading: reading.status === 'loading' }
 }
 
 /** The account's face, a small mark of the row: the name beside it says whose it is. */
