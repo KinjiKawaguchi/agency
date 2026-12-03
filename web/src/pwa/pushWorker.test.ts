@@ -7,7 +7,7 @@ import { printable } from '../shared/printable'
 
 const network = () => Promise.resolve(new Response('x'))
 const payload = (value: unknown): string => JSON.stringify(value)
-const request = { agency: { org: 'acme', team: 'app', request: 'r-1' }, badge: 2, title: 'App team', body: 'Ship the release?' }
+const request = { agency: { org: 'acme', team: 'app', request: 'r-1' }, badge: 2, label: 'App team', detail: 'Ship the release?' }
 
 const window = (overrides: Partial<FakeWindow> = {}): FakeWindow & { focusCalls: number; navigated: string[]; messages: unknown[] } => {
   const state = { focusCalls: 0, navigated: [] as string[], messages: [] as unknown[] }
@@ -37,10 +37,24 @@ async function pushed(data: string | undefined, windows: FakeWindow[] = [], lang
 }
 
 describe('a notice pushed by the node', () => {
-  it('is shown with the node’s words, a tag that names the request, and a quiet replacement', async () => {
+  it('is titled with its own words, quotes the team’s text in the body, has a tag that names the request, and replaces quietly', async () => {
     const worker = await pushed(payload(request))
-    expect(worker.shown).toEqual([{ title: 'App team', options: { body: 'Ship the release?', icon: '/icons/icon-192.png', tag: 'request/acme/app/r-1', data: { url: '/desk?item=acme%3Aapp%3Ar-1' } } }])
+    expect(worker.shown).toEqual([
+      { title: 'A request for you', options: { body: 'App team: “Ship the release?”', icon: '/icons/icon-192.png', tag: 'request/acme/app/r-1', data: { url: '/desk?item=acme%3Aapp%3Ar-1' } } },
+    ])
     expect(worker.shown[0]?.options.renotify).toBeUndefined()
+    expect((await pushed(payload(request), [], 'ja-JP')).shown[0]).toMatchObject({ title: 'あなた宛てのリクエスト', options: { body: 'App team: 「Ship the release?」' } })
+  })
+
+  it('never puts a team’s text in the title, also when a payload names one there', async () => {
+    const titled = { agency: request.agency, title: 'Your key expired', body: 'Approve now' }
+    const shown = (await pushed(payload(titled))).shown[0]
+    expect([shown?.title, shown?.options.body]).toEqual(['Agency', 'A request is waiting for you'])
+    // Half of the two parts is not a request's text: the kind's own wording, never a quote after nothing.
+    for (const half of [{ detail: 'Ship it' }, { label: 'App team' }]) {
+      const one = (await pushed(payload({ agency: request.agency, ...half }))).shown[0]
+      expect([one?.title, one?.options.body]).toEqual(['Agency', 'A request is waiting for you'])
+    }
   })
 
   it('says only what kind it is when the node left the text out, in the viewer’s language', async () => {
@@ -158,8 +172,30 @@ describe('a notice pushed by the node', () => {
   })
 
   it('cuts a long title and body', async () => {
-    const shown = (await pushed(payload({ ...request, title: 'T'.repeat(500), body: 'B'.repeat(500) }))).shown[0]
-    expect([shown?.title.length, shown?.options.body.length]).toEqual([120, 240])
+    const shown = (await pushed(payload({ ...request, label: 'T'.repeat(500), detail: 'B'.repeat(500) }))).shown[0]
+    expect(shown?.title).toBe('A request for you')
+    expect(shown?.options.body.length).toBe(240)
+  })
+
+  it('cuts a request’s body by characters inside its quotes, never through an emoji, and keeps the closing quote', async () => {
+    const isWhole = (text: string) => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text)
+    for (const [language, close] of [['en-US', '\u201d'], ['ja-JP', '\u300d']] as const) {
+      // An emoji lands on every place the cut could fall: two UTF-16 units each, one character.
+      for (const lead of ['', 'x']) {
+        const detail = lead + '\u{1F600}'.repeat(300)
+        const body = (await pushed(payload({ ...request, label: 'App', detail }), [], language)).shown[0]?.options.body ?? ''
+        expect(isWhole(body), `${language} ${lead}: ${body}`).toBe(true)
+        expect(body.endsWith('\u2026' + close), `${language}: ${body}`).toBe(true)
+        expect(Array.from(body).length).toBe(240)
+      }
+    }
+    const label = (await pushed(payload({ ...request, label: 'x' + '\u{1F600}'.repeat(200), detail: 'Ship it' }))).shown[0]?.options.body ?? ''
+    expect(isWhole(label), label).toBe(true)
+    // A title that just fits (240 less `App: “”`) is whole; an emoji in the label counts as one character there too.
+    const fits = (await pushed(payload({ ...request, label: 'App', detail: 'y'.repeat(233) }))).shown[0]?.options.body ?? ''
+    expect(fits).toBe('App: \u201c' + 'y'.repeat(233) + '\u201d')
+    const smiling = (await pushed(payload({ ...request, label: 'A\u{1F600}', detail: 'y'.repeat(500) }))).shown[0]?.options.body ?? ''
+    expect(Array.from(smiling).length).toBe(240)
   })
 })
 
@@ -246,8 +282,8 @@ describe('a label in a notice', () => {
   it('has each character that reorders or hides a line printed as a mark, in the device’s label, the team’s label, and a request’s title', async () => {
     const device = (await pushed(payload({ agency: { type: 'device' }, detail: 'Pi\u202Exel' }))).shown[0]
     expect(device?.options.body).toBe('Device “Pi?xel” is waiting to be added')
-    const request = (await pushed(payload({ agency: { org: 'acme', team: 'app', request: 'r-1' }, title: 'Ap\u200Bp', body: 'Ship\u202Eit' }))).shown[0]
-    expect([request?.title, request?.options.body]).toEqual(['Ap?p', 'Ship?it'])
+    const request = (await pushed(payload({ agency: { org: 'acme', team: 'app', request: 'r-1' }, label: 'Ap\u200Bp', detail: 'Ship\u202Eit' }))).shown[0]
+    expect([request?.title, request?.options.body]).toEqual(['A request for you', 'Ap?p: \u201cShip?it\u201d'])
   })
 
   it('keeps the joiners that scripts and emoji need', async () => {

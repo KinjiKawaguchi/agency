@@ -23,6 +23,22 @@ class TalkListSessionTest {
     private fun session(source: Source, scope: CoroutineScope, state: TalkListState = TalkListState(canSearch = true)) =
         TalkListSession(state, scope, source::read, debounceMillis = 0)
 
+    @Test fun `read marks replace only the named node count in list and search`() = runBlocking {
+        val source = Source(); val session = session(source, this, TalkListState(canSearch = true, canReadMarks = true))
+        val other = alice.copy(team = "site", unread = 6)
+        yield(); source.answer(base.copy(agents = listOf(alice, other))); yield()
+        session.changeQuery("reply"); yield(); source.answer(base); yield()
+        session.marked(alice.key, 9)
+        assertEquals(listOf(9L, 6L), session.state.value.base!!.agents.map { it.unread })
+        assertEquals(9L, session.state.value.answer!!.agents.single().unread)
+        session.close(); session.marked(alice.key, 0)
+        assertNull(session.state.value.base); assertNull(session.state.value.answer)
+        val unsupported = session(source, this)
+        yield(); source.answer(base); yield(); unsupported.marked(alice.key, 0)
+        assertEquals(3L, unsupported.state.value.answer!!.agents.single().unread)
+        unsupported.close()
+    }
+
     @Test fun `initial read has no stand-in answer and unavailable clients send nothing`() = runBlocking {
         val source = Source()
         val session = session(source, this)
