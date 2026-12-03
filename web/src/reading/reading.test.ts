@@ -111,6 +111,8 @@ describe('the reading of a TanStack result', () => {
   it('is partial for placeholder data, the answer to another question, so a screen may keep it in view and cannot count it', () => {
     const reading = readingOfQuery({ data: ['old'], error: null, isPlaceholderData: true })
     expect(reading).toStrictEqual(partial(['old'], [{ part: PLACEHOLDER_PART, state: 'loading' }]))
+    // The name of the missing part is what a screen may say of it.
+    expect(reading.status === 'partial' && reading.missing[0]?.part).toBe('the one asked')
     expect(countOf(reading, (list) => list.length)).toBeUndefined()
   })
 })
