@@ -61,6 +61,13 @@ public final class VoiceInputStore {
 
     public var isListening: Bool { state == .listening }
 
+    /// The microphone's name: what a press does now. Only voice being off changes it from "start" (the press shows the settings where voice is switched on, as on the web);
+    /// a language that still waits for the agreement keeps it, and the press shows the same row.
+    public var micWord: String {
+        if isListening { return Ja.Talk.Voice.stop }
+        return settings.isOn ? Ja.Talk.Voice.start : Ja.Talk.Voice.off
+    }
+
     /// The button: starts listening, or stops it when it is on. When voice is off, or the language goes by the platform maker's servers and the owner has not agreed to that,
     /// it opens the voice row of the settings and asks for nothing: nothing about voice is chosen under the field.
     public func press() async {

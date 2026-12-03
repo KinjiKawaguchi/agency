@@ -188,6 +188,21 @@ struct VoiceInputStoreTests {
         #expect(voice.state == .listening && page.opened == 1)
     }
 
+    @Test("the microphone is named by what a press does: start, stop, or (only with voice off) the settings; a language waiting for the agreement keeps the start name")
+    func micWord() async {
+        let speech = FakeSpeech(places: [.japanese: .viaServers, .english: .onDevice])
+        let (voice, _) = make(speech)
+        #expect(voice.micWord == Ja.Talk.Voice.start && voice.settings.place == .viaServers(isAgreed: false), "waiting for the agreement is not named")
+        voice.settings.setOn(false)
+        #expect(voice.micWord == Ja.Talk.Voice.off)
+        voice.settings.setOn(true)
+        voice.settings.choose(.english)
+        await voice.press()
+        #expect(voice.isListening && voice.micWord == Ja.Talk.Voice.stop)
+        voice.settings.setOn(false)
+        #expect(voice.micWord == Ja.Talk.Voice.stop, "it is still stopped by the press while it listens")
+    }
+
     @Test("turning voice off while the owner is asked for the microphone starts nothing when the answer comes")
     func offWhileAsking() async {
         let speech = FakeSpeech()

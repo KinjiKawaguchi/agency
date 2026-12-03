@@ -9,14 +9,8 @@ import AppKit
 struct VoiceMicButton: View {
     let voice: VoiceInputStore
 
-    /// What the microphone does now: starts listening, stops it, or (voice off) shows the settings where it is switched on.
-    private var word: String {
-        if voice.isListening { return Ja.Talk.Voice.stop }
-        return voice.settings.isOn ? Ja.Talk.Voice.start : Ja.Talk.Voice.off
-    }
-
     var body: some View {
-        IconButton(name: .mic, word: word) { Task { await voice.press() } }
+        IconButton(name: .mic, word: voice.micWord) { Task { await voice.press() } }
             .foregroundStyle(voice.isListening ? Theme.danger : voice.settings.isOn ? Color.accentColor : Color.secondary)
     }
 }
