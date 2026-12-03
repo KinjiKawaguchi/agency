@@ -59,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.unroute('**/api/conversations/search')
       await page.route('**/api/conversations/search', (route) => route.fulfill({ status: 500, json: { error: 'The index is being rebuilt.' } }))
       await field.fill('review')
-      // The node's reason, and that the rows below are from before; the words typed are not in it.
+      // Why, in the app's words, and that the rows below are from before; the words typed are not in it.
       await expect(page.getByRole('alert')).toContainText('The search could not be run: The node could not answer just now. Try again in a moment. Below is the list from before the search.')
       await expect(page.getByRole('alert')).not.toContainText('review')
       await expect(page.getByRole('alert').getByRole('button', { name: 'Read again' })).toBeVisible()
