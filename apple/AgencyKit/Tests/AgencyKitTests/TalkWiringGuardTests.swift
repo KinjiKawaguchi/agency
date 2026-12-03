@@ -80,6 +80,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "talk.store.agent(org: target.org, team: target.team, talkWith: target.talkWith)", "the conversation opened is the one tapped, never the first"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "list(open: nil) { conversations.append($0) }", "on a phone a row pushes the conversation over the list"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "TalkSplit(list: list(open: conversations.last) { conversations = [$0] }, pane: pane)", "beside the list a row replaces the open conversation, and the list marks the one that is open"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", ".navigationTitle(Ja.Talk.menu)", "the list is the root of the pushed conversations, so the back button of a conversation reads 会話, the entry's own name"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "geometry.size.width >= Theme.splitFrom", "whether the conversation stands beside the list is read from the layout pass, from the width the units share"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "conversation(of: target).id(target)", "a conversation chosen in its place starts with its own state, not the earlier one's"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "} else if talk.store.hasAnswered && !talk.store.agents.isEmpty {", "the pane asks to choose a conversation only when the list has agents: not while it is read, not when it failed, not when nobody can be talked to"),

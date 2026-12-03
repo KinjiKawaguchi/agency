@@ -45,6 +45,8 @@ public struct TalkScreen: View {
     private var pushed: some View {
         NavigationStack(path: $conversations) {
             list(open: nil) { conversations.append($0) }
+                // The back button of a pushed conversation reads the menu's own name for the entry, as the web's 「‹ 会話」 does.
+                .navigationTitle(Ja.Talk.menu)
                 .navigationDestination(for: TalkTarget.self) { conversation(of: $0) }
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
