@@ -1,0 +1,87 @@
+package agency.android.talk
+
+import agency.android.client.talk.*
+import agency.android.client.text.shownLabel
+import agency.android.client.text.trimNodeWhitespace
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+
+/** A reusable list pane; the host supplies navigation and an account-scoped read session. */
+@Composable
+fun TalkListScreen(state: TalkListState, onQuery: (String) -> Unit, onRetry: () -> Unit,
+    onOpen: (ConversationKey) -> Unit, modifier: Modifier = Modifier,
+) {
+    if (state.access == TalkAccess.HIDDEN) return
+    val words = TalkWords.forLanguage(LocalConfiguration.current.locales[0].language)
+    var teams by remember { mutableStateOf<Set<UnreadTeam>>(emptySet()) }
+    var filtersOpen by remember { mutableStateOf(false) }
+    val agents = state.answer?.agents?.filter { teams.isEmpty() || UnreadTeam(it.org, it.team) in teams }
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { TalkListHead(state, words, onQuery, { filtersOpen = !filtersOpen }) }
+            if (state.access == TalkAccess.UNAVAILABLE) {
+                item { Text(words.text("unavailable")) }
+            } else {
+                if (filtersOpen) item { TalkTeamFilters(state.base, teams, words) { teams = it } }
+                if (teams.isNotEmpty()) item { TalkSelectedTeams(state.base, teams, words) { teams = teams - it } }
+                item { TalkListNotices(state, words, onRetry) }
+                if (state.answer == null && state.reading) item { TalkSkeleton() }
+                items(agents.orEmpty(), key = { listOf(it.org, it.team, it.talkWith).joinToString(":") { value -> "${value.length}:$value" } }) { agent ->
+                    TalkAgentRow(agent, state.canReadMarks, words) { onOpen(agent.key) }
+                }
+                if (agents?.isEmpty() == true && !state.reading && state.problem == null && state.answer.unavailable.isEmpty()) {
+                    item { Text(words.text(if (trimNodeWhitespace(state.query).isNotEmpty() || teams.isNotEmpty())
+                        "head.noMatch" else "empty"), style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TalkListNotices(state: TalkListState, words: TalkWords, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.reading && state.answer != null) LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
+            contentDescription = words.text(if (trimNodeWhitespace(state.query).isEmpty()) "list" else "searching")
+        })
+        state.problem?.let {
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(words.text(if (trimNodeWhitespace(state.query).isEmpty()) "readFailed" else "searchFailed"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onRetry) { Text(words.text("retry")) }
+            }
+        }
+        state.answer?.unavailable?.takeIf { it.isNotEmpty() }?.let { unavailable ->
+            Text(words.text("teamsMissing"), style = MaterialTheme.typography.bodySmall)
+            unavailable.forEach { team -> Text(words.text("missing", "org" to shownLabel(team.org),
+                "team" to shownLabel(team.team)), style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+private fun TalkSkeleton() {
+    Column(Modifier.testTag("talk-skeleton").semantics { progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }, verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        repeat(4) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(32.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(.4f, .3f, .85f).forEach { width ->
+                        Box(Modifier.fillMaxWidth(width).height(12.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    }
+                }
+            }
+        }
+    }
+}

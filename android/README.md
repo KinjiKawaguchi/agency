@@ -370,3 +370,29 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 `update_references` enabled, download the `android-inbox-previews` artifact, and
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
+
+### Read-only talk list
+
+`TalkListRoute` in `:inbox` owns one in-memory list session per admitted
+`ConversationClient`; the app supplies `onOpen(ConversationKey)`. Recreate the
+client on account/home changes. Leaving the route cancels its work and discards
+its query and answers. This list slice is reusable; app navigation and the
+conversation reader are wired in the conversation slice. Opening a list row
+never moves a read mark.
+
+The first read has skeleton rows, without counts or an empty claim. Node search
+keeps the last answer while pending or failed; only a successful complete empty
+answer says there is no match. A partial answer names the unread teams. Search
+is debounced; a stale success or failure cannot replace a newer query. HTTP 403
+hides the list and stops requests until a new admitted client exists. Guests send
+no requests and see no list; an unsupported node gets the shared unavailable
+sentence. A search failure uses one fixed sentence and a worded retry; no
+node diagnostic is displayed. The query stays in this session only: never in
+storage, metrics or failure reports. A failed list read uses the shared page-read
+failure sentence.
+
+Agent and waiting counts come from the unfiltered answer. New-reply counts come
+only from the node; an absent count stays absent, and a total is shown only when
+all listed counts are known. Team filters use both org and team. The list offers
+no composer, retained-message storage or device-local read marks. Shared words
+are checked by `node android/tools/inbox-words.mjs`, including the talk catalog.
