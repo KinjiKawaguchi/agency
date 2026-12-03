@@ -4,8 +4,8 @@ import { SignInExpiredError } from '../api/session'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
-import { draftOf, loadDrafts, withDraft, withoutDraft, type Drafts } from '../desk/drafts'
-import { DraftNotKept, useKeptDrafts } from '../desk/draftStorage'
+import { draftOf, withDraft, withoutDraft } from '../desk/drafts'
+import { DraftStorageNote, DraftStorageProvider, useStoredDrafts } from '../desk/draftStorage'
 import { useI18n } from '../i18n'
 import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
@@ -49,11 +49,10 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const sign = useSignMessage()
   const signing = useSigningState(org)
   const key = draftKey(org, team, talkWith)
-  const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
+  const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   const [isSigning, setIsSigning] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const text = draftOf(drafts, key).text
-  const isDraftKept = useKeptDrafts(drafts)
   // What was spoken goes into the field where the cursor is, as plain text: the same draft the owner types into, checked as typed words are, and sent only by the owner.
   const textNow = useRef(text)
   textNow.current = text
@@ -196,7 +195,9 @@ export function Composer({ org, team, talkWith, label }: Props) {
         {problem === 'tooLong' ? <span className="talk-problem" role="alert">{words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))}</span> : null}
         {problem === 'hidden' ? <span className="talk-problem" role="alert">{words.hidden}</span> : null}
       </div>
-      <DraftNotKept hasText={text !== ''} isKept={isDraftKept} />
+      <DraftStorageProvider value={draftStorage}>
+        <DraftStorageNote hasText={text !== ''} />
+      </DraftStorageProvider>
     </form>
   )
 }

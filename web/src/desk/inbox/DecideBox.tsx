@@ -4,7 +4,7 @@ import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText
 import { printable } from '../../shared/printable'
 import { Link } from '@tanstack/react-router'
 import type { Draft } from '../drafts'
-import { DraftNotKept, useDraftsKept } from '../draftStorage'
+import { DraftStorageNote } from '../draftStorage'
 import type { DeskItem } from '../items'
 import { listKindOf } from './kinds'
 
@@ -67,7 +67,6 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
   const overId = `${noteId}-over`
   const over = charactersOver(draft.text)
   const isQuestion = actions.primary === 'reply'
-  const isDraftKept = useDraftsKept()
   return (
     <div className="inbox-box">
       {options.length === 0 ? null : (
@@ -93,7 +92,7 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
         {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(item.drafter?.label ?? printable(item.request.from))}
       </label>
       <textarea id={noteId} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
-      <DraftNotKept hasText={draft.text !== ''} isKept={isDraftKept} />
+      <DraftStorageNote hasText={draft.text !== ''} />
       {over > 0 ? (
         <p id={overId} className="hint is-over" role="status">
           {text.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}

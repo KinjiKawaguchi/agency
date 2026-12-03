@@ -6,6 +6,7 @@ import { rootChanges } from './rootChanges'
 export const desk: Messages['desk'] = {
   rootChanges,
   draftNotKept: '下書きをこのブラウザに残せていません。このタブを閉じると、書いた内容は消えます。',
+  draftUnreadable: 'このブラウザに残した下書きを読めませんでした。新しく書くと、置き換わります。',
   recovery: {
     label: '組織の鍵の復旧',
     started: (org) => `${org} の組織の鍵の復旧が始まりました。`,
