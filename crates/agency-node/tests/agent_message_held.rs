@@ -101,6 +101,7 @@ async fn the_addressees_node_does_not_hand_on_a_message_that_looks_secret() {
         reason: None,
         told_at: None,
         tries: 0,
+        agent_key: None,
     };
     bob.node
         .store()
