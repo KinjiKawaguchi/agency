@@ -38,15 +38,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      # A pull request restores the cache of main and does not save one (see .github/actions/setup-rust). The key is the one the job `rust` of
+      # ci.yml gets by default (`v0-rust-rust-...`), the cache main saves, so that a shard does not build the workspace cold.
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
-      # A pull request restores the cache of main and does not save one (see ci.yml). The key is the one the job `rust` of ci.yml gets by default
-      # (`v0-rust-rust-...`), the cache main saves, so that a shard does not build the workspace cold.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
+          save-cache: never
           shared-key: rust
-          save-if: false
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-mutants@27.1.0

@@ -68,15 +68,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
           components: clippy, rustfmt
-      # A pull request restores the cache of main and does not save one: the cache of the repository is 10 GB, and a copy of 200 to 400 MB for
-      # each pull request's merge ref filled it, so that GitHub evicted the one of main.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all -- --check
       # A test that fails is run once more. One that then passes is a flake: the run stays green and the
       # summary below names it, so it is seen and not left to come back.
@@ -86,7 +80,9 @@ jobs:
         run: scripts/ci/cargo-test-retry.sh --workspace --locked
       - name: Show the tests that passed only on a retry
         if: always()
-        run: scripts/ci/flaky-summary.sh "${{ runner.temp }}/flaky-rust.txt"
+        uses: ./.github/actions/flaky-summary
+        with:
+          name: rust
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Check that generated TypeScript bindings match the Rust types
         run: scripts/check-bindings.sh
@@ -100,31 +96,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-      - name: Install dependencies
-        working-directory: web
-        run: npm ci
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
-      # Playwright installs the browser's system packages with apt, and a fetch that fails once (the archive did not answer) failed the job.
-      - name: Make apt retry a failed fetch
-        run: echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
-      - name: Install the headless browser
-        working-directory: web
-        run: npx playwright install --with-deps chromium-headless-shell
+      - uses: ./.github/actions/setup-web
+      - uses: ./.github/actions/playwright
       - name: Build the web client, which the node embeds
         working-directory: web
         run: npm run build
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: ./.github/actions/setup-rust
       - name: Build the node
         run: cargo build -p agency-node --locked
       - name: Type-check the tests
@@ -192,6 +169,8 @@ jobs:
         run: scripts/test/debian-package.sh
       - name: Test the check of the glibc floor
         run: scripts/test/glibc-floor.sh
+      - name: Test the composite actions the workflows share
+        run: python3 -I -B -m unittest discover -s scripts/test -p 'test_actions.py'
       - name: Check the release workflow makes the SBOMs and the signed checksums
         run: scripts/ci/check-release-workflow.sh
       - name: Test the release scripts that write the SBOMs and the checksums, and the check of the workflow
@@ -268,22 +247,22 @@ jobs:
         name: Check for the web client
         run: echo "present=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.web.outputs.present == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: ./.github/actions/setup-web
         with:
-          node-version: 26
+          install: auto
       # On CI vitest runs a failing test twice more and writes down the ones that then pass (vitest.config.ts).
       - if: steps.web.outputs.present == 'true'
         working-directory: web
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-web.txt
         run: |
-          corepack enable
-          if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else npm ci; fi
           npm test
           npm run build
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
-        run: scripts/ci/flaky-summary.sh "${{ runner.temp }}/flaky-web.txt"
+        uses: ./.github/actions/flaky-summary
+        with:
+          name: web
 
   # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
   # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
@@ -297,25 +276,9 @@ jobs:
         name: Check for the web client
         run: echo "present=$([ -f web/e2e/screenshots.spec.ts ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - if: steps.web.outputs.present == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
+        uses: ./.github/actions/setup-web
       - if: steps.web.outputs.present == 'true'
-        name: Install dependencies
-        working-directory: web
-        run: npm ci
-      - if: steps.web.outputs.present == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
-      - if: steps.web.outputs.present == 'true'
-        name: Make apt retry a failed fetch
-        run: echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-retries
-      - if: steps.web.outputs.present == 'true'
-        name: Install the headless browser
-        working-directory: web
-        run: npx playwright install --with-deps chromium-headless-shell
+        uses: ./.github/actions/playwright
       - if: steps.web.outputs.present == 'true'
         name: Type-check the end-to-end tests
         working-directory: web
@@ -328,12 +291,16 @@ jobs:
         run: npm run e2e
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
-        run: scripts/ci/flaky-summary.sh "${{ runner.temp }}/flaky-e2e.txt"
+        uses: ./.github/actions/flaky-summary
+        with:
+          name: e2e
       # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine).
       - if: steps.web.outputs.present == 'true'
         name: Install Firefox and WebKit
-        working-directory: web
-        run: npx playwright install --with-deps chromium firefox webkit
+        uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
+          cache: 'false'
       - if: steps.web.outputs.present == 'true'
         name: Type-check the browser tests
         working-directory: web
