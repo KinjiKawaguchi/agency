@@ -185,6 +185,11 @@ expect "and nothing is mutated" "$(grep -c -- '--in-place' "$work/state/calls")"
 mutants caught FAKE_LIST_JUNK=1
 expect "a listing that cannot be read fails the run" "$status" 1
 summary_has "junk listing" "could not be read"
+mutants caught FAKE_LIST_EMPTY=1
+expect "an empty listing is the answer 'no mutant' and not an error: the line is named, report only" "$status" 0
+summary_has "empty listing" "Added lines no mutant is made of"
+mutants caught FAKE_LIST_EMPTY=1 MUTANTS_BLOCKING=1
+expect "and it is red when asked to block" "$status" 1
 mutants caught FAKE_ITEMS_FAILS=1
 expect "items that cannot be read fail the run, so that nobody reads them as none" "$status" 1
 summary_has "items fail" "rust-items could not read the changed sources"

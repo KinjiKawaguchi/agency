@@ -45,6 +45,8 @@ if [ "${shard%%/*}" = 0 ]; then
   listed="${work}/mutants-listed.json"
   cargo mutants --list --json --in-diff "${diff_file}" > "${listed}" \
     || stop_unjudged 'cargo-mutants could not list the mutants of the change, so what it makes none of is not known.'
+  # A change none of whose lines has a mutant (only files outside the workspace, say) is answered with nothing at all, not with `[]`.
+  [ -s "${listed}" ] || echo '[]' > "${listed}"
   # The items written inside a function body, from the parser cargo-mutants reads the source with: a body's mutant spans them all.
   python3 -I -B "${here}/mutants_unjudged.py" --files "${diff_file}" > "${work}/rust-files.txt" \
     || stop_unjudged 'The files of the change could not be read (mutants_unjudged.py).'
