@@ -11,7 +11,7 @@ import { UnitWeekly } from './UnitWeekly'
 
 const pending = (value: number | 'clear'): RootChangeRef => ({ id: 'budget-1', org: 'acme', kind: value === 'clear' ? 'clearUnitBudget' : 'setUnitBudget', unit: 'research', member: 'alice', what: 'Change the research budget', receivedAt: '2026-12-03T00:00:00Z', ...(value === 'clear' ? {} : { weeklyBudgetUsd: value }) })
 
-function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; writeError?: string; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void>; meAfterWrite?: Promise<void>; exceeded?: string[] } = {}) {
+function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; writeError?: string; writeFailure?: Error; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void>; meAfterWrite?: Promise<void>; exceeded?: string[] } = {}) {
   const writes: { path: string; body: unknown; token: string | null }[] = []
   let held = options.held
   let capability = options.capability !== false
@@ -28,6 +28,7 @@ function show(options: { cap?: number | null; root?: boolean; guest?: boolean; c
       const body = await request.json() as { weeklyBudgetUsd?: number }
       writes.push({ path, body, token: request.headers.get('x-agency-token') })
       await options.wait
+      if (options.writeFailure !== undefined) throw options.writeFailure
       if (options.writeStatus !== undefined) return Response.json({ error: options.writeError ?? 'fixture refusal' }, { status: options.writeStatus })
       const value = path.endsWith('/clear') ? 'clear' : body.weeklyBudgetUsd!
       if (options.signed) { cap = value === 'clear' ? undefined : value; return Response.json({ org: 'acme', unit: 'research', version: 2, exceeded: options.exceeded ?? [] }) }
@@ -191,11 +192,19 @@ describe('the budget change sheet', () => {
       ? 'ノードが受け付けませんでした: fixture conflict' : 'The node refused it: fixture conflict')
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
-  it.each(['en', 'ja'] as const)('keeps another server failure distinct from a 503 (%s)', async locale => {
-    show({ locale, writeStatus: 500, writeError: 'fixture server failure' })
+  it.each(([302, 500] as const).flatMap(writeStatus => (['en', 'ja'] as const).map(locale => ({ writeStatus, locale }))))('does not call HTTP $writeStatus a refusal or a busy node ($locale)', async ({ writeStatus, locale }) => {
+    show({ locale, writeStatus, writeError: 'fixture server failure' })
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('fixture server failure')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^fixture server failure$/)
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
+    expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
+  })
+  it.each(['en', 'ja'] as const)('keeps a transport failure distinct from a node refusal (%s)', async locale => {
+    show({ locale, writeFailure: new TypeError('fixture connection failure') })
+    const { user, input, submit, dialog } = await open(locale)
+    await user.clear(input); await user.type(input, '80'); await user.click(submit)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^fixture connection failure$/)
     expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
