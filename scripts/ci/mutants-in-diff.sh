@@ -2,7 +2,8 @@
 # Mutation testing of the Rust lines a pull request changes: cargo-mutants puts each deciding line wrong, one at a time, and runs the tests,
 # which must fail. A mutant they let through is a survivor, and the summary of the run names it (file, line, the change made).
 #
-# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out.
+# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when the run
+# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then).
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -78,7 +79,7 @@ timeouts="$(named Timeout)"
 
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
 case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
-if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ]; }; then
+if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || [ "${judged}" -lt "${planned}" ]; }; then
   exit 1
 fi
 exit 0

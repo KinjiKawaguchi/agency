@@ -130,6 +130,8 @@ expect "a run that reaches its time limit still reports what it judged and exits
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "asked to block, a run that left mutants unjudged fails: no survivor seen is no answer" "$status" 1
 
 : > "$work/changes.diff"
 rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"

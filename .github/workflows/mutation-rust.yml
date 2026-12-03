@@ -1,8 +1,9 @@
 name: mutation-rust
 
 # Mutation testing of the Rust lines a pull request changes (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
-# tests must fail; the summary of each run names the mutants they let through. It reports and does not block: no check here is required, and a
-# survivor never stops a merge. scripts/ci/mutants-in-diff.sh says how a run is set.
+# tests must fail; the summary of each run names the mutants they let through. A survivor, a timeout, or a run that stopped at its limit with
+# mutants left makes the check red (MUTANTS_BLOCKING), so that the red check is the answer "not constrained" for whoever reads it (the machine that
+# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set.
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
@@ -54,5 +55,6 @@ jobs:
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
           MUTANTS_MINUTES: 20
+          MUTANTS_BLOCKING: 1
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
