@@ -6,6 +6,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -186,13 +187,50 @@ class PrYml(unittest.TestCase):
         names = {line.split('=')[0] for line in printed.splitlines()}
         self.assertTrue(set(RESULT.AREA_JOBS) <= names, set(RESULT.AREA_JOBS) - names)
 
-    def test_the_picker_is_the_base_commits_and_reads_the_change_from_base_to_head(self) -> None:
-        step = next(step for step in self.jobs['changes']['steps'] if step.get('id') == 'pick')
-        self.assertIn('git show "$BASE_SHA:scripts/ci/pick-checks.py"', step['run'])
+    def pick_step(self) -> dict:
+        return next(step for step in self.jobs['changes']['steps'] if step.get('id') == 'pick')
+
+    def test_the_picker_is_the_default_branchs_and_reads_the_change_from_base_to_head(self) -> None:
+        step = self.pick_step()
+        self.assertIn('git show "refs/remotes/origin/$DEFAULT_BRANCH:scripts/ci/pick-checks.py"', step['run'])
+        self.assertEqual(step['env']['DEFAULT_BRANCH'], '${{ github.event.repository.default_branch }}')
         self.assertIn('--repo . "$BASE_SHA" "$HEAD_SHA"', step['run'])
         self.assertIn('set -o pipefail', step['run'])
         self.assertEqual(step['env']['BASE_SHA'], '${{ github.event.pull_request.base.sha }}')
         self.assertEqual(step['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
+
+    def test_a_base_that_predates_the_picker_is_picked_by_the_default_branchs_picker(self) -> None:
+        """The step as the workflow has it, run in a repository whose base commit has no picker: only the default branch's tip does."""
+        step = self.pick_step()
+        with tempfile.TemporaryDirectory() as folder:
+            repo, scratch = Path(folder) / 'repo', Path(folder) / 'scratch'
+            scratch.mkdir()
+            def git(*args: str) -> str:
+                return subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args], check=True, capture_output=True, text=True).stdout.strip()
+            repo.mkdir()
+            git('init', '-q', '-b', 'main')
+            (repo / 'web').mkdir()
+            (repo / 'web' / 'a.ts').write_text('a\n')
+            git('add', '.')
+            git('commit', '-q', '-m', 'base')
+            base = git('rev-parse', 'HEAD')
+            (repo / 'web' / 'a.ts').write_text('b\n')
+            git('commit', '-q', '-am', 'the pull request')
+            head = git('rev-parse', 'HEAD')
+            git('checkout', '-q', '-b', 'tip', base)
+            (repo / 'scripts' / 'ci').mkdir(parents=True)
+            (repo / 'scripts' / 'ci' / 'pick-checks.py').write_text((ROOT / 'scripts' / 'ci' / 'pick-checks.py').read_text())
+            git('add', '.')
+            git('commit', '-q', '-m', 'the picker lands on the default branch')
+            git('update-ref', 'refs/remotes/origin/main', git('rev-parse', 'HEAD'))
+            git('checkout', '-q', '--detach', head)
+            self.assertNotEqual(subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', f'{base}:scripts/ci/pick-checks.py'], capture_output=True).returncode, 0)
+            output, summary = scratch / 'output', scratch / 'summary'
+            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
+            done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env=env, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn('web=true', output.read_text().splitlines())
+            self.assertIn('rust=false', output.read_text().splitlines())
 
     def test_it_listens_to_pull_requests_only_and_one_run_for_each_replaces_the_one_before(self) -> None:
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request'})

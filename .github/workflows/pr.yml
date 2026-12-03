@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The picker is the base commit's, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that says it
-  # selects everything, it cannot pick itself less.
+  # The picker is the default branch's tip, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
+  # says it selects everything, it cannot pick itself less. The base commit is only where the diff starts: it can predate the picker.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -36,11 +36,12 @@ jobs:
       - name: Pick the areas the change needs
         id: pick
         env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -o pipefail
-          git show "$BASE_SHA:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
+          git show "refs/remotes/origin/$DEFAULT_BRANCH:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
           python3 -I -B "$RUNNER_TEMP/pick-checks.py" --repo . "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
