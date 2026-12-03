@@ -73,6 +73,8 @@ jobs:
         run: python3 -m unittest discover -s scripts/test -p 'test_machine_ready.py'
       - name: Test the result of pr.yml and that the jobs it holds the pick to are the ones it has
         run: python3 -m unittest discover -s scripts/test -p 'test_pr_result.py'
+      - name: Check that every advisory check name is one a workflow produces
+        run: python3 -m unittest discover -s scripts/test -p 'test_advisory_checks.py'
       - name: Check the scripts
         run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/release-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/deploy-macos.sh scripts/test/release-macos.sh scripts/test/deploy-fakes/* scripts/test/release-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
       - name: Test the systemd unit script
@@ -83,6 +85,8 @@ jobs:
         run: scripts/test/glibc-floor.sh
       - name: Test the composite actions the workflows share
         run: python3 -I -B -m unittest discover -s scripts/test -p 'test_actions.py'
+      - name: Test that the checks that choose their own paths can be called
+        run: python3 -I -B -m unittest discover -s scripts/test -p 'test_called_workflows.py'
       - name: Check the release workflow makes the SBOMs and the signed checksums
         run: scripts/ci/check-release-workflow.sh
       - name: Test the release scripts that write the SBOMs and the checksums, and the check of the workflow

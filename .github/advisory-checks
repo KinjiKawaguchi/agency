@@ -1,0 +1,14 @@
+# The checks that do not stop a merge by themselves: one name per line, `#` starts a comment, blank lines are ignored.
+#
+# A name is the name of one check as a pull request shows it: a job's name, or `<job of the caller> / <job called>` for a job of a called
+# workflow ("e2e / nodes" is that one job and not "e2e / browser"). A check with legs takes the name before them ("mutation-rust" is also
+# "mutation-rust (0/4)"). The merge daemon reads this file from main, never from a pull request's own head, so a pull request cannot
+# make its own red check advisory; a file that cannot be read stops the merge, it never makes every check or none advisory; and a check the
+# ruleset requires is judged whatever is listed here. scripts/test/test_advisory_checks.py checks that every name below is a check some
+# workflow produces, so a job renamed or split is edited here in the same pull request.
+e2e / nodes
+workflows / workflow-lint
+pr-changes
+proto-kani
+mutation-rust
+mutation-web
