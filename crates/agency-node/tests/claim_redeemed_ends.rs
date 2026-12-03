@@ -182,3 +182,51 @@ async fn a_claim_whose_redeem_time_cannot_be_read_has_ended() {
     assert!(!claims::is_claimant(&alice.node, ERIN));
     assert!(claims::pending(&alice.node).is_empty());
 }
+
+#[tokio::test]
+async fn a_claim_whose_end_falls_between_the_publish_and_the_mark_is_still_marked_confirmed() {
+    let (alice, _) = redeemed_and_almost_over().await;
+    // The signing checked the claim (it lasted) and published the member's version; the end falls before the mark.
+    alice.clock.advance(Duration::seconds(1));
+    assert!(
+        !claims::is_claimant(&alice.node, CAROL),
+        "the claim has ended"
+    );
+
+    claims::mark_confirmed(&alice.node, &id("acme"), &id("carol"), &key(0x71).public()).unwrap();
+
+    let (_, record) = alice
+        .node
+        .store()
+        .claims()
+        .into_iter()
+        .find(|(_, record)| record.email == CAROL)
+        .expect("carol's claim");
+    assert!(
+        matches!(record.state, claims::ClaimState::Confirmed(_)),
+        "{record:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_ended_claim_is_not_told_as_waiting() {
+    let (alice, carol_code, _) = with_two_links().await;
+    alice.clock.advance(Duration::days(1));
+    redeem(&alice, &carol_code, CAROL, &key(0x41))
+        .await
+        .unwrap();
+    alice.clock.advance(Duration::days(claims::CLAIM_DAYS));
+    seats::add_seat(&alice.node, &id("acme"), seat("frank", "Frank (ops)")).unwrap();
+    claims::seat_invite(&alice.node, &id("acme"), id("frank"), CAROL).unwrap();
+    assert!(
+        claims::is_claimant(&alice.node, CAROL),
+        "the new link makes her a claimant"
+    );
+
+    let told = claims::state(&alice.node, CAROL);
+    assert!(
+        told.is_err(),
+        "the ended claim is told as {:?}",
+        told.map(|one| one.state)
+    );
+}
