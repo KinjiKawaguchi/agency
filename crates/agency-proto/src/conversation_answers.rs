@@ -146,7 +146,7 @@ pub struct LastEntry {
     pub at: Timestamp,
     pub kind: LastEntryKind,
     /// The entry's words as one short line, cut by the node (at most 160 characters, `…` last when it was cut). Left out
-    /// for a reply held back, whose words were never kept, and for an entry with nothing on any line.
+    /// for a reply held back (`held`), whose words were never kept, and for an entry with nothing on any line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
 }
@@ -157,8 +157,10 @@ pub struct LastEntry {
 pub enum LastEntryKind {
     /// The account's message.
     Message,
-    /// The agent's reply, or a reply that was held back.
+    /// The agent's reply.
     Reply,
+    /// A reply that was held back: its words were never kept, so the entry has no `text`.
+    Held,
 }
 
 /// One conversation of the account with one agent, oldest entry first.
