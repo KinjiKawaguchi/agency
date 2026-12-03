@@ -27,11 +27,17 @@ echo '{"total_count":1288,"workflow_runs":[
  {"id":14,"head_branch":"feat/c","html_url":"https://example.test/runs/14"}]}' > "$work/runs-${middle}T12.json"
 echo '{"total_count":1,"workflow_runs":[
  {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/runs-${today}T00.json"
-for id in 11 12 13 14; do
+# The runs before the checks became reusable workflows name their jobs rust, web and e2e; the later ones `rust / test`, `web / test` and
+# `e2e / browser` (and `e2e / nodes`, which writes no flaky report).
+for id in 11 13 14; do
   cat > "$work/jobs-$id.json" <<JSON
 {"jobs":[{"id":${id}1,"name":"rust"},{"id":${id}2,"name":"web"},{"id":${id}3,"name":"e2e"},{"id":${id}4,"name":"words"}]}
 JSON
 done
+cat > "$work/jobs-12.json" <<JSON
+{"jobs":[{"id":121,"name":"rust / test"},{"id":122,"name":"web / test"},{"id":123,"name":"e2e / browser"},{"id":124,"name":"words"},{"id":125,"name":"e2e / nodes"}]}
+JSON
+echo "[$(annotation 'e2e: never-read-nodes')]" > "$work/annotations-125.json"
 echo "[$(annotation 'rust: alpha::first'),{\"title\":\"something else\",\"message\":\"x\"}]" > "$work/annotations-111.json"
 echo "[$(annotation 'rust: only-in-the-big-window')]" > "$work/annotations-141.json"
 echo "[$(annotation 'web: src/a.test.tsx > suite > it')]" > "$work/annotations-112.json"

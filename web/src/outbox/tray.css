@@ -1,7 +1,7 @@
 .tray {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(16px + var(--tabbar-h));
   z-index: 30;
   width: min(380px, calc(100vw - 32px));
   max-height: 50vh;

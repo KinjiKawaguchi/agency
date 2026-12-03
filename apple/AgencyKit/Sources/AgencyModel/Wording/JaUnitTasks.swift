@@ -1,0 +1,91 @@
+import AgencyAPI
+import Foundation
+
+extension Ja {
+    /// The タスク tab of a unit's page: the words are the web's (`i18n/ja/unitTasks.ts`), compared by a test.
+    public enum UnitTasks {
+        public static let what = "タスク"
+        public static let loading = "タスクを読み込み中です。"
+        public static let switchLabel = "タスクかプロジェクトか"
+        public static func tasks(_ count: String) -> String { "タスク \(count)" }
+        public static func projects(_ count: String) -> String { "プロジェクト \(count)" }
+
+        public enum Filters {
+            public static let label = "絞り込み"
+            public static let priority = "優先度"
+            public static let assignee = "担当"
+            public static let project = "プロジェクト"
+            public static let all = "すべて"
+            public static let unassigned = "担当なし"
+            public static let noProject = "プロジェクトなし"
+            public static let remove = "条件を外す"
+        }
+
+        /// The word of a state; one this app does not know says so.
+        public static func state(_ state: TicketStatus) -> String {
+            switch state {
+            case .backlog: "バックログ"
+            case .next: "次にやる"
+            case .inProgress: "作業中"
+            case .release: "リリース待ち"
+            case .done: "完了"
+            case .unknown: "このページが知らない状態"
+            }
+        }
+
+        /// The word of a priority; none, and one this app does not know, say none, as the icon draws them.
+        public static func priority(_ priority: TicketPriority?) -> String {
+            switch priority {
+            case .highest: "最優先"
+            case .high: "高"
+            case .medium: "中"
+            case .low: "低"
+            case .deferred: "後回し"
+            case .unknown, nil: "なし"
+            }
+        }
+
+        public static func priorityOf(_ name: String) -> String { "優先度 \(name)" }
+
+        public enum Group {
+            public static func fold(_ state: String, _ count: String) -> String { "\(state)、\(count)" }
+            public static func more(_ rest: String) -> String { "さらに \(rest) 件" }
+        }
+
+        public enum Row {
+            public static func team(_ name: String) -> String { "チーム \(name)" }
+            public static func pullRequest(_ number: Int) -> String { "PR \(number)" }
+            public static let unassigned = "担当なし"
+        }
+
+        public static func list(_ state: String) -> String { "\(state)のタスク" }
+
+        public enum ProjectHeads {
+            public static let project = "プロジェクト"
+            public static let owner = "優先度・責任者"
+            public static let done = "完了したタスク"
+        }
+
+        public static func progress(_ done: String, _ total: String) -> String { "\(done) / \(total)" }
+        public static func progressOf(_ title: String) -> String { "\(title)の完了したタスク" }
+
+        public enum Empty {
+            public static let title = "この単位には、タスクがありません"
+            public static let text = "チームのボードにタスクができると、ここに並びます。"
+        }
+
+        public enum NoTeam {
+            public static let title = "この単位には、チームがありません"
+            public static let text = "チームができると、そのボードのタスクが、ここに並びます。"
+        }
+
+        public enum NoMatch {
+            public static let text = "条件に合うタスクはありません。"
+            public static let remove = "条件を外す"
+        }
+
+        public static let teamsMissing = "次のチームのタスクはここにありません:"
+        public static func missing(_ team: String, _ reason: String) -> String { "\(team): \(reason)" }
+        public static let notNamed = "ノードの答えに、このチームがありませんでした"
+    }
+}

@@ -1,18 +1,10 @@
 // The decision desk.
 import type { Messages } from '../en'
 import { inbox } from './inbox'
+import { rootChanges } from './rootChanges'
 
 export const desk: Messages['desk'] = {
-  rootChanges: {
-    label: '組織の鍵の署名を待っている変更',
-    title: (count) => `組織の鍵の署名を待っている変更が ${count} 件あります。`,
-    item: (what, org, when) => `${what}（${org}、${when}にリクエスト）`,
-    unknownChange: 'この画面では説明できない変更',
-    addMember: (label, member) => `組織のメンバー ${label}（${member}）の追加`,
-    addDevice: (label, member) => `${member} のブラウザやアプリ「${label}」の追加`,
-    removeDevice: (device, member) => `${member} のブラウザやアプリ ${device} の取り外し`,
-    command: ['まとめて署名するには、組織の鍵のノードで ', ' を実行してください。'],
-  },
+  rootChanges,
   recovery: {
     label: '組織の鍵の復旧',
     started: (org) => `${org} の組織の鍵の復旧が始まりました。`,

@@ -25,6 +25,9 @@ export const notices = {
     reply: 'An AI agent replied',
   },
   devicesMark: (count: number) => `${count} waiting to be approved`,
+  devicesUnread: 'The browsers and apps waiting to be approved cannot be read yet.',
+  requestsMark: (count: number) => `${count} waiting for your answer`,
+  requestsUnread: 'The requests waiting for your answer cannot be read yet.',
   destinations: {
     title: 'Where notices are sent',
     lead: 'Every browser and app this node sends notices to. When a device is removed, the notices to it stop by themselves; a registration that names no device stays until you stop it here, or until notices are turned off in that browser or app.',

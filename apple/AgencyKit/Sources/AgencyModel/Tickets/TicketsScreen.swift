@@ -116,7 +116,7 @@ public struct TicketsScreenContent: Equatable, Sendable {
     public let isEmpty: Bool
 
     public init(_ org: OrgTickets) {
-        notice = Self.notice(org)
+        notice = org.readNotice
         isEmpty = org.isEmpty
         missing = (org.answer?.unavailable ?? []).map { Ja.Tickets.missing(team: $0.team, reason: $0.reason) }
         epicSections = org.openEpics.map { group in
@@ -127,11 +127,5 @@ public struct TicketsScreenContent: Equatable, Sendable {
         looseSections = org.withoutEpic.map { group in
             TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { TicketLine(org: org.id, team: $0.team, ticket: $0.item) }, isDone: \.isDone)
         }
-    }
-
-    private static func notice(_ org: OrgTickets) -> String? {
-        guard let failure = org.failure else { return nil }
-        guard let readAt = org.readAt, org.answer != nil else { return Ja.Tickets.unreadable(failure) }
-        return Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: failure)
     }
 }

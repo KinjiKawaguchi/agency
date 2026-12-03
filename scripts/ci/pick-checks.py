@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Which checks a change needs (agency#1823).
+
+    pick-checks.py <base> <head>      the areas the change between two commits selects, as `area=true|false` lines
+    pick-checks.py --all              every area selected (a push to main)
+
+The lines go to $GITHUB_OUTPUT of the `changes` job. The reasons (the paths that selected each area) go to standard error.
+
+The mapping from paths to areas lives only here. It is a list of rules read from the top: the first rule a path matches decides the areas
+that path selects. A path no rule matches selects every area: a file nobody thought about is never skipped. No rule leaves a path without an area: the check of
+conflict markers reads every tracked file. The areas then imply each other where one is built on another (IMPLIES).
+
+A deleted file and both names of a renamed one count as changed paths, so that moving a file out of an area still runs that area.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'repo', 'workflows', 'mutation', 'proofs')
+EVERYTHING = frozenset(AREAS)
+
+# The checks that build on another area's output: the end-to-end runs drive the built web client against the built node.
+IMPLIES = {'web': 'e2e', 'rust': 'e2e'}
+
+# What a change to the protocol crates, the generated bindings, the test data or the design assets reaches: every client reads them.
+CLIENTS = ('web', 'apple', 'android', 'desktop')
+
+# (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
+RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
+    # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
+    (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
+      '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml', '.github/workflows/android.yml',
+      '.github/workflows/desktop.yml', '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml',
+      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py'),
+     AREAS, 'it decides what runs'),
+    (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
+    (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
+    (('.github/**',), ('repo',), 'repository settings'),
+
+    # Git attributes change how every check reads the files below them (what `git grep` skips, line endings, filters).
+    (('.gitattributes', '**/.gitattributes'), AREAS, 'attributes change how every check reads the files below'),
+
+    # Only the check of conflict markers reads these, and it reads every tracked file.
+    (('CHANGELOG.md', 'LICENSE-*', 'SECURITY.md', '.gitignore', '**/.gitignore'), ('repo',), 'only the check of conflict markers reads it'),
+
+    # Scripts.
+    (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
+    (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
+    (('scripts/ci/mutants-in-diff.sh',), ('mutation', 'repo'), 'runs the Rust mutants'),
+    (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
+    (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
+
+    # The protocol and what every client reads.
+    (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
+    (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
+    (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area read'),
+    (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
+    (('design/**',), CLIENTS, 'design assets'),
+    (('Cargo.toml', 'Cargo.lock'), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
+    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
+    (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
+    (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
+
+    # Web.
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts', 'web/src/i18n/ja/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
+     'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read'),
+    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts', 'web/src/i18n/*/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo'),
+     'words that the Android inbox, the desktop client and the word check read'),
+    (('web/src/i18n/ja/**',), ('web', 'mutation', 'desktop', 'repo', 'apple'), 'Japanese words that the desktop client, the iPhone tests and the word check read'),
+    (('web/src/i18n/**',), ('web', 'mutation', 'desktop', 'repo'), 'words that the desktop client and the word check read'),
+    (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
+    (('web/public/icons/**',), ('web', 'desktop'), 'icons the desktop client uses'),
+    (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
+     ('web', 'mutation'), 'the web client and its mutants'),
+    (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
+    (('web/**',), ('web',), 'the web client'),
+
+    # The clients.
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
+    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
+    (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
+    (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
+    (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
+    (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
+    (('android/**',), ('android',), 'the Android apps'),
+    (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
+    (('desktop/**',), ('desktop',), 'the desktop client'),
+
+    # Documents and the model of the protocol.
+    (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
+    (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
+    (('docs/compatibility.md', 'docs/data.md', 'docs/protocol.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
+    (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
+    (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
+
+)
+
+
+def glob_regex(pattern: str) -> re.Pattern[str]:
+    out, index = '', 0
+    while index < len(pattern):
+        if pattern.startswith('**/', index):
+            out, index = out + '(?:.*/)?', index + 3
+        elif pattern.startswith('**', index):
+            out, index = out + '.*', index + 2
+        elif pattern[index] == '*':
+            out, index = out + '[^/]*', index + 1
+        else:
+            out, index = out + re.escape(pattern[index]), index + 1
+    return re.compile(out + r'\Z', re.DOTALL)
+
+
+COMPILED = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in RULES)
+
+
+def areas_of(path: str) -> tuple[frozenset[str], str]:
+    """The areas one path selects and why; a path no rule matches selects everything."""
+    for patterns, areas, why in COMPILED:
+        if any(pattern.match(path) for pattern in patterns):
+            return frozenset(areas), why
+    return EVERYTHING, 'no rule names it'
+
+
+def pick(paths: list[str]) -> tuple[dict[str, bool], dict[str, list[str]]]:
+    """For each area whether the change selects it, and the first paths that selected it."""
+    chosen: dict[str, list[str]] = {}
+    for path in paths:
+        selected, why = areas_of(path)
+        for area in selected:
+            chosen.setdefault(area, []).append(f'{path} ({why})')
+    for area, implied in IMPLIES.items():
+        if area in chosen:
+            chosen.setdefault(implied, []).append(f'{area} is selected ({implied} runs on its output)')
+    return {area: area in chosen for area in AREAS}, chosen
+
+
+CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]')
+
+
+def printable(text: str) -> str:
+    """The text with each control character written as `\\xNN`: a path that holds a newline must not start a log line of its own, where the runner reads workflow commands."""
+    return CONTROL.sub(lambda found: f'\\x{ord(found.group()):02x}', text)
+
+
+def lines(selected: dict[str, bool]) -> str:
+    return ''.join(f'{area}={"true" if selected[area] else "false"}\n' for area in AREAS)
+
+
+def git(repo: str, *args: str) -> bytes:
+    return subprocess.run(
+        ['git', '-C', repo, '--no-pager', *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={**os.environ, 'GIT_NO_REPLACE_OBJECTS': '1', 'GIT_LITERAL_PATHSPECS': '1'},
+    ).stdout
+
+
+def changed_paths(repo: str, base: str, head: str) -> list[str]:
+    """The paths the pull request changes: from the merge base of the two commits to the head, with renames as a deletion and an addition."""
+    for ref in (base, head):
+        if ref.startswith('-'):
+            raise ValueError(f'not a commit: {ref}')
+    start = git(repo, 'merge-base', base, head).decode().strip()
+    raw = git(repo, 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', start, head, '--')
+    return [name.decode('utf-8', 'surrogateescape') for name in raw.split(b'\0') if name]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description='Select the checks a change needs.')
+    parser.add_argument('base', nargs='?')
+    parser.add_argument('head', nargs='?')
+    parser.add_argument('--all', action='store_true', help='select every area (a push to main)')
+    parser.add_argument('--repo', default='.')
+    args = parser.parse_args(argv)
+    if args.all:
+        sys.stdout.write(lines({area: True for area in AREAS}))
+        return 0
+    if not (args.base and args.head):
+        parser.error('base and head are required unless --all is given')
+    try:
+        paths = changed_paths(args.repo, args.base, args.head)
+    except (subprocess.CalledProcessError, ValueError) as error:
+        detail = error.stderr.decode(errors='replace').strip() if isinstance(error, subprocess.CalledProcessError) else str(error)
+        print(f'pick-checks: cannot read the change from {args.base} to {args.head}: {detail}', file=sys.stderr)
+        return 2
+    selected, chosen = pick(paths)
+    sys.stdout.write(lines(selected))
+    print(f'pick-checks: {len(paths)} changed paths', file=sys.stderr)
+    for area in AREAS:
+        if area in chosen:
+            print(printable(f'  {area}: {"; ".join(chosen[area][:3])}{" ..." if len(chosen[area]) > 3 else ""}'), file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
