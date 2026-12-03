@@ -101,8 +101,8 @@ test('does not call a node that is simply down on this machine an expired sign-i
   await page.clock.install()
   await page.reload()
   // A page on this machine has no sign-in to expire, so this is just a node that cannot be reached.
-  await waitOnClock(page, async () => (await page.getByText(/Could not reach the node/).count()) > 0)
-  await expect(page.getByText(/Could not reach the node/).first()).toBeVisible()
+  await waitOnClock(page, async () => (await page.getByText('The node cannot be reached. Try again in a moment.').count()) > 0)
+  await expect(page.getByText('The node cannot be reached. Try again in a moment.').first()).toBeVisible()
   await expect(page.locator('.signin-notice')).toHaveCount(0)
 })
 
