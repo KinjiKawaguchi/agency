@@ -284,8 +284,33 @@ expect "a run that reaches its time limit still reports what it judged and exits
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
+summary_has "time limit" "Not judged in time: 2 of 3 mutants"
+case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants of shard 0/1 were not judged in 0.02 minutes"*) ;; *) fail "the check has no warning that counts what was left: $output" ;; esac
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "asked to block, a run that left mutants unjudged fails: no survivor seen is no answer" "$status" 1
+expect "asked to block, a run that reached its limit with no survivor is not red: it says how many it left" "$status" 0
+summary_has "time limit, blocking" "Not judged in time: 2 of 3 mutants"
+case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants"*) ;; *) fail "blocking, the check has no warning that counts what was left: $output" ;; esac
+mutants caught MUTANTS_BLOCKING=1
+case "$output" in *"::warning"*) fail "a run that judged everything warns of mutants not judged: $output" ;; esac
+case "$(cat "$work/summary")" in *"Not judged in time"*) fail "a run that judged everything says it did not: $(cat "$work/summary")" ;; esac
+mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a survivor is red though the run was stopped at its limit" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "survivor at the limit" '- `crates/agency-core/src/a.rs:1:1:replace_f_with_true`'
+summary_has "survivor at the limit" "Not judged in time: 2 of 3 mutants"
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
+expect "a line no mutant is made of is red though the run was stopped at its limit" "$status" 1
+mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a run stopped before it judged one, its mutants listed, is not red either" "$status" 0
+summary_has "stopped before the first" "Not judged in time: 3 of 3 mutants"
+summary_has "stopped before the first" "before it judged one"
+case "$output" in *"::warning title=Mutants not judged in time::3 of 3 mutants of shard 0/1"*) ;; *) fail "no warning for a run stopped before the first mutant: $output" ;; esac
+mutants slownothing MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a run stopped before it listed anything is not red, and says that it knows no count" "$status" 0
+summary_has "stopped before listing" "Not judged in time: all the mutants of the share"
+case "$output" in *"::warning title=Mutants not judged in time::none of the mutants of shard 0/1 was judged in 0.02 minutes"*) ;; *) fail "no warning for a run stopped before it listed: $output" ;; esac
+mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
+expect "a run stopped before the first mutant is red for a line no mutant is made of" "$status" 1
 
 # The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
 mkdir -p "$work/rust-timeout"
@@ -296,7 +321,8 @@ mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS
 expect "a limit that the timeout reports as 137 is still the limit, and report only exits 0" "$status" 0
 summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "asked to block, it fails as a stopped run" "$status" 1
+expect "asked to block, it is not red as a stopped run is not" "$status" 0
+summary_has "137 after the limit, blocking" "Not judged in time: 2 of 3 mutants"
 mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
 expect "a 137 well before the limit is an error, not the limit" "$status" 1
 summary_has "early 137" "stopped on an error (exit 137)"

@@ -13,7 +13,9 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
 2. **checks**: every check run of the head has finished and passed, the advisory ones too (`pr-changes`, `mutation-*`, `proto-kani`, ...),
    and each check the ruleset requires is there.
 3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged, and
-   no added line outside the test files that no mutant is made of). The last is the first leg's to say (`scripts/ci/mutants_unjudged.py`): it
+   no added line outside the test files that no mutant is made of). A leg that reaches its time limit with no survivor is green and carries a
+   warning, "Mutants not judged in time", that counts the mutants it left (`scripts/ci/mutants-in-diff.sh`); that leg does not pass this rule
+   (the reason names it and the count), so a reviewer reads what the mutants left would decide, and the check itself is not red for it. The last is the first leg's to say (`scripts/ci/mutants_unjudged.py`): it
    asks cargo-mutants itself for the mutants of the change and goes red when an added line is in no mutant's span nor in the span of the
    function of one. cargo-mutants makes no mutant of a function under `mutants::skip` however that is spelled (`cfg_attr(miri, mutants/**/::skip)`,
    an `impl` that carries it further up than a hunk shows), so a decision written there passes every leg with nothing having judged it; asking

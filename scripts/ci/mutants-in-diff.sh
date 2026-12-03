@@ -2,10 +2,12 @@
 # Mutation testing of the Rust lines a pull request changes: cargo-mutants puts each deciding line wrong, one at a time, and runs the tests,
 # which must fail. A mutant they let through is a survivor, and the summary of the run names it (file, line, the change made).
 #
-# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when the run
-# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then), or when an added line outside the test files is one
-# that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py, and rust-items for the
+# Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when an added line
+# outside the test files is one that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py, and rust-items for the
 # items inside a function body: a function under `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
+# A run that reaches its time limit with no survivor is not red for it: a mutant takes 5 to 19 minutes on a hosted runner, and a share that runs out
+# of time has said nothing wrong about the change. It ends green and says "Not judged in time: N of M mutants", in its summary and as a warning on
+# the check (the title is NOT_JUDGED_TITLE of scripts/ci/machine_ready.py, which reads it: such a leg is not taken for a judged one).
 # A Rust file in no member of the root Cargo workspace (desktop/ is a workspace of its own) is not judged and not named as unjudged: the run leaves
 # it out and the summary says so.
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
@@ -108,10 +110,36 @@ status=$?
 set -e
 case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds}" ] && status=124 ;; esac
 
+# The warning on the check that says how many mutants the run left, for machine-ready (a workflow command: the runner reads it from the output).
+not_judged_warning() { # <how many were left> <how many there were>, or nothing when the run does not know
+  if [ -n "${2:-}" ]; then
+    echo "::warning title=Mutants not judged in time::$1 of $2 mutants of shard ${shard} were not judged in ${MUTANTS_MINUTES:-20} minutes"
+  else
+    echo "::warning title=Mutants not judged in time::none of the mutants of shard ${shard} was judged in ${MUTANTS_MINUTES:-20} minutes"
+  fi
+}
+
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
   if [ "${status}" -eq 0 ]; then
     { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"; [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"; } | say
+    blocked_by_unjudged && exit 1
+    exit 0
+  fi
+  if [ "${status}" -eq 124 ]; then
+    # Stopped before it judged one: the planned mutants are known when cargo-mutants had listed them (mutants.json), else only that there were some.
+    planned="$(jq 'length' "${work}/mutants.out/mutants.json" 2>/dev/null || true)"
+    not_judged_warning "${planned}" "${planned}"
+    {
+      printf '%s\n\n' "${title}"
+      if [ -n "${planned}" ]; then
+        printf '**Not judged in time: %s of %s mutants** (the run was stopped after %s minutes, before it judged one).\n' "${planned}" "${planned}" "${MUTANTS_MINUTES:-20}"
+      else
+        printf '**Not judged in time: all the mutants of the share** (the run was stopped after %s minutes, before it judged one).\n' "${MUTANTS_MINUTES:-20}"
+      fi
+      [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"
+      [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"
+    } | say
     blocked_by_unjudged && exit 1
     exit 0
   fi
@@ -135,8 +163,10 @@ costs="$(jq -r '
 
 {
   printf '%s\n\n%s of %s mutants judged (%s)' "${title}" "${judged}" "${planned}" "${counts}"
-  [ "${status}" -eq 124 ] && printf ', **the run was stopped after %s minutes**' "${MUTANTS_MINUTES:-20}"
   printf '.\n\n'
+  if [ "${status}" -eq 124 ]; then
+    printf '**Not judged in time: %s of %s mutants** (the run was stopped after %s minutes). That is not a failure: no survivor is no answer for them, so a reviewer reads what they decide.\n\n' "$((planned - judged))" "${planned}" "${MUTANTS_MINUTES:-20}"
+  fi
   if [ "${status}" -ne 0 ] && [ "${status}" -ne 2 ] && [ "${status}" -ne 3 ] && [ "${status}" -ne 124 ]; then
     printf '**cargo-mutants stopped on an error (exit %s), so this is not a complete answer.**\n\n' "${status}"
   elif [ "${status}" -eq 0 ]; then
@@ -161,7 +191,8 @@ costs="$(jq -r '
 
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
 case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
-if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || [ "${judged}" -lt "${planned}" ]; }; then
+[ "${status}" -ne 124 ] || not_judged_warning "$((planned - judged))" "${planned}"
+if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || { [ "${status}" -ne 124 ] && [ "${judged}" -lt "${planned}" ]; }; }; then
   exit 1
 fi
 blocked_by_unjudged && exit 1
