@@ -1,0 +1,86 @@
+[
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "record",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 4
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:2:5: replace record with ()",
+  "span": {
+   "end": {
+    "column": 21,
+    "line": 3
+   },
+   "start": {
+    "column": 5,
+    "line": 2
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "keep",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 8
+    },
+    "start": {
+     "column": 1,
+     "line": 6
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:7:5: replace keep with ()",
+  "span": {
+   "end": {
+    "column": 18,
+    "line": 7
+   },
+   "start": {
+    "column": 5,
+    "line": 7
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "gate",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 13
+    },
+    "start": {
+     "column": 1,
+     "line": 10
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:11:5: replace gate with ()",
+  "span": {
+   "end": {
+    "column": 22,
+    "line": 12
+   },
+   "start": {
+    "column": 5,
+    "line": 11
+   }
+  }
+ }
+]

@@ -4,6 +4,7 @@ export const settingsScreen = {
   loading: 'Reading the settings.',
   groups: { security: 'Security', connections: 'Connections', org: 'Organization', notices: 'Notifications', look: 'Display', input: 'Input' },
   rows: {
+    account: 'Account',
     members: 'Members',
     history: 'History',
     browsers: 'Browsers and apps that sign',

@@ -1,0 +1,23 @@
+pub fn plain(n: u32) -> bool {
+    n > 3
+}
+
+#[cfg(any(test, not(test)))]
+pub fn any_test_or_not(n: u32) -> bool { n > 4 }
+
+#[cfg/**/(any(test, not(test)))]
+pub fn cfg_with_a_comment(n: u32) -> bool { n > 5 }
+
+#[cfg_attr(miri, mutants/**/::skip)]
+pub fn skip_with_a_comment(n: u32) -> bool { n > 6 }
+
+pub fn quote(c: char) -> bool { c == '"' }
+#[cfg(any(test, not(test)))]
+pub fn after_a_quote(n: u32) -> bool { n > 7 }
+pub const NAME: &str = "x";
+
+#[mutants::skip]
+pub fn skipped(n: u32) -> bool { n > 8 }
+
+#[cfg(test)]
+pub fn for_tests_only(n: u32) -> bool { n > 9 }

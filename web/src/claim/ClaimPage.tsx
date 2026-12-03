@@ -1,12 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { useI18n } from '../i18n'
 import { Skeleton } from '../shared/Skeleton'
+import { SIGN_OUT_PATH } from './signOut'
 import { useClaim, type ClaimProblem } from './useClaim'
 import '../device/device.css'
 import './claim.css'
-
-/** Where Access ends the sign-in of this host: the same path on every host it protects. */
-const SIGN_OUT_PATH = '/cdn-cgi/access/logout'
 
 function Problem({ problem, message, onTryAgain }: { problem: ClaimProblem; message: string; onTryAgain: () => void }) {
   const { t } = useI18n()

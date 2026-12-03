@@ -6,6 +6,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
   loading: '読み込み中です。',
   groups: { security: 'セキュリティ', connections: 'つながり', org: '組織', notices: '通知', look: '表示', input: '入力' },
   rows: {
+    account: 'アカウント',
     members: '組織のメンバー',
     history: '組織の変更履歴',
     browsers: '署名に使うブラウザとアプリ',

@@ -40,7 +40,7 @@ export const desk = {
     discard: 'Discard',
     unreachable: 'Not sent. The home node cannot be reached.',
     discardFor: (title: string) => `Discard: ${title}`,
-    discardMessageNote: 'Discarding gives the message back to its conversation to write again.',
+    notSent: 'Not sent',
     more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.
     priorityRefusals: {

@@ -1,23 +1,44 @@
+import { Link } from '@tanstack/react-router'
 import { useI18n } from '../i18n'
+import { Icon } from '../icons/Icon'
 import { printable } from '../shared/printable'
-import type { OutboxEntry } from './entry'
+import { MESSAGE_ANCHOR, type KeptMessage, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
 import { nextTryIn } from './nextTry'
 import { useOutbox } from './OutboxProvider'
 import './tray.css'
+import '../i18n/areas/core'
 
 /** How many decisions are listed before the rest are counted. */
 const LISTED = 4
 
-/** How much of a message the tray shows of what is being sent. */
-const SNIPPET_CHARACTERS = 80
-
-const snippetOf = (text: string): string => {
-  const one = printable(text.replace(/\s+/g, ' ').trim())
-  return [...one].length <= SNIPPET_CHARACTERS ? one : `${[...one].slice(0, SNIPPET_CHARACTERS).join('')}…`
+/**
+ * A message whose sending stopped, told from anywhere: the agent, that it was not sent, and the way to its conversation, scrolled to the message. The buttons to send it again
+ * or discard it are in the conversation and nowhere else: the row leaves when it is done there.
+ */
+function MessageRow({ entry }: { entry: KeptMessage }) {
+  const { t } = useI18n()
+  const label = printable(entry.agentLabel)
+  return (
+    <li className="tray-entry is-failed tray-pointer">
+      <Link className="tray-open" to="/talk/$org/$team/$talkWith" params={{ org: entry.org, team: entry.team, talkWith: entry.talkWith }} hash={`${MESSAGE_ANCHOR}${entry.id}`}>
+        <span className="tray-title">{label}</span>
+        <span className="tray-state">{t.desk.tray.notSent}</span>
+        <span className="tray-go" title={t.icons.words.open}>
+          <Icon name="open" />
+          <span className="sr-only">{t.icons.words.open}</span>
+        </span>
+      </Link>
+    </li>
+  )
 }
 
 function Entry({ entry }: { entry: OutboxEntry }) {
+  if (entry.kind === 'message') return <MessageRow entry={entry} />
+  return <DecisionRow entry={entry} />
+}
+
+function DecisionRow({ entry }: { entry: Exclude<OutboxEntry, KeptMessage> }) {
   const { t, fmt } = useI18n()
   const text = t.desk.tray
   const outbox = useOutbox()
@@ -29,12 +50,12 @@ function Entry({ entry }: { entry: OutboxEntry }) {
   const refusalWords = refusal === undefined ? undefined : words[refusal]
   const failedReason = refusalWords ?? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
   // A decision the node refused would be refused again as it is: the row says the node refused it, with its reason, and offers only to discard it. A message keeps its words and its send again.
-  const isRefusedDecision = entry.kind !== 'message' && entry.phase === 'failed'
+  const isRefusedDecision = entry.phase === 'failed'
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
-      {entry.kind === 'message' ? <span className="tray-chose">{snippetOf(entry.signed.body.text)}</span> : entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
-      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isRefusedDecision ? t.desk.inbox.decided.refusedLead : entry.isUnreachable === true ? t.desk.tray.unreachable : text.failed(failedReason)}</span>
+      {entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
+      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isRefusedDecision ? t.desk.inbox.decided.refusedLead : text.failed(failedReason)}</span>
       {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
       {isRefusedDecision && failedReason !== '' ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
@@ -64,9 +85,9 @@ export function SendingTray() {
   const { t } = useI18n()
   // A decision on a request is told in the inbox, among the recent decisions, and not here: this is for what has no request to leave (a ticket's priority, a message).
   // A new ticket is told only when it cannot go: its way is not told while it is on it, and the list of tasks shows it from the moment it is asked for.
-  const entries = useOutbox().entries.filter((entry) => entry.kind !== 'answer' && !(entry.kind === 'ticket' && entry.phase === 'sending'))
+  // A message is told here only when its sending stopped: while it is on its way the conversation shows it as written and says nothing.
+  const entries = useOutbox().entries.filter((entry) => entry.kind !== 'answer' && !(entry.kind === 'ticket' && entry.phase === 'sending') && !(entry.kind === 'message' && entry.phase !== 'failed'))
   if (entries.length === 0) return null
-  const failed = entries.filter((entry) => entry.phase === 'failed')
   const hasMessages = entries.some((entry) => entry.kind === 'message')
   const hasDecisions = entries.some((entry) => entry.kind !== 'message')
   const title = hasMessages && hasDecisions ? t.desk.tray.titleBoth : hasMessages ? t.desk.tray.titleMessages : t.desk.tray.title
@@ -81,7 +102,6 @@ export function SendingTray() {
         ))}
       </ul>
       {entries.length > LISTED ? <p className="muted tray-more">{t.desk.tray.more(entries.length - LISTED)}</p> : null}
-      {failed.some((entry) => entry.kind === 'message') ? <p className="muted tray-note">{t.desk.tray.discardMessageNote}</p> : null}
     </section>
   )
 }

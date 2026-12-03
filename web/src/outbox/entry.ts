@@ -68,6 +68,9 @@ export interface KeptMessage extends EntryBase {
 
 export type OutboxEntry = KeptDecision | KeptMessage
 
+/** The anchor of a kept message in its conversation (`#sent-<id>`), which the tray's row for a message that did not go opens the conversation at. */
+export const MESSAGE_ANCHOR = 'sent-'
+
 /** The key of a message entry: what it is filed under, which no request has. */
 export const messageKey = (org: string, team: string, id: string): string => `message:${org}:${team}:${id}`
 
