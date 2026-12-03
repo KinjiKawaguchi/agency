@@ -264,11 +264,13 @@ fn check_units(
         if old.map(|one| one.added_by()) != Some(unit.added_by()) && old.is_some() {
             return Err(format!("unit {} changes who added it", unit.id));
         }
-        let is_wrong_new =
-            unit.added_by() != Some(&d.agent) || !crate::org::label_ok_to_write(&unit.label);
-        if old.is_none() && is_wrong_new {
+        if old.is_none() && unit.added_by() != Some(&d.agent) {
+            return Err(format!("unit {} is added by another", unit.id));
+        }
+        let label_changed = old.is_none_or(|one| one.label != unit.label);
+        if label_changed && !is_label_ok(after, &unit.id, &unit.label) {
             return Err(format!(
-                "unit {} is added by another, or with a label that is not printable",
+                "the label of unit {} is not one an agent's key may write",
                 unit.id
             ));
         }
@@ -413,6 +415,7 @@ fn check_externals(
     reach_after: &Reach,
     verdict: &mut Verdict,
 ) -> Result<(), String> {
+    let places_after = places(reach_after, d);
     for external in after
         .externals
         .iter()
@@ -426,6 +429,18 @@ fn check_externals(
         if is_wrong {
             return Err(format!(
                 "external party {} is added by another, or changes who added it",
+                external.id
+            ));
+        }
+        let relays_changed = old.is_none_or(|one| one.relays != external.relays);
+        if relays_changed
+            && !external
+                .relays
+                .iter()
+                .all(|relay| is_member_of(after, &places_after, relay))
+        {
+            return Err(format!(
+                "external party {} is relayed by someone who is not a member of the unit",
                 external.id
             ));
         }
@@ -464,6 +479,17 @@ pub(super) fn places(reach: &Reach, d: &AgentDelegation) -> HashSet<Id> {
         .cloned()
         .chain([d.unit.clone()])
         .collect()
+}
+
+/// Whether `relay` is a member of `definition` who is in one of `places`: the unit and the units in its reach.
+pub(super) fn is_member_of(definition: &OrgDefinition, places: &HashSet<Id>, relay: &Id) -> bool {
+    definition.people.iter().any(|person| {
+        &person.id == relay
+            && person
+                .unit
+                .as_ref()
+                .is_some_and(|unit| places.contains(unit))
+    })
 }
 
 fn check_people(

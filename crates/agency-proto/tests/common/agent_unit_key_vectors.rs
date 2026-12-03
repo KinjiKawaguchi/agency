@@ -46,7 +46,7 @@ pub fn watch_key() -> AccountKey {
 }
 
 /// The org in units, with a unit `ops` (no node) and the agent `scout` in it, its unit `night` with the agent `watch`,
-/// the external party `vendor` (relayed by the member `bob`), the sequencer key, `ops` delegated to `scout` and `night`
+/// the members `bob` and `cara` (in `dev`) and `erin` (in `ops`), the external party `vendor` (relayed by `bob`), the sequencer key, `ops` delegated to `scout` and `night`
 /// handed on to `watch`.
 pub fn agent_delegated(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
     let moved = org_moved_to_units(root, org);
@@ -68,6 +68,22 @@ pub fn agent_delegated(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
     );
     let bob = body.person_in(bob, Some(id("dev")));
     body.people.push(bob);
+    let cara = Person::new(
+        id("cara"),
+        "Cara",
+        id("cara"),
+        AccountKey::from_seed([0x46; 32]).public(),
+    );
+    let cara = body.person_in(cara, Some(id("dev")));
+    body.people.push(cara);
+    let erin = Person::new(
+        id("erin"),
+        "Erin",
+        id("erin"),
+        AccountKey::from_seed([0x47; 32]).public(),
+    );
+    let erin = body.person_in(erin, Some(id("ops")));
+    body.people.push(erin);
     body.externals.push(External {
         id: id("vendor"),
         label: "Vendor".into(),
@@ -121,7 +137,7 @@ pub fn add_helper(body: &mut OrgDefinition) {
         id: id("courier"),
         label: "Courier".into(),
         ask_about: vec![],
-        relays: vec![id("bob")],
+        relays: vec![id("erin")],
         added_by: Some(id("scout")),
     });
 }

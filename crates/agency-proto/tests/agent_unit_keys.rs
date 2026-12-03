@@ -97,7 +97,7 @@ fn add_externals(body: &mut OrgDefinition, count: usize) {
             id: id(&format!("e{n}")),
             label: format!("Party {n}"),
             ask_about: vec![],
-            relays: vec![id("bob")],
+            relays: vec![id("erin")],
             added_by: Some(id("scout")),
         });
     }
@@ -1007,4 +1007,88 @@ fn a_seat_goes_with_its_unit_and_both_are_counted() {
         .unwrap()
         .removals;
     assert_eq!(counted, 2, "the unit and its seat");
+}
+
+#[test]
+fn an_external_party_is_relayed_by_members_of_the_unit_only() {
+    let relayed = |relays: Vec<&str>| {
+        outcome(&|b| {
+            b.externals.push(External {
+                id: id("counsel"),
+                label: "Counsel".into(),
+                ask_about: vec![],
+                relays: relays.iter().map(|one| id(one)).collect(),
+                added_by: Some(id("scout")),
+            });
+        })
+    };
+    assert_eq!(relayed(vec!["erin"]), Outcome::Marked);
+    assert_eq!(relayed(vec!["bob"]), Outcome::Refused, "outside the unit");
+    assert_eq!(relayed(vec!["erin", "bob"]), Outcome::Refused);
+}
+
+#[test]
+fn an_owner_handed_external_keeps_its_relays_and_the_key_moves_them_into_the_unit_only() {
+    let relays_of_vendor = |relays: Vec<&str>| {
+        outcome(&|b| {
+            b.externals
+                .iter_mut()
+                .find(|one| one.id == id("vendor"))
+                .unwrap()
+                .relays = relays.iter().map(|one| id(one)).collect();
+        })
+    };
+    assert_eq!(relays_of_vendor(vec!["bob"]), Outcome::Marked, "as it was");
+    assert_eq!(
+        relays_of_vendor(vec!["cara"]),
+        Outcome::Refused,
+        "to another member outside the unit"
+    );
+    assert_eq!(relays_of_vendor(vec!["bob", "cara"]), Outcome::Refused);
+    assert_eq!(
+        relays_of_vendor(vec!["erin"]),
+        Outcome::Marked,
+        "into the unit"
+    );
+}
+
+#[test]
+fn a_unit_the_key_adds_or_renames_meets_the_label_rule() {
+    let with_label = |label: &str| {
+        outcome(&|b| {
+            b.units_mut().push(
+                OrgUnit::new(id("desk"), label)
+                    .with_parent(Some(id("ops")))
+                    .with_added_by(Some(id("scout"))),
+            );
+        })
+    };
+    assert_eq!(with_label("Desk"), Outcome::Marked);
+    assert_eq!(with_label("Owner"), Outcome::Refused);
+    assert_eq!(with_label("Bоb"), Outcome::Refused);
+    assert_eq!(with_label("Sec urity"), Outcome::Refused);
+    assert_eq!(with_label("- . -"), Outcome::Refused);
+    let renamed = |label: &str| outcome(&|b| unit_mut(b, "night").label = label.into());
+    assert_eq!(renamed("Nights"), Outcome::Marked);
+    assert_eq!(renamed("Owner"), Outcome::Refused);
+}
+
+#[test]
+fn a_unit_the_key_adds_names_the_key_s_agent_as_who_added_it() {
+    let added_by = |holder: Option<&str>| {
+        outcome(&|b| {
+            b.units_mut().push(
+                OrgUnit::new(id("desk"), "Desk")
+                    .with_parent(Some(id("ops")))
+                    .with_added_by(holder.map(id)),
+            );
+        })
+    };
+    assert_eq!(added_by(Some("scout")), Outcome::Marked);
+    assert_eq!(
+        added_by(Some("watch")),
+        Outcome::Refused,
+        "in another holder's name"
+    );
+    assert_eq!(added_by(None), Outcome::Refused, "in nobody's name");
 }
