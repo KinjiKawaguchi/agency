@@ -78,6 +78,42 @@ class WhichDirectoriesTheWorkspaceHolds(unittest.TestCase):
         self.assertTrue(mu.in_workspace("src/lib.rs", ["."]))
 
 
+class WhichMembersCount(unittest.TestCase):
+    """The members of the checked-out manifest and of the base's: a change to the table must not take a member's files out of the run."""
+
+    def test_a_member_the_checkout_drops_is_still_one_when_the_base_has_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(pathlib.Path(folder), '[workspace]\nmembers = ["crates/a"]\n', "crates/a", "crates/b")
+            base = pathlib.Path(folder) / "base.toml"
+            base.write_text('[workspace]\nmembers = ["crates/a", "crates/b"]\n')
+            self.assertEqual(mu.workspace_directories(root), ["crates/a"])
+            self.assertEqual(mu.workspace_directories(root, base), ["crates/a", "crates/b"])
+
+    def test_a_member_the_checkout_adds_is_one_though_the_base_lacks_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(pathlib.Path(folder), '[workspace]\nmembers = ["crates/a", "crates/new"]\n', "crates/a", "crates/new")
+            base = pathlib.Path(folder) / "base.toml"
+            base.write_text('[workspace]\nmembers = ["crates/a"]\n')
+            self.assertEqual(mu.workspace_directories(root, base), ["crates/a", "crates/new"])
+
+    def test_a_manifest_of_the_base_that_cannot_be_read_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tree(pathlib.Path(folder), '[workspace]\nmembers = ["crates/a"]\n', "crates/a")
+            with self.assertRaises(OSError):
+                mu.workspace_directories(root, pathlib.Path(folder) / "absent.toml")
+
+    def test_the_command_reads_the_manifest_it_is_given_and_the_checkouts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = pathlib.Path(folder)
+            root = tree(base, '[workspace]\nmembers = ["crates/a"]\n', "crates/a", "crates/b")
+            (base / "base.toml").write_text('[workspace]\nmembers = ["crates/a", "crates/b"]\n')
+            (base / "changes.diff").write_text(section("crates/b/src/lib.rs") + section("desktop/x.rs"))
+            args = (str(root), str(base / "changes.diff"))
+            self.assertEqual(main_output("--outside", *args)[1], "crates/b/src/lib.rs\ndesktop/x.rs\n")
+            self.assertEqual(main_output("--outside", *args, str(base / "base.toml"))[1], "desktop/x.rs\n")
+            self.assertEqual(main_output("--inside", *args, str(base / "base.toml"))[1], section("crates/b/src/lib.rs"))
+
+
 class WhichFilesOfADiffAreLeftOut(unittest.TestCase):
     DIRECTORIES = ["crates/a"]
 
@@ -144,10 +180,10 @@ class WhatTheCommandPrints(unittest.TestCase):
                 status, out, err = main_output(mode, folder, str(pathlib.Path(folder) / "changes.diff"))
                 self.assertEqual((status, out), (2, ""))
                 self.assertIn("cannot read the input", err)
-                for arguments in ((mode, folder), (mode, folder, "a", "b")):
+                for arguments in ((mode, folder), (mode, folder, "a", "b", "c")):
                     status, out, err = main_output(*arguments)
                     self.assertEqual((status, out), (2, ""))
-                    self.assertIn(f"mutants_unjudged.py {mode} <root> <diff>", err)
+                    self.assertIn(f"mutants_unjudged.py {mode} <root> <diff> [<manifest>]", err)
 
 
 if __name__ == "__main__":

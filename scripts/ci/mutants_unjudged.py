@@ -20,8 +20,8 @@ its own (a nested function is the function of a listed mutant; any other item ho
 
     mutants_unjudged.py --files <diff> [<config>]
     mutants_unjudged.py <diff> <list.json> <items.json> [<config>]
-    mutants_unjudged.py --inside <root> <diff>
-    mutants_unjudged.py --outside <root> <diff>
+    mutants_unjudged.py --inside <root> <diff> [<manifest>]
+    mutants_unjudged.py --outside <root> <diff> [<manifest>]
 
     <diff>        the change, as `git diff` writes it: the same file cargo-mutants was given as `--in-diff`
     <list.json>   what `cargo mutants --list --json --in-diff <diff>` printed
@@ -37,8 +37,10 @@ as git does, and the files are read as they are: a lone `\r` or `\x0b` in a comm
 A Rust file that is in no member of the workspace at `<root>` (`desktop/` is a workspace of its own) is one that cargo-mutants of the root does not
 reach, so this run judges nothing of it and has no business naming its lines: `--inside` prints the diff of the files that are in the root's workspace
 (what the run gives cargo-mutants and the check above), `--outside` prints the paths of the others, one to a line, for the summary to say so. The
-members are read from the `[workspace]` table of `<root>/Cargo.toml` (a `members` pattern may end in `*`, and `exclude` is honoured); a root with no
-`[workspace]` table is one package, which holds every file.
+members are the members of `<root>/Cargo.toml` and of `<manifest>`, the manifest of the base the change goes to (the run gives it; a `members`
+pattern may end in `*` and is matched against the directories of `<root>`, and `exclude` is honoured). A manifest with no `[workspace]` table is
+one package, which holds every file. Both are read so that a change that drops a member from the checked-out manifest does not move that member's
+files out of the mutation run, and one that adds a member has its files judged.
 
 A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
 (a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
@@ -177,16 +179,22 @@ def read_text(path: str | Path) -> str:
     return Path(path).read_bytes().decode("utf-8")
 
 
-def workspace_directories(root: Path) -> list[str]:
-    """The directories of the members of the workspace at `root`, from its Cargo.toml, as paths below `root` (`.` for a root that is one package)."""
-    workspace = tomllib.loads(read_text(root / "Cargo.toml")).get("workspace")
+def members_of(root: Path, manifest: Path) -> set[str]:
+    """The directories below `root` that the workspace table of `manifest` names (`.` for a manifest that is one package)."""
+    workspace = tomllib.loads(read_text(manifest)).get("workspace")
     if workspace is None:
-        return ["."]
+        return {"."}
 
     def expand(patterns: list[str]) -> set[str]:
         return {path.relative_to(root).as_posix() for pattern in patterns for path in root.glob(pattern) if path.is_dir()}
 
-    return sorted(expand(workspace.get("members", [])) - expand(workspace.get("exclude", [])))
+    return expand(workspace.get("members", [])) - expand(workspace.get("exclude", []))
+
+
+def workspace_directories(root: Path, base_manifest: Path | None = None) -> list[str]:
+    """The directories of the members of the workspace at `root` and, when given, of the manifest of the base, as paths below `root`."""
+    found = members_of(root, root / "Cargo.toml") | (members_of(root, base_manifest) if base_manifest else set())
+    return sorted(found)
 
 
 def in_workspace(path: str, directories: list[str]) -> bool:
@@ -287,7 +295,7 @@ def print_unjudged(arguments: list[str]) -> int:
 
 
 def print_workspace_split(mode: str, arguments: list[str]) -> int:
-    directories = workspace_directories(Path(arguments[0]))
+    directories = workspace_directories(Path(arguments[0]), Path(arguments[2]) if len(arguments) == 3 else None)
     diff = read_text(arguments[1])
     if mode == "--inside":
         sys.stdout.write(inside_workspace(diff, directories))
@@ -300,7 +308,7 @@ def print_workspace_split(mode: str, arguments: list[str]) -> int:
 def main(argv: list[str]) -> int:
     arguments = argv[1:]
     mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"]) else None
-    allowed = {"--files": (1, 2), "--inside": (2, 2), "--outside": (2, 2), None: (3, 4)}[mode]
+    allowed = {"--files": (1, 2), "--inside": (2, 3), "--outside": (2, 3), None: (3, 4)}[mode]
     if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1]:
         print(__doc__, file=sys.stderr)
         return 2

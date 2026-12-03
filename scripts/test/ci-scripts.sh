@@ -70,14 +70,21 @@ expect "and gives no warning" "$(printf '%s' "$output" | grep -c '::warning')" 0
 # The mutation run: report only, whatever it finds, unless it is asked to block.
 mutants_script="$PWD/scripts/ci/mutants-in-diff.sh"
 changed=(crates/agency-core/src/a.rs)
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
 mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Rust line; sets status, output and $work/summary
   rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
   FAKE_STATE="$work/state" FAKE_MODE="$1"; export FAKE_STATE FAKE_MODE
   shift
-  # The change: one line added to each file of $changed. The checkout the run reads it from: a workspace whose one member is crates/agency-core,
-  # and in each file the one line the diff adds, with no function around it.
+  # The change: one line added to each file of $changed. The checkout the run reads it from: a workspace whose members are $tree_members, on top of a
+  # base (origin/main) whose members are $base_members, and in each file the one line the diff adds, with no function around it.
   : > "$work/changes.diff"; rm -rf "$work/tree"; mkdir -p "$work/tree"
-  printf '[workspace]\nmembers = ["crates/agency-core"]\n' > "$work/tree/Cargo.toml"
+  printf '[workspace]\nmembers = [%s]\n' "$base_members" > "$work/tree/Cargo.toml"
+  git -C "$work/tree" init -q -b main
+  git -C "$work/tree" add Cargo.toml
+  git -C "$work/tree" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
+  git -C "$work/tree" update-ref refs/remotes/origin/main HEAD
+  printf '[workspace]\nmembers = [%s]\n' "$tree_members" > "$work/tree/Cargo.toml"
   for file in "${changed[@]}"; do
     printf -- 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-old\n+new\n' "$file" "$file" "$file" "$file" >> "$work/changes.diff"
     mkdir -p "$work/tree/$(dirname "$file")"; printf 'new\n' > "$work/tree/$file"
@@ -179,6 +186,22 @@ summary_has "both, caught" "Not judged by this run"
 mutants none
 summary_has "both, no mutant for the share" "No mutant fell to this share."
 summary_has "both, no mutant for the share" "Not judged by this run"
+# The members are those of the base and of the checkout: a change that drops crates/agency-core from its own Cargo.toml still has its file judged
+# (it is still a member for the base), and one that adds a member has that member's files judged.
+changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/other"'
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "a member dropped from the manifest of the change is still judged: its unjudged line is named and the run is red" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "dropped member" '- `crates/agency-core/src/a.rs:1: new`'
+expect "and is not listed as left out" "$(grep -c 'Not judged by this run' "$work/summary")" 0
+changed=(crates/agency-core/src/a.rs); base_members='"crates/other"'; tree_members='"crates/agency-core"'
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "a member that the change adds to the manifest is judged too" "$status" 1
+changed=(crates/agency-core/src/a.rs); base_members='"crates/other"'; tree_members='"crates/other"'
+mutants caught FAKE_LIST_EMPTY=1 MUTANTS_BLOCKING=1
+expect "a file that neither manifest holds is left out, however blocking" "$status" 0
+summary_has "neither" "Not judged by this run"
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
 changed=(crates/agency-core/src/a.rs)
 mutants caught MUTANTS_BLOCKING=1
 expect "a change inside the workspace names no file as not judged" "$(grep -c 'Not judged by this run' "$work/summary")" 0
@@ -188,6 +211,11 @@ mutants caught
 rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"; rm -f "$work/tree/Cargo.toml"
 set +e; output="$(cd "$work/tree" && FAKE_STATE="$work/state" FAKE_MODE=caught PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" 2>&1)"; status=$?; set -e
 expect "a root whose Cargo.toml cannot be read fails the run" "$status" 1
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"; printf '[workspace]\nmembers = ["crates/agency-core"]\n' > "$work/tree/Cargo.toml"
+git -C "$work/tree" update-ref -d refs/remotes/origin/main
+set +e; output="$(cd "$work/tree" && FAKE_STATE="$work/state" FAKE_MODE=caught PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" 2>&1)"; status=$?; set -e
+expect "a base whose Cargo.toml cannot be read fails the run, and the checkout's is not used instead" "$status" 1
+summary_has "no base" "members of the workspace could not be read"
 summary_has "no Cargo.toml" "members of the workspace could not be read"
 expect "and nothing is mutated" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
 
@@ -195,7 +223,8 @@ expect "and nothing is mutated" "$(cat "$work/state/calls" 2>/dev/null || true)"
 repo="$work/quote-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
 printf '[workspace]\nmembers = ["src"]\n' > "$repo/Cargo.toml"
 git -C "$repo" init -q -b main
-git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m base
+git -C "$repo" add Cargo.toml
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
 git -C "$repo" checkout -q -b change
 printf 'fn a() {}\n' > "$repo/src/$(printf '\303\251').rs"
 git -C "$repo" add -A

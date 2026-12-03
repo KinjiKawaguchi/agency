@@ -39,11 +39,14 @@ fi
 
 # A Rust file in no member of the root workspace (desktop/ is a workspace of its own) is out of reach of this cargo-mutants: it makes no mutant of
 # it, so the run judges nothing of it and the unjudged check below has nothing to say of it. The summary names those files, and what is left of
-# the diff is what everything below works on. Which files are in the workspace is read from ./Cargo.toml; an answer that cannot be read is an error.
+# the diff is what everything below works on. Which files are in the workspace is read from ./Cargo.toml and from the Cargo.toml of the base: a pull
+# request that drops a member from its own manifest does not take that member's files out of the run. An answer that cannot be read is an error.
 here="$(dirname "$0")"
-cannot_split() { printf '%s\n\n%s\n' "${title}" 'The members of the workspace could not be read (mutants_unjudged.py), so which changed files this run judges is not known.' | say; exit 1; }
-python3 -I -B "${here}/mutants_unjudged.py" --outside . "${diff_file}" > "${work}/outside-workspace.txt" || cannot_split
-python3 -I -B "${here}/mutants_unjudged.py" --inside . "${diff_file}" > "${work}/judged.diff" || cannot_split
+cannot_split() { printf '%s\n\n%s\n' "${title}" 'The members of the workspace could not be read (mutants_unjudged.py, and Cargo.toml at the base), so which changed files this run judges is not known.' | say; exit 1; }
+base_manifest="${work}/base-Cargo.toml"
+git show "${base}:Cargo.toml" > "${base_manifest}" || cannot_split
+python3 -I -B "${here}/mutants_unjudged.py" --outside . "${diff_file}" "${base_manifest}" > "${work}/outside-workspace.txt" || cannot_split
+python3 -I -B "${here}/mutants_unjudged.py" --inside . "${diff_file}" "${base_manifest}" > "${work}/judged.diff" || cannot_split
 outside_note=""
 if [ -s "${work}/outside-workspace.txt" ]; then
   # shellcheck disable=SC2016  # the backticks are for Markdown

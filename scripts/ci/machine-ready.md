@@ -29,7 +29,7 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    by `scripts/test/test_mutants_unjudged_live.py`, which lists the probes of `scripts/test/mutants-unjudged/` with the installed cargo-mutants and
    reads them with `rust-items`. A Rust file in no member of the root Cargo workspace (`desktop/` is a workspace of its own) is out of cargo-mutants'
    reach: the run leaves it out of what it judges and names it in its summary, and is not red for it (`mutants_unjudged.py --inside` and
-   `--outside` split the diff by the members read from `Cargo.toml`); such a file is no inner module of the node, so rule 5 (shape) sends it to a reviewer.
+   `--outside` split the diff by the members read from the `Cargo.toml` of the base and of the change); such a file is no inner module of the node, so rule 5 (shape) sends it to a reviewer.
 4. **paths**: no changed file is on the spec-side list of `.github/machine-ready.json`: keys, signing, admission, the protocol, the node's
    routes, stored data, the glossary, the lint and budget files, and the workflows and scripts of CI. That list (and the ruleset) is
    read at the repository's default branch, never at the pull request's own base, and it lists itself.
