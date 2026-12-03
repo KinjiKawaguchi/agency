@@ -29,11 +29,12 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
     val locale = LocalConfiguration.current.locales[0]
     val words = TalkWords.forLanguage(locale.language)
     val label = shownLabel(state.label)
+    val draftNotKept = draftSaveFailed && state.draft.isNotEmpty()
     var editor by remember(state.session) { mutableStateOf(TextFieldValue(state.draft)) }
     val field = if (editor.text == state.draft) editor else TextFieldValue(state.draft, TextRange(state.draft.length))
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        MessageAvailability(state, words, onAdd)
+        MessageAvailability(state, words, onAdd, draftNotKept)
         OutlinedTextField(field, { editor = it; onEdit(it.text) }, Modifier.fillMaxWidth().testTag("message-field")
             .onPreviewKeyEvent { event ->
                 val shortcut = event.key == Key.Enter && (event.isCtrlPressed || event.isMetaPressed)
@@ -42,6 +43,7 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
             }, placeholder = { Text(words.text("composer.placeholder", "label" to label)) },
             label = { Text(words.text("composer.field", "label" to label)) },
             minLines = 2, maxLines = 5, shape = RoundedCornerShape(20.dp))
+        if (draftNotKept) MessageNote(words.text("composer.draftNotKept"))
         MessageValidation(state.validated, words, NumberFormat.getIntegerInstance(locale))
         if (custodyNote != null) MessageNote(custodyNote)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -58,7 +60,7 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
 }
 
 @Composable
-private fun MessageAvailability(state: MessageComposition, words: TalkWords, onAdd: (() -> Unit)?) {
+private fun MessageAvailability(state: MessageComposition, words: TalkWords, onAdd: (() -> Unit)?, draftNotKept: Boolean) {
     val key = when (state.readiness) {
         MessageReadiness.READING -> "composer.loading"
         MessageReadiness.NOT_ADDED -> "composer.cannotAdd"
@@ -71,7 +73,10 @@ private fun MessageAvailability(state: MessageComposition, words: TalkWords, onA
             null -> null
         }
     }
-    if (key != null) MessageNote(words.text(key))
+    if (key != null) {
+        val text = words.text(key)
+        MessageNote(if (draftNotKept) text.replace(words.text("composer.draftKeptClaim"), "").replace("  ", " ").trim() else text)
+    }
     if (state.readiness == MessageReadiness.NOT_ADDED && onAdd != null)
         TextButton(onClick = onAdd) { Text(words.text("composer.add")) }
 }

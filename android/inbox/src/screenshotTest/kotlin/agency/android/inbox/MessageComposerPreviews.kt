@@ -23,7 +23,7 @@ import com.android.tools.screenshot.PreviewTest
 annotation class ComposerPreviews
 
 @Composable
-private fun ComposerExample(change: (MessageComposition) -> MessageComposition = { it }) {
+private fun ComposerExample(draftSaveFailed: Boolean = false, change: (MessageComposition) -> MessageComposition = { it }) {
     val japanese = LocalConfiguration.current.locales[0].language == "ja"
     val label = if (japanese) "アプリの開発" else "App builder"
     val scope = MessageScope("https://example.test", "alice", ConversationKey("acme", "app", "builder"))
@@ -39,7 +39,8 @@ private fun ComposerExample(change: (MessageComposition) -> MessageComposition =
         Column(Modifier.fillMaxSize()) {
             ConversationScreen(ConversationState(conversation = answer, reading = false), {}, {}, {},
                 Modifier.weight(1f), active = false)
-            MessageComposer(state, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), onAdd = {})
+            MessageComposer(state, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), onAdd = {},
+                draftSaveFailed = draftSaveFailed)
         }
     }
 }
@@ -58,3 +59,6 @@ fun MessageNotAdded() = ComposerExample { it.copy(readiness = MessageReadiness.N
 
 @PreviewTest @ComposerPreviews @Composable
 fun MessageTooLong() = ComposerExample { it.edit("Message ".repeat(501)) }
+
+@PreviewTest @ComposerPreviews @Composable
+fun MessageDraftNotKept() = ComposerExample(draftSaveFailed = true) { it.copy(problem = MessageProblem.SIGNING) }

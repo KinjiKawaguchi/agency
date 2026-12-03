@@ -6,6 +6,8 @@ const native = {
   en: {
     searching: 'Searching…', searchHint: 'Names, teams and messages',
     searchFailed: 'The search could not be run.',
+    'composer.draftNotKept': 'This draft is not kept in this app. If you close this screen, what you wrote is lost.',
+    'composer.draftKeptClaim': 'What you wrote is kept.',
     'composer.signingFailed': 'The message could not be signed. What you wrote is kept. Try again.',
     'composer.keepingFailed': 'The message could not be kept in this app, so it was not sent. Your text is still in the field. Try again.',
     'composer.cannotAdd': 'Add this app to write to an agent. What you wrote is kept.',
@@ -17,6 +19,8 @@ const native = {
   ja: {
     searching: '検索しています…', searchHint: '名前、チーム、メッセージ',
     searchFailed: '検索できませんでした。',
+    'composer.draftNotKept': '下書きをこのアプリに残せていません。この画面を閉じると、書いた内容は消えます。',
+    'composer.draftKeptClaim': '書いた内容は残してあります。',
     'composer.signingFailed': 'メッセージに署名できませんでした。書いた内容は残してあります。もう一度試してください。',
     'composer.keepingFailed': 'メッセージをこのアプリに残せなかったため、送っていません。書いた内容は入力欄にあります。もう一度試してください。',
     'composer.cannotAdd': 'エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。',

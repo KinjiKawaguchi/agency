@@ -428,10 +428,17 @@ during signing. Only a `KEPT` completion for that session and attempt clears the
 unchanged draft revision. A newer edit stays, even if it returned to the submitted
 text. Cancellation is silent; signing, retention and sign-in failures keep the
 draft and use fixed words. The custody note is advisory and does not disable send.
+The host reports the last draft write through `draftSaveFailed`. With nonempty
+text, a failed write shows a quiet status under the field; Send stays available.
+There is no retry action: the next edit attempts another write. A successful
+write or an empty field hides the note. While shown, availability and signing
+messages omit their claim that the draft was kept. This draft-write outcome is
+independent of retaining a signed message before transmission.
 
 This component has no signer, sender, message outbox or durable draft store and
-is not wired into the app host. Before enabling real sends, the host must persist
-drafts per home/account/org/team/agent, retain the signed message before reporting
-`KEPT`, and keep sending/queued/refused/expired outcomes distinct. `KEPT` means
+is not wired into the app host. Before enabling real sends, the host must attempt
+to persist drafts per home/account/org/team/agent without gating Send on that
+write, retain the signed message before reporting `KEPT`, and keep
+sending/queued/refused/expired outcomes distinct. `KEPT` means
 retained locally, never delivered. An expired local message has only discard,
 which restores its words for a fresh explicit send; no automatic re-signing.

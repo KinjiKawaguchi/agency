@@ -25,6 +25,8 @@
   "searching": "検索しています…",
   "searchHint": "名前、チーム、メッセージ",
   "searchFailed": "検索できませんでした。",
+  "composer.draftNotKept": "下書きをこのアプリに残せていません。この画面を閉じると、書いた内容は消えます。",
+  "composer.draftKeptClaim": "書いた内容は残してあります。",
   "composer.signingFailed": "メッセージに署名できませんでした。書いた内容は残してあります。もう一度試してください。",
   "composer.keepingFailed": "メッセージをこのアプリに残せなかったため、送っていません。書いた内容は入力欄にあります。もう一度試してください。",
   "composer.cannotAdd": "エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。",
