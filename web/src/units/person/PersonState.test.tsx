@@ -298,3 +298,33 @@ describe('what the review of #1961 adds', () => {
     await waitFor(() => expect(held).toHaveTextContent('Their tasks cannot be found, because no team names them.'))
   })
 })
+
+describe('the recent activity of a team that does not report it', () => {
+  /** The agent `app-lead`'s page: the teams under the app unit are `app` and `app-ios`, and the node answers 404 for the activity of `app-ios` (it reports none). */
+  const openLead = (activity: 'answers' | 'fails') => {
+    const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
+    const client = createApiClient(async (request) => {
+      if (activity === 'fails' && pathOf(request) === '/api/orgs/acme/teams/app/activity') return json({ error: 'The runtime of the team is restarting.' }, 503)
+      const answer = await node.handle(request)
+      if (pathOf(request) !== '/api/orgs/acme/teams/app/view') return answer
+      return json({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] })
+    })
+    return renderApp({ path: '/org/acme/app?person=app-lead', locale: 'en', node, client, enrolled: true, retryDelays: [0] })
+  }
+
+  it('does not say a team could not be read when its node answered that it reports no activity (404)', async () => {
+    openLead('answers')
+    const now = await screen.findByRole('region', { name: 'What they are doing now' })
+    // The page has read both teams once: the agent's events of `app` are listed.
+    await waitFor(() => expect(now.querySelectorAll('.us-row').length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(within(now).queryByText(/could not be read/)).not.toBeInTheDocument()
+  })
+
+  it('says a team could not be read when its read failed', async () => {
+    openLead('fails')
+    const now = await screen.findByRole('region', { name: 'What they are doing now' })
+    // Only the team whose read failed is named: `app-ios` answered that it reports no activity.
+    expect(await within(now).findByText('App could not be read, so what they did lately is not known.')).toBeInTheDocument()
+  })
+})

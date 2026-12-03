@@ -224,11 +224,19 @@ describe('the page of a person or an agent', () => {
     expect(within(document.querySelector('.person-page') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
   })
 
-  it.each([503, 404, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
+  it.each([503, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
     open('/org/acme/app?person=app-lead', 'en', status)
     expect(await screen.findByText(/^App(, App for iPhone)? could not be read, so what they did lately is not known\.$/)).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
     expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
+  })
+
+  it('does not say that nothing happened, nor that the teams could not be read, when every team answers 404: they report no activity', async () => {
+    open('/org/acme/app?person=app-lead', 'en', 404)
+    await screen.findByText('Recent activity')
+    await waitFor(() => expect(document.querySelector('.person-now [aria-busy="true"]')).toBeNull())
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/could not be read, so what they did lately/)).not.toBeInTheDocument()
   })
 
   it('says it in Japanese, with the team’s name, when the activity of the team cannot be read', async () => {

@@ -193,11 +193,12 @@ function RecentActivity({ chart, member, reading }: { chart: OrgChart; member: M
   const labels = useMemo(() => new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label])), [teams])
   const nameIn = reading?.teamNames ?? NO_NAMES
   const recent = recentOf(stream.events, nameIn, new Set(), Date.now())
-  const unread = [...new Set([...stream.failing, ...stream.unreported, ...stream.neverRead])].map((key) => labels.get(key) ?? key)
+  // Only a read that failed is one that could not be read: a team whose node answers that it reports no activity (`unreported`) is not that.
+  const unread = stream.failing.map((key) => labels.get(key) ?? key)
   return (
     <div className="us-col">
       <div className="us-h">{text.recent.title}</div>
-      <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0} hasTeams={teams.length > 0} />
+      <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0} hasTeams={teams.length > 0} hasUnreported={stream.unreported.length > 0} />
     </div>
   )
 }
@@ -233,9 +234,11 @@ interface RecentProps {
   unread: readonly string[]
   isReading: boolean
   hasTeams: boolean
+  /** A team's node answers that it reports no activity: with nothing listed, "nothing happened" is not known. */
+  hasUnreported: boolean
 }
 
-function Recent({ recent, labels, unread, isReading, hasTeams }: RecentProps) {
+function Recent({ recent, labels, unread, isReading, hasTeams, hasUnreported }: RecentProps) {
   const { t, fmt } = useI18n()
   if (!hasTeams) return <p className="muted">{t.unitPerson.recent.noTeam}</p>
   if (recent.length === 0 && isReading) {
@@ -248,7 +251,7 @@ function Recent({ recent, labels, unread, isReading, hasTeams }: RecentProps) {
   return (
     <>
       {recent.length === 0 ? (
-        unread.length === 0 ? <p className="muted">{t.unitPerson.recent.empty}</p> : null
+        unread.length === 0 && !hasUnreported ? <p className="muted">{t.unitPerson.recent.empty}</p> : null
       ) : (
         <ol className="us-feed">
           {recent.map(({ org: eventOrg, team, event }) => (
