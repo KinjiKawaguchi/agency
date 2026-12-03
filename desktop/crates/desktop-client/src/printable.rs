@@ -194,4 +194,34 @@ mod tests {
             (&json!("w?"), &json!("m?"), &json!("d?"))
         );
     }
+
+    /// Each key of the two lists is drawn as the web draws it, one by one, so that a key taken off a list fails here.
+    #[test]
+    fn each_key_of_the_lists_is_made_printable_by_its_own_kind() {
+        let lines = [
+            "label",
+            "choiceLabel",
+            "title",
+            "summary",
+            "status",
+            "from",
+            "choice",
+            "what",
+            "member",
+            "device",
+        ];
+        let texts = ["context", "document", "detail", "text"];
+        let mut answer = serde_json::Map::new();
+        for key in lines.into_iter().chain(texts) {
+            answer.insert(key.into(), json!("a\u{202E}b\nc"));
+        }
+        let drawn = made_printable(json!({ "inside": [Value::Object(answer)] }));
+        let drawn = &drawn["inside"][0];
+        for key in lines {
+            assert_eq!(drawn[key], "a?b?c", "{key} is one line");
+        }
+        for key in texts {
+            assert_eq!(drawn[key], "a?b\nc", "{key} keeps its lines");
+        }
+    }
 }
