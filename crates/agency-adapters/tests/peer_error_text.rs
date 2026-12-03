@@ -31,8 +31,7 @@ async fn failure_of(status: &str, body: &serde_json::Value) -> PeerError {
             None,
         )
         .await
-        .err()
-        .expect("the answer is a failure")
+        .expect_err("the answer is a failure")
 }
 
 fn text_of(failure: &PeerError) -> &str {
