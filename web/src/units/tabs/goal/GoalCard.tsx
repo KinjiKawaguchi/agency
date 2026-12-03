@@ -1,10 +1,10 @@
-import type { Kpi } from '../../../../../bindings/Kpi'
 import type { Outcomes } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
 import { formatKpiValue } from '../../../outcomes/format'
 import { Skeleton } from '../../../shared/Skeleton'
 import { ResultsTrend } from '../results/ResultsTrend'
 import type { Goal } from './goalModel'
+import { useShownTarget } from './shownTarget'
 import '../../../i18n/areas/unitGoal'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
@@ -12,12 +12,6 @@ import '../../../i18n/areas/unitResults'
 
 /** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
 export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
-
-/** A target's figure in its KPI's unit. The definition holds it as a decimal text of at most 21 digits; a screen shows it as a number, which is exact to about 15 significant digits and rounded after them. */
-function useShownTarget(kpi: Kpi): (value: string) => string {
-  const { t, locale } = useI18n()
-  return (value) => formatKpiValue(Number(value), kpi, locale, t.durationUnits)
-}
 
 export function GoalCard({ goal, numbers }: { goal: Goal; numbers: Numbers }) {
   const { t, fmt } = useI18n()
