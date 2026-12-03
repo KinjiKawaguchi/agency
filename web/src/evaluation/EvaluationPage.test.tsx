@@ -234,6 +234,15 @@ describe('evaluation', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeInTheDocument()
   })
 
+  it('says what happened in the app’s words, and not the node’s, where the node failed with a status of its own', async () => {
+    renderApp({ path: '/evaluation', evaluation: true, evaluationFailsWith: 500 })
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+    for (const alert of screen.getAllByRole('alert')) {
+      expect(alert).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+      expect(alert).not.toHaveTextContent('The evaluation could not be read.')
+    }
+  })
+
   it('draws the teams that answered and says why one could not, instead of blanking the screen', async () => {
     renderApp({ path: '/evaluation', evaluation: true, evaluationUnavailableTeam: 'site' })
     const app = await section('App team')
