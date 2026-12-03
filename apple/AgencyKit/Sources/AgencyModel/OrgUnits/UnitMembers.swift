@@ -5,7 +5,18 @@ import Foundation
 /// they head it, the state the teams' views give them, and the conversation with them.
 public struct UnitMember: Equatable, Sendable, Identifiable {
     /// What the team's runtime says they are doing. A state it did not give is no state here: it is never drawn as idle.
-    public enum State: Equatable, Sendable { case working, idle, away }
+    public enum State: Equatable, Sendable {
+        case working, idle, away
+
+        /// The mark that tells it: working a filled dot, idle a ring, away a dashed ring.
+        public var mark: StateMarkName {
+            switch self {
+            case .working: .working
+            case .idle: .idle
+            case .away: .away
+            }
+        }
+    }
 
     public let member: ChartMember
     /// They head this place (the unit's head, or the org's head under the org).
@@ -27,17 +38,22 @@ public struct UnitMember: Equatable, Sendable, Identifiable {
 /// the node says their state is read from (`ChartMember.team`) and their id. A member the node does not link has no entry, so no state is drawn for them: unknown, never idle.
 public struct MemberStates: Equatable, Sendable {
     public var agents: [String: UnitMember.State]
+    /// What the teams' views say of each org agent, with since when and the line the team's runtime gives: an agent whose participant is in a view that was read has an entry, even with no
+    /// state this app knows (`state` is then `nil`).
+    public var readings: [String: AgentReading]
     /// The team's id, then the person's id.
     public var persons: [String: [String: UnitMember.State]]
 
-    public init(agents: [String: UnitMember.State] = [:], persons: [String: [String: UnitMember.State]] = [:]) {
+    public init(agents: [String: UnitMember.State] = [:], persons: [String: [String: UnitMember.State]] = [:], readings: [String: AgentReading] = [:]) {
         self.agents = agents
         self.persons = persons
+        self.readings = readings
     }
 
     /// Adds what another team's view says: the agents by their ids, the persons under their team.
     public mutating func merge(_ other: MemberStates) {
         agents.merge(other.agents) { _, new in new }
+        readings.merge(other.readings) { _, new in new }
         for (team, states) in other.persons { persons[team, default: [:]].merge(states) { _, new in new } }
     }
 
@@ -115,8 +131,10 @@ public enum UnitMembers {
         var states = MemberStates()
         for snapshot in snapshots {
             for party in snapshot.agentParties ?? [] {
-                guard let state = state(of: party, in: snapshot) else { continue }
-                states.agents[party.id] = state
+                guard let participant = snapshot.view.people.first(where: { $0.id == party.name }) else { continue }
+                let state = state(of: participant)
+                states.readings[party.id] = AgentReading(state: state, since: participant.since?.date, note: participant.status)
+                if let state { states.agents[party.id] = state }
             }
             for party in snapshot.personParties ?? [] {
                 guard let state = state(of: party, in: snapshot) else { continue }

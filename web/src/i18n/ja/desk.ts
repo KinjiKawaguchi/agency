@@ -46,7 +46,6 @@ export const desk: Messages['desk'] = {
     sendAgainFor: (title: string) => `もう一度送る: ${title}`,
     discard: '破棄',
     discardFor: (title: string) => `破棄: ${title}`,
-    discardNote: '破棄すると、書いた内容つきでリクエストが山に戻ります。',
     discardMessageNote: '破棄すると、メッセージは会話に戻り、書き直せます。',
     more: (count: number) => `ほか ${count} 件`,
     // チームのノードが優先度を断ったときの言葉(この画面の言葉で)。
