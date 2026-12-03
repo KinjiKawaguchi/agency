@@ -5,8 +5,9 @@
 
 For each head of each pull request that pr.yml ran on it prints one row of a Markdown table:
 
-  picked      the areas whose `area-<x>` job pr.yml ran (a skipped `area-<x>` is an area `changes` did not select)
-  recomputed  the areas pick-checks.py selects today for the same change (all ten, not only the six that pr.yml calls)
+  picked      the areas whose `area-<job>` jobs pr.yml ran (a skipped `area-<job>` is an area `changes` did not select). A run made before pr.yml
+              called the android, desktop, mutation, proofs and macos workflows reports six areas, and only those six are compared for it
+  recomputed  the areas pick-checks.py selects today for the same change (all eleven)
   needed      the areas an old check says the change needed: a failing check of the old ci.yml jobs (`repo / ...`, `rust / ...`, ...), or a run
               of an old workflow that a path filter starts (android, desktop, mutation, proofs)
 
@@ -33,8 +34,17 @@ PICK = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = PICK
 _SPEC.loader.exec_module(PICK)
 
-# The areas pr.yml calls a workflow for. The other four areas of the picker still have workflows of their own.
-PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")
+# The jobs of pr.yml (`area-<job>`) of each area of the picker, in the order of the picker. Every run of pr.yml has the first six areas; the other
+# four were added to it later, so a run made before has none of their jobs.
+AREA_JOBS = {
+    "repo": ("repo",), "rust": ("rust",), "apple": ("apple",), "web": ("web",), "e2e": ("e2e",), "workflows": ("workflows",),
+    "android": ("android-client", "android-inbox", "android-protocol"),
+    "desktop": ("desktop-prototype", "desktop-installer"),
+    "mutation": ("mutation-rust", "mutation-web"),
+    "proofs": ("proofs-kani", "proofs-tla"),
+    "macos": ("macos",),
+}
+PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of the old ci.yml, and those every run of pr.yml has
 # The old workflows that a path filter starts, by the area the picker has for them.
 FILTERED_WORKFLOWS = {
     "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android", "android-release.yml": "android",
@@ -76,22 +86,41 @@ class Row(NamedTuple):
     picked: list[str] | None  # None: pr.yml had not finished or did not run, so nothing to compare
     recomputed: list[str] | None  # None: the change could not be read from git
     needed: dict[str, list[str]]  # area -> the failed checks or the workflows that say so
+    read: tuple[str, ...] = PR_AREAS  # the areas this run of pr.yml reported on: drift is read only for these
+
+
+def job_state(job: str, conclusions: dict) -> str:
+    """One `area-<job>` of pr.yml: "picked" (it has jobs under it, or its own run was not skipped), "skipped", or "missing" (neither is there)."""
+    parent = f"area-{job}"
+    if any(name.startswith(f"{parent} / ") for name in conclusions):
+        return "picked"
+    if parent not in conclusions:
+        return "missing"
+    return "skipped" if conclusions[parent] == "skipped" else "picked"
+
+
+def reported_by_pr_yml(check_runs: list[dict]) -> dict[str, bool] | None:
+    """For each area this run of pr.yml reports on, whether it picked it; None when `changes` did not pass or a job of an area is not there yet.
+
+    An area whose jobs are all missing is one the run predates, and is left out when it is one of those added later. The areas skipped under a
+    `changes` that failed or was cancelled are no pick: they say nothing of what the change needed."""
+    conclusions = {run["name"]: run.get("conclusion") for run in check_runs}
+    if conclusions.get("changes") != "success":
+        return None
+    reported: dict[str, bool] = {}
+    for area, jobs in AREA_JOBS.items():
+        states = [job_state(job, conclusions) for job in jobs]
+        if "missing" in states and (area in PR_AREAS or set(states) != {"missing"}):
+            return None
+        if "missing" not in states:
+            reported[area] = "picked" in states
+    return reported
 
 
 def picked_by_pr_yml(check_runs: list[dict]) -> list[str] | None:
-    """The areas of pr.yml's six that ran, or None when `changes` or an area's job or skipped parent is not there (the run is not done)."""
-    conclusions = {run["name"]: run.get("conclusion") for run in check_runs}
-    if "changes" not in conclusions:
-        return None
-    picked = []
-    for area in PR_AREAS:
-        ran_a_job = any(name.startswith(f"area-{area} / ") for name in conclusions)
-        parent = f"area-{area}"
-        if not ran_a_job and parent not in conclusions:
-            return None
-        if ran_a_job or conclusions[parent] != "skipped":
-            picked.append(area)
-    return picked
+    """The areas that pr.yml ran, among those it reports on, or None when the run is not done or `changes` did not pass."""
+    reported = reported_by_pr_yml(check_runs)
+    return None if reported is None else [area for area, picked in reported.items() if picked]
 
 
 def needed_areas(check_runs: list[dict], workflow_files: list[str]) -> dict[str, list[str]]:
@@ -113,17 +142,17 @@ def wrong_skips(row: Row) -> list[str]:
 
 
 def drift(row: Row) -> list[str]:
-    """The areas of pr.yml's six where what ran is not what the picker selects today."""
+    """The areas pr.yml reported on where what ran is not what the picker selects today."""
     if row.picked is None or row.recomputed is None:
         return []
-    return sorted(set(row.picked) ^ {area for area in row.recomputed if area in PR_AREAS})
+    return sorted(set(row.picked) ^ {area for area in row.recomputed if area in row.read})
 
 
 def verdict(row: Row) -> str:
     if not row.sha:
         return "not compared: pr.yml never ran on it"
     if row.picked is None:
-        return "not compared: pr.yml not finished"
+        return "not compared: pr.yml not finished or `changes` did not pass"
     if row.recomputed is None:
         return "not compared: change not readable"
     parts = [f"WRONG SKIP {area} ({'; '.join(row.needed[area])})" for area in wrong_skips(row)]
@@ -200,7 +229,10 @@ def compare(gh: Repo, heads: dict[int, list[str]], pick: Callable[[Base, str], l
             rows.append(Row(number, "", None, None, {}))
         for sha in shas:
             head = read_head(gh, sha)
-            rows.append(Row(number, sha, picked_by_pr_yml(head.check_runs), pick(base(number), sha), needed_areas(head.check_runs, head.workflow_files)))
+            reported = reported_by_pr_yml(head.check_runs)
+            picked = None if reported is None else [area for area, was_picked in reported.items() if was_picked]
+            rows.append(Row(number, sha, picked, pick(base(number), sha), needed_areas(head.check_runs, head.workflow_files),
+                            tuple(reported or PR_AREAS)))
     return rows
 
 

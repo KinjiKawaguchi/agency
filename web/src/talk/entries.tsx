@@ -103,7 +103,7 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
         <p className="talk-text">{entry.signed.body.text}</p>
         {isStopped ? (
           <>
-            <p className="talk-status is-failed">{t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
+            <p className="talk-status is-failed">{entry.isUnreachable === true ? t.desk.tray.unreachable : t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
             <p className="talk-actions">
               <button className="btn small" type="button" onClick={() => outbox.sendAgain(entry.id)}>
                 {t.desk.tray.sendAgain}
