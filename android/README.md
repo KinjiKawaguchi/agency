@@ -420,3 +420,18 @@ cancels the talk session and drops its in-memory entries, query and selection.
 Search and conversation state are excluded from Android saved state; no query
 is persisted, logged, measured or included in failure reports. Read marks belong
 to the node, not to local storage.
+
+The reusable `MessageComposer` is separate from this read-only host. Its host
+owns a `MessageComposition` and injected edit/submit callbacks. `begin()` freezes
+the home, account, conversation, label and trimmed text; the field stays editable
+during signing. Only a `KEPT` completion for that session and attempt clears the
+unchanged draft revision. A newer edit stays, even if it returned to the submitted
+text. Cancellation is silent; signing, retention and sign-in failures keep the
+draft and use fixed words. The custody note is advisory and does not disable send.
+
+This component has no signer, sender, message outbox or durable draft store and
+is not wired into the app host. Before enabling real sends, the host must persist
+drafts per home/account/org/team/agent, retain the signed message before reporting
+`KEPT`, and keep sending/queued/refused/expired outcomes distinct. `KEPT` means
+retained locally, never delivered. An expired local message has only discard,
+which restores its words for a fresh explicit send; no automatic re-signing.
