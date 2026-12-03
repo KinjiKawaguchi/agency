@@ -57,6 +57,11 @@ pub struct About {
     /// the federation answer never does, so a peer learns the release and not the exact commit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<Build>,
+    /// Where a person signs out of the node's host name: a path of that host (Cloudflare Access's
+    /// `/cdn-cgi/access/logout`) or an `https` address. Only the Client API's answer carries it, and only when the node
+    /// has a sign-out: a node that lists `signOut` and leaves it out has none. The federation answer never does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_out: Option<String>,
 }
 
 /// The commit a node's binary was built from.
@@ -83,6 +88,8 @@ impl Build {
 /// platforms, and this many characters in any text of it.
 pub const MAX_ENTRIES: usize = 64;
 pub const MAX_TEXT: usize = 64;
+/// The most characters of `signOut`, which may carry a gateway's address with a query that names where to go next.
+pub const MAX_SIGN_OUT: usize = 2048;
 
 impl About {
     /// Whether this is an answer to keep: every text is short and without control characters, and no list
@@ -100,6 +107,11 @@ impl About {
         let floor = self.oldest_app.iter().flatten();
         if !is_text(&self.node)
             || self.build.as_ref().is_some_and(|one| !is_text(&one.commit))
+            || self.sign_out.as_ref().is_some_and(|place| {
+                place.is_empty()
+                    || place.chars().count() > MAX_SIGN_OUT
+                    || place.chars().any(char::is_control)
+            })
             || versions.iter().any(|list| list.len() > MAX_ENTRIES)
             || self.capabilities.len() > MAX_ENTRIES
             || !self.capabilities.iter().all(|name| is_text(name))
@@ -136,6 +148,7 @@ impl About {
                 .collect(),
             oldest_app: None,
             build: None,
+            sign_out: None,
         }
     }
 
@@ -252,6 +265,7 @@ capabilities! {
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
     RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
+    SignOut "signOut" Feature r#"`signOut` in `GET /api/about`: where a person signs out of the node's host name, by the sign-in the node is set up with (Cloudflare Access's `/cdn-cgi/access/logout`, or the gateway's sign-out that `oidc.signOutUrl` names), and absent when it has none (see "Discovery" in protocol.md). A client draws a sign-out only where the node says one; toward a node that does not list it, it cannot tell, and draws Access's path as before."#;
     TargetChanges "targetChanges" Feature r#"The owner's app sets, changes or takes out a unit's target (`units[].targets`): `POST /api/orgs/<org>/units/<unit>/targets` and `POST …/targets/clear`, which the root's node holds for `agency root-sign` as it does an aim (see "A target, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `unitTargets`, which says that every node of the org reads targets in a version."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
@@ -578,6 +592,20 @@ mod tests {
         assert!(refused("a\nb"));
         assert!(refused(&"a".repeat(MAX_TEXT + 1)));
         assert!(!refused("1a2b3c4d5"));
+    }
+
+    #[test]
+    fn a_sign_out_may_be_longer_than_the_other_texts_but_no_longer_than_its_own_limit() {
+        let with = |place: String| About {
+            sign_out: Some(place),
+            ..About::of_release("0.5.0")
+        };
+        let longest = format!("/s?{}", "a".repeat(MAX_SIGN_OUT - 3));
+        assert_eq!(with(format!("/s?{}", "a".repeat(MAX_TEXT))).check(), Ok(()));
+        assert_eq!(with(longest.clone()).check(), Ok(()));
+        assert!(with(longest + "a").check().is_err());
+        assert!(with(String::new()).check().is_err());
+        assert!(with("/s?a\nb".into()).check().is_err());
     }
 
     #[test]
