@@ -153,7 +153,7 @@ describe('claiming a seat by link', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
       await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
       await act(async () => {})
-      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
       // The sentence does not tell the person to use a control that is not there.
       expect(screen.getByRole('alert')).toHaveTextContent('This link was made for another address. Sign in with the address it was sent to.')
@@ -165,7 +165,7 @@ describe('claiming a seat by link', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
       await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
       await act(async () => {})
-      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
       expect(screen.getByRole('alert')).not.toHaveTextContent('Sign out')
     })
 
@@ -183,7 +183,7 @@ describe('claiming a seat by link', () => {
       })
       renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
       expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
-      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
       release?.()
       // It cannot say, so the way out the page had stays, and the sentence offers it.
       expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')

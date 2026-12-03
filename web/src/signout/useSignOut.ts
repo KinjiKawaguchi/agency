@@ -1,10 +1,8 @@
 import { useApi } from '../api/context'
+import { SIGN_OUT_PATH } from '../claim/signOut'
 import type { About } from '../api/clientApi'
 import { aboutQuery } from '../api/queries'
 import { useRead } from '../reading/useRead'
-
-/** Where Access ends the sign-in of a host it protects: the same path on every such host. */
-export const ACCESS_SIGN_OUT = '/cdn-cgi/access/logout'
 
 /** The sign-out of the page: not answered yet, none to draw, or where it leads. */
 export type SignOut = { status: 'unknown' } | { status: 'none' } | { status: 'at'; href: string }
@@ -21,7 +19,7 @@ const isFollowable = (place: string): boolean => (/^\/(?![/\\])/.test(place) || 
  * refused to, for one, may not read `about` either): it cannot say, so the way out the page had stays. While the node has not answered yet nothing is drawn.
  */
 export function signOutOf(about: About): SignOut {
-  if (!about.capabilities.includes('signOut')) return { status: 'at', href: ACCESS_SIGN_OUT }
+  if (!about.capabilities.includes('signOut')) return { status: 'at', href: SIGN_OUT_PATH }
   return about.signOut !== undefined && isFollowable(about.signOut) ? { status: 'at', href: about.signOut } : { status: 'none' }
 }
 
@@ -31,5 +29,5 @@ export function useSignOut(enabled: boolean): SignOut {
   // The read of `aboutQuery` (the same key, so the node is asked once), given as the reading type takes it: the key as the list it keeps, not the tuple the options type it by.
   const about = useRead({ queryKey: [...aboutQuery(api).queryKey], queryFn: () => api.about(), enabled })
   if (about.status === 'complete') return signOutOf(about.value)
-  return about.status === 'unreadable' ? { status: 'at', href: ACCESS_SIGN_OUT } : { status: 'unknown' }
+  return about.status === 'unreadable' ? { status: 'at', href: SIGN_OUT_PATH } : { status: 'unknown' }
 }

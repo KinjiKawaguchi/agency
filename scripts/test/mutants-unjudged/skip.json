@@ -1,0 +1,254 @@
+[
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:15:5: replace plain -> bool with true",
+  "span": {
+   "end": {
+    "column": 20,
+    "line": 15
+   },
+   "start": {
+    "column": 5,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:15:5: replace plain -> bool with false",
+  "span": {
+   "end": {
+    "column": 20,
+    "line": 15
+   },
+   "start": {
+    "column": 5,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:11: replace && with || in plain",
+  "span": {
+   "end": {
+    "column": 13,
+    "line": 15
+   },
+   "start": {
+    "column": 11,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:7: replace > with == in plain",
+  "span": {
+   "end": {
+    "column": 8,
+    "line": 15
+   },
+   "start": {
+    "column": 7,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:7: replace > with < in plain",
+  "span": {
+   "end": {
+    "column": 8,
+    "line": 15
+   },
+   "start": {
+    "column": 7,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:7: replace > with >= in plain",
+  "span": {
+   "end": {
+    "column": 8,
+    "line": 15
+   },
+   "start": {
+    "column": 7,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:16: replace < with == in plain",
+  "span": {
+   "end": {
+    "column": 17,
+    "line": 15
+   },
+   "start": {
+    "column": 16,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:16: replace < with > in plain",
+  "span": {
+   "end": {
+    "column": 17,
+    "line": 15
+   },
+   "start": {
+    "column": 16,
+    "line": 15
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "plain",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 16
+    },
+    "start": {
+     "column": 1,
+     "line": 14
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:15:16: replace < with <= in plain",
+  "span": {
+   "end": {
+    "column": 17,
+    "line": 15
+   },
+   "start": {
+    "column": 16,
+    "line": 15
+   }
+  }
+ }
+]

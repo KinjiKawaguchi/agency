@@ -39,7 +39,8 @@ export function SettingsPage({ org, selected, onSelect }: SettingsPageProps) {
   const rows = useOffers(ROWS, context)
   const requested = rows.find((row) => row.id === selected)
   // Side by side a row is always open; on a phone the list is the first screen.
-  const open = requested ?? (isPhone ? undefined : rows[0])
+  // The account's row is a way to its own pane; what is open beside the list is the first of the groups.
+  const open = requested ?? (isPhone ? undefined : (rows.find((row) => row.group !== 'account') ?? rows[0]))
 
   return (
     <div className="settings" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
@@ -59,7 +60,7 @@ export function SettingsPage({ org, selected, onSelect }: SettingsPageProps) {
           ) : null}
           <header>
             <h2 id="settings-detail-title">{open.title(t)}</h2>
-            <p className="muted">{open.about(t)}</p>
+            {open.about === undefined ? null : <p className="muted">{open.about(t)}</p>}
           </header>
           <open.Detail context={context} />
         </article>
