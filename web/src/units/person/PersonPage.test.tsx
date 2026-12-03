@@ -64,7 +64,7 @@ describe('the page of a person or an agent', () => {
     open('/org/acme/dev?person=dev-lead')
     expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
     open('/org/acme/product?person=alice')
-    expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
+    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
 
   describe('the tasks an agent holds', () => {
@@ -187,10 +187,11 @@ describe('the page of a person or an agent', () => {
   it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
     open('/units/studio?person=bob')
     const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
-    expect(screen.queryByText('What they are doing now')).not.toBeInTheDocument()
     await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
     expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
-    expect(now.textContent).not.toContain('A person’s state is shown only')
+    expect(now.textContent).not.toContain('A member’s state is shown only')
+    // What they are doing is a section of its own, as on every member's page, so the owner's page has both.
+    expect(screen.getByRole('region', { name: 'What you are doing now' })).toBeInTheDocument()
   })
 
   it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {
@@ -251,10 +252,25 @@ describe('the page of a person or an agent', () => {
     expect(within(document.querySelector('.person-page') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
   })
 
-  it.each([503, 404, 403])('says what happened cannot be read when the teams answer %s for their activity, never that nothing happened', async (status) => {
+  it.each([503, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
     open('/org/acme/app?person=app-lead', 'en', status)
-    expect(await screen.findByText(/cannot be read yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/^App(, App for iPhone)? could not be read, so what they did lately is not known\.$/)).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
+  })
+
+  it('does not say that nothing happened, nor that the teams could not be read, when every team answers 404: they report no activity', async () => {
+    open('/org/acme/app?person=app-lead', 'en', 404)
+    await screen.findByText('Recent activity')
+    await waitFor(() => expect(document.querySelector('.person-now [aria-busy="true"]')).toBeNull())
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/could not be read, so what they did lately/)).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese, with the team’s name, when the activity of the team cannot be read', async () => {
+    open('/org/acme/app?person=app-lead', 'ja', 503)
+    expect(await screen.findByText(/^App(、App for iPhone)? を読めませんでした。最近の動きは分かりません。$/)).toBeInTheDocument()
+    expect(screen.queryByText('所属の単位の下に、動きを知らせるチームがありません。')).not.toBeInTheDocument()
   })
 
   it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {
@@ -287,7 +303,7 @@ describe('the page of a person or an agent', () => {
 
   it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {
     open('/org/acme/product?person=alice')
-    await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')
+    await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
     expect(within(document.querySelector('.person-page') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
   })
