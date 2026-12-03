@@ -7,6 +7,11 @@ export const app = {
     staleCopy: (when: string, reason: string) => `Showing a copy of this team from ${when}. Its node could not be reached: ${reason}`,
     neverRead: (reason: string) => `This team’s node has not been read yet: ${reason}`,
   },
+  notice: {
+    copy: (when: string) => `A copy from ${when}`,
+    unread: 'Not read yet',
+    offline: 'The node cannot be reached',
+  },
   unreachable: (reason: string) => `Could not reach the node: ${reason}`,
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {
