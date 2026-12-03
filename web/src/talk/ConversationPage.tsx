@@ -82,7 +82,7 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   // What comes at the bottom takes the owner there: the first time the thread is drawn, a message sent, a reply that arrives.
   useScrollToEnd(total, conversation.readAt !== undefined, chat)
   // The newest entry of the conversation that the node holds, once it has been on the screen, is what the owner has read: the node counts the replies after it, and keeps the mark for every client.
-  const end = useRef<HTMLDivElement>(null)
+  const [end, setEnd] = useState<HTMLLIElement | null>(null)
   const { canCountUnread } = useTalkCapabilities()
   useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: useOnScreen(end), isOffered: canCountUnread })
   return (
@@ -127,10 +127,11 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
             {shownKept.map((entry) => (
               <KeptEntry key={entry.id} entry={entry} />
             ))}
+            {/* The end of the thread, which takes no room: what the read mark waits to see on the screen. */}
+            <li ref={setEnd} className="talk-end" aria-hidden="true" />
           </ol>
         </>
       )}
-      <div ref={end} className="talk-end" aria-hidden="true" />
       <div className="talk-dock">
         {conversation.isAwaitingReply ? (
           <p className="talk-waiting" role="status">
