@@ -40,3 +40,8 @@ pub fn record(out: &mut Vec<bool>, n: u32) {
 fn skipped_in_tests() -> u32 {
     1
 }
+
+#[mutants::test]
+fn both() -> u32 {
+    2
+}

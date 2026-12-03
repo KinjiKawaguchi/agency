@@ -174,9 +174,19 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         # a generic parameter (25) and so the whole struct (25-29: the span around such an attribute is the safe side), a statement (32-33) and a `let`
         # (34-35): they could be as wide as the node around them
         lines = ("25", "26", "27", "28", "29", "32", "33", "34", "35")
-        self.assertEqual(captured("cfg-test"), list(lines))
+        self.assertEqual(captured("cfg-test"), [*lines, "44", "45", "46", "47"])  # the last four: `#[mutants::test] fn both`, below
         for line in lines:
             self.assertNotIn(line, captured_test_code("cfg-test"))
+
+    def test_an_attribute_that_is_a_test_attribute_and_names_mutants_is_unjudged_and_no_test_code(self):
+        # `#[mutants::test] fn both` (44-47): its path ends with `test`, and it names `mutants`
+        for line in ("44", "45", "46", "47"):
+            self.assertIn(line, captured("cfg-test"))
+            self.assertNotIn(line, captured_test_code("cfg-test"))
+
+    def test_an_inner_cfg_test_makes_the_whole_file_test_code(self):
+        self.assertEqual(captured("file-test"), [])
+        self.assertEqual(captured_test_code("file-test"), ["1", "3", "4", "5"])
 
     def test_code_of_the_program_next_to_test_code_is_judged_as_before(self):
         # `gate` (1-3) and the lines of `record` around its statements (31, 36) have mutants
@@ -291,8 +301,11 @@ class TestCode(unittest.TestCase):
     def test_the_option_needs_its_file_and_is_for_the_listing_form_only(self):
         items = {"src/lib.rs": {"nested": [], "marked": [], "tests": []}}
         self.assertEqual(self.run_with_file(diff_adding("src/lib.rs", 3, "a"), items, ["--test-code"])[0], 2)
-        with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(mu.main(["mutants_unjudged.py", "--files", "a.diff", "--test-code", "x"]), 2)
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            diff = pathlib.Path(folder) / "change.diff"
+            diff.write_text(diff_adding("src/lib.rs", 3, "a"))
+            self.assertEqual(mu.main(["mutants_unjudged.py", "--files", str(diff)]), 0)
+            self.assertEqual(mu.main(["mutants_unjudged.py", "--files", str(diff), "--test-code", str(pathlib.Path(folder) / "x")]), 2)
 
 
 class WhichLinesCount(unittest.TestCase):

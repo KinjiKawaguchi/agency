@@ -1,8 +1,8 @@
 diff --git a/src/lib.rs b/src/lib.rs
-index e69de29..f2d20ae 100644
+index e69de29..26982bc 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,47 @@
 +pub fn gate(n: u32) -> bool {
 +    n > 3
 +}
@@ -44,4 +44,9 @@ index e69de29..f2d20ae 100644
 +#[cfg_attr(miri, mutants::skip)]
 +fn skipped_in_tests() -> u32 {
 +    1
++}
++
++#[mutants::test]
++fn both() -> u32 {
++    2
 +}
