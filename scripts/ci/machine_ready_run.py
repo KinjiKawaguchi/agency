@@ -93,7 +93,10 @@ def lines(results: list[Result]) -> str:
 
 
 def give(gh, repo: str, number: int, head: str, results: list[Result], config: dict) -> str:
-    """Puts the label on after the checks, then says so once for this head; the daemon reads the label's time against the commit's.
+    """Says so once for this head, then puts the label on after the checks; the daemon reads the label's time against the commit's.
+
+    The comment comes first because a run can be cancelled between two writes (machine-ready.yml cancels the earlier run of a head): a comment with no
+    label is finished by the next run, and a label with no comment naming the head would be left as a go that the merge daemon does not take.
 
     The label is taken off and put on again when it is already there but older than the head's newest commit, so that its time is new. A reviewer
     who gives a go on a head while this label is on must do the same (remove it, then add it): adding a label that is already on changes nothing,
@@ -102,15 +105,17 @@ def give(gh, repo: str, number: int, head: str, results: list[Result], config: d
     current = read_pr(gh, repo, number)
     if current["head_sha"] != head or config["hold"] in current["labels"]:
         return "the pull request changed while it was read: nothing done"
+    comment(gh, repo, number, f"machine-ready {head}", f"`{config['label']}` set by machine-ready for head `{head[:8]}`, nobody reviewed it:\n\n{lines(results)}")
     if config["label"] in current["labels"]:
         gh.write("DELETE", f"repos/{repo}/issues/{number}/labels/{config['label']}")
     gh.write("POST", f"repos/{repo}/issues/{number}/labels", {"labels[]": config["label"]})
-    comment(gh, repo, number, f"machine-ready {head}", f"`{config['label']}` set by machine-ready for head `{head[:8]}`, nobody reviewed it:\n\n{lines(results)}")
     return "label put on"
 
 
 def settle(gh, repo: str, number: int, head: str, results: list[Result], config: dict) -> str:
     pr = read_pr(gh, repo, number)
+    if pr["head_sha"] != head:
+        return "a newer head has its own run"
     label = config["label"]
     on = label in pr["labels"]
     facts = label_facts(gh, repo, number, label) if on else {"at": "", "by": ""}
