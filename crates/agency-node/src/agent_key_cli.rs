@@ -1,0 +1,292 @@
+//! `agency agent-key`: agent keys (agency#1167, step 2). `new` makes a key where the agent runs and writes its private
+//! half to a file only that account reads, outside any git work tree; `add`, `list` and `revoke` are the node owner's
+//! commands on the node that runs the agent's team, and keep the grants in `agent-keys.json`. None of them needs a
+//! running node or the account key, and none prints a private key.
+use agency_adapters::files::DataDir;
+use agency_adapters::root_keys::config_dir;
+use agency_core::agent_keys::{self, AgentKeyGrant, NewGrant, DEFAULT_DAYS, MAX_DAYS, MIN_PREFIX};
+use agency_core::ports::AgentKeyStore;
+use agency_proto::clock::OffsetDateTime;
+use agency_proto::{AccountKey, Id, PublicKey};
+use anyhow::{anyhow, bail, Context, Result};
+use clap::{Args, Subcommand};
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
+
+#[derive(Subcommand)]
+pub enum AgentKeyCommand {
+    /// Makes a key for an agent, on the machine the agent runs on: writes its private half to a file only you can
+    /// read (by default under $XDG_CONFIG_HOME/agency/agent-keys, never inside a git work tree) and prints its public
+    /// half, for the owner of the team's node to grant with `agency agent-key add`
+    New(NewArgs),
+    /// Grants a key to one agent of a team this node runs, for that agent's own tools, until it expires
+    Add(AddArgs),
+    /// Lists the keys granted on this node: fingerprint, agent, state, expiry, and when and from where each was last used
+    List,
+    /// Revokes a grant at once, named by its fingerprint or its first 8 hex characters or more
+    Revoke(RevokeArgs),
+}
+
+#[derive(Args)]
+pub struct NewArgs {
+    #[arg(long)]
+    org: String,
+    #[arg(long)]
+    team: String,
+    /// The agent's name in its team
+    #[arg(long = "as", value_name = "NAME")]
+    name: String,
+    /// Where to write the private key, instead of the default; refused inside a git work tree, and if the file exists
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct AddArgs {
+    #[arg(long)]
+    org: String,
+    #[arg(long)]
+    team: String,
+    /// The agent's name in its team
+    #[arg(long = "as", value_name = "NAME")]
+    name: String,
+    /// The key's public half, as `agency agent-key new` printed it
+    #[arg(long, value_name = "PUBLIC_KEY")]
+    key: String,
+    /// How many days the grant lasts
+    #[arg(long, default_value_t = DEFAULT_DAYS, value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_DAYS)))]
+    days: u32,
+}
+
+#[derive(Args)]
+pub struct RevokeArgs {
+    /// The grant's fingerprint, or its first 8 hex characters or more
+    fingerprint: String,
+}
+
+/// What a grant leaves open, said wherever a grant is made or listed.
+const HOLDER_NOTE: &str = "A grant holds for whoever has the key file, whatever session it was made for: revoke it when the agent's work ends (agency agent-key revoke <fingerprint>).";
+
+fn id(raw: &str) -> Result<Id> {
+    Id::parse(raw).map_err(anyhow::Error::msg)
+}
+
+/// `agency agent-key new`, which needs no data directory: the agent's machine may run no node.
+pub fn new_key(args: &NewArgs) -> Result<()> {
+    let (org, team) = (id(&args.org)?, id(&args.team)?);
+    agency_proto::agent_tools::check_name("the agent's name", &args.name)
+        .map_err(anyhow::Error::msg)?;
+    let path = match &args.out {
+        Some(out) => std::path::absolute(out)
+            .with_context(|| format!("cannot make {} absolute", out.display()))?,
+        None if is_file_name(&args.name) => {
+            default_dir()?.join(format!("{org}-{team}-{}.key", args.name))
+        }
+        None => bail!(
+            "the name {} cannot be a file name: say where to write the key with --out",
+            args.name
+        ),
+    };
+    if let Some(tree) = work_tree_of(&path) {
+        bail!(
+            "{} is inside the git work tree {}, one `git add` away from a repository: write the key elsewhere",
+            path.display(),
+            tree.display()
+        );
+    }
+    if args.out.is_none() {
+        private_dir(path.parent().expect("the default directory"))?;
+    }
+    let key = AccountKey::generate();
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .and_then(|mut file| file.write_all((key.encoded() + "\n").as_bytes()))
+        .with_context(|| format!("cannot write the key to {}", path.display()))?;
+    let public = String::from(key.public());
+    println!(
+        "Wrote the agent's private key to {} (only you can read it).",
+        path.display()
+    );
+    println!("Its public key: {public}");
+    println!("The owner of the node that runs {org}/{team} grants it with:");
+    println!(
+        "  agency agent-key add --org {org} --team {team} --as {} --key {public}",
+        args.name
+    );
+    Ok(())
+}
+
+/// Whether `name` can stand in a file name as it is: letters, digits, `-`, `_` and `.`, not first.
+fn is_file_name(name: &str) -> bool {
+    !name.starts_with('.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
+/// `$XDG_CONFIG_HOME/agency/agent-keys`, else `~/.config/agency/agent-keys`.
+fn default_dir() -> Result<PathBuf> {
+    config_dir("agent-keys").map_err(anyhow::Error::msg)
+}
+
+/// Makes `dir` and the directories above it that are missing, readable by this user only, and sets `dir` to 0700.
+fn private_dir(dir: &Path) -> Result<()> {
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+        .and_then(|()| fs::set_permissions(dir, fs::Permissions::from_mode(0o700)))
+        .with_context(|| format!("cannot make {}", dir.display()))
+}
+
+/// The git work tree `path` would be written into, if any: the nearest directory above it that holds `.git` (a
+/// directory, or the file of a linked work tree), looked for from the nearest one that exists, links resolved.
+pub(crate) fn work_tree_of(path: &Path) -> Option<PathBuf> {
+    let existing = path.ancestors().skip(1).find(|dir| dir.exists())?;
+    let existing = existing.canonicalize().ok()?;
+    existing
+        .ancestors()
+        .find(|dir| dir.join(".git").exists())
+        .map(Path::to_path_buf)
+}
+
+/// `agency agent-key add`, `list` and `revoke`, on this node's data directory.
+pub fn run(data: &DataDir, command: &AgentKeyCommand) -> Result<()> {
+    let now = OffsetDateTime::now_utc();
+    match command {
+        AgentKeyCommand::New(args) => new_key(args),
+        AgentKeyCommand::Add(args) => add(data, args, now),
+        AgentKeyCommand::List => list(data, now),
+        AgentKeyCommand::Revoke(args) => {
+            let grant = agent_keys::revoke_grant(data, &args.fingerprint, now)
+                .map_err(|error| anyhow!(error.message))?;
+            println!(
+                "Revoked the key {} of {} of {}/{} ({}).",
+                grant.fingerprint(),
+                grant.participant,
+                grant.org,
+                grant.team,
+                grant.revoked_at.as_deref().unwrap_or_default()
+            );
+            Ok(())
+        }
+    }
+}
+
+fn add(data: &DataDir, args: &AddArgs, now: OffsetDateTime) -> Result<()> {
+    let public_key =
+        PublicKey::try_from(args.key.clone()).map_err(|error| anyhow!("--key: {error}"))?;
+    let new = NewGrant {
+        org: id(&args.org)?,
+        team: id(&args.team)?,
+        participant: args.name.clone(),
+        public_key,
+        days: args.days,
+    };
+    let grant = agent_keys::add_grant(data, new, now).map_err(|error| anyhow!(error.message))?;
+    println!(
+        "Granted the key {} to {} of {}/{} until {}.",
+        grant.fingerprint(),
+        grant.participant,
+        grant.org,
+        grant.team,
+        grant.expires_at
+    );
+    println!("{HOLDER_NOTE}");
+    Ok(())
+}
+
+fn list(data: &DataDir, now: OffsetDateTime) -> Result<()> {
+    let grants = data.agent_keys().map_err(|error| anyhow!(error.message))?;
+    if grants.is_empty() {
+        println!("No agent keys are granted on this node.");
+        return Ok(());
+    }
+    let header = [
+        "FINGERPRINT",
+        "TEAM",
+        "AGENT",
+        "STATE",
+        "EXPIRES",
+        "LAST USED",
+        "LAST CALLER",
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let rows: Vec<Vec<String>> = std::iter::once(header)
+        .chain(grants.iter().map(|grant| row(grant, now)))
+        .collect();
+    for line in aligned(&rows) {
+        println!("{line}");
+    }
+    println!("{HOLDER_NOTE}");
+    Ok(())
+}
+
+/// One grant's columns, its fingerprint cut to `MIN_PREFIX * 2` characters, enough for `revoke`.
+fn row(grant: &AgentKeyGrant, now: OffsetDateTime) -> Vec<String> {
+    vec![
+        grant.fingerprint()[..MIN_PREFIX * 2].to_owned(),
+        format!("{}/{}", grant.org, grant.team),
+        grant.participant.clone(),
+        grant.state(now).word().to_owned(),
+        grant.expires_at.clone(),
+        grant.last_used_at.clone().unwrap_or_else(|| "-".into()),
+        grant.last_caller.clone().unwrap_or_else(|| "-".into()),
+    ]
+}
+
+/// The rows with each column padded to its widest cell.
+fn aligned(rows: &[Vec<String>]) -> Vec<String> {
+    let widths: Vec<usize> = (0..rows[0].len())
+        .map(|column| {
+            rows.iter()
+                .map(|row| row[column].chars().count())
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    rows.iter()
+        .map(|row| {
+            let cells: Vec<String> = row
+                .iter()
+                .zip(&widths)
+                .map(|(cell, width)| format!("{cell:<width$}"))
+                .collect();
+            cells.join("  ").trim_end().to_owned()
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_inside_a_work_tree_is_found_from_the_nearest_directory_that_exists() {
+        let dir = tempfile::tempdir().unwrap();
+        let tree = dir.path().join("repo");
+        fs::create_dir_all(tree.join(".git")).unwrap();
+        let linked = dir.path().join("linked");
+        fs::create_dir_all(&linked).unwrap();
+        fs::write(linked.join(".git"), "gitdir: elsewhere\n").unwrap();
+        let tree = tree.canonicalize().unwrap();
+        assert_eq!(work_tree_of(&tree.join("a.key")), Some(tree.clone()));
+        assert_eq!(
+            work_tree_of(&tree.join("not/made/yet/a.key")),
+            Some(tree.clone()),
+            "from a directory not made yet"
+        );
+        assert_eq!(
+            work_tree_of(&linked.join("a.key")),
+            Some(linked.canonicalize().unwrap()),
+            "a linked work tree's .git is a file"
+        );
+        assert_eq!(work_tree_of(&dir.path().join("free/a.key")), None);
+    }
+}
