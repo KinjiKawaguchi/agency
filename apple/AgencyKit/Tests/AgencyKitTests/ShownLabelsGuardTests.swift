@@ -92,6 +92,20 @@ struct ShownLabelsGuardTests {
             "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
         "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case text.title":
             "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case itemAdded.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case message.from":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case message.summary":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case message.to":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case prMerged.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case prOpened.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case statusChanged.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case http.message":
             "shown where the error is made from a refusal (`NodeClient.refusalText`); the other places that make one pass the app's own words",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case busy.message":
