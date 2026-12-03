@@ -5,6 +5,7 @@
 //! delegation", is the specification.
 mod change;
 mod labels;
+mod seats;
 mod validate;
 
 use crate::clock;

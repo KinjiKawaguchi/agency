@@ -2,6 +2,7 @@
 //! "An agent-held delegation"). The one function that decides it, `check_agent_change`, is pure: two definitions and
 //! a delegation in, a verdict or the reason it is refused out.
 use super::labels::is_label_ok;
+use super::seats::check_seats;
 use super::{AgentDelegation, MAX_ADDED_AGENTS, MAX_ADDED_EXTERNALS, MAX_ADDED_UNITS};
 use crate::ids::Id;
 use crate::org::{OrgDefinition, Person};
@@ -231,6 +232,13 @@ pub fn check_agent_change(
     check_agents(before, after, d, &reach_before, &reach_after, &mut verdict)?;
     check_externals(before, after, d, &reach_before, &reach_after, &mut verdict)?;
     check_people(before, after, &reach_before, &reach_after, d, &mut verdict)?;
+    check_seats(
+        before,
+        after,
+        &places(&reach_before, d),
+        &places(&reach_after, d),
+        &mut verdict,
+    )?;
     check_delegations(before, after, &below, &mut verdict);
     check_budget(before, after, d)?;
     Ok(verdict)
@@ -415,9 +423,16 @@ fn check_externals(
             None => external.added_by() != Some(&d.agent),
             Some(one) => one.added_by() != external.added_by(),
         };
-        if is_wrong || !crate::org::label_ok_to_write(&external.label) {
+        if is_wrong {
             return Err(format!(
-                "external party {} is added by another, or has a label that is not printable",
+                "external party {} is added by another, or changes who added it",
+                external.id
+            ));
+        }
+        let label_changed = old.is_none_or(|one| one.label != external.label);
+        if label_changed && !is_label_ok(after, &external.id, &external.label) {
+            return Err(format!(
+                "the label of external party {} is not one an agent's key may write",
                 external.id
             ));
         }
@@ -441,6 +456,16 @@ fn check_externals(
     Ok(())
 }
 
+/// The unit of the delegation and the units in its reach: where a person or a seat is in it.
+pub(super) fn places(reach: &Reach, d: &AgentDelegation) -> HashSet<Id> {
+    reach
+        .units
+        .iter()
+        .cloned()
+        .chain([d.unit.clone()])
+        .collect()
+}
+
 fn check_people(
     before: &OrgDefinition,
     after: &OrgDefinition,
@@ -449,15 +474,7 @@ fn check_people(
     d: &AgentDelegation,
     verdict: &mut Verdict,
 ) -> Result<(), String> {
-    let places_of = |reach: &Reach| -> HashSet<Id> {
-        reach
-            .units
-            .iter()
-            .cloned()
-            .chain([d.unit.clone()])
-            .collect()
-    };
-    let (places_before, places_after) = (places_of(reach_before), places_of(reach_after));
+    let (places_before, places_after) = (places(reach_before, d), places(reach_after, d));
     let is_in = |places: &HashSet<Id>, person: &Person| {
         person
             .unit

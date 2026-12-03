@@ -928,3 +928,83 @@ fn the_agents_key_takes_no_id_out_of_the_retired_ones() {
     let error = check_agent_change(&before, &emptied, &delegation).unwrap_err();
     assert!(error.contains("retires the ids"), "{error}");
 }
+
+#[test]
+fn a_seat_is_relayed_by_members_of_the_unit_only() {
+    let mut before = OrgDefinition::successor_of(&base(), AT.into());
+    let dana = before.person_in(person("dana"), Some(id("ops")));
+    before.people.push(dana);
+    let seated = |relays: Vec<&str>, label: &str| {
+        let mut next = before.clone();
+        let seat = next.seat_in(Seat::new(id("chair"), label), Some(id("ops")));
+        let mut seat = seat;
+        seat.relays = relays.into_iter().map(id).collect();
+        next.seats.push(seat);
+        check_agent_change(&before, &next, &scout_delegation())
+    };
+    assert!(
+        seated(vec!["dana"], "Chair").is_ok(),
+        "a member of the unit relays"
+    );
+    let outside = seated(vec!["bob"], "Chair").unwrap_err();
+    assert!(outside.contains("not a member of the unit"), "{outside}");
+    let mixed = seated(vec!["dana", "bob"], "Chair").unwrap_err();
+    assert!(mixed.contains("not a member of the unit"), "{mixed}");
+    assert!(seated(vec![], "Chair").is_ok(), "a seat with no relay");
+    assert!(
+        seated(vec!["dana"], "Owner").is_err(),
+        "the label rule holds for a relayed seat"
+    );
+}
+
+#[test]
+fn a_seat_that_keeps_its_label_and_relays_is_not_checked_again() {
+    let mut before = OrgDefinition::successor_of(&base(), AT.into());
+    let seat = before.seat_in(Seat::new(id("chair"), "Bob"), Some(id("ops")));
+    let mut seat = seat;
+    seat.relays = vec![id("bob")];
+    before.seats.push(seat);
+    let mut next = before.clone();
+    next.seats
+        .iter_mut()
+        .find(|one| one.id == id("chair"))
+        .unwrap()
+        .ask_about = vec!["rotas".into()];
+    let answer = check_agent_change(&before, &next, &scout_delegation());
+    assert!(answer.is_ok(), "{answer:?}");
+}
+
+#[test]
+fn an_external_party_renamed_by_the_agents_key_meets_the_label_rule() {
+    let renamed = |label: &str| {
+        outcome(&|b| {
+            b.externals
+                .iter_mut()
+                .find(|one| one.id == id("vendor"))
+                .unwrap()
+                .label = label.into();
+        })
+    };
+    assert_eq!(renamed("Vendors Ltd"), Outcome::Marked);
+    assert_eq!(renamed("Owner"), Outcome::Refused);
+    assert_eq!(renamed("Bоb"), Outcome::Refused);
+}
+
+#[test]
+fn a_seat_goes_with_its_unit_and_both_are_counted() {
+    let mut before = OrgDefinition::successor_of(&base(), AT.into());
+    before.units_mut().push(
+        OrgUnit::new(id("w"), "W")
+            .with_parent(Some(id("ops")))
+            .with_added_by(Some(id("scout"))),
+    );
+    let seat = before.seat_in(Seat::new(id("chair"), "Chair"), Some(id("w")));
+    before.seats.push(seat);
+    let mut after = before.clone();
+    after.units_mut().retain(|one| one.id != id("w"));
+    after.seats.retain(|one| one.id != id("chair"));
+    let counted = check_agent_change(&before, &after, &scout_delegation())
+        .unwrap()
+        .removals;
+    assert_eq!(counted, 2, "the unit and its seat");
+}
