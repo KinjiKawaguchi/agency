@@ -20,10 +20,10 @@ pub use sources::{
     UsageReading, NOT_READ_HERE, STILL_BEING_READ,
 };
 pub use store::{
-    AboutStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore, ClientsSeenStore,
-    ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore,
-    OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PushStore,
-    ReplicaStore, ShipLedger, ShipRecord, Store,
+    AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
+    ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore,
+    InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore,
+    PushStore, ReplicaStore, ShipLedger, ShipRecord, Store,
 };
 
 pub trait Clock: Send + Sync {

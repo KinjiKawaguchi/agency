@@ -6,7 +6,7 @@ import { useTicketsAccess } from '../../../tickets/useTicketsAccess'
  * `tickets`, and an org whose tickets the node refuses to the viewer (403, 404) or does not list for them have no tab. The access is worked out across all of the viewer's
  * orgs, so the org's own answer is the one that decides, never another org's.
  */
-export function useTasksAccess({ org }: TabProps): TabAccess {
+export function useTasksAccess({ org }: Pick<TabProps, 'org'> & Partial<TabProps>): TabAccess {
   const access = useTicketsAccess()
   const own = access.byOrg.get(org)
   if (own !== undefined) return own.status

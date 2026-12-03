@@ -48,6 +48,14 @@ struct TalkSnapshotTests {
         func conversations() async throws -> ConversationList { list }
     }
 
+    /// A node whose list cannot be read: the network is down, or the sign-in has ended.
+    private struct CannotRead: TalkSource {
+        let error: NodeError
+        func me() async throws -> Me { throw error }
+        func about() async throws -> About { throw error }
+        func conversations() async throws -> ConversationList { throw error }
+    }
+
     private struct OneConversation: ConversationSource {
         let answer: ConversationAnswer
         func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer { answer }
@@ -89,6 +97,62 @@ struct TalkSnapshotTests {
         for scheme in [ColorScheme.light, .dark] {
             let view = TalkContent(store: store, onOpen: { _ in })
             expectFits(Snapshot.capture("talk-list", view, scheme: scheme), "the list")
+        }
+    }
+
+    @Test("the list when every team was read: the numbers are at the head; with a team chosen, or words that match nobody, the chips and the words say so")
+    func theListRead() async {
+        let read = decode(ConversationList.self, Self.listJSON.replacingOccurrences(of: #","unavailable":[{"org":"acme","team":"docs"}]"#, with: #","unavailable":[]"#))
+        let store = TalkStore(source: ListSource(list: read), retry: .never)
+        await store.refresh()
+        #expect(store.unavailable.isEmpty && store.agents.count == 3)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("talk-list-read", TalkContent(store: store, onOpen: { _ in }), scheme: scheme), "the list with its numbers")
+            expectFits(Snapshot.capture("talk-list-team", TalkContent(store: store, onOpen: { _ in }, filter: TalkListFilter(teams: ["acme/web"])), scheme: scheme), "the list of one team")
+            expectFits(Snapshot.capture("talk-list-no-match", TalkContent(store: store, onOpen: { _ in }, filter: TalkListFilter(query: "zzz")), scheme: scheme), "the list no word matches")
+        }
+        expectFits(Snapshot.capture("talk-list-loading", VStack(alignment: .leading) { Text(Ja.Talk.title); TalkRowsLoading() }), "the bars of the rows while they are read")
+    }
+
+    @Test("the list that could not be read says so with a way to try again, the sign-in that ended with the way to sign in again, and the rows are bars while it is read, in both schemes")
+    func theListThatCannotBeRead() async {
+        let down = TalkStore(source: CannotRead(error: .unreadable("offline")), retry: .never)
+        let signedOut = TalkStore(source: CannotRead(error: .sessionExpired), retry: .never)
+        await down.refresh()
+        await signedOut.refresh()
+        #expect(!down.hasAnswered && !down.needsSignIn && signedOut.needsSignIn)
+        for scheme in [ColorScheme.light, .dark] {
+            for (name, store) in [("talk-list-failed", down), ("talk-list-signed-out", signedOut)] {
+                let view = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkBanner(store: store, onSignInAgain: {}) }
+                expectFits(Snapshot.capture(name, view, scheme: scheme), name)
+            }
+            let reading = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkRowsLoading() }
+            expectFits(Snapshot.capture("talk-list-loading", reading.frame(maxWidth: .infinity, alignment: .leading), scheme: scheme), "the bars of the rows")
+        }
+    }
+
+    @Test("beside a conversation from the width the units share: the list at the left with the open row marked, and the pane that asks to choose while none is open")
+    func besideTheList() async throws {
+        let store = TalkStore(source: ListSource(list: list()), retry: .never)
+        await store.refresh()
+        let ready = try await conversation()
+        let kit = TalkKit(store: store, outbox: MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody()), deviceCustody: nil) { _ in ready }
+        let lead = TalkTarget(org: "acme", team: "app", talkWith: "lead")
+        for scheme in [ColorScheme.light, .dark] {
+            let cases: [(String, [TalkTarget])] = [("talk-wide", [lead]), ("talk-wide-choose", [])]
+            for (name, opened) in cases {
+                let screen = TalkScreen(talk: kit, openConversation: .constant(nil), opened: opened, onSignInAgain: {}).frame(height: 640)
+                // The screen scrolls, and a scrolling view is not drawn offscreen: it is drawn to be measured, and its parts are drawn below.
+                let drawn = Snapshot.render(screen, scheme: scheme, width: 800)
+                #expect(!drawn.png.isEmpty && drawn.size.width == 800, "\(name) is \(drawn.size.width) points wide, the window is 800")
+                #expect(drawn.size.height > 400, "\(name) has a pane beside the list")
+            }
+            let rows = TalkContent(store: store, openTarget: lead, onOpen: { _ in }).padding(Theme.gutter)
+            // The composer is a text view of the system, which is not drawn offscreen, so the pane is the thread alone.
+            let thread = ConversationThread(store: ready, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in }).padding(Theme.gutter)
+            let open = Snapshot.capture("talk-wide", TalkSplit(list: rows, pane: thread).frame(height: 900), scheme: scheme, width: 800)
+            let none = Snapshot.capture("talk-wide-choose", TalkSplit(list: rows, pane: TalkChoosePrompt()).frame(height: 300), scheme: scheme, width: 800)
+            #expect(open.size.width == 800 && none.size.width == 800, "the two halves fit the window")
         }
     }
 

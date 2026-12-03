@@ -11,13 +11,48 @@
 #   broke   one caught, then an error of its own (a full disk)     (exit 1)
 #   none    no mutant in this share: nothing is written                    (exit 0)
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
+#   (FAKE_SLOW_NAME, FAKE_SLOW_SECONDS: the one mutant whose tests take longer; FAKE_LIST_BLANKS: blank lines in the list)
+#   (FAKE_BUILD_SECONDS, FAKE_TEST_SECONDS: the phases of each mutant; FAKE_PLANNED: how many `cargo mutants --list` names)
 #   slow    has judged one, then waits to be stopped by the time limit
+# and for `cargo mutants --list --json` (what the diff of the tests adds, line 1 of crates/agency-core/src/a.rs, is taken in by one mutant):
+#   FAKE_LIST_NONE   no mutant is listed (every function of the change is under a mark)
+#   FAKE_LIST_FAILS  the listing fails, as a diff it cannot read does
+#   FAKE_LIST_JUNK   the listing is not JSON
+#   FAKE_LIST_EMPTY  the listing is empty, as cargo-mutants answers a change that no mutant is made of in the workspace
+#   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON)
 echo "$*" >> "${FAKE_STATE:?}/calls"
+if [ "${1:-}" = run ]; then
+  [ -z "${FAKE_ITEMS_FAILS:-}" ] || { echo "rust-items: cannot parse" >&2; exit 1; }
+  if [ -n "${FAKE_ITEMS_JUNK:-}" ]; then echo 'not json'; exit 0; fi
+  shift
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done
+  shift
+  printf '{'
+  separator=""
+  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[]}' "${separator}" "${file}"; separator=","; done
+  printf '}\n'
+  exit 0
+fi
+if [ "${1:-}" = mutants ] && case " $* " in *" --json "*) false ;; *" --list "*) true ;; *) false ;; esac; then
+  # cargo mutants --list: one line for each of FAKE_PLANNED mutants (and FAKE_LIST_FAILS makes it fail, as a diff it cannot read would)
+  [ -z "${FAKE_LIST_FAILS:-}" ] || { echo "ERROR cannot read the diff" >&2; exit 1; }
+  [ -z "${FAKE_LIST_BLANKS:-}" ] || printf '\n\n'
+  [ "${FAKE_PLANNED:-0}" -eq 0 ] || seq 1 "${FAKE_PLANNED}" | awk '{ print "crates/agency-core/src/a.rs:" $1 ":1: replace f with true" }'
+  exit 0
+fi
 if [ "${1:-}" = mutants ]; then
+  case " $* " in *" --list "*)
+    [ -z "${FAKE_LIST_FAILS:-}" ] || { echo "ERROR cannot read the diff" >&2; exit 1; }
+    if [ -n "${FAKE_LIST_NONE:-}" ]; then echo '[]'; exit 0; fi
+    if [ -n "${FAKE_LIST_JUNK:-}" ]; then echo 'not a list'; exit 0; fi
+    if [ -n "${FAKE_LIST_EMPTY:-}" ]; then exit 0; fi
+    echo '[{"file":"crates/agency-core/src/a.rs","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"crates/agency-core/src/a.rs:1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
+    exit 0 ;;
+  esac
   out=""
   while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
   dir="$out/mutants.out"
-  mutant() { printf '{"scenario":{"Mutant":{"name":"crates/agency-core/src/%s"}},"summary":"%s"}' "$1" "$2"; }
+  mutant() { printf '{"scenario":{"Mutant":{"name":"crates/agency-core/src/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
   write() { # write <total> <caught> <missed> <timeout> <unviable> <planned> <outcomes...>
     mkdir -p "$dir"
     list="$(printf '%s,' "${@:7}")"

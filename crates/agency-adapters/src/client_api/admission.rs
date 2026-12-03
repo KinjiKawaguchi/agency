@@ -429,6 +429,20 @@ mod address_tests {
     }
 
     #[test]
+    fn a_token_is_the_write_token_only_when_it_is_the_same_whole_text() {
+        assert!(is_same_secret("0123456789abcdef", "0123456789abcdef"));
+        assert!(
+            !is_same_secret("0123456789abcdef!", "0123456789abcdef"),
+            "the token and more after it"
+        );
+        assert!(
+            !is_same_secret("0123456789abcde", "0123456789abcdef"),
+            "a part of the token"
+        );
+        assert!(!is_same_secret("", "0123456789abcdef"));
+    }
+
+    #[test]
     fn a_proxy_that_says_it_forwarded_a_request_is_seen() {
         let with = |name: &'static str| {
             let mut headers = HeaderMap::new();

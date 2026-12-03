@@ -24,9 +24,13 @@ describe('the agents one can talk to', () => {
     expect(rows.map((row) => within(row).getByText(/^(Lead|SWE 1|Designer)$/).textContent)).toEqual(['Lead', 'SWE 1', 'Designer'])
     const [lead, swe, designer] = rows
     expect(within(lead as HTMLElement).getByText('Team App')).toBeInTheDocument()
-    expect(within(lead as HTMLElement).getByText('Working')).toBeInTheDocument()
+    // The list shows what each is doing as a mark, with its word for a screen reader, and no word on the screen.
+    expect(within(lead as HTMLElement).getByRole('img', { name: 'Working' })).toBeInTheDocument()
+    expect((lead as HTMLElement).querySelector('.talk-state')).toBeNull()
     expect(within(lead as HTMLElement).queryByText('Waiting for a reply')).not.toBeInTheDocument()
-    expect(within(swe as HTMLElement).getByText('Not running')).toBeInTheDocument()
+    expect(within(swe as HTMLElement).getByRole('img', { name: 'Not running' })).toBeInTheDocument()
+    expect((swe as HTMLElement).querySelector('.talk-face')).toHaveClass('is-away')
+    expect((lead as HTMLElement).querySelector('.talk-face')).not.toHaveClass('is-away')
     expect(within(swe as HTMLElement).getByText('Waiting for a reply')).toBeInTheDocument()
     expect(within(designer as HTMLElement).getByText('Nothing written yet')).toBeInTheDocument()
   })
@@ -34,7 +38,21 @@ describe('the agents one can talk to', () => {
   it('draws no state for an agent whose state the node does not give, never "idle"', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
     const designer = (await screen.findByRole('link', { name: 'Open the conversation with Designer' })).closest('li') as HTMLElement
-    expect(within(designer).queryByText(/^(Working|Idle|Not running)$/)).not.toBeInTheDocument()
+    expect(within(designer).queryByRole('img')).not.toBeInTheDocument()
+    expect(designer.querySelector('.talk-mark')).toBeNull()
+  })
+
+  it('says what the agent is doing to a screen reader as the description of the row, by the mark alone', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    expect(await screen.findByRole('link', { name: 'Open the conversation with Lead' })).toHaveAccessibleDescription('Working')
+    expect(screen.getByRole('link', { name: 'Open the conversation with SWE 1' })).toHaveAccessibleDescription('Not running')
+    expect(screen.getByRole('link', { name: 'Open the conversation with Designer' })).toHaveAccessibleDescription('')
+  })
+
+  it('says it in Japanese with the words of the states', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByRole('link', { name: 'Leadとの会話を開く' })).toHaveAccessibleDescription('作業中')
+    expect(screen.getByRole('link', { name: 'SWE 1との会話を開く' })).toHaveAccessibleDescription('起動していません')
   })
 
   it('names the teams the node could not read, so that an agent missing from the list is not taken for one that does not exist', async () => {

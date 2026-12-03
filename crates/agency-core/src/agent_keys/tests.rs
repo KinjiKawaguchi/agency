@@ -1,0 +1,218 @@
+use super::*;
+use crate::config::{Account, HostedTeam, RuntimeCommand};
+use agency_proto::AccountKey;
+
+fn id(raw: &str) -> Id {
+    Id::parse(raw).unwrap()
+}
+
+fn now() -> OffsetDateTime {
+    clock::parse("2026-12-03T10:00:00Z").unwrap()
+}
+
+fn config() -> NodeConfig {
+    let mut config = NodeConfig::new(
+        "https://alice.example",
+        "127.0.0.1:4400",
+        Account {
+            id: id("alice"),
+            label: "Alice".into(),
+        },
+        "scrum",
+    );
+    config.teams = vec![HostedTeam::new(
+        id("acme"),
+        id("app"),
+        id("alice"),
+        RuntimeCommand::of(vec!["scrum".into()]),
+    )
+    .with_people([("reviewer".to_owned(), id("bob"))].into())];
+    config
+}
+
+fn key(seed: u8) -> PublicKey {
+    AccountKey::from_seed([seed; 32]).public()
+}
+
+fn new(seed: u8) -> NewGrant {
+    NewGrant {
+        org: id("acme"),
+        team: id("app"),
+        participant: "dev".into(),
+        public_key: key(seed),
+        days: DEFAULT_DAYS,
+    }
+}
+
+#[test]
+fn a_grant_names_one_participant_of_a_team_this_node_runs_until_its_days_end() {
+    let (grants, grant) = add(&config(), &[], new(1), now()).unwrap();
+    assert_eq!(grants, vec![grant.clone()]);
+    assert_eq!(grant.added_at, "2026-12-03T10:00:00Z");
+    assert_eq!(grant.expires_at, "2027-03-03T10:00:00Z", "90 days");
+    assert_eq!(grant.fingerprint(), key(1).fingerprint());
+    assert_eq!(grant.fingerprint().len(), 32);
+    assert_eq!(grant.state(now()), GrantState::Active);
+    let last_second = now() + Duration::days(90) - Duration::seconds(1);
+    assert_eq!(grant.state(last_second), GrantState::Active);
+    assert_eq!(grant.state(now() + Duration::days(90)), GrantState::Expired);
+}
+
+#[test]
+fn a_grant_is_refused_for_another_team_a_reserved_name_a_bad_span_or_a_key_granted_already() {
+    let refused = |new: NewGrant, grants: &[AgentKeyGrant]| {
+        add(&config(), grants, new, now()).unwrap_err().kind
+    };
+    let other_team = NewGrant {
+        team: id("web"),
+        ..new(1)
+    };
+    assert_eq!(refused(other_team, &[]), ErrorKind::NotFound);
+    let owner = NewGrant {
+        participant: "owner".into(),
+        ..new(1)
+    };
+    assert_eq!(refused(owner, &[]), ErrorKind::BadRequest);
+    let member = NewGrant {
+        participant: "reviewer".into(),
+        ..new(1)
+    };
+    assert_eq!(
+        refused(member, &[]),
+        ErrorKind::BadRequest,
+        "a member's name"
+    );
+    let empty = NewGrant {
+        participant: String::new(),
+        ..new(1)
+    };
+    assert_eq!(refused(empty, &[]), ErrorKind::BadRequest);
+    for days in [0, MAX_DAYS + 1] {
+        assert_eq!(
+            refused(NewGrant { days, ..new(1) }, &[]),
+            ErrorKind::BadRequest,
+            "{days} days"
+        );
+    }
+    let longest = add(
+        &config(),
+        &[],
+        NewGrant {
+            days: MAX_DAYS,
+            ..new(1)
+        },
+        now(),
+    );
+    assert!(longest.is_ok(), "{MAX_DAYS} days is allowed");
+
+    let (grants, _) = add(&config(), &[], new(1), now()).unwrap();
+    let again = NewGrant {
+        participant: "tester".into(),
+        ..new(1)
+    };
+    assert_eq!(refused(again, &grants), ErrorKind::Conflict);
+    let (revoked, _) = revoke(&grants, &key(1).fingerprint(), now()).unwrap();
+    assert_eq!(
+        refused(new(1), &revoked),
+        ErrorKind::Conflict,
+        "a revoked key is not granted again"
+    );
+    let (two, _) = add(&config(), &grants, new(2), now()).unwrap();
+    assert_eq!(two.len(), 2, "one participant may hold more than one key");
+}
+
+#[test]
+fn a_p256_key_is_refused() {
+    // The curve's generator, a valid point.
+    let p256 = PublicKey::try_from(
+        "p256:BGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfU="
+            .to_owned(),
+    )
+    .unwrap();
+    let refused = add(
+        &config(),
+        &[],
+        NewGrant {
+            public_key: p256,
+            ..new(1)
+        },
+        now(),
+    );
+    assert_eq!(refused.unwrap_err().kind, ErrorKind::BadRequest);
+}
+
+#[test]
+fn a_grant_is_named_by_a_unique_prefix_of_its_fingerprint() {
+    let (one, _) = add(&config(), &[], new(1), now()).unwrap();
+    let (grants, _) = add(&config(), &one, new(2), now()).unwrap();
+    let full = key(2).fingerprint();
+    assert_eq!(find(&grants, &full).unwrap().public_key, key(2));
+    assert_eq!(
+        find(&grants, &full[..MIN_PREFIX].to_ascii_uppercase())
+            .unwrap()
+            .public_key,
+        key(2),
+        "a prefix, in any case"
+    );
+    assert_eq!(
+        find(&grants, &full[..MIN_PREFIX - 1]).unwrap_err().kind,
+        ErrorKind::BadRequest,
+        "too short"
+    );
+    assert_eq!(
+        find(&grants, "zzzzzzzz").unwrap_err().kind,
+        ErrorKind::BadRequest
+    );
+    assert_eq!(
+        find(&grants, "00000000000000000000000000000000")
+            .unwrap_err()
+            .kind,
+        ErrorKind::NotFound
+    );
+    let twin = AgentKeyGrant {
+        participant: "reviewer".into(),
+        ..grants[1].clone()
+    };
+    let ambiguous = [grants[1].clone(), twin];
+    assert_eq!(
+        find(&ambiguous, &full[..MIN_PREFIX]).unwrap_err().kind,
+        ErrorKind::BadRequest,
+        "two grants under one prefix"
+    );
+}
+
+#[test]
+fn a_revoked_grant_says_so_until_it_would_have_expired_and_is_pruned_then() {
+    let (one, _) = add(&config(), &[], new(1), now()).unwrap();
+    let (grants, _) = add(&config(), &one, new(2), now()).unwrap();
+    let later = now() + Duration::hours(1);
+    let (grants, revoked) = revoke(&grants, &key(1).fingerprint(), later).unwrap();
+    assert_eq!(revoked.revoked_at.as_deref(), Some("2026-12-03T11:00:00Z"));
+    assert_eq!(revoked.state(later), GrantState::Revoked);
+    assert_eq!(
+        grants[1].state(later),
+        GrantState::Active,
+        "only the grant named is revoked"
+    );
+    let (again, same) = revoke(&grants, &key(1).fingerprint(), later + Duration::hours(1)).unwrap();
+    assert_eq!(same, revoked, "revoking twice keeps the first time");
+    assert_eq!(again, grants);
+
+    let expiry = now() + Duration::days(i64::from(DEFAULT_DAYS));
+    assert_eq!(kept(&grants, expiry - Duration::seconds(1)).len(), 2);
+    assert!(kept(&grants, expiry).is_empty(), "pruned once expired");
+    let (after, _) = add(&config(), &grants, new(3), expiry).unwrap();
+    assert_eq!(after.len(), 1, "a change of the grants prunes them");
+}
+
+#[test]
+fn a_grant_whose_expiry_does_not_parse_counts_as_expired() {
+    let (grants, grant) = add(&config(), &[], new(1), now()).unwrap();
+    let edited = AgentKeyGrant {
+        expires_at: "next year".into(),
+        ..grant
+    };
+    assert_eq!(edited.state(now()), GrantState::Expired);
+    assert!(kept(&[edited], now()).is_empty());
+    assert_eq!(kept(&grants, now()).len(), 1);
+}

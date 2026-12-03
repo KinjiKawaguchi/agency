@@ -1,30 +1,40 @@
-.appbar {
+/*
+ * The frame: a rail of the four entries at the side from 720 px wide, a bar of them at the foot of the screen below it. Width only; a phone held wide gets the rail.
+ * --tabbar-h is the height the bar takes (0 beside the rail), for what sticks to or sits over the bottom edge of the screen.
+ */
+:root {
+  --tabbar-h: 0px;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.shell-body {
+  min-width: 0;
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* The rail takes the width of the longest word of the language and the room of a count, and stays in sight while the pane scrolls. */
+.rail {
   position: sticky;
   top: 0;
   z-index: 20;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.appbar-in {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 24px;
-  max-width: var(--page-width);
-  min-height: 56px;
-  margin: 0 auto;
-  padding: 0 var(--gutter);
+  flex-direction: column;
+  gap: 8px;
+  height: 100dvh;
+  padding: 16px 8px 16px max(8px, env(safe-area-inset-left, 0px));
+  border-right: 1px solid var(--border);
+  background: var(--bg);
 }
 
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 17px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 14px;
 }
 
 .brand-seal {
@@ -46,85 +56,54 @@
 
 .mainnav {
   display: flex;
-  gap: 4px;
-  align-self: stretch;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .mainnav a {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 12px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+  border-radius: var(--radius-control);
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 500;
-}
-
-.mainnav a:hover,
-.mainnav a[aria-current='page'] {
-  color: var(--ink);
-}
-
-.mainnav a[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  right: 12px;
-  bottom: -1px;
-  left: 12px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ink);
-}
-
-.subnav {
-  order: 4;
-  display: flex;
-  gap: 4px;
-  width: 100%;
-  min-height: 36px;
-  overflow-x: auto;
-  border-top: 1px solid var(--border);
-}
-
-.subnav a {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  padding: 0 12px;
-  color: var(--ink-2);
-  font-size: 13px;
   white-space: nowrap;
 }
 
-.subnav a:hover,
-.subnav a[aria-current='page'] {
+.mainnav a:hover {
   color: var(--ink);
-  font-weight: 600;
 }
 
-.subnav a[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  right: 12px;
-  bottom: 0;
-  left: 12px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ink);
+.mainnav a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 650;
 }
 
-.me-face {
+.mainnav a:focus-visible,
+.rail .me-face:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.mainnav .icon {
+  flex: none;
+}
+
+.mainnav-word {
+  flex: 1;
+}
+
+/* The room of a count, kept whether or not there is one: "99+" fits, so a count coming or going moves no entry. */
+.nav-slot {
   display: inline-flex;
-  align-items: center;
-}
-
-.nav-count.skeleton-count {
-  color: transparent;
-  background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  flex: none;
+  justify-content: flex-end;
+  width: 34px;
 }
 
 .nav-count {
@@ -141,11 +120,84 @@
   font-variant-numeric: tabular-nums;
 }
 
-.appbar-right {
+.nav-count.skeleton-count {
+  min-width: 20px;
+  color: transparent;
+  background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+/* A count that cannot be read: a warning mark and no number, since a number that may be too low would look like a real one. Its words are in the entry's name. */
+.nav-count.nav-unreadable {
+  border: 2px solid var(--hold);
+  background: transparent;
+  color: var(--hold);
+}
+
+.nav-unreadable::before {
+  content: '!';
+}
+
+.rail .me-face {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 4px 12px;
+  border-radius: var(--radius-control);
+}
+
+.shell-top {
+  padding: 12px var(--gutter) 0;
+}
+
+.shell-top-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: auto;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shell-top-row:empty {
+  display: none;
+}
+
+.subnav {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.subnav a {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.subnav a:hover,
+.subnav a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.subnav a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  bottom: -1px;
+  left: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
 }
 
 .page-soon {
@@ -153,52 +205,85 @@
   color: var(--ink-3);
 }
 
-@media (max-width: 720px) {
-  .appbar-in {
-    gap: 0 12px;
-    padding-top: 8px;
+/* The bar at the foot of the screen: icon above word, the count on the icon's corner. */
+@media (max-width: 719px) {
+  :root {
+    --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px));
   }
 
-  /* Every entry of a menu is in sight: a band that scrolls sideways would leave some out of the screen, so a menu that is longer than the width wraps onto a second row. */
+  .shell {
+    display: block;
+  }
+
+  .shell-body {
+    padding-bottom: var(--tabbar-h);
+  }
+
+  .rail {
+    position: fixed;
+    inset: auto 0 0;
+    height: var(--tabbar-h);
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    border-top: 1px solid var(--border);
+    border-right: 0;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .mainnav {
+    flex: 1;
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .mainnav a {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 2px;
+    border-radius: 0;
+    font-size: 11px;
+  }
+
+  .mainnav a[aria-current='page'] {
+    background: none;
+    box-shadow: inset 0 2px 0 var(--ink);
+  }
+
+  .mainnav-word {
+    flex: none;
+  }
+
+  .nav-slot {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    width: auto;
+  }
+
+  .shell-top {
+    padding-inline: 16px;
+  }
+
+  /* Every entry of the menu of a page is in sight: a band that scrolls sideways would leave some out of the screen, so a menu longer than the width wraps onto a second row. */
   .subnav {
     flex-wrap: wrap;
-    margin: 0 -12px;
+    margin-inline: -7px;
     overflow-x: visible;
   }
 
   .subnav a {
-    min-height: 36px;
     padding: 0 7px;
   }
 
   .subnav a[aria-current='page']::after {
     right: 7px;
     left: 7px;
-  }
-
-  /* The entries share the width of the screen; those that do not fit go onto a second row, none is left out of sight. */
-  .mainnav {
-    order: 3;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 0 4px;
-    width: calc(100% + 24px);
-    margin: 0 -12px;
-    padding: 0 6px;
-    min-height: 40px;
-  }
-
-  .mainnav a {
-    flex: none;
-    min-height: 40px;
-    padding: 0 6px;
-    font-size: 12.5px;
-    white-space: nowrap;
-  }
-
-  .mainnav a[aria-current='page']::after {
-    right: 6px;
-    left: 6px;
   }
 }
 
@@ -216,4 +301,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-

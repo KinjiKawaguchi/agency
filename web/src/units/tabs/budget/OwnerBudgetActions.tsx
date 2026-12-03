@@ -1,5 +1,6 @@
 import '../../../i18n/areas/unitBudgetEditor'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import type { Me, UnitBudgets } from '../../../api/clientApi'

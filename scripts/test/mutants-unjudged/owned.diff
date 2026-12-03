@@ -1,0 +1,19 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..f6ab400 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,14 @@
++pub fn outer(n: u32) -> bool {
++    #[inline]
++    fn inner(n: u32) -> bool {
++        n > 3
++    }
++    struct Gate;
++    impl Gate {
++        #[inline]
++        fn open(&self, n: u32) -> bool {
++            n > 5
++        }
++    }
++    inner(n) && Gate.open(n)
++}

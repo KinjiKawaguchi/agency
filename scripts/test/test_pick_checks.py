@@ -1,0 +1,426 @@
+"""The checks a change selects: the rules, the order they are read in, and the paths git reports for a change (agency#1823)."""
+
+import contextlib
+import importlib.util
+import io
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / 'ci' / 'pick-checks.py'
+SPEC = importlib.util.spec_from_file_location('pick_checks', SCRIPT)
+PICK = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = PICK
+SPEC.loader.exec_module(PICK)
+
+CLIENTS = {'web', 'apple', 'android', 'desktop'}
+ALL = set(PICK.AREAS)
+
+# One path for each rule, by the reason the rule gives, and the areas it selects before the areas imply each other. Every rule has one, and a
+# path is read by the first rule that matches it, so a rule that a rule above it shadows fails here.
+EXAMPLES = {
+    'it decides what runs': ('.github/workflows/pr.yml', ALL),
+    'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
+    'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
+    'repository settings': ('.github/advisory-checks', {'repo'}),
+    'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
+    'the test runners of Rust and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo'}),
+    'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
+    'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
+    'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
+    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple'}),
+    'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
+    'test data that the tests of every area read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
+    'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
+    'design assets': ('design/icons/seal.svg', CLIENTS),
+    'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
+    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
+    'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
+    'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
+    'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
+    'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'repo'}),
+    'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
+    'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
+    'words that the Android inbox, the desktop client and the word check read': ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
+    'Japanese words that the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'desktop', 'repo', 'apple'}),
+    'words that the desktop client and the word check read': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'desktop', 'repo'}),
+    'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
+    'icons the desktop client uses': ('web/public/icons/seal.svg', {'web', 'desktop'}),
+    'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
+    'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
+    'the web client': ('web/tsconfig.json', {'web'}),
+    'Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
+    'Apple words that the word check reads': ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'repo'}),
+    'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
+    'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
+    'the Apple apps and their scripts': ('apple/scripts/test/run.sh', {'apple'}),
+    'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
+    'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
+    'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
+    'the desktop client': ('desktop/crates/desktop-client/src/lib.rs', {'desktop'}),
+    'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
+    'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
+    'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
+    'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo'}),
+    'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
+    'release and dependency settings': ('renovate.json', {'repo'}),
+    'only the check of conflict markers reads it': ('LICENSE-MIT', {'repo'}),
+}
+
+
+def selected(*paths):
+    flags, _ = PICK.pick(list(paths))
+    return {area for area, on in flags.items() if on}
+
+
+class RulesTest(unittest.TestCase):
+    def test_every_rule_has_an_example_and_every_example_is_read_by_its_rule(self):
+        reasons = [why for _, _, why in PICK.RULES]
+        self.assertEqual(sorted(reasons), sorted(EXAMPLES), 'a rule without an example, or an example of no rule')
+        for why, (path, areas) in EXAMPLES.items():
+            with self.subTest(why):
+                got, reason = PICK.areas_of(path)
+                self.assertEqual((set(got), reason), (areas, why), f'{path} is read by another rule')
+
+    def test_a_rule_names_only_known_areas(self):
+        for patterns, areas, why in PICK.RULES:
+            with self.subTest(why):
+                self.assertTrue(set(areas) <= ALL)
+                self.assertTrue(patterns)
+
+    def test_every_area_can_be_selected_alone_by_some_path_except_those_that_build_on_another(self):
+        for area in PICK.AREAS:
+            if area in PICK.IMPLIES.values():
+                continue
+            with self.subTest(area):
+                self.assertTrue(any(area in areas for _, areas, _ in PICK.RULES))
+
+    def test_one_area_per_kind_of_change(self):
+        self.assertEqual(selected('web/src/app/shell.ts'), {'web', 'e2e', 'mutation'})
+        self.assertEqual(selected('crates/agency-core/src/lib.rs'), {'rust', 'e2e', 'mutation'})
+        self.assertEqual(selected('apple/App/Main.swift'), {'apple'})
+        self.assertEqual(selected('android/app/build.gradle.kts'), {'android'})
+        self.assertEqual(selected('desktop/Cargo.toml'), {'desktop'})
+        self.assertEqual(selected('docs/security.md'), {'repo'})
+        self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e'})
+        self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
+
+    def test_the_scripts_of_the_rust_mutation_run_select_the_mutation_area(self):
+        for path in ('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'mutation', 'repo'})
+
+    def test_a_web_only_change_runs_no_rust_apple_android_or_desktop(self):
+        picked = selected('web/src/app/shell.ts', 'web/src/components/Row.tsx')
+        self.assertFalse(picked & {'rust', 'apple', 'android', 'desktop', 'proofs'})
+
+    def test_a_protocol_change_runs_every_client_and_the_proofs(self):
+        picked = selected('crates/agency-proto/src/envelope.rs')
+        self.assertEqual(picked, ALL - {'workflows', 'repo'})
+
+    def test_the_vectors_reach_every_client(self):
+        self.assertTrue(CLIENTS <= selected('testdata/vectors.json'))
+
+    def test_the_end_to_end_runs_follow_the_web_client_and_the_node_they_drive(self):
+        self.assertIn('e2e', selected('web/src/a.ts'))
+        self.assertIn('e2e', selected('crates/agency-node/src/lib.rs'))
+        self.assertNotIn('e2e', selected('apple/App/Main.swift', 'android/app/a.kt', 'desktop/a.rs', 'docs/a.md'))
+
+    def test_the_entry_and_the_check_workflows_the_shared_steps_and_the_picker_select_everything(self):
+        names = ['pr', 'main', 'ci', 'rust', 'web', 'apple', 'android', 'desktop', 'e2e', 'repo', 'workflows', 'mutation', 'proofs']
+        for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py']:
+            with self.subTest(path):
+                self.assertEqual(selected(path), ALL)
+
+    def test_any_other_workflow_selects_only_the_linters_and_the_script_checks(self):
+        self.assertEqual(selected('.github/workflows/release.yml', '.github/workflows/weekly-flaky.yml'), {'workflows', 'repo'})
+
+    def test_a_path_no_rule_names_selects_everything(self):
+        self.assertEqual(selected('tools/new-thing/run.sh'), ALL)
+        self.assertEqual(selected('web/src/a.ts', 'Makefile'), ALL)
+
+    def test_a_path_only_the_conflict_marker_check_reads_selects_it(self):
+        self.assertEqual(selected('LICENSE-APACHE', 'SECURITY.md', 'CHANGELOG.md', 'web/.gitignore'), {'repo'})
+        self.assertEqual(selected('SECURITY.md', 'docs/install.md'), {'repo'})
+
+    def test_no_rule_leaves_a_path_without_an_area(self):
+        self.assertEqual([rule[2] for rule in PICK.RULES if not rule[1]], [])
+
+    def test_no_changed_path_selects_nothing(self):
+        self.assertEqual(selected(), set())
+
+    def test_the_first_rule_a_path_matches_decides(self):
+        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple'})  # not the Android and desktop of testdata/**
+        self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
+        self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'desktop', 'repo', 'apple'})
+        self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
+
+    def test_the_iphone_tests_read_the_japanese_words_of_the_web_client(self):
+        for name in ('tickets', 'desk', 'icons', 'evaluation', 'inbox'):
+            with self.subTest(name):
+                self.assertIn('apple', selected(f'web/src/i18n/{name}.ts'.replace('i18n/', 'i18n/ja/')))
+        self.assertNotIn('apple', selected('web/src/i18n/en/tickets.ts'))
+
+    def test_the_rust_tests_read_the_protocol_and_data_documents(self):
+        self.assertIn('rust', selected('docs/protocol.md'))
+        self.assertIn('rust', selected('docs/data.md'))
+        self.assertIn('rust', selected('docs/compatibility.md'))
+
+    def test_the_tests_of_today_against_earlier_releases_run_on_the_data_a_release_adds(self):
+        self.assertTrue({'rust', 'web', 'apple'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
+
+    def test_the_web_mutants_run_on_a_dependency_or_a_test_setting(self):
+        for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):
+            with self.subTest(path):
+                self.assertIn('mutation', selected(path))
+
+    def test_the_proofs_script_selects_the_proofs(self):
+        self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo'})
+
+    def test_a_control_character_in_what_is_printed_is_written_out(self):
+        self.assertEqual(PICK.printable('web/src/x\n::set-output name=rust::false'), 'web/src/x\\x0a::set-output name=rust::false')
+        self.assertEqual(PICK.printable('a\r\x1b[0m\x85b'), 'a\\x0d\\x1b[0m\\x85b')
+        self.assertEqual(PICK.printable('plain/path.ts'), 'plain/path.ts')
+
+    def test_a_reason_names_the_path_that_selected_an_area(self):
+        _, why = PICK.pick(['web/src/a.ts', 'docs/a.md'])
+        self.assertEqual(why['repo'], ['docs/a.md (documents: their translations and words are checked)'])
+        self.assertEqual(why['e2e'], ['web is selected (e2e runs on its output)'])
+        self.assertNotIn('rust', why)
+
+    def test_the_output_is_one_line_for_each_area_in_a_fixed_order(self):
+        flags, _ = PICK.pick(['docs/a.md'])
+        text = PICK.lines(flags)
+        self.assertEqual(text.splitlines(), [f'{area}={"true" if area == "repo" else "false"}' for area in PICK.AREAS])
+        self.assertTrue(text.endswith('\n'))
+
+
+class GlobTest(unittest.TestCase):
+    def test_a_star_is_a_part_of_one_name(self):
+        pattern = PICK.glob_regex('web/*.ts')
+        self.assertTrue(pattern.match('web/a.ts'))
+        self.assertFalse(pattern.match('web/src/a.ts'))
+        self.assertFalse(pattern.match('web/a.tsx'))
+
+    def test_two_stars_are_any_number_of_folders(self):
+        pattern = PICK.glob_regex('web/**')
+        self.assertTrue(pattern.match('web/a'))
+        self.assertTrue(pattern.match('web/src/deep/a.ts'))
+        self.assertFalse(pattern.match('webx/a'))
+
+    def test_two_stars_and_a_slash_may_be_no_folder(self):
+        pattern = PICK.glob_regex('**/.gitignore')
+        self.assertTrue(pattern.match('.gitignore'))
+        self.assertTrue(pattern.match('a/b/.gitignore'))
+        self.assertFalse(pattern.match('a/.gitignore.bak'))
+
+    def test_a_dot_is_a_dot_and_the_pattern_must_match_the_whole_path(self):
+        self.assertFalse(PICK.glob_regex('Cargo.toml').match('Cargoxtoml'))
+        self.assertFalse(PICK.glob_regex('Cargo.toml').match('crates/Cargo.toml'))
+        self.assertFalse(PICK.glob_regex('Cargo.toml').match('Cargo.toml.bak'))
+
+
+class RepositoryTest(unittest.TestCase):
+    def test_every_file_of_this_repository_is_read_by_a_rule(self):
+        root = Path(__file__).resolve().parents[2]
+        try:
+            names = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'], check=True, capture_output=True).stdout.split(b'\0')
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest('not a git checkout')
+        unread = [name.decode() for name in names if name and PICK.areas_of(name.decode())[1] == 'no rule names it']
+        self.assertEqual(unread[:10], [], 'add a rule for a new kind of file, so that it selects what it needs and not everything')
+
+
+TESTS = re.compile(r'(^|/)(tests?|[A-Za-z]*Tests?)/|\.test\.tsx?$|_tests?\.rs$|/tests\.rs$|Tests?\.(swift|kt)$|/(Fixtures?|WebWords)\.swift$')
+CHECKED_BY = {'crates': 'rust', 'web': 'web', 'apple': 'apple', 'android': 'android', 'desktop': 'desktop'}
+PATH_IN_CODE = re.compile(r"""["'`]((?:\.\./)+[A-Za-z0-9_./-]+|(?:docs|testdata|web|crates|bindings|design|apple|android|desktop|spec)/[A-Za-z0-9_./-]+)["'`]""")
+
+
+class ReadsAcrossAreasTest(unittest.TestCase):
+    """A rule table written by hand cannot see what a test reads from another area, so this reads the tests."""
+
+    def test_a_test_that_reads_a_file_of_another_area_runs_when_that_file_changes(self):
+        root = Path(__file__).resolve().parents[2]
+        try:
+            raw = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'], check=True, capture_output=True).stdout.split(b'\0')
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest('not a git checkout')
+        names = [name.decode() for name in raw if name]
+        tracked = set(names)
+        folders = {name.rsplit('/', 1)[0] for name in names if '/' in name} | {'/'.join(name.split('/')[:depth]) for name in names for depth in range(1, 4)}
+        reads, missed = 0, set()
+        for name in names:
+            area = CHECKED_BY.get(name.split('/')[0])
+            if area is None or not TESTS.search(name) or not name.endswith(('.rs', '.ts', '.tsx', '.swift', '.kt')):
+                continue
+            for line in (root / name).read_text(errors='ignore').splitlines():
+                if line.strip().startswith(('//', '*', '/*', '#')):
+                    continue
+                for found in PATH_IN_CODE.finditer(line):
+                    path = os.path.normpath(os.path.join(os.path.dirname(name), found.group(1))) if found.group(1).startswith('../') else found.group(1)
+                    path = path.rstrip('/')
+                    if (path not in tracked and path not in folders) or path.split('/')[0] == name.split('/')[0]:
+                        continue
+                    reads += 1
+                    picked = selected(path if path in tracked else path + '/x')
+                    if area not in picked:
+                        missed.add(f'{name} (checked by {area}) reads {path}, which selects {sorted(picked)}')
+        self.assertGreater(reads, 20, 'the scan found no reads, so it proves nothing')
+        self.assertEqual(sorted(missed)[:10], [], 'a check that reads a file of another area must be selected when it changes: add the area to that file\'s rule')
+
+
+class SymlinkTest(unittest.TestCase):
+    def test_no_tracked_path_is_a_symbolic_link(self):
+        """Changing what a link points at changes a file under another name, which the rules would read by the link's own path."""
+        root = Path(__file__).resolve().parents[2]
+        try:
+            listing = subprocess.run(['git', '-C', str(root), 'ls-files', '-s', '-z'], check=True, capture_output=True).stdout
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest('not a git checkout')
+        links = [entry.split(b'\t', 1)[1].decode() for entry in listing.split(b'\0') if entry.startswith(b'120000')]
+        self.assertEqual(links, [], 'a symbolic link is tracked: decide what its path and its target select, then allow it here')
+
+
+class ChangeTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.repo = Path(self.directory.name)
+        self.git('init', '-q', '-b', 'main')
+        self.git('config', 'user.name', 'Test')
+        self.git('config', 'user.email', 'test@example.test')
+        self.git('config', 'commit.gpgsign', 'false')
+
+    def git(self, *args):
+        return subprocess.run(['git', '-C', str(self.repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def write(self, name, text='x\n'):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def commit(self, message):
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', message)
+        return self.git('rev-parse', 'HEAD')
+
+    def run_main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = PICK.main(['--repo', str(self.repo), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def picked(self, base, head):
+        code, out, _ = self.run_main(base, head)
+        self.assertEqual(code, 0)
+        return {line.split('=')[0] for line in out.splitlines() if line.endswith('=true')}
+
+    def test_an_added_and_a_changed_file_select_their_areas(self):
+        self.write('web/src/a.ts')
+        self.write('docs/a.md')
+        base = self.commit('base')
+        self.write('web/src/a.ts', 'y\n')
+        self.write('apple/App/Main.swift')
+        head = self.commit('change')
+        self.assertEqual(self.picked(base, head), {'web', 'e2e', 'mutation', 'apple'})
+
+    def test_a_deleted_file_still_selects_its_area(self):
+        self.write('android/app/A.kt')
+        self.write('docs/a.md')
+        base = self.commit('base')
+        (self.repo / 'android/app/A.kt').unlink()
+        head = self.commit('delete')
+        self.assertEqual(self.picked(base, head), {'android'})
+
+    def test_a_rename_selects_the_area_it_left_and_the_one_it_entered(self):
+        self.write('crates/agency-core/src/a.rs', 'fn a() {}\n' * 20)
+        base = self.commit('base')
+        (self.repo / 'docs').mkdir()
+        self.git('mv', 'crates/agency-core/src/a.rs', 'docs/a.md')
+        head = self.commit('rename')
+        self.assertEqual(self.picked(base, head), {'rust', 'e2e', 'mutation', 'repo'})
+
+    def test_only_what_the_branch_changed_counts_not_what_the_base_gained_since(self):
+        self.write('docs/a.md')
+        fork = self.commit('fork')
+        self.git('switch', '-q', '-c', 'topic')
+        self.write('web/src/a.ts')
+        head = self.commit('topic')
+        self.git('switch', '-q', 'main')
+        self.write('android/app/A.kt')
+        base = self.commit('main moved')
+        self.assertEqual(self.picked(base, head), {'web', 'e2e', 'mutation'})
+        self.assertNotEqual(base, fork)
+
+    def test_a_path_with_a_space_or_a_newline_is_read_whole(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        self.write('web/src/with space.ts')
+        self.write('web/src/two\nlines.ts')
+        head = self.commit('odd names')
+        code, out, err = self.run_main(base, head)
+        self.assertEqual(code, 0)
+        self.assertIn('2 changed paths', err)
+        self.assertIn('web=true', out)
+        self.assertNotIn('repo=true', out)
+
+    def test_a_path_with_a_newline_cannot_start_a_log_line_of_its_own(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        self.write('web/src/x\n::set-output name=rust::false')
+        head = self.commit('hostile name')
+        code, out, err = self.run_main(base, head)
+        self.assertEqual(code, 0)
+        self.assertEqual([line for line in err.splitlines() if line.startswith('::')], [])
+        self.assertIn('web/src/x\\x0a::set-output name=rust::false', err)
+        self.assertEqual(out.splitlines()[0], 'rust=false')
+
+    def test_an_unchanged_head_selects_nothing(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        code, out, _ = self.run_main(base, base)
+        self.assertEqual(code, 0)
+        self.assertNotIn('true', out)
+
+    def test_a_commit_git_cannot_find_is_an_error_not_a_quiet_pass(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        code, out, err = self.run_main(base, '0' * 40)
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('cannot read the change', err)
+
+    def test_an_argument_that_looks_like_an_option_is_refused(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        code, out, err = self.run_main('--', '-oops', base)
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn('not a commit', err)
+
+    def test_the_reasons_go_to_standard_error_and_the_areas_to_standard_output(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        self.write('docs/b.md')
+        head = self.commit('docs')
+        code, out, err = self.run_main(base, head)
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines()[:3], ['rust=false', 'web=false', 'e2e=false'])
+        self.assertIn('repo: docs/b.md (documents: their translations and words are checked)', err)
+
+    def test_all_selects_every_area_without_reading_a_repository(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(PICK.main(['--all']), 0)
+        self.assertEqual(out.getvalue().splitlines(), [f'{area}=true' for area in PICK.AREAS])
+
+    def test_a_missing_base_or_head_is_a_usage_error(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stop:
+            PICK.main(['only-one'])
+        self.assertEqual(stop.exception.code, 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

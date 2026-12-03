@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import type { Messages } from '../i18n/en'
 import type { WebPushControl } from '../pwa/useWebPush'
 
-export type GroupId = 'security' | 'connections' | 'org' | 'notices' | 'input' | 'look'
+export type GroupId = 'account' | 'security' | 'connections' | 'org' | 'notices' | 'input' | 'look'
 
 /** What a row may need that more than one of the rows share: who the viewer is, and Web Push in this browser (read once). */
 export interface SettingsContext {
@@ -23,8 +23,10 @@ export interface SettingsRow {
   id: string
   group: GroupId
   title: (t: Messages) => string
-  /** The one line under the heading of the open row. */
-  about: (t: Messages) => string
+  /** The one line under the heading of the open row; a row that has nothing to say beyond its heading has none. */
+  about?: (t: Messages) => string
+  /** A mark before the title in the list, a decoration (the account's face): it says nothing a screen reader would miss. */
+  Lead?: ComponentType
   /** A hook: whether the viewer has the row. */
   useOffer: (context: SettingsContext) => Offer
   /** What the row says of itself in the list: a value from the node, or a bar while it is read. */
