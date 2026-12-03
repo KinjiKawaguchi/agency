@@ -27,6 +27,24 @@ mod tests {
     }
 
     #[test]
+    fn each_failed_read_has_its_own_reason_in_each_language() {
+        for words in [Words::English, Words::Japanese] {
+            let reasons = [
+                words.failed_unreachable(),
+                words.failed_refused(),
+                words.failed_other(),
+            ];
+            let distinct: std::collections::BTreeSet<_> = reasons.iter().collect();
+            assert_eq!(distinct.len(), 3, "{words:?}");
+        }
+        assert_eq!(
+            Words::Japanese.failed_refused(),
+            "ノードは、リクエストの一覧を渡しませんでした。"
+        );
+        assert!(!Words::Japanese.failed_other().is_ascii());
+    }
+
+    #[test]
     fn counts_distinguish_zero_one_and_many_in_each_language() {
         assert_eq!(Words::English.posts(0), "0 posts");
         assert_eq!(Words::English.posts(1), "1 post");
