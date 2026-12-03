@@ -44,3 +44,5 @@ jobs:
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
       - name: Check Android draft lifecycle and its deliberate breaks
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts --module MessageDrafts
+      - name: Check Android draft editor ordering and its deliberate breaks
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts/editor --module DraftEditor
