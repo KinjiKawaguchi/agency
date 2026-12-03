@@ -108,6 +108,8 @@ jobs:
         run: |
           shellcheck -x scripts/ci/flaky-weekly.sh scripts/test/flaky-weekly.sh scripts/test/flaky-fakes/*
           scripts/test/flaky-weekly.sh
+      - name: Test what merge-ready by machine decides and writes
+        run: python3 -m unittest discover -s scripts/test -p 'test_machine_ready.py'
       - name: Check the scripts
         run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/release-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/deploy-macos.sh scripts/test/release-macos.sh scripts/test/deploy-fakes/* scripts/test/release-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
       - name: Test the systemd unit script
