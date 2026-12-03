@@ -213,7 +213,7 @@ const allocations: UnitBudgets = {
     { unit: 'product', capUsd: 150, spentUsd: 30, state: 'ok' }, { unit: 'research', spentUsd: 60 }],
 }
 it.each([
-  ['ja', '制作チームの契約', '調査チームの契約', '調査ノード の「調査チームの契約」と同じ契約だと伝えています。', 'このノード の「制作チームの契約」と同じ契約だと伝えています。', 'https://far.example.test の「max」と同じ契約だと伝えています。'],
+  ['ja', '制作チームの契約', '調査チームの契約', '「調査チームの契約」（調査ノード）と同じ契約だと伝えています。', '「制作チームの契約」（このノード）と同じ契約だと伝えています。', '「max」（https://far.example.test）と同じ契約だと伝えています。'],
   ['en', '制作チームの契約', '調査チームの契約', 'Reports the same subscription as “調査チームの契約” on 調査ノード.', 'Reports the same subscription as “制作チームの契約” on このノード.', 'Reports the same subscription as “max” on https://far.example.test.'],
 ] as const)('says on both cards that two subscriptions report the same one, as the node says (%s)', async (locale, home, remote, homeSays, remoteSays, unread) => {
   show({ funding: sameFunding, locale })
