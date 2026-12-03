@@ -28,7 +28,7 @@ async function linesOf(page: Page, phrase: string): Promise<number[] | undefined
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       const at = (node.textContent ?? '').indexOf(wanted)
-      if (at < 0 || (node.parentElement?.closest('script, style, [hidden]') ?? null) !== null) continue
+      if (at < 0 || (node.parentElement?.closest('script, style, [hidden], .sr-only') ?? null) !== null) continue
       const tops = new Set<number>()
       for (let index = at; index < at + wanted.length; index += 1) {
         const range = document.createRange()

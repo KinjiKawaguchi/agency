@@ -6,6 +6,7 @@
 mod common;
 
 use agency_core::pending_root::{self, MOST_HELD_AIMS_PER_ORG};
+use agency_core::ports::OrgStore;
 use agency_core::targets::{self, TargetChange};
 use agency_core::{kpis, units, ErrorKind};
 use agency_proto::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
@@ -383,6 +384,102 @@ async fn the_same_request_again_while_one_waits_answers_the_same_handle() {
     let other = pending(request(&alice, set("app", "activation", "41", "2027-01-31")).unwrap());
     assert_ne!(first, other);
     assert_eq!(held_ids(&alice).len(), 2);
+}
+
+/// How many requests are made at once, from threads that start together: enough that, without the lock of the org's
+/// versions, several read what waits before any of them writes.
+const AT_ONCE: usize = 24;
+
+/// Makes `changes` at once, each from a thread of its own, and gives each answer.
+fn at_once(alice: &Running, changes: Vec<TargetChange>) -> Vec<agency_core::Result<RootAnswer>> {
+    let start = std::sync::Barrier::new(changes.len());
+    std::thread::scope(|scope| {
+        let asked: Vec<_> = changes
+            .into_iter()
+            .map(|change| {
+                let start = &start;
+                scope.spawn(move || {
+                    start.wait();
+                    request(alice, change)
+                })
+            })
+            .collect();
+        asked.into_iter().map(|one| one.join().unwrap()).collect()
+    })
+}
+
+/// The limit holds for requests that come at once: each counts what waits only once the one before has written
+/// (TLC's counterexample to `LimitHolds` in spec/owner-changes: two requests read the same count and both hold).
+#[tokio::test]
+async fn requests_at_once_never_hold_more_than_the_limit() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let changes = (0..AT_ONCE)
+        .map(|n| set("app", "activation", &n.to_string(), "2027-01-31"))
+        .collect();
+    let answers = at_once(&alice, changes);
+    let held = answers
+        .iter()
+        .filter(|one| matches!(one, Ok(RootAnswer::Pending(_))))
+        .count();
+    assert_eq!(held, MOST_HELD_AIMS_PER_ORG, "{answers:?}");
+    for refused in answers.iter().filter_map(|one| one.as_ref().err()) {
+        assert!(
+            refused
+                .message
+                .contains("too many changes from the owner's app"),
+            "{}",
+            refused.message
+        );
+    }
+    assert_eq!(held_ids(&alice).len(), MOST_HELD_AIMS_PER_ORG);
+}
+
+/// The same change asked for at once is held once, and every request answers its handle (TLC's counterexample to
+/// `OneHandlePerChange`: two requests find nothing waiting and each holds the change).
+#[tokio::test]
+async fn the_same_request_at_once_holds_one_change_under_one_handle() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let changes = (0..AT_ONCE)
+        .map(|_| set("app", "activation", "40", "2027-01-31"))
+        .collect();
+    let handles: std::collections::BTreeSet<String> = at_once(&alice, changes)
+        .into_iter()
+        .map(|one| pending(one.unwrap()))
+        .collect();
+    assert_eq!(handles.len(), 1, "{handles:?}");
+    assert_eq!(held_ids(&alice).len(), 1);
+}
+
+/// A request while a command holds the org's versions tries for the lock a short while and is refused, as the docs say
+/// (503): it holds nothing on a count read beside the command.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_request_while_a_command_holds_the_versions_is_refused_after_a_short_try() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let _command = agency_adapters::files::DataDir::new(alice.data_dir())
+        .lock_versions(&id("acme"), true)
+        .unwrap()
+        .expect("the command takes it");
+    let refused = request(&alice, set("app", "activation", "40", "2027-01-31")).unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Unavailable);
+    assert!(held_ids(&alice).is_empty(), "nothing held");
+}
+
+/// An org the node does not have is refused before its lock file is made: the owner's app cannot leave a file in
+/// `orgs/` for any id it names.
+#[tokio::test]
+async fn a_request_for_an_org_the_node_does_not_have_makes_no_lock_file() {
+    let alice = alice_in_units().await;
+    let refused = targets::request(
+        &alice.node,
+        &id("nonesuch"),
+        set("app", "activation", "40", "2027-01-31"),
+    )
+    .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound);
+    assert!(!alice.data_dir().join("orgs/nonesuch.lock").exists());
 }
 
 #[tokio::test]

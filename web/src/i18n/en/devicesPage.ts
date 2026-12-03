@@ -96,3 +96,10 @@ export const devicesPage = {
   },
   pendingRoot: ['Approved here; it takes effect once the root key’s node signs it: run ', ' there.'] satisfies Around,
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    devicesPage: typeof devicesPage
+  }
+}

@@ -59,3 +59,10 @@ export const metrics = {
     states: { met: 'Met', notMet: 'Not met', undetermined: 'Cannot be told against this objective', unknown: 'Cannot be told yet' },
   },
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    metrics: typeof metrics
+  }
+}

@@ -32,6 +32,30 @@ pub struct PendingRootChange {
     /// The version that carried it, once signed; kept until it expires so a joiner can fetch it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed_version: Option<u64>,
+    /// The version a run of `agency root-sign` signed it into, written before that version is published: a node that
+    /// stops between the version and `signed_version` reads it signed by this, never as waiting to be signed again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing: Option<SigningMark>,
+}
+
+/// The version a held change is about to be published in: its number and its digest, so that a version a command
+/// writes later under the same number is never taken for it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SigningMark {
+    pub version: u64,
+    pub digest: String,
+}
+
+impl PendingRootChange {
+    /// The version that carried it: `signed_version`, or the version its mark names when the store holds that version
+    /// with the same digest. `None` while it waits, a mark whose version was never published included.
+    pub fn signed_in(&self, node: &Node) -> Option<u64> {
+        self.signed_version.or_else(|| {
+            let mark = self.signing.as_ref()?;
+            let kept = node.store().load_org_version(&self.org, mark.version)?;
+            (kept.digest() == mark.digest).then_some(mark.version)
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -298,6 +322,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
         order: last.map_or(1, |last| last + 1),
         change,
         signed_version: None,
+        signing: None,
     })?;
     Ok(RootAnswer::Pending(PendingRootAnswer {
         pending: id,
@@ -314,7 +339,7 @@ pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
         if one.is_expired(node) {
             crate::invites::release_held_invite(node, &one)?;
             node.store().remove_pending_root(&one.id)?;
-        } else if one.signed_version.is_none() {
+        } else if one.signed_in(node).is_none() {
             kept.push(one);
         }
     }
@@ -327,7 +352,7 @@ pub fn refuse(node: &Node, id: &str) -> Result<()> {
         .store()
         .pending_roots()
         .into_iter()
-        .find(|one| one.id == id && one.signed_version.is_none())
+        .find(|one| one.id == id && one.signed_in(node).is_none())
         .ok_or_else(|| Error::not_found(format!("no held change {id}")))?;
     crate::invites::release_held_invite(node, &held)?;
     node.store().remove_pending_root(id)
@@ -347,7 +372,7 @@ pub fn join_answer(node: &Node, org: &Id, id: &str) -> Result<RootAnswer> {
             "no held join of {org} with that handle"
         )));
     };
-    match held.signed_version {
+    match held.signed_in(node) {
         None => Ok(RootAnswer::Pending(PendingRootAnswer {
             pending: held.id,
             message: waiting_message(),
@@ -457,6 +482,16 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
         if let Some((seat, key)) = claimed {
             crate::claims::keep_sign_in(node, org, seat, key)?;
         }
+        // The mark goes first: a node that stops after the version is out and before `settle` reads the change as
+        // signed, and does not list it to be signed a second time (AppliedOnce in spec/owner-changes).
+        let marked = PendingRootChange {
+            signing: Some(SigningMark {
+                version: doc.body.version,
+                digest: doc.digest(),
+            }),
+            ..one.clone()
+        };
+        node.store().put_pending_root(&marked)?;
         crate::orgs::publish(node, doc)?;
         settle(node, one, Some(doc.body.version))?;
         if let Some((seat, key)) = claimed {
