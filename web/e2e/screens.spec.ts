@@ -71,11 +71,11 @@ test('switches the language and keeps it across a reload', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('設定')
   await page.goto('/desk')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('インボックス')
-  await expect(page.locator('.inbox-summary')).toContainText('メンバー 1 人が返信を待っています。')
+  await expect(page.getByRole('region', { name: 'インボックス' }).getByRole('heading', { level: 2, name: /判断が必要/ })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja')
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('インボックス')
-  await expect(page.locator('.inbox-summary')).toContainText('メンバー 1 人が返信を待っています。')
+  await expect(page.getByRole('region', { name: 'インボックス' }).getByRole('heading', { level: 2, name: /判断が必要/ })).toBeVisible()
 })
 
 test('follows the theme the viewer picks', async ({ page }) => {

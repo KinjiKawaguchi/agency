@@ -4,7 +4,6 @@ import type { Messages } from '../en'
 
 export const inbox: Messages['desk']['inbox'] = {
   title: 'インボックス',
-  summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。`,
   search: 'リクエストを検索',
   filter: '絞り込み',
   kindsLabel: '種類',
