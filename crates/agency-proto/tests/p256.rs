@@ -33,8 +33,10 @@ fn public(key: &SigningKey) -> PublicKey {
 }
 
 /// A raw `r‖s` signature over `message` in base64.
+/// Signs as the apps do: with the low `s`, the only one a node takes.
 fn sign(key: &SigningKey, message: &[u8]) -> String {
     let signature: Signature = key.sign(message);
+    let signature = signature.normalize_s();
     STANDARD.encode(signature.to_bytes())
 }
 
@@ -99,8 +101,8 @@ fn signatures_are_ecdsa_sha256_as_raw_r_and_s() {
     let (r, s) = parsed.split_scalars();
     let high_s = Signature::from_scalars(r, -*s).unwrap();
     assert!(
-        read.verify(b"hello", &STANDARD.encode(high_s.to_bytes())),
-        "either S is accepted; replay protection does not depend on the signature bytes"
+        !read.verify(b"hello", &STANDARD.encode(high_s.to_bytes())),
+        "only the low s is taken, so that a document has one valid signature for each key"
     );
     let ed25519 = AccountKey::from_seed([9; 32]).sign(b"hello");
     assert!(!read.verify(b"hello", &ed25519));

@@ -67,7 +67,8 @@ impl PublicKey {
 
     /// Checks a signature in standard base64: Ed25519 (64 bytes, checked strictly: a signature whose `R` or whose
     /// key is of small order, or whose `s` is not reduced, is refused), or for P-256 ECDSA with SHA-256 over the
-    /// message as 64 bytes `r` then `s`.
+    /// message as 64 bytes `r` then `s`, with the low `s` only (at most half the group order), so that a document has
+    /// one valid signature for each key whichever kind it is.
     pub fn verify(&self, message: &[u8], signature: &str) -> bool {
         let Ok(bytes) = STANDARD.decode(signature) else {
             return false;
@@ -92,8 +93,10 @@ fn verify_p256(point: &[u8], message: &[u8], signature: &[u8]) -> bool {
     let Ok(key) = p256::ecdsa::VerifyingKey::from_sec1_bytes(point) else {
         return false;
     };
-    p256::ecdsa::Signature::from_slice(signature)
-        .is_ok_and(|signature| key.verify(message, &signature).is_ok())
+    p256::ecdsa::Signature::from_slice(signature).is_ok_and(|signature| {
+        let is_low_s = signature.normalize_s() == signature;
+        is_low_s && key.verify(message, &signature).is_ok()
+    })
 }
 
 fn read_p256(encoded: &str) -> Result<PublicKey, String> {
@@ -236,6 +239,25 @@ mod tests {
             PublicKey::try_from(weak.encoded()).is_err(),
             "and the key is not read"
         );
+    }
+
+    #[test]
+    fn a_p256_signature_is_taken_with_its_low_s_and_never_with_its_high_s() {
+        use p256::ecdsa::signature::Signer;
+        let key = p256::ecdsa::SigningKey::from_slice(&[0x0b; 32]).unwrap();
+        let point = key.verifying_key().to_sec1_point(false);
+        let public =
+            PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap();
+        let signature: p256::ecdsa::Signature = key.sign(b"hello");
+        let low = signature.normalize_s();
+        let high = p256::ecdsa::Signature::from_scalars(low.r(), -*low.s()).unwrap();
+        assert_ne!(high, low, "the high form of the same signature");
+        assert!(public.verify(b"hello", &STANDARD.encode(low.to_bytes())));
+        assert!(
+            !public.verify(b"hello", &STANDARD.encode(high.to_bytes())),
+            "a valid signature with the high s is refused"
+        );
+        assert!(!public.verify(b"hellO", &STANDARD.encode(low.to_bytes())));
     }
 
     #[test]
