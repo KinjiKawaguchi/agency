@@ -12,12 +12,14 @@ on:
       - .github/workflows/desktop-windows-installer.yml
       - desktop/release/windows/**
       - desktop/release/common.sh
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-windows-installer-${{ github.ref }}
+  group: desktop-windows-installer-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

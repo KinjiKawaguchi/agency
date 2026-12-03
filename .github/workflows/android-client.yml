@@ -27,12 +27,13 @@ on:
       - 'testdata/request-explanation.sample.json'
       - 'testdata/label-hidden-chars.json'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-client-${{ github.ref }}
+  group: android-client-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

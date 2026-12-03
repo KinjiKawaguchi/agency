@@ -23,7 +23,7 @@ export interface ShownAgent {
   state?: PersonState
   orgAgent?: string
   /** `text` is the node's one-line last line; left out for a reply held back, and by a node from before it: never stood in for. */
-  last?: { at: string; kind: 'message' | 'reply'; text?: string }
+  last?: { at: string; kind: LastKind; text?: string }
   isAwaitingReply: boolean
   /** How many of the agent's replies the account has not read, as the node counts them: left out when the node keeps no read marks, so it is never 0 by default and never counted by the client. */
   unread?: number
@@ -61,7 +61,11 @@ export interface ConversationAnswer {
 
 const STATES: readonly PersonState[] = ['working', 'idle', 'away', 'unknown']
 const MESSAGE_STATES: readonly MessageState[] = ['queued', 'delivered', 'expired', 'refused']
-const LAST_KINDS = ['message', 'reply'] as const
+const LAST_KINDS = ['message', 'reply', 'held'] as const
+/** An entry that holds the words searched for has words: a held reply, which has none, is never a hit. */
+const HIT_KINDS = ['message', 'reply'] as const
+/** A kind this client does not know is `unknown`: the entry is still there, so the row says when, never that nothing was written. */
+type LastKind = (typeof LAST_KINDS)[number] | 'unknown'
 const CUSTODIES: readonly Custody[] = ['hardware', 'browser', 'file']
 
 const asObject = (value: unknown, what: string): Raw => {
@@ -103,7 +107,7 @@ const count = (value: unknown): number | undefined => (typeof value === 'number'
 function hitOf(value: unknown): ShownAgent['hit'] {
   if (typeof value !== 'object' || value === null) return undefined
   const given = value as Raw
-  const kind = LAST_KINDS.find((one) => one === given.kind)
+  const kind = HIT_KINDS.find((one) => one === given.kind)
   if (typeof given.id !== 'string' || given.id === '' || typeof given.at !== 'string' || given.at === '' || kind === undefined || typeof given.text !== 'string') return undefined
   return { id: given.id, at: given.at, kind, text: printable(given.text) }
 }
@@ -112,7 +116,7 @@ function agent(raw: unknown): ShownAgent {
   const given = asObject(raw, 'agent')
   const state = stateOf(given.state)
   const last = given.last === undefined ? undefined : asObject(given.last, 'last entry')
-  const lastKind = LAST_KINDS.find((one) => one === last?.kind)
+  const lastKind: LastKind = LAST_KINDS.find((one) => one === last?.kind) ?? 'unknown'
   return {
     org: text(given.org, 'agent org'),
     team: text(given.team, 'agent team'),
@@ -121,7 +125,7 @@ function agent(raw: unknown): ShownAgent {
     label: printable(text(given.label, 'agent label')),
     ...(state === undefined ? {} : { state }),
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
-    ...(last === undefined || lastKind === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined ? {} : { text: printable(text(last.text, 'last line')) }) } }),
+    ...(last === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined || lastKind === 'unknown' ? {} : { text: printable(text(last.text, 'last line')) }) } }),
     isAwaitingReply: flag(given.isAwaitingReply, 'agent awaiting a reply'),
     ...(count(given.unread) === undefined ? {} : { unread: count(given.unread) as number }),
     ...(hitOf(given.hit) === undefined ? {} : { hit: hitOf(given.hit) as NonNullable<ShownAgent['hit']> }),
