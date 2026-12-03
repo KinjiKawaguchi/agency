@@ -11,7 +11,7 @@ import { teamsUnder } from '../subtree'
 import { useTeamStates } from '../../api/queries'
 import { useAgentStates, type AgentReading } from '../useAgentStates'
 import { usePersonStates } from '../usePersonStates'
-import { memberTeamOf, namesOfAgent, namesOfPerson, type MemberTeam } from './agentNames'
+import { isMemberTeamFailed, namesOfAgent, namesOfPerson } from './agentNames'
 import { permissionItems, type PermissionItem } from './permissions'
 import { Line } from '../tabs/state/FlowFeed'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
@@ -82,15 +82,15 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
   const isAgent = member.kind === 'agent'
   const access = useTasksAccess({ org })
   const agents = useAgentStates(org)
-  const persons = usePersonStates(org)
+  const persons = usePersonStates(org, chart.viewer)
   const { readings, isLoading } = isAgent ? agents : persons
   const reading = readings.get(member.id)
   const { orgs } = useTeamStates()
   const states = orgs.find(({ org: ref }) => ref.id === org)
-  const names = isAgent ? namesOfAgent(states, member.id) : namesOfPerson(states, member.id)
-  const team = memberTeamOf(states, member.team)
-  // A person in no team has no state to wait for: the node gives none for them.
-  const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined)
+  const names = isAgent ? namesOfAgent(states, member.id) : namesOfPerson(states, member.id, chart.viewer)
+  const isTeamFailed = isMemberTeamFailed(states, member.team)
+  // A person in no team who is not the viewer has no state to wait for: the node gives none for them.
+  const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined || chart.viewer === member.id)
   return (
     <>
       <header className="person-head">
@@ -108,10 +108,10 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
           {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}
         </div>
       </header>
-      <MemberNow org={org} chart={chart} member={member} reading={reading} team={team} isStateAwaited={isStateAwaited} />
-      {(isAgent || member.team !== undefined) && access !== 'none' ? (
+      <MemberNow org={org} chart={chart} member={member} reading={reading} isTeamFailed={isTeamFailed} isStateAwaited={isStateAwaited} />
+      {(isAgent || member.team !== undefined || reading !== undefined) && access !== 'none' ? (
         <Suspense fallback={<HeldLoading />}>
-          <HeldTasks org={org} chart={chart} identity={names} isAccessAwaited={access === 'loading'} />
+          <HeldTasks org={org} chart={chart} kind={member.kind} identity={names} isAccessAwaited={access === 'loading'} />
         </Suspense>
       ) : null}
       <Permissions org={org} chart={chart} member={member} />
@@ -125,44 +125,50 @@ interface NowProps {
   chart: OrgChart
   member: Member
   reading: AgentReading | undefined
-  team: MemberTeam
+  isTeamFailed: boolean
   isStateAwaited: boolean
 }
 
 /**
- * What a member is doing now: for the viewer's own page, the requests that wait for their answer; and, for an agent and for a person the node names in a team, the events
- * their team reports under their name. What could not be read is said as that, and a state nobody gives is said as unknown, never as nothing having happened.
+ * What a member is doing now: the events their team reports under their name, for an agent and for a person a team names, and what could not be read said as that.
+ * The viewer's own page has, before it, what waits for their answer.
  */
-function MemberNow({ org, chart, member, reading, team, isStateAwaited }: NowProps) {
+function MemberNow({ org, chart, member, reading, isTeamFailed, isStateAwaited }: NowProps) {
   const { t } = useI18n()
   const text = t.unitPerson
   const isAgent = member.kind === 'agent'
-  const isViewer = !isAgent && chart.viewer === member.id
+  const isViewer = chart.viewer === member.id
   const hasEvents = isAgent || reading !== undefined
-  // The viewer's own page talks to them about what waits for them, so it does not carry the third-person heading of the others'.
-  const title = isViewer ? text.now.waiting.title : text.now.title
   return (
-    <section className="person-now" aria-label={title}>
-      <div className="us-head">
-        <h3>{title}</h3>
-        {hasEvents ? (
-          <span className="us-live">
-            <i aria-hidden="true" />
-            {text.now.live}
-          </span>
-        ) : null}
-      </div>
-      {isViewer ? <WaitingOnYou org={org} /> : null}
-      {reading === undefined && !isStateAwaited ? <p className="muted">{unknownState(text, team, isAgent, isViewer)}</p> : null}
-      {hasEvents ? <RecentActivity chart={chart} member={member} reading={reading} /> : null}
-    </section>
+    <>
+      {isViewer ? (
+        <section className="person-now" aria-label={text.now.waiting.title}>
+          <div className="us-head">
+            <h3>{text.now.waiting.title}</h3>
+          </div>
+          <WaitingOnYou org={org} />
+        </section>
+      ) : null}
+      <section className="person-now" aria-label={text.now.title}>
+        <div className="us-head">
+          <h3>{text.now.title}</h3>
+          {hasEvents ? (
+            <span className="us-live">
+              <i aria-hidden="true" />
+              {text.now.live}
+            </span>
+          ) : null}
+        </div>
+        {reading === undefined && !isStateAwaited ? <p className="muted">{unknownState(text, isTeamFailed, isAgent)}</p> : null}
+        {hasEvents ? <RecentActivity chart={chart} member={member} reading={reading} /> : null}
+      </section>
+    </>
   )
 }
 
-/** Why a member has no state: their team could not be read, or it does not say (an agent no participant names; a person the node does not name). Nothing for the viewer's own page, which says what waits for them. */
-function unknownState(text: Messages['unitPerson'], team: MemberTeam, isAgent: boolean, isViewer: boolean): string | null {
-  if (team === 'failed') return text.now.teamFailed
-  if (isViewer) return null
+/** Why a member has no state: their team could not be read, or it does not say (an agent no participant names; a person the node does not name). */
+function unknownState(text: Messages['unitPerson'], isTeamFailed: boolean, isAgent: boolean): string {
+  if (isTeamFailed) return text.now.teamFailed
   return isAgent ? text.now.unreadable : text.now.human
 }
 

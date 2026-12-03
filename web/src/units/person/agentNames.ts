@@ -27,13 +27,11 @@ function namesOf(states: OrgStates | undefined, member: string, read: Reader): A
 
 export const namesOfAgent = (states: OrgStates | undefined, agent: string): AgentNames => namesOf(states, agent, readAgents)
 
-/** How the teams name a person: the participants the node says are them (`personParties`). */
-export const namesOfPerson = (states: OrgStates | undefined, person: string): AgentNames => namesOf(states, person, readPersons)
+/** How the teams name a person: the participants the node says are them (`personParties`), and the viewer's own name for the viewer. */
+export const namesOfPerson = (states: OrgStates | undefined, person: string, viewer: string | undefined): AgentNames =>
+  namesOf(states, person, (teams, org) => readPersons(teams, org, viewer))
 
-/** How the team whose view says what a member is doing stands: not asked for (the member is in no team, or the team is not one the viewer reads), still being read, read, or not readable. */
-export type MemberTeam = 'none' | 'loading' | 'ready' | 'failed'
-
-export function memberTeamOf(states: OrgStates | undefined, team: string | undefined): MemberTeam {
-  const found = team === undefined ? undefined : states?.teams.find(({ ref }) => ref.id === team)
-  return found === undefined ? 'none' : found.state.status === 'loading' ? 'loading' : found.state.status === 'failed' ? 'failed' : 'ready'
+/** Whether the team whose view says what a member is doing could not be read: what the page says then is that, not that the team does not report a state. */
+export function isMemberTeamFailed(states: OrgStates | undefined, team: string | undefined): boolean {
+  return team !== undefined && states?.teams.some(({ ref, state }) => ref.id === team && state.status === 'failed') === true
 }

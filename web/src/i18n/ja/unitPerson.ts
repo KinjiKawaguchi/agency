@@ -28,7 +28,8 @@ export const unitPerson: Messages['unitPerson'] = {
     noProject: 'プロジェクトなし',
     backlog: (count, team) => ({ link: `${team} のバックログに ${count} 件`, rest: '。' }),
     unnamed: 'どのチームにもこのエージェントの名前がないため、タスクを探せません。',
-    unread: (teams) => `${teams.join('、')} は、まだ読めません。そこで抱えているタスクは分かりません。`,
+    unnamedMember: 'どのチームにもこのメンバーの名前がないため、タスクを探せません。',
+    unread: (teams) => `${teams.join('、')} を読めませんでした。そこで抱えているものは分かりません。`,
   },
   permissions: {
     title: '権限',

@@ -159,10 +159,11 @@ describe('the page of a person or an agent', () => {
   it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
     open('/units/studio?person=bob')
     const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
-    expect(screen.queryByText('What they are doing now')).not.toBeInTheDocument()
     await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
     expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
-    expect(now.textContent).not.toContain('A person’s state is shown only')
+    expect(now.textContent).not.toContain('A member’s state is shown only')
+    // What they are doing is a section of its own, as on every member's page, so the owner's page has both.
+    expect(screen.getByRole('region', { name: 'What they are doing now' })).toBeInTheDocument()
   })
 
   it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {

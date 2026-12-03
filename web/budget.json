@@ -7,7 +7,7 @@
     "BudgetTab": 26500,
     "TasksTab": 17000,
     "NewTaskSheet": 19000,
-    "HeldTasks": 25500
+    "HeldTasks": 25700
   },
   "loadDefaultGzip": 24000,
   "totalJsGzip": 400000,

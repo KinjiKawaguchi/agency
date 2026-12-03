@@ -29,7 +29,8 @@ export const unitPerson = {
     noProject: 'No project',
     backlog: (count: number, team: string) => ({ link: `${count} in the backlog of ${team}`, rest: '.' }),
     unnamed: 'Their tasks cannot be found, because no team names them.',
-    unread: (teams: readonly string[]) => `${teams.join(', ')} cannot be read yet, so what they hold there is not known.`,
+    unnamedMember: 'Their tasks cannot be found, because no team names them.',
+    unread: (teams: readonly string[]) => `${teams.join(', ')} could not be read, so what they hold there is not known.`,
   },
   permissions: {
     title: 'Permissions',
