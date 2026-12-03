@@ -118,6 +118,21 @@ class Verdict(unittest.TestCase):
         self.assertEqual(exit_code(passing, base='', default=''), 1, 'two empty names are not the same branch')
         self.assertEqual(exit_code(passing, base='release', default='release'), 0, 'the default branch is whatever the repository says')
 
+    def test_the_log_of_a_wrong_base_says_which_base_and_which_default_branch(self) -> None:
+        import json
+        script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
+        env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+        env.update({'NEEDS': json.dumps(run_needs({'web'})), 'BASE_REF': 'feat/other', 'DEFAULT_BRANCH': 'main'})
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn('feat/other', done.stdout, 'a red pr-result must say why in the log')
+        self.assertIn('main', done.stdout)
+        self.assertIn('web: picked=true', done.stdout, 'the lines of the areas are still printed beside the base')
+        env['BASE_REF'] = 'main'
+        done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0)
+        self.assertNotIn('goes to', done.stdout, 'a pull request to the default branch has no wrong-base line')
+
     def test_a_base_other_than_the_default_branch_is_named_and_a_name_cannot_start_a_log_line(self) -> None:
         self.assertEqual(RESULT.base_problems('main', 'main'), [])
         for base, default in ((None, 'main'), ('main', None), ('', '')):
