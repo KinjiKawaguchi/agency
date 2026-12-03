@@ -69,13 +69,19 @@ expect "and gives no warning" "$(printf '%s' "$output" | grep -c '::warning')" 0
 
 # The mutation run: report only, whatever it finds, unless it is asked to block.
 mutants_script="$PWD/scripts/ci/mutants-in-diff.sh"
+changed=(crates/agency-core/src/a.rs)
 mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Rust line; sets status, output and $work/summary
   rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
   FAKE_STATE="$work/state" FAKE_MODE="$1"; export FAKE_STATE FAKE_MODE
   shift
-  printf -- '--- a/crates/agency-core/src/a.rs\n+++ b/crates/agency-core/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n' > "$work/changes.diff"
-  # The checkout the run reads the changed sources from: the one line the diff adds, in a file with no function.
-  rm -rf "$work/tree"; mkdir -p "$work/tree/crates/agency-core/src"; printf 'new\n' > "$work/tree/crates/agency-core/src/a.rs"
+  # The change: one line added to each file of $changed. The checkout the run reads it from: a workspace whose one member is crates/agency-core,
+  # and in each file the one line the diff adds, with no function around it.
+  : > "$work/changes.diff"; rm -rf "$work/tree"; mkdir -p "$work/tree"
+  printf '[workspace]\nmembers = ["crates/agency-core"]\n' > "$work/tree/Cargo.toml"
+  for file in "${changed[@]}"; do
+    printf -- 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-old\n+new\n' "$file" "$file" "$file" "$file" >> "$work/changes.diff"
+    mkdir -p "$work/tree/$(dirname "$file")"; printf 'new\n' > "$work/tree/$file"
+  done
   set +e
   output="$(cd "$work/tree" && env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
   status=$?
@@ -87,9 +93,9 @@ mutants caught
 expect "mutants that are all caught exit 0" "$status" 0
 summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
 summary_has "all caught" "Every mutant that compiled was caught by a test."
-expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/changes.diff
+expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/mutants-run/judged.diff
 run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- crates/agency-core/src/a.rs
-mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+mutants --in-diff $work/mutants-run/judged.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
 case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a change that every line of is taken in names lines: $(cat "$work/summary")" ;; esac
 
 # What each judged mutant cost is in the summary, the longest first, so that the shards can be sized from the runs.
@@ -121,7 +127,7 @@ summary_has "missed" "shard 2/4"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
 # a caught mutant is not named as a survivor or a timeout: only the table of times (below them) has it
 case "$(sed '/Time of each judged mutant/,$d' "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
-expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
+expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/mutants-run/judged.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
 
 mutants missed MUTANTS_BLOCKING=1
 expect "asked to block, a survivor fails the run" "$status" 1
@@ -144,8 +150,50 @@ mutants none
 expect "a share with no mutant exits 0" "$status" 0
 summary_has "none" "No mutant fell to this share."
 
+# A Rust file in no member of the root workspace (desktop/ has a workspace of its own) is out of cargo-mutants' reach: this run judges nothing of it
+# and does not name its lines as unjudged, whatever it is asked to block; the summary says which files it left. A file of the workspace in the
+# same change is judged as before, and cargo-mutants is given the diff without the files it does not reach.
+changed=(desktop/crates/desktop-words/src/lib.rs)
+mutants caught FAKE_LIST_EMPTY=1 MUTANTS_BLOCKING=1
+expect "a change of a desktop file only is not red, though no mutant is made of it" "$status" 0
+summary_has "desktop only" "This pull request changes no Rust line of the root workspace."
+summary_has "desktop only" "Not judged by this run"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "desktop only" '- `desktop/crates/desktop-words/src/lib.rs`'
+case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a file outside the workspace is named as unjudged: $(cat "$work/summary")" ;; esac
+expect "and nothing is listed, planned or mutated" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
+changed=(desktop/crates/desktop-words/src/lib.rs crates/agency-core/src/a.rs)
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "a change of both: the file of the workspace is still named as unjudged, and the run is red for it" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "both" '- `crates/agency-core/src/a.rs:1: new`'
+case "$(sed '/Not judged by this run/,$d' "$work/summary")" in *"desktop/"*) fail "a file outside the workspace is named as unjudged: $(cat "$work/summary")" ;; esac
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "both" '- `desktop/crates/desktop-words/src/lib.rs`'
+expect "cargo mutants is given the files of the workspace only" "$(grep -c 'desktop' "$work/mutants-run/judged.diff")" 0
+expect "and rust-items is asked for them only" "$(grep -c 'rust-items.*desktop' "$work/state/calls")" 0
+mutants caught
+expect "a change of both, all caught, passes" "$status" 0
+summary_has "both, caught" "3 of 3 mutants judged"
+summary_has "both, caught" "Not judged by this run"
+mutants none
+summary_has "both, no mutant for the share" "No mutant fell to this share."
+summary_has "both, no mutant for the share" "Not judged by this run"
+changed=(crates/agency-core/src/a.rs)
+mutants caught MUTANTS_BLOCKING=1
+expect "a change inside the workspace names no file as not judged" "$(grep -c 'Not judged by this run' "$work/summary")" 0
+# An answer about the workspace that cannot be read is an error, never "everything is in it".
+changed=(crates/agency-core/src/a.rs)
+mutants caught
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"; rm -f "$work/tree/Cargo.toml"
+set +e; output="$(cd "$work/tree" && FAKE_STATE="$work/state" FAKE_MODE=caught PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" 2>&1)"; status=$?; set -e
+expect "a root whose Cargo.toml cannot be read fails the run" "$status" 1
+summary_has "no Cargo.toml" "members of the workspace could not be read"
+expect "and nothing is mutated" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
+
 # The diff the run builds from git is made without quoting a non-ASCII file name, which mutants_unjudged.py reads.
 repo="$work/quote-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
+printf '[workspace]\nmembers = ["src"]\n' > "$repo/Cargo.toml"
 git -C "$repo" init -q -b main
 git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m base
 git -C "$repo" checkout -q -b change

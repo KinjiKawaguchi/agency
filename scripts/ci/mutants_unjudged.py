@@ -20,6 +20,8 @@ its own (a nested function is the function of a listed mutant; any other item ho
 
     mutants_unjudged.py --files <diff> [<config>]
     mutants_unjudged.py <diff> <list.json> <items.json> [<config>]
+    mutants_unjudged.py --inside <root> <diff>
+    mutants_unjudged.py --outside <root> <diff>
 
     <diff>        the change, as `git diff` writes it: the same file cargo-mutants was given as `--in-diff`
     <list.json>   what `cargo mutants --list --json --in-diff <diff>` printed
@@ -32,6 +34,12 @@ cannot give is not guessed): a listing or an items file that is not one, no item
 (the diff is made with `core.quotePath=false`, which leaves those with a quote, a tab or a newline in them). Lines are counted by `\n` alone,
 as git does, and the files are read as they are: a lone `\r` or `\x0b` in a comment is not a line end.
 
+A Rust file that is in no member of the workspace at `<root>` (`desktop/` is a workspace of its own) is one that cargo-mutants of the root does not
+reach, so this run judges nothing of it and has no business naming its lines: `--inside` prints the diff of the files that are in the root's workspace
+(what the run gives cargo-mutants and the check above), `--outside` prints the paths of the others, one to a line, for the summary to say so. The
+members are read from the `[workspace]` table of `<root>/Cargo.toml` (a `members` pattern may end in `*`, and `exclude` is honoured); a root with no
+`[workspace]` table is one package, which holds every file.
+
 A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
 (a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
 """
@@ -40,6 +48,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tomllib
 from pathlib import Path
 from typing import NamedTuple
 
@@ -48,6 +57,7 @@ import machine_ready  # noqa: E402  (the one definition of which files are tests
 
 HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 NEW_FILE = re.compile(r"^\+\+\+ (?:b/)?(.+)$")
+OLD_FILE = re.compile(r"^--- (?:a/)?(.+)$")
 
 
 class Added(NamedTuple):
@@ -167,6 +177,56 @@ def read_text(path: str | Path) -> str:
     return Path(path).read_bytes().decode("utf-8")
 
 
+def workspace_directories(root: Path) -> list[str]:
+    """The directories of the members of the workspace at `root`, from its Cargo.toml, as paths below `root` (`.` for a root that is one package)."""
+    workspace = tomllib.loads(read_text(root / "Cargo.toml")).get("workspace")
+    if workspace is None:
+        return ["."]
+
+    def expand(patterns: list[str]) -> set[str]:
+        return {path.relative_to(root).as_posix() for pattern in patterns for path in root.glob(pattern) if path.is_dir()}
+
+    return sorted(expand(workspace.get("members", [])) - expand(workspace.get("exclude", [])))
+
+
+def in_workspace(path: str, directories: list[str]) -> bool:
+    return any(directory == "." or path.startswith(directory + "/") for directory in directories)
+
+
+def section_path(rows: list[str]) -> str | None:
+    """The file a section of a diff is about: the new name, or the old one for a file that is deleted."""
+    for pattern in (NEW_FILE, OLD_FILE):
+        for row in rows:
+            if (header := pattern.match(row)) and header.group(1) != "/dev/null":
+                path = header.group(1).rstrip("\t")
+                if path.startswith('"'):
+                    raise ValueError(f"a file name that git writes in quotes: {path}")
+                return path
+    return None
+
+
+def sections(diff: str) -> list[tuple[str | None, list[str]]]:
+    """The diff cut at each `diff --git` line, each with its file (None before the first, and for one that names none), in the order of the diff."""
+    cut: list[list[str]] = [[]]
+    for row in diff.split("\n"):
+        if row.startswith("diff --git "):
+            cut.append([])
+        cut[-1].append(row)
+    return [(section_path(rows), rows) for rows in cut]
+
+
+def inside_workspace(diff: str, directories: list[str]) -> str:
+    """The diff without the Rust files that no member of the workspace holds."""
+    kept = [rows for path, rows in sections(diff) if path is None or not path.endswith(".rs") or in_workspace(path, directories)]
+    text = "\n".join(row for rows in kept for row in rows)
+    return text if not text or text.endswith("\n") else text + "\n"
+
+
+def outside_workspace(diff: str, directories: list[str]) -> list[str]:
+    """The Rust files of the diff that no member of the workspace holds, in the order of the diff."""
+    return list(dict.fromkeys(path for path, _ in sections(diff) if path is not None and path.endswith(".rs") and not in_workspace(path, directories)))
+
+
 def changed_files(diff: str, config: dict) -> list[str]:
     """The Rust files outside the tests that the diff adds code to, in the order of the diff."""
     paths = [added.path for added in added_lines(diff) if is_code(added.text) and not machine_ready.is_test_file(added.path, config)]
@@ -226,16 +286,30 @@ def print_unjudged(arguments: list[str]) -> int:
     return 1 if found else 0
 
 
+def print_workspace_split(mode: str, arguments: list[str]) -> int:
+    directories = workspace_directories(Path(arguments[0]))
+    diff = read_text(arguments[1])
+    if mode == "--inside":
+        sys.stdout.write(inside_workspace(diff, directories))
+    else:
+        for path in outside_workspace(diff, directories):
+            print(path)
+    return 0
+
+
 def main(argv: list[str]) -> int:
     arguments = argv[1:]
-    asks_for_files = arguments[:1] == ["--files"]
-    if len(arguments) - asks_for_files not in ((1, 2) if asks_for_files else (3, 4)):
+    mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"]) else None
+    allowed = {"--files": (1, 2), "--inside": (2, 2), "--outside": (2, 2), None: (3, 4)}[mode]
+    if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1]:
         print(__doc__, file=sys.stderr)
         return 2
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     try:
-        return print_changed_files(arguments[1:]) if asks_for_files else print_unjudged(arguments)
+        if mode == "--files":
+            return print_changed_files(arguments[1:])
+        return print_unjudged(arguments) if mode is None else print_workspace_split(mode, arguments[1:])
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"mutants_unjudged: cannot read the input: {error!r}", file=sys.stderr)
         return 2

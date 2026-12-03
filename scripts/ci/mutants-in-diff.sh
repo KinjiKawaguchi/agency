@@ -6,6 +6,8 @@
 # stopped at its time limit with mutants left unjudged ("no survivor" is no answer then), or when an added line outside the test files is one
 # that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py, and rust-items for the
 # items inside a function body: a function under `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
+# A Rust file in no member of the root Cargo workspace (desktop/ is a workspace of its own) is not judged and not named as unjudged: the run leaves
+# it out and the summary says so.
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -35,12 +37,29 @@ if [ ! -s "${diff_file}" ]; then
   exit 0
 fi
 
+# A Rust file in no member of the root workspace (desktop/ is a workspace of its own) is out of reach of this cargo-mutants: it makes no mutant of
+# it, so the run judges nothing of it and the unjudged check below has nothing to say of it. The summary names those files, and what is left of
+# the diff is what everything below works on. Which files are in the workspace is read from ./Cargo.toml; an answer that cannot be read is an error.
+here="$(dirname "$0")"
+cannot_split() { printf '%s\n\n%s\n' "${title}" 'The members of the workspace could not be read (mutants_unjudged.py), so which changed files this run judges is not known.' | say; exit 1; }
+python3 -I -B "${here}/mutants_unjudged.py" --outside . "${diff_file}" > "${work}/outside-workspace.txt" || cannot_split
+python3 -I -B "${here}/mutants_unjudged.py" --inside . "${diff_file}" > "${work}/judged.diff" || cannot_split
+outside_note=""
+if [ -s "${work}/outside-workspace.txt" ]; then
+  # shellcheck disable=SC2016  # the backticks are for Markdown
+  outside_note="$(printf '**Not judged by this run**: Rust files outside the root Cargo workspace, which this cargo-mutants does not reach. A reviewer reads them.\n\n%s\n' "$(sed 's/^/- `/; s/$/`/' "${work}/outside-workspace.txt")")"
+fi
+if [ ! -s "${work}/judged.diff" ]; then
+  printf '%s\n\nThis pull request changes no Rust line of the root workspace.\n\n%s\n' "${title}" "${outside_note}" | say
+  exit 0
+fi
+diff_file="${work}/judged.diff"
+
 # The added lines that no mutant is made of, found by one share only: the answer is the same for every share, and one red leg is enough for
 # the machine (every leg must be green) and for a reviewer. It is asked before the run, which mutates the checkout. An answer that cannot be
 # read is an error, never "none".
 unjudged=""
 if [ "${shard%%/*}" = 0 ]; then
-  here="$(dirname "$0")"
   stop_unjudged() { printf '%s\n\n%s\n' "${title}" "$1" | say; exit 1; }
   listed="${work}/mutants-listed.json"
   cargo mutants --list --json --in-diff "${diff_file}" > "${listed}" \
@@ -89,7 +108,7 @@ case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
   if [ "${status}" -eq 0 ]; then
-    { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"; } | say
+    { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"; [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"; } | say
     blocked_by_unjudged && exit 1
     exit 0
   fi
@@ -131,6 +150,9 @@ costs="$(jq -r '
   fi
   if [ -n "${unjudged}" ]; then
     printf '\n%s\n' "${unjudged_text}"
+  fi
+  if [ -n "${outside_note}" ]; then
+    printf '\n%s\n' "${outside_note}"
   fi
 } | say
 
