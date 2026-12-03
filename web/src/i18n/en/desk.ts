@@ -47,7 +47,6 @@ export const desk = {
     sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
-    discardNote: 'Discarding gives the request back to the pile with what you wrote.',
     discardMessageNote: 'Discarding gives the message back to its conversation to write again.',
     more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.

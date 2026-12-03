@@ -234,6 +234,8 @@ describe('writing to an agent', () => {
     expect(tray).not.toHaveTextContent('The node refused the decision.')
     expect(within(tray).getByRole('button', { name: /^Send again/ })).toBeInTheDocument()
     expect(within(tray).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
+    // A message does give its words back, and the tray says so; no other kind of entry has this note.
+    expect(within(tray).getByText('Discarding gives the message back to its conversation to write again.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Discard/ }))
     expect(await field()).toHaveValue('Please look at #12')
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
