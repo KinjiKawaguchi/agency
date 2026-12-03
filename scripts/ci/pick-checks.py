@@ -51,7 +51,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
-    (('scripts/ci/mutants-in-diff.sh',), ('mutation', 'repo'), 'runs the Rust mutants'),
+    (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
