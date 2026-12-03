@@ -68,6 +68,7 @@ pub fn unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json::Valu
     );
     let unmarked = SignedOrg {
         sequence: None,
+        note: None,
         ..signed.clone()
     };
     assert!(verify_successor(&delegated, &unmarked).is_err());

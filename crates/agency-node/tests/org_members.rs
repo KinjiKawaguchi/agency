@@ -55,6 +55,7 @@ fn fill_the_org(alice: &Running) {
             label: "Erin (outside counsel)".into(),
             ask_about: vec!["contracts".into()],
             relays: vec![id("alice")],
+            added_by: None,
         });
         Ok(())
     })

@@ -62,6 +62,11 @@ pub struct OrgDefinition {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<Agent>>", optional)]
     pub(crate) agents: Vec<Agent>,
+    /// The ids of agents that a version of an agent-held delegation removed: no such version adds one back
+    /// (`agent_unit_keys`). Only the root's version takes an id out. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Id>>", optional)]
+    pub(crate) retired_agents: Vec<Id>,
     pub at: String,
 }
 
@@ -95,7 +100,21 @@ impl OrgDefinition {
             head: None,
             units: vec![],
             agents: vec![],
+            retired_agents: vec![],
             at,
+        }
+    }
+
+    /// The ids of the agents an agent-held delegation removed.
+    pub fn retired_agents(&self) -> &[Id] {
+        &self.retired_agents
+    }
+
+    /// The same definition with these retired agent ids.
+    pub fn with_retired_agents(self, retired_agents: Vec<Id>) -> Self {
+        Self {
+            retired_agents,
+            ..self
         }
     }
 

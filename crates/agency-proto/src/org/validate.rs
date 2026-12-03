@@ -100,6 +100,7 @@ impl OrgDefinition {
         crate::outcome::validate(self)?;
         crate::seat::validate(self)?;
         crate::unit_keys::validate(self)?;
+        crate::agent_unit_keys::validate(self)?;
         self.validate_devices()
     }
 

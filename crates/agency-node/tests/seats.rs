@@ -55,6 +55,7 @@ fn erin() -> External {
         label: "Erin (outside counsel)".into(),
         ask_about: vec!["legal checks".into()],
         relays: vec![id("alice")],
+        added_by: None,
     }
 }
 

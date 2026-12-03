@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 25] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 26] = [
     (
         "crates/agency-proto/src/org/definition.rs",
         "the definition's fields",
@@ -29,6 +29,10 @@ const MAY_NAME_A_HEAD: [(&str, &str); 25] = [
     (
         "crates/agency-proto/src/unit_keys.rs",
         "a unit's key may set heads below its unit only from within its subtree; the key comes from the root's delegation, never from who heads the unit",
+    ),
+    (
+        "crates/agency-proto/src/agent_unit_keys/change.rs",
+        "an agent's key may head a unit only by a member of its subtree, and never changes where the owner is named a head; the key comes from the root's delegation, never from who heads the unit",
     ),
     (
         "crates/agency-proto/src/org_units.rs",

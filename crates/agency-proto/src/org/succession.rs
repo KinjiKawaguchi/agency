@@ -35,6 +35,9 @@ pub enum Succession {
     /// Signed by the key of `unit`'s delegation and marked by the sequencer key: it changes only what is below
     /// that unit (`unit_keys`).
     Unit { unit: Id },
+    /// Signed by the key of an agent-held delegation of `unit` and marked by the sequencer key: it changes only
+    /// what is in that delegation's reach, and no arming change (`agent_unit_keys`).
+    AgentUnit { unit: Id },
 }
 
 /// Whether `next` is the next version of `now`: one version higher, linked to its fingerprint, signed
@@ -113,6 +116,7 @@ fn succession(current: &SignedOrg, next: &SignedOrg) -> Result<Succession, Strin
                 pending: None,
                 sequencer: pending.sequencer.clone(),
                 delegations: vec![],
+                agent_delegations: vec![],
             };
             Succession::RecoveryFinish
         }

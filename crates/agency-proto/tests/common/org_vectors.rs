@@ -225,6 +225,7 @@ pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
         label: "Erin (outside counsel)".into(),
         ask_about: vec!["contract review".into(), "legal checks".into()],
         relays: vec![id("owner")],
+        added_by: None,
     });
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
     assert!(verify_successor(org, &signed).is_ok());
@@ -450,6 +451,7 @@ pub fn rich_org(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
         label: "Counsel".into(),
         ask_about: vec![],
         relays: vec![id("owner")],
+        added_by: None,
     });
     body.revoked
         .push(AccountKey::from_seed([0x0c; 32]).public());

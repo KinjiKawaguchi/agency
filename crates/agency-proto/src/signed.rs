@@ -21,6 +21,9 @@ pub enum Kind {
     /// A version of an org definition signed by a unit's key (agency#684): its kind line names the unit, so a
     /// signature for one unit's subtree is no signature for another's (`Signed::sign_unit`).
     OrgUnit,
+    /// A version of an org definition signed by an agent's unit key (agency#2024): its text names the unit and the
+    /// note, so that neither can be changed after it is signed, and it is no signature of a person's unit key.
+    OrgAgentUnit,
     /// The root's node's mark of a unit-signed version's place in the chain (`SignedOrg::sequence_text`).
     OrgSequence,
     /// A call an agent makes with its agent key (`agent_call::AgentCall`, agency#1167).
@@ -38,6 +41,7 @@ impl Kind {
             Self::Device => "agency/v1/device\n",
             Self::Message => "agency/v1/message\n",
             Self::OrgUnit => "agency/v1/org-unit\n",
+            Self::OrgAgentUnit => "agency/v1/org-agent-unit\n",
             Self::OrgSequence => "agency/v1/org-sequence\n",
             Self::AgentCall => "agency/v1/agent-call\n",
         }
@@ -65,6 +69,11 @@ pub struct Signed<T> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sequence: Option<Sequence>,
+    /// Set only on a version signed by an agent's unit key: where the agent says who asked for the change. The key
+    /// signs it (`Signed::sign_agent_unit`); it decides nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
 }
 
 /// The root's node's mark of a unit-signed version: a signature by the org's sequencer key over
@@ -93,6 +102,13 @@ fn unit_text(unit: &Id, canonical_body: &str) -> Vec<u8> {
     Kind::OrgUnit.message(&format!("{unit}\n{canonical_body}"))
 }
 
+/// The text an agent's unit key signs for `body`: the kind line, the unit's id and the note (empty for none) on a
+/// line each, and the body's canonical JSON. A note never holds a line break (`agent_unit_keys::check_note`).
+fn agent_unit_text(unit: &Id, note: Option<&str>, canonical_body: &str) -> Vec<u8> {
+    let note = note.unwrap_or_default();
+    Kind::OrgAgentUnit.message(&format!("{unit}\n{note}\n{canonical_body}"))
+}
+
 impl<T: Serialize + DeserializeOwned> Signed<T> {
     pub fn sign(kind: Kind, body: T, signer: Id, key: &AccountKey) -> serde_json::Result<Self> {
         let signature = key.sign(&kind.message(&canonical_of(&body)?));
@@ -102,6 +118,7 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             signature,
             unit: None,
             sequence: None,
+            note: None,
         })
     }
 
@@ -119,11 +136,50 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             signature,
             unit: Some(unit),
             sequence: None,
+            note: None,
         })
+    }
+
+    /// Signs `body` with the key of `unit`'s agent-held delegation, as `signer` (the delegation's agent), with a
+    /// note of who asked. It has no mark yet.
+    pub fn sign_agent_unit(
+        body: T,
+        unit: Id,
+        signer: Id,
+        note: Option<String>,
+        key: &AccountKey,
+    ) -> serde_json::Result<Self> {
+        let text = agent_unit_text(&unit, note.as_deref(), &canonical_of(&body)?);
+        Ok(Self {
+            body,
+            signer,
+            signature: key.sign(&text),
+            unit: Some(unit),
+            sequence: None,
+            note,
+        })
+    }
+
+    /// Whether this document is signed by an agent's unit key, `key`, for the unit and with the note it names.
+    pub fn verify_agent_unit(&self, key: &PublicKey) -> bool {
+        let Some(unit) = &self.unit else {
+            return false;
+        };
+        canonical_of(&self.body)
+            .map(|text| {
+                key.verify(
+                    &agent_unit_text(unit, self.note.as_deref(), &text),
+                    &self.signature,
+                )
+            })
+            .unwrap_or(false)
     }
 
     /// Whether this document is signed by a unit's key, `key`, for the unit it names.
     pub fn verify_unit(&self, key: &PublicKey) -> bool {
+        if self.note.is_some() {
+            return false;
+        }
         let Some(unit) = &self.unit else {
             return false;
         };
@@ -147,6 +203,7 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             signature,
             unit: None,
             sequence: None,
+            note: None,
         }))
     }
 
@@ -181,13 +238,14 @@ impl<T: Serialize + DeserializeOwned> Signed<T> {
             signature,
             unit: None,
             sequence: None,
+            note: None,
         })
     }
 
     /// Whether the signature over the body's canonical JSON matches this public key. A document that names a unit or
     /// carries a mark is no document of that kind: it is checked by `verify_unit` alone.
     pub fn verify(&self, kind: Kind, key: &PublicKey) -> bool {
-        if self.unit.is_some() || self.sequence.is_some() {
+        if self.unit.is_some() || self.sequence.is_some() || self.note.is_some() {
             return false;
         }
         canonical_of(&self.body)

@@ -341,6 +341,7 @@ async fn org_members_answer(alice: &Running) -> Value {
             label: "Erin (outside counsel)".into(),
             ask_about: vec!["contracts".into()],
             relays: vec![id("alice")],
+            added_by: None,
         });
         Ok(())
     })

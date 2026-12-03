@@ -29,6 +29,11 @@ pub struct Root {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::unit_keys::Delegation>>", optional)]
     pub delegations: Vec<crate::unit_keys::Delegation>,
+    /// The units whose agents may change what is below them (`agent_unit_keys`). Only the root key sets them, a
+    /// holder removes one below its own, and a finished recovery clears them. Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<crate::agent_unit_keys::AgentDelegation>>", optional)]
+    pub agent_delegations: Vec<crate::agent_unit_keys::AgentDelegation>,
 }
 
 impl Root {
@@ -41,6 +46,7 @@ impl Root {
             pending: None,
             sequencer: None,
             delegations: vec![],
+            agent_delegations: vec![],
         }
     }
 

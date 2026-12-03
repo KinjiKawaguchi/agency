@@ -186,6 +186,7 @@ fn a_p256_device_signs_a_decision() {
         signature,
         unit: None,
         sequence: None,
+        note: None,
     };
     let signed = decision(sign(&key, &Kind::Envelope.message(&text)));
     assert_eq!(

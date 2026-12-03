@@ -54,6 +54,7 @@ async fn world() -> (Running, Memory, Running, Running) {
         label: "Erin (outside counsel)".into(),
         ask_about: vec![],
         relays: vec![id("bob"), id("cara")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &acme, counsel).unwrap();
     alice
@@ -477,6 +478,7 @@ async fn a_party_the_reader_does_not_answer_for_in_the_definition_is_said_of_no_
         label: "Frank (auditor)".into(),
         ask_about: vec![],
         relays: vec![id("cara")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &id("acme"), only_cara).unwrap();
     answers_for_as(&bob, "frank").await;

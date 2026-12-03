@@ -10,6 +10,8 @@ This is the first, bounded slice of #1740, not a proof of the whole protocol.
 | Harness | Symbolic inputs | Assertion |
 | --- | --- | --- |
 | `unit_authority_is_never_root` | Current version 1–256; whether the candidate names a unit and carries its sequence mark | A permitted unit change returns `Unit`, never `Root`, and `verify_root_successor` refuses it. Removing its unit and mark does not promote its signature to root authority. |
+| `agent_unit_authority_is_never_root` | Current version 1–256, with an agent-held delegation; whether the candidate names a unit and carries its sequence mark | A permitted version of an agent's key returns `AgentUnit`, never `Root` or `Unit`, and `verify_root_successor` refuses it. |
+| `an_arming_version_of_an_agents_key_is_never_taken` | Current version 1–256, with an agent-held delegation | A version whose difference arms (adds a person, a device, a team's node or a delegation) is refused by `agent_unit_keys::check_unmarked` and by `verify_successor`, even with a mark. |
 | `chain_cannot_skip_a_version_or_signature_link` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different signer and org | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `completion_requires_a_valid_signature` | All `u8` bodies; `Envelope` or `Org`; valid/invalid signature verdict | `Signed::completed` succeeds exactly when verification succeeds; a failed verification returns `NotCompleted::Signature`. |
 
@@ -52,6 +54,14 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   The production unit succession function still determines `Succession::Unit`.
   Delegation permissions, the sequencer signature, subtree confinement, and
   changes to root fields are not proved here.
+- In the agent-key harnesses, `agent_unit_keys::check_unmarked` (the first one) or
+  `agent_unit_keys::verdict` (the second) is replaced: the first allows any version, the second
+  answers that the version arms. What the harnesses prove is the gate around the difference: a
+  version of an agent's key is `Succession::AgentUnit`, never `Root`, and one that arms is
+  refused. **What the difference leaves as it was** (the root, the owner, members' accounts,
+  roles and keys, every node, budgets and targets outside the reach) is not proved by Kani, whose
+  bounds cannot hold a definition with strings and sets: `tests/agent_unit_keys.rs` checks it as
+  a property over a catalogue of edits, alone and in pairs, run on every `cargo test`.
 
 Recovery, genesis, version exhaustion at `u64::MAX`, parsing unbounded data,
 replay state, storage, the node's clocks, and concurrent updates are outside this
@@ -92,5 +102,7 @@ its property assertion.
 | Remove the org comparison | `chain_cannot_skip_a_version_or_signature_link` |
 | Bypass `next.verify` in root succession | `chain_cannot_skip_a_version_or_signature_link` |
 | Return `Root` from unit succession | `unit_authority_is_never_root` |
+| Return `Root` or `Unit` from an agent's unit succession | `agent_unit_authority_is_never_root` |
+| Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`) | `an_arming_version_of_an_agents_key_is_never_taken` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
 | Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |

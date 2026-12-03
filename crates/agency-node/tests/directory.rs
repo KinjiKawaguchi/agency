@@ -38,6 +38,7 @@ async fn org_of_the_sample() -> (Running, Running) {
         label: "Erin (outside counsel)".into(),
         ask_about: vec!["contract review".into(), "legal checks".into()],
         relays: vec![id("alice"), id("bob")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &acme, erin).unwrap();
     alice

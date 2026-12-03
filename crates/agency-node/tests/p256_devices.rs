@@ -51,6 +51,7 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         signature: STANDARD.encode(signature.to_bytes()),
         unit: None,
         sequence: None,
+        note: None,
     }
 }
 
@@ -125,6 +126,7 @@ fn tablet_added_by_phone(
         signature: STANDARD.encode(signature.to_bytes()),
         unit: None,
         sequence: None,
+        note: None,
     }
 }
 

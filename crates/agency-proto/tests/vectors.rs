@@ -5,6 +5,7 @@ use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
 };
 mod common;
+use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors};
 use common::device_vectors::*;
 use common::org_vectors::*;
 use common::read_vectors::*;
@@ -113,7 +114,11 @@ fn vectors_match_testdata() {
     // The json! above is at the macro's recursion limit, so the newest entries join it here.
     let actual = with_entries(
         actual,
-        [("p256HighS", p256_high_s(&canonical_of(&comment).unwrap()))],
+        [
+            ("p256HighS", p256_high_s(&canonical_of(&comment).unwrap())),
+            ("agentUnitKeys", agent_unit_keys_vectors(&key, &org)),
+            ("labelFold", label_fold_vectors()),
+        ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {
