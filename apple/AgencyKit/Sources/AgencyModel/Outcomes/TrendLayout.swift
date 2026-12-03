@@ -13,11 +13,12 @@ public struct TrendLayout: Equatable, Sendable {
 
     public let spots: [Spot]
 
-    public init(points: [KpiCard.Point], from: String, until: String) {
+    /// - Parameter isFromZero: the numbers are all zero or above and the bottom is 0, so that how high a number stands is read against nothing; otherwise the bottom is the lowest number.
+    public init(points: [KpiCard.Point], from: String, until: String, isFromZero: Bool = false) {
         let first = OutcomeDay.number(from)
         let last = OutcomeDay.number(until)
         let values = points.map(\.value)
-        let low = values.min()
+        let low = isFromZero ? values.min().map { min($0, 0) } : values.min()
         let high = values.max()
         spots = points.compactMap { point in
             guard let first, let last, let day = OutcomeDay.number(point.day), let low, let high else { return nil }

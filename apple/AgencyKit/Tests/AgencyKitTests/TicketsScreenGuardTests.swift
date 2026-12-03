@@ -23,7 +23,7 @@ struct TicketsScreenGuardTests {
 
     /// What the organization screen has to say, each with why.
     static let required: [(code: String, why: String)] = [
-        (".task { await tickets.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
+        (".task { await tickets.refresh() await outcomes?.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
         ("switch shownPage {", "the page drawn is the one on offer, never the raw choice"),
         ("UnderlineTabs( items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits), title: \\.title,", "the switch lists only the pages on offer"),
         ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits)", "the choice falls back to the chart when the tickets are not on offer"),
@@ -66,12 +66,13 @@ struct TicketsScreenGuardTests {
         }
         .task {
             await tickets.refresh()
+            await outcomes?.refresh()
             await talk?.store.refresh()
         }
         private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits) }
         """
         #expect(Self.missing(in: whole).isEmpty)
         #expect(Self.missing(in: whole.replacingOccurrences(of: "await tickets.refresh()", with: "")).count == 1)
-        #expect(Self.missing(in: "// .task { await tickets.refresh() await talk?.store.refresh() }").count == Self.required.count, "a comment is not the line")
+        #expect(Self.missing(in: "// .task { await tickets.refresh() await outcomes?.refresh() await talk?.store.refresh() }").count == Self.required.count, "a comment is not the line")
     }
 }

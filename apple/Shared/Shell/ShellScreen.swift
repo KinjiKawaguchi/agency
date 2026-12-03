@@ -20,7 +20,7 @@ struct ShellScreen: View {
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
+                orgChart: session.orgChart, people: session.people, tickets: session.tickets, outcomes: session.outcomes, talk: talkKit, page: Bindable(model.router).organizationPage,
                 unitToOpen: Bindable(model.router).unitToOpen,
                 onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
                 onOpenOrgResults: { model.router.openResults(of: $0) }, onOpenConversation: { model.router.showConversation($0) }, onSignInAgain: signInAgain,
