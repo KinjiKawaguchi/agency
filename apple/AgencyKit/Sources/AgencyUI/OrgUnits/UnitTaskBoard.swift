@@ -60,7 +60,8 @@ struct BoardColumn: View {
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 StateIcon(state: column.state, isDecorative: true)
-                Text(words).font(.subheadline.weight(.semibold))
+                // The head grows with large text and wraps; the count is never cut.
+                Text(words).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Theme.rowInset)
@@ -91,7 +92,8 @@ struct BoardColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             head
-            if isScrolling { ScrollView { cards } } else { cards }
+            // The last item scrolls clear of the bottom, above a bar or the home indicator, and a short or empty column still has the whole height.
+            if isScrolling { ScrollView { cards.padding(.bottom, Theme.gutter) } } else { cards }
         }
         .accessibilityElement(children: .contain)
     }
