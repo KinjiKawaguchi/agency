@@ -30,6 +30,9 @@ permissions: {}
 
 jobs:
   approve:
+    # A run of any other branch takes no runner: the script below ends at once for it, by the same name (which it checks in full). The condition reads the
+    # branch's name and nothing of the event's words about the run (its conclusion, event or repository): those are decided from the API's answer (agency#1722).
+    if: startsWith(github.event.workflow_run.head_branch, 'release-please--branches--main')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
