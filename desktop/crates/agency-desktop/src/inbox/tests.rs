@@ -1,4 +1,4 @@
-use super::{InboxView, Read, rows::row_id};
+use super::{InboxView, Read, element_ids::row_id};
 use desktop_client::{
     ClientIdentity, Error, ReadClient, ReadResponse, ReadRoute, ReadTransport, Result,
 };

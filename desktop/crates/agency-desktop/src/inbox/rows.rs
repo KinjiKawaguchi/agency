@@ -1,28 +1,8 @@
 //! The groups and their rows. Identity is the scoped key; labels are only shown.
-use super::{InboxView, body::group_label};
-use desktop_inbox::{Excerpt, Group, ItemKey, Row, highlights};
+use super::{InboxView, body::group_label, element_ids::row_id};
+use desktop_inbox::{Excerpt, Group, Row, highlights};
 use gpui::{App, Div, FontWeight, HighlightStyle, SharedString, StyledText, div, prelude::*};
 use gpui_component::{ActiveTheme, button::*, list::ListItem};
-
-/// A stable element id for a row: its scoped key, never its labels.
-pub(super) fn row_id(key: &ItemKey) -> String {
-    let org = key.org();
-    match key {
-        ItemKey::Request { team, request } => format!(
-            "row-{}-{}-{}-{}-{request}",
-            org.account.origin(),
-            org.account.id(),
-            org.org,
-            team.team
-        ),
-        ItemKey::RootChange { change, .. } => format!(
-            "row-{}-{}-{}--{change}",
-            org.account.origin(),
-            org.account.id(),
-            org.org
-        ),
-    }
-}
 
 fn marked(text: String, query: &str, cx: &App) -> StyledText {
     let spans: Vec<_> = highlights(&text, query)

@@ -94,6 +94,8 @@ for name, file, deciding, replacement, test in [
      "a_time_not_in_the_protocols_form_is_not_drawn"),
     ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
      "the_jump_scrolls_to_the_first_explanation"),
+    ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
+     ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",

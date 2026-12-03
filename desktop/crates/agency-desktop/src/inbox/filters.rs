@@ -1,6 +1,10 @@
 //! Search, place and author conditions. Choices are scoped keys; their labels are only shown, so two
 //! teams or authors with the same label stay two choices.
-use super::{InboxView, body::bar};
+use super::{
+    InboxView,
+    body::bar,
+    element_ids::{author_id, scope_id},
+};
 use desktop_components::FilterBar;
 use desktop_inbox::{AuthorKey, List, Row, Scope};
 use gpui::{Div, SharedString, div, prelude::*};
@@ -34,27 +38,6 @@ fn author_labels(rows: &[Row]) -> BTreeMap<AuthorKey, String> {
             Some((author, label))
         })
         .collect()
-}
-
-fn scope_id(scope: &Scope) -> String {
-    match scope {
-        Scope::Org(org) => format!("{}-{}-{}", org.account.origin(), org.account.id(), org.org),
-        Scope::Team(team) => format!(
-            "{}-{}-{}-{}",
-            team.org.account.origin(),
-            team.org.account.id(),
-            team.org.org,
-            team.team
-        ),
-    }
-}
-
-fn author_id(author: &AuthorKey) -> String {
-    format!(
-        "{}-{}",
-        scope_id(&Scope::Team(author.team.clone())),
-        author.participant
-    )
 }
 
 impl InboxView {
