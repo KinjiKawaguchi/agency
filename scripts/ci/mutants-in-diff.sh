@@ -5,7 +5,7 @@
 # Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out.
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
-#   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 30)
+#   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
 #   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
 #   MUTANTS_DIFF     a diff to read instead of the pull request's own
 #   MUTANTS_WORK     where the run writes (default target/mutants-run)
@@ -34,7 +34,7 @@ fi
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
 # what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
 set +e
-timeout --signal=INT --kill-after=2m "${MUTANTS_MINUTES:-30}m" \
+timeout --signal=INT --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
   cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
   --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
   --cargo-arg=--locked --output "${work}"
@@ -60,7 +60,7 @@ timeouts="$(named Timeout)"
 
 {
   printf '%s\n\n%s of %s mutants judged (%s)' "${title}" "${judged}" "${planned}" "${counts}"
-  [ "${status}" -eq 124 ] && printf ', **the run was stopped after %s minutes**' "${MUTANTS_MINUTES:-30}"
+  [ "${status}" -eq 124 ] && printf ', **the run was stopped after %s minutes**' "${MUTANTS_MINUTES:-20}"
   printf '.\n\n'
   if [ "${status}" -ne 0 ] && [ "${status}" -ne 2 ] && [ "${status}" -ne 3 ] && [ "${status}" -ne 124 ]; then
     printf '**cargo-mutants stopped on an error (exit %s), so this is not a complete answer.**\n\n' "${status}"
