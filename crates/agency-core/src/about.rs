@@ -4,6 +4,7 @@
 use crate::config::NodeConfig;
 use crate::error::Result;
 use crate::node::Node;
+use crate::oidc_config::is_sign_out_place;
 use crate::read_auth::{verify_read_once, ReadAuth};
 use agency_proto::about::{About, Capability};
 use agency_proto::client::node_id;
@@ -25,7 +26,17 @@ pub const ACCESS_SIGN_OUT: &str = "/cdn-cgi/access/logout";
 /// said in its place: it would end the provider's session and leave the gateway's, with the person still signed in.
 pub fn sign_out(config: &NodeConfig) -> Option<String> {
     let access = config.access.as_ref().map(|_| ACCESS_SIGN_OUT.to_owned());
-    access.or_else(|| config.oidc.as_ref()?.sign_out_url.clone())
+    // `config.json` may be edited by hand while the node runs (`update_config` reads it without the start's check), so
+    // a value of another form gives no sign-out, never a link.
+    let gateway = || {
+        config
+            .oidc
+            .as_ref()?
+            .sign_out_url
+            .clone()
+            .filter(|place| is_sign_out_place(place))
+    };
+    access.or_else(gateway)
 }
 
 /// What this node tells the app of a guest or a claimant: `this_node`, the oldest app release it serves on each
@@ -115,6 +126,13 @@ mod tests {
             None,
             "the provider's own sign-out would leave the gateway's session"
         );
+        for unchecked in ["javascript:alert(1)", "//evil.example.com/sign_out"] {
+            assert_eq!(
+                sign_out(&config().with_oidc(oidc().with_sign_out_url(unchecked))),
+                None,
+                "a hand-edited value that the start would refuse: {unchecked}"
+            );
+        }
         let gateway = "/oauth2/sign_out?rd=https%3A%2F%2Flogin.example.com%2Flogout";
         assert_eq!(
             sign_out(&config().with_oidc(oidc().with_sign_out_url(gateway))),
