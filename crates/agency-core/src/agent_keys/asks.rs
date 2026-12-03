@@ -197,6 +197,38 @@ mod tests {
         assert!(!has_left(&elsewhere, &filed), "another team's");
     }
 
+    /// A request id is the runtime's own, so two teams of a node may each have one of the same id: only the team the
+    /// key filed it in says so.
+    #[test]
+    fn a_request_is_marked_only_in_the_team_and_org_it_was_filed_in() {
+        let view = open_view();
+        let filed = AgentAsk {
+            request: view.requests[0].id.clone(),
+            ..ask("", "k1")
+        };
+        let via = |org: &str, team: &str| {
+            let other = TeamView {
+                org: Id::parse(org).unwrap(),
+                team: Id::parse(team).unwrap(),
+                ..view.clone()
+            };
+            marked(other, std::slice::from_ref(&filed)).requests[0]
+                .via
+                .clone()
+        };
+        assert_eq!(via("acme", "app").as_deref(), Some(VIA_AGENT_KEY));
+        assert_eq!(
+            via("acme", "web"),
+            None,
+            "another team's request of the same id"
+        );
+        assert_eq!(
+            via("beta", "app"),
+            None,
+            "another org's team of the same name"
+        );
+    }
+
     #[test]
     fn a_revoke_marks_only_its_keys_asks_and_keeps_the_first_time() {
         let first = clock::parse("2026-12-03T11:00:00Z").unwrap();
