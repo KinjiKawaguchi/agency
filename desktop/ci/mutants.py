@@ -64,6 +64,10 @@ run_case(("post-plural", "templates.rs",
 run_case(("literal-value", "templates.rs",
           'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
           "values_are_inserted_once_as_plain_text"), "desktop-words")
+run_case(("root-value-order", "templates.rs",
+          'format!("{member} のブラウザやアプリ「{label}」の追加")',
+          'format!("{label} のブラウザやアプリ「{member}」の追加")',
+          "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
