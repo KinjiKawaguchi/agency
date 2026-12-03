@@ -41,8 +41,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A pull request restores the cache of main and does not save one (see .github/actions/setup-rust). The key is the one the job `rust` of
-      # ci.yml gets by default (`v0-rust-rust-...`), the cache main saves, so that a shard does not build the workspace cold.
+      # A pull request restores the cache of main and does not save one (see .github/actions/setup-rust). The key is the one the job of
+      # rust.yml saves on main (`v0-rust-rust-...`), so that a shard does not build the workspace cold.
       - uses: ./.github/actions/setup-rust
         with:
           save-cache: never

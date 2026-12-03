@@ -137,6 +137,11 @@ class ActionsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue(any(marker in text for marker in SHARED), 'it no longer repeats anything: take it off STILL_INLINE')
 
+    def test_the_mutation_shards_restore_the_cache_that_the_rust_checks_save(self):
+        keys = {name: re.findall(r'shared-key: (\S+)', (WORKFLOWS / name).read_text()) for name in ('rust.yml', 'mutation-rust.yml')}
+        self.assertEqual(keys['rust.yml'], ['rust'])
+        self.assertEqual(keys['mutation-rust.yml'], keys['rust.yml'])
+
 
 if __name__ == '__main__':
     unittest.main()

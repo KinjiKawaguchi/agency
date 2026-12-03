@@ -5,6 +5,11 @@ import { mockNodePlugin } from './vite/mock-node-plugin.ts'
 
 export default defineConfig({
   plugins: [react(), mockNodePlugin(), iconSprite()],
+  // Keep initial code together while shared lazy helpers get independent chunks,
+  // so importing a chart helper does not also load the unit and person screens.
+  build: { rolldownOptions: { output: { codeSplitting: {
+    groups: [{ name: 'initial', tags: ['$initial'] }],
+  } } } },
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder: this folder and that one are what the dev server and the tests may read.
   server: { fs: { allow: ['.', '../design/icons'] } },
   // The end-to-end tests reach the preview server under a named host, as a tunnel does.

@@ -1,0 +1,223 @@
+//! `agency agent-key` (agency#1167, step 2): an agent's key is made where the agent runs, written outside any git work
+//! tree and readable by its user only; the owner of the team's node grants its public half to one agent of a team the
+//! node runs, lists the grants, and revokes one. alice's node runs `acme/app`; the commands run on its data directory
+//! beside the running node.
+mod common;
+
+use common::{agency_in, alice};
+use serde_json::Value;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+/// Runs `agency <args>` on `dir`, off the async runtime: whether it succeeded, and what it printed and said.
+async fn agency(dir: &Path, args: &[&str]) -> (bool, String, String) {
+    let mut command = agency_in(dir);
+    command.args(args);
+    let output = tokio::task::spawn_blocking(move || command.output().unwrap())
+        .await
+        .unwrap();
+    (
+        output.status.success(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+/// The public key `agency agent-key new` printed.
+fn public_key_in(printed: &str) -> String {
+    printed
+        .lines()
+        .find_map(|line| line.strip_prefix("Its public key: "))
+        .expect("the public key is printed")
+        .to_owned()
+}
+
+fn mode(path: &Path) -> u32 {
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+fn grants(dir: &Path) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(dir.join("agent-keys.json")).unwrap()).unwrap()
+}
+
+const NEW: [&str; 8] = [
+    "agent-key",
+    "new",
+    "--org",
+    "acme",
+    "--team",
+    "app",
+    "--as",
+    "dev",
+];
+
+#[tokio::test]
+async fn a_key_made_for_an_agent_is_granted_listed_and_revoked_by_the_node_owner() {
+    let (alice, _) = alice().await;
+    let dir = alice.data_dir();
+    let config = dir.with_file_name("node-config");
+    let keys = config.join("agency/agent-keys");
+    std::fs::create_dir_all(&keys).unwrap();
+    std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (is_made, printed, said) = agency(&dir, &NEW).await;
+    assert!(is_made, "{said}");
+    let file = keys.join("acme-app-dev.key");
+    assert_eq!(mode(&file), 0o600, "only its user reads the key");
+    assert_eq!(mode(&keys), 0o700, "nor lists the directory");
+    let public = public_key_in(&printed);
+    assert!(
+        printed.contains(&format!(
+            "agency agent-key add --org acme --team app --as dev --key {public}"
+        )),
+        "{printed}"
+    );
+    let private = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        !printed.contains(private.trim()),
+        "the private key is never printed"
+    );
+    let (is_made_again, _, said) = agency(&dir, &NEW).await;
+    assert!(!is_made_again, "an existing key file is never replaced");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), private, "{said}");
+
+    let add = |team: &'static str, key: String, days: &'static str| {
+        let dir = dir.clone();
+        async move {
+            agency(
+                &dir,
+                &[
+                    "agent-key",
+                    "add",
+                    "--org",
+                    "acme",
+                    "--team",
+                    team,
+                    "--as",
+                    "dev",
+                    "--key",
+                    &key,
+                    "--days",
+                    days,
+                ],
+            )
+            .await
+        }
+    };
+    let (is_granted, printed, said) = add("app", public.clone(), "30").await;
+    assert!(is_granted, "{said}");
+    assert!(
+        printed.contains("revoke it when the agent's work ends"),
+        "{printed}"
+    );
+    let kept = grants(&dir);
+    assert_eq!(kept.as_array().unwrap().len(), 1);
+    assert_eq!(kept[0]["publicKey"], public.as_str());
+    assert_eq!(kept[0]["participant"], "dev");
+    assert!(kept[0].get("revokedAt").is_none());
+
+    let (is_granted_twice, _, said) = add("app", public.clone(), "30").await;
+    assert!(!is_granted_twice);
+    assert!(said.contains("granted already"), "{said}");
+    let (is_granted_elsewhere, _, said) = add("web", public.clone(), "30").await;
+    assert!(!is_granted_elsewhere);
+    assert!(said.contains("this node runs no team acme/web"), "{said}");
+    let (is_granted_too_long, _, _) = add("app", public.clone(), "366").await;
+    assert!(!is_granted_too_long, "365 days at most");
+
+    let fingerprint = agency_proto::PublicKey::try_from(public.clone())
+        .unwrap()
+        .fingerprint();
+    let (is_listed, printed, _) = agency(&dir, &["agent-key", "list"]).await;
+    assert!(is_listed);
+    let line = printed
+        .lines()
+        .find(|line| line.starts_with(&fingerprint[..16]))
+        .unwrap_or_else(|| panic!("{printed}"));
+    assert!(
+        line.contains("acme/app") && line.contains("dev") && line.contains("active"),
+        "{line}"
+    );
+    assert!(
+        printed.contains("whatever session it was made for"),
+        "{printed}"
+    );
+
+    let (is_revoked, printed, said) =
+        agency(&dir, &["agent-key", "revoke", &fingerprint[..8]]).await;
+    assert!(is_revoked, "{said}");
+    assert!(printed.contains(&fingerprint), "{printed}");
+    assert!(grants(&dir)[0]["revokedAt"].is_string());
+    let (_, printed, _) = agency(&dir, &["agent-key", "list"]).await;
+    assert!(printed.contains("revoked"), "{printed}");
+}
+
+#[tokio::test]
+async fn a_key_is_never_written_inside_a_git_work_tree() {
+    let dir = tempfile::tempdir().unwrap();
+    let tree = dir.path().join("checkout");
+    std::fs::create_dir_all(tree.join(".git")).unwrap();
+    std::fs::create_dir_all(tree.join("src")).unwrap();
+    let out = tree.join("src/dev.key");
+    let mut args = NEW.to_vec();
+    let out_text = out.to_str().unwrap().to_owned();
+    args.extend(["--out", &out_text]);
+    let (is_made, _, said) = agency(&dir.path().join("node"), &args).await;
+    assert!(!is_made);
+    assert!(said.contains("inside the git work tree"), "{said}");
+    assert!(!out.exists());
+
+    let config = dir.path().join("node-config");
+    std::fs::create_dir_all(config.join(".git")).unwrap();
+    let (is_made, _, said) = agency(&dir.path().join("node"), &NEW).await;
+    assert!(
+        !is_made,
+        "nor where the default place is in one (a dotfiles repository)"
+    );
+    assert!(said.contains("inside the git work tree"), "{said}");
+    assert!(!config.join("agency").exists());
+}
+
+#[tokio::test]
+async fn a_name_that_cannot_be_a_file_name_needs_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let node = dir.path().join("node");
+    let mut args = NEW.to_vec();
+    args[7] = "../../escaped";
+    let (is_made, _, said) = agency(&node, &args).await;
+    assert!(!is_made);
+    assert!(said.contains("--out"), "{said}");
+    assert!(!dir.path().join("node-config").exists());
+    assert!(!dir.path().join("escaped.key").exists());
+}
+
+#[tokio::test]
+async fn a_grants_file_that_does_not_parse_is_neither_read_as_no_grants_nor_written_over() {
+    let (alice, _) = alice().await;
+    let dir = alice.data_dir();
+    std::fs::write(dir.join("agent-keys.json"), "not json").unwrap();
+    let key = agency_proto::AccountKey::from_seed([7; 32]).public();
+    let (is_granted, _, said) = agency(
+        &dir,
+        &[
+            "agent-key",
+            "add",
+            "--org",
+            "acme",
+            "--team",
+            "app",
+            "--as",
+            "dev",
+            "--key",
+            &String::from(key),
+        ],
+    )
+    .await;
+    assert!(!is_granted, "{said}");
+    assert!(said.contains("agent-keys.json"), "{said}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("agent-keys.json")).unwrap(),
+        "not json"
+    );
+    let (is_listed, _, _) = agency(&dir, &["agent-key", "list"]).await;
+    assert!(!is_listed);
+}
