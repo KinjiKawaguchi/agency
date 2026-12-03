@@ -44,8 +44,14 @@ pub struct FundingNode {
 pub enum NodeFundingState {
     /// The node answered: its sources, possibly none.
     Read { sources: Vec<FundingCard> },
-    /// No answer that could be shown. `reason` is the home node's own words, never the other node's.
-    Unreachable { reason: String },
+    /// No answer that could be shown. `reason` is the home node's own words, never the other node's. `code` says it
+    /// as a code (docs/protocol.md, "Reason codes"), left out by a node that gives none.
+    Unreachable {
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        code: Option<crate::reason::ReasonCode>,
+    },
     /// The node runs `release`, which does not offer its funding to other nodes, so it was not asked.
     NotOffered { release: String },
     /// The node does not show its funding to this account: it answered as it answers a stranger.

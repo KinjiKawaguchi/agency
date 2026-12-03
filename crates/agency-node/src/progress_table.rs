@@ -88,7 +88,7 @@ pub fn render(progress: &OrgProgress) -> String {
                     let _ = writeln!(out, "{}", funding_line(progress, &entry.node.label, source));
                 }
             }
-            NodeFundingState::Unreachable { reason } => {
+            NodeFundingState::Unreachable { reason, .. } => {
                 let _ = writeln!(
                     out,
                     "{}: not read ({})",

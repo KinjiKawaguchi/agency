@@ -220,6 +220,7 @@ async fn an_answer_of_304_ends_a_wait() {
     failing.failures = 3;
     failing.failing_since = Some(bob.node.now_text());
     failing.error = Some("timed out".into());
+    failing.error_code = Some(agency_proto::reason::ReasonCode::CouldNotReach);
     bob.node
         .store()
         .save_replica(&id("acme"), &id("app"), &failing)
@@ -230,8 +231,13 @@ async fn an_answer_of_304_ends_a_wait() {
 
     let after = replica(&bob);
     assert_eq!(
-        (after.failures, after.failing_since, after.error),
-        (0, None, None)
+        (
+            after.failures,
+            after.failing_since,
+            after.error,
+            after.error_code
+        ),
+        (0, None, None, None)
     );
     assert_eq!(
         answered(&alice, "3xx").await,

@@ -10,6 +10,10 @@ pub struct Replica {
     pub fetched_at: Option<String>,
     pub tried_at: String,
     pub error: Option<String>,
+    /// The reason code of `error`, set by this node from what it saw; left out with no error, and in a replica kept
+    /// before the node set it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<agency_proto::reason::ReasonCode>,
     pub view: Option<TeamView>,
     /// This node's account's name in the team runtime, as the team's node reported it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,5 +62,32 @@ impl Replica {
         let steps = &crate::outbox::BACKOFF_SECONDS;
         let wait = steps[(self.failures as usize - 1).min(steps.len() - 1)];
         clock::parse(&self.tried_at).map(|tried| tried + Duration::seconds(wait))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::reason::ReasonCode;
+
+    #[test]
+    fn the_code_of_an_error_is_kept_with_it_and_left_out_with_none() {
+        let failed = Replica {
+            error: Some("the node answered 500".into()),
+            error_code: Some(ReasonCode::Refused),
+            ..Replica::default()
+        };
+        let kept = serde_json::to_value(&failed).unwrap();
+        assert_eq!(kept["errorCode"], "refused");
+        let read: Replica = serde_json::from_value(kept).unwrap();
+        assert_eq!(read.error_code, Some(ReasonCode::Refused));
+
+        let well = serde_json::to_value(Replica::default()).unwrap();
+        assert!(well.get("errorCode").is_none(), "{well}");
+        let before: Replica = serde_json::from_value(
+            serde_json::json!({ "triedAt": "2026-12-04T10:00:00Z", "error": "no answer" }),
+        )
+        .unwrap();
+        assert_eq!(before.error_code, None, "a replica kept before the code");
     }
 }
