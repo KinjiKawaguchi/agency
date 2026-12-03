@@ -11,7 +11,7 @@ import { UnitWeekly } from './UnitWeekly'
 
 const pending = (value: number | 'clear'): RootChangeRef => ({ id: 'budget-1', org: 'acme', kind: value === 'clear' ? 'clearUnitBudget' : 'setUnitBudget', unit: 'research', member: 'alice', what: 'Change the research budget', receivedAt: '2026-12-03T00:00:00Z', ...(value === 'clear' ? {} : { weeklyBudgetUsd: value }) })
 
-function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void>; meAfterWrite?: Promise<void>; exceeded?: string[] } = {}) {
+function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; writeError?: string; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void>; meAfterWrite?: Promise<void>; exceeded?: string[] } = {}) {
   const writes: { path: string; body: unknown; token: string | null }[] = []
   let held = options.held
   let capability = options.capability !== false
@@ -28,7 +28,7 @@ function show(options: { cap?: number | null; root?: boolean; guest?: boolean; c
       const body = await request.json() as { weeklyBudgetUsd?: number }
       writes.push({ path, body, token: request.headers.get('x-agency-token') })
       await options.wait
-      if (options.writeStatus !== undefined) return Response.json({ error: 'fixture refusal' }, { status: options.writeStatus })
+      if (options.writeStatus !== undefined) return Response.json({ error: options.writeError ?? 'fixture refusal' }, { status: options.writeStatus })
       const value = path.endsWith('/clear') ? 'clear' : body.weeklyBudgetUsd!
       if (options.signed) { cap = value === 'clear' ? undefined : value; return Response.json({ org: 'acme', unit: 'research', version: 2, exceeded: options.exceeded ?? [] }) }
       held = [pending(value)]
@@ -45,11 +45,11 @@ function show(options: { cap?: number | null; root?: boolean; guest?: boolean; c
   return { writes, client, disableWriteCapability: async () => { capability = false; await client.invalidateQueries({ queryKey: ['about'] }) }, sign: async () => { held = undefined; cap = 80; await client.invalidateQueries({ queryKey: ['me'] }) } }
 }
 
-async function open() {
+async function open(locale: 'en' | 'ja' = 'en') {
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: /^(Edit|Set budget)$/ }))
+  await user.click(await screen.findByRole('button', { name: locale === 'ja' ? /^(編集|予算を決める)$/ : /^(Edit|Set budget)$/ }))
   const dialog = await screen.findByRole('dialog')
-  return { user, dialog, input: within(dialog).getByRole('textbox'), submit: within(dialog).getByRole('button', { name: 'Ask for the change' }) }
+  return { user, dialog, input: within(dialog).getByRole('textbox'), submit: within(dialog).getByRole('button', { name: locale === 'ja' ? '変更を送る' : 'Ask for the change' }) }
 }
 
 describe('the budget change sheet', () => {
@@ -150,6 +150,54 @@ describe('the budget change sheet', () => {
     expect(input).toHaveValue('1000001')
     expect(screen.getByText('Budget $50')).toBeInTheDocument()
     if (writeStatus === 403 || writeStatus === 404) expect(submit).toBeDisabled()
+  })
+  it.each(['en', 'ja'] as const)('localizes a 503 and keeps the draft available to send again (%s)', async locale => {
+    const nodeText = 'org acme is being changed by a command on this node; try again in a moment'
+    const { writes } = show({ locale, writeStatus: 503, writeError: nodeText })
+    const { user, input, submit, dialog } = await open(locale)
+    await user.clear(input); await user.type(input, '80'); await user.click(submit)
+    const status = await within(dialog).findByRole('status')
+    expect(status).toHaveTextContent(locale === 'ja'
+      ? 'ノードがいま、受け取れません。少し待って、もう一度送ってください。'
+      : 'The node cannot take it right now. Wait a moment and send this again.')
+    expect(status).toHaveClass('muted')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(nodeText)
+    expect(status).not.toHaveTextContent(/refused|受け付けませんでした/)
+    expect(input).toHaveValue('80')
+    expect(input).toBeEnabled(); expect(submit).toBeEnabled()
+    expect(writes).toHaveLength(1)
+    await user.click(submit)
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes.map(write => write.body)).toEqual([{ weeklyBudgetUsd: 80 }, { weeklyBudgetUsd: 80 }])
+  })
+  it.each(['en', 'ja'] as const)('keeps removal available after a 503 (%s)', async locale => {
+    const { writes } = show({ locale, writeStatus: 503, writeError: 'private node diagnostic' })
+    const { user, input, dialog } = await open(locale)
+    const remove = within(dialog).getByRole('button', { name: locale === 'ja' ? '予算を外す' : 'Remove the budget' })
+    await user.click(remove)
+    await within(dialog).findByRole('status')
+    expect(dialog).not.toHaveTextContent('private node diagnostic')
+    expect(input).toHaveValue('50'); expect(remove).toBeEnabled()
+    await user.click(remove)
+    await waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes.map(write => write.path)).toEqual(Array(2).fill('/api/orgs/acme/units/research/budget/clear'))
+  })
+  it.each(['en', 'ja'] as const)('still shows a 409 as a refusal with its reason (%s)', async locale => {
+    show({ locale, writeStatus: 409, writeError: 'fixture conflict' })
+    const { user, input, submit, dialog } = await open(locale)
+    await user.clear(input); await user.type(input, '80'); await user.click(submit)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja'
+      ? 'ノードが受け付けませんでした: fixture conflict' : 'The node refused it: fixture conflict')
+    expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
+  })
+  it.each(['en', 'ja'] as const)('keeps another server failure distinct from a 503 (%s)', async locale => {
+    show({ locale, writeStatus: 500, writeError: 'fixture server failure' })
+    const { user, input, submit, dialog } = await open(locale)
+    await user.clear(input); await user.type(input, '80'); await user.click(submit)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('fixture server failure')
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
+    expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
   it('allows an over-allocation and refreshes immediately signed values without a waiting notice', async () => {
     show({ signed: true })

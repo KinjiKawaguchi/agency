@@ -17,6 +17,7 @@ export const unitBudgetEditor = {
   budgetStays: (amount: string) => `Until it is signed, the budget stays ${amount}.`,
   budgetStaysUnset: 'Until it is signed, this unit has no weekly budget.',
   budgetInInbox: 'It is listed under Needs a signature in the inbox.',
+  budgetBusy: 'The node cannot take it right now. Wait a moment and send this again.',
   budgetRefused: (reason: string) => `The node refused it: ${reason}`,
   heldOverAllocation: "Once signed, more is given than this unit's budget",
   heldOverAllocationDetail: (given: string, cap: string) => `The units below have ${given} in total; this unit's budget will be ${cap}.`,
