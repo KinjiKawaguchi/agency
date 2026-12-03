@@ -165,7 +165,7 @@ def threads(pid):
 
 def describe_stall(app, window, log):
     """Write what a start that never drew is doing: the windows over it, its threads twice, a second apart, and
-    their stacks. GPUI stops drawing a window X reports as fully covered until an event comes."""
+    their stacks."""
     if not shutil.which("xwininfo"):
         subprocess.run(["sudo", "-n", "apt-get", "install", "-y", "-qq", "x11-utils"], stdout=log, stderr=log)
     for arguments in (["-id", window, "-stats"], ["-root", "-tree"]):
@@ -190,7 +190,7 @@ def launch_and_save(address, locale, theme, width, name, log, before_save):
         window = window_for(app)
         if not first_frame(window, OUTPUT / f"{name}.png"):
             say_dropped(name, log)
-            describe_stall(app, log)
+            describe_stall(app, window, log)
             return False
         command("xdotool", "windowfocus", "--sync", window)
         command("xdotool", "mousemove", "--window", window, "20", "20")
