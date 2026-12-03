@@ -440,8 +440,10 @@ is not wired into the app host. Before enabling real sends, the host must attemp
 to persist drafts per home/account/org/team/agent without gating Send on that
 write, retain the signed message before reporting `KEPT`, and keep
 sending/queued/refused/expired outcomes distinct. `KEPT` means
-retained locally, never delivered. An expired local message has only discard,
-which restores its words for a fresh explicit send; no automatic re-signing.
+retained locally, never delivered. A kept message adds no status line while it is
+sending or waiting for its next automatic try. When local sending stops, offer
+Send again and Discard. A node-refused or node-expired row offers only Send again,
+which restores its words to the field as a new message; no automatic re-signing.
 
 The app module's reusable `MessageDraftStore` persists exact editing text in the
 private, backup-excluded `message-drafts` directory (see [data](../docs/data.md)).
@@ -473,3 +475,22 @@ cleared by the host after the first good write. It has no retry action and adds
 no Send gate. The read/write notices never appear together; neither claims the
 draft was restored. The host must retain the recovery ticket until a successful
 replacement, and keep entered text in memory if writing fails.
+
+`MessageDraftSession` connects a composition to `StoredDrafts` without performing
+IO on the editor dispatcher. Keep the session on the main dispatcher across
+navigation; close it when the admitted connection ends, and retire the home in
+`MessageDraftStore` on disconnect. Closing cancels the worker but cannot interrupt
+an atomic file operation already in progress. The generation check prevents
+that operation from writing into a retired home.
+
+The single worker coalesces pending edits and passes each successful write's
+ticket to the next write. An opening read restores text only before the first
+edit. A failed read retries on the next edit; an unreadable record uses its
+replacement ticket. A stale ticket is terminal for this editor and never causes
+a fresh read that might overwrite another edit or resurrect a discarded draft.
+Storage failure keeps the field and ordinary Send validation; only a successful
+write of the current revision clears the save-failure flag. `complete(KEPT)`
+persists an empty draft only if no newer edit exists. The app host still needs
+to supply the actual signed-message retention and send callbacks; this session
+does not sign or send. Its ordering proof is in
+[DraftEditor](../spec/android-drafts/editor/README.md).

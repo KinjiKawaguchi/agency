@@ -9,7 +9,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import kotlin.random.Random
 
-@org.junit.Ignore("#1857")
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessageDraftSessionTest {
     private val key = ConversationKey("acme", "app", "builder")
