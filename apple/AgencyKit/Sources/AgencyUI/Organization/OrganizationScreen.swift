@@ -16,11 +16,13 @@ public struct OrganizationScreen: View {
     private let onSignInAgain: () -> Void
     private let extraPage: (OrganizationPage) -> AnyView
     @Binding private var page: OrganizationPage
+    @Binding private var unitToOpen: UnitRoute?
 
     /// - Parameters:
     ///   - tickets: the owner's screen of all the work; its page is offered only when the node lets the owner read it.
     ///   - talk: the talk with agents; `nil` draws no "Talk to" on a card.
     ///   - page: the page shown; the shell sets it, for a banner that leads to the participants.
+    ///   - unitToOpen: the unit a link names (the link 組織で見る of a conversation), which the page of units takes; the viewer's own choice of a page forgets it.
     ///   - onOpenConversation: shows a conversation, in the talk entry (a "Talk to" on a card).
     ///   - extraPage: the pages the shell draws (the team overview and the results), which hold their own stores.
     ///   - onOpenDesk: shows the desk, for a team or a participant that waits on the viewer.
@@ -28,7 +30,7 @@ public struct OrganizationScreen: View {
     ///   - onOpenOrgResults: shows the evaluation of one org, a link on the same heading.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, onOpenDesk: @escaping () -> Void,
+        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, unitToOpen: Binding<UnitRoute?> = .constant(nil), onOpenDesk: @escaping () -> Void,
         onOpenTeamDesk: @escaping (TeamScope) -> Void, onOpenOrgResults: @escaping (String) -> Void, onOpenConversation: @escaping (ConversationRoute) -> Void = { _ in },
         onSignInAgain: @escaping () -> Void, extraPage: @escaping (OrganizationPage) -> AnyView = { _ in AnyView(EmptyView()) }
     ) {
@@ -37,6 +39,7 @@ public struct OrganizationScreen: View {
         self.tickets = tickets
         self.talk = talk
         _page = page
+        _unitToOpen = unitToOpen
         self.onOpenDesk = onOpenDesk
         self.onOpenTeamDesk = onOpenTeamDesk
         self.onOpenOrgResults = onOpenOrgResults
@@ -67,14 +70,14 @@ public struct OrganizationScreen: View {
             VStack(spacing: 0) {
                 UnderlineTabs(
                     items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits), title: \.title,
-                    label: Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { page = $0 })
+                    label: Ja.Tabs.organization, selection: Binding(get: { shownPage }, set: { unitToOpen = nil; page = $0 })
                 )
                 .padding(.horizontal, Theme.gutter)
                 switch shownPage {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
                 case .units:
-                    UnitsPage(store: orgChart, talk: talkEntry, onSignInAgain: onSignInAgain)
+                    UnitsPage(store: orgChart, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:
