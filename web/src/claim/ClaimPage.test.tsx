@@ -145,6 +145,7 @@ describe('claiming a seat by link', () => {
     ])('draws the sign-out where the node says it is: %s', async (_name, place) => {
       land({ claim: OTHER_EMAIL, signOut: place })
       expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+      expect(screen.getByRole('alert')).toHaveTextContent('Sign out, then sign in with the address it was sent to.')
     })
 
     it('draws no sign-out when the node lists the capability and has none, and still offers to try again', async () => {
@@ -154,6 +155,9 @@ describe('claiming a seat by link', () => {
       await act(async () => {})
       expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+      // The sentence does not tell the person to use a control that is not there.
+      expect(screen.getByRole('alert')).toHaveTextContent('This link was made for another address. Sign in with the address it was sent to.')
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Sign out')
     })
 
     it.each(['javascript:alert(1)', '//elsewhere.example/logout', 'http://login.example.com/logout', 'logout', '/\\elsewhere.example'])('draws no sign-out for an address it will not follow: %s', async (place) => {
@@ -162,6 +166,7 @@ describe('claiming a seat by link', () => {
       await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
       await act(async () => {})
       expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Sign out')
     })
 
     it('draws nothing in its place while the node has not said, and when it cannot be read', async () => {

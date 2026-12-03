@@ -9,8 +9,9 @@ import './claim.css'
 function Problem({ problem, message, onTryAgain }: { problem: ClaimProblem; message: string; onTryAgain: () => void }) {
   const { t } = useI18n()
   const text = t.claim.problems
-  const sentence = problem === 'failed' ? text.failed(message) : text[problem]
   const signOut = useSignOut(problem === 'other-email')
+  const hasSignOut = signOut.status === 'at'
+  const sentence = problem === 'failed' ? text.failed(message) : problem === 'other-email' && !hasSignOut ? t.claim.otherEmailWithoutSignOut : text[problem]
   return (
     <>
       <p className="device-invalid" role="alert">{sentence}</p>
