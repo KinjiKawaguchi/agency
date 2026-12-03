@@ -179,12 +179,21 @@ describe('the value and the day', () => {
     expect(target.writes).toEqual([])
   })
 
-  it.skip.each(['', '2027-02-30', '2027-13-01', '2027-3-1', '27-03-31', '2027/03/31'])('refuses %j as a day, and sends nothing (#1897)', async (by) => {
+  it.skip.each(['', '2027-02-30', '2027-02-29', '2027-04-31', '2100-02-29', '2027-13-01', '2027-3-1', '27-03-31', '2027/03/31'])('refuses %j as a day, and sends nothing (#1897)', async (by) => {
     const target = open()
     const { user, dialog } = await asking('Edit')
     await fill(user, dialog, '45', by)
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
     expect(dialog.getByText('Choose a date')).toBeInTheDocument()
+    expect(target.writes).toEqual([])
+  })
+
+  it.skip.each(['2028-02-29', '2000-02-29', '2027-04-30', '2027-12-31'])('takes %s, a day of the calendar: a leap day in a leap year (and in a year of four centuries), the last day of a month (#1897)', async (by) => {
+    const target = open()
+    const { user, dialog } = await asking('Edit')
+    await fill(user, dialog, '45', by)
+    expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeEnabled()
+    expect(dialog.queryByText('Choose a date')).toBeNull()
     expect(target.writes).toEqual([])
   })
 
@@ -236,6 +245,18 @@ describe('the held change', () => {
     await waitFor(() => expect(waitingLines()).toHaveLength(1))
     expect(waitingLines()[0]).toHaveTextContent(HELD)
     expect(activation.getByRole('button', { name: 'Edit' })).toBeDisabled()
+  })
+
+  it.skip('keeps saying a removal waits after a reload, from a held clearTarget of /api/me, and the card cannot ask again (#1897)', async () => {
+    open({ held: [{ id: 'a', org: 'acme', kind: 'clearTarget', member: 'alice', unit: 'app', kpi: 'activation', what: 'x', receivedAt: '2026-11-24T11:00:00Z' }] })
+    const activation = await card('Activation')
+    const waiting = await waitingLine()
+    expect(waiting).toHaveTextContent(/Activation/)
+    expect(waiting).toHaveTextContent(/waits for the root key's signature/)
+    expect(waiting).toHaveTextContent(IN_INBOX)
+    expect(waiting).not.toHaveTextContent(/A change of the target/)
+    expect(activation.getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
   })
 
   it.skip('says a target for a KPI the unit has none for will not be there until it is signed (#1897)', async () => {
