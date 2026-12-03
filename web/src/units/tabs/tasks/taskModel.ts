@@ -16,6 +16,8 @@ export interface Task {
   team: string
   ticket: ShownTicket
   project?: { key: string; title: string }
+  /** A ticket the owner asked for that the node has not taken yet: drawn as it was asked for, with a reference that is not the board's, and not opened. */
+  isProvisional?: boolean
 }
 
 /** A project: an epic, with its team. */
@@ -159,3 +161,33 @@ export const pageOf = (total: number, shown: number): { visible: number; rest: n
 export const openCount = (tasks: readonly Task[]): number => tasks.filter(({ ticket }) => ticket.status !== 'done').length
 
 export { progressOf }
+
+/** A place a new ticket can be made at: where the node said (`createWith`), and the project it is a child of, when it is one. */
+export interface Place {
+  /** The `createWith` the node gave: what a `createTicket` names. */
+  place: string
+  /** The project (by its key) the ticket becomes a child of; none for a ticket in no project. */
+  project?: { key: string; title: string }
+}
+
+/** A team of the unit that the owner can make a ticket for, with the places the node gave for it. */
+export interface Creatable {
+  team: string
+  places: readonly Place[]
+}
+
+/**
+ * The teams of the unit a ticket can be made for, and where: a team that gave `createWith` (a ticket in no project) and each of its projects that did. A team that gave none is
+ * not offered, and a place is never made up. No team gives none of them for a node that does not take new tickets.
+ */
+export function creatableOf(teams: readonly TeamTickets[]): readonly Creatable[] {
+  return teams
+    .map((team): Creatable => ({
+      team: team.team,
+      places: [
+        ...(team.createWith === undefined ? [] : [{ place: team.createWith }]),
+        ...team.epics.flatMap((epic) => (epic.createWith === undefined ? [] : [{ place: epic.createWith, project: { key: keyOf(team.team, epic.ref), title: shortTitle(epic.title) } }])),
+      ],
+    }))
+    .filter((creatable) => creatable.places.length > 0)
+}

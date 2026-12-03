@@ -5,7 +5,7 @@ import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
-import { afterFailure, classify, dueEntries, nextDueAt, priorityKey, sendAgain, type OutboxEntry } from './entry'
+import { afterFailure, classify, dueEntries, nextDueAt, priorityKey, sendAgain, ticketKey, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
@@ -34,8 +34,9 @@ const OutboxContext = createContext<Outbox>(NONE)
 /** The decisions in flight, and what is kept off the pile. Outside a provider there are none (a page that never decides). */
 export const useOutbox = (): Outbox => useContext(OutboxContext)
 
-/** What a decision of the log is about, as the desk keys it: a request, or, for a priority, the ticket (a key of its own, which no request has). */
-const itemKeyOf = (entry: DecisionEntry): string => (entry.kind === 'prioritize' ? priorityKey(entry.org, entry.team, entry.target) : `${entry.org}:${entry.team}:${entry.target}`)
+/** What a decision of the log is about, as the desk keys it: a request, or, for a priority, the ticket, or, for a new ticket, the decision itself (a key of its own, which no request has). */
+const itemKeyOf = (entry: DecisionEntry): string =>
+  entry.kind === 'prioritize' ? priorityKey(entry.org, entry.team, entry.target) : entry.kind === 'createTicket' ? ticketKey(entry.org, entry.team, entry.id) : `${entry.org}:${entry.team}:${entry.target}`
 
 const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
   if (error instanceof SignInExpiredError) return { message: error.message, isSignIn: true }
