@@ -45,6 +45,8 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
     ...(query?.get('orgs') === 'more' ? { moreOrgs: true } : {}),
     // A claim link for one seat (agency#201): its code, and how a claim of it ends.
     ...(query?.get('claim') === null || query?.get('claim') === undefined ? {} : { claim: { code: query.get('claim') ?? '', ...(isClaimFailure(query.get('claimFails')) ? { failWith: query.get('claimFails') as ClaimFailure } : {}) } }),
+    // Where the node says a person signs out (`signOut` in `about`): a path or an address; `none` for a node that lists the capability and has none.
+    ...(query?.get('signOut') === null || query?.get('signOut') === undefined ? {} : { signOut: query.get('signOut') === 'none' ? false : (query.get('signOut') ?? '') }),
     // A recovery of the org that was started and waits, as the node says it on `GET /api/me`.
     ...(query?.get('recovery') === '1' ? { recoveries: { acme: { takesEffectAt: new Date(Date.now() + 71 * 3_600_000).toISOString(), newRootKey: 'b7c8d9e0f1a2', replacesRecoveryKey: true } } } : {}),
     // A request addressed to a seat the viewer answers for (its label, as the owner wrote it).
