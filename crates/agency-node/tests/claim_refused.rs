@@ -79,7 +79,10 @@ async fn behind_access_each_refusal_of_the_claim_route_says_where_to_sign_out() 
     .await;
     assert_eq!(status, 403, "{answer}");
     assert_eq!(answer["signOut"], "/cdn-cgi/access/logout", "{answer}");
-    assert!(answer["error"].is_string(), "{answer}");
+    assert_eq!(
+        answer["error"], "that link was made for another address",
+        "the route's own words are kept: {answer}"
+    );
 
     // mallory has no link at all: the guard refuses the sign-in, on both claim routes, before any route runs.
     let (status, about) = call(
@@ -111,6 +114,10 @@ async fn behind_access_each_refusal_of_the_claim_route_says_where_to_sign_out() 
     .await;
     assert_eq!(status, 403, "{answer}");
     assert_eq!(answer["signOut"], "/cdn-cgi/access/logout", "{answer}");
+    assert_eq!(
+        answer["error"], about["error"],
+        "the guard's own words are kept"
+    );
     assert!(!answer.to_string().contains("mallory"), "{answer}");
 
     // No other route's refusal carries it.

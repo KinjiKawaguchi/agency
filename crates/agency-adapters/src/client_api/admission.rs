@@ -22,9 +22,9 @@ use std::sync::PoisonError;
 /// a new one.
 pub const SIGN_IN_AGAIN: &str =
     "sign in again: this sign-in was made with a key the provider does not publish";
-/// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
 /// The refusal of a sign-in the provider vouched for that names nobody the node knows: no owner, guest or claimant.
 const NOBODY_KNOWN: &str = "this sign-in is not the node's owner or a guest of it";
+/// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
 const NO_KEYS: &str = "the sign-in provider's keys cannot be read now; try again in a moment";
 
 /// Whether the request came through Cloudflare (its tunnel or proxy adds these headers).
