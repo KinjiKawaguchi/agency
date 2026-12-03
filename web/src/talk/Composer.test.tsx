@@ -9,7 +9,7 @@ import { createTestNode } from '../test/testDevice'
 
 const PATH = '/talk/acme/app/lead'
 const field = () => screen.findByRole('textbox', { name: 'Message to Lead' })
-const send = () => screen.getByRole('button', { name: 'Send' })
+const send = () => screen.getByRole('button', { name: /^Send/ })
 const sendIsOn = () => waitFor(() => expect(send()).toBeEnabled())
 /** Sends what is written. Send stays off until the page has read which devices the org lists, so a click or a key made before that does nothing: it waits for the button first. */
 const sendNow = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
@@ -21,6 +21,49 @@ const isSend = (request: Request) => request.method === 'POST' && new URL(reques
 
 describe('writing to an agent', () => {
   beforeEach(() => window.sessionStorage.clear())
+
+  it('has the microphone and the send as icon buttons beside the field, and no line about keys or about voice under it', async () => {
+    renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+    const box = await field()
+    expect(send()).toHaveAttribute('title', expect.stringMatching(/^Send \((⌘|Ctrl) Enter\)$/))
+    expect(send().closest('.talk-composer-row')).toContainElement(box)
+    expect(screen.queryByText(/Enter sends/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/voice/i)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['MacIntel', 'Send (⌘ Enter)'],
+    ['iPhone', 'Send (⌘ Enter)'],
+    ['Win32', 'Send (Ctrl Enter)'],
+    ['Linux x86_64', 'Send (Ctrl Enter)'],
+  ])('names the key that sends in the send button, from the machine (%s)', async (platform, name) => {
+    const spy = vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform)
+    renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+    await field()
+    expect(send()).toHaveAccessibleName(name)
+    expect(send()).toHaveAttribute('title', name)
+    spy.mockRestore()
+  })
+
+  it('says how many characters it holds only from 3,600, quiet, and turns to the held colour with the send off only past the most', async () => {
+    renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+    const box = await field()
+    const count = () => document.querySelector('.talk-count')
+    fireEvent.change(box, { target: { value: 'a'.repeat(3_599) } })
+    expect(count()).toBeNull()
+    fireEvent.change(box, { target: { value: 'a'.repeat(3_600) } })
+    expect(count()).toHaveTextContent('3,600 / 4,000')
+    expect(count()).not.toHaveClass('is-over')
+    await sendIsOn()
+    fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS) } })
+    expect(count()).toHaveTextContent('4,000 / 4,000')
+    expect(count()).not.toHaveClass('is-over')
+    expect(send()).toBeEnabled()
+    fireEvent.change(box, { target: { value: 'a'.repeat(MAX_MESSAGE_CHARACTERS + 1) } })
+    expect(count()).toHaveTextContent('4,001 / 4,000')
+    expect(count()).toHaveClass('is-over')
+    expect(send()).toBeDisabled()
+  })
 
   it('signs what is written as a message to the agent by its target and keeps it until the node has it, then shows it in the conversation as the node says', async () => {
     const user = userEvent.setup()
@@ -275,7 +318,7 @@ describe('writing to an agent', () => {
     it('says nothing when the team takes this device’s custody', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing(lead(['browser'])) }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
@@ -288,14 +331,14 @@ describe('writing to an agent', () => {
     it('says nothing for a hardware key when the list has no word of the agent', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing() }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
     it('says nothing for a key kept in hardware', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware' }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
