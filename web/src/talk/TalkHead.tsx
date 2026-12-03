@@ -4,6 +4,7 @@ import { Icon } from '../icons/Icon'
 import { IconButton } from '../icons/IconButton'
 import type { ShownAgent } from '../api/conversationAnswers'
 import { countsOf, teamChoices, type AgentFilter } from './agentFilter'
+import { SEARCH_MOST_CHARACTERS } from './useNodeSearch'
 import './talk.css'
 import '../i18n/areas/core'
 import '../i18n/areas/talk'
@@ -15,13 +16,17 @@ interface Props {
   shown: readonly ShownAgent[]
   filter: AgentFilter
   onChange: (filter: AgentFilter) => void
+  /** The node searches the messages too: the field says so, takes no more than the node does, and the node's answer is what the rows are. */
+  isNodeSearch: boolean
+  /** The replies not read in the whole list, as the node counts them (`totalUnread`): none when the node did not give every count, a team could not be read, or there are none. */
+  unread: number | undefined
 }
 
 /**
  * The head of the list of agents: the search and the choice of teams as icon buttons, the chosen teams as chips that come off, and what is counted as an icon and a number (the
  * agents, and the conversations that wait for a reply). The new replies are counted once the node says which are new.
  */
-export function TalkHead({ agents, shown, filter, onChange }: Props) {
+export function TalkHead({ agents, shown, filter, onChange, isNodeSearch, unread }: Props) {
   const { t, fmt } = useI18n()
   const words = t.talk.head
   const [isSearching, setIsSearching] = useState(false)
@@ -51,6 +56,14 @@ export function TalkHead({ agents, shown, filter, onChange }: Props) {
             <span aria-hidden="true">{fmt.integer(counts.agents)}</span>
             <span className="sr-only">{words.agents(counts.agents, fmt.integer(counts.agents))}</span>
           </li>
+          {unread === undefined || unread === 0 ? null : (
+            <li title={t.desk.inbox.card.newReplies(unread)}>
+              <Icon name="chat" />
+              <i className="talk-dot" aria-hidden="true" />
+              <span aria-hidden="true">{fmt.integer(unread)}</span>
+              <span className="sr-only">{t.desk.inbox.card.newReplies(unread)}</span>
+            </li>
+          )}
           <li title={words.waiting(counts.waiting, fmt.integer(counts.waiting))}>
             <Icon name="clock" />
             <span aria-hidden="true">{fmt.integer(counts.waiting)}</span>
@@ -65,7 +78,8 @@ export function TalkHead({ agents, shown, filter, onChange }: Props) {
           type="search"
           autoFocus
           aria-label={t.icons.words.search}
-          placeholder={words.searchHint}
+          placeholder={isNodeSearch ? words.searchHintNode : words.searchHint}
+          {...(isNodeSearch ? { maxLength: SEARCH_MOST_CHARACTERS } : {})}
           value={filter.query}
           onChange={(event) => onChange({ ...filter, query: event.target.value })}
         />

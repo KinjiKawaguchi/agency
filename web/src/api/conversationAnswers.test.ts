@@ -2,7 +2,7 @@ import conversationSample from '../../../testdata/conversation.client.sample.jso
 import listSample from '../../../testdata/conversation-list.sample.json' with { type: 'json' }
 import { talk as enTalk } from '../i18n/en/talk'
 import { talk as jaTalk } from '../i18n/ja/talk'
-import { readConversation, readConversationList } from './conversationAnswers'
+import { readConversation, readConversationList, readUnread } from './conversationAnswers'
 
 type Raw = Record<string, unknown>
 const list = (): { agents: Raw[]; unavailable: Raw[] } & Raw => structuredClone(listSample) as unknown as { agents: Raw[]; unavailable: Raw[] } & Raw
@@ -156,5 +156,46 @@ describe('one conversation', () => {
     expect(() => readConversation(noId)).toThrow('entry id')
     const { isAwaitingReply: _isAwaitingReply, ...noFlag } = conversation()
     expect(() => readConversation(noFlag)).toThrow('conversation awaiting a reply')
+  })
+})
+
+describe('the count of replies not read, and the hit of a search, in a row of the list', () => {
+  it('reads the count the node gives, 0 included, and leaves it out when the node gives none or something that is not a count', () => {
+    const answer = list()
+    answer.agents[0] = { ...answer.agents[0], unread: 3 }
+    answer.agents[1] = { ...answer.agents[1], unread: 0 }
+    answer.agents[2] = { ...answer.agents[2], unread: -1 }
+    const read = readConversationList(answer)
+    expect(read.agents[0]?.unread).toBe(3)
+    expect(read.agents[1]?.unread).toBe(0)
+    // Never 0 in the place of what the node did not give.
+    expect(read.agents[2]).not.toHaveProperty('unread')
+    for (const bad of [1.5, '2', null, Number.NaN]) {
+      answer.agents[0] = { ...answer.agents[0], unread: bad }
+      expect(readConversationList(answer).agents[0], String(bad)).not.toHaveProperty('unread')
+    }
+    expect(readConversationList(listSample).agents[0]).not.toHaveProperty('unread')
+  })
+
+  it('reads the hit of a search, with its line made printable, and leaves one that lacks a part out', () => {
+    const answer = list()
+    const hit = { id: 'c-0002', at: '2026-11-29T12:01:30Z', kind: 'reply', text: `in review ${String.fromCodePoint(0x202e)}(app#12)` }
+    answer.agents[0] = { ...answer.agents[0], hit }
+    const read = readConversationList(answer).agents[0]?.hit
+    expect(read).toMatchObject({ id: 'c-0002', at: '2026-11-29T12:01:30Z', kind: 'reply' })
+    expect(read?.text).not.toContain(String.fromCodePoint(0x202e))
+    // The owner's own message is a hit too, of kind message.
+    answer.agents[0] = { ...answer.agents[0], hit: { ...hit, kind: 'message' } }
+    expect(readConversationList(answer).agents[0]?.hit).toMatchObject({ id: 'c-0002', kind: 'message' })
+    for (const bad of [{ ...hit, id: '' }, { ...hit, at: undefined }, { ...hit, kind: 'held' }, { ...hit, text: 4 }, 'x', null]) {
+      answer.agents[0] = { ...answer.agents[0], hit: bad }
+      expect(readConversationList(answer).agents[0], JSON.stringify(bad)).not.toHaveProperty('hit')
+    }
+  })
+
+  it('reads the answer to a read mark as a count, and refuses one that is not', () => {
+    expect(readUnread({ unread: 0 })).toBe(0)
+    expect(readUnread({ unread: 4 })).toBe(4)
+    for (const bad of [{}, { unread: -1 }, { unread: 1.5 }, { unread: '2' }, null, []]) expect(() => readUnread(bad), JSON.stringify(bad)).toThrow()
   })
 })
