@@ -440,5 +440,7 @@ is not wired into the app host. Before enabling real sends, the host must attemp
 to persist drafts per home/account/org/team/agent without gating Send on that
 write, retain the signed message before reporting `KEPT`, and keep
 sending/queued/refused/expired outcomes distinct. `KEPT` means
-retained locally, never delivered. An expired local message has only discard,
-which restores its words for a fresh explicit send; no automatic re-signing.
+retained locally, never delivered. A locally stopped message offers retry of its
+original signed document and discard. A node-refused or node-expired message
+offers only returning its words to the field for a new explicit send. There is
+no automatic re-signing and no added status while a kept message retries.
