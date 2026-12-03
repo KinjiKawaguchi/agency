@@ -29,6 +29,7 @@ fn copy(message: MessageFromAgent, taken_at: Option<&str>) -> CopiedMessage {
     CopiedMessage {
         message,
         taken_at: taken_at.map(str::to_owned),
+        via: None,
     }
 }
 

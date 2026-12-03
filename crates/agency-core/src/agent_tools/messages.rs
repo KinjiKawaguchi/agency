@@ -58,7 +58,7 @@ pub struct TakenEntry {
 }
 
 /// The participant `name` of `team` as an agent the runtime offers: its `talkWith`, or 403.
-async fn sender(node: &Node, org: &Id, team: &Id, name: &str, by: By) -> Result<String> {
+async fn sender(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Result<String> {
     let (_, view) = agent_of(node, org, team, name, by).await?;
     talk_target_of(&view, name).ok_or_else(|| {
         Error::new(
@@ -76,7 +76,7 @@ pub async fn write(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
     to_send: ToSend,
 ) -> Result<Written> {
     let from = sender(node, org, team, name, by).await?;
@@ -88,16 +88,18 @@ pub async fn write(
         text: to_send.text,
         in_reply_to: to_send.in_reply_to,
     };
-    Ok(match agent_messages::send(node, org, outgoing).await? {
-        Sent::Taken(id) => Written {
-            id,
-            state: SentState::Taken,
+    Ok(
+        match agent_messages::send_with_key(node, org, outgoing, by.agent_key()).await? {
+            Sent::Taken(id) => Written {
+                id,
+                state: SentState::Taken,
+            },
+            Sent::Queued(id) => Written {
+                id,
+                state: SentState::Queued,
+            },
         },
-        Sent::Queued(id) => Written {
-            id,
-            state: SentState::Queued,
-        },
-    })
+    )
 }
 
 /// What `name` of `team` wrote, and what this node took for it, oldest first.
@@ -106,7 +108,7 @@ pub async fn log_of(
     org: &Id,
     team: &Id,
     name: &str,
-    by: By,
+    by: &By,
 ) -> Result<AgentMessageLog> {
     let me = sender(node, org, team, name, by).await?;
     let sent = node

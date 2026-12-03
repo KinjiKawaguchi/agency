@@ -129,6 +129,29 @@ def is_painted(window, path):
     return False
 
 
+def first_frame(window, path):
+    """Whether the window shows its first frame within 20 s, before anything is sent to it. The window is sized only
+    after that: a size changed while the first frame is drawn can drop it (the renderer finds its surface out of date
+    and shows nothing), and nothing draws again until an event comes. On slower runners every Japanese start, whose
+    first frame takes longest, stayed one colour that way."""
+    for _ in range(40):
+        command("import", "-window", window, str(path))
+        if int(command("identify", "-format", "%k", str(path))) > 1:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+DROPPED = "surface is out of date"
+
+
+def say_dropped(name, log):
+    """Name a start whose renderer dropped a frame, from the GPUI log the development run writes."""
+    log.flush()
+    if DROPPED in pathlib.Path(log.name).read_text(errors="replace"):
+        print(f"{name}: the renderer dropped a frame ({DROPPED})", flush=True)
+
+
 def threads(pid):
     """Each thread's name, state and CPU ticks, from /proc."""
     found = []
@@ -142,7 +165,7 @@ def threads(pid):
 
 def describe_stall(app, window, log):
     """Write what a start that never drew is doing: the windows over it, its threads twice, a second apart, and
-    their stacks. GPUI stops drawing a window X reports as fully covered until an event comes."""
+    their stacks."""
     if not shutil.which("xwininfo"):
         subprocess.run(["sudo", "-n", "apt-get", "install", "-y", "-qq", "x11-utils"], stdout=log, stderr=log)
     for arguments in (["-id", window, "-stats"], ["-root", "-tree"]):
@@ -165,13 +188,18 @@ def launch_and_save(address, locale, theme, width, name, log, before_save):
                            stdout=log, stderr=subprocess.STDOUT)
     try:
         window = window_for(app)
+        if not first_frame(window, OUTPUT / f"{name}.png"):
+            say_dropped(name, log)
+            describe_stall(app, window, log)
+            return False
         command("xdotool", "windowfocus", "--sync", window)
         command("xdotool", "mousemove", "--window", window, "20", "20")
-        command("xdotool", "windowsize", "--sync", window, str(width), "821")
+        # The window opens at 1000 x 720, so this is always one change of size, never two in a row.
         command("xdotool", "windowsize", "--sync", window, str(width), "820")
         time.sleep(2)
         before_save(window)
         painted = is_painted(window, OUTPUT / f"{name}.png")
+        say_dropped(name, log)
         if not painted:
             describe_stall(app, window, log)
             # An idle window draws again on an event: raise it and click the heading's text, which does nothing.
@@ -252,6 +280,8 @@ def main():
     identities = {(client, api) for _, client, api in Node.calls}
     assert identities == {IDENTITY}, identities
     print(f"{len(Node.calls)} node reads, all with the binary identity", flush=True)
+    logs = [path.read_text(errors="replace") for path in OUTPUT.glob("inbox-*.log")]
+    assert any("agency-desktop [" in text for text in logs), "a development run writes GPUI's log on standard error"
     assert all(captured), f"{captured.count(False)} of {len(captured)} states did not draw"
 
 
