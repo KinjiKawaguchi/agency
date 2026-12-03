@@ -4,7 +4,10 @@ use desktop_client::{
 };
 use desktop_inbox::{AccountKey, Group};
 use desktop_words::Words;
-use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{
+    AppContext, Bounds, Entity, Modifiers, TestAppContext, VisualTestContext, WindowBounds,
+    WindowOptions,
+};
 use gpui_component::Root;
 use serde_json::{Value, json};
 use std::sync::{
@@ -92,10 +95,34 @@ impl Harness<'_> {
     fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
+    /// Whether the view as it is now, drawn once in a window of its own, shows the selector. A window keeps
+    /// every selector it has ever drawn in its frames' debug map, so only a new window can say one went away.
+    /// Opening it draws it at the end of the update and runs no task, so a read under way stays under way.
     fn shows(&mut self, selector: &'static str) -> bool {
-        self.visual.debug_bounds(selector).is_some()
+        let view = self.view.clone();
+        let app = self.visual.cx.clone();
+        let window = app
+            .update(|cx| {
+                let bounds = Bounds::maximized(None, cx);
+                cx.open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(bounds)),
+                        ..Default::default()
+                    },
+                    |window, cx| cx.new(|cx| Root::new(view, window, cx)),
+                )
+            })
+            .unwrap();
+        let mut fresh = VisualTestContext::from_window(*window, &app);
+        let shown = fresh.debug_bounds(selector).is_some();
+        fresh.update(|window, _| window.remove_window());
+        shown
     }
     fn click(&mut self, selector: &'static str) {
+        assert!(
+            self.shows(selector),
+            "{selector} is on screen to be clicked"
+        );
         let bounds = self.visual.debug_bounds(selector).expect(selector);
         self.visual
             .simulate_click(bounds.center(), Modifiers::default());
