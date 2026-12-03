@@ -260,6 +260,11 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .fallback(pages::page)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(middleware::from_fn_with_state(api.clone(), guard))
+        // Around the guard, so that its refusal of a claim route also says where to sign out (`ClaimRefused`).
+        .layer(middleware::from_fn_with_state(
+            api.clone(),
+            claimants::with_sign_out,
+        ))
         // Added after the guard, so they answer without an Access sign-in: Apple's and Google's verifiers fetch
         // the two files, and the app redeems before it has a session.
         .route(ASSOCIATION_PATH, get(app_links::association))
