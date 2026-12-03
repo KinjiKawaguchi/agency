@@ -65,6 +65,23 @@ describe('where the node sends notices', () => {
     expect(card.getAllByRole('listitem').map((row) => within(row).getAllByText(/./)[0]?.textContent)).toEqual(['Old iPad', 'Alice’s iPhone'])
   })
 
+  it('lists a registration whose time cannot be read last, with the word for it and never the string', async () => {
+    const node = await nodeWith(['iphone-of-laptop', 'old-ipad'])
+    // The node lists the iPhone first, and gives its registration a time that is not one.
+    const unreadable = createApiClient(async (request) => {
+      const reply = await node.handle(request)
+      if (new URL(request.url, 'http://mock.local').pathname !== '/api/push/tokens' || request.method !== 'GET') return reply
+      const list = (await reply.json()) as { tokens: Array<{ label: string; registeredAt: string }> }
+      return new Response(JSON.stringify({ tokens: list.tokens.map((token) => (token.label === 'Alice’s iPhone' ? { ...token, registeredAt: 'not a time' } : token)) }), { headers: { 'content-type': 'application/json' } })
+    })
+    renderApp({ path: '/settings?item=notices', node, client: unreadable, enrolled: true })
+    const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
+    await card.findByText('Old iPad')
+    expect(card.getAllByRole('listitem').map((row) => within(row).getAllByText(/./)[0]?.textContent)).toEqual(['Old iPad', 'Alice’s iPhone'])
+    expect(card.getByText(/Time not known/)).toBeInTheDocument()
+    expect(card.queryByText(/not a time/)).not.toBeInTheDocument()
+  })
+
   it('says nothing of a device for a node that does not tie registrations to devices', async () => {
     const node = await nodeWith(['old-ipad'], { pushDevice: false })
     renderApp({ path: '/settings?item=notices', node, enrolled: true })

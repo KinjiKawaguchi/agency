@@ -54,6 +54,7 @@ export const person = {
 
 export const time = {
   justNow: 'just now',
+  unknown: 'Time not known',
 } as const
 
 export const loading = {

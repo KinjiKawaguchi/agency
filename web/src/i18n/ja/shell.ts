@@ -55,6 +55,7 @@ export const person: Messages['person'] = {
 
 export const time: Messages['time'] = {
   justNow: 'たった今',
+  unknown: '時刻は分かりません',
 }
 
 export const loading: Messages['loading'] = {
