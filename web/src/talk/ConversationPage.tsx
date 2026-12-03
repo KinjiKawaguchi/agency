@@ -17,7 +17,10 @@ import { CustodyNotice } from './CustodyNotice'
 import { Entry, KeptEntry } from './entries'
 import { presenceOf } from './presence'
 import { readInterval } from './readInterval'
+import { useOnScreen } from './useOnScreen'
+import { useReadMark } from './useReadMark'
 import { useScrollToEnd } from './useScrollToEnd'
+import { useTalkCapabilities } from './useTalkCapabilities'
 import { useTalkAccess } from './useTalkAccess'
 import './talk.css'
 import '../i18n/areas/talk'
@@ -78,6 +81,10 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   const chat = useRef<HTMLDivElement>(null)
   // What comes at the bottom takes the owner there: the first time the thread is drawn, a message sent, a reply that arrives.
   useScrollToEnd(total, conversation.readAt !== undefined, chat)
+  // The newest entry of the conversation that the node holds, once it has been on the screen, is what the owner has read: the node counts the replies after it, and keeps the mark for every client.
+  const end = useRef<HTMLDivElement>(null)
+  const { canCountUnread } = useTalkCapabilities()
+  useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: useOnScreen(end), isOffered: canCountUnread })
   return (
     <div className="talk-chat" ref={chat}>
       <Link className="talk-back" to="/talk">{t.talk.back}</Link>
@@ -123,6 +130,7 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
           </ol>
         </>
       )}
+      <div ref={end} className="talk-end" aria-hidden="true" />
       <div className="talk-dock">
         {conversation.isAwaitingReply ? (
           <p className="talk-waiting" role="status">

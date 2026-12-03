@@ -15,6 +15,10 @@ export const talk: Messages['talk'] = {
   awaitingReply: '返信待ち',
   head: {
     searchHint: '名前とチーム',
+    searchHintNode: '名前、チーム、メッセージ',
+    searching: '検索しています…',
+    searchFailed: '検索できませんでした。',
+    searchAgain: 'もう一度読み込む',
     teams: 'チーム',
     agents: (_count: number, shown: string) => `${shown} 体`,
     waiting: (_count: number, shown: string) => `返信を待っている会話 ${shown} 件`,

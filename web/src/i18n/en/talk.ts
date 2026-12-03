@@ -14,6 +14,10 @@ export const talk = {
   // The head of the list: the search and the team choices are icon buttons (the words of the icons name them), what is counted is an icon and a number.
   head: {
     searchHint: 'Names and teams',
+    searchHintNode: 'Names, teams and messages',
+    searching: 'Searching…',
+    searchFailed: 'The search could not be run.',
+    searchAgain: 'Read again',
     teams: 'Teams',
     agents: (count: number, shown: string) => `${shown} ${count === 1 ? 'agent' : 'agents'}`,
     waiting: (count: number, shown: string) => `${shown} ${count === 1 ? 'conversation is' : 'conversations are'} waiting for a reply`,
