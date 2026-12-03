@@ -47,7 +47,6 @@ export const desk = {
     sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
-    discardNote: 'Discarding gives the request back to the pile with what you wrote.',
     discardMessageNote: 'Discarding gives the message back to its conversation to write again.',
     more: (count: number) => `+${count} more`,
     // What the team's node said when it refused a priority, in words of this page.
@@ -89,3 +88,10 @@ export const desk = {
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
   },
 } as const
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    desk: typeof desk
+  }
+}
