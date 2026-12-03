@@ -12,3 +12,18 @@ pr-changes
 proto-kani
 mutation-rust
 mutation-web
+# The checks of pr.yml (the run beside the per-area workflows): none is judged until it replaces them.
+changes
+pr-result
+area-repo / conflict-markers
+area-repo / words
+area-repo / doc-translations
+area-repo / linux-scripts
+area-repo / vectors-append-only
+area-rust / test
+area-apple / apple-package
+area-apple / apple-scripts
+area-web / test
+area-e2e / browser
+area-e2e / nodes
+area-workflows / workflow-lint
