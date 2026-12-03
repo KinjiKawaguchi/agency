@@ -3,6 +3,7 @@ import http.server
 import json
 import os
 import pathlib
+import shutil
 import socket
 import subprocess
 import threading
@@ -109,6 +110,30 @@ def is_painted(window, path):
     return False
 
 
+def threads(pid):
+    """Each thread's name, state and CPU ticks, from /proc."""
+    found = []
+    for task in sorted(pathlib.Path(f"/proc/{pid}/task").iterdir()):
+        stat = (task / "stat").read_text()
+        name = stat[stat.index("(") + 1:stat.rindex(")")]
+        fields = stat[stat.rindex(")") + 2:].split()
+        found.append(f"{task.name} {name} {fields[0]} utime={fields[11]}")
+    return found
+
+
+def describe_stall(app, log):
+    """Write what a start that never drew is doing: its threads twice, a second apart, and their stacks."""
+    log.write("threads:\n" + "\n".join(threads(app.pid)) + "\n")
+    time.sleep(1)
+    log.write("a second later:\n" + "\n".join(threads(app.pid)) + "\n")
+    if not shutil.which("gdb"):
+        subprocess.run(["sudo", "-n", "apt-get", "install", "-y", "-qq", "gdb"], stdout=log, stderr=log)
+    stacks = subprocess.run(["sudo", "-n", "gdb", "-p", str(app.pid), "-batch", "-ex", "thread apply all bt 40"],
+                            capture_output=True, text=True, timeout=120)
+    log.write(stacks.stdout + stacks.stderr)
+    log.flush()
+
+
 def launch_and_save(address, locale, theme, width, name, log, before_save):
     app = subprocess.Popen([str(BINARY), "--development-node", address, "--language", locale,
                             "--appearance", theme, "--development-account", "alice"],
@@ -121,14 +146,18 @@ def launch_and_save(address, locale, theme, width, name, log, before_save):
         command("xdotool", "windowsize", "--sync", window, str(width), "820")
         time.sleep(2)
         before_save(window)
-        return is_painted(window, OUTPUT / f"{name}.png")
+        painted = is_painted(window, OUTPUT / f"{name}.png")
+        if not painted:
+            describe_stall(app, log)
+        return painted
     finally:
         app.terminate()
         app.wait(timeout=10)
 
 
 def capture(address, state, locale, theme, width, before_save=lambda _: None):
-    """Capture one state; a start whose window never draws is named in the log and started again, at most three times."""
+    """Capture one state; a start whose window never draws is described in its log and started again, at most
+    three times. Says whether the state was captured, so that every state is tried before the run fails."""
     Node.state = state
     name = f"inbox-{state}-{locale}-{theme}-{width}"
     with (OUTPUT / f"{name}.log").open("w") as log:
@@ -137,8 +166,10 @@ def capture(address, state, locale, theme, width, before_save=lambda _: None):
                 break
             print(f"{name}: start {attempt} showed one colour for 5 s", flush=True)
         else:
-            raise AssertionError(f"{name}.png stayed one colour in three starts: the app did not draw")
+            print(f"{name}.png stayed one colour in three starts: the app did not draw (see {name}.log)", flush=True)
+            return False
     print(f"Captured {name}", flush=True)
+    return True
 
 
 def read_again_after_failing(window):
@@ -155,15 +186,16 @@ def main():
     address = f"http://127.0.0.1:{node.server_port}"
     thread = threading.Thread(target=node.serve_forever, daemon=True)
     thread.start()
+    captured = []
     try:
         for locale in ["en", "ja"]:
             for theme in ["light", "dark"]:
                 for width in [390, 1000, 1560]:
-                    capture(address, "ready", locale, theme, width)
+                    captured.append(capture(address, "ready", locale, theme, width))
             for state in ["loading", "empty", "refused", "other"]:
-                capture(address, state, locale, "light", 1000)
-            capture(closed, "unreachable", locale, "light", 1000)
-            capture(address, "kept", locale, "light", 1000, read_again_after_failing)
+                captured.append(capture(address, state, locale, "light", 1000))
+            captured.append(capture(closed, "unreachable", locale, "light", 1000))
+            captured.append(capture(address, "kept", locale, "light", 1000, read_again_after_failing))
     finally:
         node.shutdown()
         node.server_close()
@@ -171,6 +203,7 @@ def main():
     identities = {(client, api) for _, client, api in Node.calls}
     assert identities == {IDENTITY}, identities
     print(f"{len(Node.calls)} node reads, all with the binary identity", flush=True)
+    assert all(captured), f"{captured.count(False)} of {len(captured)} states did not draw"
 
 
 if __name__ == "__main__":
