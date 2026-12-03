@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Report likely recent reversals and changes outside a PR's labelled areas."""
+
+import argparse
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+import html
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+@dataclass(frozen=True)
+class Reversal:
+    path: str
+    commit: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class Report:
+    base: str
+    head: str
+    ancestor: str
+    reversals: tuple[Reversal, ...]
+    warnings: tuple[str, ...]
+    intentional: bool
+
+    @property
+    def failed(self):
+        return bool(self.reversals) and not self.intentional
+
+
+def git(repo, *args):
+    return subprocess.run(
+        ['git', '-C', str(repo), '--no-pager', *args], check=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={**os.environ, 'GIT_NO_REPLACE_OBJECTS': '1', 'GIT_LITERAL_PATHSPECS': '1'},
+    ).stdout
+
+
+def commit_id(repo, ref):
+    if not re.fullmatch(r'[0-9a-fA-F]{40,64}', ref):
+        raise ValueError('base and head must be full commit object IDs')
+    return git(repo, 'rev-parse', '--verify', f'{ref}^{{commit}}').decode().strip()
+
+
+def changed_paths(repo, before, after):
+    raw = git(repo, 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', before, after, '--')
+    return tuple(p.decode('utf-8', 'surrogateescape') for p in raw.split(b'\0') if p)
+
+
+def blob(repo, commit, path):
+    # ls-tree distinguishes absence from a failed read; missing objects are errors.
+    entry = git(repo, 'ls-tree', '-z', commit, '--', path)
+    if not entry:
+        return None
+    metadata = entry.split(b'\t', 1)[0].split()
+    if metadata[1] != b'blob':
+        return metadata[2]  # A submodule is compared by its object ID only.
+    return git(repo, 'cat-file', 'blob', metadata[2].decode())
+
+
+def edits(before, after):
+    old = (before or b'').splitlines(keepends=True)
+    new = (after or b'').splitlines(keepends=True)
+    return frozenset(
+        (tuple(old[i:j]), tuple(new[k:l]))
+        for tag, i, j, k, l in SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+        if tag != 'equal'
+    )
+
+
+def reversal_reason(old, new, start, end):
+    if old == new or start == end:
+        return None
+    if end == old:
+        return 'restores the file before this commit'
+    if any(b'\0' in (value or b'') for value in (old, new, start, end)):
+        return None
+    inverse = frozenset((added, removed) for removed, added in edits(old, new))
+    if inverse.intersection(edits(start, end)):
+        return 'reverses a line edit from this commit'
+    return None
+
+
+def recent_reversals(repo, base, ancestor, head, paths, days):
+    cutoff = int(git(repo, 'show', '-s', '--format=%ct', base)) - days * 86400
+    history = git(repo, 'log', '--first-parent', f'--since-as-filter=@{cutoff}',
+                  '--format=%H %P', ancestor, '--').decode().splitlines()
+    current = {path: (blob(repo, ancestor, path), blob(repo, head, path)) for path in paths}
+    found = []
+    for line in history:
+        commit, *parents = line.split()
+        if not parents:
+            continue
+        touched = set(changed_paths(repo, parents[0], commit)).intersection(paths)
+        for path in sorted(touched):
+            reason = reversal_reason(blob(repo, parents[0], path), blob(repo, commit, path), *current[path])
+            if reason:
+                found.append(Reversal(path, commit, reason))
+    return tuple(found)
+
+
+AREA_PREFIXES = (
+    ('.github/', 'ci'), ('scripts/', 'ci'), ('web/', 'web'),
+    ('android/', 'android'), ('apple/', 'apple'), ('desktop/', 'desktop'),
+    ('docs/', 'docs'), ('crates/agency-core/', 'core'),
+    ('crates/agency-node/', 'node'), ('crates/agency-proto/', 'proto'),
+    ('crates/agency-adapters/', 'adapters'), ('testdata/', 'proto'),
+)
+
+
+def scope_warnings(paths, labels):
+    warnings = []
+    for path in paths:
+        area = next((area for prefix, area in AREA_PREFIXES if path.startswith(prefix)), None)
+        if area is None:
+            warnings.append(f'{path}: no area mapping; review its scope')
+        elif f'area:{area}' not in labels:
+            warnings.append(f'{path}: missing area:{area} label')
+    return tuple(warnings)
+
+
+def analyse(repo, base, head, title, labels, days=3):
+    if not 1 <= days <= 30:
+        raise ValueError('days must be between 1 and 30')
+    base, head = commit_id(repo, base), commit_id(repo, head)
+    ancestor = git(repo, 'merge-base', base, head).decode().strip()
+    paths = changed_paths(repo, ancestor, head)
+    intentional = bool(re.match(r'^revert(?:\([^\r\n)]+\))?!?:\s+\S', title, re.IGNORECASE))
+    return Report(base, head, ancestor,
+                  recent_reversals(repo, base, ancestor, head, paths, days),
+                  scope_warnings(paths, labels), intentional)
+
+
+def quoted(value):
+    # Neither filenames nor metadata may inject Markdown/HTML or workflow commands.
+    return '<code>' + html.escape(json.dumps(value, ensure_ascii=True)) + '</code>'
+
+
+def render(report):
+    result = 'FAIL' if report.failed else 'PASS'
+    lines = [f'## PR change report: {result}', '',
+             'Advisory only: this job does not block merging.', '',
+             f'Base: {quoted(report.base)}; head: {quoted(report.head)}.', '',
+             '### Recent reversals', '']
+    if report.intentional:
+        lines += ['The revert title exempts these findings from failure.', '']
+    lines += [f'- {quoted(r.path)}: {r.reason} ({r.commit}).' for r in report.reversals]
+    if not report.reversals:
+        lines.append('No recent reversal detected.')
+    lines += ['', '### Scope warnings', '']
+    lines += [f'- {quoted(warning)}' for warning in report.warnings] or ['No scope warnings.']
+    return '\n'.join(lines) + '\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', default='.')
+    parser.add_argument('--base')
+    parser.add_argument('--head')
+    parser.add_argument('--title', default='')
+    parser.add_argument('--label', action='append', default=[])
+    parser.add_argument('--event', type=Path)
+    parser.add_argument('--days', type=int, default=3)
+    parser.add_argument('--summary', type=Path)
+    args = parser.parse_args()
+    try:
+        if args.event:
+            pr = json.loads(args.event.read_text())['pull_request']
+            args.base, args.head, args.title = pr['base']['sha'], pr['head']['sha'], pr['title']
+            args.label = [label['name'] for label in pr['labels']]
+        report = analyse(args.repo, args.base or '', args.head or '', args.title, args.label, args.days)
+        output, code = render(report), int(report.failed)
+    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+        output, code = f'## PR change report: ERROR\n\nAnalysis incomplete: {quoted(str(error))}\n', 2
+    print(output)
+    if args.summary:
+        with args.summary.open('a') as summary:
+            summary.write(output)
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

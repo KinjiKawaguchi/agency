@@ -26,7 +26,7 @@ describe('the settings screen', () => {
     renderApp({ path: '/settings', enrolled: true })
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
     const list = within(await screen.findByRole('region', { name: 'Settings' }))
-    expect(list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Security', 'Connections', 'Notifications', 'Display'])
+    expect(list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Security', 'Connections', 'Notifications', 'Input', 'Display'])
     expect(await screen.findByRole('button', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'true')
     expect(screen.queryByRole('button', { name: /^Settings/ })).not.toBeInTheDocument()
   })

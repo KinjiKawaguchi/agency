@@ -51,6 +51,10 @@ value?: TargetValue,
  */
 by?: Date, 
 /**
+ * The weekly budget a `setUnitBudget` gives the unit, in whole US dollars.
+ */
+weeklyBudgetUsd?: number, 
+/**
  * What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
  */
 what: string, receivedAt: string, };
