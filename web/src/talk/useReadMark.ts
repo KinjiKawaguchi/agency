@@ -1,12 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { ApiError } from '../api/errors'
 import type { ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { CONVERSATIONS_KEY } from '../api/queries'
 
-/** What a client remembers once the node has refused the read mark to this account (403): no more are sent, and no count is drawn that the node did not give. */
-const REFUSED_KEY = ['conversationReadMarkRefused'] as const
+/**
+ * The clients (one for a page) whose node has refused the read mark to this account (403): no more are sent for as long as the page lives, and no count is drawn that the node did
+ * not give. It is not kept in the client's cache, whose entries nothing observes go after a few minutes.
+ */
+const refused = new WeakSet<QueryClient>()
 
 interface Place {
   org: string
@@ -30,7 +33,7 @@ export function useReadMark({ place, newest, isOnScreen, isOffered }: { place: P
   const sent = useRef<string | undefined>(undefined)
   const { org, team, talkWith } = place
   useEffect(() => {
-    if (!isOffered || !isOnScreen || newest === undefined || sent.current === newest || queryClient.getQueryData(REFUSED_KEY) === true) return
+    if (!isOffered || !isOnScreen || newest === undefined || sent.current === newest || refused.has(queryClient)) return
     sent.current = newest
     const where = { org, team, talkWith }
     void api.markConversationRead(org, team, talkWith, newest).then(
@@ -39,7 +42,7 @@ export function useReadMark({ place, newest, isOnScreen, isOffered }: { place: P
         queryClient.setQueriesData<ConversationListAnswer>({ queryKey: ['conversationSearch'] }, (list) => (list === undefined ? list : withUnread(list, where, unread)))
       },
       (error: unknown) => {
-        if (error instanceof ApiError && error.status === 403) queryClient.setQueryData(REFUSED_KEY, true)
+        if (error instanceof ApiError && error.status === 403) refused.add(queryClient)
         // A 404 is an entry the node does not hold: it stays let go. Any other failure is tried again with the next newest entry.
         else if (!(error instanceof ApiError && error.status === 404)) sent.current = undefined
       },

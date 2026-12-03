@@ -359,6 +359,25 @@ describe('the read mark', () => {
     expect(marks(made)).toBe(1)
   })
 
+  it('keeps the refusal for the whole of the page’s life, not for the minutes a cached answer lives', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      const made = open({}, async (request, handle) => (isMark(request) ? json({ error: 'Not for a hosted member.' }, 403) : handle(request)))
+      await screen.findByRole('heading', { level: 1, name: 'Lead' })
+      await waitFor(() => expect(marks(made)).toBe(1))
+      // Longer than the time an entry that nothing watches stays in the client's cache.
+      await act(async () => void (await vi.advanceTimersByTimeAsync(10 * 60_000)))
+      act(() => made.rendered.history.push('/talk'))
+      await waitFor(() => expect(made.rendered.history.location.pathname).toBe('/talk'))
+      act(() => made.rendered.history.push('/talk/acme/app/lead'))
+      await screen.findByRole('heading', { level: 1, name: 'Lead' })
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1000)))
+      expect(marks(made)).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('puts the node’s count in the row of the conversation that was marked, and no other', async () => {
     open({ unreadCounts: { lead: 1, 'swe-1': 1 } })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
