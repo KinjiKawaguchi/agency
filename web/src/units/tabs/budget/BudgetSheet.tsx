@@ -57,13 +57,22 @@ function BudgetForm(props: Props) {
       onChange={event => { setDraft(event.target.value); setTouched(true) }} />
     {touched && amount === undefined ? <p id={`${inputId}-error`} className="budget-input-error">{t.unitBudgetEditor.budgetInvalid}</p> : null}
     <BudgetHint {...props} amount={amount} id={`${inputId}-hint`} />
-    {mutation.error === null ? null : <p role="alert">{mutation.error instanceof ApiError && mutation.error.status >= 400 && mutation.error.status < 500 ? t.unitBudgetEditor.budgetRefused(mutation.error.message) : mutation.error.message}</p>}
+    <BudgetFailure error={mutation.error} />
     <div className="budget-sheet-buttons">
       <button className="btn primary" disabled={disabled || amount === undefined || amount === cap}>{t.unitBudgetEditor.requestBudgetChange}</button>
       <button type="button" className="btn" onClick={onClose} disabled={mutation.isPending}>{t.unitBudgetEditor.cancelBudgetChange}</button>
       {cap === undefined ? null : <button type="button" className="btn quiet" disabled={disabled} onClick={() => mutation.mutate('clear')}>{t.unitBudgetEditor.removeBudget}</button>}
     </div>
   </form>
+}
+
+function BudgetFailure({ error }: { error: Error | null }) {
+  const { t } = useI18n()
+  if (error === null) return null
+  if (error instanceof ApiError && error.status === 503) return <p role="status" className="muted">{t.unitBudgetEditor.budgetBusy}</p>
+  const message = error instanceof ApiError && error.status >= 400 && error.status < 500
+    ? t.unitBudgetEditor.budgetRefused(error.message) : error.message
+  return <p role="alert">{message}</p>
 }
 
 function BudgetHint({ chart, budgets, unit, amount, id }: Props & { amount: number | undefined; id: string }) {

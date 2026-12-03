@@ -11,6 +11,12 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const isConversation = (request: Request) => new URL(request.url, 'http://mock.local').pathname.endsWith('/conversations/lead')
 
 /** A node that answers the conversation read with what `answer` says, and everything else as the mock node does. */
+/** The pane of the open conversation, once it is read: the list of agents stands beside it. */
+async function detail(): Promise<HTMLElement> {
+  await screen.findByRole('list', { name: 'Conversation with Lead' })
+  return document.querySelector('.talk-detail') as HTMLElement
+}
+
 function answering(answer: (request: Request) => Response | Promise<Response>) {
   const node = createTestNode({ conversations: true })
   return { node, client: createApiClient(async (request) => (isConversation(request) ? answer(request) : node.handle(request))) }
@@ -43,7 +49,8 @@ describe('a conversation with an agent', () => {
   it('says what the agent is doing as its team’s runtime says it, and that a message waits when its session is not running', async () => {
     const { node, client } = answering(() => json({ ...sample, state: 'away' }))
     renderApp({ path: PATH, node, client, enrolled: true })
-    expect(await screen.findByText('Not running')).toBeInTheDocument()
+    // The list stands beside the conversation and names its own agents' states: the conversation is the pane that is looked at.
+    expect(await within(await detail()).findByText('Not running')).toBeInTheDocument()
     expect(screen.getByText('Lead is not running')).toBeInTheDocument()
     expect(screen.getByText(/A message waits until it starts\. After an hour it expires/)).toBeInTheDocument()
   })
@@ -114,7 +121,7 @@ describe('a conversation with an agent', () => {
     const { node, client } = answering(() => json({ ...sample, state: 'unknown' }))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
-    expect(screen.queryByText(/^(Working|Idle|Not running)$/)).not.toBeInTheDocument()
+    expect(within(await detail()).queryByText(/^(Working|Idle|Not running)$/)).not.toBeInTheDocument()
     expect(document.querySelector('.talk-head .face')?.className).not.toMatch(/ring-/)
   })
 
@@ -181,7 +188,7 @@ describe('a conversation with an agent', () => {
     const fresh = { kind: 'message', id: '0123456789abcdef0123456789abcdef', at: new Date().toISOString(), text: 'Any news?', state: 'delivered' }
     const { node, client } = answering(() => json({ ...sample, entries: [old, fresh] }))
     renderApp({ path: PATH, node, client, enrolled: true })
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2))
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem')).toHaveLength(2))
     expect(screen.getAllByText(/No reply yet/)).toHaveLength(1)
     expect(screen.getByText('Still there?').closest('li')).toHaveTextContent('No reply yet')
   })

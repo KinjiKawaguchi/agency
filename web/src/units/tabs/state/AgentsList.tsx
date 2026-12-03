@@ -41,7 +41,7 @@ export function AgentsList({ chart, unit, readings, isReading, trailing }: Props
               <div className="us-agent-body">
                 <span className="us-name">
                   {member.label}
-                  {reading === undefined || reading.state === 'unknown' || reading.state === 'away' || reading.since === undefined ? null : <span className="muted us-time"> {fmt.short(reading.since, t.time.justNow)}</span>}
+                  {reading === undefined || reading.state === 'unknown' || reading.state === 'away' || reading.since === undefined ? null : <span className="muted us-time" title={words.since(fmt.dateTime(reading.since))}> {fmt.short(reading.since, t.time.justNow)}</span>}
                 </span>
                 {reading === undefined ? (
                   isReading ? (
