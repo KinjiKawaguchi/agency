@@ -25,6 +25,11 @@ public enum JaFormat {
         formatter("M月d日 H:mm", timeZone).string(from: date)
     }
 
+    /// `15:00`: the time of day, as the web's clock says it.
+    public static func clock(_ date: Date, in timeZone: TimeZone = .current) -> String {
+        formatter("H:mm", timeZone).string(from: date)
+    }
+
     /// `11月25日` from `2026-11-25`; the text as it is when it is not a date.
     public static func shortDate(_ day: String) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }

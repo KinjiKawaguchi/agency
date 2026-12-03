@@ -48,10 +48,10 @@
 /* The board: a column for each state side by side, the head of each stuck to the top, a line between columns and between items. */
 .ut-board {
   display: grid; align-items: start; overflow-x: auto; border-top: 1px solid var(--border);
-  /* A soft shade at an edge that has more behind it: it goes when the board is scrolled to that end. The panel's colour covers the shade (attached to the content) at the end that is reached. */
+  /* A soft shade at an edge that has more behind it: it goes when the board is scrolled to that end. The colour of the page behind the board covers the shade (attached to the content) at the end that is reached. */
   background:
-    linear-gradient(to right, var(--panel) 30%, transparent) left center / 40px 100% no-repeat local,
-    linear-gradient(to left, var(--panel) 30%, transparent) right center / 40px 100% no-repeat local,
+    linear-gradient(to right, var(--bg) 30%, transparent) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 30%, transparent) right center / 40px 100% no-repeat local,
     radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.16), transparent) left center / 14px 100% no-repeat scroll,
     radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.16), transparent) right center / 14px 100% no-repeat scroll;
 }
