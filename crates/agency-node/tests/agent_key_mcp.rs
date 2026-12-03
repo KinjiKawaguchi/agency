@@ -94,7 +94,10 @@ async fn a_key_the_node_does_not_hold_is_refused_when_the_server_starts() {
     assert!(said.is_some(), "a call made for another node");
 
     // The command says so and stops, rather than serving tools that every call would refuse.
-    let file = alice.data_dir().with_file_name("unheld.key");
+    let own = alice.data_dir().with_file_name("keys");
+    std::fs::create_dir(&own).unwrap();
+    std::fs::set_permissions(&own, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let file = own.join("unheld.key");
     std::fs::write(&file, key(9).encoded() + "\n").unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
     let mut command = agency_in(&alice.data_dir());

@@ -11,7 +11,6 @@ use agency_proto::{AccountKey, Id};
 use anyhow::{bail, ensure, Context, Result};
 use clap::Args;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 /// Serves an agent's tools to its runtime over stdio, as an MCP server: ask the owner, read its requests, reply in
@@ -151,8 +150,8 @@ fn keyed_target(data: &DataDir, url: Option<&str>) -> Result<(String, String)> {
     Ok((base, audience))
 }
 
-/// The agent key in `path`: refused inside a git work tree, where it is one `git add` away from a repository, and when
-/// the group or others may read or write it.
+/// The agent key in `path`: refused inside a git work tree, where it is one `git add` away from a repository, and read
+/// as ssh reads a private key (`key_file`).
 pub fn agent_key(path: &Path) -> Result<AccountKey> {
     let path = std::path::absolute(path)
         .with_context(|| format!("cannot make {} absolute", path.display()))?;
@@ -163,16 +162,8 @@ pub fn agent_key(path: &Path) -> Result<AccountKey> {
             tree.display()
         );
     }
-    let metadata = std::fs::metadata(&path)
-        .with_context(|| format!("cannot read the agent key {}", path.display()))?;
-    let mode = metadata.permissions().mode() & 0o777;
-    ensure!(
-        mode & 0o077 == 0,
-        "{} can be read by others (mode {mode:o}): make it yours alone with chmod 600",
-        path.display()
-    );
-    let text = std::fs::read_to_string(&path)
-        .with_context(|| format!("cannot read the agent key {}", path.display()))?;
+    let text = crate::key_file::read_private(&path)
+        .with_context(|| format!("the agent key {} is not used", path.display()))?;
     AccountKey::from_encoded(&text)
         .with_context(|| format!("{} is not an agent key", path.display()))
 }
@@ -289,6 +280,7 @@ mod tests {
     fn a_key_file_others_can_read_or_one_in_a_work_tree_is_refused() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let key = agency_proto::AccountKey::from_seed([1; 32]);
         let write = |path: &std::path::Path, mode: u32| {
             std::fs::write(path, key.encoded() + "\n").unwrap();
@@ -299,7 +291,7 @@ mod tests {
         assert_eq!(agent_key(&own).unwrap().public(), key.public());
         let open = dir.path().join("open.key");
         write(&open, 0o644);
-        let said = agent_key(&open).unwrap_err().to_string();
+        let said = format!("{:#}", agent_key(&open).unwrap_err());
         assert!(said.contains("chmod 600"), "{said}");
         let tree = dir.path().join("repo");
         std::fs::create_dir_all(tree.join(".git")).unwrap();

@@ -27,6 +27,8 @@ clap.workspace = true
 futures-util.workspace = true
 rpassword.workspace = true
 rust-embed.workspace = true
+# A private key file opened and checked as ssh does (key_file): openat without following links, fstat, the ACL.
+rustix = { version = "1", features = ["fs", "process"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-std", "io-util"] }
