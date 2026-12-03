@@ -22,6 +22,14 @@ export const unitPerson = {
     },
   },
   recent: { title: 'Recent activity', empty: 'Nothing has happened in the last 6 hours.', noTeam: 'No team under their unit reports activity.' },
+  held: {
+    title: 'Tasks they hold',
+    empty: 'No tasks in progress, waiting for release or next.',
+    noProject: 'No project',
+    backlog: (count: number, team: string) => ({ link: `${count} in the backlog of ${team}`, rest: '.' }),
+    unnamed: 'Their tasks cannot be found, because no team names them.',
+    unread: (teams: readonly string[]) => `${teams.join(', ')} cannot be read yet, so what they hold there is not known.`,
+  },
   where: { title: 'Where they are', main: 'Main', also: 'Also', head: 'Head' },
 } as const
 
