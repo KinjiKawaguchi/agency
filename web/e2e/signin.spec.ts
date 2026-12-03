@@ -17,6 +17,9 @@ test.beforeEach(async ({ request }) => {
   await resetNode(request)
 })
 
+/** The sentences the page gives for a read the node did not answer, by kind (`app.failure`). */
+const NODE_DID_NOT_ANSWER = /The node (cannot be reached|did not give the answer|could not answer just now)\./
+
 test('says the sign-in expired when the session ends, keeps the decision, and sends it after a reload', async ({ page, request }) => {
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
@@ -30,7 +33,8 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
 
   const banner = page.locator('.signin-notice')
   await expect(banner).toContainText('Your sign-in expired. Reload to sign in again.')
-  await expect(page.getByText(/Could not reach the node/)).toHaveCount(0)
+  // An expired sign-in is told as that, and not as any of the sentences for a node that did not answer.
+  await expect(page.getByText(NODE_DID_NOT_ANSWER)).toHaveCount(0)
   // The decision is kept, not lost: it is among the recent decisions as made while the sign-in is gone.
   await expect(page.getByRole('region', { name: 'Recent decisions' })).toContainText('Add a second frontend agent')
   await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
@@ -101,8 +105,8 @@ test('does not call a node that is simply down on this machine an expired sign-i
   await page.clock.install()
   await page.reload()
   // A page on this machine has no sign-in to expire, so this is just a node that cannot be reached.
-  await waitOnClock(page, async () => (await page.getByText(/Could not reach the node/).count()) > 0)
-  await expect(page.getByText(/Could not reach the node/).first()).toBeVisible()
+  await waitOnClock(page, async () => (await page.getByText(/The node cannot be reached\./).count()) > 0)
+  await expect(page.getByText(/The node cannot be reached\./).first()).toBeVisible()
   await expect(page.locator('.signin-notice')).toHaveCount(0)
 })
 

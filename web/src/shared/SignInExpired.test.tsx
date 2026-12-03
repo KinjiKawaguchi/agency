@@ -32,7 +32,7 @@ describe('an expired sign-in', () => {
     renderApp({ client })
     const reload = await screen.findByRole('button', { name: 'Reload' })
     expect(reload.closest('[role="alert"]')).toHaveTextContent(EXPIRED)
-    expect(screen.queryByText(/Could not reach the node/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The node (cannot be reached|did not give the answer|could not answer just now)\./)).not.toBeInTheDocument()
   })
 
   it('tells the installed app’s worker to forget the files it kept', async () => {
