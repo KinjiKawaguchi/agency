@@ -244,6 +244,30 @@ pub fn root_change_text(org: &Id, what: Option<&str>) -> (String, String) {
     (title, body)
 }
 
+/// The most characters of a request's title in a notice, the `…` that ends a longer one included.
+pub const REQUEST_TITLE_CHARS: usize = 100;
+
+/// The title of a request's notice: the node's own words, never text another node wrote.
+pub const REQUEST_NOTICE_TITLE: &str = "A request for you";
+
+/// A request's title as a notice quotes it: whole when it fits, else cut to `REQUEST_TITLE_CHARS` with `…` at the end.
+pub fn shortened(title: &str) -> String {
+    if title.chars().count() <= REQUEST_TITLE_CHARS {
+        return title.to_owned();
+    }
+    let kept: String = title.chars().take(REQUEST_TITLE_CHARS - 1).collect();
+    format!("{kept}\u{2026}")
+}
+
+/// The words of a request's notice, written by the node as a recovery's are: its own title, and the team's label with
+/// the request's title quoted after it. Both texts are a team node's words, so they are only ever in the body.
+pub fn request_text(team_label: &str, title: &str) -> (String, String) {
+    (
+        REQUEST_NOTICE_TITLE.to_owned(),
+        format!("{team_label}: \u{201c}{}\u{201d}", shortened(title)),
+    )
+}
+
 /// How a team node's notice names the first team that waits on the node: its label when it is given, else its org and
 /// team ids. The apps and the browser word the rest in the viewer's language (`PUSH_TEAM_NODE_*`).
 pub fn team_node_name(org: &Id, team: &Id, label: Option<&str>) -> String {
@@ -267,6 +291,33 @@ pub fn team_node_key(teams: u32, is_back: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_notice_has_the_nodes_words_as_its_title_and_quotes_the_teams_text_in_the_body() {
+        let (title, body) = request_text("App team", "Ship the release?");
+        assert_eq!(title, "A request for you");
+        assert_eq!(body, "App team: \u{201c}Ship the release?\u{201d}");
+
+        // A title another node wrote, long, with a line break and a bidi override: printable first (as every adapter
+        // does), then cut inside the quotes, and never in the title slot.
+        let written = format!("Ship\nit\u{202e}{}", "x".repeat(200));
+        let shown = agency_proto::org::printable(&written);
+        let (title, body) = request_text("App", &shown);
+        assert_eq!(title, "A request for you");
+        assert!(!title.contains("Ship"), "{title}");
+        let quoted = body
+            .strip_prefix("App: \u{201c}")
+            .and_then(|rest| rest.strip_suffix("\u{201d}"))
+            .unwrap();
+        assert!(quoted.starts_with("Ship?it?x"), "{quoted}");
+        assert_eq!(quoted.chars().count(), REQUEST_TITLE_CHARS);
+        assert!(quoted.ends_with('\u{2026}'), "{quoted}");
+        assert_eq!(
+            shortened(&"y".repeat(REQUEST_TITLE_CHARS)),
+            "y".repeat(REQUEST_TITLE_CHARS),
+            "one that fits is whole"
+        );
+    }
 
     #[test]
     fn a_team_node_is_named_by_its_label_or_else_by_its_ids_and_worded_by_how_many_teams_wait() {
