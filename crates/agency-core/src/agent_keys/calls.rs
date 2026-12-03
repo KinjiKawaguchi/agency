@@ -7,6 +7,12 @@ use agency_proto::clock::{Duration, OffsetDateTime};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard};
 
+/// Whether a call signed at `signed_at` is in time at `now`: within `SKEW_SECONDS` either way, exactly. It is the one bound
+/// for both the time check and how long a taken signature is kept, so that a copy is known for as long as its time is good.
+pub fn is_in_time(signed_at: OffsetDateTime, now: OffsetDateTime) -> bool {
+    (now - signed_at).abs() <= Duration::seconds(SKEW_SECONDS)
+}
+
 /// The most calls one key makes in a minute.
 pub const CALLS_A_MINUTE: usize = 60;
 
@@ -50,9 +56,8 @@ impl AgentCalls {
         signed_at: OffsetDateTime,
         now: OffsetDateTime,
     ) -> bool {
-        let window = Duration::seconds(SKEW_SECONDS);
         let mut seen = self.seen();
-        seen.signatures.retain(|_, at| (now - *at).abs() <= window);
+        seen.signatures.retain(|_, at| is_in_time(*at, now));
         if seen.signatures.contains_key(signature) {
             return false;
         }
@@ -93,9 +98,23 @@ mod tests {
         assert!(!calls.accept_once("s", now(), now() + Duration::seconds(SKEW_SECONDS)));
         assert!(calls.accept_once("t", now(), now()), "another signature");
         assert!(
+            !calls.accept_once("s", now(), now() - Duration::seconds(SKEW_SECONDS)),
+            "the window is either way"
+        );
+        assert!(
             calls.accept_once("s", now(), now() + Duration::seconds(SKEW_SECONDS + 1)),
             "forgotten once its time is no good, when the skew refuses it anyway"
         );
+    }
+
+    #[test]
+    fn a_time_is_good_up_to_the_bound_exactly_and_not_a_millisecond_past_it() {
+        let bound = Duration::seconds(SKEW_SECONDS);
+        let past = bound + Duration::milliseconds(1);
+        assert!(is_in_time(now(), now() + bound));
+        assert!(is_in_time(now(), now() - bound));
+        assert!(!is_in_time(now(), now() + past), "late");
+        assert!(!is_in_time(now(), now() - past), "ahead");
     }
 
     #[test]

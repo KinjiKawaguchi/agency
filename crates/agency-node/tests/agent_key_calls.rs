@@ -588,3 +588,29 @@ async fn a_call_taken_before_a_restart_is_refused_after_it() {
         "a call signed after the start"
     );
 }
+
+#[tokio::test]
+async fn a_copy_is_refused_for_as_long_as_its_time_is_taken() {
+    let (alice, _) = team().await;
+    grant(&alice, 1, "backend");
+    alice.clock.advance(Duration::minutes(10));
+    let target = format!("{BACKEND}/ask");
+    let words = serde_json::to_vec(&question("Which port?")).unwrap();
+    let date = clock::format_millis(alice.node.now());
+    let once = Signed {
+        key: String::from(key(1).public()),
+        signature: AgentCall::new("POST", &target, &words, &date, &audience(&alice)).sign(&key(1)),
+        date,
+        audience: audience(&alice),
+    };
+    let (status, said) = send(&alice, "POST", &target, &words, &once).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    // 300.5 seconds on: the time check, in whole seconds, still takes the signed time, so the copy must still be known.
+    alice.clock.advance(Duration::milliseconds(300_500));
+    let (status, said) = send(&alice, "POST", &target, &words, &once).await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "a copy sent 300.5 seconds after it was signed was taken again: {said}"
+    );
+}

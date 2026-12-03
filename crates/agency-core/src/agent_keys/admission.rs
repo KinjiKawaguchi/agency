@@ -80,12 +80,10 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
             "an agent call with the key {fingerprint} whose signature is not one for this call to this node"
         )));
     }
-    let skew = (now - signed_at).whole_seconds();
-    if skew.abs() > SKEW_SECONDS || signed_at < node.agent_calls().started_at() {
+    if !super::calls::is_in_time(signed_at, now) || signed_at < node.agent_calls().started_at() {
         return Err(unseen::refused_member(format!(
-            "an agent call with the key {fingerprint} signed at {}, {} seconds from this node's clock or before this node started; check the clocks",
-            auth.date,
-            skew.abs()
+            "an agent call with the key {fingerprint} signed at {}, more than {SKEW_SECONDS} seconds from this node's clock or before this node started; check the clocks",
+            auth.date
         )));
     }
     if !node
