@@ -12,7 +12,24 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    without the label `hold` (anyone may put `hold` on to keep the machine away).
 2. **checks**: every check run of the head has finished and passed, the advisory ones too (`pr-changes`, `mutation-*`, `proto-kani`, ...),
    and each check the ruleset requires is there.
-3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged).
+3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged, and
+   no added line outside the test files that no mutant is made of). The last is the first leg's to say (`scripts/ci/mutants_unjudged.py`): it
+   asks cargo-mutants itself for the mutants of the change and goes red when an added line is in no mutant's span nor in the span of the
+   function of one. cargo-mutants makes no mutant of a function under `mutants::skip` however that is spelled (`cfg_attr(miri, mutants/**/::skip)`,
+   an `impl` that carries it further up than a hunk shows), so a decision written there passes every leg with nothing having judged it; asking
+   the tool needs no list of spellings. A line in an item written inside the body of a function (a function, an `impl`, a `macro_rules!`)
+   counts only when that item has mutants of its own: the body's mutant spans it, yet a nested function under the mark, or a macro's body, has
+   none. Where those items are comes from `scripts/ci/rust-items`, which reads the source with `syn`, the parser cargo-mutants uses, so that
+   no reading of Rust is written in Python. The same helper reports every node of any kind (item, statement, expression, `let`, match arm, field)
+   that carries an attribute cargo-mutants reads as an exclusion (`#[cfg(test)]`, an attribute whose path ends with `test`, `mutants::skip`, copied from
+   its `attrs_excluded`, whose version `scripts/test/mutants-unjudged/cargo-mutants-version` pins) or naming `mutants`, `cfg_attr` and any spelling included: an added line inside one, and an added attribute naming
+   `mutants` wherever it is, goes to a reviewer, because cargo-mutants makes no mutant of what such an attribute is on, whichever kind of node
+   that is, while the function around it keeps its mutants. A line outside every function (a `use`, a `struct`, an `impl` header) and code compiled for tests only
+   (`#[cfg(test)]`) are in no span either, so such a pull request goes to a reviewer too: the safe side. The listing the check reads is pinned
+   by `scripts/test/test_mutants_unjudged_live.py`, which lists the probes of `scripts/test/mutants-unjudged/` with the installed cargo-mutants and
+   reads them with `rust-items`. A Rust file in no member of the root Cargo workspace (`desktop/` is a workspace of its own) is out of cargo-mutants'
+   reach: the run leaves it out of what it judges and names it in its summary, and is not red for it (`mutants_unjudged.py --inside` and
+   `--outside` split the diff by the members read from the `Cargo.toml` of the base and of the change); such a file is no inner module of the node, so rule 5 (shape) sends it to a reviewer.
 4. **paths**: no changed file is on the spec-side list of `.github/machine-ready.json`: keys, signing, admission, the protocol, the node's
    routes, stored data, the glossary, the lint and budget files, and the workflows and scripts of CI. That list (and the ruleset) is
    read at the repository's default branch, never at the pull request's own base, and it lists itself.

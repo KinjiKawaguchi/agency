@@ -163,10 +163,6 @@
   display: none;
 }
 
-.shell-top-face {
-  margin-left: auto;
-}
-
 .subnav {
   display: flex;
   gap: 4px;

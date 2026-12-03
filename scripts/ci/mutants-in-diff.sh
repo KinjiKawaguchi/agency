@@ -3,7 +3,11 @@
 # which must fail. A mutant they let through is a survivor, and the summary of the run names it (file, line, the change made).
 #
 # Report only: it exits 0 whatever it finds, unless MUTANTS_BLOCKING=1, which exits 1 when a mutant survived or timed out, or when the run
-# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then).
+# stopped at its time limit with mutants left unjudged ("no survivor" is no answer then), or when an added line outside the test files is one
+# that no mutant is made of (the first share, 0/n, asks cargo-mutants and reads its answer with mutants_unjudged.py, and rust-items for the
+# items inside a function body: a function under `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
+# A Rust file in no member of the root Cargo workspace (desktop/ is a workspace of its own) is not judged and not named as unjudged: the run leaves
+# it out and the summary says so.
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
@@ -25,12 +29,68 @@ say() {
 
 diff_file="${MUTANTS_DIFF:-${work}/changes.diff}"
 if [ -z "${MUTANTS_DIFF:-}" ]; then
-  git diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
+  # core.quotePath=false: a file name with a non-ASCII character is written as it is, which mutants_unjudged.py reads.
+  git -c core.quotePath=false diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
 fi
 if [ ! -s "${diff_file}" ]; then
   printf '%s\n\nThis pull request changes no Rust line.\n' "${title}" | say
   exit 0
 fi
+
+# A Rust file in no member of the root workspace (desktop/ is a workspace of its own) is out of reach of this cargo-mutants: it makes no mutant of
+# it, so the run judges nothing of it and the unjudged check below has nothing to say of it. The summary names those files, and what is left of
+# the diff is what everything below works on. Which files are in the workspace is read from ./Cargo.toml and from the Cargo.toml of the base: a pull
+# request that drops a member from its own manifest does not take that member's files out of the run. An answer that cannot be read is an error.
+here="$(dirname "$0")"
+cannot_split() { printf '%s\n\n%s\n' "${title}" 'The members of the workspace could not be read (mutants_unjudged.py, and Cargo.toml at the base), so which changed files this run judges is not known.' | say; exit 1; }
+base_manifest="${work}/base-Cargo.toml"
+git show "${base}:Cargo.toml" > "${base_manifest}" || cannot_split
+python3 -I -B "${here}/mutants_unjudged.py" --outside . "${diff_file}" "${base_manifest}" > "${work}/outside-workspace.txt" || cannot_split
+python3 -I -B "${here}/mutants_unjudged.py" --inside . "${diff_file}" "${base_manifest}" > "${work}/judged.diff" || cannot_split
+outside_note=""
+if [ -s "${work}/outside-workspace.txt" ]; then
+  # shellcheck disable=SC2016  # the backticks are for Markdown
+  outside_note="$(printf '**Not judged by this run**: Rust files outside the root Cargo workspace, which this cargo-mutants does not reach. A reviewer reads them.\n\n%s\n' "$(sed 's/^/- `/; s/$/`/' "${work}/outside-workspace.txt")")"
+fi
+if [ ! -s "${work}/judged.diff" ]; then
+  printf '%s\n\nThis pull request changes no Rust line of the root workspace.\n\n%s\n' "${title}" "${outside_note}" | say
+  exit 0
+fi
+diff_file="${work}/judged.diff"
+
+# The added lines that no mutant is made of, found by one share only: the answer is the same for every share, and one red leg is enough for
+# the machine (every leg must be green) and for a reviewer. It is asked before the run, which mutates the checkout. An answer that cannot be
+# read is an error, never "none".
+unjudged=""
+if [ "${shard%%/*}" = 0 ]; then
+  stop_unjudged() { printf '%s\n\n%s\n' "${title}" "$1" | say; exit 1; }
+  listed="${work}/mutants-listed.json"
+  cargo mutants --list --json --in-diff "${diff_file}" > "${listed}" \
+    || stop_unjudged 'cargo-mutants could not list the mutants of the change, so what it makes none of is not known.'
+  # A change none of whose lines has a mutant (only files outside the workspace, say) is answered with nothing at all, not with `[]`.
+  [ -s "${listed}" ] || echo '[]' > "${listed}"
+  # The items written inside a function body, from the parser cargo-mutants reads the source with: a body's mutant spans them all.
+  python3 -I -B "${here}/mutants_unjudged.py" --files "${diff_file}" > "${work}/rust-files.txt" \
+    || stop_unjudged 'The files of the change could not be read (mutants_unjudged.py).'
+  mapfile -t rust_files < "${work}/rust-files.txt"
+  items="${work}/rust-items.json"
+  if [ "${#rust_files[@]}" -gt 0 ]; then
+    CARGO_TARGET_DIR="${work}/rust-items-target" cargo run --quiet --locked --manifest-path "${here}/rust-items/Cargo.toml" -- "${rust_files[@]}" > "${items}" \
+      || stop_unjudged 'rust-items could not read the changed sources, so where the items inside a function are is not known.'
+  else
+    echo '{}' > "${items}"
+  fi
+  set +e
+  unjudged="$(python3 -I -B "${here}/mutants_unjudged.py" "${diff_file}" "${listed}" "${items}")"
+  unjudged_status=$?
+  set -e
+  if [ "${unjudged_status}" -gt 1 ]; then
+    stop_unjudged "The list of the mutants could not be read (mutants_unjudged.py exit ${unjudged_status})."
+  fi
+fi
+# shellcheck disable=SC2016  # the backticks are for Markdown
+unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function, or in code compiled for tests only. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
+blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]; }
 
 # It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
@@ -51,7 +111,8 @@ case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
   if [ "${status}" -eq 0 ]; then
-    printf '%s\n\nNo mutant fell to this share.\n' "${title}" | say
+    { printf '%s\n\nNo mutant fell to this share.\n' "${title}"; [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"; [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"; } | say
+    blocked_by_unjudged && exit 1
     exit 0
   fi
   printf '%s\n\nNo mutant was judged (cargo-mutants exit %s).\n' "${title}" "${status}" | say
@@ -90,6 +151,12 @@ costs="$(jq -r '
   if [ -n "${costs}" ]; then
     printf '\n**Time of each judged mutant** (its build and its tests, in seconds):\n\n| mutant | result | seconds |\n| --- | --- | --- |\n%s\n' "${costs}"
   fi
+  if [ -n "${unjudged}" ]; then
+    printf '\n%s\n' "${unjudged_text}"
+  fi
+  if [ -n "${outside_note}" ]; then
+    printf '\n%s\n' "${outside_note}"
+  fi
 } | say
 
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
@@ -97,4 +164,5 @@ case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
 if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || [ "${judged}" -lt "${planned}" ]; }; then
   exit 1
 fi
+blocked_by_unjudged && exit 1
 exit 0

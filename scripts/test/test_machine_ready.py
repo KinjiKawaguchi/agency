@@ -235,6 +235,19 @@ class FakeGh:
         self.writes.append((method, path, fields))
 
 
+class StopsAfter(FakeGh):
+    """A run that is cancelled once it has made this many writes."""
+
+    def __init__(self, routes, writes_allowed):
+        super().__init__(routes)
+        self.writes_allowed = writes_allowed
+
+    def write(self, method, path, fields=None):
+        if len(self.writes) >= self.writes_allowed:
+            raise KeyboardInterrupt
+        super().write(method, path, fields)
+
+
 def api_pr(**over):
     base = {"state": "open", "draft": False, "base": {"ref": "main"}, "head": {"sha": HEAD, "ref": "test/more", "repo": {"full_name": REPO}}, "labels": []}
     return {**base, **over}
@@ -271,9 +284,9 @@ class Writes(unittest.TestCase):
 
     def test_an_eligible_pull_request_gets_the_label_and_one_comment_with_the_head_and_the_results(self):
         gh, report = self.go(world())
-        self.assertEqual(kinds(gh), [("POST", "labels"), ("POST", "comments")])
-        self.assertEqual(gh.writes[0][2], {"labels[]": "merge-ready"})
-        body = gh.writes[1][2]["body"]
+        self.assertEqual(kinds(gh), [("POST", "comments"), ("POST", "labels")])
+        self.assertEqual(gh.writes[1][2], {"labels[]": "merge-ready"})
+        body = gh.writes[0][2]["body"]
         self.assertIn(f"<!-- machine-ready {HEAD} -->", body)
         self.assertIn(HEAD[:8], body)
         for rule in ("candidate", "checks", "mutants", "paths", "shape"):
@@ -284,6 +297,31 @@ class Writes(unittest.TestCase):
         routes = world(extra={f"repos/{REPO}/issues/7/comments?per_page=100": [{"body": f"<!-- machine-ready {HEAD} -->\nearlier"}]})
         gh, _ = self.go(routes)
         self.assertEqual(kinds(gh), [("POST", "labels")])
+
+    def test_a_run_stopped_after_any_write_leaves_no_label_without_the_comment_and_the_next_run_finishes(self):
+        for label_on, expected in ((False, [("POST", "comments"), ("POST", "labels")]), (True, [("POST", "comments"), ("DELETE", "labels/merge-ready"), ("POST", "labels")])):
+            for stop_after in range(1, len(expected)):
+                with self.subTest(label_on=label_on, stopped_after=stop_after):
+                    stopped = StopsAfter(world(labels=["merge-ready"] if label_on else [], label_events=[("2026-12-03T09:00:00Z", "alice")] if label_on else []), stop_after)
+                    with self.assertRaises(KeyboardInterrupt):
+                        run.run(stopped, REPO, HEAD, OWN)
+                    label_written = [path for method, path, _ in stopped.writes if path.endswith("/labels") or "/labels/" in path]
+                    comment_written = [path for _, path, _ in stopped.writes if path.endswith("/comments")]
+                    self.assertTrue(comment_written or not label_written, "a label written before the comment that names the head")
+                    leftover = world(labels=["merge-ready"] if label_on else [], label_events=[("2026-12-03T09:00:00Z", "alice")] if label_on else [],
+                                     extra={f"repos/{REPO}/issues/7/comments?per_page=100": [{"body": f"<!-- machine-ready {HEAD} -->\nstopped"}]})
+                    gh, _ = self.go(leftover)
+                    self.assertEqual(kinds(gh)[-1], ("POST", "labels"), "the next run puts the label on")
+
+    def test_a_run_of_an_old_head_leaves_the_label_of_the_new_head_alone(self):
+        # The pull request gets a new head between the first read of the run and the read that settles it, and the old head fails a check.
+        new = "b" * 40
+        routes = world(runs=RUNS + [ok_run("web2", "failure")], labels=["merge-ready"], label_events=[("2026-12-03T11:00:00Z", run.BOT)])
+        moved = api_pr(head={"sha": new, "ref": "test/more", "repo": {"full_name": REPO}}, labels=[{"name": "merge-ready"}])
+        first = api_pr(labels=[])
+        gh = FakeGh(routes, sequences={f"repos/{REPO}/pulls/7": [first, moved]})
+        report = run.run(gh, REPO, HEAD, OWN)
+        self.assertEqual((gh.writes, report), ([], ["#7: a newer head has its own run"]))
 
     def test_a_pull_request_that_fails_one_rule_gets_nothing(self):
         for name, routes in [
@@ -306,7 +344,7 @@ class Writes(unittest.TestCase):
 
     def test_a_label_older_than_the_head_is_put_on_again_so_that_it_is_newer(self):
         gh, _ = self.go(world(labels=["merge-ready"], label_events=[("2026-12-03T09:00:00Z", "alice")]))
-        self.assertEqual(kinds(gh), [("DELETE", "labels/merge-ready"), ("POST", "labels"), ("POST", "comments")])
+        self.assertEqual(kinds(gh), [("POST", "comments"), ("DELETE", "labels/merge-ready"), ("POST", "labels")])
 
     def test_the_label_the_machine_put_on_is_taken_off_when_the_pull_request_stops_being_eligible(self):
         routes = world(labels=["merge-ready"], label_events=[("2026-12-03T10:05:00Z", "github-actions[bot]")],
@@ -358,7 +396,7 @@ class Writes(unittest.TestCase):
         routes = world(labels=["merge-ready"], label_events=events)
         routes[f"repos/{REPO}/issues/7/events?per_page=100"].append(other)
         gh, _ = self.go(routes)
-        self.assertEqual(kinds(gh)[:2], [("DELETE", "labels/merge-ready"), ("POST", "labels")])
+        self.assertEqual(kinds(gh)[1:], [("DELETE", "labels/merge-ready"), ("POST", "labels")])
 
     def test_the_configuration_and_the_ruleset_are_read_at_the_default_branch_never_at_the_pull_requests_base(self):
         gh, report = self.go(world(extra={f"repos/{REPO}/pulls/7": api_pr(base={"ref": "feature"})}))
@@ -413,6 +451,14 @@ class Workflow(unittest.TestCase):
                 self.assertEqual(step["with"], {"persist-credentials": False})
                 self.assertNotIn("ref", step["with"], "the default branch is the code of the decision")
         self.assertEqual(job["steps"][-1]["env"]["HEAD_SHA"], "${{ github.event.workflow_run.head_sha }}")
+
+    def test_a_later_run_for_a_head_cancels_the_earlier_one_which_is_why_the_comment_is_written_before_the_label(self):
+        document = yaml.safe_load((ROOT / ".github/workflows/machine-ready.yml").read_text())
+        self.assertEqual(document["concurrency"], {"group": "machine-ready-${{ github.event.workflow_run.head_sha }}", "cancel-in-progress": True})
+        source = (ROOT / "scripts/ci/machine_ready_run.py").read_text()
+        give = source[source.index("def give("):source.index("def settle(")]
+        self.assertLess(give.index("comment(gh,"), give.index('gh.write("POST"'), "the comment names the head before any label write, for a run that is cancelled between them")
+        self.assertLess(give.index("comment(gh,"), give.index('gh.write("DELETE"'))
 
     def test_the_mutation_run_ends_red_on_a_survivor_which_condition_two_reads(self):
         text = (ROOT / ".github/workflows/mutation-rust.yml").read_text()

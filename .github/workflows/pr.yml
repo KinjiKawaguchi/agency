@@ -7,9 +7,14 @@ name: pr
 # (no queue is used: the merge daemon's trains are pull requests).
 #
 # A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
-# (release-snapshot.yml dispatches this on its branch). It picks every area, and the base it is judged against is the default branch.
+# (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
+#
+# The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change (and of a title or body edit,
+# which runs everything again: a skipped pr-result on the same head could read as a pass and hide an earlier failure), and pr-result fails
+# for a base other than the default branch.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
 permissions:
@@ -109,6 +114,8 @@ jobs:
       - name: Every area the change picked passed, and the others were left out
         env:
           NEEDS: ${{ toJSON(needs) }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 -I -B scripts/ci/pr_result.py verdict
       - name: Write the wait and run time of each job to the summary
         if: always()
