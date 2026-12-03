@@ -289,6 +289,48 @@ describe('writing to an agent', () => {
     })
   })
 
+  describe('a message the home node has not taken in an hour', () => {
+    const hours = (count: number): string => new Date(Date.now() - count * 3_600_000).toISOString()
+    const keep = (createdAt: string): void => {
+      // An id the node's conversation does not have: the conversation shows a kept message until the node has it.
+      const id = 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
+      const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Please pause the deploy.', account: 'alice', at: createdAt }, signer: 'x', signature: 'sig' }
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Please pause the deploy.', draft: { text: 'Please pause the deploy.', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt, attempts: 5, phase: 'retrying', nextAt: new Date(Date.now() - 1000).toISOString(), reason: 'Failed to fetch' }]))
+    }
+    const down = () => {
+      const node = createTestNode({ conversations: true })
+      return { node, client: createApiClient(async (request) => (isSend(request) ? Promise.reject(new TypeError('Failed to fetch')) : node.handle(request))) }
+    }
+    afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
+
+    it('says that the home node cannot be reached, with the way to send it again and to discard it, in the conversation and the tray', async () => {
+      keep(hours(2))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent. The home node cannot be reached.'))
+      expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent('Not sent. The home node cannot be reached.')
+      expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'failed', isUnreachable: true })
+    })
+
+    it('says it in Japanese as the owner words it', async () => {
+      keep(hours(2))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('送れませんでした。ホームノードに届きません。'))
+    })
+
+    it('does not say the home node cannot be reached of a message that is still in its hour', async () => {
+      keep(hours(0.5))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying', attempts: 6 }))
+      expect(row).not.toHaveTextContent(/cannot be reached/)
+    })
+  })
+
   it('shows a kept message once the node has it in the conversation, and not a second time from the outbox', async () => {
     const id = 'a0b1c2d3e4f5061728394a5b6c7d8e9f'
     const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Where are we on the sign-in page?', account: 'alice', at: '2026-11-29T12:00:00Z' }, signer: 'x', signature: 'sig' }
