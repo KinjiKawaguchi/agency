@@ -169,26 +169,25 @@ describe('claiming a seat by link', () => {
       expect(screen.getByRole('alert')).not.toHaveTextContent('Sign out')
     })
 
-    it('draws nothing in its place while the node has not said, and when it cannot be read', async () => {
-      const node = createMockNode({ claim: OTHER_EMAIL, signOut: '/cdn-cgi/access/logout' })
+    it('draws nothing in its place while the node has not said, then the path of Access when the node refuses to say (the person a claim is refused to may not read about either)', async () => {
+      const node = createMockNode({ claim: OTHER_EMAIL, signOut: 'https://login.example.com/logout' })
       window.sessionStorage.setItem('agency.claimCode', CODE)
       let release: (() => void) | undefined
       const held = new Promise<void>((resolve) => (release = resolve))
-      let failAbout = false
       const client = createApiClient(async (request) => {
         if (new URL(request.url, 'http://mock.local').pathname === '/api/about') {
           await held
-          if (failAbout) return new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+          return new Response(JSON.stringify({ error: 'Not for this person.' }), { status: 403, headers: { 'content-type': 'application/json' } })
         }
         return node.handle(request)
       })
-      failAbout = true
       renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
       expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
       expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
       release?.()
-      await act(async () => {})
-      expect(screen.queryByRole('link', { name: 'Sign out' })).not.toBeInTheDocument()
+      // It cannot say, so the way out the page had stays, and the sentence offers it.
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+      expect(screen.getByRole('alert')).toHaveTextContent('Sign out, then sign in with the address it was sent to.')
       expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
 

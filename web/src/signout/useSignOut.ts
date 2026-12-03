@@ -6,7 +6,7 @@ import { aboutQuery } from '../api/queries'
 /** Where Access ends the sign-in of a host it protects: the same path on every such host. */
 export const ACCESS_SIGN_OUT = '/cdn-cgi/access/logout'
 
-/** The sign-out of the page: not asked yet (or not answered), none to draw, or where it leads. */
+/** The sign-out of the page: not answered yet, none to draw, or where it leads. */
 export type SignOut = { status: 'unknown' } | { status: 'none' } | { status: 'at'; href: string }
 
 /**
@@ -17,8 +17,8 @@ const isFollowable = (place: string): boolean => (/^\/(?![/\\])/.test(place) || 
 
 /**
  * Where a person signs out, as the node says it. A node that lists `signOut` gives the place, or leaves it out when it has none: then no sign-out is drawn. A node that
- * does not list it cannot say, and the page draws the path of Access, as it did before the node could say. While the node has not answered, or cannot be read, nothing
- * is drawn: a link that may lead nowhere is not shown in its place.
+ * does not list it cannot say, and the page draws the path of Access, as it did before the node could say. So does a page the node refuses to tell (the person a claim is
+ * refused to, for one, may not read `about` either): it cannot say, so the way out the page had stays. While the node has not answered yet nothing is drawn.
  */
 export function signOutOf(about: About): SignOut {
   if (!about.capabilities.includes('signOut')) return { status: 'at', href: ACCESS_SIGN_OUT }
@@ -28,5 +28,6 @@ export function signOutOf(about: About): SignOut {
 /** The node is asked only when `enabled`: a page that has no sign-out to draw (for the moment) asks nothing of it. */
 export function useSignOut(enabled: boolean): SignOut {
   const about = useQuery({ ...aboutQuery(useApi()), enabled })
-  return about.data === undefined ? { status: 'unknown' } : signOutOf(about.data)
+  if (about.data !== undefined) return signOutOf(about.data)
+  return about.isError ? { status: 'at', href: ACCESS_SIGN_OUT } : { status: 'unknown' }
 }
