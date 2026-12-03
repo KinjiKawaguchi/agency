@@ -10,7 +10,7 @@ import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { fundingQuery } from './funding'
 import { useFundingAccess } from './useFundingAccess'
-import { thresholdOf } from './budgetModel'
+import { sameAsOf, thresholdOf, type SameSubscription } from './budgetModel'
 import '../../../i18n/areas/unitBudget'
 
 export function Subscriptions({ org, teams }: { org: string; teams: readonly ChartUnit[] }) {
@@ -43,7 +43,7 @@ function FundingRead({ org, teams }: { org: string; teams: readonly ChartUnit[] 
   return <section className="budget-section"><h3>{t.unitBudget.subscriptions}</h3>{nodes.map(node => <div key={node.node.origin} className="budget-funding-node">
     <h4>{node.node.label}</h4><p className="muted">{node.isHome ? t.unitBudget.subscriptionsHint : t.unitBudget.otherNodes}</p>
     {node.state === 'read' ? (node.sources.filter(source => source.kind === 'subscription').length === 0 ? <p>{t.unitBudget.noSubscriptions}</p> :
-      node.sources.filter(source => source.kind === 'subscription').map(source => <Subscription key={source.id} source={source} threshold={thresholdOf(data, node, source.id)} />)) : <FundingUnavailable node={node} retry={() => void refetch()} />}
+      node.sources.filter(source => source.kind === 'subscription').map(source => <Subscription key={source.id} source={source} threshold={thresholdOf(data, node, source.id)} same={sameAsOf(data, source)} />)) : <FundingUnavailable node={node} retry={() => void refetch()} />}
   </div>)}</section>
 }
 
@@ -53,11 +53,12 @@ function FundingUnavailable({ node, retry }: { node: Exclude<NodeFundingEntry, {
   return <div className="budget-notice"><p>{text}</p>{node.state === 'unreachable' ? <button className="btn small" onClick={retry}>{t.loading.tryAgain}</button> : null}</div>
 }
 
-function Subscription({ source, threshold }: { source: FundingCard; threshold: number | undefined }) {
+function Subscription({ source, threshold, same }: { source: FundingCard; threshold: number | undefined; same: readonly SameSubscription[] }) {
   const { t, fmt } = useI18n()
   const window = source.windows.find(one => one.name === 'sevenDay')
   const used = window === undefined ? undefined : fmt.percent(window.utilization)
   return <article className="budget-subscription"><h4>{source.label}</h4>
+    {same.map(one => <p key={`${one.node}/${one.source}`} className="muted">{t.unitBudget.sameAs(one.source, one.node)}</p>)}
     {window === undefined || used === undefined ? <p>{t.unitBudget.noUsage}</p> : <>
       <p className="budget-usage">{t.unitBudget.usedBefore}<strong>{used}</strong>{t.unitBudget.usedAfter}</p>
       <Gauge label={threshold === undefined ? t.unitBudget.usageLabel(used) : t.unitBudget.thresholdLabel(used, fmt.percent(threshold))}

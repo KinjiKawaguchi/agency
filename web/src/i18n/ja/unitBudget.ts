@@ -43,6 +43,7 @@ export const unitBudget: Messages['unitBudget'] = {
   overThreshold: 'しきい値を超えています',
   reset: time => `${time}に、枠が戻ります。`,
   noUsage: '使用量は、まだ読み込まれていません。',
+  sameAs: (source, node) => `${node} の「${source}」と同じ契約だと伝えています。`,
   noSubscriptions: 'このノードで表示する契約はありません。',
   notShown: 'このノードの契約は、ここでは読めません。',
   notOffered: 'このノードは、契約の読み取りに対応していません。',

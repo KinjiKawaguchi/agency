@@ -23,3 +23,18 @@ export const budgetFunding: BudgetFunding = {
   ] },
   thresholds: [{ source: 'plan', sevenDayThreshold: 80 }],
 }
+
+/** `budgetFunding`, where the two nodes' plans report the same subscription, and the home plan also names a source of
+ * a node whose subscriptions were not read. */
+export const sameFunding: BudgetFunding = {
+  ...budgetFunding,
+  funding: { nodes: budgetFunding.funding.nodes.map(node => node.state !== 'read' ? node : {
+    ...node,
+    sources: node.sources.map(source => ({
+      ...source,
+      sameAs: node.isHome
+        ? [{ origin: 'https://lab.example.test', source: 'plan' }, { origin: 'https://far.example.test', source: 'max' }]
+        : [{ origin: 'https://home.example.test', source: 'plan' }],
+    })),
+  }) },
+}
