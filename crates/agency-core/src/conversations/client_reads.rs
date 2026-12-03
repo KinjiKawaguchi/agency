@@ -223,7 +223,8 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
     let last = records.last()?;
     let kind = match last.entry {
         RecordEntry::Message { .. } => LastEntryKind::Message,
-        RecordEntry::Reply { .. } | RecordEntry::Held { .. } => LastEntryKind::Reply,
+        RecordEntry::Reply { .. } => LastEntryKind::Reply,
+        RecordEntry::Held { .. } => LastEntryKind::Held,
     };
     let text = match &last.entry {
         RecordEntry::Message { text, .. } | RecordEntry::Reply { text, .. } => last_line(text),
