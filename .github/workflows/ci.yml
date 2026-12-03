@@ -108,6 +108,8 @@ jobs:
         run: |
           shellcheck -x scripts/ci/flaky-weekly.sh scripts/test/flaky-weekly.sh scripts/test/flaky-fakes/*
           scripts/test/flaky-weekly.sh
+      - name: Test the check that an implementation keeps the criteria its issue was given as tests
+        run: python3 -m unittest discover -s scripts/test -p 'test_criteria_held.py'
       - name: Test what merge-ready by machine decides and writes
         run: python3 -m unittest discover -s scripts/test -p 'test_machine_ready.py'
       - name: Check the scripts

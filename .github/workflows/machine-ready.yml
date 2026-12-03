@@ -23,6 +23,7 @@ on:
       - android-protocol
       - android-release
       - ci
+      - criteria
       - desktop-prototype
       - desktop-release
       - desktop-windows-installer
