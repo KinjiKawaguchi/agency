@@ -1,0 +1,11 @@
+name: Check that the tests left the tree as it was
+description: >-
+  Fails when a tracked file changed or a file was left that no .gitignore names. Use it as the last step of a job that runs tests, before the
+  steps that run only on failure.
+
+runs:
+  using: composite
+  steps:
+    - name: Check that the tests left the tree as it was
+      shell: bash
+      run: scripts/ci/check-clean-tree.sh

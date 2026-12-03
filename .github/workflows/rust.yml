@@ -37,3 +37,4 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Check that generated TypeScript bindings match the Rust types
         run: scripts/check-bindings.sh
+      - uses: ./.github/actions/clean-tree

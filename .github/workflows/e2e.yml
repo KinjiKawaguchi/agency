@@ -55,6 +55,8 @@ jobs:
         name: Run the browser tests
         working-directory: web
         run: npm run e2e:browsers
+      - if: steps.web.outputs.present == 'true'
+        uses: ./.github/actions/clean-tree
       - if: always() && steps.web.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -100,6 +102,7 @@ jobs:
         env:
           AGENCY_BIN: ${{ github.workspace }}/target/debug/agency
         run: npm run e2e:nodes
+      - uses: ./.github/actions/clean-tree
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

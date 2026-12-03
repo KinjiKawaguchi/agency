@@ -31,6 +31,8 @@ jobs:
         run: |
           npm test
           npm run build
+      - if: steps.web.outputs.present == 'true'
+        uses: ./.github/actions/clean-tree
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
         uses: ./.github/actions/flaky-summary
