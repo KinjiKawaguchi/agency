@@ -27,12 +27,13 @@ on:
       - 'testdata/vectors.json'
       - '.github/actions/**'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-protocol-${{ github.ref }}
+  group: android-protocol-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

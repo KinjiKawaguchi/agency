@@ -23,6 +23,8 @@ pub enum Kind {
     OrgUnit,
     /// The root's node's mark of a unit-signed version's place in the chain (`SignedOrg::sequence_text`).
     OrgSequence,
+    /// A call an agent makes with its agent key (`agent_call::AgentCall`, agency#1167).
+    AgentCall,
 }
 
 impl Kind {
@@ -37,6 +39,7 @@ impl Kind {
             Self::Message => "agency/v1/message\n",
             Self::OrgUnit => "agency/v1/org-unit\n",
             Self::OrgSequence => "agency/v1/org-sequence\n",
+            Self::AgentCall => "agency/v1/agent-call\n",
         }
     }
 

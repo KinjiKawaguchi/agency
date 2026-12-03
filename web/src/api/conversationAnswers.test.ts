@@ -1,5 +1,7 @@
 import conversationSample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import listSample from '../../../testdata/conversation-list.sample.json' with { type: 'json' }
+import { talk as enTalk } from '../i18n/en/talk'
+import { talk as jaTalk } from '../i18n/ja/talk'
 import { readConversation, readConversationList } from './conversationAnswers'
 
 type Raw = Record<string, unknown>
@@ -45,12 +47,26 @@ describe('the list of agents one can talk to', () => {
     expect(read.agents[2]).not.toHaveProperty('state')
   })
 
-  it('leaves out the last entry of a kind it does not know, and keeps the agent', () => {
+  it('reads a reply held back as held, with no line, so that the row does not read as a conversation never had', () => {
     const answer = list()
-    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'call' } }
+    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'held' } }
+    expect(readConversationList(answer).agents[0]?.last).toEqual({ at: '2026-11-29T12:01:30Z', kind: 'held' })
+  })
+
+  it('keeps the time of a last entry of a kind it does not know, with no line, and keeps the agent', () => {
+    const answer = list()
+    answer.agents[0] = { ...answer.agents[0], last: { at: '2026-11-29T12:01:30Z', kind: 'call', text: 'words' } }
     const read = readConversationList(answer)
-    expect(read.agents[0]).not.toHaveProperty('last')
+    expect(read.agents[0]?.last).toEqual({ at: '2026-11-29T12:01:30Z', kind: 'unknown' })
     expect(read.agents).toHaveLength(3)
+  })
+
+  it.each([
+    ['en', enTalk],
+    ['ja', jaTalk],
+  ] as const)('says the time alone for a last entry of a kind it does not know, and never that nothing was written (%s)', (_, words) => {
+    expect(words.last('unknown', '5m')).toBe('5m')
+    expect(words.last('held', '5m')).toBe(words.last('reply', '5m'))
   })
 
   it('leaves out an agent whose target a path could resolve or that does not fit its rule, and keeps the others', () => {

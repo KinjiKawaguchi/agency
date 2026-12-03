@@ -1,4 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router'
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../api/context'
 import { DEVICES_LIVE_MS, devicesPoll, devicesQuery, POLL_MS } from '../api/queries'
