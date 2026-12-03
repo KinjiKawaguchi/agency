@@ -4,14 +4,16 @@
 //! 2. the key has a grant that is neither revoked nor expired, read from the store at each call (so a revoke by the
 //!    CLI reaches the running node at the next call), and the signature checks out for the method, the exact
 //!    target, the body, the time and the audience, which is this node's own id;
-//! 3. the time is within `SKEW_SECONDS` of the node's clock and not before the node started, and the signature was
-//!    not taken before;
-//! 4. the path's org, team and agent are the grant's.
+//! 3. the time is at most `SKEW_SECONDS` old and at most `AHEAD_SECONDS` ahead of the node's clock, and at least
+//!    `AHEAD_SECONDS` after the node started;
+//! 4. the path's org, team and agent are the grant's;
+//! 5. the key made fewer than `CALLS_A_MINUTE` calls in the last minute (429), and the signature was not taken
+//!    before. A call refused for the rate is not taken, so it may be sent again.
 //!
-//! A call that fails any of them gets the answer an unauthenticated federation request gets (404, `unseen`); the
-//! node's log names the key by its fingerprint, never the key or the signature. Then a key makes at most
-//! `CALLS_A_MINUTE` calls a minute (429), and the tools check that the agent is an agent of the team (404).
-use super::calls::CALLS_A_MINUTE;
+//! A call that fails any of them but the rate gets the answer an unauthenticated federation request gets (404, `unseen`); the
+//! node's log names the key by its fingerprint, never the key or the signature. Then the tools check that the agent is
+//! an agent of the team (404).
+use super::calls::{Taken, AHEAD_SECONDS, CALLS_A_MINUTE};
 use super::{AgentKeyGrant, GrantState};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -80,18 +82,11 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
             "an agent call with the key {fingerprint} whose signature is not one for this call to this node"
         )));
     }
-    if !super::calls::is_in_time(signed_at, now) || signed_at < node.agent_calls().started_at() {
+    let calls = node.agent_calls();
+    if !super::calls::is_in_time(signed_at, now) || !calls.is_since_start(signed_at) {
         return Err(unseen::refused_member(format!(
-            "an agent call with the key {fingerprint} signed at {}, more than {SKEW_SECONDS} seconds from this node's clock or before this node started; check the clocks",
+            "an agent call with the key {fingerprint} signed at {}, more than {SKEW_SECONDS} seconds before or {AHEAD_SECONDS} seconds after this node's clock, or less than {AHEAD_SECONDS} seconds after this node started; check the clocks",
             auth.date
-        )));
-    }
-    if !node
-        .agent_calls()
-        .accept_once(&auth.signature, signed_at, now)
-    {
-        return Err(unseen::refused(format!(
-            "a copy of an agent call with the key {fingerprint} that was already taken"
         )));
     }
     if (&grant.org, &grant.team, grant.participant.as_str()) != (call.org, call.team, call.name) {
@@ -100,11 +95,19 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
             grant.participant, grant.org, grant.team, call.name, call.org, call.team
         )));
     }
-    if !node.agent_calls().is_within_rate(&fingerprint, now) {
-        return Err(Error::new(
-            ErrorKind::TooMany,
-            format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in a minute"),
-        ));
+    match calls.take(&fingerprint, &auth.signature, signed_at, now) {
+        Taken::Once => {}
+        Taken::Copy => {
+            return Err(unseen::refused(format!(
+                "a copy of an agent call with the key {fingerprint} that was already taken"
+            )))
+        }
+        Taken::TooMany => {
+            return Err(Error::new(
+                ErrorKind::TooMany,
+                format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in a minute"),
+            ))
+        }
     }
     stamp(node, &key, call.caller, now);
     Ok(grant.clone())

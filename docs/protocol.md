@@ -428,12 +428,11 @@ An agent key gives one agent of a team its own tools (those of "Agents' tools", 
 - **What the node checks**, in this order, before the runtime is run or anything is written:
   1. the key and the time parse;
   2. a grant holds the key and is neither revoked nor expired, and the signature checks out for this call to this node: the method, the target as it came, the body, the time, and the audience, which must be this node's own id;
-  3. the time is within 5 minutes of the node's clock and not before the node started, and the node has not taken this signature before. The node keeps each signature it took for those 5 minutes, in memory: a call signed before the node started is refused, so a copy taken before a restart is no good after it;
-  4. the path's org, team and name are the grant's.
+  3. the time is at most 5 minutes behind the node's clock and at most 30 seconds ahead of it, both exactly (not rounded to seconds), and at least 30 seconds after the node started. A call the node took before a restart was signed at most 30 seconds ahead of its clock then, so a copy of it is refused after the restart; for the first 30 seconds after a start, every call is refused;
+  4. the path's org, team and name are the grant's;
+  5. the key made fewer than 60 calls in the last minute, else `429`; and the node has not taken this signature before. The node keeps each signature it took, in memory, until its time is more than 5 minutes behind the clock (the bound of step 3, so a copy is known for as long as its time is good), and at most 10,000, dropping the one signed first. A call refused for the rate is not taken, so it may be sent again after the minute.
 
-  A call that fails any of these gets the answer of every unauthenticated federation request, `404` with `{"error":"not found"}`, and the reason goes to the node's log, which names the key by its fingerprint and never the key or the signature. Then:
-  - a key makes at most 60 calls a minute (429);
-  - the tools check what "Agents' tools" says, and also that `name` is an agent of the team's view and not a name the team's `people` gives a member: otherwise 404.
+  A call that fails any of these but the rate gets the answer of every unauthenticated federation request, `404` with `{"error":"not found"}`, and the reason goes to the node's log, which names the key by its fingerprint and never the key or the signature. Then the tools check what "Agents' tools" says, and also that `name` is an agent of the team's view and not a name the team's `people` gives a member: otherwise 404.
 - **What the node writes.** Once a call is admitted, the grant's `lastUsedAt` and `lastCaller` are set: the peer's address, or, when the peer is on the node's machine (the tunnel), the address Cloudflare's `CF-Connecting-IP` gives. They are written at most once a minute while the caller stays the same.
 - **What this protects, and what it does not.**
   - Another account on a shared machine cannot use an agent's tools: it cannot read the key file.

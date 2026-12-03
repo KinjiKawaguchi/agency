@@ -4,7 +4,9 @@
 mod common;
 
 use agency_adapters::files::DataDir;
-use agency_core::agent_keys::{self, admit, Call, CallAuth, NewGrant, CALLS_A_MINUTE};
+use agency_core::agent_keys::{
+    self, admit, Call, CallAuth, NewGrant, AHEAD_SECONDS, CALLS_A_MINUTE,
+};
 use agency_core::ports::AgentKeyStore;
 use agency_proto::agent_call::{
     AgentCall, AUDIENCE_HEADER, DATE_HEADER, KEY_HEADER, SIGNATURE_HEADER,
@@ -32,6 +34,8 @@ async fn team() -> (Running, Memory) {
         carol,
         agent("reviewer"),
     ];
+    // Past the start: a node takes no call signed less than `AHEAD_SECONDS` after it started.
+    alice.clock.advance(Duration::seconds(AHEAD_SECONDS));
     (alice, memory)
 }
 
@@ -539,8 +543,9 @@ fn started_again(running: &Running) -> std::sync::Arc<agency_core::Node> {
     .node
 }
 
-/// A node that starts again forgets the signatures it took: a call signed before it started is refused instead, so a
-/// copy taken before a restart is no good after it. The node's log names the key by its fingerprint only.
+/// A node that starts again forgets the signatures it took: a call signed less than `AHEAD_SECONDS` after it started is
+/// refused instead, so a copy taken before a restart is no good after it. The node's log names the key by its
+/// fingerprint only.
 #[tokio::test]
 async fn a_call_taken_before_a_restart_is_refused_after_it() {
     let (alice, _) = team().await;
@@ -576,17 +581,101 @@ async fn a_call_taken_before_a_restart_is_refused_after_it() {
         "{reason}"
     );
 
-    let fresh = sign(&alice, &key(1), "GET", &target, b"");
+    let auth_of = |signed: Signed| CallAuth {
+        key: signed.key,
+        date: signed.date,
+        audience: signed.audience,
+        signature: signed.signature,
+    };
+    let early = auth_of(sign(&alice, &key(1), "GET", &target, b""));
+    assert!(
+        admit(&restarted, &early, &call).is_err(),
+        "a call signed just after the start may be one taken before it"
+    );
+    alice.clock.advance(Duration::seconds(AHEAD_SECONDS));
+    let fresh = auth_of(sign(&alice, &key(1), "GET", &target, b""));
+    assert!(
+        admit(&restarted, &fresh, &call).is_ok(),
+        "a call signed long enough after the start"
+    );
+}
+
+/// The call of `seed`'s key, signed `ahead` of alice's clock.
+fn signed_ahead(alice: &Running, seed: u8, target: &str, ahead: Duration) -> Signed {
+    let date = clock::format_millis(alice.node.now() + ahead);
+    let audience = audience(alice);
+    Signed {
+        key: String::from(key(seed).public()),
+        signature: AgentCall::new("GET", target, b"", &date, &audience).sign(&key(seed)),
+        date,
+        audience,
+    }
+}
+
+#[tokio::test]
+async fn a_call_signed_ahead_of_the_node_is_refused_past_the_bound_and_after_a_restart() {
+    let (alice, _) = team().await;
+    grant(&alice, 1, "backend");
+    let target = format!("{BACKEND}/requests");
+    let too_far = Duration::seconds(AHEAD_SECONDS) + Duration::milliseconds(1);
+    let (status, _) = send(
+        &alice,
+        "GET",
+        &target,
+        b"",
+        &signed_ahead(&alice, 1, &target, too_far),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "signed too far ahead");
+
+    let ahead = signed_ahead(&alice, 1, &target, Duration::seconds(AHEAD_SECONDS));
+    let (status, said) = send(&alice, "GET", &target, b"", &ahead).await;
+    assert_eq!(status, StatusCode::OK, "{said}");
+    alice.clock.advance(Duration::seconds(1));
+    let restarted = started_again(&alice);
     let auth = CallAuth {
-        key: fresh.key,
-        date: fresh.date,
-        audience: fresh.audience,
-        signature: fresh.signature,
+        key: ahead.key.clone(),
+        date: ahead.date.clone(),
+        audience: ahead.audience.clone(),
+        signature: ahead.signature.clone(),
+    };
+    let (acme, app) = (id("acme"), id("app"));
+    let call = Call {
+        method: "GET",
+        target: &target,
+        body: b"",
+        org: &acme,
+        team: &app,
+        name: "backend",
+        caller: None,
     };
     assert!(
-        admit(&restarted, &auth, &call).is_ok(),
-        "a call signed after the start"
+        admit(&restarted, &auth, &call).is_err(),
+        "a copy signed ahead, taken before the restart, after it"
     );
+}
+
+#[tokio::test]
+async fn a_call_refused_for_the_rate_is_taken_when_sent_again_a_minute_later() {
+    let (alice, _) = team().await;
+    grant(&alice, 1, "backend");
+    let target = format!("{BACKEND}/directory");
+    for n in 0..CALLS_A_MINUTE {
+        let (status, said) = call(&alice, 1, "GET", &target, &Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "call {n}: {said}");
+    }
+    let signed = sign(&alice, &key(1), "GET", &target, b"");
+    let (status, _) = send(&alice, "GET", &target, b"", &signed).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    alice.clock.advance(Duration::minutes(1));
+    let (status, said) = send(&alice, "GET", &target, b"", &signed).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "sent again after the minute the answer said to wait: {said}"
+    );
+    let (status, _) = send(&alice, "GET", &target, b"", &signed).await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "and taken once then");
 }
 
 #[tokio::test]
@@ -605,7 +694,7 @@ async fn a_copy_is_refused_for_as_long_as_its_time_is_taken() {
     };
     let (status, said) = send(&alice, "POST", &target, &words, &once).await;
     assert_eq!(status, StatusCode::OK, "{said}");
-    // 300.5 seconds on: the time check, in whole seconds, still takes the signed time, so the copy must still be known.
+    // 300.5 seconds on, the copy is refused: the time check and the record of taken signatures share one exact bound.
     alice.clock.advance(Duration::milliseconds(300_500));
     let (status, said) = send(&alice, "POST", &target, &words, &once).await;
     assert_eq!(

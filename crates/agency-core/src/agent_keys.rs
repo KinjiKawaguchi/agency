@@ -243,7 +243,7 @@ pub fn revoke_grant(
 mod admission;
 mod calls;
 pub use admission::{admit, Call, CallAuth};
-pub use calls::{AgentCalls, CALLS_A_MINUTE};
+pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
 
 #[cfg(test)]
 mod tests;
