@@ -358,6 +358,7 @@ mod quoted_tests {
                 kpi: id("activation"),
             }),
             signed_version: None,
+            signing: None,
         };
         assert_eq!(held.as_ref_for_desk().epic.as_deref(), Some("app?#10?next"));
     }
