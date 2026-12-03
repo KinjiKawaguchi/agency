@@ -41,6 +41,12 @@ struct UnitTreeGuardTests {
         ("UnitTasksTab.swift", "ForEach(UnitTaskList.groups(of: tasks)) { TaskGroupView(group: $0, teamName: teamName) }", "the tasks are listed by state, each group's highest priority first"),
         ("UnitTasksTab.swift", "ProjectListView(projects: projects, teamName: teamName)", "the projects are their own list"),
         ("UnitTasksTab.swift", "if (shown == .tasks ? tasks.isEmpty : projects.isEmpty) && filters.isNarrowing {", "a narrowing that matches nothing says so and gives the way back; an empty unit says it has none"),
+        ("UnitTasksTab.swift", "if shown == .tasks && layout == .board && !(tasks.isEmpty && offered.isNarrowing) {", "the board is the tasks' layout only; a narrowing that matches nothing says so in its place"),
+        ("UnitTasksTab.swift", "UnitTaskBoard(tasks: tasks, showDone: showDone, teamName: teamName)", "the board draws the narrowed tasks, and names a team only where tasks come from more than one"),
+        ("UnitTaskBoard.swift", "let columns = UnitTaskList.columns(of: tasks, showDone: showDone)", "the columns are the model's: the four states, the finished ones when asked for"),
+        ("UnitTaskBoard.swift", "let shown = column.tasks.prefix(UnitTaskList.boardMost)", "a column shows the most the model says, and counts the rest"),
+        ("UnitTaskBoard.swift", "Text(Ja.UnitTasks.Board.more(JaFormat.integer(rest)))", "the items a column does not show are counted, never dropped silently"),
+        ("UnitTaskBoard.swift", "if isScrolling { ScrollView { cards } } else { cards }", "a column scrolls on its own and its head stays"),
         ("UnitTaskRows.swift", "_isOpen = State(initialValue: group.state != .done)", "the finished tasks start folded: what is still to do comes first"),
         ("UnitTaskRows.swift", "ForEach(Array(group.tasks.prefix(page.visible).enumerated()), id: \\.element.key)", "a group shows a page of its rows at a time"),
         ("UnitTaskRows.swift", "{ asked += UnitTaskItems.page }", "each ask for more adds one page of rows"),
@@ -85,7 +91,7 @@ struct UnitTreeGuardTests {
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
-        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "TaskIcons.swift"] {
+        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "TaskIcons.swift"] {
             let code = try Self.code(file)
             // The geometry of the tree's scrolling is not a value of the node, so `UnitTreeView` may default a measure to 0.
             let banned = ["?? .idle", "?? .working", "?? .away"] + (file == "UnitTreeView.swift" ? [] : ["?? 0", "|| 0"])
