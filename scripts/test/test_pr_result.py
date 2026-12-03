@@ -226,15 +226,24 @@ class PrYml(unittest.TestCase):
             git('checkout', '-q', '--detach', head)
             self.assertNotEqual(subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', f'{base}:scripts/ci/pick-checks.py'], capture_output=True).returncode, 0)
             output, summary = scratch / 'output', scratch / 'summary'
-            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
+            env = {**os.environ, 'DEFAULT_BRANCH': 'main', 'EVENT_NAME': 'pull_request', 'BASE_SHA': base, 'HEAD_SHA': head, 'RUNNER_TEMP': str(scratch), 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)}
             done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env=env, capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertIn('web=true', output.read_text().splitlines())
             self.assertIn('rust=false', output.read_text().splitlines())
+            # A run by hand has no pull request to diff: it picks every area.
+            output.write_text('')
+            done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=repo, env={**env, 'EVENT_NAME': 'workflow_dispatch', 'BASE_SHA': '', 'HEAD_SHA': ''}, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            lines = output.read_text().splitlines()
+            self.assertGreaterEqual(len(lines), len(AREAS))
+            self.assertEqual([line for line in lines if not line.endswith('=true')], [], 'an area a run by hand does not pick')
+            self.assertTrue(set(AREAS) <= {line.split('=')[0] for line in lines})
 
-    def test_it_listens_to_pull_requests_only_and_one_run_for_each_replaces_the_one_before(self) -> None:
-        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request'})
-        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number }}', 'cancel-in-progress': True})
+    def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
+        self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
+        # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
+        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number || github.ref }}', 'cancel-in-progress': True})
 
 
 if __name__ == '__main__':
