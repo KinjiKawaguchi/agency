@@ -174,7 +174,7 @@ class Shape(unittest.TestCase):
         self.assertEqual(failed(decide(files=files)), {"shape"})
 
     def test_a_refactor_that_names_a_test_or_an_assertion_goes_to_a_reviewer(self):
-        for line in ["+    assert!(ok);", "-#[test]", "+    panic!(\"no\");", "+#[cfg(test)]"]:
+        for line in ["+    assert!(ok);", "-#[test]", "+    panic!(\"no\");"]:
             with self.subTest(line):
                 files = [entry(INNER, patch=f"@@ -1 +1 @@\n{line}\n")]
                 self.assertEqual(failed(decide(files=files)), {"shape"})
@@ -200,15 +200,113 @@ class Shape(unittest.TestCase):
 
     def test_a_refactor_that_removes_renames_or_has_no_patch_to_read_goes_to_a_reviewer(self):
         for files in ([entry(INNER, status="removed", patch=REFACTOR[0]["patch"])], [entry(INNER, status="renamed", patch=REFACTOR[0]["patch"])],
-                      [entry(INNER, patch=None)], [entry("web/src/a.ts", patch=REFACTOR[0]["patch"])], []):
+                      [entry("web/src/a.ts", patch=REFACTOR[0]["patch"])], []):
             with self.subTest(files):
                 self.assertEqual(failed(decide(files=files)), {"shape"})
+        # Rust that cannot be read is also a change the mutation rule cannot see the lines of.
+        self.assertEqual(failed(decide(files=[entry(INNER, patch=None)])), {"mutants", "shape"})
 
     def test_an_inner_module_is_never_spec_side_or_a_test(self):
         for name in CONFIG["innerModules"]:
             sample = name.replace("**", "model.rs")
             self.assertFalse(mr.matches(sample, CONFIG["specSide"]), name)
             self.assertFalse(mr.matches(sample, CONFIG["testFiles"]), name)
+
+
+def added(*lines, first=1, before=()):
+    """A patch that adds `lines` at line `first`, below the unchanged lines `before`."""
+    body = "".join(f" {line}\n" for line in before) + "".join(f"+{line}\n" for line in lines)
+    return f"@@ -{first},{len(before)} +{first},{len(before) + len(lines)} @@\n{body}"
+
+
+def rust(patch, name=INNER, **more):
+    return [entry(name, patch=patch, **more)]
+
+
+def mutants_result(files):
+    return mr.mutants(RUNS, files, CONFIG)
+
+
+class LinesNoMutantIsMadeOf(unittest.TestCase):
+    """The mutation run puts wrong only the lines cargo-mutants makes mutants of; a line it never mutates is a line no test is held to."""
+
+    def test_a_line_added_with_no_such_mark_is_judged_by_the_mutation_run_alone(self):
+        self.assertTrue(mr.eligible(decide(files=rust(added("let a = one();")))))
+
+    def test_an_added_mark_that_skips_a_function_goes_to_a_reviewer(self):
+        for mark in ["#[mutants::skip]", "#[::mutants::skip]", "#[mutants :: skip]", "#[cfg_attr(test, mutants::skip)]",
+                     "#[cfg_attr(not(test), mutants::skip)]"]:
+            with self.subTest(mark):
+                self.assertEqual(failed(decide(files=rust(added(mark, "fn decide() {}")))), {"mutants"})
+
+    def test_an_added_cfg_that_names_test_anywhere_goes_to_a_reviewer(self):
+        for mark in ["#[cfg(any(test, not(test)))]", "#[cfg(all(test, unix))]", "#[cfg(not(test))]", "#![cfg(any(unix, test))]",
+                     "#[ cfg ( any ( unix , test ) ) ]", "#[cfg(any(\n    unix,\n    test,\n))]"]:
+            with self.subTest(mark):
+                self.assertEqual(failed(decide(files=rust(added(*mark.split("\n"), "fn decide() {}")))), {"mutants"})
+
+    def test_a_cfg_test_that_a_refactor_may_not_name_fails_both_rules(self):
+        self.assertEqual(failed(decide(files=rust(added("#[cfg(test)]", "mod tests {}")))), {"mutants", "shape"})
+
+    def test_a_cfg_that_does_not_name_test_is_left_to_the_mutation_run(self):
+        for line in ['#[cfg(feature = "test-utils")]', "#[cfg(unix)]", "#[cfg_attr(test, derive(Debug))]", "#[cfg(any(unix, windows))]",
+                     "let contest = 1;", "let testing = cfg!(test);", "// the mutants run skips nothing here", "#[derive(Debug)]"]:
+            with self.subTest(line):
+                self.assertTrue(mr.eligible(decide(files=rust(added(line)))))
+
+    def test_the_mark_is_read_in_the_lines_a_change_adds_to_an_attribute_that_was_there(self):
+        patch = "@@ -7,3 +7,4 @@\n #[cfg(any(\n     unix,\n+    test,\n ))]\n"
+        self.assertEqual(failed(decide(files=rust(patch))), {"mutants"})
+
+    def test_only_added_lines_count_not_context_and_not_removed_lines(self):
+        unchanged = " #[mutants::skip]\n #[cfg(any(test, unix))]\n"
+        patch = f"@@ -1,4 +1,4 @@\n{unchanged}-    let b = 2;\n+    let b = two();\n"
+        self.assertTrue(mr.eligible(decide(files=rust(patch))))
+        self.assertTrue(mr.eligible(decide(files=rust("@@ -1,2 +1,1 @@\n-#[mutants::skip]\n-#[cfg(any(test, unix))]\n+let b = 3;\n"))))
+
+    def test_a_mention_in_a_comment_is_read_as_the_mark_so_that_it_errs_to_the_reviewer(self):
+        self.assertEqual(failed(decide(files=rust(added("// not #[mutants::skip], which would hide this", "let a = 1;")))), {"mutants"})
+
+    def test_the_mark_is_read_in_every_hunk_of_a_patch(self):
+        patch = added("let a = 1;") + added("#[mutants::skip]", first=40)
+        self.assertEqual(failed(decide(files=rust(patch))), {"mutants"})
+
+    def test_a_test_file_may_carry_them(self):
+        patch = added("#[cfg(test)]", "#[mutants::skip]", "mod m {}")
+        for name in ["crates/agency-core/tests/units.rs", "crates/agency-core/src/funding_forecast/tests.rs"]:
+            with self.subTest(name):
+                self.assertTrue(mr.eligible(decide(files=[entry(name, status="added", patch=patch)])))
+        self.assertEqual(failed(decide(files=[entry("crates/agency-core/src/bin/tool.rs", status="added", patch=patch)])), {"mutants", "shape"})
+
+    def test_a_file_that_is_not_rust_is_not_read_for_them(self):
+        files = [entry("docs/mutants.md", patch=added("Put #[mutants::skip] on a function the tests cannot reach."))]
+        self.assertEqual(mutants_result(files), mr.Result("mutants", True, "no Rust line in the diff"))
+
+    def test_the_answer_names_the_file_and_the_line_of_each(self):
+        patch = added("let a = 1;", "#[mutants::skip]", "fn b() {}", "#[cfg(test)]", first=10, before=["fn a() {"])
+        result = mutants_result(rust(patch, name="crates/agency-core/src/a.rs"))
+        self.assertFalse(result.ok)
+        self.assertIn("crates/agency-core/src/a.rs:12 mutants::skip", result.detail)
+        self.assertIn("crates/agency-core/src/a.rs:14 cfg(test)", result.detail)
+
+    def test_the_answer_names_at_most_three_and_says_how_many_more(self):
+        patch = added(*["#[mutants::skip]"] * 5)
+        self.assertIn("2 more", mutants_result(rust(patch)).detail)
+
+    def test_a_change_to_rust_with_no_patch_to_read_goes_to_a_reviewer(self):
+        for status in ("added", "modified", "changed", "copied"):
+            with self.subTest(status):
+                self.assertFalse(mutants_result(rust(None, status=status)).ok)
+        for status in ("removed", "renamed"):
+            with self.subTest(status):
+                self.assertTrue(mutants_result(rust(None, status=status)).ok)
+
+    def test_the_mutation_legs_are_still_asked_for(self):
+        no_mutation = [run for run in RUNS if not run["name"].startswith("mutation")]
+        self.assertEqual(failed(decide(files=rust(added("let a = 1;")), runs=no_mutation)), {"mutants"})
+        result = mr.mutants(no_mutation, rust(added("#[mutants::skip]")), CONFIG)
+        self.assertIn("mutants::skip", result.detail)
+        self.assertIn("the mutation run is not there", result.detail)
 
 
 class FakeGh:
