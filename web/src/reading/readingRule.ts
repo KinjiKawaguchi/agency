@@ -6,10 +6,16 @@
 //
 // A file that is not yet moved carries a dated exception on the line of its import or the line before:
 //   // reading-exception(2027-01-31, #1733): <why>
-// An exception past its date is a failure, so is one with nothing under it, and one that does not name a date and an issue is no exception.
+// An exception past its date is a failure, so is one with nothing under it, and one that does not name a date and an issue is no exception. The date may not be later than
+// `LATEST_EXCEPTION_DATE` and the issue is `EXCEPTION_ISSUE`: a new read cannot buy time with a far date, and the one way to move either is a change of these two lines in a
+// pull request that its reviewers see. `ALLOWED` is pinned the same way by the test.
 
 /** The hooks that give a result whose `data` is `undefined` before the answer. */
 const HOOKS = ['useQuery', 'useQueries', 'useInfiniteQuery'] as const
+/** The latest day an exception may end on, and the issue it names: the move of every screen to the reading type is that issue. */
+export const LATEST_EXCEPTION_DATE = '2027-01-31'
+export const EXCEPTION_ISSUE = 1733
+
 /** The places that may read with the query hooks: the reading type itself, and the module that defines the app's queries. */
 export const ALLOWED = ['src/reading/', 'src/api/queries.ts'] as const
 
@@ -75,9 +81,9 @@ export function judge(source: string, file: string, today: Date): string[] {
   for (const hit of hits) {
     const covering = exceptions.find((exception) => covers(exception, hit))
     if (covering === undefined) problems.push(`${file}:${hit.line} reads with ${hit.name} outside the reading type: read with useRead (src/reading/useRead.ts), or name a dated exception`)
-    else if (covering.date < today.toISOString().slice(0, 10)) {
-      problems.push(`${file}:${covering.line} the exception for #${covering.issue} ended on ${covering.date}: move the read to useRead`)
-    }
+    else if (covering.issue !== EXCEPTION_ISSUE) problems.push(`${file}:${covering.line} an exception names #${EXCEPTION_ISSUE}, not #${covering.issue}`)
+    else if (covering.date > LATEST_EXCEPTION_DATE) problems.push(`${file}:${covering.line} an exception may not end after ${LATEST_EXCEPTION_DATE}, not on ${covering.date}`)
+    else if (covering.date < today.toISOString().slice(0, 10)) problems.push(`${file}:${covering.line} the exception for #${covering.issue} ended on ${covering.date}: move the read to useRead`)
   }
   for (const exception of exceptions) {
     if (!hits.some((hit) => covers(exception, hit))) problems.push(`${file}:${exception.line} an exception with nothing under it: it names no read of a query hook on its line or the next`)

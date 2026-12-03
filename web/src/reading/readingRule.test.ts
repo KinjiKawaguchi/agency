@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { exceptionsOf, judge, rawReads } from './readingRule'
+import { ALLOWED, EXCEPTION_ISSUE, LATEST_EXCEPTION_DATE, exceptionsOf, judge, rawReads } from './readingRule'
 
 // The rule of the reading type (readingRule.ts): the first part shows it fails on the four reads that were found wrong by eye on 12/03, written as the screens had them;
 // the second says what it lets through and what it understands; the third runs it over the source of the client.
@@ -103,6 +103,10 @@ describe('what the rule finds', () => {
 describe('where it does not apply', () => {
   const source = "import { useQuery } from '@tanstack/react-query'"
 
+  it('is exactly these two places: a wider list is a skip, and a change of it shows in this test', () => {
+    expect([...ALLOWED]).toEqual(['src/reading/', 'src/api/queries.ts'])
+  })
+
   it('the reading type itself and the module of the app’s queries', () => {
     expect(problemsOf(source, 'src/reading/useRead.ts')).toEqual([])
     expect(problemsOf(source, 'src/reading/anything/deeper.ts')).toEqual([])
@@ -161,6 +165,23 @@ describe('a dated exception', () => {
     ])
   })
 
+  it('may not end after the latest date, the day all the files carry: a far date is no way to skip the rule', () => {
+    expect(problemsOf(`${marker('2027-01-31')}\n${read}`)).toEqual([])
+    expect(problemsOf(`${marker('2027-02-01')}\n${read}`)).toEqual(['src/screens/Screen.tsx:1 an exception may not end after 2027-01-31, not on 2027-02-01'])
+    expect(problemsOf(`${marker('2099-12-31')}\n${read}`)).toEqual(['src/screens/Screen.tsx:1 an exception may not end after 2027-01-31, not on 2099-12-31'])
+    expect(problemsOf(`${read} ${marker('2099-12-31')}`)).toHaveLength(1)
+  })
+
+  it('names the issue of the move to the reading type, and no other', () => {
+    expect(problemsOf(`${marker('2027-01-31', '#1')}\n${read}`)).toEqual(['src/screens/Screen.tsx:1 an exception names #1733, not #1'])
+    expect(problemsOf(`${marker('2027-01-31', '#17330')}\n${read}`)).toHaveLength(1)
+  })
+
+  it('is pinned by constants that only a change of this test moves', () => {
+    expect(LATEST_EXCEPTION_DATE).toBe('2027-01-31')
+    expect(EXCEPTION_ISSUE).toBe(1733)
+  })
+
   it('is a failure when nothing is under it, because the read it was for has moved', () => {
     expect(problemsOf(`${marker('2027-01-31')}\nconst a = 1`)).toEqual(['src/screens/Screen.tsx:1 an exception with nothing under it: it names no read of a query hook on its line or the next'])
     expect(problemsOf(`${marker('2027-01-31')}\nimport { useSuspenseQuery } from '@tanstack/react-query'`)).toHaveLength(1)
@@ -182,6 +203,13 @@ function sources(dir: string): string[] {
 }
 
 describe('the source of the client', () => {
+  it('has no allowed place that gives a query hook to others: a re-export would let a screen import it from there', () => {
+    const exportsOfHooks = sources(SOURCE)
+      .filter((path) => ALLOWED.some((place) => `src/${relative(SOURCE, path)}`.replaceAll('\\', '/').startsWith(place)))
+      .filter((path) => /^\s*export\b[^\n]*\buse(?:Query|Queries|InfiniteQuery)\b|^\s*export\s*\*/m.test(readFileSync(path, 'utf8')))
+    expect(exportsOfHooks).toEqual([])
+  })
+
   it('reads inside a screen through the reading type, or carries a dated exception that links an issue', () => {
     const problems = sources(SOURCE).flatMap((path) => judge(readFileSync(path, 'utf8'), `src/${relative(SOURCE, path)}`.replaceAll('\\', '/'), new Date()))
     expect(problems).toEqual([])
