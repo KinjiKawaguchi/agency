@@ -6,6 +6,7 @@
 // A Windows app with no console window; test builds keep theirs so that cargo reads their output.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+mod inbox;
 mod launch;
 mod shell;
 mod smoke;
@@ -58,9 +59,21 @@ fn open_window(mode: Mode, cx: &mut App) {
         app_id: Some(APP_ID.into()),
         ..Default::default()
     };
-    let opened = cx.open_window(options, |window, cx| {
-        let shell = cx.new(|cx| shell::Shell::new(mode.clone(), cx));
-        cx.new(|cx| Root::new(shell, window, cx))
+    let opened = cx.open_window(options, |window, cx| match mode.clone() {
+        // The account stands in for the sign-in step: its inbox read checks discovery first.
+        Mode::Development {
+            address,
+            words,
+            account: Some(account),
+        } => {
+            let inbox =
+                cx.new(|cx| inbox::InboxView::development(account, address, words, window, cx));
+            cx.new(|cx| Root::new(inbox, window, cx))
+        }
+        _ => {
+            let shell = cx.new(|cx| shell::Shell::new(mode.clone(), cx));
+            cx.new(|cx| Root::new(shell, window, cx))
+        }
     });
     let window = match opened {
         Ok(window) => window,

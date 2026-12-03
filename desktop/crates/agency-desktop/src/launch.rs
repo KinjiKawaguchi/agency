@@ -1,9 +1,9 @@
 //! How the app was asked to start, read from its arguments without touching a window.
+use desktop_inbox::AccountKey;
 use desktop_words::Words;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
-pub const USAGE: &str =
-    "usage: agency-desktop [--smoke | --development-node ADDRESS [--language en|ja]]";
+pub const USAGE: &str = "usage: agency-desktop [--smoke | --development-node ADDRESS [--language en|ja] [--development-account ID]]";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Mode {
@@ -14,6 +14,8 @@ pub enum Mode {
     Development {
         address: String,
         words: Words,
+        /// Stands in for the sign-in step: the account whose inbox is read. Without it only discovery runs.
+        account: Option<AccountKey>,
     },
 }
 
@@ -23,31 +25,42 @@ impl Mode {
         match args.as_slice() {
             [] => Ok(Self::Normal),
             [flag] if flag == "--smoke" => Ok(Self::Smoke),
-            [flag, address] if flag == "--development-node" => {
-                Self::development(address, Words::English)
-            }
-            [flag, address, language, locale]
-                if flag == "--development-node" && language == "--language" =>
-            {
-                let words = match locale.to_str() {
-                    Some("en") => Words::English,
-                    Some("ja") => Words::Japanese,
-                    _ => return Err(USAGE),
-                };
-                Self::development(address, words)
+            [flag, address, options @ ..] if flag == "--development-node" => {
+                Self::development(address, options)
             }
             _ => Err(USAGE),
         }
     }
 
-    fn development(address: &std::ffi::OsStr, words: Words) -> Result<Self, &'static str> {
+    /// Each option at most once, in any order.
+    fn development(address: &OsStr, options: &[OsString]) -> Result<Self, &'static str> {
         let address = address
             .to_str()
             .filter(|address| !address.is_empty())
             .ok_or(USAGE)?;
+        let mut words = None;
+        let mut account = None;
+        for pair in options.chunks(2) {
+            let [flag, value] = pair else {
+                return Err(USAGE);
+            };
+            let value = value.to_str().ok_or(USAGE)?;
+            if flag == "--language" && words.is_none() {
+                words = Some(match value {
+                    "en" => Words::English,
+                    "ja" => Words::Japanese,
+                    _ => return Err(USAGE),
+                });
+            } else if flag == "--development-account" && account.is_none() {
+                account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);
+            } else {
+                return Err(USAGE);
+            }
+        }
         Ok(Self::Development {
             address: address.to_owned(),
-            words,
+            words: words.unwrap_or(Words::English),
+            account,
         })
     }
 }
@@ -79,6 +92,7 @@ mod tests {
             Ok(Mode::Development {
                 address: address.into(),
                 words: Words::English,
+                account: None,
             })
         );
         assert_eq!(
@@ -86,6 +100,7 @@ mod tests {
             Ok(Mode::Development {
                 address: address.into(),
                 words: Words::Japanese,
+                account: None,
             })
         );
         for args in [
@@ -97,6 +112,76 @@ mod tests {
             vec!["--language", "ja"],
         ] {
             assert_eq!(mode(&args), Err(USAGE));
+        }
+    }
+
+    #[test]
+    fn a_development_account_is_a_valid_id_given_once_with_the_node() {
+        use desktop_inbox::AccountKey;
+        use desktop_words::Words;
+        let address = "http://127.0.0.1:4711";
+        let alice = AccountKey::new(address, "alice").unwrap();
+        for args in [
+            vec![
+                "--development-node",
+                address,
+                "--development-account",
+                "alice",
+                "--language",
+                "ja",
+            ],
+            vec![
+                "--development-node",
+                address,
+                "--language",
+                "ja",
+                "--development-account",
+                "alice",
+            ],
+        ] {
+            assert_eq!(
+                mode(&args),
+                Ok(Mode::Development {
+                    address: address.into(),
+                    words: Words::Japanese,
+                    account: Some(alice.clone()),
+                })
+            );
+        }
+        for args in [
+            vec!["--development-node", address, "--development-account"],
+            vec![
+                "--development-node",
+                address,
+                "--development-account",
+                "Alice",
+            ],
+            vec!["--development-node", address, "--development-account", ""],
+            vec![
+                "--development-node",
+                "http://example.com",
+                "--development-account",
+                "alice",
+            ],
+            vec![
+                "--development-node",
+                address,
+                "--development-account",
+                "alice",
+                "--development-account",
+                "bob",
+            ],
+            vec![
+                "--development-node",
+                address,
+                "--language",
+                "en",
+                "--language",
+                "ja",
+            ],
+            vec!["--development-account", "alice"],
+        ] {
+            assert_eq!(mode(&args), Err(USAGE), "{args:?}");
         }
     }
 }

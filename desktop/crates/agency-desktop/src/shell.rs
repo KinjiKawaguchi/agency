@@ -29,7 +29,7 @@ impl Shell {
             check: None,
             task: None,
         };
-        if let Mode::Development { address, words } = mode {
+        if let Mode::Development { address, words, .. } = mode {
             shell.words = words;
             shell.check = Some(Arc::new(move || {
                 startup::discover(DevelopmentTransport::new(&address)?)

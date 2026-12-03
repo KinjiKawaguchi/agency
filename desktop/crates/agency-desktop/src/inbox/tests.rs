@@ -1,0 +1,338 @@
+use super::{InboxView, Read, rows::row_id};
+use desktop_client::{
+    ClientIdentity, Error, ReadClient, ReadResponse, ReadRoute, ReadTransport, Result,
+};
+use desktop_inbox::{AccountKey, Group};
+use desktop_words::Words;
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui_component::Root;
+use serde_json::{Value, json};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
+
+fn fixture(name: &str) -> Value {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../testdata/client");
+    serde_json::from_slice(&std::fs::read(root.join(name)).unwrap()).unwrap()
+}
+
+/// What the disposable node answers next.
+#[derive(Clone)]
+enum Answer {
+    Inbox {
+        mine: Vec<&'static str>,
+        roots: bool,
+        reply: bool,
+    },
+    Fail(Error),
+}
+
+fn inbox(mine: Vec<&'static str>) -> Answer {
+    Answer::Inbox {
+        mine,
+        roots: false,
+        reply: false,
+    }
+}
+
+struct Node(Answer);
+
+impl ReadTransport for Node {
+    fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
+        let Answer::Inbox { mine, roots, reply } = &self.0 else {
+            let Answer::Fail(error) = self.0 else {
+                unreachable!()
+            };
+            return Err(error);
+        };
+        let body = match route {
+            ReadRoute::About => {
+                return Ok(ReadResponse {
+                    status: 404,
+                    body: vec![],
+                });
+            }
+            ReadRoute::Me => {
+                let mut me = fixture("me.json");
+                if *roots {
+                    me["rootChanges"] = fixture("me-root-changes.json")["rootChanges"].clone();
+                }
+                me
+            }
+            ReadRoute::TeamView { .. } => {
+                let mut team = fixture("team-snapshot-local.json");
+                team["mine"] = json!(mine);
+                if *reply {
+                    team["view"]["requests"][0]["thread"] = json!([
+                        {"from":"lead", "text":"A reply from the lead", "at":"2026-01-02T00:00:00Z"}
+                    ]);
+                }
+                team
+            }
+        };
+        Ok(ReadResponse {
+            status: 200,
+            body: serde_json::to_vec(&body).unwrap(),
+        })
+    }
+}
+
+struct Harness<'a> {
+    view: Entity<InboxView>,
+    visual: &'a mut VisualTestContext,
+    answer: Arc<Mutex<Answer>>,
+    calls: Arc<AtomicUsize>,
+}
+
+impl Harness<'_> {
+    fn answer(&self, answer: Answer) {
+        *self.answer.lock().unwrap() = answer;
+    }
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+    fn shows(&mut self, selector: &'static str) -> bool {
+        self.visual.debug_bounds(selector).is_some()
+    }
+    fn click(&mut self, selector: &'static str) {
+        let bounds = self.visual.debug_bounds(selector).expect(selector);
+        self.visual
+            .simulate_click(bounds.center(), Modifiers::default());
+        self.visual.run_until_parked();
+    }
+    fn reread(&mut self) {
+        self.view
+            .update(&mut *self.visual, |view, cx| view.refresh(cx));
+    }
+    fn row_ids(&mut self) -> Vec<String> {
+        self.view.read_with(&*self.visual, |view, _| {
+            view.inbox
+                .visible()
+                .unwrap_or_default()
+                .iter()
+                .map(|row| row_id(&row.key))
+                .collect()
+        })
+    }
+}
+
+fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
+    cx.update(gpui_component::init);
+    let answer = Arc::new(Mutex::new(first));
+    let calls = Arc::new(AtomicUsize::new(0));
+    let read: Read = {
+        let answer = answer.clone();
+        let calls = calls.clone();
+        Arc::new(move || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            let node = Node(answer.lock().unwrap().clone());
+            ReadClient::new(node, ClientIdentity::current("0.1.0", None)?).inbox()
+        })
+    };
+    let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let inbox = cx.new(|cx| {
+            let mut inbox = InboxView::new(account, read, words, window, cx);
+            inbox.refresh(cx);
+            inbox
+        });
+        view = Some(inbox.clone());
+        Root::new(inbox, window, cx)
+    });
+    Harness {
+        view: view.unwrap(),
+        visual,
+        answer,
+        calls,
+    }
+}
+
+#[gpui::test]
+fn a_first_read_shows_the_list_shape_and_then_the_rows(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec!["r-1", "r-2"]));
+    assert!(app.shows("inbox-loading"));
+    assert!(
+        !app.shows("inbox-summary"),
+        "no number before a complete read"
+    );
+    app.visual.run_until_parked();
+    assert!(!app.shows("inbox-loading"));
+    assert!(app.shows("inbox-summary"));
+    assert!(app.shows("group-Question-expanded-2"));
+    let rows = app.row_ids();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        let selector: &'static str = Box::leak(row.into_boxed_str());
+        assert!(app.shows(selector));
+    }
+    assert!(!app.shows("inbox-empty"));
+    assert_eq!(app.calls(), 1);
+}
+
+#[gpui::test]
+fn a_failed_first_read_says_why_and_reads_again_only_when_asked(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::Japanese, Answer::Fail(Error::Transport));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-unreadable"));
+    assert!(app.shows("inbox-reason-Unreachable"));
+    assert!(!app.shows("inbox-summary"));
+    assert!(!app.shows("inbox-empty"), "a failure is not an empty inbox");
+    app.visual.run_until_parked();
+    assert_eq!(app.calls(), 1, "no read is repeated by itself");
+    app.answer(inbox(vec!["r-1"]));
+    app.click("inbox-retry");
+    assert_eq!(app.calls(), 2);
+    assert!(!app.shows("inbox-unreadable"));
+    assert!(app.shows("group-Question-expanded-1"));
+}
+
+#[gpui::test]
+fn each_kind_of_failed_answer_has_its_own_reason(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::Japanese, Answer::Fail(Error::NotAdmitted));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-reason-Refused"));
+    for (error, selector) in [
+        (Error::Rejected(503), "inbox-reason-Other"),
+        (Error::InvalidResponse, "inbox-reason-Other"),
+        (Error::Rejected(404), "inbox-reason-Refused"),
+        (Error::Transport, "inbox-reason-Unreachable"),
+    ] {
+        app.answer(Answer::Fail(error));
+        app.click("inbox-retry");
+        assert!(app.shows(selector), "{error:?}");
+    }
+    app.answer(Answer::Fail(Error::UpdateApp));
+    app.click("inbox-retry");
+    assert!(app.shows("inbox-unreadable"));
+    for reason in [
+        "inbox-reason-Unreachable",
+        "inbox-reason-Refused",
+        "inbox-reason-Other",
+    ] {
+        assert!(
+            !app.shows(reason),
+            "an update is told with the startup notice's words"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec!["r-1", "r-2"]));
+    app.visual.run_until_parked();
+    app.answer(Answer::Fail(Error::Rejected(503)));
+    app.reread();
+    assert!(app.shows("inbox-rereading"));
+    assert!(
+        app.shows("inbox-summary"),
+        "a read under way keeps the numbers"
+    );
+    assert!(app.shows("group-Question-expanded-2"));
+    app.visual.run_until_parked();
+    assert!(!app.shows("inbox-rereading"));
+    assert!(app.shows("inbox-kept-failed"));
+    assert!(app.shows("inbox-reason-Other"));
+    assert!(
+        !app.shows("inbox-summary"),
+        "no number while a failure is told"
+    );
+    assert_eq!(app.row_ids().len(), 2);
+    assert!(app.shows("group-Question-expanded-2"));
+    app.answer(inbox(vec!["r-1"]));
+    app.click("inbox-retry-kept");
+    assert!(!app.shows("inbox-kept-failed"));
+    assert!(app.shows("inbox-summary"));
+    assert!(app.shows("group-Question-expanded-1"));
+}
+
+#[gpui::test]
+fn an_empty_inbox_and_conditions_that_hide_every_row_are_told_apart(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec![]));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-empty"));
+    assert!(!app.shows("inbox-no-match"));
+    app.answer(inbox(vec!["r-1"]));
+    app.reread();
+    assert!(
+        !app.shows("inbox-empty"),
+        "a read under way is not an empty inbox"
+    );
+    app.visual.run_until_parked();
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.inbox = view
+            .inbox
+            .with_filters(view.inbox.filters().with_query("nothing like it"));
+        cx.notify();
+    });
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-no-match"));
+    assert!(app.shows("inbox-result-count"));
+    assert!(!app.shows("inbox-empty"));
+    app.click("inbox-clear-conditions");
+    assert!(!app.shows("inbox-no-match"));
+    assert!(!app.shows("inbox-result-count"));
+    assert_eq!(app.row_ids().len(), 1);
+}
+
+#[gpui::test]
+fn opening_a_row_acknowledges_only_its_new_reply(cx: &mut TestAppContext) {
+    let mut app = start(
+        cx,
+        Words::English,
+        Answer::Inbox {
+            mine: vec!["r-1", "r-2"],
+            roots: false,
+            reply: true,
+        },
+    );
+    app.visual.run_until_parked();
+    let rows = app.row_ids();
+    let first: &'static str = Box::leak(rows[0].clone().into_boxed_str());
+    let marked: &'static str = Box::leak(format!("new-replies-1-{}", rows[0]).into_boxed_str());
+    assert!(app.shows(marked));
+    let other = rows[1].clone();
+    assert!(!app.shows(Box::leak(format!("new-replies-1-{other}").into_boxed_str())));
+    app.click(first);
+    assert!(!app.shows(marked), "the opened revision is acknowledged");
+    app.reread();
+    app.visual.run_until_parked();
+    assert!(
+        !app.shows(marked),
+        "the same revision stays acknowledged after a read"
+    );
+}
+
+#[gpui::test]
+fn held_changes_are_titled_in_the_apps_words(cx: &mut TestAppContext) {
+    let words = Words::Japanese;
+    let mut app = start(
+        cx,
+        words,
+        Answer::Inbox {
+            mine: vec![],
+            roots: true,
+            reply: false,
+        },
+    );
+    app.visual.run_until_parked();
+    assert!(app.shows("group-Signature-expanded-3"));
+    let titles = app.view.read_with(&*app.visual, |view, _| {
+        view.inbox
+            .visible()
+            .unwrap()
+            .iter()
+            .filter(|row| row.group == Group::Signature)
+            .map(|row| row.title().to_owned())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        titles,
+        [
+            words.root_add_member("Carol", "carol"),
+            words.root_add_device("iPhone", "bob"),
+            words.root_remove_device("d-dbc298251c51", "bob"),
+        ]
+    );
+}

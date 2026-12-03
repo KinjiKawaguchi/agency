@@ -97,6 +97,7 @@ fn development_start_checks_the_address_before_any_network_read(cx: &mut TestApp
             Mode::Development {
                 address: "http://127.0.0.1:4400".into(),
                 words: Words::Japanese,
+                account: None,
             },
             cx,
         )
