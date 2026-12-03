@@ -11,7 +11,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
-    include: ['src/**/*.test.{ts,tsx}'],
+    // mutation/ is the tooling that reads the lines a pull request changes (scripts/mutate-diff.ts); it is not the app.
+    include: ['src/**/*.test.{ts,tsx}', 'mutation/**/*.test.ts'],
     // Several agents share this machine and its load can be far above its cores; a test that is only slow
     // should not fail. A test that is wrong still fails, only later.
     testTimeout: 20_000,
