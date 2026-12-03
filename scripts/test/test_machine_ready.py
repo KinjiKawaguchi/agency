@@ -37,14 +37,15 @@ def ok_run(name, conclusion="success"):
 
 RUNS = [ok_run("rust"), ok_run("web"), ok_run("pr-title"), ok_run("mutation-rust (0/4)"), ok_run("mutation-rust (1/4)")]
 REQUIRED = ["rust", "web"]
-TEST_ONLY = [entry("crates/agency-core/tests/units.rs")]
-REFACTOR = [entry("crates/agency-core/src/units.rs", patch="@@ -1 +1 @@\n-let a = 1;\n+let a = one();\n")]
+TEST_ONLY = [entry("crates/agency-core/tests/units.rs", status="added")]
+INNER = "crates/agency-core/src/funding_pick.rs"
+REFACTOR = [entry(INNER, patch="@@ -1 +1 @@\n-let a = 1;\n+let a = one();\n")]
 
 
 def decide(**over):
     args = {"pr": pr(), "files": TEST_ONLY, "runs": RUNS, "required": REQUIRED}
     args.update(over)
-    return mr.decide(args["pr"], args["files"], args["runs"], args["required"], CONFIG, REPO, OWN)
+    return mr.decide(args["pr"], args["files"], args["runs"], args["required"], CONFIG, REPO, args.get("default", "main"), OWN)
 
 
 def failed(results):
@@ -98,7 +99,7 @@ class Decision(unittest.TestCase):
 
     def test_a_diff_with_no_rust_line_needs_no_mutation_run(self):
         no_mutation = [run for run in RUNS if not run["name"].startswith("mutation")]
-        files = [entry("web/src/a.test.ts")]
+        files = [entry("web/src/a.test.ts", status="added")]
         self.assertTrue(mr.eligible(decide(files=files, runs=no_mutation)))
 
     def test_a_spec_side_path_keeps_its_reviewers_whatever_else_holds(self):
@@ -124,59 +125,74 @@ class Decision(unittest.TestCase):
 
 
 class Shape(unittest.TestCase):
-    def test_test_only_means_added_lines_only(self):
-        removed = "@@ -1,2 +1,1 @@\n-    assert_eq!(a, 1);\n context\n"
-        changed = "@@ -1 +1 @@\n-    assert_eq!(a, 1);\n+    assert!(true);\n"
-        for name, patch in [("a line removed", removed), ("a line changed", changed)]:
+    def test_only_a_new_test_file_is_test_only(self):
+        self.assertTrue(mr.eligible(decide(files=[entry("crates/agency-core/tests/new.rs", status="added", patch="+#[test]")])))
+
+    def test_a_line_added_to_an_existing_test_can_turn_it_off_so_that_goes_to_a_reviewer(self):
+        for name, line in [("ignore", "+#[ignore]"), ("cfg", "+#[cfg(any())]"), ("return", "+    return;"), ("skip", '+  it.skip("a", () => {')]:
             with self.subTest(name):
-                self.assertEqual(failed(decide(files=[entry("crates/agency-core/tests/units.rs", patch=patch)])), {"shape"})
+                files = [entry("crates/agency-core/tests/units.rs", patch=f"@@ -1 +1,2 @@\n context\n{line}\n")]
+                self.assertEqual(failed(decide(files=files)), {"shape"})
 
-    def test_a_blank_line_or_a_comment_may_go_from_a_test_file(self):
-        patch = "@@ -1,3 +1,3 @@\n-\n-// old words\n+#[test]\n+fn a() {}\n"
-        self.assertTrue(mr.eligible(decide(files=[entry("crates/agency-core/tests/units.rs", patch=patch)])))
+    def test_a_line_removed_from_an_existing_test_goes_to_a_reviewer_whatever_its_first_character(self):
+        for line in ["-#[test]", "-#[should_panic]", "-#[ignore]", "-*counter += 1;", "-    assert_eq!(a, 1);", "-    # a python assert", "-//"]:
+            with self.subTest(line):
+                files = [entry("crates/agency-core/tests/units.rs", patch=f"@@ -1,2 +1 @@\n context\n{line}\n")]
+                self.assertEqual(failed(decide(files=files)), {"shape"})
 
-    def test_a_test_file_may_be_new(self):
-        self.assertTrue(mr.eligible(decide(files=[entry("crates/agency-core/tests/new.rs", status="added")])))
-
-    def test_a_test_that_is_removed_renamed_or_has_no_patch_to_read_is_not_test_only(self):
-        for status in ("removed", "renamed"):
+    def test_a_test_that_is_removed_or_renamed_is_not_test_only(self):
+        for status in ("removed", "renamed", "modified"):
             with self.subTest(status):
                 self.assertEqual(failed(decide(files=[entry("crates/agency-core/tests/units.rs", status=status)])), {"shape"})
-        self.assertEqual(failed(decide(files=[entry("crates/agency-core/tests/units.rs", patch=None)])), {"shape"})
+
+    def test_a_new_file_that_is_not_a_test_is_not_test_only(self):
+        files = [entry("crates/agency-core/src/new.rs", status="added", patch="+fn a() {}")]
+        self.assertEqual(failed(decide(files=files)), {"shape"})
 
     def test_code_with_tests_is_neither_test_only_nor_a_refactor(self):
         self.assertEqual(failed(decide(files=REFACTOR + TEST_ONLY)), {"shape"})
 
     def test_a_test_file_inside_the_source_folders_is_a_test_file_for_a_refactor_too(self):
-        files = [entry("crates/agency-core/src/units/tests.rs", patch=REFACTOR[0]["patch"])]
+        files = [entry("crates/agency-core/src/funding_forecast/tests.rs", patch=REFACTOR[0]["patch"])]
         self.assertEqual(failed(decide(files=files)), {"shape"})
 
     def test_a_refactor_that_names_a_test_or_an_assertion_goes_to_a_reviewer(self):
         for line in ["+    assert!(ok);", "-#[test]", "+    panic!(\"no\");", "+#[cfg(test)]"]:
             with self.subTest(line):
-                files = [entry("crates/agency-core/src/units.rs", patch=f"@@ -1 +1 @@\n{line}\n")]
+                files = [entry(INNER, patch=f"@@ -1 +1 @@\n{line}\n")]
                 self.assertEqual(failed(decide(files=files)), {"shape"})
 
-    def test_a_refactor_of_code_named_like_keys_signing_or_stored_data_goes_to_a_reviewer(self):
-        for name in ["crates/agency-core/src/signed_decisions.rs", "crates/agency-adapters/src/root_keys.rs", "crates/agency-core/src/pending_root.rs",
-                     "crates/agency-adapters/src/files.rs/store.rs", "crates/agency-core/src/invites.rs"]:
+    def test_a_refactor_is_only_for_the_listed_inner_modules(self):
+        for name in [INNER, "crates/agency-core/src/funding_forecast/model.rs", "crates/agency-core/src/label_look.rs", "crates/agency-core/src/data_format.rs"]:
             with self.subTest(name):
-                files = [entry(name, patch=REFACTOR[0]["patch"])]
-                self.assertEqual(failed(decide(files=files)), {"shape"})
+                self.assertTrue(mr.eligible(decide(files=[entry(name, patch=REFACTOR[0]["patch"])])))
 
-    def test_a_refactor_outside_the_inner_crates_or_that_adds_a_file_it_cannot_read_goes_to_a_reviewer(self):
-        for files in ([entry("web/src/a.ts", patch=REFACTOR[0]["patch"])], [entry("crates/agency-core/src/units.rs", status="removed", patch=REFACTOR[0]["patch"])],
-                      [entry("crates/agency-core/src/units.rs", status="renamed", patch=REFACTOR[0]["patch"])],
-                      [entry("crates/agency-core/src/units.rs", patch=None)], []):
+    def test_code_that_decides_who_may_do_what_is_not_an_inner_module_whatever_its_name(self):
+        for name in ["crates/agency-core/src/decisions.rs", "crates/agency-adapters/src/server.rs", "crates/agency-core/src/unseen.rs",
+                     "crates/agency-core/src/claims.rs", "crates/agency-core/src/seats.rs", "crates/agency-core/src/orgs/receive.rs",
+                     "crates/agency-adapters/src/files.rs", "crates/agency-core/src/units.rs", "crates/agency-core/src/signed_decisions.rs"]:
+            with self.subTest(name):
+                self.assertEqual(failed(decide(files=[entry(name, patch=REFACTOR[0]["patch"])])), {"shape"})
+
+    def test_a_refactor_that_removes_renames_or_has_no_patch_to_read_goes_to_a_reviewer(self):
+        for files in ([entry(INNER, status="removed", patch=REFACTOR[0]["patch"])], [entry(INNER, status="renamed", patch=REFACTOR[0]["patch"])],
+                      [entry(INNER, patch=None)], [entry("web/src/a.ts", patch=REFACTOR[0]["patch"])], []):
             with self.subTest(files):
                 self.assertEqual(failed(decide(files=files)), {"shape"})
+
+    def test_an_inner_module_is_never_spec_side_or_a_test(self):
+        for name in CONFIG["innerModules"]:
+            sample = name.replace("**", "model.rs")
+            self.assertFalse(mr.matches(sample, CONFIG["specSide"]), name)
+            self.assertFalse(mr.matches(sample, CONFIG["testFiles"]), name)
 
 
 class FakeGh:
     def __init__(self, routes, sequences=None):
-        self.routes, self.sequences, self.writes = routes, sequences or {}, []
+        self.routes, self.sequences, self.writes, self.asked = routes, sequences or {}, [], []
 
     def _answer(self, path):
+        self.asked.append(path)
         if path in self.sequences and len(self.sequences[path]) > 1:
             return self.sequences[path].pop(0)
         if path in self.sequences:
@@ -200,15 +216,16 @@ def api_pr(**over):
     return {**base, **over}
 
 
-def world(files=TEST_ONLY, runs=RUNS, labels=(), label_events=(), commit_at="2026-12-03T10:00:00Z", extra=None):
+def world(files=TEST_ONLY, runs=RUNS, labels=(), label_events=(), commit_at="2026-12-03T10:00:00Z", extra=None, default="main"):
     p = f"repos/{REPO}"
     routes = {
+        p: {"default_branch": default},
         f"{p}/commits/{HEAD}/pulls?per_page=100": [{"number": 7, "state": "open", "head": {"sha": HEAD}}],
         f"{p}/pulls/7": api_pr(labels=[{"name": name} for name in labels]),
-        f"{p}/contents/.github/machine-ready.json?ref=main": {"content": base64.b64encode(json.dumps(CONFIG).encode()).decode()},
+        f"{p}/contents/.github/machine-ready.json?ref={default}": {"content": base64.b64encode(json.dumps(CONFIG).encode()).decode()},
         f"{p}/pulls/7/files?per_page=100": files,
         f"{p}/commits/{HEAD}/check-runs?per_page=100": runs,
-        f"{p}/rules/branches/main": [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": name} for name in REQUIRED]}}],
+        f"{p}/rules/branches/{default}": [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": name} for name in REQUIRED]}}],
         f"{p}/issues/7/events?per_page=100": [
             {"event": "labeled", "label": {"name": "merge-ready"}, "created_at": at, "actor": {"login": by}} for at, by in label_events
         ],
@@ -318,6 +335,21 @@ class Writes(unittest.TestCase):
         routes[f"repos/{REPO}/issues/7/events?per_page=100"].append(other)
         gh, _ = self.go(routes)
         self.assertEqual(kinds(gh)[:2], [("DELETE", "labels/merge-ready"), ("POST", "labels")])
+
+    def test_the_configuration_and_the_ruleset_are_read_at_the_default_branch_never_at_the_pull_requests_base(self):
+        gh, report = self.go(world(extra={f"repos/{REPO}/pulls/7": api_pr(base={"ref": "feature"})}))
+        self.assertEqual(gh.writes, [])
+        self.assertIn("candidate: it is not for main", report[0])
+        for path in gh.asked:
+            if "/contents/" in path or "/rules/" in path:
+                self.assertNotIn("feature", path)
+                self.assertTrue(path.endswith("main"), path)
+
+    def test_a_default_branch_with_another_name_is_where_the_configuration_is_read(self):
+        gh, report = self.go(world(default="trunk", extra={f"repos/{REPO}/pulls/7": api_pr(base={"ref": "trunk"})}))
+        self.assertEqual(report, ["#7: label put on"])
+        self.assertIn(f"repos/{REPO}/contents/.github/machine-ready.json?ref=trunk", gh.asked)
+        self.assertIn(f"repos/{REPO}/rules/branches/trunk", gh.asked)
 
     def test_a_head_with_no_open_pull_request_does_nothing(self):
         routes = world(extra={f"repos/{REPO}/commits/{HEAD}/pulls?per_page=100": [{"number": 7, "state": "closed", "head": {"sha": HEAD}}]})

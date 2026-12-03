@@ -1,8 +1,10 @@
 {
   "label": "merge-ready",
   "hold": "hold",
-  "baseBranch": "main",
-  "excludedBranchPrefixes": ["release-please--", "train/"],
+  "excludedBranchPrefixes": [
+    "release-please--",
+    "train/"
+  ],
   "specSide": [
     ".github/**",
     "spec/**",
@@ -26,10 +28,6 @@
     "scripts/check-*.sh",
     "scripts/ci/**"
   ],
-  "securityNames": [
-    "key", "sign", "admission", "invite", "member", "device", "pending_root", "owner_change", "read_auth", "recovery", "replay",
-    "expir", "auth", "token", "store", "root", "peer", "handoff", "audit", "access", "refusal"
-  ],
   "testFiles": [
     "crates/*/tests/**",
     "crates/*/src/**/tests.rs",
@@ -38,5 +36,10 @@
     "web/src/**/*.test.tsx",
     "scripts/test/**"
   ],
-  "refactorFiles": ["crates/agency-core/src/**/*.rs", "crates/agency-node/src/**/*.rs", "crates/agency-adapters/src/**/*.rs"]
+  "innerModules": [
+    "crates/agency-core/src/funding_pick.rs",
+    "crates/agency-core/src/funding_forecast/**",
+    "crates/agency-core/src/label_look.rs",
+    "crates/agency-core/src/data_format.rs"
+  ]
 }

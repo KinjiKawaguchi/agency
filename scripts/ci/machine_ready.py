@@ -2,7 +2,7 @@
 
 The facts come from GitHub's API (machine_ready_run.py reads them): the pull request, the files of its diff with their patches, the
 check runs of its head, the checks the ruleset requires, and the configuration `.github/machine-ready.json`, read from the base
-branch so that a pull request cannot change what is asked of it. Each rule gives a Result, and the pull request is eligible only
+branch (the repository's default branch, never the pull request's own base) so that a pull request cannot change what is asked of it. Each rule gives a Result, and the pull request is eligible only
 when every one holds.
 """
 from __future__ import annotations
@@ -14,7 +14,6 @@ GOOD_CONCLUSIONS = {"success", "skipped", "neutral"}
 MOST_FILES = 3000
 # A line of a diff that names a test or an assertion: code does not move together with the test that pins it.
 TESTISH = re.compile(r"#\[(tokio::)?test|#\[cfg\(test\)|#\[should_panic|#\[ignore|\bassert|\bpanic!|\bunreachable!")
-COMMENT_STARTS = ("//", "#", "/*", "*", "--")
 
 
 class Result(NamedTuple):
@@ -42,15 +41,15 @@ def matches(path: str, patterns: list[str]) -> bool:
     return any(glob_regex(pattern).match(path) for pattern in patterns)
 
 
-def candidate(pr: dict, repo: str, config: dict) -> Result:
-    """A pull request of this repository, open, not a draft, for the base branch, not a release or train branch, with no hold."""
+def candidate(pr: dict, repo: str, default_branch: str, config: dict) -> Result:
+    """A pull request of this repository, open, not a draft, for the default branch, not a release or train branch, with no hold."""
     reasons = []
     if pr["state"] != "open" or pr["draft"]:
         reasons.append("it is not open, or a draft")
     if pr["head_repo"] != repo:
         reasons.append("it comes from a fork")
-    if pr["base"] != config["baseBranch"]:
-        reasons.append(f"it is not for {config['baseBranch']}")
+    if pr["base"] != default_branch:
+        reasons.append(f"it is not for {default_branch}")
     if any(pr["head_ref"].startswith(prefix) for prefix in config["excludedBranchPrefixes"]):
         reasons.append("it is a release or train branch")
     if config["hold"] in pr["labels"]:
@@ -93,39 +92,35 @@ def paths(files: list[dict], config: dict) -> Result:
     return Result("paths", not hit, f"spec-side: {', '.join(hit[:3])}" if hit else f"{len(files)} files, none spec-side")
 
 
-def substantive(line: str) -> bool:
-    body = line[1:].strip()
-    return bool(body) and not body.startswith(COMMENT_STARTS)
+def test_only(files: list[dict], config: dict) -> str | None:
+    """None when every file is a test file that the pull request adds; else why not.
+
+    Only a new file is test-only. A line added to an existing test can turn it off (`#[ignore]`, `return;`, `#[cfg(any())]`), and
+    a line removed from one weakens it, so a change to an existing test goes to a reviewer.
+    """
+    for entry in files:
+        name = entry["filename"]
+        if not matches(name, config["testFiles"]):
+            return f"{name} is not a test file"
+        if entry["status"] != "added":
+            return f"{name} is {entry['status']}, not added: only a new test file is test-only"
+    return None
 
 
 def changed_lines(patch: str, sign: str) -> list[str]:
     return [line for line in patch.splitlines() if line.startswith(sign) and not line.startswith(sign * 3)]
 
 
-def test_only(files: list[dict], config: dict) -> str | None:
-    """None when every file is a test file and the diff only adds to it; else why not."""
-    for entry in files:
-        name = entry["filename"]
-        if not matches(name, config["testFiles"]):
-            return f"{name} is not a test file"
-        if entry["status"] not in ("added", "modified"):
-            return f"{name} is {entry['status']}"
-        patch = entry.get("patch")
-        if entry["status"] == "modified" and patch is None:
-            return f"{name} has no patch to read"
-        if any(substantive(line) for line in changed_lines(patch or "", "-")):
-            return f"{name} loses or changes a line"
-    return None
-
-
 def internal_refactor(files: list[dict], config: dict) -> str | None:
-    """None when the diff is Rust of the node's inner crates, touches no test and no name of security code; else why not."""
+    """None when the diff is only in the listed inner modules and touches no test; else why not.
+
+    The modules are an allowlist (`innerModules`): code that keeps keys, signing, admission, membership, stored data or a route is
+    never on it, whatever its name, and a new module is added to the list by a reviewer.
+    """
     for entry in files:
         name = entry["filename"]
-        if matches(name, config["testFiles"]) or not matches(name, config["refactorFiles"]):
-            return f"{name} is not code of the inner crates, or is a test file"
-        if any(word in name.lower() for word in config["securityNames"]):
-            return f"{name} is named like code that keeps keys, signing, admission or stored data"
+        if matches(name, config["testFiles"]) or not matches(name, config["innerModules"]):
+            return f"{name} is not in the list of inner modules, or is a test file"
         patch = entry.get("patch")
         if entry["status"] not in ("added", "modified") or patch is None:
             return f"{name} is {entry['status']} or has no patch to read"
@@ -140,16 +135,16 @@ def shape(files: list[dict], config: dict) -> Result:
         return Result("shape", False, "the diff is empty")
     why_not_a = test_only(files, config)
     if why_not_a is None:
-        return Result("shape", True, "test-only (A): tests are added, none is removed or changed")
+        return Result("shape", True, "test-only (A): new test files only")
     why_not_b = internal_refactor(files, config)
     if why_not_b is None:
         return Result("shape", True, "internal refactor (B): no test moves with the code")
     return Result("shape", False, f"not test-only ({why_not_a}); not an internal refactor ({why_not_b})")
 
 
-def decide(pr: dict, files: list[dict], runs: list[dict], required: list[str], config: dict, repo: str, own: str) -> list[Result]:
+def decide(pr: dict, files: list[dict], runs: list[dict], required: list[str], config: dict, repo: str, default_branch: str, own: str) -> list[Result]:
     return [
-        candidate(pr, repo, config),
+        candidate(pr, repo, default_branch, config),
         checks(runs, required, own),
         mutants(runs, files),
         paths(files, config),

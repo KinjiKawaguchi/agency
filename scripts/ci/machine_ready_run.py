@@ -62,8 +62,13 @@ def read_pr(gh, repo: str, number: int) -> dict:
     }
 
 
-def required_checks(gh, repo: str, base: str) -> list[str]:
-    rules = gh.get(f"repos/{repo}/rules/branches/{base}")
+def default_branch(gh, repo: str) -> str:
+    """The branch the configuration and the ruleset are read at: the repository's own, never the pull request's base."""
+    return gh.get(f"repos/{repo}")["default_branch"]
+
+
+def required_checks(gh, repo: str, branch: str) -> list[str]:
+    rules = gh.get(f"repos/{repo}/rules/branches/{branch}")
     return [check["context"] for rule in rules if rule["type"] == "required_status_checks" for check in rule["parameters"]["required_status_checks"]]
 
 
@@ -120,10 +125,11 @@ def evaluate(gh, repo: str, number: int, head: str, own: str) -> str:
     pr = read_pr(gh, repo, number)
     if pr["head_sha"] != head:
         return "a newer head has its own run"
-    config = read_config(gh, repo, pr["base"])
+    branch = default_branch(gh, repo)
+    config = read_config(gh, repo, branch)
     files = gh.pages(f"repos/{repo}/pulls/{number}/files?per_page=100")
     runs = gh.pages(f"repos/{repo}/commits/{head}/check-runs?per_page=100", "check_runs")
-    results = decide(pr, files, runs, required_checks(gh, repo, pr["base"]), config, repo, own)
+    results = decide(pr, files, runs, required_checks(gh, repo, branch), config, repo, branch, own)
     return settle(gh, repo, number, head, results, config)
 
 

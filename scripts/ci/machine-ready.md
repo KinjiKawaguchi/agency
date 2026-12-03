@@ -8,17 +8,18 @@ requests ends, and reads the pull request, its files and its checks through the 
 
 All five hold, at the head it reads again from the API (`machine_ready.py`):
 
-1. **candidate**: an open pull request, not a draft, from this repository, for `main`, not a `release-please--` or `train/` branch, and
+1. **candidate**: an open pull request, not a draft, from this repository, for the default branch, not a `release-please--` or `train/` branch, and
    without the label `hold` (anyone may put `hold` on to keep the machine away).
 2. **checks**: every check run of the head has finished and passed, the advisory ones too (`pr-changes`, `mutation-*`, `proto-kani`, ...),
    and each check the ruleset requires is there.
 3. **mutants**: a diff with a Rust line has the `mutation-rust` run of its head, every leg green (no survivor, no mutant left unjudged).
 4. **paths**: no changed file is on the spec-side list of `.github/machine-ready.json`: keys, signing, admission, the protocol, the node's
-   routes, stored data, the glossary, the lint and budget files, and the workflows and scripts of CI. That list is read from `main`, and
-   it lists itself.
-5. **shape**: either test-only (every file is a test file and the diff only adds to it: no line removed or changed, blank lines and
-   comments apart) or an internal refactor (Rust of the inner crates that touches no test, no name of security code, and no line that
-   names a test or an assertion).
+   routes, stored data, the glossary, the lint and budget files, and the workflows and scripts of CI. That list (and the ruleset) is
+   read at the repository's default branch, never at the pull request's own base, and it lists itself.
+5. **shape**: either test-only (every file is a **new** test file: a line added to an existing test can turn it off, a line removed
+   weakens it, so a change to an existing test goes to a reviewer) or an internal refactor (Rust in the modules listed under
+   `innerModules`, which touches no test and has no line that names a test or an assertion). `innerModules` is an allowlist: code that
+   keeps keys, signing, admission, membership, stored data or a route is never on it, whatever its name, and a reviewer adds a module.
 
 Anything else is left to a reviewer, as before. Screens keep the rule of the team notes: the author sets the label, captures attached.
 
