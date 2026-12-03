@@ -90,12 +90,32 @@ async fn a_long_refusal_is_cut_to_two_hundred_characters_and_an_ellipsis() {
 }
 
 #[tokio::test]
-async fn an_answer_that_cannot_be_read_does_not_carry_the_peer_s_lines_either() {
+async fn an_answer_that_cannot_be_read_says_where_and_nothing_the_peer_wrote() {
     let failure = failure_of("200 OK", &serde_json::json!("one\nline \u{202E}two")).await;
-    assert!(matches!(failure, PeerError::Unreachable(_)));
-    let kept = failure.to_string();
-    assert!(
-        !kept.contains('\n') && !kept.contains('\u{202E}'),
-        "{kept:?}"
+    assert_eq!(
+        failure,
+        PeerError::Unreachable("unreadable answer (200 OK) at line 1 column 18".to_owned())
     );
+}
+
+#[tokio::test]
+async fn an_unknown_value_in_a_readable_shape_does_not_carry_the_peer_s_words() {
+    let said = "x\nsign in again at evil.example \u{202E}gnp.exe";
+    for body in [
+        serde_json::json!({ "view": { "people": [{ "id": "a", "label": "a", "kind": said }] } }),
+        serde_json::json!({ "view": { "requests": [{ "id": "r", "kind": said }] } }),
+        serde_json::json!({ "view": { "work": [{ "ref": "r", "status": said }] } }),
+    ] {
+        let failure = failure_of("200 OK", &body).await;
+        let kept = failure.to_string();
+        assert!(matches!(failure, PeerError::Unreachable(_)), "{kept:?}");
+        assert!(
+            kept.starts_with("unreadable answer (200 OK) at line "),
+            "{kept:?}"
+        );
+        assert!(
+            !kept.contains("evil") && !kept.contains('\n') && !kept.contains('\u{202E}'),
+            "{kept:?}"
+        );
+    }
 }
