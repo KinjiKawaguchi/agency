@@ -19,6 +19,8 @@
 .unit-tabs a { min-height: 40px; margin-bottom: -1px; padding: 0 12px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; color: var(--ink-2); font-size: 14px; }
 .unit-tabs a:hover { color: var(--ink); }
 .unit-tabs a[aria-current='page'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.unit-tabs-reading { min-height: 41px; align-items: center; padding: 0 12px; }
+.unit-tabs-reading .skeleton { width: 40%; height: 14px; }
 .unit-frame { min-height: 120px; }
 
 /* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
