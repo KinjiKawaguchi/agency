@@ -21,7 +21,8 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    counts only when that item has mutants of its own: the body's mutant spans it, yet a nested function under the mark, or a macro's body, has
    none. Where those items are comes from `scripts/ci/rust-items`, which reads the source with `syn`, the parser cargo-mutants uses, so that
    no reading of Rust is written in Python. The same helper reports every node of any kind (item, statement, expression, `let`, match arm, field)
-   that carries an attribute naming `mutants`, `cfg_attr` and any spelling included: an added line inside one, and an added attribute naming
+   that carries an attribute cargo-mutants reads as an exclusion (`#[cfg(test)]`, an attribute whose path ends with `test`, `mutants::skip`, copied from
+   its `attrs_excluded`, whose version `scripts/test/mutants-unjudged/cargo-mutants-version` pins) or naming `mutants`, `cfg_attr` and any spelling included: an added line inside one, and an added attribute naming
    `mutants` wherever it is, goes to a reviewer, because cargo-mutants makes no mutant of what such an attribute is on, whichever kind of node
    that is, while the function around it keeps its mutants. A line outside every function (a `use`, a `struct`, an `impl` header) and code compiled for tests only
    (`#[cfg(test)]`) are in no span either, so such a pull request goes to a reviewer too: the safe side. The listing the check reads is pinned

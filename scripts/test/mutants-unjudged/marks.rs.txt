@@ -39,3 +39,25 @@ pub fn listed(n: u32) -> bool {
     let big = n > 6;
     big
 }
+
+pub fn tested(n: u32) -> bool {
+    #[cfg(test)]
+    let big = n > 7;
+    #[tokio::test]
+    let other = n > 8;
+    true
+}
+
+pub fn not_excluded(n: u32) -> bool {
+    #[cfg(any(test, unix))]
+    let big = n > 9;
+    #[allow(test)]
+    let other = n > 10;
+    big && other
+}
+
+pub fn quirks(n: u32) -> bool {
+    #[cfg(test, foo(bar))]
+    let big = n > 11;
+    big
+}

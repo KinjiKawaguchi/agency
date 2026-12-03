@@ -11,6 +11,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,6 +78,21 @@ def run_main(diff: str, mutants: object, config: object = CONFIG, items: object 
         return status, out.getvalue()
 
 
+class TheVersionWhoseExclusionsAreCopied(unittest.TestCase):
+    """rust-items copies the predicates of `attrs_excluded` of one cargo-mutants (src/visit.rs); another version may exclude more."""
+
+    def test_the_workflow_installs_the_version_the_predicates_were_read_for(self):
+        read = (CAPTURED / "cargo-mutants-version").read_text().strip()
+        workflow = (ROOT / ".github" / "workflows" / "mutation-rust.yml").read_text()
+        installed = re.findall(r"tool:\s*cargo-mutants@(\S+)", workflow)
+        self.assertTrue(installed)
+        self.assertEqual(set(installed), {read})
+
+    def test_rust_items_says_which_version_it_copies_from(self):
+        read = (CAPTURED / "cargo-mutants-version").read_text().strip()
+        self.assertIn(f"cargo-mutants {read}, src/visit.rs", (ROOT / "scripts" / "ci" / "rust-items" / "src" / "main.rs").read_text())
+
+
 class WhatTheRealCargoMutantsListed(unittest.TestCase):
     """Each source line below is judged only if the real cargo-mutants made a mutant of it (all-added.rs.txt and skip-*.rs.txt say which)."""
 
@@ -96,10 +112,21 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         # `#[cfg_attr(miri, mutants::skip)] out.push(n > 3);` in `record` (2-3) and `keep(out, n > 4)` in `gate` (11-12)
         self.assertEqual(captured("expr-skip"), ["2", "3", "11", "12"])
 
+    def test_a_cfg_that_cargo_mutants_does_not_read_as_test_and_another_attribute_with_test_in_it_name_nothing(self):
+        # `#[cfg(any(test, unix))]` and `#[cfg(test, foo(bar))]` fail cargo-mutants' parse and `#[allow(test)]` is no cfg: those statements keep their mutants
+        flagged = captured("marks")
+        for line in ("51", "52", "53", "54", "55", "56", "57", "59", "60", "61", "62", "63"):
+            self.assertNotIn(line, flagged)
+
+    def test_an_attribute_whose_path_only_ends_with_test_excludes_the_statement_for_cargo_mutants(self):
+        # `#[rustfmt::test] out.push(n > 3);` (2-3): attr_is_test reads the last segment of the path only
+        self.assertEqual(captured("test-attr"), ["2", "3"])
+
     def test_a_mark_on_a_let_an_arm_a_field_or_a_field_value_is_found_in_any_spelling(self):
         # a `let` (2-3), a match arm with a comment inside the mark (9-10), a field with `::mutants` (16-17), a field value (22-23),
-        # a `cfg_attr` in a `cfg_attr` (32-33) and a mark with arguments (38-39); `struct Config` and its braces (15, 18) are outside every function
-        self.assertEqual(captured("marks"), ["2", "3", "9", "10", "15", "16", "17", "18", "22", "23", "32", "33", "38", "39"])
+        # a `cfg_attr` in a `cfg_attr` (32-33), a mark with arguments (38-39), a `cfg(test)` and a `tokio::test` on a `let` (44-47);
+        # `struct Config` and its braces (15, 18) are outside every function
+        self.assertEqual(captured("marks"), ["2", "3", "9", "10", "15", "16", "17", "18", "22", "23", "32", "33", "38", "39", "44", "45", "46", "47"])
 
     def test_an_inner_attribute_naming_mutants_marks_the_whole_file(self):
         self.assertEqual(captured("file-mark"), ["1", "3", "4", "5"])

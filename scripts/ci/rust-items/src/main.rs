@@ -8,9 +8,10 @@
 //! stdout is one JSON object: each file name maps to `{"nested": [...], "marked": [...]}`.
 //!
 //! `nested` lists the items written inside a function body as `{"kind": "fn" | "item", "start": [line, column], "end": [line, column]}`.
-//! `marked` lists, as `{"start": [line, column], "end": [line, column]}`, every attribute that names `mutants` (`mutants::skip`,
-//! `cfg_attr(miri, mutants::skip)`, however spelled) and the node it belongs to, be it an item, a statement or an expression: cargo-mutants
-//! makes no mutant of what such an attribute is on, whichever kind of node that is, so no added line inside one is judged by a mutant.
+//! `marked` lists, as `{"start": [line, column], "end": [line, column]}`, every attribute that cargo-mutants reads as an exclusion
+//! (`#[cfg(test)]` and an attribute whose path ends with `test`, copied below, and `mutants::skip` or a `cfg_attr` that holds it, which is
+//! covered by the next part) or that names `mutants` anywhere, and the node it belongs to, be it an item, a statement or an expression:
+//! cargo-mutants makes no mutant of what such an attribute is on, whichever kind of node that is, so no added line inside one is judged.
 //!
 //! A span is the one cargo-mutants gives a function (attributes included): lines count from 1 by `\n` alone, columns from 1 and the end
 //! column is the one after the last character. A file that does not parse ends the run with exit 1 and a line on stderr.
@@ -57,7 +58,52 @@ fn path_names_mutants(path: &syn::Path) -> bool {
         .any(|segment| segment.ident == "mutants")
 }
 
-/// An attribute that names `mutants` anywhere: `mutants::skip`, `cfg_attr(miri, mutants::skip)`, however spelled.
+fn path_is(path: &syn::Path, idents: &[&str]) -> bool {
+    path.segments
+        .iter()
+        .map(|segment| &segment.ident)
+        .eq(idents.iter())
+}
+
+fn path_ends_with(path: &syn::Path, ident: &str) -> bool {
+    path.segments
+        .last()
+        .is_some_and(|segment| segment.ident == ident)
+}
+
+// The predicates below are copied from cargo-mutants 27.1.0, src/visit.rs (`attrs_excluded`, line 862, which holds `attr_is_cfg_test` 875,
+// `attr_is_test` 899 and `attr_is_mutants_skip` 921, and the helpers `path_is` 903 and `path_ends_with` 914). A node whose attributes satisfy
+// one of them gets no mutant, and nothing inside it, whatever kind of node it is. scripts/test/test_mutants_unjudged.py fails when the pinned version of
+// cargo-mutants changes, until these are read again.
+
+/// `#[cfg(test)]`: the `cfg` list holds `test` at its top level (`cfg(any(test, ..))` fails the parse there, and is not an exclusion).
+fn attr_is_cfg_test(attribute: &syn::Attribute) -> bool {
+    if !path_is(attribute.path(), &["cfg"]) {
+        return false;
+    }
+    let mut contains_test = false;
+    let parsed = attribute.parse_nested_meta(|meta| {
+        if meta.path.is_ident("test") {
+            contains_test = true;
+        }
+        Ok(())
+    });
+    parsed.is_ok() && contains_test
+}
+
+/// An attribute whose path ends with `test`: `#[test]`, `#[tokio::test]`, `#[rustfmt::test]`.
+fn attr_is_test(attribute: &syn::Attribute) -> bool {
+    path_ends_with(attribute.path(), "test")
+}
+
+/// The first two predicates of `attrs_excluded`. Its third, `attr_is_mutants_skip` (921: the path `mutants::skip`, or a `cfg_attr` that holds
+/// it), is held by `names_mutants` below, which takes any attribute with the identifier `mutants` in it.
+fn is_excluded_by_cargo_mutants(attribute: &syn::Attribute) -> bool {
+    attr_is_cfg_test(attribute) || attr_is_test(attribute)
+}
+
+/// An attribute that names `mutants` anywhere: `mutants::skip`, `cfg_attr(miri, mutants::skip)`, however spelled. Wider than what cargo-mutants
+/// reads, which is the safe side.
 fn names_mutants(attribute: &syn::Attribute) -> bool {
     match &attribute.meta {
         syn::Meta::Path(path) => path_names_mutants(path),
@@ -108,7 +154,7 @@ impl<'ast> Visit<'ast> for Walk {
     }
 
     fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
-        if names_mutants(attribute) {
+        if is_excluded_by_cargo_mutants(attribute) || names_mutants(attribute) {
             self.record_marked(attribute.span());
             match self.owners.last().copied() {
                 Some(owner) => self.record_marked(owner),
