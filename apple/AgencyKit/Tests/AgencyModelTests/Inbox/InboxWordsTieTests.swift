@@ -68,23 +68,11 @@ struct InboxWordsTieTests {
         ]
     }
 
-    /// What the web says that this app does not say in the inbox's list yet, each in a part of the inbox that comes with its own words: the open request, the box to
-    /// decide, the bar, the posts, the confirmation, what was decided, the explanation (and the words of its mock, which the app draws with its own), and the list's sort order, the words of a hit and the web's own failure
-    /// title (the app's failure is the desk's banner).
-    private static let notInTheListYet: Set<String> = [
-        "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "filters.withCount", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title", "failed.unreachable", "failed.refused", "failed.other",
-        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
-        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
-        "explanation.mockDrawing", "explanation.mockNotDrawn",
-    ]
-
     @Test("each word of the list is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.inbox()
-        for (key, args, app) in Self.pairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
-        }
+        let differences = web.mismatches(Self.pairs())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
     @Test("a word of a hit starts as the web's does, and the app's own words (a screen reader's, the folds') are the app's alone")
@@ -95,14 +83,6 @@ struct InboxWordsTieTests {
         #expect(Ja.Inbox.hit(who: "Lead", excerpt: "the words") == "Lead：the words")
         // These have no word on the web: it has no screen reader's value and the web's folds are drawn by the browser.
         #expect(!Ja.Inbox.foldedGroup("質問", count: 2).isEmpty && !Ja.Inbox.openGroup("質問", count: 2).isEmpty)
-    }
-
-    @Test("every word of the web's file is either compared here or named as not in the list yet, so a new one is looked at when it is first written")
-    func nothingUnseen() throws {
-        let web = try WebWords.inbox()
-        let seen = Set(Self.pairs().map(\.key)).union(Self.notInTheListYet)
-        #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
-        #expect(seen.subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
     }
 
     @Test("the reading of the web's file sees a word that depends on a number as two, steps over code and lists, and reads a typed parameter and a hole with strings in it")

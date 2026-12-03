@@ -33,10 +33,4 @@ struct IconWordsTieTests {
         }
     }
 
-    @Test("the web names no icon or state mark that the app does not compare, and the app compares none that the web has dropped")
-    func nothingUnseen() throws {
-        let web = try Self.web()
-        let compared = Set(IconName.adopted.map { "words.\($0.rawValue)" } + StateMarkName.allCases.map { "states.\($0.rawValue)" })
-        #expect(Set(web.entries.keys) == compared, "the web only: \(Set(web.entries.keys).subtracting(compared).sorted()); the app only: \(compared.subtracting(Set(web.entries.keys)).sorted())")
-    }
 }

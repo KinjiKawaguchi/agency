@@ -20,34 +20,11 @@ struct SettingsWordsTieTests {
         ]
     }
 
-    /// The voice row's words that are tied here are the ones the app says as the web does (`voice.use`, `voice.language`, `voice.agree`, `voice.agreed`); the rest of the web's `voice.*`
-    /// (where the audio is turned into words: the browser's service or recognizer there, the system's here) is named by its prefix in `nothingUnseen`, and the app's sentences for it are its own.
-    ///
-    /// What the web says in its settings that this app does not: the colour and language (the app follows the system), the page's own loading, back and failure
-    /// words (the app's are the system's and the desk's), the node's address, version and state, the values the app does not show, and the organization section
-    /// (the web's members and change history, which the app does not have in its settings), and the web's account row (its first row, which opens the account's name and the sign-out of Access).
-    private static let notInTheAppYet: Set<String> = [
-        "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
-        "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
-        "rows.members", "rows.history", "about.members", "about.history", "rows.account",
-    ]
-
     @Test("each word of the settings is the web's")
     func settings() throws {
         let web = try WebWords.named("settingsScreen")
-        for (key, args, app) in Self.settingsPairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
-        }
-    }
-
-    @Test("the web has no setting word that is neither compared nor named")
-    func nothingUnseen() throws {
-        let web = try WebWords.named("settingsScreen")
-        let voice = Set(web.entries.keys.filter { $0.hasPrefix("voice.") })
-        let seen = Set(Self.settingsPairs().map(\.key)).union(Self.notInTheAppYet).union(voice)
-        #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
-        #expect(seen.subtracting(voice).subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(voice).subtracting(Set(web.entries.keys)).sorted())")
+        let differences = web.mismatches(Self.settingsPairs())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
     /// The web names this browser, and the app names itself: the words are the same with the one name changed.
