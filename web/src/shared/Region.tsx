@@ -1,6 +1,6 @@
 import { QueryErrorResetBoundary, useQueryClient } from '@tanstack/react-query'
 import { Component, Suspense, useEffect, useState, type ErrorInfo, type ReactNode } from 'react'
-import { failureText } from '../api/failure'
+import { failureSentence } from '../api/failure'
 import { POLL_MS } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { useI18n } from '../i18n'
@@ -35,7 +35,7 @@ function RegionFailed({ what, error, retry }: { what: string; error: Error; retr
   return (
     <div className="region-failed" role="alert">
       <p>
-        {error instanceof SignInExpiredError ? failureText(t, error) : t.loading.failed(what, error.message)}
+        {error instanceof SignInExpiredError ? failureSentence(t, error) : t.app.failure.joined(t.loading.failed(what), failureSentence(t, error))}
         <span className="muted">{isTrying ? t.loading.retrying : t.loading.retryIn(seconds)}</span>
       </p>
       <button type="button" className="btn small" onClick={retry}>{t.loading.tryAgain}</button>

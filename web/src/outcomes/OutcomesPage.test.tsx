@@ -23,7 +23,8 @@ describe('the owner’s outcomes page', () => {
     const client = createApiClient((request) => (isDown && new URL(request.url, 'http://mock.local').pathname.includes('/outcomes') ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     const user = userEvent.setup()
     renderApp({ path: '/outcomes', node, client, enrolled: true })
-    expect(await screen.findByRole('alert')).toHaveTextContent('The node is busy.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('The node is busy')
     expect(screen.queryByRole('heading', { level: 1, name: 'Overview' }), 'the owner is not sent away').not.toBeInTheDocument()
     expect(outcomesTab()).not.toBeInTheDocument()
     isDown = false

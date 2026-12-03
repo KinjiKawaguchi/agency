@@ -64,7 +64,7 @@ export const desk: Messages['desk'] = {
     // タスクを作る決定: 依頼への回答ではないので、記録には頼んだ内容を書く。
     newTicket: '新しいタスク。',
     newTicketWith: (priority) => `新しいタスク、優先度「${priority}」。`,
-    unavailable: (reason) => `最近の決定を読み込めませんでした: ${reason}`,
+    unavailable: '最近の決定を読み込めませんでした。',
   },
   paper: {
     noteLabelOpen: '答え',

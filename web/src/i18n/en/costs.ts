@@ -39,7 +39,7 @@ export const costs = {
     other: 'Other',
     loading: 'Loading token use…',
     unavailable: 'This team does not report token usage.',
-    couldNotAnswer: (reason: string) => `The team could not report its token usage right now: ${reason}`,
+    couldNotAnswer: 'The team could not report its token usage right now.',
   },
 } as const
 

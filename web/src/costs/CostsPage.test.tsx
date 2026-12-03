@@ -61,14 +61,14 @@ describe('costs', () => {
   it('says the team could not answer when its node or runtime fails with 503, not that it reports nothing', async () => {
     renderApp({ path: '/costs', usageFailsWith: 503 })
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('The team could not report its token usage right now: Token usage could not be read.')
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(/^The team could not report its token usage right now\.$/)
     expect(screen.queryByText('This team does not report token usage.')).not.toBeInTheDocument()
   })
 
-  it('reports any other failure as the node being unreachable', async () => {
+  it('says the node could not answer for any other failure, and nothing the node wrote', async () => {
     renderApp({ path: '/costs', usageFailsWith: 500 })
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Could not reach the node: Token usage could not be read.')
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(/^The node could not answer just now\. Try again in a moment\.$/)
     expect(screen.queryByText('This team does not report token usage.')).not.toBeInTheDocument()
   })
 })

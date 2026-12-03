@@ -31,7 +31,7 @@ describe('a team view that is not ready yet', () => {
     const { client } = flakyNode([{ match: '/teams/site/view' }])
     renderApp({ path: '/overview', client, retryDelays: [0, 0] })
     const site = (await screen.findByRole('article', { name: 'acme/site' }))
-    expect(await within(site).findByText(/Could not load this team: The board has not been read yet/)).toBeInTheDocument()
+    expect(await within(site).findByText('Could not load this team. The node could not answer just now.')).toBeInTheDocument()
     expect(within(site).getByText(/Trying again in \d+ s\./)).toBeInTheDocument()
     expect(within(site).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 3, name: 'App' })).toBeInTheDocument()
@@ -41,7 +41,7 @@ describe('a team view that is not ready yet', () => {
     const { client, reads } = flakyNode([{ match: '/teams/site/view', status: 404 }])
     renderApp({ path: '/overview', client, retryDelays: [0, 0, 0] })
     const site = await screen.findByRole('article', { name: 'acme/site' })
-    expect(await within(site).findByText(/Could not load this team/)).toBeInTheDocument()
+    expect(await within(site).findByText('Could not load this team. The node did not give the answer.')).toBeInTheDocument()
     expect(reads('/teams/site/view')).toBe(1)
   })
 

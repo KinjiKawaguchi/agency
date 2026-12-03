@@ -34,7 +34,7 @@ export const notices = {
     thisBrowser: 'this browser',
     turnOffHere: 'Turn off notices in this browser',
     loading: 'Asking the node…',
-    failed: (reason: string) => `Could not read where notices are sent: ${reason}`,
+    failed: 'Could not read where notices are sent.',
     none: 'This node sends notices nowhere.',
     kinds: { browser: 'Browser', app: 'iPhone or Mac app' },
     registered: (when: string) => `registered ${when}`,

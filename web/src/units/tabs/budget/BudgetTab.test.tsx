@@ -78,14 +78,16 @@ describe('the budget tab', () => {
   it('keeps spend and offers retry when funding is temporarily unavailable', async () => {
     show({ fundingStatus: 503 })
     expect(await screen.findByText('$100')).toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('fixture funding failure')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('fixture funding failure')
     expect(screen.getByText('$100')).toBeInTheDocument()
   })
   it('offers a real retry after every budget read fails', async () => {
     let fail = true
     const user = userEvent.setup()
     show({ fail: () => fail })
-    expect(await screen.findByRole('alert')).toHaveTextContent('fixture unavailable')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('fixture unavailable')
     expect(screen.queryByText('$0')).toBeNull()
     fail = false
     await user.click(screen.getByRole('button', { name: 'もう一度試す' }))
@@ -194,7 +196,8 @@ describe('the budget tab', () => {
     let fail = true
     const user = userEvent.setup()
     const { calls } = show({ fail: () => fail })
-    expect(await screen.findByRole('alert')).toHaveTextContent('fixture unavailable')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('fixture unavailable')
     expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
     expect(document.querySelector('.budget-number')).toBeNull()
     fail = false
@@ -230,7 +233,7 @@ it('keeps the spend breakdown and subscriptions after the unit-budget read fails
   show({ allocationStatus: 503, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '使った金額の内訳' })).toBeInTheDocument()
-  expect(screen.getAllByRole('alert').every(one => one.textContent?.includes('fixture allocation failure'))).toBe(true)
+  expect(screen.getAllByRole('alert').every(one => one.textContent?.includes('ノードがいま、答えを返せませんでした。') === true && one.textContent.includes('fixture allocation failure') === false)).toBe(true)
 })
 it('marks partial unit spend and never calls the remaining amount exact', async () => {
   const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, partial: true } : row) }

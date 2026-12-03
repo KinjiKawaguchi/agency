@@ -286,9 +286,11 @@ describe('decision desk', () => {
     expect(screen.getByText('Ten times the current peak traffic for one hour.')).toBeInTheDocument()
   })
 
-  it('says so when the node cannot be reached', async () => {
+  it('says so when the node could not answer, and not what it wrote', async () => {
     renderApp({ failWith: 503 })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the node: The node is unavailable.')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+    expect(alert).not.toHaveTextContent('The node is unavailable')
   })
 
   it('shows the proposal body as formatted text, with its headings below the title (', async () => {

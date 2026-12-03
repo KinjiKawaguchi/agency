@@ -8,14 +8,14 @@ import { Loading, Skeleton } from './Skeleton'
 import { Region } from './Region'
 
 /** A read that fails with `failures` 503s and then answers `text`. */
-function reader(failures: number, text: string) {
+function reader(failures: number, text: string, status = 503) {
   let calls = 0
   return {
     calls: () => calls,
     Content() {
       const { data } = useSuspenseQuery({
         queryKey: ['region-test'],
-        queryFn: () => (calls++ < failures ? Promise.reject(new ApiError('The board has not been read yet.', 503)) : Promise.resolve(text)),
+        queryFn: () => (calls++ < failures ? Promise.reject(new ApiError('The board has not been read yet.', status)) : Promise.resolve(text)),
         retry: false,
       })
       return <p>{data}</p>
@@ -23,9 +23,9 @@ function reader(failures: number, text: string) {
   }
 }
 
-function renderRegion(Content: () => React.JSX.Element) {
+function renderRegion(Content: () => React.JSX.Element, locale: 'en' | 'ja' = 'en') {
   return render(
-    <I18nProvider initial="en">
+    <I18nProvider initial={locale}>
       <QueryClientProvider client={createQueryClient([0])}>
         <Region what="the thing" skeleton={<Loading><Skeleton /></Loading>}>
           <Content />
@@ -49,11 +49,29 @@ describe('a region', () => {
     const { Content, calls } = reader(1, 'Back')
     renderRegion(Content)
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Could not load the thing: The board has not been read yet.')
+    expect(alert).toHaveTextContent('Could not load the thing. The node could not answer just now.')
+    expect(alert).not.toHaveTextContent('The board has not been read yet')
+    expect(alert).not.toHaveTextContent('Try again in a moment')
     expect(alert).toHaveTextContent('Trying again in 30 s.')
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Back')).toBeInTheDocument()
     expect(calls()).toBe(2)
+  })
+
+  it.each([
+    ['en', 401, 'Could not load the thing. The node did not give the answer.'],
+    ['en', 404, 'Could not load the thing. The node did not give the answer.'],
+    ['en', 409, 'Could not load the thing. The node did not give the answer.'],
+    ['en', 500, 'Could not load the thing. The node could not answer just now.'],
+    ['en', 302, 'Could not load the thing. The node could not answer just now.'],
+    ['ja', 404, 'the thingを読み込めませんでした。ノードは、答えを返しませんでした。'],
+    ['ja', 503, 'the thingを読み込めませんでした。ノードがいま、答えを返せませんでした。'],
+  ] as const)('says what happened in our words, in %s, for a %i, and nothing of the node, anywhere on the page', async (locale, status, words) => {
+    const { Content } = reader(1, 'Back', status)
+    renderRegion(Content, locale)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(words)
+    expect(document.body.innerHTML).not.toContain('The board has not been read yet')
   })
 
   it('counts down and tries again by itself', async () => {

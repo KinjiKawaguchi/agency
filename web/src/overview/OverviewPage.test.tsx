@@ -45,7 +45,7 @@ describe('overview', () => {
   it('shows a team that cannot be read in its place, and the rest of the page stays', async () => {
     renderApp({ path: '/overview', moreOrgs: true })
     const shop = await card('club', 'shop')
-    expect(await shop.findByText('Could not load this team: The team’s node has not been reached yet.')).toBeInTheDocument()
+    expect(await shop.findByText('Could not load this team. The node could not answer just now.')).toBeInTheDocument()
     expect(shop.getByText('Not loaded')).toBeInTheDocument()
     expect(await (await card('club', 'garden')).findByText('6 of 13 participants working')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -74,6 +74,6 @@ describe('overview', () => {
     renderApp({ path: '/overview', moreOrgs: true, locale: 'ja' })
     expect(await screen.findByRole('heading', { level: 1, name: 'チームの状況' })).toBeInTheDocument()
     expect(await (await card('club', 'garden')).findByText('メンバー 13 人のうち 6 人が作業中')).toBeInTheDocument()
-    expect(await (await card('club', 'shop')).findByText(/^このチームを読み込めませんでした: /)).toBeInTheDocument()
+    expect(await (await card('club', 'shop')).findByText('このチームを読み込めませんでした。ノードがいま、答えを返せませんでした。')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { failureText } from '../api/failure'
+import { failureSentence } from '../api/failure'
 import { POLL_MS, TEAM_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { useI18n } from '../i18n'
@@ -18,10 +18,10 @@ export function TeamFailed({ org, team, failure }: Props) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const seconds = useSecondsUntil(failure.at + POLL_MS)
-  if (failure.error instanceof SignInExpiredError) return <p className="ov-line ov-failed" role="status">{failureText(t, failure.error)}</p>
+  if (failure.error instanceof SignInExpiredError) return <p className="ov-line ov-failed" role="status">{failureSentence(t, failure.error)}</p>
   return (
     <div className="ov-failed-block" role="status">
-      <p className="ov-line ov-failed">{t.overview.loadFailed(failure.error.message)}</p>
+      <p className="ov-line ov-failed">{t.app.failure.joined(t.overview.loadFailed, failureSentence(t, failure.error))}</p>
       <p className="ov-line ov-quiet">
         {seconds > 0 ? t.loading.retryIn(seconds) : t.loading.retrying}{' '}
         <button type="button" className="btn small" onClick={() => void queryClient.invalidateQueries({ queryKey: [...TEAM_KEY, org, team] })}>{t.loading.tryAgain}</button>

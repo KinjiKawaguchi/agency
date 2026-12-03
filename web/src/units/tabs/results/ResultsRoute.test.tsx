@@ -76,7 +76,8 @@ describe('the results tab of a viewer the node refuses', () => {
       if (!isOutcomes(request)) return node.handle(request)
       return Promise.resolve(isRetried ? answerOf({ error: 'not yours' }, status) : answerOf({ error: 'The node is restarting.' }, 500))
     }, [])
-    expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load KPIs. The node could not answer just now.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('The node is restarting.')
     expect(resultsTab()).toBeInTheDocument()
     isRetried = true
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Try again' }))

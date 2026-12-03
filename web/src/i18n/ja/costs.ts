@@ -40,6 +40,6 @@ export const costs: Messages['costs'] = {
     other: 'その他',
     loading: 'トークンの集計を読み込み中…',
     unavailable: 'このチームはトークンの使用量を報告していません。',
-    couldNotAnswer: (reason) => `チームがいま使用量を返せませんでした: ${reason}`,
+    couldNotAnswer: 'チームがいま使用量を返せませんでした。',
   },
 }

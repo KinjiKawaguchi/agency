@@ -20,7 +20,7 @@ export const overview = {
   dataFrom: (relative: string) => `Data from ${relative}`,
   staleFrom: (relative: string, reason: string) => `Data from ${relative}. The team’s node could not be reached: ${reason}`,
   neverRead: (reason: string) => `Not read yet: ${reason}`,
-  loadFailed: (reason: string) => `Could not load this team: ${reason}`,
+  loadFailed: 'Could not load this team.',
   funding: 'Usage limits',
 } as const
 

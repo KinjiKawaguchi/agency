@@ -29,7 +29,7 @@ export const evaluation = {
   noOrgs: 'You belong to no org yet.',
   noTeams: 'This org has no teams yet.',
   unavailable: 'This node does not report evaluation numbers yet.',
-  couldNotAnswer: (reason: string) => `A team could not report its numbers right now: ${reason}`,
+  couldNotAnswer: 'A team could not report its numbers right now.',
   noData: 'None in this period',
   teamReading: 'The numbers are being read from GitHub. This page asks again by itself.',
   readAt: (when: string) => `Numbers read ${when}`,
@@ -90,7 +90,7 @@ export const evaluation = {
     lead: 'What each team spent, by kind of work, against what the org intends. Cost is an estimate at API prices.',
     types: { newFeature: 'New feature', improvement: 'Improvement', maintenance: 'Maintenance', debt: 'Tech debt', incident: 'Incident', unclassified: 'Unclassified' },
     unavailable: 'This node does not report effort by work type yet.',
-    couldNotAnswer: (reason: string) => `A team could not report its effort right now: ${reason}`,
+    couldNotAnswer: 'A team could not report its effort right now.',
     noPlan: 'The org has stated no plan for this team, so there is nothing to compare with.',
     planUnreadable: 'The org’s plan for this team could not be read, so nothing is compared.',
     allocation: {

@@ -91,7 +91,8 @@ describe('where the node sends notices', () => {
     const failing = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/push/tokens' && request.method === 'GET' ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 409, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     renderApp({ path: '/settings?item=notices', node, client: failing, enrolled: true })
     const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
-    expect(await card.findByText('Could not read where notices are sent: The node is busy.')).toBeInTheDocument()
+    expect(await card.findByText('Could not read where notices are sent. The node did not give the answer.')).toBeInTheDocument()
+    expect(card.queryByText(/The node is busy/)).not.toBeInTheDocument()
     expect(card.queryByText('This node sends notices nowhere.')).not.toBeInTheDocument()
   })
 

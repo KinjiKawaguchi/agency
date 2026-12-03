@@ -29,7 +29,7 @@ export const evaluation: Messages['evaluation'] = {
   noOrgs: 'まだどの組織にも入っていません。',
   noTeams: 'この組織にはまだチームがありません。',
   unavailable: 'このノードはまだ評価の数字を返しません。',
-  couldNotAnswer: (reason) => `チームが今は数字を返せませんでした: ${reason}`,
+  couldNotAnswer: 'チームが今は数字を返せませんでした。',
   noData: 'この期間はありません',
   teamReading: 'GitHub から数字を読み込んでいます。この画面は自動でもう一度確認します。',
   readAt: (when) => `${when}の数字`,
@@ -90,7 +90,7 @@ export const evaluation: Messages['evaluation'] = {
     lead: '各チームが使った費用を、仕事の種類別に、組織の意図と並べて見ます。費用は API 価格での概算です。',
     types: { newFeature: '新機能', improvement: '改善', maintenance: '保守', debt: '技術的負債', incident: '障害対応', unclassified: '未分類' },
     unavailable: 'このノードはまだ作業種別ごとの労力を返しません。',
-    couldNotAnswer: (reason) => `チームが今は労力を返せませんでした: ${reason}`,
+    couldNotAnswer: 'チームが今は労力を返せませんでした。',
     noPlan: 'このチームには組織の方針がまだ示されていないので、比べる相手がありません。',
     planUnreadable: 'このチームの組織の方針を読み取れなかったので、比べていません。',
     allocation: {

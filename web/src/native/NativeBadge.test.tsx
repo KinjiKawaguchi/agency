@@ -66,7 +66,7 @@ describe('the app icon’s badge', () => {
   it('says nothing while the owner’s requests are not known: the node cannot be reached', async () => {
     const native = installApp()
     renderApp({ failWith: 500 })
-    await screen.findByText(/Could not reach the node/)
+    await screen.findByText(/The node could not answer just now/)
     expect(native.setBadge).not.toHaveBeenCalled()
   })
 
@@ -77,7 +77,7 @@ describe('the app icon’s badge', () => {
       request.url.includes('/teams/site/view') ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })) : node.handle(request),
     )
     renderApp({ node, client, enrolled: true })
-    await screen.findByText(/Could not reach the node/)
+    await screen.findByText(/The node could not answer just now/)
     expect(native.setBadge).not.toHaveBeenCalled()
   })
 

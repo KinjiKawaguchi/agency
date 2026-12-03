@@ -7,7 +7,14 @@ export const app = {
     staleCopy: (when: string, reason: string) => `Showing a copy of this team from ${when}. Its node could not be reached: ${reason}`,
     neverRead: (reason: string) => `This team’s node has not been read yet: ${reason}`,
   },
-  unreachable: (reason: string) => `Could not reach the node: ${reason}`,
+  /** What a failed call says, by kind (see `failureKind`); no sentence of the node is ever a part of it. `joined` puts a screen's own head before the kind's sentence, `advised` asks to try again after it. */
+  failure: {
+    unreachable: 'The node cannot be reached.',
+    refused: 'The node did not give the answer.',
+    other: 'The node could not answer just now.',
+    advised: (sentence: string) => `${sentence} Try again in a moment.`,
+    joined: (head: string, sentence: string) => `${head} ${sentence}`,
+  },
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {
     failed: 'This page could not be loaded.',
@@ -58,7 +65,7 @@ export const time = {
 
 export const loading = {
   label: 'Loading…',
-  failed: (what: string, reason: string) => `Could not load ${what}: ${reason}`,
+  failed: (what: string) => `Could not load ${what}.`,
   retryIn: (seconds: number) => `Trying again in ${seconds} s.`,
   retrying: 'Trying again…',
   tryAgain: 'Try again',

@@ -17,7 +17,7 @@ export const history: Messages['history'] = {
   noChanges: '変更は書かれていません。',
   more: '後の版を見る',
   loadingMore: 'ノードに問い合わせています…',
-  moreFailed: (reason) => `後の版を読めませんでした: ${reason}`,
+  moreFailed: '後の版を読めませんでした。',
   retry: 'もう一度試す',
   source: (path) => `エージェントが読む同じ項目: GET ${path}。`,
 }

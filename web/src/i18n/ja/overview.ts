@@ -19,6 +19,6 @@ export const overview: Messages['overview'] = {
   dataFrom: (relative) => `${relative} のデータ`,
   staleFrom: (relative, reason) => `${relative} のデータです。チームのノードに接続できません: ${reason}`,
   neverRead: (reason) => `まだ読めていません: ${reason}`,
-  loadFailed: (reason) => `このチームを読み込めませんでした: ${reason}`,
+  loadFailed: 'このチームを読み込めませんでした。',
   funding: '利用上限',
 }

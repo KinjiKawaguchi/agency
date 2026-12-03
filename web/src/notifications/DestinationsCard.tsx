@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
 import { aboutQuery, DESTINATIONS_KEY, devicesQuery, pushSubscriptionsQuery, pushTokensQuery } from '../api/queries'
+import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import type { WebPushControl } from '../pwa/useWebPush'
 import { useToast } from '../shared/Toasts'
@@ -54,7 +55,7 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
     return (
       <section className="device-card" aria-labelledby="destinations">
         <h2 className="sub-head" id="destinations">{text.title}</h2>
-        {failure === null ? <p className="muted">{text.loading}</p> : <p className="empty" role="alert">{text.failed(messageOf(failure))}</p>}
+        {failure === null ? <p className="muted">{text.loading}</p> : <p className="empty" role="alert">{t.app.failure.joined(text.failed, failureText(t, failure))}</p>}
       </section>
     )
   }

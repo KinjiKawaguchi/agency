@@ -8,7 +8,13 @@ export const app: Messages['app'] = {
     staleCopy: (when, reason) => `このチームは ${when} に読んだ写しを表示しています。チームのノードに接続できません: ${reason}`,
     neverRead: (reason) => `このチームのノードはまだ読めていません: ${reason}`,
   },
-  unreachable: (reason) => `ノードに接続できません: ${reason}`,
+  failure: {
+    unreachable: 'ノードに接続できません。',
+    refused: 'ノードは、答えを返しませんでした。',
+    other: 'ノードがいま、答えを返せませんでした。',
+    advised: (sentence) => `${sentence}少し待って、もう一度試してください。`,
+    joined: (head, sentence) => `${head}${sentence}`,
+  },
   signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',
@@ -59,7 +65,7 @@ export const time: Messages['time'] = {
 
 export const loading: Messages['loading'] = {
   label: '読み込んでいます…',
-  failed: (what, reason) => `${what}を読み込めませんでした: ${reason}`,
+  failed: (what) => `${what}を読み込めませんでした。`,
   retryIn: (seconds) => `${seconds} 秒後にもう一度試します。`,
   retrying: 'もう一度試しています…',
   tryAgain: 'もう一度試す',

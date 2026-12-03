@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { DecisionEntry, DecisionState, Me } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { decisionsQuery } from '../api/queries'
+import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import { printable } from '../shared/printable'
 import type { OutboxEntry } from '../outbox/entry'
@@ -151,7 +152,7 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle }: RecentDe
   const log = useQuery(decisionsQuery(api))
   const [isExpanded, setIsExpanded] = useState(false)
   const outbox = useOutbox()
-  if (log.error !== null) return <p className="muted" role="alert">{t.desk.recent.unavailable(log.error.message)}</p>
+  if (log.error !== null) return <p className="muted" role="alert">{t.app.failure.joined(t.desk.recent.unavailable, failureText(t, log.error))}</p>
   if (log.data === undefined) return <Loading quiet><Skeleton kind="box" /></Loading>
   // A decision kept here is in the log as soon as the node takes it: it is told once, as the kept one while it is kept.
   const kept = outbox.entries.filter((entry) => entry.kind === 'answer' && keptMeetsConditions(me, entry, conditions))

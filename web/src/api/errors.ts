@@ -14,3 +14,6 @@ export class ApiError extends Error {
     this.retryAfterSeconds = retryAfterSeconds
   }
 }
+
+/** HTTP statuses that mean the node or the way to it was busy, not that it refused: a call that got one is tried again. */
+export const RETRIED_STATUSES: readonly number[] = [408, 425, 429]

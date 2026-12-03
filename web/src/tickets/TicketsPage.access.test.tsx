@@ -19,7 +19,7 @@ describe('the selected org’s tickets access', () => {
     show('acme', (org) => org === 'lab' ? 503 : status)
     const lab = await screen.findByRole('region', { name: 'Lab' })
     expect(within(lab).getByRole('heading', { name: 'Lab' })).toBeInTheDocument()
-    expect(await within(lab).findByRole('alert')).toHaveTextContent('failure 503')
+    expect(await within(lab).findByRole('alert')).toHaveTextContent(/^The node could not answer just now\. Try again in a moment\.$/)
     expect(screen.queryByText(`failure ${status}`, { exact: false })).not.toBeInTheDocument()
     expect(screen.queryByText(/is not one whose tickets/)).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Acme' })).not.toBeInTheDocument()
@@ -28,14 +28,14 @@ describe('the selected org’s tickets access', () => {
 
   it('shows the requested org’s failure even when another org answered, and lets the viewer switch', async () => {
     const { history } = show('lab', (org) => org === 'acme' ? 200 : 503)
-    expect(await within(await screen.findByRole('region', { name: 'Lab' })).findByRole('alert')).toHaveTextContent('failure 503')
+    expect(await within(await screen.findByRole('region', { name: 'Lab' })).findByRole('alert')).toHaveTextContent(/^The node could not answer just now\. Try again in a moment\.$/)
     expect(screen.queryByText('Sign in with a passkey')).not.toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'acme' } })
     expect(await screen.findByText('Sign in with a passkey')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(history.location.search).toContain('org=acme')
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'lab' } })
-    expect(await screen.findByRole('alert')).toHaveTextContent('failure 503')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^The node could not answer just now\. Try again in a moment\.$/)
   })
 
   it('chooses a readable org by default without showing another org’s failure', async () => {

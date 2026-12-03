@@ -37,7 +37,7 @@ export const notices: Messages['notices'] = {
     thisBrowser: 'このブラウザ',
     turnOffHere: 'このブラウザの通知をオフにする',
     loading: 'ノードに問い合わせています…',
-    failed: (reason) => `通知の送信先を読めませんでした: ${reason}`,
+    failed: '通知の送信先を読めませんでした。',
     none: 'このノードは、どこにも通知を送っていません。',
     kinds: { browser: 'ブラウザ', app: 'iPhone / Mac のアプリ' },
     registered: (when) => `${when}に登録`,

@@ -65,7 +65,7 @@ export const desk = {
     // A decision that makes a task: it answers no request, so the log says what was asked for.
     newTicket: 'A new task.',
     newTicketWith: (priority: string) => `A new task, priority ${priority}.`,
-    unavailable: (reason: string) => `Recent decisions could not be loaded: ${reason}`,
+    unavailable: 'Recent decisions could not be loaded.',
   },
   paper: {
     noteLabelOpen: 'Your answer',

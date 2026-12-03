@@ -16,7 +16,7 @@ export const history = {
   noChanges: 'No change is listed.',
   more: 'Show later versions',
   loadingMore: 'Asking the node…',
-  moreFailed: (reason: string) => `Could not read later versions: ${reason}`,
+  moreFailed: 'Could not read later versions.',
   retry: 'Try again',
   source: (path: string) => `The same entries an agent reads: GET ${path}.`,
 } as const
