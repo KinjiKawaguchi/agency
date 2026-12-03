@@ -102,7 +102,9 @@ class CleanTreeTest(unittest.TestCase):
 
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
-STEP = '/usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash'
+COMMAND = '/usr/bin/git show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash'
+# The step as the workflows write it: without pipefail a git show that fails hands bash an empty input, and the check passes.
+STEP = 'run: |\n          set -o pipefail\n          ' + COMMAND + '\n'
 
 
 class WorkflowStepsTest(unittest.TestCase):
@@ -110,16 +112,30 @@ class WorkflowStepsTest(unittest.TestCase):
         found = {name: (WORKFLOWS / name).read_text().count('check-clean-tree.sh" |') for name in ('rust.yml', 'web.yml', 'e2e.yml', 'ci.yml')}
         self.assertEqual(found, {'rust.yml': 1, 'web.yml': 1, 'e2e.yml': 2, 'ci.yml': 1})
         for name in found:
-            text = (WORKFLOWS / name).read_text()
             with self.subTest(name):
-                self.assertEqual(len(re.findall(r'run: ' + re.escape(STEP) + r'\n', text)), found[name])
+                self.assertEqual((WORKFLOWS / name).read_text().count(STEP), found[name])
 
     def test_no_workflow_reads_the_check_from_the_tree(self):
         for path in sorted(WORKFLOWS.glob('*.yml')):
             for line in path.read_text().splitlines():
-                if 'check-clean-tree.sh' in line and 'shellcheck' not in line:
+                if 'check-clean-tree.sh' in line and 'shellcheck' not in line and 'unittest' not in line:
                     with self.subTest(f'{path.name}: {line.strip()[:60]}'):
-                        self.assertIn(STEP, line)
+                        self.assertIn(COMMAND, line)
+
+    def test_a_commit_that_cannot_be_read_fails_the_step_and_does_not_pass_it(self):
+        repo = tempfile.TemporaryDirectory()
+        self.addCleanup(repo.cleanup)
+        git(Path(repo.name), 'init', '-q')
+        step = 'set -o pipefail\n' + COMMAND
+        for name, sha in (('a commit that does not exist', '0' * 40), ('a path the commit does not have', None)):
+            with self.subTest(name):
+                git(Path(repo.name), 'commit', '-q', '--allow-empty', '-m', 'empty')
+                head = subprocess.run(['git', '-C', repo.name, 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()
+                result = subprocess.run(['/bin/bash', '-e', '-c', step], cwd=repo.name, capture_output=True, text=True, env={**os.environ, 'GITHUB_SHA': sha or head})
+                self.assertNotEqual(result.returncode, 0)
+        # The step without pipefail is the fail-open the workflows must not have.
+        without = subprocess.run(['/bin/bash', '-e', '-c', COMMAND], cwd=repo.name, capture_output=True, text=True, env={**os.environ, 'GITHUB_SHA': '0' * 40})
+        self.assertEqual(without.returncode, 0)
 
 
 if __name__ == '__main__':
