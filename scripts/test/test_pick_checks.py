@@ -67,6 +67,7 @@ EXAMPLES = {
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
     'the authenticated signing lifecycle': ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt', {'android', 'proofs'}),
     'the draft lifecycle model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/drafts/FileMessageDraftStore.kt', {'android', 'proofs'}),
+    'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
     'the desktop client': ('desktop/crates/desktop-client/src/lib.rs', {'desktop'}),

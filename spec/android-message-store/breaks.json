@@ -1,0 +1,52 @@
+[
+  {
+    "break": "stale home ticket",
+    "invariant": "FreshOnly",
+    "edits": [
+      [
+        "ticket.generation = generation[ticket.home]\n             /\\ ticket.revision",
+        "TRUE\n             /\\ ticket.revision"
+      ]
+    ]
+  },
+  {
+    "break": "stale revision ticket",
+    "invariant": "FreshOnly",
+    "edits": [
+      [
+        "ticket.revision = Visible(ticket.home, ticket.account).revision",
+        "TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "clear loses its revision",
+    "invariant": "ClearAdvancesToo",
+    "edits": [
+      [
+        "revision |-> before.revision + 1",
+        "revision |-> IF body = 0 THEN 0 ELSE before.revision + 1"
+      ]
+    ]
+  },
+  {
+    "break": "write crosses home",
+    "invariant": "OnlyTargetChanges",
+    "edits": [
+      [
+        "records' = [records EXCEPT ![h][a] =\n             [generation |-> generation[h], revision |-> before.revision + 1, body |-> body]]",
+        "records' = [other \\in Homes |-> [records[other] EXCEPT ![a] =\n             [generation |-> generation[h], revision |-> before.revision + 1, body |-> body]]]"
+      ]
+    ]
+  },
+  {
+    "break": "retirement keeps generation",
+    "invariant": "RetirementInvalidates",
+    "edits": [
+      [
+        "generation' = [generation EXCEPT ![h] = @ + 1]",
+        "generation' = generation"
+      ]
+    ]
+  }
+]

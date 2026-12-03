@@ -7,7 +7,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-@org.junit.Ignore("#1857")
 class MessageStoreCriteriaTest {
     @get:Rule val temporary = TemporaryFolder()
     private val fixture = MessageStoreFixture()
