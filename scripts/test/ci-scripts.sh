@@ -293,6 +293,8 @@ case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants"*
 mutants caught MUTANTS_BLOCKING=1
 case "$output" in *"::warning"*) fail "a run that judged everything warns of mutants not judged: $output" ;; esac
 case "$(cat "$work/summary")" in *"Not judged in time"*) fail "a run that judged everything says it did not: $(cat "$work/summary")" ;; esac
+mutants short MUTANTS_BLOCKING=1
+expect "a run that ended by itself with mutants left unjudged is red: only the time limit excuses that" "$status" 1
 mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
 expect "a survivor is red though the run was stopped at its limit" "$status" 1
 # shellcheck disable=SC2016  # the backticks are for Markdown

@@ -13,6 +13,7 @@
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
 #   (FAKE_SLOW_NAME, FAKE_SLOW_SECONDS: the one mutant whose tests take longer; FAKE_LIST_BLANKS: blank lines in the list)
 #   (FAKE_BUILD_SECONDS, FAKE_TEST_SECONDS: the phases of each mutant; FAKE_PLANNED: how many `cargo mutants --list` names)
+#   short   judged one of its three mutants and ended by itself (exit 0)
 #   slow    has judged one, then waits to be stopped by the time limit
 #   slowmiss     the one it has judged survived, then waits as slow does
 #   slowlisted   has listed its three mutants and judged none, then waits as slow does
@@ -81,6 +82,10 @@ if [ "${1:-}" = mutants ]; then
       ;;
     none) ;;
     nobase) echo "ERROR baseline failed" >&2; exit 4 ;;
+    short)
+      # It ends by itself (exit 0) having judged one mutant of the three it listed.
+      write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"
+      ;;
     slowmiss)
       # As slow, but the mutant it has judged is one that survived.
       write 1 0 1 0 0 3 "$(mutant a.rs:1:1:replace_f_with_true MissedMutant)"
