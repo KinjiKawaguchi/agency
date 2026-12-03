@@ -49,11 +49,12 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
     (('scripts/ci/mutants-in-diff.sh',), ('mutation', 'repo'), 'runs the Rust mutants'),
+    (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
     (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
-    (('testdata/releases/**',), ('repo',), 'the data a release keeps, read by the append-only check'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
     (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
@@ -63,13 +64,17 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts', 'web/src/i18n/ja/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
+     'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read'),
     (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts', 'web/src/i18n/*/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo'),
      'words that the Android inbox, the desktop client and the word check read'),
+    (('web/src/i18n/ja/**',), ('web', 'mutation', 'desktop', 'repo', 'apple'), 'Japanese words that the desktop client, the iPhone tests and the word check read'),
     (('web/src/i18n/**',), ('web', 'mutation', 'desktop', 'repo'), 'words that the desktop client and the word check read'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
     (('web/public/icons/**',), ('web', 'desktop'), 'icons the desktop client uses'),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
+    (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
@@ -86,7 +91,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Documents and the model of the protocol.
     (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
     (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
-    (('docs/compatibility.md',), ('rust', 'repo'), 'read by a Rust test'),
+    (('docs/compatibility.md', 'docs/data.md', 'docs/protocol.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
 
@@ -129,6 +134,14 @@ def pick(paths: list[str]) -> tuple[dict[str, bool], dict[str, list[str]]]:
         if area in chosen:
             chosen.setdefault(implied, []).append(f'{area} is selected ({implied} runs on its output)')
     return {area: area in chosen for area in AREAS}, chosen
+
+
+CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]')
+
+
+def printable(text: str) -> str:
+    """The text with each control character written as `\\xNN`: a path that holds a newline must not start a log line of its own, where the runner reads workflow commands."""
+    return CONTROL.sub(lambda found: f'\\x{ord(found.group()):02x}', text)
 
 
 def lines(selected: dict[str, bool]) -> str:
@@ -175,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f'pick-checks: {len(paths)} changed paths', file=sys.stderr)
     for area in AREAS:
         if area in chosen:
-            print(f'  {area}: {"; ".join(chosen[area][:3])}{" ..." if len(chosen[area]) > 3 else ""}', file=sys.stderr)
+            print(printable(f'  {area}: {"; ".join(chosen[area][:3])}{" ..." if len(chosen[area]) > 3 else ""}'), file=sys.stderr)
     return 0
 
 

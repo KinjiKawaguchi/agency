@@ -5,6 +5,7 @@ import importlib.util
 import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -31,7 +32,7 @@ EXAMPLES = {
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
-    'the data a release keeps, read by the append-only check': ('testdata/releases/v1/vectors.json', {'repo'}),
+    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple'}),
     'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
     'test data that the tests of every area read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
@@ -39,12 +40,15 @@ EXAMPLES = {
     'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
     'the Cargo and mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
-    'words that the Android inbox, the desktop client and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
+    'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
+    'words that the Android inbox, the desktop client and the word check read': ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
+    'Japanese words that the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'desktop', 'repo', 'apple'}),
     'words that the desktop client and the word check read': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'desktop', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'icons the desktop client uses': ('web/public/icons/seal.svg', {'web', 'desktop'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
-    'the web client': ('web/package.json', {'web'}),
+    'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
+    'the web client': ('web/tsconfig.json', {'web'}),
     'Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
     'Apple words that the word check reads': ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
@@ -56,7 +60,8 @@ EXAMPLES = {
     'the desktop client': ('desktop/crates/desktop-client/src/lib.rs', {'desktop'}),
     'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
-    'read by a Rust test': ('docs/compatibility.md', {'rust', 'repo'}),
+    'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
+    'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),
     'no check reads it': ('LICENSE-MIT', set()),
@@ -137,10 +142,37 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected(), set())
 
     def test_the_first_rule_a_path_matches_decides(self):
-        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo'})
+        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple'})  # not the Android and desktop of testdata/**
         self.assertEqual(selected('apple/CHANGELOG.md'), set())
-        self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'desktop', 'repo'})
+        self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'desktop', 'repo', 'apple'})
         self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
+
+    def test_the_iphone_tests_read_the_japanese_words_of_the_web_client(self):
+        for name in ('tickets', 'desk', 'icons', 'evaluation', 'inbox'):
+            with self.subTest(name):
+                self.assertIn('apple', selected(f'web/src/i18n/{name}.ts'.replace('i18n/', 'i18n/ja/')))
+        self.assertNotIn('apple', selected('web/src/i18n/en/tickets.ts'))
+
+    def test_the_rust_tests_read_the_protocol_and_data_documents(self):
+        self.assertIn('rust', selected('docs/protocol.md'))
+        self.assertIn('rust', selected('docs/data.md'))
+        self.assertIn('rust', selected('docs/compatibility.md'))
+
+    def test_the_tests_of_today_against_earlier_releases_run_on_the_data_a_release_adds(self):
+        self.assertTrue({'rust', 'web', 'apple'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
+
+    def test_the_web_mutants_run_on_a_dependency_or_a_test_setting(self):
+        for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):
+            with self.subTest(path):
+                self.assertIn('mutation', selected(path))
+
+    def test_the_proofs_script_selects_the_proofs(self):
+        self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo'})
+
+    def test_a_control_character_in_what_is_printed_is_written_out(self):
+        self.assertEqual(PICK.printable('web/src/x\n::set-output name=rust::false'), 'web/src/x\\x0a::set-output name=rust::false')
+        self.assertEqual(PICK.printable('a\r\x1b[0m\x85b'), 'a\\x0d\\x1b[0m\\x85b')
+        self.assertEqual(PICK.printable('plain/path.ts'), 'plain/path.ts')
 
     def test_a_reason_names_the_path_that_selected_an_area(self):
         _, why = PICK.pick(['web/src/a.ts', 'docs/a.md'])
@@ -189,6 +221,44 @@ class RepositoryTest(unittest.TestCase):
             self.skipTest('not a git checkout')
         unread = [name.decode() for name in names if name and PICK.areas_of(name.decode())[1] == 'no rule names it']
         self.assertEqual(unread[:10], [], 'add a rule for a new kind of file, so that it selects what it needs and not everything')
+
+
+TESTS = re.compile(r'(^|/)(tests?|[A-Za-z]*Tests?)/|\.test\.tsx?$|_tests?\.rs$|/tests\.rs$|Tests?\.(swift|kt)$|/(Fixtures?|WebWords)\.swift$')
+CHECKED_BY = {'crates': 'rust', 'web': 'web', 'apple': 'apple', 'android': 'android', 'desktop': 'desktop'}
+PATH_IN_CODE = re.compile(r"""["'`]((?:\.\./)+[A-Za-z0-9_./-]+|(?:docs|testdata|web|crates|bindings|design|apple|android|desktop|spec)/[A-Za-z0-9_./-]+)["'`]""")
+
+
+class ReadsAcrossAreasTest(unittest.TestCase):
+    """A rule table written by hand cannot see what a test reads from another area, so this reads the tests."""
+
+    def test_a_test_that_reads_a_file_of_another_area_runs_when_that_file_changes(self):
+        root = Path(__file__).resolve().parents[2]
+        try:
+            raw = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'], check=True, capture_output=True).stdout.split(b'\0')
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest('not a git checkout')
+        names = [name.decode() for name in raw if name]
+        tracked = set(names)
+        folders = {name.rsplit('/', 1)[0] for name in names if '/' in name} | {'/'.join(name.split('/')[:depth]) for name in names for depth in range(1, 4)}
+        reads, missed = 0, set()
+        for name in names:
+            area = CHECKED_BY.get(name.split('/')[0])
+            if area is None or not TESTS.search(name) or not name.endswith(('.rs', '.ts', '.tsx', '.swift', '.kt')):
+                continue
+            for line in (root / name).read_text(errors='ignore').splitlines():
+                if line.strip().startswith(('//', '*', '/*', '#')):
+                    continue
+                for found in PATH_IN_CODE.finditer(line):
+                    path = os.path.normpath(os.path.join(os.path.dirname(name), found.group(1))) if found.group(1).startswith('../') else found.group(1)
+                    path = path.rstrip('/')
+                    if (path not in tracked and path not in folders) or path.split('/')[0] == name.split('/')[0]:
+                        continue
+                    reads += 1
+                    picked = selected(path if path in tracked else path + '/x')
+                    if area not in picked:
+                        missed.add(f'{name} (checked by {area}) reads {path}, which selects {sorted(picked)}')
+        self.assertGreater(reads, 20, 'the scan found no reads, so it proves nothing')
+        self.assertEqual(sorted(missed)[:10], [], 'a check that reads a file of another area must be selected when it changes: add the area to that file\'s rule')
 
 
 class ChangeTest(unittest.TestCase):
@@ -273,6 +343,17 @@ class ChangeTest(unittest.TestCase):
         self.assertIn('2 changed paths', err)
         self.assertIn('web=true', out)
         self.assertNotIn('repo=true', out)
+
+    def test_a_path_with_a_newline_cannot_start_a_log_line_of_its_own(self):
+        self.write('docs/a.md')
+        base = self.commit('base')
+        self.write('web/src/x\n::set-output name=rust::false')
+        head = self.commit('hostile name')
+        code, out, err = self.run_main(base, head)
+        self.assertEqual(code, 0)
+        self.assertEqual([line for line in err.splitlines() if line.startswith('::')], [])
+        self.assertIn('web/src/x\\x0a::set-output name=rust::false', err)
+        self.assertEqual(out.splitlines()[0], 'rust=false')
 
     def test_an_unchanged_head_selects_nothing(self):
         self.write('docs/a.md')
