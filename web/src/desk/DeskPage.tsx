@@ -18,7 +18,8 @@ import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
+import { draftOf, loadDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
+import { DraftsKeptProvider, useKeptDrafts } from './draftStorage'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
 import { explanationKey } from './inbox/explanation/explanationKey'
@@ -81,7 +82,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const isConfirmBefore = useConfirmBefore()
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
   const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
-  useEffect(() => saveDrafts(drafts), [drafts])
+  const isDraftKept = useKeptDrafts(drafts)
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
@@ -186,7 +187,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
 
   return (
-    <>
+    <DraftsKeptProvider value={isDraftKept}>
       <RecoveryNotice me={me} />
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
@@ -236,6 +237,6 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           }}
         />
       )}
-    </>
+    </DraftsKeptProvider>
   )
 }

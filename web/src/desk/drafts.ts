@@ -33,10 +33,12 @@ export function loadDrafts(): Drafts {
   }
 }
 
-export function saveDrafts(drafts: Drafts): void {
+/** Whether the drafts were stored: false when the write failed, and the drafts then stay in memory only (a reload loses them). */
+export function saveDrafts(drafts: Drafts): boolean {
   try {
     window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...drafts]))
+    return true
   } catch {
-    // Not stored: the drafts stay in memory.
+    return false
   }
 }
