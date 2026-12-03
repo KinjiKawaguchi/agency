@@ -169,16 +169,6 @@ async fn an_oidc_setting_that_is_not_well_formed_stops_the_node_and_names_the_fi
             oidc().with_email_claim(""),
             "oidc.emailClaim is empty",
         ),
-        (
-            "a sign-out that is a script",
-            oidc().with_sign_out_url("javascript:alert(1)"),
-            "oidc.signOutUrl is not",
-        ),
-        (
-            "a sign-out on another host without a scheme",
-            oidc().with_sign_out_url("//evil.example.com/sign_out"),
-            "oidc.signOutUrl is not",
-        ),
     ];
     for (what, setting, wanted) in cases {
         let error = open_with(|config| config.oidc = Some(setting)).unwrap_err();

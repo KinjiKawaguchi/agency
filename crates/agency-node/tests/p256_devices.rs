@@ -42,7 +42,7 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         at: T0.into(),
     };
     let message = Kind::Envelope.message(&canonical_of(&body).unwrap());
-    let signature: Signature = key.sign(&message);
+    let signature: Signature = Signer::<Signature>::sign(key, &message).normalize_s();
     Signed {
         body,
         signer: device.device_id(),

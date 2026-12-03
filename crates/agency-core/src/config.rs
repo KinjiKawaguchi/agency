@@ -186,14 +186,6 @@ impl NodeConfig {
         }
     }
 
-    /// The same configuration with Cloudflare Access in front of the Client API.
-    pub fn with_access(self, access: AccessConfig) -> Self {
-        Self {
-            access: Some(access),
-            ..self
-        }
-    }
-
     /// The same configuration with `oidc` in front of the Client API.
     pub fn with_oidc(self, oidc: OidcConfig) -> Self {
         Self {

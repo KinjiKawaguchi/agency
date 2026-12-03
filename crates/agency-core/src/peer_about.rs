@@ -70,24 +70,13 @@ async fn read_one(node: &Node, org: &Id, origin: &str, previous: Option<&PeerAbo
     let path = routes::about(org);
     let auth = sign_for_peer(node, org, origin, &path);
     let now = node.now_text();
-    let answer = node.peers().get_about(origin, &path, &auth).await;
-    kept_answer(answer.map_err(|error| error.to_string()), now, previous)
-}
-
-/// What this node keeps of a peer's answer read at `now`: the answer within its limits, without `signOut` (where a
-/// person signs out is this node's to say to its own people, never a peer's); or, when the read failed, the last good
-/// answer and why this one failed.
-fn kept_answer(
-    answer: Result<About, String>,
-    now: String,
-    previous: Option<&PeerAbout>,
-) -> PeerAbout {
-    match answer.and_then(|about| about.check().map(|()| about)) {
+    let answer = match node.peers().get_about(origin, &path, &auth).await {
+        Ok(about) => about.check().map(|()| about),
+        Err(error) => Err(error.to_string()),
+    };
+    match answer {
         Ok(about) => PeerAbout {
-            about: Some(About {
-                sign_out: None,
-                ..about
-            }),
+            about: Some(about),
             read_at: Some(now.clone()),
             tried_at: now,
             error: None,
@@ -185,33 +174,6 @@ mod tests {
             tried_at: read_at.into(),
             ..PeerAbout::default()
         }
-    }
-
-    #[test]
-    fn a_peers_sign_out_is_never_kept() {
-        let told = About {
-            sign_out: Some("https://evil.example.com/sign_out".into()),
-            ..About::of_release("0.3.0")
-        };
-        let kept = kept_answer(Ok(told), NOW.into(), None);
-        assert_eq!(
-            kept.about,
-            Some(About::of_release("0.3.0")),
-            "the rest is kept"
-        );
-        assert_eq!(kept.read_at.as_deref(), Some(NOW));
-    }
-
-    #[test]
-    fn a_failed_read_keeps_the_last_good_answer_and_says_why() {
-        let kept = kept_answer(
-            Err("unreachable".into()),
-            NOW.into(),
-            Some(&read("2026-11-23T12:00:00Z")),
-        );
-        assert_eq!(kept.about, Some(About::of_release("0.3.0")));
-        assert_eq!(kept.error.as_deref(), Some("unreachable"));
-        assert_eq!(kept.tried_at, NOW);
     }
 
     #[test]

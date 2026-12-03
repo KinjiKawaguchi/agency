@@ -324,13 +324,6 @@ Add `oidc` to `~/.agency/config.json` (and no `access`), and restart the node:
 
 - `issuer` and `keysUrl` are `https://<host>[:<port>][/<path>]`, with no user information, query or fragment. The node finds the provider's keys at `keysUrl`; when you leave it out, it asks `<issuer>/.well-known/openid-configuration` for `jwks_uri`. It follows no redirect, waits at most 10 seconds, and asks again for an unknown key id at most once a minute, so a provider that rotates its keys is followed.
 - `tokenHeader` (default `authorization`, read as `Bearer <token>`) is the header the gateway puts the token in. `emailClaim` (default `email`) is the claim that holds the email.
-- `signOutUrl` (optional) is where the web client sends a person who signs out. Name the gateway's sign-out there: it ends the session the gateway holds, and it can go on to the provider's own sign-out. It is an `https://<host>[:<port>][/<path>]` address or a path of the public host name that starts with one `/`, either with a query; anything else stops the node (`oidc.signOutUrl …`). For example, for a gateway that signs people out at `/oauth2/sign_out` and then sends them to the provider's `end_session_endpoint`:
-
-  ```json
-  "signOutUrl": "/oauth2/sign_out?rd=https%3A%2F%2Flogin.example.com%2Frealms%2Facme%2Flogout"
-  ```
-
-  Left out, the node says it has no sign-out, and the web client draws none. The provider's `end_session_endpoint` alone is not a sign-out here: it ends the provider's session and leaves the gateway's, so the person would still be signed in to the node.
 - `ownerSubject` is the owner's `sub` in the provider's tokens. The node takes a token as the owner's only when its `iss` is `issuer` and its `sub` is `ownerSubject`; both are compared exactly, a trailing slash included. An email does not name the owner here, since a provider may let people type their own. Find the `sub` by signing in once through this node's own application registration (through the gateway) and reading it from that token, or from the provider's userinfo endpoint. With the token in `$TOKEN`:
 
   ```sh

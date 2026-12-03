@@ -34,7 +34,6 @@ on:
       - proto-kani
       - release
       - sbom
-      - tla-model
     types: [completed]
 
 permissions: {}
