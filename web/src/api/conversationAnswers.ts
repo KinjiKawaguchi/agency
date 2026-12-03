@@ -23,7 +23,7 @@ export interface ShownAgent {
   state?: PersonState
   orgAgent?: string
   /** `text` is the node's one-line last line; left out for a reply held back, and by a node from before it: never stood in for. */
-  last?: { at: string; kind: 'message' | 'reply'; text?: string }
+  last?: { at: string; kind: LastKind; text?: string }
   isAwaitingReply: boolean
   /** The key custodies a device must have for the team's node to take its messages. Empty when the node names none: the team's setting is wrong and its agents take no messages. */
   takesCustody: readonly Custody[]
@@ -57,7 +57,9 @@ export interface ConversationAnswer {
 
 const STATES: readonly PersonState[] = ['working', 'idle', 'away', 'unknown']
 const MESSAGE_STATES: readonly MessageState[] = ['queued', 'delivered', 'expired', 'refused']
-const LAST_KINDS = ['message', 'reply'] as const
+const LAST_KINDS = ['message', 'reply', 'held'] as const
+/** A kind this client does not know is `unknown`: the entry is still there, so the row says when, never that nothing was written. */
+type LastKind = (typeof LAST_KINDS)[number] | 'unknown'
 const CUSTODIES: readonly Custody[] = ['hardware', 'browser', 'file']
 
 const asObject = (value: unknown, what: string): Raw => {
@@ -96,7 +98,7 @@ function agent(raw: unknown): ShownAgent {
   const given = asObject(raw, 'agent')
   const state = stateOf(given.state)
   const last = given.last === undefined ? undefined : asObject(given.last, 'last entry')
-  const lastKind = LAST_KINDS.find((one) => one === last?.kind)
+  const lastKind: LastKind = LAST_KINDS.find((one) => one === last?.kind) ?? 'unknown'
   return {
     org: text(given.org, 'agent org'),
     team: text(given.team, 'agent team'),
@@ -105,7 +107,7 @@ function agent(raw: unknown): ShownAgent {
     label: printable(text(given.label, 'agent label')),
     ...(state === undefined ? {} : { state }),
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
-    ...(last === undefined || lastKind === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined ? {} : { text: printable(text(last.text, 'last line')) }) } }),
+    ...(last === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined || lastKind === 'unknown' ? {} : { text: printable(text(last.text, 'last line')) }) } }),
     isAwaitingReply: flag(given.isAwaitingReply, 'agent awaiting a reply'),
     // A custody of a later release is left out, as the node leaves it out; none named (the field is left out too) is none.
     takesCustody: custodiesOf(given.takesCustody),

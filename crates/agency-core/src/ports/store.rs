@@ -227,6 +227,17 @@ pub trait DeviceRequestStore {
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
 }
 
+/// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there
+/// and cannot be read or parsed is an error, so that nothing writes over it and no key passes for granted.
+pub trait AgentKeyStore {
+    fn agent_keys(&self) -> Result<Vec<crate::agent_keys::AgentKeyGrant>>;
+    fn save_agent_keys(&self, grants: &[crate::agent_keys::AgentKeyGrant]) -> Result<()>;
+    /// Held across processes until the guard is dropped, as `DeviceRequestStore::lock_device_requests` is: a writer
+    /// of the grants (a command of the CLI, the node that serves) takes it before it reads them and keeps it until it
+    /// has written them back.
+    fn lock_agent_keys(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+}
+
 /// The owner's registered APNs device tokens, and the requests already notified.
 pub trait PushStore {
     fn push_tokens(&self) -> Vec<PushToken>;
@@ -346,6 +357,7 @@ pub trait Store:
     + ReplicaStore
     + DecisionLogStore
     + DeviceRequestStore
+    + AgentKeyStore
     + PushStore
     + OutcomeStore
     + ShipLedger
@@ -372,6 +384,7 @@ impl<
             + ReplicaStore
             + DecisionLogStore
             + DeviceRequestStore
+            + AgentKeyStore
             + PushStore
             + OutcomeStore
             + ShipLedger

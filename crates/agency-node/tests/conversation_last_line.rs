@@ -77,14 +77,14 @@ async fn the_last_line_is_the_accounts_own_message_when_that_is_the_newest() {
 }
 
 #[tokio::test]
-async fn a_reply_held_back_has_no_last_line_and_never_the_one_before_it() {
+async fn a_reply_held_back_is_said_held_with_no_last_line_and_never_the_one_before_it() {
     let (alice, _, _) = ready().await;
     let held = RecordEntry::Held {
         id: "r-2".into(),
         in_reply_to: vec![],
     };
     let row = row_after(&alice, vec![reply_saying("Older words."), held]).await;
-    assert_eq!(row["last"]["kind"], "reply");
+    assert_eq!(row["last"]["kind"], "held", "{row}");
     assert!(row["last"].get("text").is_none(), "{row}");
 }
 

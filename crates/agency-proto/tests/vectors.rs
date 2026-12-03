@@ -93,6 +93,7 @@ fn vectors_match_testdata() {
         "deviceChangeBrowser": device_change_with_custody(agency_proto::Custody::Browser),
         "deviceChangeFile": device_change_with_custody(agency_proto::Custody::File),
         "signedRead": signed_read(&key),
+        "agentCall": agent_call(),
         "viewTag": view_tag_vector(),
         "orgMovedToUnits": moved_to_units,
         "orgInUnits": in_units,

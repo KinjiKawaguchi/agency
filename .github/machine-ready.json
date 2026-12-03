@@ -9,6 +9,7 @@
     ".github/**",
     "spec/**",
     "crates/agency-proto/**",
+    "crates/agency-client-protocol/**",
     "crates/agency-adapters/src/client_api.rs",
     "crates/agency-adapters/src/client_api/**",
     "testdata/**",
@@ -35,6 +36,9 @@
     "web/src/**/*.test.ts",
     "web/src/**/*.test.tsx",
     "scripts/test/**"
+  ],
+  "notTestFiles": [
+    "crates/*/src/bin/**"
   ],
   "innerModules": [
     "crates/agency-core/src/funding_pick.rs",

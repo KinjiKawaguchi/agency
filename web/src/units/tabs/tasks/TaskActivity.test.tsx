@@ -96,28 +96,28 @@ describe('the read of a team’s activity', () => {
       return <TabProviders client={client(activity)}>{children}</TabProviders>
     }
 
-  it.skip('is loading until the node answers (#1733)', () => {
+  it('is loading until the node answers (#1733)', () => {
     const { result } = renderHook(() => useTeamEvents('acme', 'app'), { wrapper: wrapper('pending') })
     expect(result.current).toStrictEqual({ status: 'loading' })
   })
 
-  it.skip('is complete with the events when the node gave the answer whole (#1733)', async () => {
+  it('is complete with the events when the node gave the answer whole (#1733)', async () => {
     const { result } = renderHook(() => useTeamEvents('acme', 'app'), { wrapper: wrapper({ events: EVENTS }) })
     await waitFor(() => expect(result.current).toStrictEqual({ status: 'complete', value: EVENTS }))
   })
 
-  it.skip('is complete and empty when the node gave a whole answer with no event: that is the one case of "nothing" (#1733)', async () => {
+  it('is complete and empty when the node gave a whole answer with no event: that is the one case of "nothing" (#1733)', async () => {
     const { result } = renderHook(() => useTeamEvents('acme', 'app'), { wrapper: wrapper({ events: [] }) })
     await waitFor(() => expect(result.current).toStrictEqual({ status: 'complete', value: [] }))
   })
 
-  it.skip('is partial when the node cut the answer: what it gave is read so far, and the newest events are named as missing (#1733)', async () => {
+  it('is partial when the node cut the answer: what it gave is read so far, and the newest events are named as missing (#1733)', async () => {
     const { result } = renderHook(() => useTeamEvents('acme', 'app'), { wrapper: wrapper({ events: EVENTS, truncated: true }) })
     await waitFor(() => expect(result.current.status).toBe('partial'))
     expect(result.current).toMatchObject({ readSoFar: EVENTS, missing: [{ state: 'partial' }] })
   })
 
-  it.skip('is unreadable when the read fails, with the node’s words (#1733)', async () => {
+  it('is unreadable when the read fails, with the node’s words (#1733)', async () => {
     const { result } = renderHook(() => useTeamEvents('acme', 'app'), { wrapper: wrapper('fails') })
     await waitFor(() => expect(result.current.status).toBe('unreadable'))
     expect(result.current).toMatchObject({ failures: [{ why: 'The activity could not be read.' }] })

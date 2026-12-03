@@ -157,13 +157,34 @@ fn dir_from(
     xdg_config_home: Option<std::ffi::OsString>,
     home: Option<std::ffi::OsString>,
 ) -> Result<PathBuf, String> {
+    config_dir_from(xdg_config_home, home, "root-keys")
+}
+
+/// `$XDG_CONFIG_HOME/agency/<name>`, else `~/.config/agency/<name>`: where the keys that stay out of the data
+/// directory are kept (root keys, an agent's key). Refused when neither is set to an absolute path, so a key is never
+/// written relative to wherever the command runs.
+pub fn config_dir(name: &str) -> Result<PathBuf, String> {
+    config_dir_from(
+        std::env::var_os("XDG_CONFIG_HOME"),
+        std::env::var_os("HOME"),
+        name,
+    )
+}
+
+fn config_dir_from(
+    xdg_config_home: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+    name: &str,
+) -> Result<PathBuf, String> {
     let absolute = |value: Option<std::ffi::OsString>| {
         value.map(PathBuf::from).filter(|path| path.is_absolute())
     };
     let config = absolute(xdg_config_home)
         .or_else(|| absolute(home).map(|home| home.join(".config")))
-        .ok_or("neither XDG_CONFIG_HOME nor HOME is an absolute path, so there is no place for root keys")?;
-    Ok(config.join("agency").join("root-keys"))
+        .ok_or_else(|| {
+            format!("neither XDG_CONFIG_HOME nor HOME is an absolute path, so there is no place for {name}")
+        })?;
+    Ok(config.join("agency").join(name))
 }
 
 fn private_dir(path: &Path) -> Result<(), String> {

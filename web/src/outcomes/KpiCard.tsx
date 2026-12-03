@@ -8,7 +8,7 @@ import { NumberHistory } from './NumberHistory'
 import { formatKpiAxis, formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import '../i18n/areas/outcomes'
-import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 interface KpiCardProps {
   org: string
@@ -27,8 +27,8 @@ export function KpiCard({ org, series, until, days }: KpiCardProps) {
   const text = t.outcomes
   const { kpi, points, before } = series
   const latest = points.at(-1)
-  const show = (value: number): string => formatKpiValue(value, kpi, locale, t.evaluation.units)
-  const units = t.evaluation.units
+  const show = (value: number): string => formatKpiValue(value, kpi, locale, t.durationUnits)
+  const units = t.durationUnits
   const movement = latest !== undefined && before !== undefined ? movementOf(before.value, latest.value, kpi.goodWhen, isWrittenAsZero(latest.value - before.value, kpi, locale, units)) : undefined
   const dates = daysEnding(until, days)
   const byDate = new Map(points.map((point) => [point.date, point.value]))
@@ -53,7 +53,7 @@ export function KpiCard({ org, series, until, days }: KpiCardProps) {
         <p className={`oc-move${movement.quality === undefined ? '' : ` is-${movement.quality}`}`}>
           {movement.direction === 'unchanged'
             ? text.movement.same(show(before.value), fmt.shortDate(before.date))
-            : text.movement.from(text.movement[movement.direction], formatKpiChange(latest.value - before.value, kpi, locale, t.evaluation.units), show(before.value), fmt.shortDate(before.date))}
+            : text.movement.from(text.movement[movement.direction], formatKpiChange(latest.value - before.value, kpi, locale, t.durationUnits), show(before.value), fmt.shortDate(before.date))}
           {movement.quality === undefined ? null : <b className="oc-quality">{text.movement[movement.quality]}</b>}
         </p>
       )}
@@ -63,7 +63,7 @@ export function KpiCard({ org, series, until, days }: KpiCardProps) {
           lines={[{ key: kpi.id, label: kpi.label, color: 'var(--series-1)', values }]}
           max={niceMax(Math.max(...points.map((point) => point.value)))}
           format={show}
-          tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.evaluation.units)}
+          tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.durationUnits)}
           label={text.trend(kpi.label)}
           noData={text.chartNoData}
         />

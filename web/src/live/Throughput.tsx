@@ -1,3 +1,4 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQueries } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
@@ -8,7 +9,7 @@ import { formatDuration } from '../evaluation/duration'
 import { Skeleton } from '../shared/Skeleton'
 import type { TaggedEvent } from './stream'
 import { binsOf, countsOf, medianOf } from './merges'
-import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 import '../i18n/areas/live'
 
 /** How long a tile stays lit after a merge. */
@@ -72,7 +73,7 @@ export function Throughput({ events, fresh, orgs, now, isReading, hasUnread }: P
       </div>
       <div className="lv-tile">
         <span className="lv-tile-label">{t.live.throughput.lead}</span>
-        <span className="lv-tile-value">{isEvaluating ? <Skeleton kind="short" /> : lead === undefined ? t.live.throughput.none : formatDuration(lead, t.evaluation.units)}</span>
+        <span className="lv-tile-value">{isEvaluating ? <Skeleton kind="short" /> : lead === undefined ? t.live.throughput.none : formatDuration(lead, t.durationUnits)}</span>
       </div>
       <p className="lv-landed" role="status">{landed === undefined ? '' : t.live.throughput.landed(landed)}</p>
     </div>

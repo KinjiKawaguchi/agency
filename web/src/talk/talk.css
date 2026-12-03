@@ -4,7 +4,12 @@
 .talk-link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.25rem 0.75rem; padding: 0.75rem 1rem; color: inherit; text-decoration: none; }
 .talk-link:hover, .talk-link:focus-visible { background: var(--hover); }
 .talk-name { font-weight: 600; }
-.talk-team, .talk-last, .talk-state, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
+/* The mark of what the agent is doing at the corner of its face: a mark and no word; an agent that is not running is at half strength. */
+.talk-face { position: relative; display: inline-flex; flex: none; }
+.talk-face.is-away .face { opacity: 0.5; }
+.talk-mark { position: absolute; right: -6px; bottom: -6px; display: inline-flex; }
+.talk-mark .state-ring { fill: var(--bg); }
+.talk-team, .talk-last, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
 .talk-awaiting { font-weight: 600; }
 .talk-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .talk-link[aria-current='page'] { background: var(--hover); box-shadow: inset 2px 0 0 var(--ink); }
@@ -27,9 +32,9 @@
 .talk-interim { margin: 0; font-style: italic; opacity: 0.7; }
 
 /* The conversation reads as a chat: the oldest entry on top, the newest at the bottom, and the box to write fixed at the foot of the page. Flat: entries are told apart by a hairline, a notice by a rule at its left, never a box. */
-/* The page is as tall as the screen under the bar, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
-body:has(.talk-chat) > div { display: flex; flex-direction: column; min-height: 100dvh; }
-body:has(.talk-chat) > div > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+/* The page is as tall as the screen, so that a short conversation sits at the bottom, next to the box, and the box has no empty padding under it. */
+body:has(.talk-chat) .shell-body { display: flex; flex-direction: column; min-height: 100dvh; }
+body:has(.talk-chat) .shell-body > main.page { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
 .talk-chat { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; max-width: 51rem; }
 .talk-back { align-self: flex-start; }
 .talk-head { display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
@@ -56,7 +61,7 @@ body:has(.talk-chat) > div > main.page { flex: 1; width: 100%; display: flex; fl
 .talk-item.is-kept { border-bottom-style: dashed; }
 .talk-item.is-failed .talk-status { padding-left: 0.625rem; border-left: 3px solid var(--hold); color: var(--hold); }
 .talk-empty { margin-top: auto; }
-.talk-dock { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0 0.5rem; background: var(--bg); border-top: 1px solid var(--border); }
+.talk-dock { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 0 0.5rem; background: var(--bg); border-top: 1px solid var(--border); }
 .talk-waiting { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9em; color: var(--ink-2); }
 .talk-waiting i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); animation: talk-pulse 1.6s ease-in-out infinite; }
 @keyframes talk-pulse { 50% { opacity: 0.25; } }

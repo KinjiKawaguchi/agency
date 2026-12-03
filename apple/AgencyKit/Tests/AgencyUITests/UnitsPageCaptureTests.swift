@@ -31,6 +31,51 @@ struct UnitsPageCaptureTests {
         }
     }
 
+
+    /// The owner's tickets of the made-up org: two teams that answer and one that does not, so that the tab says which is missing.
+    private final class FakeTickets: TicketsSource, @unchecked Sendable {
+        private let lock = NSLock()
+        private var isDown = false
+        private var hasSignInEnded = false
+        /// From now the read fails, as a node that went away does.
+        func goDown() { lock.withLock { isDown = true } }
+        /// From now the Access session has ended.
+        func endSignIn() { lock.withLock { hasSignInEnded = true } }
+
+        func about() async throws -> About { About(capabilities: ["tickets"]) }
+        func me() async throws -> Me {
+            if lock.withLock({ hasSignInEnded }) { throw NodeError.sessionExpired }
+            return try JSONDecoder().decode(Me.self, from: Data(#"""
+            {"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":true,"teams":[{"id":"app","label":"App","location":"local","viewer":"owner"}]}]}
+            """#.utf8))
+        }
+        func orgTickets(org: String) async throws -> OrgTicketsAnswer {
+            if lock.withLock({ isDown }) { throw NodeError.http(status: 503, message: nil) }
+            func ticket(_ ref: String, _ title: String, _ status: String, priority: String? = nil, assignee: String? = nil, pull: Int? = nil) -> String {
+                var fields = [#""ref":"\#(ref)""#, #""title":"\#(title)""#, #""status":"\#(status)""#]
+                if let priority { fields.append(#""priority":"\#(priority)","effectivePriority":"\#(priority)""#) }
+                if let assignee { fields.append(#""assignee":"\#(assignee)""#) }
+                let pulls = pull.map { #"[{"repo":"acme/app","number":\#($0),"title":"A change"}]"# } ?? "[]"
+                fields.append(#""pullRequests":\#(pulls)"#)
+                return "{" + fields.joined(separator: ",") + "}"
+            }
+            func epic(_ base: String, _ children: [String]) -> String { String(base.dropLast()) + #","children":[\#(children.joined(separator: ","))]}"# }
+            let app = #"""
+            {"org":"acme","team":"app","generatedAt":"2026-12-02T12:00:00Z","epics":[\#(epic(ticket("E-1", "Epic: Sign-in screens", "inProgress", priority: "high", assignee: "lead"), [
+              ticket("T-101", "Build the sign-in form", "inProgress", priority: "highest", assignee: "swe", pull: 41), ticket("T-102", "Add the reset link", "next", priority: "medium"),
+              ticket("T-103", "Draw the empty state", "done", priority: "low", assignee: "qa")]))],
+            "withoutEpic":[\#(ticket("T-110", "Fix the crash on launch with a very long title that needs more than one line on a phone", "backlog", priority: "high"))]}
+            """#
+            let platform = #"""
+            {"org":"acme","team":"platform","generatedAt":"2026-12-02T12:00:00Z","epics":[\#(epic(ticket("E-2", "feat(api): Rate limits", "next", priority: "medium"), [
+              ticket("P-201", "Count calls per key", "inProgress", priority: "medium", assignee: "swe"), ticket("P-202", "Return the limit in a header", "done")]))],
+            "withoutEpic":[\#(ticket("P-210", "Rotate the keys", "backlog", priority: "deferred"))]}
+            """#
+            let json = #"{"org":"acme","generatedAt":"2026-12-02T12:00:00Z","teams":[\#(app),\#(platform)],"unavailable":[{"team":"site","reason":"the team's node does not answer"}]}"#
+            return try JSONDecoder().decode(OrgTicketsAnswer.self, from: Data(json.utf8))
+        }
+    }
+
     // MARK: A made-up org
 
     private func unit(_ id: String, _ label: String, parent: String? = nil, head: String? = nil) -> String {
@@ -55,6 +100,14 @@ struct UnitsPageCaptureTests {
                 member("ann", "Ann", "person", unit: "product", team: "app"), member("bob", "Bob", "person", unit: "platform", team: "app"),
             ]
         )
+    }
+
+    /// Three teams under one unit that no harness runs: the tab of Product tells the tasks of all three.
+    private var teamed: OrgChartAnswer {
+        func team(_ id: String, _ label: String, parent: String? = nil) -> String {
+            #"{"id":"\#(id)","label":"\#(label)","parent":\#(parent.map { "\"\($0)\"" } ?? "null"),"head":null,"team":{"node":"https://node.example"},"holds":{"people":0,"agents":0}}"#
+        }
+        return chart(units: [unit("product", "Product"), team("app", "App", parent: "product"), team("platform", "Platform", parent: "product"), team("site", "Site", parent: "product")], members: [])
     }
 
     private var deep: OrgChartAnswer {
@@ -86,14 +139,23 @@ struct UnitsPageCaptureTests {
         return TalkEntry(agents: ["lead", "swe", "qa"].map(agent), open: { _ in })
     }
 
+    /// The owner's tickets, read once the page's own store has been (the tab row waits for the answer of each tab).
+    private let tickets = TicketsStore(source: FakeTickets(), retry: .never)
+
     private func store(_ chart: OrgChartAnswer, states: Bool) async -> OrgChartStore {
         let store = OrgChartStore(source: Source(chart: chart, snapshots: states ? [snapshot] : []), retry: .never)
         await store.refresh()
         await store.chartSettled()
+        await tickets.refresh()
         return store
     }
 
     // MARK: Hosting
+
+    /// A run that leaves no pictures draws light only, and at one width: each drawing holds the main thread for a moment, and the WebKit suites that run beside this one wait on it.
+    /// With `AGENCY_SNAPSHOT_DIR` set every scheme and width is drawn, for the pictures.
+    private var schemes: [ColorScheme] { Snapshot.outputDirectory == nil ? [.light] : [.light, .dark] }
+    private var widths: [CGFloat] { Snapshot.outputDirectory == nil ? [390] : [390, 760] }
 
     private func capture<Content: View>(_ name: String, _ content: Content, scheme: ColorScheme, width: CGFloat, height: CGFloat) -> NSBitmapImageRep {
         let root = content.frame(width: width, height: height, alignment: .topLeading).background(scheme == .dark ? Color(white: 0.08) : Color.white)
@@ -126,8 +188,8 @@ struct UnitsPageCaptureTests {
         return false
     }
 
-    private func page(_ store: OrgChartStore, selected: String? = nil, inStack: Bool = false) -> AnyView {
-        let page = UnitsPage(store: store, talk: talkEntry(), selected: selected, onSignInAgain: {})
+    private func page(_ store: OrgChartStore, selected: String? = nil, tab: UnitTab? = nil, inStack: Bool = false) -> AnyView {
+        let page = UnitsPage(store: store, tickets: tickets, talk: talkEntry(), selected: selected, tab: tab, onSignInAgain: {})
         return inStack ? AnyView(NavigationStack { page }) : AnyView(page)
     }
 
@@ -135,7 +197,7 @@ struct UnitsPageCaptureTests {
     func peopleOnAPhone() async {
         let with = await store(people, states: true)
         let without = await store(people, states: false)
-        for scheme in [ColorScheme.light, .dark] {
+        for scheme in schemes {
             let one = capture("units-people", page(with), scheme: scheme, width: 390, height: 640)
             #expect(isDrawn(one, x: 20...300, y: 20...400), "the tree is drawn (\(scheme))")
             let two = capture("units-people-no-states", page(without), scheme: scheme, width: 390, height: 640)
@@ -147,7 +209,7 @@ struct UnitsPageCaptureTests {
     func deepAndMany() async {
         let deepStore = await store(deep, states: true)
         let manyStore = await store(many, states: true)
-        for scheme in [ColorScheme.light, .dark] {
+        for scheme in schemes {
             #expect(isDrawn(capture("units-deep", page(deepStore), scheme: scheme, width: 390, height: 700), x: 20...300, y: 20...500), "a deep branch (\(scheme))")
             #expect(isDrawn(capture("units-many", page(manyStore), scheme: scheme, width: 390, height: 1750), x: 20...300, y: 1500...1700), "the rows down to the one that shows more (\(scheme))")
         }
@@ -162,19 +224,19 @@ struct UnitsPageCaptureTests {
         link.route = UnitRoute(org: "acme", unit: "app")
         let binding = Binding(get: { link.route }, set: { link.route = $0 })
         let opened = capture(
-            "units-page-link", UnitsPage(store: store, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640
+            "units-page-link", UnitsPage(store: store, tickets: tickets, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640
         )
         #expect(isDrawn(opened, x: 400...700, y: 10...120), "the unit the link names is drawn beside the tree")
         #expect(link.route == nil, "the link is let go once the page has taken it")
         link.route = UnitRoute(org: "elsewhere", unit: "app")
-        _ = capture("units-page-link-other", UnitsPage(store: store, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640)
+        _ = capture("units-page-link-other", UnitsPage(store: store, tickets: tickets, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640)
         #expect(link.route == UnitRoute(org: "elsewhere", unit: "app"), "an org the account has not is not chosen, and the link waits for the node to say")
     }
 
     @Test("the page of a chosen unit stands beside the tree from 720 points, and is pushed over it on a phone")
     func pageOfAUnit() async {
         let store = await store(people, states: true)
-        for scheme in [ColorScheme.light, .dark] {
+        for scheme in schemes {
             let beside = capture("units-page-beside", page(store, selected: "app"), scheme: scheme, width: 760, height: 640)
             #expect(isDrawn(beside, x: 400...700, y: 10...120), "the unit's name is drawn beside the tree (\(scheme))")
             let pushed = capture("units-page-pushed", page(store, selected: "app", inStack: true), scheme: scheme, width: 390, height: 640)
@@ -188,7 +250,7 @@ struct UnitsPageCaptureTests {
     func stateTab() async {
         let with = await store(people, states: true)
         let without = await store(people, states: false)
-        for scheme in [ColorScheme.light, .dark] {
+        for scheme in schemes {
             let beside = capture("units-state-tab", page(with, selected: "product"), scheme: scheme, width: 760, height: 640)
             #expect(isDrawn(beside, x: 380...740, y: 170...300), "the agents of the unit are listed beside the tree (\(scheme))")
             let pushed = capture("units-state-tab-pushed", page(with, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
@@ -204,10 +266,81 @@ struct UnitsPageCaptureTests {
     func stateTabWhileReading() {
         let agents = people.members.filter { $0.kind == .agent }
         let rows = UnitAgentList.rows(of: agents, states: MemberStates())
-        for scheme in [ColorScheme.light, .dark] {
-            for width in [CGFloat(390), 760] {
+        for scheme in schemes {
+            for width in widths {
                 let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true), scheme: scheme, width: width, height: 360)
                 #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the names and the bars are drawn at \(Int(width)) (\(scheme))")
+            }
+        }
+    }
+
+    // MARK: The tasks tab
+
+    private func tasksView(_ chart: OrgChartAnswer, unit: String, shown: UnitTasksView.Shown = .tasks, filters: TaskFilters = .none) async throws -> some View {
+        let answer = try await FakeTickets().orgTickets(org: "acme")
+        return ScrollView { UnitTasksView(chart: chart, tree: UnitTree(units: chart.units), unit: unit, answer: answer, shown: shown, filters: filters).padding(16) }
+    }
+
+    @Test("the tasks tab is a tab of the unit's page, and lists the tasks of the teams under it by state")
+    func tasksOnThePage() async {
+        let store = await store(teamed, states: false)
+        for scheme in schemes {
+            let beside = capture("units-tasks-tab", page(store, selected: "product", tab: .tasks), scheme: scheme, width: 760, height: 900)
+            #expect(isDrawn(beside, x: 380...740, y: 150...600), "the tasks are drawn beside the tree (\(scheme))")
+            let pushed = capture("units-tasks-tab-pushed", page(store, selected: "product", tab: .tasks, inStack: true), scheme: scheme, width: 390, height: 1000)
+            #expect(isDrawn(pushed, x: 10...380, y: 150...700), "the tasks are drawn on a phone (\(scheme))")
+        }
+    }
+
+    @Test("the tasks and the projects of a unit, the filters that match nothing, a team that did not answer, and a unit with no team, on a phone and wide")
+    func tasksViews() async throws {
+        for scheme in schemes {
+            for width in widths {
+                let tasks = capture("units-tasks", try await tasksView(teamed, unit: "product"), scheme: scheme, width: width, height: 900)
+                #expect(isDrawn(tasks, x: 20...(Int(width) - 20), y: 20...600), "the list by state at \(Int(width)) (\(scheme))")
+                let projects = capture("units-tasks-projects", try await tasksView(teamed, unit: "product", shown: .projects), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(projects, x: 20...(Int(width) - 20), y: 80...400), "the projects with how far each is at \(Int(width)) (\(scheme))")
+                let none = capture("units-tasks-no-match", try await tasksView(teamed, unit: "product", filters: TaskFilters(priority: .only(.deferred), assignee: .only("swe"))), scheme: scheme, width: width, height: 360)
+                #expect(isDrawn(none, x: 20...(Int(width) - 20), y: 100...260), "the words that say nothing matches, and the way back (\(scheme))")
+                let noTeam = capture("units-tasks-no-team", try await tasksView(people, unit: "product"), scheme: scheme, width: width, height: 200)
+                #expect(isDrawn(noTeam, x: 20...(Int(width) - 20), y: 20...120), "a unit with no team says so, not that it has no tasks (\(scheme))")
+            }
+        }
+    }
+
+    @Test("tasks that are the earlier ones say so with when they were read, and a sign-in that ended in the read says so with the way to sign in again")
+    func tasksTabSaysWhatTheReadSaid() async throws {
+        let chart = teamed
+        let tree = UnitTree(units: chart.units)
+        let source = FakeTickets()
+        let store = TicketsStore(source: source, retry: .never)
+        await store.refresh()
+        source.goDown()
+        await store.refresh()
+        for scheme in schemes {
+            for width in widths {
+                let tab = UnitTasksTab(org: "acme", chart: chart, tree: tree, unit: "product", tickets: store, onSignInAgain: {})
+                let stale = capture("units-tasks-stale", tab, scheme: scheme, width: width, height: 700)
+                #expect(isDrawn(stale, x: 20...(Int(width) - 20), y: 20...120), "the line that says the tasks are the earlier ones is drawn above them at \(Int(width)) (\(scheme))")
+            }
+        }
+        #expect(store.orgs.first?.isStale == true && store.needsSignIn == false)
+        source.endSignIn()
+        await store.refresh()
+        #expect(store.needsSignIn)
+        for scheme in schemes {
+            let tab = UnitTasksTab(org: "acme", chart: chart, tree: tree, unit: "product", tickets: store, onSignInAgain: {})
+            let ended = capture("units-tasks-sign-in", tab, scheme: scheme, width: 390, height: 700)
+            #expect(isDrawn(ended, x: 20...370, y: 20...100), "the sign-in line and its button are drawn (\(scheme))")
+        }
+    }
+
+    @Test("while the tickets are read, the tab's words stand and its values are bars")
+    func tasksWhileReading() {
+        for scheme in schemes {
+            for width in widths {
+                let rep = capture("units-tasks-loading", UnitTasksSkeleton().padding(16), scheme: scheme, width: width, height: 360)
+                #expect(isDrawn(rep, x: 20...(Int(width) - 20), y: 20...260), "the switch and the bars at \(Int(width)) (\(scheme))")
             }
         }
     }

@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// The words of the banners (the web's `notices.ts`), of the changes that wait for the org's key and of the recovery (the web's `desk.ts`) are the web's, letter for letter:
+/// The words of the banners (the web's `notices.ts`), of the changes that wait for the org's key (`rootChanges.ts`) and of the recovery (`desk.ts`) are the web's, letter for letter:
 /// each is read from the web's file, so that a change on either side fails here. A word that depends on a number is two words in the web's file (`device.if`, `device.else`).
 @Suite("The banners' and the org key's words are the web's")
 struct NoticeWordsTieTests {
@@ -29,11 +29,11 @@ struct NoticeWordsTieTests {
     @Test("the changes that wait for the org's key and their items are the web's")
     func rootChanges() throws {
         typealias W = Ja.RootChanges
-        try compare("desk", [
-            ("rootChanges.title", ["3"], W.title(count: 3)), ("rootChanges.item", ["a change", "acme", "Nov 1"], W.item("a change", org: "acme", when: "Nov 1")),
-            ("rootChanges.addMember", ["Carol", "carol"], W.addMember(label: "Carol", member: "carol")),
-            ("rootChanges.addDevice", ["Pixel", "bob"], W.addDevice(label: "Pixel", member: "bob")),
-            ("rootChanges.removeDevice", ["d-1", "bob"], W.removeDevice(device: "d-1", member: "bob")),
+        try compare("rootChanges", [
+            ("title", ["3"], W.title(count: 3)), ("item", ["a change", "acme", "Nov 1"], W.item("a change", org: "acme", when: "Nov 1")),
+            ("addMember", ["Carol", "carol"], W.addMember(label: "Carol", member: "carol")),
+            ("addDevice", ["Pixel", "bob"], W.addDevice(label: "Pixel", member: "bob")),
+            ("removeDevice", ["d-1", "bob"], W.removeDevice(device: "d-1", member: "bob")),
         ])
     }
 

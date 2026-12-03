@@ -64,6 +64,31 @@ run_case(("post-plural", "templates.rs",
 run_case(("literal-value", "templates.rs",
           'format!("「{words}」")', 'format!("「{}」", words.replace("{what}", ""))',
           "values_are_inserted_once_as_plain_text"), "desktop-words")
+run_case(("root-value-order", "templates.rs",
+          'format!("{member} のブラウザやアプリ「{label}」の追加")',
+          'format!("{label} のブラウザやアプリ「{member}」の追加")',
+          "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
+run_case(("inbox-reason", "inbox/titles.rs",
+          "Failure::Refused => (words.failed_title(), Some(words.failed_refused())),",
+          "Failure::Refused => (words.failed_title(), Some(words.failed_other())),",
+          "each_failure_is_told_in_its_own_words"), "agency-desktop")
+run_case(("inbox-root-words", "inbox/titles.rs",
+          '("addMember", Some(label), _) => words.root_add_member(label, member),',
+          '("addMember", Some(_), _) => change.what.clone(),',
+          "known_complete_changes_use_the_apps_words_not_the_nodes"), "agency-desktop")
+run_case(("inbox-root-titles", "inbox/mod.rs", "|change| titles::root_title(words, change)",
+          "|change| change.what.clone()", "held_changes_are_titled_in_the_apps_words"), "agency-desktop")
+run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failure| {",
+          ".when_some(None::<Failure>, |el, failure| {",
+          "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
+run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".when(true, |el| {",
+          "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
+run_case(("inbox-open", "inbox/rows.rs", "this.inbox = this.inbox.open(&key);", "let _ = &key;",
+          "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
+run_case(("account-flag", "launch.rs",
+          "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
+          "account = AccountKey::new(address, value).ok();",
+          "a_development_account_is_a_valid_id_given_once_with_the_node"), "agency-desktop")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)

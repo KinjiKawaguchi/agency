@@ -7,8 +7,8 @@
 The lines go to $GITHUB_OUTPUT of the `changes` job. The reasons (the paths that selected each area) go to standard error.
 
 The mapping from paths to areas lives only here. It is a list of rules read from the top: the first rule a path matches decides the areas
-that path selects. A path no rule matches selects every area: a file nobody thought about is never skipped. A rule with no area says the
-path needs no check. The areas then imply each other where one is built on another (IMPLIES).
+that path selects. A path no rule matches selects every area: a file nobody thought about is never skipped. No rule leaves a path without an area: the check of
+conflict markers reads every tracked file. The areas then imply each other where one is built on another (IMPLIES).
 
 A deleted file and both names of a renamed one count as changed paths, so that moving a file out of an area still runs that area.
 """
@@ -36,20 +36,24 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml', '.github/workflows/android.yml',
       '.github/workflows/desktop.yml', '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml',
-      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py'),
+      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
 
-    # Nothing to check.
-    (('CHANGELOG.md', 'LICENSE-*', 'SECURITY.md', '.gitignore', '**/.gitignore'), (), 'no check reads it'),
+    # Git attributes change how every check reads the files below them (what `git grep` skips, line endings, filters).
+    (('.gitattributes', '**/.gitattributes'), AREAS, 'attributes change how every check reads the files below'),
+
+    # Only the check of conflict markers reads these, and it reads every tracked file.
+    (('CHANGELOG.md', 'LICENSE-*', 'SECURITY.md', '.gitignore', '**/.gitignore'), ('repo',), 'only the check of conflict markers reads it'),
 
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo'), 'the test runners of Rust and web'),
-    (('scripts/ci/mutants-in-diff.sh',), ('mutation', 'repo'), 'runs the Rust mutants'),
+    (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*',), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
@@ -60,7 +64,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
     (('design/**',), CLIENTS, 'design assets'),
     (('Cargo.toml', 'Cargo.lock'), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
-    (('.cargo/**',), ('rust', 'mutation'), 'the Cargo and mutants settings'),
+    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
+    (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
@@ -80,7 +85,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The clients.
     (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
-    (('apple/CHANGELOG.md',), (), 'written by the release'),
+    (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
     (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),

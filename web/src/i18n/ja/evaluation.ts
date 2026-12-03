@@ -34,7 +34,6 @@ export const evaluation: Messages['evaluation'] = {
   teamReading: 'GitHub から数字を読み込んでいます。この画面は自動でもう一度確認します。',
   readAt: (when) => `${when}の数字`,
   teamUnavailable: (reason) => `このチームは数字を返せませんでした: ${reason}`,
-  units: { minute: '分', hour: '時間', day: '日' },
   withoutTeam: {
     title: 'チームのないプルリクエスト',
     lead: '複数のチームが共有するリポジトリにマージされたプルリクエストのうち、閉じたイシューにチームの欄の値がない件と、イシューを閉じていない件です。どのチームの数字にも入らず、ここで 1 件ずつ数えます。イシューを作るときにチームの欄を設定してください。',
