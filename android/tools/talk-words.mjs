@@ -1,4 +1,4 @@
-// Read-only talk uses the web catalog and the shared search-state wording.
+// Talk uses the web catalog and the agreed native signing-state wording.
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
@@ -6,10 +6,24 @@ const native = {
   en: {
     searching: 'Searching…', searchHint: 'Names, teams and messages',
     searchFailed: 'The search could not be run.',
+    'composer.signingFailed': 'The message could not be signed. What you wrote is kept. Try again.',
+    'composer.keepingFailed': 'The message could not be kept in this app, so it was not sent. Your text is still in the field. Try again.',
+    'composer.cannotAdd': 'Add this app to write to an agent. What you wrote is kept.',
+    'composer.add': 'Add this app',
+    'composer.unavailable': 'This app cannot use the key that signs messages. You can still read the conversation. What you wrote is kept.',
+    'composer.signIn': 'Your sign-in expired. Sign in again. What you wrote is kept.',
+    'composer.custodyTakes': 'This team takes messages only from a key kept in {taken}. This app’s key is kept in {own}, so what you send is shown as not delivered.',
   },
   ja: {
     searching: '検索しています…', searchHint: '名前、チーム、メッセージ',
     searchFailed: '検索できませんでした。',
+    'composer.signingFailed': 'メッセージに署名できませんでした。書いた内容は残してあります。もう一度試してください。',
+    'composer.keepingFailed': 'メッセージをこのアプリに残せなかったため、送っていません。書いた内容は入力欄にあります。もう一度試してください。',
+    'composer.cannotAdd': 'エージェントにメッセージを送るには、このアプリを追加してください。書いた内容は残してあります。',
+    'composer.add': 'このアプリを追加',
+    'composer.unavailable': 'このアプリでは、メッセージに署名する鍵を使えません。会話は読めます。書いた内容は残してあります。',
+    'composer.signIn': 'サインインの有効期限が切れました。もう一度サインインしてください。書いた内容は残してあります。',
+    'composer.custodyTakes': 'このチームがメッセージを受け取るのは、鍵を{taken}に置いたブラウザやアプリからだけです。このアプリの鍵は{own}にあるため、送った内容は「届きませんでした」と表示されます。',
   },
 }
 const lookup = (root, path) => path.split('.').reduce((value, key) => value[key], root)
@@ -18,7 +32,7 @@ for (const language of ['en', 'ja']) {
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { app, nav } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const iconSource = await readFile(new URL(`../../web/src/i18n/${language}/icons.ts`, import.meta.url), 'utf8')
-  const icons = ['search', 'filter', 'close', 'refresh'].map(key => {
+  const icons = ['search', 'filter', 'close', 'refresh', 'send'].map(key => {
     // These icon words are plain literals; a changed shape asks for a wording review.
     const match = iconSource.match(new RegExp(`\\b${key}: '([^']+)'`))
     assert(match, `${language}: review the ${key} icon word`)
@@ -32,6 +46,13 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(icons), ...native[language],
     'nav.inbox': nav.desk, 'nav.talk': nav.talk,
     'conversation.readFailed': talk.readFailed,
+    ...Object.fromEntries(['hidden', 'sending', 'custodyOff', 'custodyNames.hardware', 'custodyNames.browser', 'custodyNames.file']
+      .map(key => [`composer.${key}`, lookup(talk.composer, key)])),
+    ...Object.fromEntries(['field', 'placeholder', 'messageTo'].map(key => [`composer.${key}`, talk.composer[key]('{label}')])),
+    'composer.sendWith': talk.composer.sendWith('Ctrl'),
+    'composer.count': talk.composer.count('{used}', '{most}'),
+    'composer.tooLong': talk.composer.tooLong('{most}'),
+    'composer.loading': app.loading,
     ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
     earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
