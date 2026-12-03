@@ -7,3 +7,6 @@
 .person-now { display: flex; flex-direction: column; gap: 12px; }
 .person-where { display: flex; flex-direction: column; }
 .person-place { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+
+/* The way to the inbox, a link in running text: underlined, since the base style leaves a link looking like the text around it. */
+.person-waiting-link { text-decoration: underline; text-underline-offset: 3px; }

@@ -67,7 +67,8 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
     })
 }
 
-/// Takes a KPI out of the definition. Refused while a team's plan aims at it, which names the teams.
+/// Takes a KPI out of the definition. Refused while a team's plan aims at it or a unit has a target for it, which
+/// names the teams or the units.
 pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     amend(node, org, |body| {
         let aimed_by: Vec<String> = body
@@ -84,6 +85,24 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
                 format!(
                     "KPI {id} is still aimed at by team {}; take the aim out first (plan-unaim)",
                     aimed_by.join(", ")
+                ),
+            ));
+        }
+        let targeted_by: Vec<String> = body
+            .units()
+            .filter(|unit| {
+                body.targets_of(&unit.id)
+                    .iter()
+                    .any(|target| &target.kpi == id)
+            })
+            .map(|unit| unit.id.to_string())
+            .collect();
+        if !targeted_by.is_empty() {
+            return Err(Error::new(
+                ErrorKind::Conflict,
+                format!(
+                    "KPI {id} is still the target of unit {}; take the target out first (target-clear)",
+                    targeted_by.join(", ")
                 ),
             ));
         }

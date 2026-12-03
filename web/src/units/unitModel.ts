@@ -1,5 +1,5 @@
 import type { OrgChart } from '../api/clientApi'
-import { areaOfUnit, buildAreas, type Card } from '../orgchart/areas'
+import { areaOfUnit, buildAreas, type Card } from './areas'
 
 type ChartUnit = OrgChart['units'][number]
 

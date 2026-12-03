@@ -482,7 +482,9 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
     let refused = aims::request(&alice.node, &id("acme"), set("app#99", "activation")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
     assert!(
-        refused.message.contains("too many aim changes"),
+        refused
+            .message
+            .contains("too many changes from the owner's app"),
         "{}",
         refused.message
     );

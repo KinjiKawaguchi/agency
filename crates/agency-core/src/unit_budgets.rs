@@ -116,6 +116,19 @@ fn spent_in_units(
     spent
 }
 
+/// Whether the units directly below `unit` are given more than `unit`'s own weekly budget, in `definition`.
+pub(crate) fn is_exceeded(definition: &OrgDefinition, unit: &Id) -> bool {
+    let units: Vec<_> = definition.units().collect();
+    exceeds(
+        definition.unit_budget(unit),
+        given_below(definition, &units, unit),
+    )
+}
+
+fn exceeds(cap: Option<u32>, given: Option<u64>) -> bool {
+    matches!((cap, given), (Some(cap), Some(given)) if given > u64::from(cap))
+}
+
 /// The sum of the budgets of the units directly below `unit` that have one, in 64 bits; none when none has.
 fn given_below(
     definition: &OrgDefinition,
@@ -139,7 +152,7 @@ fn row(unit: Option<Id>, cap: Option<u32>, spent: Spent, given: Option<u64>) -> 
         state: cap.map(|cap| state(Some(u64::from(cap)), spent.usd)),
         partial: spent.partial,
         given_usd: given,
-        exceeded: matches!((cap, given), (Some(cap), Some(given)) if given > u64::from(cap)),
+        exceeded: exceeds(cap, given),
     }
 }
 

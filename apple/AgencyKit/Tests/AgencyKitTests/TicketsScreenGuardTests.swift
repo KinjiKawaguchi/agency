@@ -25,9 +25,10 @@ struct TicketsScreenGuardTests {
     static let required: [(code: String, why: String)] = [
         (".task { await tickets.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it `isAvailable` never turns true and the page is never offered"),
         ("switch shownPage {", "the page drawn is the one on offer, never the raw choice"),
-        ("UnderlineTabs( items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), title: \\.title,", "the switch lists only the pages on offer"),
-        ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable)", "the choice falls back to the chart when the tickets are not on offer"),
+        ("UnderlineTabs( items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits), title: \\.title,", "the switch lists only the pages on offer"),
+        ("OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits)", "the choice falls back to the chart when the tickets are not on offer"),
         ("case .tickets: TicketsPage(store: tickets", "the tickets page draws the store the tab reads"),
+        ("case .units: UnitsPage(store: orgChart", "the tree of units draws the chart the org chart page reads, and is on offer only once that chart has come"),
     ]
 
     static func missing(in text: String) -> [String] {
@@ -54,10 +55,12 @@ struct TicketsScreenGuardTests {
     func scanSees() {
         let whole = """
         UnderlineTabs(
-            items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable), title: \\.title,
+            items: OrganizationPage.pages(isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits), title: \\.title,
             selection: Binding(get: { shownPage }, set: { page = $0 })
         )
         switch shownPage {
+        case .units:
+            UnitsPage(store: orgChart, talk: t, onSignInAgain: s)
         case .tickets:
             TicketsPage(store: tickets, onSignInAgain: s)
         }
@@ -65,7 +68,7 @@ struct TicketsScreenGuardTests {
             await tickets.refresh()
             await talk?.store.refresh()
         }
-        private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable) }
+        private var shownPage: OrganizationPage { OrganizationPage.shown(page, isTicketsAvailable: tickets.isAvailable, hasUnits: orgChart.hasUnits) }
         """
         #expect(Self.missing(in: whole).isEmpty)
         #expect(Self.missing(in: whole.replacingOccurrences(of: "await tickets.refresh()", with: "")).count == 1)

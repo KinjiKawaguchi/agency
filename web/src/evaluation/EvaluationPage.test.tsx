@@ -261,7 +261,7 @@ describe('evaluation', () => {
   it('is in the menu of the organization, after the costs', async () => {
     renderApp({ path: '/evaluation', evaluation: true })
     const links = within(await screen.findByRole('navigation', { name: 'Organization pages' })).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Org chart', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
+    expect(links).toEqual(['Units', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
   })
 })
 

@@ -76,8 +76,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/talk/acme/app/lead?theme=${theme}`)
       const field = page.getByRole('textbox', { name: 'Message to Lead' })
       await field.fill('Please')
-      await page.getByRole('button', { name: 'Speak' }).click()
-      await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+      await page.getByRole('button', { name: 'Voice input' }).click()
+      await expect(page.getByRole('button', { name: 'Voice input' })).toHaveAttribute('aria-pressed', 'true')
       await page.evaluate(() => (window as unknown as { __speech: { say: (text: string, isFinal: boolean) => void } }).__speech.say(' check the build', true))
       await page.evaluate(() => (window as unknown as { __speech: { say: (text: string, isFinal: boolean) => void } }).__speech.say('and tell me what fai', false))
       await expect(field).toHaveValue('Please check the build')
@@ -88,11 +88,11 @@ for (const theme of ['light', 'dark'] as const) {
 
       // Nothing was sent by the recognition: only the owner's press does that, with what is in the field and not what is still guessed.
       expect(sent).toEqual([])
-      await page.getByRole('button', { name: 'Send' }).click()
+      await page.getByRole('button', { name: /^Send/ }).click()
       await expect.poll(() => sent.length).toBe(1)
       expect(sent[0]).toContain('Please check the build')
       expect(sent[0]).not.toContain('what fai')
-      await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Voice input' })).toHaveAttribute('aria-pressed', 'false')
     })
   }
 }
@@ -107,6 +107,17 @@ test('draws no microphone in a browser that has no speech recognition', async ({
   })
   await page.goto('/talk/acme/app/lead')
   await expect(page.getByRole('textbox', { name: 'Message to Lead' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Speak' })).toHaveCount(0)
-  await expect(page.getByRole('combobox', { name: 'Language you speak in' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0)
+})
+
+test('opens the voice row of the settings when the microphone is pressed with voice off', async ({ page, request }) => {
+  await resetNode(request, { conversations: true })
+  await withTalkableAgent(page)
+  await withStandInRecognition(page)
+  await page.addInitScript(() => window.localStorage.setItem('agency.voice', JSON.stringify({ isOff: true, agreedToSend: [] })))
+  await enrolBrowser(page, request)
+  await page.goto('/talk/acme/app/lead')
+  await page.getByRole('button', { name: 'Voice input is off. This opens its settings.' }).click()
+  await expect(page).toHaveURL(/\/settings\?item=voice$/)
+  await expect(page.getByRole('switch', { name: 'Voice input' })).not.toBeChecked()
 })

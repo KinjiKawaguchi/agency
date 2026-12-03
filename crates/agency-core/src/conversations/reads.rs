@@ -76,7 +76,7 @@ pub(super) fn unread_of(
     u32::try_from(theirs.iter().filter(is_new).count()).unwrap_or(u32::MAX)
 }
 
-fn id_of(entry: &RecordEntry) -> &str {
+pub(super) fn id_of(entry: &RecordEntry) -> &str {
     match entry {
         RecordEntry::Message { id, .. } => id.as_str(),
         RecordEntry::Reply { id, .. } | RecordEntry::Held { id, .. } => id,

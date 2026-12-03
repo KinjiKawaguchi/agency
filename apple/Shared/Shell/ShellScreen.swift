@@ -57,7 +57,7 @@ struct ShellScreen: View {
                     onSignInAgain: signInAgain
                 )
             )
-        case .orgChart, .tickets, .people:
+        case .orgChart, .units, .tickets, .people:
             AnyView(EmptyView())
         }
     }

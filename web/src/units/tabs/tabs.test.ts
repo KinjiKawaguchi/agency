@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { UNIT_TABS } from '../unitTabs'
-import { TAB_VIEWS, tabOfFile } from '.'
+import { TAB_VIEWS, accessOfView, tabOfFile } from '.'
 
 // The view of each tab is found from the files of this folder, so that a new tab is its own folder and edits no list.
 const TABS = join(process.cwd(), 'src/units/tabs')
@@ -28,5 +28,31 @@ describe('the views of the tabs of a unit’s page', () => {
     expect(tabOfFile('./budget/BudgetTab.tsx')).toBe('budget')
     expect(tabOfFile('./tasks/TasksTab.tsx')).toBe('tasks')
     expect(tabOfFile('./notATab/SomeTab.tsx')).toBeUndefined()
+  })
+
+  it('take what a tab needs of the viewer from the hook beside its view, and from no other file of its folder', () => {
+    const useTasksAccess = () => 'available' as const
+    const useFundingAccess = () => 'none' as const
+    const useBudgetAccess = () => 'loading' as const
+    const modules = {
+      './tasks/useTasksAccess.ts': { useTasksAccess, helper: useFundingAccess },
+      './budget/useFundingAccess.ts': { useFundingAccess },
+      './budget/useBudgetAccess.ts': { useBudgetAccess },
+      './results/useResultsAccess.ts': { useSomethingElse: useFundingAccess },
+    }
+    expect(accessOfView('./tasks/TasksTab.tsx', modules)).toBe(useTasksAccess)
+    expect(accessOfView('./budget/BudgetTab.tsx', modules), 'the file named after the view, not the first of its folder').toBe(useBudgetAccess)
+    expect(accessOfView('./budget/FundingTab.tsx', modules), 'the access file is found by the name of the view').toBe(useFundingAccess)
+    expect(accessOfView('./budget/OtherTab.tsx', modules), 'a hook of the folder that is not the one of the view').toBeUndefined()
+    expect(accessOfView('./results/ResultsTab.tsx', modules), 'a file of the right name whose hook has another name').toBeUndefined()
+    expect(accessOfView('./goal/GoalTab.tsx', modules), 'a tab with no access file is for everyone').toBeUndefined()
+    expect(accessOfView('./tasks/Tasks.tsx', modules)).toBeUndefined()
+  })
+
+  it('have the access that the files of the folders say, so that the page asks the node only for the tabs that need it', () => {
+    const withAccess = Object.entries(TAB_VIEWS).filter(([, entry]) => entry?.useAccess !== undefined).map(([tab]) => tab)
+    const expected = foldersWithAView.filter((name) => readdirSync(join(TABS, name)).some((file) => /^use\w+Access\.ts$/.test(file) && readdirSync(join(TABS, name)).includes(file.replace(/^use(\w+)Access\.ts$/, '$1Tab.tsx'))))
+    expect(withAccess.sort()).toEqual(expected.sort())
+    expect(withAccess.length).toBeGreaterThan(0)
   })
 })

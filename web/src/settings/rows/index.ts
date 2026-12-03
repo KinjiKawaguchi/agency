@@ -7,8 +7,9 @@ import { membersRow } from './members'
 import { nodeRow } from './node'
 import { noticesRow } from './notices'
 import { speedRow } from './speed'
+import { voiceRow } from './voice'
 
 /** The rows of the settings in the order the groups list them. A row is added here, and nowhere else of the screen. */
-export const ROWS: readonly SettingsRow[] = [browsersRow, confirmRow, nodeRow, speedRow, membersRow, historyRow, noticesRow, lookRow]
+export const ROWS: readonly SettingsRow[] = [browsersRow, confirmRow, nodeRow, speedRow, membersRow, historyRow, noticesRow, voiceRow, lookRow]
 
-export const GROUPS: readonly GroupId[] = ['security', 'connections', 'org', 'notices', 'look']
+export const GROUPS: readonly GroupId[] = ['security', 'connections', 'org', 'notices', 'input', 'look']

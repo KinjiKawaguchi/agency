@@ -3,6 +3,8 @@
 //! changes").
 use crate::ids::Id;
 use crate::org::SignedOrg;
+use crate::target::TargetValue;
+use crate::timestamp::Date;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -51,12 +53,25 @@ pub struct RootChangeRef {
     /// The project an aim is of, as the team's plan has it (`setAim`, `clearAim`): printable text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub epic: Option<String>,
-    /// The KPI an aim is at, or that it is taken off (`setAim`, `clearAim`).
+    /// The KPI an aim is at, or that it is taken off (`setAim`, `clearAim`); the KPI of a target (`setTarget`,
+    /// `clearTarget`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kpi: Option<Id>,
     /// The KPI a `setAim` moves the aim away from, when it changes one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaces: Option<Id>,
+    /// The unit a target is of (`setTarget`, `clearTarget`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
+    /// The value a `setTarget` gives the target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<TargetValue>,
+    /// The date by which a `setTarget` says the value is reached.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<Date>,
+    /// The weekly budget a `setUnitBudget` gives the unit, in whole US dollars.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weekly_budget_usd: Option<u32>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,
     pub received_at: String,
@@ -77,6 +92,16 @@ pub enum RootChangeKind {
     SetAim,
     /// The owner's app takes an aim out of a team's plan.
     ClearAim,
+    /// The owner's app sets or changes a unit's target (docs/protocol.md, "A target, from the owner's client"):
+    /// `member` is the owner, and `unit`, `kpi`, `value` and `by` say what.
+    SetTarget,
+    /// The owner's app takes a unit's target out: `unit` and `kpi` say which.
+    ClearTarget,
+    /// The owner's app sets or changes a unit's weekly budget (docs/protocol.md, "A unit's budget, from the owner's
+    /// client"): `member` is the owner, and `unit` and `weeklyBudgetUsd` say what.
+    SetUnitBudget,
+    /// The owner's app takes a unit's weekly budget away: `unit` says which.
+    ClearUnitBudget,
 }
 
 /// The body of `POST /api/orgs/<org>/teams/<team>/aims` and `…/aims/clear`: a project's aim, as the team's plan
@@ -108,4 +133,67 @@ pub struct AimChanged {
 /// What the owner is told while a change waits for the root key's node.
 pub fn waiting_message() -> String {
     "Approved here; it takes effect once the root key's node signs it: run `agency root-sign` there.".into()
+}
+
+/// The body of `POST /api/orgs/<org>/units/<unit>/targets`: the target the unit gets for a KPI, which replaces the one
+/// it has for that KPI.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct TargetInput {
+    pub kpi: Id,
+    pub value: TargetValue,
+    pub by: Date,
+}
+
+/// The body of `POST /api/orgs/<org>/units/<unit>/targets/clear`: the KPI whose target the unit loses.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct TargetClearInput {
+    pub kpi: Id,
+}
+
+/// The body of `POST /api/orgs/<org>/units/<unit>/budget`: the unit's weekly budget, in whole US dollars.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct UnitBudgetInput {
+    pub weekly_budget_usd: u32,
+}
+
+/// The answer to a unit's budget change the root's key signed at once: the version that carries it, and the units
+/// (the one changed, the one above it) whose units directly below are now given more than they have. Told, never
+/// refused.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UnitBudgetChanged {
+    pub org: Id,
+    pub unit: Id,
+    #[ts(type = "number")]
+    pub version: u64,
+    pub exceeded: Vec<Id>,
+}
+
+/// The answer to a unit's budget change held for the root key's presence: the handle, what the owner is told, and the
+/// units the change leaves given more than they have once it is signed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UnitBudgetHeld {
+    pub pending: String,
+    pub message: String,
+    pub exceeded: Vec<Id>,
+}
+
+/// The answer to a target change the root's key signed at once: the version that carries it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TargetChanged {
+    pub org: Id,
+    pub unit: Id,
+    #[ts(type = "number")]
+    pub version: u64,
 }

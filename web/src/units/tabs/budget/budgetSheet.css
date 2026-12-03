@@ -1,0 +1,12 @@
+.budget-sheet { border: 1px solid var(--border); border-radius: 20px; padding: 24px; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; color: var(--ink); background: var(--panel); }
+.budget-sheet::backdrop { background: rgb(0 0 0 / 35%); }
+.budget-sheet h2 { font-size: 20px; margin: 0 0 24px; }
+.budget-sheet label { display: block; margin-bottom: 8px; }
+.budget-sheet input { display: block; box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; }
+.budget-sheet p { margin: 12px 0; }
+.budget-input-error { color: var(--hold); }
+.budget-sheet-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
+.budget-sheet-buttons .btn { min-height: 40px; }
+@media (max-width: 520px) {
+  .budget-sheet { margin: auto 0 0; width: 100%; max-width: none; box-sizing: border-box; max-height: calc(100dvh - 16px); padding: 24px 20px; }
+}
