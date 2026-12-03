@@ -1,0 +1,17 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index 81175d8..4e40312 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -6,10 +6,11 @@ impl Holder {
+         let one = 1;
+         let two = 2;
+         let three = 3;
++        let four = 4;
+         n > one + two + three
+     }
+ }
+ 
+ pub fn plain(n: u32) -> bool {
+-    n > 3
++    n > 3 && n < 90
+ }

@@ -1,0 +1,30 @@
+[
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "record",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 4
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:2:5: replace record with ()",
+  "span": {
+   "end": {
+    "column": 21,
+    "line": 3
+   },
+   "start": {
+    "column": 5,
+    "line": 2
+   }
+  }
+ }
+]

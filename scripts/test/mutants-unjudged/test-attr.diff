@@ -1,0 +1,9 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e69de29..d78fca1 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -0,0 +1,4 @@
++pub fn record(out: &mut Vec<bool>, n: u32) {
++    #[rustfmt::test]
++    out.push(n > 3);
++}

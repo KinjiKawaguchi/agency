@@ -3,7 +3,8 @@ name: mutation-rust
 # Mutation testing of the Rust lines a pull request changes (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
 # tests must fail; the summary of each run names the mutants they let through. A survivor, a timeout, or a run that stopped at its limit with
 # mutants left makes the check red (MUTANTS_BLOCKING), so that the red check is the answer "not constrained" for whoever reads it (the machine that
-# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has.
+# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has. The first share also goes red for an added line that no mutant is made of (a function under
+# `mutants::skip`, however spelled): it asks cargo-mutants which lines it makes mutants of (scripts/ci/mutants_unjudged.py).
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
@@ -14,6 +15,10 @@ on:
       - Cargo.lock
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
+      - scripts/ci/mutants_unjudged.py
+      - scripts/ci/rust-items/**
+      - scripts/test/mutants-unjudged/**
+      - scripts/test/test_mutants_unjudged_live.py
       - scripts/ci/mutants-shards.sh
       - .github/workflows/mutation-rust.yml
       - '.github/actions/**'
@@ -84,6 +89,11 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-mutants@27.1.0
+      # The first share finds the added lines no mutant is made of by reading what this cargo-mutants lists (scripts/ci/mutants_unjudged.py): a
+      # cargo-mutants that spells its answer or decides what to skip differently would blind that, so the answer for the probes is checked first.
+      - name: Check that cargo-mutants and rust-items say what the probes captured
+        if: ${{ startsWith(matrix.shard, '0/') }}
+        run: python3 -I -B -m unittest discover -s scripts/test -p test_mutants_unjudged_live.py
       - name: Put the changed lines wrong, one at a time
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
