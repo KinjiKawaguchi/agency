@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../api/context'
 import type { About } from '../api/clientApi'
 import { aboutQuery } from '../api/queries'
+import { useRead } from '../reading/useRead'
 
 /** Where Access ends the sign-in of a host it protects: the same path on every such host. */
 export const ACCESS_SIGN_OUT = '/cdn-cgi/access/logout'
@@ -27,7 +27,9 @@ export function signOutOf(about: About): SignOut {
 
 /** The node is asked only when `enabled`: a page that has no sign-out to draw (for the moment) asks nothing of it. */
 export function useSignOut(enabled: boolean): SignOut {
-  const about = useQuery({ ...aboutQuery(useApi()), enabled })
-  if (about.data !== undefined) return signOutOf(about.data)
-  return about.isError ? { status: 'at', href: ACCESS_SIGN_OUT } : { status: 'unknown' }
+  const api = useApi()
+  // The read of `aboutQuery` (the same key, so the node is asked once), given as the reading type takes it: the key as the list it keeps, not the tuple the options type it by.
+  const about = useRead({ queryKey: [...aboutQuery(api).queryKey], queryFn: () => api.about(), enabled })
+  if (about.status === 'complete') return signOutOf(about.value)
+  return about.status === 'unreadable' ? { status: 'at', href: ACCESS_SIGN_OUT } : { status: 'unknown' }
 }
