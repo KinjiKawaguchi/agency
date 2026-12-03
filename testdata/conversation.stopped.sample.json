@@ -1,0 +1,38 @@
+{
+  "org": "acme",
+  "team": "app",
+  "teamLabel": "App",
+  "talkWith": "lead",
+  "label": "Lead",
+  "state": "working",
+  "readAt": "2026-11-29T12:01:32Z",
+  "isAwaitingReply": false,
+  "hasStoppedAsking": true,
+  "entries": [
+    {
+      "kind": "message",
+      "id": "00112233445566778899aabbccddeeff",
+      "at": "2026-11-29T09:00:00Z",
+      "text": "What is the deploy key?",
+      "state": "delivered"
+    },
+    {
+      "kind": "held",
+      "id": "c-0001",
+      "at": "2026-11-29T09:01:00Z",
+      "inReplyTo": ["00112233445566778899aabbccddeeff"]
+    },
+    {
+      "kind": "held",
+      "id": "c-0002",
+      "at": "2026-11-29T09:02:00Z",
+      "inReplyTo": ["00112233445566778899aabbccddeeff"]
+    },
+    {
+      "kind": "held",
+      "id": "c-0003",
+      "at": "2026-11-29T09:03:00Z",
+      "inReplyTo": ["00112233445566778899aabbccddeeff"]
+    }
+  ]
+}
