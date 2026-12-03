@@ -133,6 +133,20 @@ case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its li
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
 expect "asked to block, a run that left mutants unjudged fails: no survivor seen is no answer" "$status" 1
 
+# The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
+mkdir -p "$work/rust-timeout"
+real_timeout="$(command -v timeout)"
+printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 137\n' "$real_timeout" > "$work/rust-timeout/timeout"
+chmod +x "$work/rust-timeout/timeout"
+mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "a limit that the timeout reports as 137 is still the limit, and report only exits 0" "$status" 0
+summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
+mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "asked to block, it fails as a stopped run" "$status" 1
+mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
+expect "a 137 well before the limit is an error, not the limit" "$status" 1
+summary_has "early 137" "stopped on an error (exit 137)"
+
 : > "$work/changes.diff"
 rm -rf "$work/state" "$work/summary"; mkdir -p "$work/state"
 FAKE_STATE="$work/state" FAKE_MODE=caught; export FAKE_STATE FAKE_MODE

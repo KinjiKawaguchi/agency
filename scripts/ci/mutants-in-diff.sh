@@ -35,6 +35,10 @@ fi
 # It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
 # what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
+# The time limit is known by the clock, not by `timeout`'s status: the Rust coreutils of ubuntu-26.04 answer 137 where GNU's answer 124, so an
+# error status after the limit has passed is the limit (a real kill by the runner comes sooner, and stays an error).
+limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
+started="${SECONDS}"
 set +e
 timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTES:-20}m" \
   cargo mutants --in-diff "${diff_file}" --shard "${shard}" --no-shuffle \
@@ -42,6 +46,7 @@ timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTE
   --cargo-arg=--locked --output "${work}"
 status=$?
 set -e
+case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds}" ] && status=124 ;; esac
 
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
