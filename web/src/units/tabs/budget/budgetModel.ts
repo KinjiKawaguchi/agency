@@ -1,5 +1,6 @@
 import type { BudgetStatus, ChartUnit, OrgChart } from '../../../api/clientApi'
 import type { BudgetFunding } from './fundingAnswers'
+import type { FundingCard } from '../../../../../bindings/FundingCard'
 import type { NodeFundingEntry } from '../../../../../bindings/NodeFundingEntry'
 import { MalformedAnswer } from '../../../api/malformedAnswer'
 import { treeOf } from '../../unitModel'
@@ -49,4 +50,17 @@ export function breakdownOf(chart: OrgChart, unit: string, readings: readonly Te
 /** A source id is local to its node; only the home node may use the home threshold array. */
 export function thresholdOf(data: BudgetFunding, node: NodeFundingEntry, source: string): number | undefined {
   return node.isHome ? data.thresholds.find(one => one.source === source)?.sevenDayThreshold : undefined
+}
+
+export interface SameSubscription { node: string; source: string }
+
+/** The sources a card's node says report the same subscription, named as the overview names them: the other node's
+ * label from this node's records, and the source's label when that node's sources were read, else the ids the node
+ * gave. It is the node's word, never a fact the screen checks. */
+export function sameAsOf(data: BudgetFunding, source: FundingCard): SameSubscription[] {
+  return source.sameAs.map(one => {
+    const node = data.funding.nodes.find(entry => entry.node.origin === one.origin)
+    const other = node?.state === 'read' ? node.sources.find(entry => entry.id === one.source) : undefined
+    return { node: node?.node.label ?? one.origin, source: other?.label ?? one.source }
+  })
 }
