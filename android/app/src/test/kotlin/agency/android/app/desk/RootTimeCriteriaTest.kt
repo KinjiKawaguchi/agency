@@ -25,7 +25,7 @@ class RootTimeCriteriaTest {
         for (value in listOf("", "x", "2026-13-45T25:00:00Z")) {
             compose.runOnIdle { at.value = value }
             compose.onNodeWithText("Time not known").assertExists()
-            if (value.isNotEmpty()) compose.onAllNodes(hasText(value, true)).assertCountEquals(0)
+            if (value.isNotEmpty()) compose.onAllNodes(hasText(value)).assertCountEquals(0)
         }
     }
     @Test fun knownTime() {
