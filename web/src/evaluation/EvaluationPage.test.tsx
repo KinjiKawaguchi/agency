@@ -316,7 +316,7 @@ describe('evaluation: where effort goes', () => {
     const node = pinnedNode()
     const client = createApiClient((request) => (new URL(request.url).pathname === '/api/about' ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 409, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     renderApp({ path: '/evaluation', node, client })
-    expect(await screen.findByText(/The node is busy\./)).toBeInTheDocument()
+    expect(await screen.findByText('The node did not give the answer.')).toBeInTheDocument()
     expect(screen.queryByText('This node does not report effort by work type yet.')).toBeNull()
   })
 

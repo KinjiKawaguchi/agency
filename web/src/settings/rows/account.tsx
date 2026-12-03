@@ -1,10 +1,10 @@
 import { useApi } from '../../api/context'
 import { POLL_MS } from '../../api/queries'
-import { SIGN_OUT_PATH } from '../../claim/signOut'
 import { useI18n } from '../../i18n'
 import { Face } from '../../people/Face'
 import { useRead } from '../../reading/useRead'
 import { Skeleton } from '../../shared/Skeleton'
+import { useSignOut } from '../../signout/useSignOut'
 import { alwaysOffered, type SettingsRow } from '../row'
 import '../../i18n/areas/core'
 import '../../i18n/areas/settingsScreen'
@@ -41,12 +41,16 @@ function Value() {
 function Detail() {
   const { t } = useI18n()
   const { label, isLoading } = useAccountName()
+  // Where the node says a person signs out; nothing where it says there is none.
+  const signOut = useSignOut(true)
   return (
     <section className="device-card settings-account-detail">
       {isLoading ? <Skeleton kind="short" /> : label === undefined ? null : <p className="settings-account-name">{label}</p>}
-      <a className="btn" href={SIGN_OUT_PATH}>
-        {t.claim.signOut}
-      </a>
+      {signOut.status === 'at' ? (
+        <a className="btn" href={signOut.href}>
+          {t.claim.signOut}
+        </a>
+      ) : null}
     </section>
   )
 }

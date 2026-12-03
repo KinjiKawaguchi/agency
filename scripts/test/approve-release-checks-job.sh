@@ -75,6 +75,21 @@ for branch in release-please--branches--main release-please--branches--main--com
   { [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ]; } || fail "$branch is a release branch: $status $output"
 done
 
+# The run of pr.yml is held and approved just as the run of ci.yml is, and a pr named run of another file is not.
+the_run completed action_required pr pull_request "sha-$node" o/r .github/workflows/pr.yml
+run "$node" "sha-$node"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ]; } || fail "the held run of pr.yml is not approved: $status $output"
+the_run completed action_required pr pull_request "sha-$node" o/r .github/workflows/other.yml
+run "$node" "sha-$node"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run named pr of another file is approved: $status $output"
+# The name and the file go together: ci with the file of pr.yml and pr with the file of ci.yml are neither.
+the_run completed action_required ci pull_request "sha-$node" o/r .github/workflows/pr.yml
+run "$node" "sha-$node"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run named ci of the file pr.yml is approved: $status $output"
+the_run completed action_required pr pull_request "sha-$node" o/r .github/workflows/ci.yml
+run "$node" "sha-$node"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run named pr of the file ci.yml is approved: $status $output"
+
 the_run completed action_required
 for bad in main feat/x "release-please--branches--main--components--Agency" "release-please--branches--main--components--a;b" "x-release-please--branches--main" "release-please--branches--main--components--" "release-please--branches--main--components--agency/x" "release-please--branches--main-extra"; do
   run "$bad" "sha-$node"

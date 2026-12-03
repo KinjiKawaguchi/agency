@@ -100,3 +100,5 @@ for (const locale of ['en', 'ja']) {
   else assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), expected, `${locale}: run inbox-words.mjs --write after reviewing the web wording`)
   console.log(`${locale}: ${entries.length} inbox words match the web`)
 }
+
+await import('./talk-words.mjs')

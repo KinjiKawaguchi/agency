@@ -69,13 +69,26 @@ expect "and gives no warning" "$(printf '%s' "$output" | grep -c '::warning')" 0
 
 # The mutation run: report only, whatever it finds, unless it is asked to block.
 mutants_script="$PWD/scripts/ci/mutants-in-diff.sh"
+changed=(crates/agency-core/src/a.rs)
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
 mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Rust line; sets status, output and $work/summary
   rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
   FAKE_STATE="$work/state" FAKE_MODE="$1"; export FAKE_STATE FAKE_MODE
   shift
-  printf -- '--- a/crates/agency-core/src/a.rs\n+++ b/crates/agency-core/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n' > "$work/changes.diff"
-  # The checkout the run reads the changed sources from: the one line the diff adds, in a file with no function.
-  rm -rf "$work/tree"; mkdir -p "$work/tree/crates/agency-core/src"; printf 'new\n' > "$work/tree/crates/agency-core/src/a.rs"
+  # The change: one line added to each file of $changed. The checkout the run reads it from: a workspace whose members are $tree_members, on top of a
+  # base (origin/main) whose members are $base_members, and in each file the one line the diff adds, with no function around it.
+  : > "$work/changes.diff"; rm -rf "$work/tree"; mkdir -p "$work/tree"
+  printf '[workspace]\nmembers = [%s]\n' "$base_members" > "$work/tree/Cargo.toml"
+  git -C "$work/tree" init -q -b main
+  git -C "$work/tree" add Cargo.toml
+  git -C "$work/tree" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
+  git -C "$work/tree" update-ref refs/remotes/origin/main HEAD
+  printf '[workspace]\nmembers = [%s]\n' "$tree_members" > "$work/tree/Cargo.toml"
+  for file in "${changed[@]}"; do
+    printf -- 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-old\n+new\n' "$file" "$file" "$file" "$file" >> "$work/changes.diff"
+    mkdir -p "$work/tree/$(dirname "$file")"; printf 'new\n' > "$work/tree/$file"
+  done
   set +e
   output="$(cd "$work/tree" && env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
   status=$?
@@ -87,9 +100,9 @@ mutants caught
 expect "mutants that are all caught exit 0" "$status" 0
 summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed out, 0 did not compile)"
 summary_has "all caught" "Every mutant that compiled was caught by a test."
-expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/changes.diff
+expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/mutants-run/judged.diff
 run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- crates/agency-core/src/a.rs
-mutants --in-diff $work/changes.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+mutants --in-diff $work/mutants-run/judged.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
 case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a change that every line of is taken in names lines: $(cat "$work/summary")" ;; esac
 
 # What each judged mutant cost is in the summary, the longest first, so that the shards can be sized from the runs.
@@ -121,7 +134,7 @@ summary_has "missed" "shard 2/4"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
 # a caught mutant is not named as a survivor or a timeout: only the table of times (below them) has it
 case "$(sed '/Time of each judged mutant/,$d' "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
-expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/changes.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
+expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/mutants-run/judged.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
 
 mutants missed MUTANTS_BLOCKING=1
 expect "asked to block, a survivor fails the run" "$status" 1
@@ -144,10 +157,94 @@ mutants none
 expect "a share with no mutant exits 0" "$status" 0
 summary_has "none" "No mutant fell to this share."
 
+# A Rust file in no member of the root workspace (desktop/ has a workspace of its own) is out of cargo-mutants' reach: this run judges nothing of it
+# and does not name its lines as unjudged, whatever it is asked to block; the summary says which files it left. A file of the workspace in the
+# same change is judged as before, and cargo-mutants is given the diff without the files it does not reach.
+changed=(desktop/crates/desktop-words/src/lib.rs)
+mutants caught FAKE_LIST_EMPTY=1 MUTANTS_BLOCKING=1
+expect "a change of a desktop file only is not red, though no mutant is made of it" "$status" 0
+summary_has "desktop only" "This pull request changes no Rust line of the root workspace."
+summary_has "desktop only" "Not judged by this run"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "desktop only" '- `desktop/crates/desktop-words/src/lib.rs`'
+case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a file outside the workspace is named as unjudged: $(cat "$work/summary")" ;; esac
+expect "and nothing is listed, planned or mutated" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
+changed=(desktop/crates/desktop-words/src/lib.rs crates/agency-core/src/a.rs)
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "a change of both: the file of the workspace is still named as unjudged, and the run is red for it" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "both" '- `crates/agency-core/src/a.rs:1: new`'
+case "$(sed '/Not judged by this run/,$d' "$work/summary")" in *"desktop/"*) fail "a file outside the workspace is named as unjudged: $(cat "$work/summary")" ;; esac
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "both" '- `desktop/crates/desktop-words/src/lib.rs`'
+expect "cargo mutants is given the files of the workspace only" "$(grep -c 'desktop' "$work/mutants-run/judged.diff")" 0
+expect "and rust-items is asked for them only" "$(grep -c 'rust-items.*desktop' "$work/state/calls")" 0
+mutants caught
+expect "a change of both, all caught, passes" "$status" 0
+summary_has "both, caught" "3 of 3 mutants judged"
+summary_has "both, caught" "Not judged by this run"
+mutants none
+summary_has "both, no mutant for the share" "No mutant fell to this share."
+summary_has "both, no mutant for the share" "Not judged by this run"
+# Added lines in code compiled for tests only are shown and are not red: no mutant can be made of them.
+changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+mutants caught FAKE_LIST_NONE=1 FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "an added line in code compiled for tests only is not red, whatever the listing says" "$status" 0
+summary_has "test code" "Added lines in code compiled for tests only"
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "test code" '- `crates/agency-core/src/a.rs:1`'
+case "$(cat "$work/summary")" in *"no mutant is made of**"*) fail "test code is named as an added line no mutant is made of: $(cat "$work/summary")" ;; esac
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "the same line outside test code is red" "$status" 1
+case "$(cat "$work/summary")" in *"compiled for tests only**"*) fail "a line outside test code is shown as test code: $(cat "$work/summary")" ;; esac
+mutants none FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "a share with no mutant and only test code is not red" "$status" 0
+summary_has "no mutant, test code" "No mutant fell to this share."
+summary_has "no mutant, test code" "Added lines in code compiled for tests only"
+mutants missed FAKE_ITEMS_TESTS=1 MUTANTS_BLOCKING=1
+expect "a survivor is red beside test code" "$status" 1
+summary_has "survivor beside test code" "Added lines in code compiled for tests only"
+mutants caught FAKE_ITEMS_TESTS=1 MUTANTS_SHARD=1/2 MUTANTS_BLOCKING=1
+case "$(cat "$work/summary")" in *"compiled for tests only"*) fail "a shard other than the first says what the first one reads: $(cat "$work/summary")" ;; esac
+# The members are those of the base and of the checkout: a change that drops crates/agency-core from its own Cargo.toml still has its file judged
+# (it is still a member for the base), and one that adds a member has that member's files judged.
+changed=(crates/agency-core/src/a.rs); base_members='"crates/agency-core"'; tree_members='"crates/other"'
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "a member dropped from the manifest of the change is still judged: its unjudged line is named and the run is red" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "dropped member" '- `crates/agency-core/src/a.rs:1: new`'
+expect "and is not listed as left out" "$(grep -c 'Not judged by this run' "$work/summary")" 0
+changed=(crates/agency-core/src/a.rs); base_members='"crates/other"'; tree_members='"crates/agency-core"'
+mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
+expect "a member that the change adds to the manifest is judged too" "$status" 1
+changed=(crates/agency-core/src/a.rs); base_members='"crates/other"'; tree_members='"crates/other"'
+mutants caught FAKE_LIST_EMPTY=1 MUTANTS_BLOCKING=1
+expect "a file that neither manifest holds is left out, however blocking" "$status" 0
+summary_has "neither" "Not judged by this run"
+base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
+changed=(crates/agency-core/src/a.rs)
+mutants caught MUTANTS_BLOCKING=1
+expect "a change inside the workspace names no file as not judged" "$(grep -c 'Not judged by this run' "$work/summary")" 0
+# An answer about the workspace that cannot be read is an error, never "everything is in it".
+changed=(crates/agency-core/src/a.rs)
+mutants caught
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"; rm -f "$work/tree/Cargo.toml"
+set +e; output="$(cd "$work/tree" && FAKE_STATE="$work/state" FAKE_MODE=caught PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" 2>&1)"; status=$?; set -e
+expect "a root whose Cargo.toml cannot be read fails the run" "$status" 1
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"; printf '[workspace]\nmembers = ["crates/agency-core"]\n' > "$work/tree/Cargo.toml"
+git -C "$work/tree" update-ref -d refs/remotes/origin/main
+set +e; output="$(cd "$work/tree" && FAKE_STATE="$work/state" FAKE_MODE=caught PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$mutants_script" 2>&1)"; status=$?; set -e
+expect "a base whose Cargo.toml cannot be read fails the run, and the checkout's is not used instead" "$status" 1
+summary_has "no base" "members of the workspace could not be read"
+summary_has "no Cargo.toml" "members of the workspace could not be read"
+expect "and nothing is mutated" "$(cat "$work/state/calls" 2>/dev/null || true)" ""
+
 # The diff the run builds from git is made without quoting a non-ASCII file name, which mutants_unjudged.py reads.
 repo="$work/quote-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
+printf '[workspace]\nmembers = ["src"]\n' > "$repo/Cargo.toml"
 git -C "$repo" init -q -b main
-git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m base
+git -C "$repo" add Cargo.toml
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
 git -C "$repo" checkout -q -b change
 printf 'fn a() {}\n' > "$repo/src/$(printf '\303\251').rs"
 git -C "$repo" add -A
@@ -207,8 +304,35 @@ expect "a run that reaches its time limit still reports what it judged and exits
 summary_has "time limit" "1 of 3 mutants judged"
 summary_has "time limit" "the run was stopped after 0.02 minutes"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run stopped by its limit says every mutant was caught: $(cat "$work/summary")" ;; esac
+summary_has "time limit" "Not judged in time: 2 of 3 mutants"
+case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants of shard 0/1 were not judged in 0.02 minutes"*) ;; *) fail "the check has no warning that counts what was left: $output" ;; esac
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "asked to block, a run that left mutants unjudged fails: no survivor seen is no answer" "$status" 1
+expect "asked to block, a run that reached its limit with no survivor is not red: it says how many it left" "$status" 0
+summary_has "time limit, blocking" "Not judged in time: 2 of 3 mutants"
+case "$output" in *"::warning title=Mutants not judged in time::2 of 3 mutants"*) ;; *) fail "blocking, the check has no warning that counts what was left: $output" ;; esac
+mutants caught MUTANTS_BLOCKING=1
+case "$output" in *"::warning"*) fail "a run that judged everything warns of mutants not judged: $output" ;; esac
+case "$(cat "$work/summary")" in *"Not judged in time"*) fail "a run that judged everything says it did not: $(cat "$work/summary")" ;; esac
+mutants short MUTANTS_BLOCKING=1
+expect "a run that ended by itself with mutants left unjudged is red: only the time limit excuses that" "$status" 1
+mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a survivor is red though the run was stopped at its limit" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "survivor at the limit" '- `crates/agency-core/src/a.rs:1:1:replace_f_with_true`'
+summary_has "survivor at the limit" "Not judged in time: 2 of 3 mutants"
+mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
+expect "a line no mutant is made of is red though the run was stopped at its limit" "$status" 1
+mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a run stopped before it judged one, its mutants listed, is not red either" "$status" 0
+summary_has "stopped before the first" "Not judged in time: 3 of 3 mutants"
+summary_has "stopped before the first" "before it judged one"
+case "$output" in *"::warning title=Mutants not judged in time::3 of 3 mutants of shard 0/1"*) ;; *) fail "no warning for a run stopped before the first mutant: $output" ;; esac
+mutants slownothing MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "a run stopped before it listed anything is not red, and says that it knows no count" "$status" 0
+summary_has "stopped before listing" "Not judged in time: all the mutants of the share"
+case "$output" in *"::warning title=Mutants not judged in time::none of the mutants of shard 0/1 was judged in 0.02 minutes"*) ;; *) fail "no warning for a run stopped before it listed: $output" ;; esac
+mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
+expect "a run stopped before the first mutant is red for a line no mutant is made of" "$status" 1
 
 # The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
 mkdir -p "$work/rust-timeout"
@@ -219,7 +343,8 @@ mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS
 expect "a limit that the timeout reports as 137 is still the limit, and report only exits 0" "$status" 0
 summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "asked to block, it fails as a stopped run" "$status" 1
+expect "asked to block, it is not red as a stopped run is not" "$status" 0
+summary_has "137 after the limit, blocking" "Not judged in time: 2 of 3 mutants"
 mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
 expect "a 137 well before the limit is an error, not the limit" "$status" 1
 summary_has "early 137" "stopped on an error (exit 137)"

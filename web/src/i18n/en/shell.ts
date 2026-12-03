@@ -7,7 +7,9 @@ export const app = {
     staleCopy: (when: string, reason: string) => `Showing a copy of this team from ${when}. Its node could not be reached: ${reason}`,
     neverRead: (reason: string) => `This team’s node has not been read yet: ${reason}`,
   },
-  unreachable: (reason: string) => `Could not reach the node: ${reason}`,
+  unreachable: 'The node cannot be reached. Try again in a moment.',
+  refused: 'The node did not give the answer.',
+  couldNotAnswer: 'The node could not answer just now. Try again in a moment.',
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {
     failed: 'This page could not be loaded.',
@@ -54,6 +56,7 @@ export const person = {
 
 export const time = {
   justNow: 'just now',
+  unknown: 'Time not known',
 } as const
 
 export const loading = {
