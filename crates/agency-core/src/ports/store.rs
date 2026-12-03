@@ -357,6 +357,7 @@ pub trait Store:
     + ReplicaStore
     + DecisionLogStore
     + DeviceRequestStore
+    + AgentKeyStore
     + PushStore
     + OutcomeStore
     + ShipLedger
@@ -383,6 +384,7 @@ impl<
             + ReplicaStore
             + DecisionLogStore
             + DeviceRequestStore
+            + AgentKeyStore
             + PushStore
             + OutcomeStore
             + ShipLedger

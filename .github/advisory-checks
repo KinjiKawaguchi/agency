@@ -7,7 +7,7 @@
 # ruleset requires is judged whatever is listed here. scripts/test/test_advisory_checks.py checks that every name below is a check some
 # workflow produces, so a job renamed or split is edited here in the same pull request.
 e2e / nodes
-workflow-lint
+workflows / workflow-lint
 pr-changes
 proto-kani
 mutation-rust
