@@ -11,6 +11,8 @@ struct ConversationScreen: View {
     let access: TalkAccess
     /// Speaking into the composer; `nil` offers no voice button.
     var voice: VoiceInputStore?
+    /// Shows the unit of the agent's team on the org screen; `nil` offers no link.
+    var onSeeInOrg: (() -> Void)?
     let onSignInAgain: () -> Void
 
     var body: some View {
@@ -26,7 +28,7 @@ struct ConversationScreen: View {
                             .card()
                         }
                         ConversationThread(
-                            store: store, onSendAgain: { id in Task { await store.sendAgain(id) } }, onDiscard: { _ = store.discard($0) },
+                            store: store, onSeeInOrg: onSeeInOrg, onSendAgain: { id in Task { await store.sendAgain(id) } }, onDiscard: { _ = store.discard($0) },
                             onToFirst: {
                                 store.showAll()
                                 // Once the whole thread is drawn, its first entry is the one at the top.
@@ -71,6 +73,7 @@ struct ConversationHost: View {
     private let kit: TalkKit
     private let access: TalkAccess
     private let onSignInAgain: () -> Void
+    private let onSeeInOrg: (() -> Void)?
 
     init(agent: TalkableAgent, kit: TalkKit, onSignInAgain: @escaping () -> Void) {
         let conversation = kit.conversation(agent)
@@ -87,10 +90,12 @@ struct ConversationHost: View {
         self.kit = kit
         access = TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)
         self.onSignInAgain = onSignInAgain
+        // The unit of a team has the team's id, as the web's link to it takes it.
+        onSeeInOrg = kit.seeInOrg.map { open in { open(UnitRoute(org: agent.org, unit: agent.team)) } }
     }
 
     var body: some View {
-        ConversationScreen(store: store, outbox: kit.outbox, access: access, voice: voice, onSignInAgain: onSignInAgain)
+        ConversationScreen(store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg, onSignInAgain: onSignInAgain)
     }
 }
 #endif

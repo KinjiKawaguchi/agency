@@ -11,6 +11,21 @@
 .talk-mark .state-ring { fill: var(--bg); }
 .talk-team, .talk-last, .talk-awaiting { grid-column: 2; font-size: 0.9em; }
 .talk-awaiting { font-weight: 600; }
+.talk-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.talk-link[aria-current='page'] { background: var(--hover); box-shadow: inset 2px 0 0 var(--ink); }
+
+/* The list beside the open conversation; a phone shows one of them: the list, and the conversation once one is open. Each pane is its own column, flat. */
+.talk-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; min-width: 0; }
+.talk-split[data-open] .talk-list-pane { display: none; }
+.talk-split:not([data-open]) .talk-detail { display: none; }
+.talk-detail { min-width: 0; display: flex; flex-direction: column; min-height: 100%; }
+.talk-choose { margin: 0.75rem 0; }
+@media (min-width: 720px) {
+  .talk-split { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+  .talk-split[data-open] .talk-list-pane, .talk-split:not([data-open]) .talk-detail { display: block; }
+  .talk-split[data-open] .talk-detail { display: flex; }
+  .talk-back { display: none; }
+}
 .talk-missing { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .talk-cannot { margin: 0; }
 .talk-count.is-over, .talk-problem { color: var(--hold); }

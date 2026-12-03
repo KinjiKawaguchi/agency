@@ -12,6 +12,7 @@ on:
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
       - 'testdata/vectors.json'
+      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -24,6 +25,7 @@ on:
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
       - 'testdata/vectors.json'
+      - '.github/actions/**'
   workflow_dispatch:
 
 permissions:
@@ -67,9 +69,9 @@ jobs:
           key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
           targets: aarch64-linux-android,x86_64-linux-android
           components: rustfmt,clippy
       - name: Install Android build and runtime packages
