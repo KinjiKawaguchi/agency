@@ -9,6 +9,7 @@ import { SummaryTiles } from './SummaryTiles'
 import { HOUR_SECONDS } from './time'
 import { TrendChart } from './TrendChart'
 import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 const TREND_DAYS = 7
 
@@ -28,13 +29,13 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
   const text = t.evaluation
   const rows = fillDays(numbers.byDay, days, numbers.until)
   const dates = rows.map((row) => row.date)
-  const duration = (seconds: number): string => formatDuration(seconds, text.units)
+  const duration = (seconds: number): string => formatDuration(seconds, t.durationUnits)
 
   const mergedMax = countMax(Math.max(0, ...rows.map((row) => allMerged(row))))
   const prLead = rollingMedian(rows, (row) => row.prLeadSeconds, TREND_DAYS)
   const issueLead = rollingMedian(rows, (row) => row.issueLeadSeconds, TREND_DAYS)
-  const leadAxis = durationAxis(Math.max(HOUR_SECONDS, ...prLead.map((value) => value ?? 0 /* stand-in-ok(scale): an axis maximum from the values that exist */), ...issueLead.map((value) => value ?? 0)), text.units)
-  const redAxis = durationAxis(Math.max(HOUR_SECONDS, ...rows.map((row) => row.mainRedSeconds)), text.units)
+  const leadAxis = durationAxis(Math.max(HOUR_SECONDS, ...prLead.map((value) => value ?? 0 /* stand-in-ok(scale): an axis maximum from the values that exist */), ...issueLead.map((value) => value ?? 0)), t.durationUnits)
+  const redAxis = durationAxis(Math.max(HOUR_SECONDS, ...rows.map((row) => row.mainRedSeconds)), t.durationUnits)
   const revertsMax = countMax(Math.max(0, ...rows.map((row) => row.reverts)))
   const costPerPr = rollingCostPerPullRequest(rows, TREND_DAYS)
   const costMax = niceMax(Math.max(0, ...costPerPr.map((value) => value ?? 0 /* stand-in-ok(scale): an axis maximum from the values that exist */)))

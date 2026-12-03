@@ -3,6 +3,7 @@ import { useI18n } from '../i18n'
 import { formatDuration } from './duration'
 import { allMerged } from './series'
 import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 
 /** The same days as the charts, in figures: for anyone who cannot tell the colors apart, and to copy from. */
 export function DayTable({ team, rows }: { team: string; rows: readonly DayEvaluation[] }) {
@@ -28,7 +29,7 @@ export function DayTable({ team, rows }: { team: string; rows: readonly DayEvalu
               <tr key={row.date}>
                 <th scope="row">{fmt.shortDate(row.date)}</th>
                 <td className="num">{fmt.integer(allMerged(row))}</td>
-                <td className="num">{formatDuration(row.mainRedSeconds, t.evaluation.units)}</td>
+                <td className="num">{formatDuration(row.mainRedSeconds, t.durationUnits)}</td>
                 <td className="num">{fmt.integer(row.reverts)}</td>
                 <td className="num">{fmt.money(row.costUsd)}</td>
               </tr>
