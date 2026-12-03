@@ -175,6 +175,7 @@ mod tests {
                     "GET /api/orgs/{org}/tickets".to_owned(),
                     "only the node's owner may read the org's tickets"
                 ),
+                ("POST /api/conversations/search".to_owned(), talks),
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers
