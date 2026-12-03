@@ -38,7 +38,10 @@ EXAMPLES = {
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
     'design assets': ('design/icons/seal.svg', CLIENTS),
     'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
-    'the Cargo and mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
+    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
+    'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
+    'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
+    'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
     'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
     'words that the Android inbox, the desktop client and the word check read': ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
@@ -52,7 +55,7 @@ EXAMPLES = {
     'Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
     'Apple words that the word check reads': ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
-    'written by the release': ('apple/CHANGELOG.md', set()),
+    'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
     'the Apple apps and their scripts': ('apple/scripts/test/run.sh', {'apple'}),
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
@@ -64,7 +67,7 @@ EXAMPLES = {
     'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),
-    'no check reads it': ('LICENSE-MIT', set()),
+    'only the check of conflict markers reads it': ('LICENSE-MIT', {'repo'}),
 }
 
 
@@ -134,16 +137,19 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('tools/new-thing/run.sh'), ALL)
         self.assertEqual(selected('web/src/a.ts', 'Makefile'), ALL)
 
-    def test_a_path_with_nothing_to_check_selects_nothing_and_the_rest_decide(self):
-        self.assertEqual(selected('LICENSE-APACHE', 'SECURITY.md', 'CHANGELOG.md', 'web/.gitignore'), set())
+    def test_a_path_only_the_conflict_marker_check_reads_selects_it(self):
+        self.assertEqual(selected('LICENSE-APACHE', 'SECURITY.md', 'CHANGELOG.md', 'web/.gitignore'), {'repo'})
         self.assertEqual(selected('SECURITY.md', 'docs/install.md'), {'repo'})
+
+    def test_no_rule_leaves_a_path_without_an_area(self):
+        self.assertEqual([rule[2] for rule in PICK.RULES if not rule[1]], [])
 
     def test_no_changed_path_selects_nothing(self):
         self.assertEqual(selected(), set())
 
     def test_the_first_rule_a_path_matches_decides(self):
         self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple'})  # not the Android and desktop of testdata/**
-        self.assertEqual(selected('apple/CHANGELOG.md'), set())
+        self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
         self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'desktop', 'repo', 'apple'})
         self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
 
@@ -259,6 +265,18 @@ class ReadsAcrossAreasTest(unittest.TestCase):
                         missed.add(f'{name} (checked by {area}) reads {path}, which selects {sorted(picked)}')
         self.assertGreater(reads, 20, 'the scan found no reads, so it proves nothing')
         self.assertEqual(sorted(missed)[:10], [], 'a check that reads a file of another area must be selected when it changes: add the area to that file\'s rule')
+
+
+class SymlinkTest(unittest.TestCase):
+    def test_no_tracked_path_is_a_symbolic_link(self):
+        """Changing what a link points at changes a file under another name, which the rules would read by the link's own path."""
+        root = Path(__file__).resolve().parents[2]
+        try:
+            listing = subprocess.run(['git', '-C', str(root), 'ls-files', '-s', '-z'], check=True, capture_output=True).stdout
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest('not a git checkout')
+        links = [entry.split(b'\t', 1)[1].decode() for entry in listing.split(b'\0') if entry.startswith(b'120000')]
+        self.assertEqual(links, [], 'a symbolic link is tracked: decide what its path and its target select, then allow it here')
 
 
 class ChangeTest(unittest.TestCase):
