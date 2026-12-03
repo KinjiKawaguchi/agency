@@ -61,6 +61,8 @@ struct TalkWordsTieTests {
         "keptState.retrying", "keptState.failed",
         // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
         "composer.sendWith",
+        // The list beside the open conversation (a pane on the web); the iPhone has a list then a conversation.
+        "choose", "readAgain",
         // The head of the list (search, team choices, what is counted) is the web's first; the iPhone's comes with the talk list's follow-up.
         "head.searchHint", "head.teams", "head.agents", "head.waiting", "head.noMatch", "head.query", "head.removeQuery", "head.removeTeam",
     ]
