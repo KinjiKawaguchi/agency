@@ -138,8 +138,8 @@ impl Words {
 
     pub const fn failed_refused(self) -> &'static str {
         match self {
-            Self::English => "The node did not give this device the requests.",
-            Self::Japanese => "ノードは、この端末にリクエストの一覧を渡しませんでした。",
+            Self::English => "The node did not give the requests.",
+            Self::Japanese => "ノードは、リクエストの一覧を渡しませんでした。",
         }
     }
 

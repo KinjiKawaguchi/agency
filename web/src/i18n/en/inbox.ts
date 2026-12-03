@@ -52,7 +52,7 @@ export const inbox = {
     /** The node does not answer: no connection, or no answer in time. */
     unreachable: 'The node cannot be reached. Try again in a moment.',
     /** The node answered and did not give the requests (401, 403, another 4xx). It says only what happened; reading again is by hand. */
-    refused: 'The node did not give this device the requests.',
+    refused: 'The node did not give the requests.',
     /** Any other failed answer: one that cannot be read or is too large, a redirect, a 5xx. */
     other: 'The node could not give the requests just now. Try again in a moment.',
   },

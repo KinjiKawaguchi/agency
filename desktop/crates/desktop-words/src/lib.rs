@@ -39,7 +39,7 @@ mod tests {
         }
         assert_eq!(
             Words::Japanese.failed_refused(),
-            "ノードは、この端末にリクエストの一覧を渡しませんでした。"
+            "ノードは、リクエストの一覧を渡しませんでした。"
         );
         assert!(!Words::Japanese.failed_other().is_ascii());
     }
