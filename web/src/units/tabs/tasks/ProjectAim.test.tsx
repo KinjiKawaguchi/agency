@@ -163,6 +163,8 @@ describe('the aim of a project', () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'churn' }] } })
     expect(await aim.findByText('churn')).toBeInTheDocument()
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
+    expect(aim.queryByText(/^Target /)).not.toBeInTheDocument()
+    expect(aim.queryByText(/has no target/)).not.toBeInTheDocument()
   })
 })
 
