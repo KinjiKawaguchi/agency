@@ -77,6 +77,21 @@ def is_leg(name: str) -> bool:
     return name == "mutation-rust" or name.startswith("mutation-rust (")
 
 
+# The title of the warning that scripts/ci/mutants-in-diff.sh puts on a leg that reached its time limit with mutants not judged: the leg is green
+# then (nothing it judged was wrong), and this warning is how it is told from a leg that judged all of its mutants.
+NOT_JUDGED_TITLE = "Mutants not judged in time"
+LEFT_COUNT = re.compile(r"^(\d+) of (\d+) mutants")
+
+
+def not_judged(annotations: list[dict]) -> str | None:
+    """What the annotations of a leg say of the mutants it left: "N of M" (or "all" when it knew no count), None when it says nothing of any."""
+    for annotation in annotations:
+        if annotation.get("title") == NOT_JUDGED_TITLE:
+            found = LEFT_COUNT.match(annotation.get("message") or "")
+            return f"{found.group(1)} of {found.group(2)}" if found else "all"
+    return None
+
+
 def mutants(runs: list[dict], files: list[dict]) -> Result:
     """A diff with a Rust line has the mutation run of its head, every leg green: no mutant survived, none was left unjudged."""
     if not any(entry["filename"].endswith(".rs") for entry in files):
@@ -85,7 +100,9 @@ def mutants(runs: list[dict], files: list[dict]) -> Result:
     if not legs:
         return Result("mutants", False, "the mutation run is not there")
     bad = [run["name"] for run in legs if run["status"] != "completed" or run["conclusion"] != "success"]
-    return Result("mutants", not bad, f"not green: {', '.join(bad)}" if bad else f"{len(legs)} legs, no survivor")
+    late = [f"{run['name']} ({run['not_judged']})" for run in legs if run.get("not_judged")]
+    problems = [f"{label}: {', '.join(found)}" for label, found in (("not green", bad), ("not judged in time", late)) if found]
+    return Result("mutants", not problems, "; ".join(problems) or f"{len(legs)} legs, no survivor, none left a mutant")
 
 
 def paths(files: list[dict], config: dict) -> Result:

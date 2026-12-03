@@ -37,6 +37,7 @@ export const desk: Messages['desk'] = {
     sendAgain: '再送信',
     sendAgainFor: (title: string) => `再送信: ${title}`,
     discard: '破棄',
+    unreachable: '送れませんでした。ホームノードに届きません。',
     discardFor: (title: string) => `破棄: ${title}`,
     notSent: '送れませんでした',
     more: (count: number) => `ほか ${count} 件`,

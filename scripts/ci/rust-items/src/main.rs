@@ -5,7 +5,7 @@
 //!
 //! rust-items <file.rs>...
 //!
-//! stdout is one JSON object: each file name maps to `{"nested": [...], "marked": [...]}`.
+//! stdout is one JSON object: each file name maps to `{"nested": [...], "marked": [...], "tests": [...]}`.
 //!
 //! `nested` lists the items written inside a function body as `{"kind": "fn" | "item", "start": [line, column], "end": [line, column]}`.
 //! `marked` lists, as `{"start": [line, column], "end": [line, column]}`, every attribute that cargo-mutants reads as an exclusion
@@ -13,8 +13,14 @@
 //! covered by the next part) or that names `mutants` anywhere, and the node it belongs to, be it an item, a statement or an expression:
 //! cargo-mutants makes no mutant of what such an attribute is on, whichever kind of node that is, so no added line inside one is judged.
 //!
+//! `tests` lists, in the same form, the test attributes (`#[cfg(test)]`, `#[test]`, a path that ends with `test`) that sit directly on an item or
+//! on the whole file (`#![cfg(test)]`), and that item: code compiled for tests only, which no mutant can be made of and which holds no decision of
+//! the program. A test attribute anywhere else (on a statement, an expression, a field, a generic parameter, ...) is in `marked` and not here: the
+//! span of the nearest node around such an attribute may be wider than what it is on, and a line must not pass as test code because of that.
+//!
 //! A span is the one cargo-mutants gives a function (attributes included): lines count from 1 by `\n` alone, columns from 1 and the end
 //! column is the one after the last character. A file that does not parse ends the run with exit 1 and a line on stderr.
+use std::collections::HashSet;
 use std::process::ExitCode;
 use std::{env, fs};
 
@@ -27,6 +33,10 @@ struct Walk {
     block_depth: usize,
     nested: Vec<String>,
     marked: Vec<String>,
+    tests: Vec<String>,
+    /// Where the attributes are that sit directly on an item or on the file (line, column of their start): the only ones whose owner is known to be
+    /// exactly what the attribute is on.
+    on_item: HashSet<(usize, usize)>,
     /// The spans of the nodes being visited that can carry an attribute, the innermost last.
     owners: Vec<Span>,
     /// The line after the last one of the file, for an attribute that belongs to the whole file.
@@ -127,8 +137,50 @@ impl Walk {
     }
 
     fn record_whole_file(&mut self) {
-        self.marked
-            .push(format!(r#"{{"start":[1,1],"end":[{},1]}}"#, self.file_end));
+        self.marked.push(self.whole_file());
+    }
+
+    fn whole_file(&self) -> String {
+        format!(r#"{{"start":[1,1],"end":[{},1]}}"#, self.file_end)
+    }
+
+    fn remember_on_item(&mut self, attributes: &[syn::Attribute]) {
+        for attribute in attributes {
+            let start = attribute.span().start();
+            self.on_item.insert((start.line, start.column));
+        }
+    }
+
+    /// A test attribute on an item (or on the file) and what it is on: test code.
+    fn record_test(&mut self, attribute: Span) {
+        self.tests.push(format!("{{{}}}", span_json(attribute)));
+        match self.owners.last().copied() {
+            Some(owner) => self.tests.push(format!("{{{}}}", span_json(owner))),
+            None => self.tests.push(self.whole_file()),
+        }
+    }
+}
+
+/// The attributes of an item, as written on it. A kind of item this does not know is answered with none, so that a test attribute on it is not
+/// taken for test code (`marked`, the safe side).
+fn item_attributes(item: &syn::Item) -> &[syn::Attribute] {
+    match item {
+        syn::Item::Const(item) => &item.attrs,
+        syn::Item::Enum(item) => &item.attrs,
+        syn::Item::ExternCrate(item) => &item.attrs,
+        syn::Item::Fn(item) => &item.attrs,
+        syn::Item::ForeignMod(item) => &item.attrs,
+        syn::Item::Impl(item) => &item.attrs,
+        syn::Item::Macro(item) => &item.attrs,
+        syn::Item::Mod(item) => &item.attrs,
+        syn::Item::Static(item) => &item.attrs,
+        syn::Item::Struct(item) => &item.attrs,
+        syn::Item::Trait(item) => &item.attrs,
+        syn::Item::TraitAlias(item) => &item.attrs,
+        syn::Item::Type(item) => &item.attrs,
+        syn::Item::Union(item) => &item.attrs,
+        syn::Item::Use(item) => &item.attrs,
+        _ => &[],
     }
 }
 
@@ -154,7 +206,11 @@ impl<'ast> Visit<'ast> for Walk {
     }
 
     fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
-        if is_excluded_by_cargo_mutants(attribute) || names_mutants(attribute) {
+        let start = attribute.span().start();
+        let is_on_item = self.on_item.contains(&(start.line, start.column));
+        if is_excluded_by_cargo_mutants(attribute) && is_on_item && !names_mutants(attribute) {
+            self.record_test(attribute.span());
+        } else if is_excluded_by_cargo_mutants(attribute) || names_mutants(attribute) {
             self.record_marked(attribute.span());
             match self.owners.last().copied() {
                 Some(owner) => self.record_marked(owner),
@@ -165,6 +221,7 @@ impl<'ast> Visit<'ast> for Walk {
     }
 
     fn visit_item(&mut self, item: &'ast syn::Item) {
+        self.remember_on_item(item_attributes(item));
         let kind = if matches!(item, syn::Item::Fn(_)) {
             "fn"
         } else {
@@ -224,12 +281,14 @@ fn items_of(path: &str) -> Result<String, String> {
         file_end: source.matches('\n').count() + 2,
         ..Walk::default()
     };
+    walk.remember_on_item(&file.attrs);
     walk.visit_file(&file);
     Ok(format!(
-        r#"{}:{{"nested":[{}],"marked":[{}]}}"#,
+        r#"{}:{{"nested":[{}],"marked":[{}],"tests":[{}]}}"#,
         json_string(path),
         walk.nested.join(","),
-        walk.marked.join(",")
+        walk.marked.join(","),
+        walk.tests.join(",")
     ))
 }
 

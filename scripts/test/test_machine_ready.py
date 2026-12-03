@@ -97,6 +97,34 @@ class Decision(unittest.TestCase):
         self.assertEqual(failed(decide(runs=running)), {"mutants", "checks"})
         self.assertEqual(failed(decide(runs=no_mutation + [ok_run("mutation-rust (0/4)", "skipped")])), {"mutants"})
 
+    def test_a_leg_that_left_mutants_unjudged_is_green_but_not_a_judged_one(self):
+        late = {**ok_run("mutation-rust (0/4)"), "not_judged": "2 of 3"}
+        runs = [run for run in RUNS if run["name"] != "mutation-rust (0/4)"] + [late]
+        self.assertEqual(failed(decide(runs=runs)), {"mutants"})
+        self.assertIn("not judged in time: mutation-rust (0/4) (2 of 3)", decide(runs=runs)[2].detail)
+        self.assertNotIn("not green", decide(runs=runs)[2].detail)
+        clean = [{**run, "not_judged": None} if run["name"].startswith("mutation") else run for run in RUNS]
+        self.assertTrue(mr.eligible(decide(runs=clean)))
+
+    def test_a_leg_that_is_red_and_one_that_left_mutants_are_both_named(self):
+        runs = [ok_run("rust"), ok_run("web"), ok_run("mutation-rust (0/4)", "failure"), {**ok_run("mutation-rust (1/4)"), "not_judged": "all"}]
+        detail = decide(runs=runs)[2].detail
+        self.assertIn("not green: mutation-rust (0/4)", detail)
+        self.assertIn("not judged in time: mutation-rust (1/4) (all)", detail)
+
+    def test_the_warning_of_a_leg_says_how_many_mutants_it_left(self):
+        title = mr.NOT_JUDGED_TITLE
+        self.assertEqual(mr.not_judged([{"title": title, "message": "2 of 3 mutants of shard 0/6 were not judged in 20 minutes"}]), "2 of 3")
+        self.assertEqual(mr.not_judged([{"title": title, "message": "none of the mutants of shard 0/6 was judged in 20 minutes"}]), "all")
+        self.assertEqual(mr.not_judged([{"title": title}]), "all")
+        self.assertEqual(mr.not_judged([{"title": "Process completed", "message": "2 of 3 mutants"}]), None)
+        self.assertEqual(mr.not_judged([]), None)
+        self.assertEqual(mr.not_judged([{"title": "", "message": "x"}, {"title": title, "message": "1 of 2 mutants"}]), "1 of 2")
+
+    def test_the_title_of_the_warning_is_the_one_the_script_writes(self):
+        script = (ROOT / "scripts" / "ci" / "mutants-in-diff.sh").read_text()
+        self.assertIn(f"::warning title={mr.NOT_JUDGED_TITLE}::", script)
+
     def test_a_diff_with_no_rust_line_needs_no_mutation_run(self):
         no_mutation = [run for run in RUNS if not run["name"].startswith("mutation")]
         files = [entry("web/src/a.test.ts", status="added")]
@@ -275,6 +303,39 @@ def world(files=TEST_ONLY, runs=RUNS, labels=(), label_events=(), commit_at="202
 
 def kinds(gh):
     return [(method, path.split("/issues/7/")[-1]) for method, path, _ in gh.writes]
+
+
+class LegsThatLeftMutants(unittest.TestCase):
+    """A leg that is green with a warning of mutants not judged: its annotations are read, and only for such a leg."""
+
+    @staticmethod
+    def leg(name, id_, annotations, conclusion="success"):
+        return {"name": name, "id": id_, "status": "completed", "conclusion": conclusion, "output": {"annotations_count": annotations}}
+
+    def go(self, runs, annotated):
+        routes = world(runs=runs, extra={f"repos/{REPO}/check-runs/{id_}/annotations?per_page=100": answer for id_, answer in annotated.items()})
+        gh = FakeGh(routes)
+        return gh, run.evaluate(gh, REPO, 7, HEAD, OWN)
+
+    def test_a_green_leg_with_the_warning_keeps_the_label_off_and_says_how_many(self):
+        runs = [ok_run("rust"), ok_run("web"), self.leg("mutation-rust (0/4)", 11, 1), self.leg("mutation-rust (1/4)", 12, 0)]
+        warning = [{"title": mr.NOT_JUDGED_TITLE, "message": "2 of 3 mutants of shard 0/4 were not judged in 20 minutes"}]
+        gh, report = self.go(runs, {11: warning})
+        self.assertIn("not judged in time: mutation-rust (0/4) (2 of 3)", report)
+        self.assertEqual(gh.writes, [])
+        self.assertNotIn(f"repos/{REPO}/check-runs/12/annotations?per_page=100", gh.asked)
+
+    def test_only_a_green_leg_of_the_mutation_run_that_has_annotations_is_asked_about(self):
+        runs = [self.leg("rust", 1, 3), self.leg("mutation-rust (0/4)", 2, 1, "failure"), self.leg("mutation-rust (1/4)", 3, 0),
+                self.leg("mutation-rust / plan", 4, 2)]
+        gh, _ = self.go(runs, {})
+        self.assertEqual([path for path in gh.asked if "annotations" in path], [])
+
+    def test_a_leg_whose_annotations_say_nothing_of_mutants_is_a_judged_one(self):
+        runs = [ok_run("rust"), ok_run("web"), self.leg("mutation-rust (0/4)", 21, 1)]
+        gh, report = self.go(runs, {21: [{"title": "", "message": "a notice"}]})
+        self.assertEqual(report, "label put on")
+        self.assertEqual(kinds(gh), [("POST", "comments"), ("POST", "labels")])
 
 
 class Writes(unittest.TestCase):
@@ -461,8 +522,10 @@ class Workflow(unittest.TestCase):
         self.assertLess(give.index("comment(gh,"), give.index('gh.write("DELETE"'))
 
     def test_the_mutation_run_ends_red_on_a_survivor_which_condition_two_reads(self):
-        text = (ROOT / ".github/workflows/mutation-rust.yml").read_text()
-        self.assertIn("MUTANTS_BLOCKING: 1", text)
+        jobs = yaml.safe_load((ROOT / ".github/workflows/mutation-rust.yml").read_text())["jobs"]
+        for name in ("mutation-rust", "client-protocol"):
+            step = next(step for step in jobs[name]["steps"] if "mutants-in-diff.sh" in step.get("run", ""))
+            self.assertEqual(step["env"]["MUTANTS_BLOCKING"], 1, f"the {name} job's run is the one whose red a survivor makes")
 
 
 if __name__ == "__main__":
