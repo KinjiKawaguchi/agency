@@ -111,7 +111,7 @@ struct MockSandboxWebTests {
 
     private func takenOut(_ page: String, rules: WKContentRuleList) async -> String? {
         let runner = MockTakeOutRunner(rules: rules)
-        return await MockTakeOut.run(page) { try await runner.pass($0) }
+        return await MockTakeOut.run(page, timeout: MockWait.takeOut) { try await runner.pass($0) }
     }
 
     @Test("the control: the same page in a plain web view reaches the server, so that a count of none means something")
@@ -178,7 +178,7 @@ struct MockSandboxWebTests {
             #"<div action="http://x/20">a</div><button formaction="http://x/21" ping="http://x/22">b</button>"#,
         ]
         for page in pages {
-            let first = try #require(await MockTakeOut.run(page) { try await runner.pass($0) }, "a page was not taken out: \(page)")
+            let first = try #require(await MockTakeOut.run(page, timeout: MockWait.takeOut) { try await runner.pass($0) }, "a page was not taken out: \(page)")
             let again = try await runner.pass(first)
             #expect(again == first, "a page taken through again is the same: \(page)")
             for gone in ["href=", "xlink:href", "<set", "<animate", "<discard", "<form", "<base", "<object", "<embed", "<frame", "action=", "formaction", "ping=", "refresh", "http://x/"] {

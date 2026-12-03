@@ -5,8 +5,13 @@ name: pr
 # whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
 # The areas without a reusable workflow yet (android, desktop, mutation, proofs) are not run from here, and merge_group is not listened to
 # (no queue is used: the merge daemon's trains are pull requests).
+#
+# The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change (and of a title or body edit,
+# which runs everything again: a skipped pr-result on the same head could read as a pass and hide an earlier failure), and pr-result fails
+# for a base other than the default branch.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -100,6 +105,8 @@ jobs:
       - name: Every area the change picked passed, and the others were left out
         env:
           NEEDS: ${{ toJSON(needs) }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 -I -B scripts/ci/pr_result.py verdict
       - name: Write the wait and run time of each job to the summary
         if: always()
