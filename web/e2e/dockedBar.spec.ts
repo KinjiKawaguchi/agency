@@ -18,7 +18,7 @@ async function withLongThread(page: Page): Promise<void> {
 }
 
 for (const size of SIZES) {
-  test(`the bar that keeps deciding in reach ends flush with the bottom of the screen at ${size.name} width, whatever has been read`, async ({ page, request }) => {
+  test(`the bar that keeps deciding in reach ends flush with the bottom of the screen, or of the main menu's bar, at ${size.name} width, whatever has been read`, async ({ page, request }) => {
     await resetNode(request)
     await enrolBrowser(page, request)
     await withLongThread(page)
@@ -26,12 +26,15 @@ for (const size of SIZES) {
     await page.goto('/desk')
     await showFirstRequest(page)
     const bar = page.locator('.inbox-bar')
-    await page.mouse.move(size.width / 2, size.height / 2)
+    // The wheel turns what is under it: the open request where it scrolls on its own (beside the list), the page elsewhere.
+    const open = await page.locator('article.inbox-item').first().boundingBox()
+    await page.mouse.move(open === null ? size.width / 2 : open.x + open.width / 2, open === null ? size.height / 2 : Math.min(open.y + open.height / 2, size.height / 2))
     for (const distance of [1800, 600, 5000]) {
       await page.mouse.wheel(0, distance)
       await expect(bar).toBeVisible()
-      // The bar's lower edge is the screen's (two pixels are allowed for rounding), with no page showing beneath it.
-      await expect.poll(async () => size.height - ((await bar.boundingBox())?.y ?? 0) - ((await bar.boundingBox())?.height ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(2)
+      // The bar's lower edge is the screen's, or the top of the main menu's bar where that stands at the foot (two pixels are allowed for rounding), with no page showing beneath it.
+      const foot = (await page.locator('.rail').evaluate((rail) => (getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : null))) ?? size.height
+      await expect.poll(async () => foot - ((await bar.boundingBox())?.y ?? 0) - ((await bar.boundingBox())?.height ?? 0), { timeout: 5_000 }).toBeLessThanOrEqual(2)
     }
   })
 }

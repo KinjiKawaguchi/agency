@@ -143,8 +143,8 @@
   .settings-list,
   .settings-detail {
     position: sticky;
-    top: 72px;
-    max-height: calc(100dvh - 72px - 16px);
+    top: 16px;
+    max-height: calc(100dvh - 16px - 16px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }

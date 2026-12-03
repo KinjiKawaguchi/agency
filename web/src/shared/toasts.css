@@ -1,7 +1,7 @@
 .toasts {
   position: fixed;
   right: var(--gutter);
-  bottom: var(--gutter);
+  bottom: calc(var(--gutter) + var(--tabbar-h));
   left: var(--gutter);
   z-index: 50;
   display: flex;
