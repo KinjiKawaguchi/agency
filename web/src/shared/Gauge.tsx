@@ -28,6 +28,8 @@ const percentOf = (value: number, end: number): number => (!Number.isFinite(valu
  */
 export function Gauge({ label, value, end, startLabel, endLabel, limit }: GaugeProps) {
   const filled = percentOf(value, end)
+  // The value itself, held inside the frame: worked out from the percentage it would be a long fraction (0.9999999999999999) to a screen reader.
+  const valueShown = Number.isFinite(value) && Number.isFinite(end) && end > 0 ? Math.min(end, Math.max(0, value)) : 0
   const boundary = limit === undefined ? undefined : percentOf(limit.at, end)
   const alignment = boundary !== undefined && boundary < 30 ? 'left' : boundary !== undefined && boundary > 70 ? 'right' : 'center'
   return (
@@ -39,7 +41,7 @@ export function Gauge({ label, value, end, startLabel, endLabel, limit }: GaugeP
           </span>
         </div>
       )}
-      <div className="gauge" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={Math.max(1, end)} aria-valuenow={filled * Math.max(0, end) / 100}>
+      <div className="gauge" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={Math.max(1, end)} aria-valuenow={valueShown}>
         <i style={{ width: `${filled}%` }} />
         {limit?.caution === true && boundary !== undefined && filled > boundary ? <span className="gauge-caution" style={{ left: `${boundary}%`, width: `${filled - boundary}%` }} /> : null}
         {limit === undefined ? null : <span className="limit" data-caution={limit.caution || undefined} style={{ left: `${percentOf(limit.at, end)}%` }} />}

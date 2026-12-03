@@ -2,15 +2,18 @@
 import SwiftUI
 
 /// Spacing, colors and the flat rules shared by the screens (the owner's design rules, agency#1538): no frame, fill or shadow on a section (a hairline and space tell
-/// sections apart), one small radius, a notice as a thin rule at its left, a selected row as a rule and a light fill. Colors come from the system, so light and dark and
-/// the user's accent follow the device.
+/// sections apart), two corners, a notice as a thin rule at its left, a selected row as a rule and a light fill. Colors come from the system, so light and dark and the
+/// user's accent follow the device.
 enum Theme {
     static let gutter: CGFloat = 16
     static let spacing: CGFloat = 12
-    /// The one small radius, for controls and light fills: nothing is rounder, and a bar is nearly square.
-    static let corner: CGFloat = 4
-    /// The radius of a tag, a label that is not a button.
-    static let tagCorner: CGFloat = 3
+    /// The corner of what is pressed or typed on one line (a button, a chip, a tag, an icon button, a one-line field): fully round, a capsule.
+    static let controlCorner = Capsule()
+    /// The corner of what holds more (a panel, a multi-line field, a bubble, a sheet, a notice that has a frame): 20 points.
+    static let panelCorner: CGFloat = 20
+    /// The small rounding that belongs to neither: the fill and rule of the selected row, and the track and stripe of a bar. They are not controls or panels.
+    static let rowCorner: CGFloat = 4
+    static let barCorner: CGFloat = 2
     /// The width of the rule at the left of a notice and of a selected row.
     static let ruleWidth: CGFloat = 3
     /// The thickness of the line under the tab that is shown.
@@ -48,11 +51,11 @@ extension View {
         padding(.vertical, Theme.spacing)
             .padding(.horizontal, Theme.rowInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? Theme.selectedFill : Color.clear, in: RoundedRectangle(cornerRadius: Theme.corner))
+            .background(selected ? Theme.selectedFill : Color.clear, in: RoundedRectangle(cornerRadius: Theme.rowCorner))
             .overlay(alignment: .leading) {
                 if selected {
                     Color.accentColor.frame(width: Theme.ruleWidth)
-                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.corner, bottomLeadingRadius: Theme.corner))
+                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.rowCorner, bottomLeadingRadius: Theme.rowCorner))
                 }
             }
             .overlay(alignment: .top) { Theme.hairline.frame(height: 1) }
@@ -74,7 +77,7 @@ extension View {
     }
 }
 
-/// A small label such as a request's kind: a square-cornered tag, never a pill.
+/// A small label such as a request's kind: round as a control is, though it is not a button.
 struct Tag: View {
     let text: String
     var color: Color = .accentColor
@@ -85,7 +88,7 @@ struct Tag: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .foregroundStyle(color)
-            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.tagCorner))
+            .background(color.opacity(0.14), in: Theme.controlCorner)
             .fixedSize()
     }
 }

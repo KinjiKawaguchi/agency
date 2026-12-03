@@ -70,6 +70,13 @@ export function openItems(teams: readonly Team[]): DeskItem[] {
 /** The requests the viewer has to decide, across every team: the number on the desk's tab and on the app icon. */
 export const countWaitingOnOwner = (teams: readonly Team[]): number => openItems(teams).filter((item) => item.isMine).length
 
+/** The same count for each team of one org that has any, in the teams' order: which teams of the org the viewer's answers are wanted in. */
+export const waitingPerTeam = (teams: readonly Team[], org: string): Array<{ team: Team; count: number }> =>
+  teams.flatMap((team) => {
+    const count = team.view.org === org ? countWaitingOnOwner([team]) : 0
+    return count === 0 ? [] : [{ team, count }]
+  })
+
 export interface Situation {
   waitingOnYou: number
   working: number

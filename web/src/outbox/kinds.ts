@@ -3,6 +3,7 @@ import type { ApiClient } from '../api/client'
 import { CONVERSATIONS_KEY, DECISIONS_KEY, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import type { EntryKind, KeptDecision, KeptMessage, OutboxEntry } from './entry'
 import { refusalOf, type Refusal } from './priorityRefusal'
+import { ticketRefusalOf } from './ticketRefusal'
 
 /** Where discarding a failed entry gives what was typed back to: the desk's draft of the request, the conversation's composer, or nowhere. */
 export type DraftReturn = 'desk' | 'conversation' | 'none'
@@ -30,6 +31,8 @@ export const KIND_BEHAVIORS: Behaviors = {
   answer: { send: sendEnvelope, draftReturnsTo: 'desk', refusalOf: () => undefined, invalidates: decisionReads },
   // A priority answers no request, so there is no draft of the desk to give back; the refusals of the owner-only route have words of their own.
   priority: { send: sendEnvelope, draftReturnsTo: 'none', refusalOf, invalidates: decisionReads },
+  // A new ticket answers no request either, so nothing of the desk is given back (the dialog that made it keeps what was typed until the node takes it); the refusals of the owner-only kind have words of their own.
+  ticket: { send: sendEnvelope, draftReturnsTo: 'none', refusalOf: ticketRefusalOf, invalidates: decisionReads },
   // A message answers no request and is no decision: what the node says of it is in its conversation.
   message: { send: sendMessage, draftReturnsTo: 'conversation', refusalOf: () => undefined, invalidates: () => [CONVERSATIONS_KEY] },
 }

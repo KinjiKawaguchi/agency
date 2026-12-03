@@ -1,11 +1,11 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { I18nProvider } from '../../../i18n'
 import { fingerprintOf, MockFrame, READY_WAIT_MS, READY_WORD, RELAY_PATH } from './MockFrame'
 
 const html = '<p style="color:red">A mock</p>'
-const props = { title: 'Screen A', html, fallback: 'A list with two rows.' }
+const props = { title: 'Screen A', author: 'Lead', html, fallback: 'A list with two rows.' }
 const draw = (shown = props) => render(<I18nProvider initial="en"><MockFrame {...shown} /></I18nProvider>)
-const frameOf = (): HTMLIFrameElement => screen.getByTitle('Screen A') as HTMLIFrameElement
+const frameOf = (): HTMLIFrameElement => screen.getByTitle('Lead’s mock') as HTMLIFrameElement
 /** What the frame's page says to the app, as the browser delivers it: the page's window is the source. */
 const say = (data: unknown, source: unknown) => act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: source as MessageEventSource })))
 const spyOnFrame = () => vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
@@ -57,7 +57,7 @@ describe('the frame that draws a request’s mock', () => {
     expect(frameOf().className).toContain('is-waiting')
     expect(screen.getByRole('status')).toHaveTextContent('Drawing the mock…')
     act(() => void vi.advanceTimersByTime(READY_WAIT_MS + 1))
-    expect(screen.queryByTitle('Screen A')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Lead’s mock')).not.toBeInTheDocument()
     expect(screen.getByText('The mock could not be drawn here. What it shows:')).toBeInTheDocument()
     expect(screen.getByText('A list with two rows.')).toBeInTheDocument()
   })
@@ -81,8 +81,22 @@ describe('the frame that draws a request’s mock', () => {
     expect(fingerprintOf('a')).not.toBe(fingerprintOf('b'))
   })
 
-  it('names the frame by its title, or by a word of the page’s when it has none', () => {
-    draw({ ...props, title: undefined as unknown as string })
-    expect(screen.getByTitle('Mock')).toBeInTheDocument()
+  it('has a heading that says whose mock it is, and names the frame by the same words, in the viewer’s language', () => {
+    draw()
+    expect(screen.getByText('Lead’s mock')).toHaveClass('inbox-exp-title')
+    expect(frameOf()).toHaveAttribute('title', 'Lead’s mock')
+    cleanup()
+    render(<I18nProvider initial="ja"><MockFrame {...props} author="リード" /></I18nProvider>)
+    expect(screen.getByText('リード のモック')).toBeInTheDocument()
+    expect(screen.getByTitle('リード のモック')).toBeInTheDocument()
+  })
+
+  it('says the heading and the part’s own title with the words when the frame cannot be drawn', () => {
+    vi.useFakeTimers()
+    draw()
+    act(() => void vi.advanceTimersByTime(READY_WAIT_MS + 1))
+    expect(screen.getByText('Lead’s mock')).toBeInTheDocument()
+    expect(screen.getByText('Screen A')).toBeInTheDocument()
+    expect(screen.getByText('A list with two rows.')).toBeInTheDocument()
   })
 })

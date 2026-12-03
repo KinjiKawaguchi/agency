@@ -21,7 +21,7 @@ struct ChartCrumbsView: View {
 }
 
 /// The screens a team the chart is focused on is reached from, as links on its heading: a tap on a node of the chart does not open them. The desk opens on
-/// the team and the results on its org, as the web's links do (`web/src/orgchart/TeamPages.tsx`); the participants' page is not scoped there either.
+/// the team and the results on its org, as the web's links do; the participants' page is not scoped there either.
 struct ChartScreenLinks {
     let openPeople: () -> Void
     let openDesk: (TeamScope) -> Void

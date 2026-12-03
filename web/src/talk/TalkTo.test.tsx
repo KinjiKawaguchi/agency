@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { sampleTeamView, type TeamView } from '../api/teamview'
 import { createApiClient } from '../api/client'
-import { NOT_IN_IMAGE } from '../org/exportImage'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
@@ -17,19 +16,18 @@ const viewWith = (talkWith: Readonly<Record<string, string>>): TeamView => ({
 
 beforeEach(() => window.localStorage.clear())
 
-describe('"Talk to" on the org chart', () => {
+describe('"Talk to" on the org screen', () => {
   const chartNode = (list: object) => createTestNode({ chart: 'sample', conversations: true, conversationAnswers: { list } })
-  const card = async (label: string): Promise<HTMLElement> => (await screen.findAllByText(label))[0]?.closest('li') as HTMLElement
+  const card = async (label: string): Promise<HTMLElement> => (await screen.findAllByText(label))[0]?.closest('[data-person]') as HTMLElement
 
-  it('is on the card of an org agent the node lists, opens its conversation, and is left out of a downloaded chart', async () => {
+  it('is on the row of an org agent the node lists, and opens its conversation', async () => {
     renderApp({ path: '/org', node: chartNode(listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' })])), enrolled: true })
     const link = await within(await card('App lead')).findByRole('link', { name: 'Talk to App lead' })
     expect(link).toHaveAttribute('href', '/talk/acme/app/lead')
     expect(link).toHaveTextContent('Talk to')
-    expect(link).toHaveAttribute(NOT_IN_IMAGE)
   })
 
-  it('is on no card the node does not list: another agent, a person, an agent of another org, and never as a disabled button', async () => {
+  it('is on no row the node does not list: another agent, a person, an agent of another org, and never as a disabled button', async () => {
     const list = listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' }), agent({ org: 'zed', team: 'ops', talkWith: 'dev', label: 'Dev', orgAgent: 'dev-lead' })])
     renderApp({ path: '/org', node: chartNode(list), enrolled: true })
     await within(await card('App lead')).findByRole('link', { name: 'Talk to App lead' })
@@ -38,7 +36,7 @@ describe('"Talk to" on the org chart', () => {
     expect(screen.queryByRole('button', { name: /Talk to/ })).not.toBeInTheDocument()
   })
 
-  it('is on no card toward a node that does not offer conversations, which is not asked for the list', async () => {
+  it('is on no row toward a node that does not offer conversations, which is not asked for the list', async () => {
     const node = createTestNode({ chart: 'sample' })
     const asked: string[] = []
     const client = createApiClient((request) => {

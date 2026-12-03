@@ -27,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: scripts/check-conflict-markers.sh
 
   # A word the glossary rules out cannot come back in a screen's text.
@@ -34,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: scripts/check-words.sh
 
   # An existing test vector never changes: signatures made over its bytes would stop being valid. The test in
@@ -45,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - run: scripts/check-vectors-append-only.sh "origin/${GITHUB_BASE_REF:-main}"
 
@@ -53,12 +58,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: scripts/check-doc-translations.sh
 
   rust:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable
@@ -89,6 +98,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -141,6 +152,8 @@ jobs:
         working-directory: apple/AgencyKit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: swift test
       # The optimizer's build of the same tests: a crash that only the optimized build has (the 0.3.1 app ended at launch on a method passed on unapplied) shows here and not in the debug run.
       # This runs on Linux, so it cannot see what only the Apple compiler does; the same command on a Mac does, and `docs/apple.md` says to run it there before an Apple release is cut.
@@ -151,6 +164,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check the scripts
         run: shellcheck -x -P SCRIPTDIR apple/scripts/*.sh apple/scripts/lib/*.sh apple/scripts/test/run.sh apple/scripts/test/fakes/*
       - name: Test the scripts
@@ -163,6 +178,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Test the script that posts the week's flaky tests
         run: |
           shellcheck -x scripts/ci/flaky-weekly.sh scripts/test/flaky-weekly.sh scripts/test/flaky-fakes/*
@@ -237,6 +254,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-tags: true
       - run: scripts/ci/check-release-snapshot.sh
 
@@ -244,6 +262,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: web
         name: Check for the web client
         run: echo "present=$([ -f web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -271,6 +291,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: web
         name: Check for the web client
         run: echo "present=$([ -f web/e2e/screenshots.spec.ts ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -336,3 +358,40 @@ jobs:
             web/e2e-results
           if-no-files-found: ignore
           retention-days: 14
+
+  # A change to a workflow is read for what a tool finds in one pass: values from the event in a script, the permissions of a
+  # job, what a job checks out, what a fork's run can reach (zizmor), and the syntax and expressions (actionlint). Every finding
+  # is fixed, or accepted in .github/zizmor.yml with its issue and a date (check-zizmor-ignores.sh). The job is not among the
+  # required checks yet: the lead adds it once it has run clean on the pull requests that change a workflow.
+  workflow-lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that each accepted finding names its issue and a date
+        run: |
+          shellcheck -x scripts/ci/check-zizmor-ignores.sh scripts/test/zizmor-ignores.sh
+          scripts/ci/check-zizmor-ignores.sh
+          scripts/test/zizmor-ignores.sh
+      # The binary is the release's, checked against the checksum written here. actionlint runs shellcheck on the scripts of the
+      # steps, which the runner has. The runner label ubuntu-26.04 is named in .github/actionlint.yaml.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+      - name: Check the workflows with actionlint
+        run: '"$RUNNER_TEMP/actionlint"'
+      - name: Check the workflows with zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows
+          min-severity: medium
+          advanced-security: false
+          version: 1.33.1

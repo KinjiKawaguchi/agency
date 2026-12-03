@@ -19,3 +19,17 @@
   .budget-share { display: none; }
   .budget-row > a { text-wrap: balance; }
 }
+
+.allocation-row { grid-template-columns: minmax(0, 1fr) minmax(80px, 2fr) 7ch 48px; }
+.allocation-unset { min-width: 0; }
+.allocation-row > a { min-height: 40px; display: flex; align-items: center; }
+.allocation-share { text-align: right; }
+@media (max-width: 520px) {
+  .allocation-row { grid-template-columns: minmax(0, 1fr) 7ch 48px; }
+  .allocation-row > a { grid-column: 1 / -1; }
+}
+.budget-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
+.budget-heading h3 { margin: 0 0 8px; font-size: 16px; }
+.budget-actions { display: contents; }
+.budget-actions .btn { min-height: 40px; }
+.budget-waiting, .budget-exceeded { flex-basis: 100%; order: 1; }

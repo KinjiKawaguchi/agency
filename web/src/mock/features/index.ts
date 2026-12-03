@@ -23,9 +23,11 @@ const teamNodeNoticesFeature = listedFeature('teamNodeNotices', 'teamNodeNotices
 /** A node that takes a priority decision, and one that serves a request's explanation: what each changes is read by the node where it happens. */
 const prioritizeFeature = listedFeature('prioritize', 'prioritize')
 const richRequestsFeature = listedFeature('richRequests', 'richRequests')
+/** A node that takes a new ticket as a decision: the envelope kind `createTicket` answers no request, and the log keeps it. */
+const createTicketFeature = listedFeature('createTicket', 'createTicket')
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, prioritizeFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, createTicketFeature, evaluationFeature, historyFeature, membersFeature, outcomesFeature, prioritizeFeature, pushDeviceFeature, pushTokensFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

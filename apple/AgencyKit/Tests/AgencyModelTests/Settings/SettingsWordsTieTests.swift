@@ -26,6 +26,8 @@ struct SettingsWordsTieTests {
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
         "rows.members", "rows.history", "about.members", "about.history",
+        // The voice input row (agency#1654): the web's first; the iPhone's row follows in AgencyiOS's change and ties them. Its own block (`voice.*`) is named by its prefix below.
+        "groups.input", "rows.voice", "about.voice", "values.unavailable",
     ]
 
     @Test("each word of the settings is the web's")
@@ -40,9 +42,10 @@ struct SettingsWordsTieTests {
     @Test("the web has no setting word that is neither compared nor named")
     func nothingUnseen() throws {
         let web = try WebWords.named("settingsScreen")
-        let seen = Set(Self.settingsPairs().map(\.key)).union(Self.notInTheAppYet)
+        let voice = Set(web.entries.keys.filter { $0.hasPrefix("voice.") })
+        let seen = Set(Self.settingsPairs().map(\.key)).union(Self.notInTheAppYet).union(voice)
         #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
-        #expect(seen.subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
+        #expect(seen.subtracting(voice).subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(voice).subtracting(Set(web.entries.keys)).sorted())")
     }
 
     /// The web names this browser, and the app names itself: the words are the same with the one name changed.

@@ -245,8 +245,11 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   const accept = async (view: TeamView, body: AnswerWith & { id?: string; signer?: string; text: string; choice?: string; choiceLabel?: string; title?: string }): Promise<Response> => {
     // A priority answers no request: the node keeps it in its log and the team's runtime writes the board.
     if (body.kind === 'prioritize' && options.prioritize !== true) return failure(400, 'malformed body')
-    const target = body.kind === 'prioritize' ? undefined : view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
-    if (target === undefined && body.kind !== 'prioritize') return failure(404, 'That request is not open.')
+    // A new ticket answers no request either: a node without the capability refuses the kind, as an older node does.
+    if (body.kind === 'createTicket' && options.createTicket !== true) return failure(400, 'malformed body')
+    const answersNoRequest = body.kind === 'prioritize' || body.kind === 'createTicket'
+    const target = answersNoRequest ? undefined : view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
+    if (target === undefined && !answersNoRequest) return failure(404, 'That request is not open.')
     received = [...received, { org: view.org, team: view.team, answerWith: target?.answerWith ?? { kind: body.kind, target: body.target }, title: body.title ?? '', text: body.text, ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel })}]
     if (target !== undefined) views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.filter((one) => one !== target) }]])
     const outcome = options.outcome ?? 'applied'
