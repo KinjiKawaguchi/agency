@@ -27,6 +27,26 @@ mod tests {
     }
 
     #[test]
+    fn root_changes_put_each_value_where_each_language_puts_it() {
+        assert_eq!(
+            Words::English.root_add_member("Bob", "bob"),
+            "Add member Bob (bob)"
+        );
+        assert_eq!(
+            Words::Japanese.root_add_device("Laptop", "bob"),
+            "bob のブラウザやアプリ「Laptop」の追加"
+        );
+        assert_eq!(
+            Words::Japanese.root_remove_device("d-1", "bob"),
+            "bob のブラウザやアプリ d-1 の取り外し"
+        );
+        assert_eq!(
+            Words::Japanese.root_unknown_change(),
+            "この画面では説明できない変更"
+        );
+    }
+
+    #[test]
     fn each_failed_read_has_its_own_reason_in_each_language() {
         for words in [Words::English, Words::Japanese] {
             let reasons = [
