@@ -132,7 +132,7 @@ async fn a_node_that_names_only_the_android_app_hands_over_through_the_link() {
 }
 
 #[tokio::test]
-async fn the_scheme_and_the_deprecated_form_stay_the_apple_apps() {
+async fn the_scheme_stays_the_apple_apps_and_state_alone_is_no_form() {
     let running = behind_access_with(|access| {
         access
             .with_android_app(Some(android(PACKAGE, &[FINGERPRINT])))
@@ -155,13 +155,13 @@ async fn the_scheme_and_the_deprecated_form_stay_the_apple_apps() {
         "the setting is on, so it is not what the owner is told to set: {said}"
     );
 
-    let deprecated = handoff(&running, &format!("state={STATE}"), "alice@example.com")
+    let state_alone = handoff(&running, &format!("state={STATE}"), "alice@example.com")
         .send()
         .await
         .unwrap();
-    assert_eq!(deprecated.status(), StatusCode::BAD_REQUEST);
-    assert!(header(deprecated.headers(), "location").is_none());
-    assert!(deprecated.text().await.unwrap().contains("access.appId"));
+    assert_eq!(state_alone.status(), StatusCode::BAD_REQUEST);
+    assert!(header(state_alone.headers(), "location").is_none());
+    assert!(state_alone.text().await.unwrap().contains("challenge"));
 }
 
 #[tokio::test]
