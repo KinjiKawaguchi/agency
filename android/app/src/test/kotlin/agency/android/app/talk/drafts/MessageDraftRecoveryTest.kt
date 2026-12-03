@@ -8,7 +8,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-@org.junit.Ignore("#1857")
 class MessageDraftRecoveryTest {
     @get:Rule val temporary = TemporaryFolder()
     private val directory get() = File(temporary.root, "drafts")

@@ -10,12 +10,10 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.Random
 import org.junit.Assert.*
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-@Ignore("#1857: durable message drafts")
 class MessageDraftStoreTest {
     @get:Rule val temporary = TemporaryFolder()
     private val scope = DraftScope(KeyScope("https://example.test", "alice"), ConversationKey("acme", "app", "builder"))
@@ -123,7 +121,7 @@ class MessageDraftStoreTest {
 
     @Test fun aCorruptHomeCanBeDiscardedWithoutReadingItsContents() {
         val ticket = save("secret draft")
-        directory.listFiles()!!.single().writeText("not JSON")
+        directory.listFiles()!!.single { it.extension == "json" }.writeText("not JSON")
         assertThrows(DraftUnavailable::class.java) { store().read(scope) }
         store().removeHome(scope.owner.origin)
         assertEquals("", store().read(scope).text)
@@ -137,7 +135,7 @@ class MessageDraftStoreTest {
         assertNull(failure.cause)
         assertEquals("The message draft is unavailable", failure.message)
         assertEquals("committed", store().read(scope).text)
-        assertEquals(1, directory.listFiles()!!.size)
+        assertEquals(2, directory.listFiles()!!.size)
     }
 
     @Test fun oversizedDraftIsRefusedWithoutReplacingTheExistingDraft() {
@@ -148,7 +146,7 @@ class MessageDraftStoreTest {
 
     @Test fun malformedAndUnsupportedFilesAreNotEmptyDrafts() {
         save("committed")
-        val file = directory.listFiles()!!.single()
+        val file = directory.listFiles()!!.single { it.extension == "json" }
         for (text in listOf("{}", "{\"version\":99}", "null", "[1]")) {
             file.writeText(text)
             assertThrows(DraftUnavailable::class.java) { store().read(scope) }

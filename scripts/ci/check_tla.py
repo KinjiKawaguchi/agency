@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the TLA+ model of the held owner change (spec/owner-changes) with TLC.
+"""Checks a named TLA+ model with TLC; the default is the held owner change (spec/owner-changes).
 
 1. TLC checks the model with every invariant of HeldOwnerChange.cfg, and must find no error.
 2. Each deliberate break of breaks.json (an edit that undoes one rule of the code) is applied to a copy of the model,
@@ -11,12 +11,13 @@
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
-    scripts/ci/check_tla.py [--jar PATH] [--workers N]
+    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--spec-dir PATH --module NAME]
 """
 import argparse
 import hashlib
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,22 +41,22 @@ def tools(path: pathlib.Path) -> pathlib.Path:
     return path
 
 
-def config_with(invariants: list[str]) -> str:
-    """HeldOwnerChange.cfg with its INVARIANTS section replaced by `invariants`."""
-    text = (SPEC_DIR / f"{MODULE}.cfg").read_text()
+def config_with(invariants: list[str], directory=None, name=MODULE) -> str:
+    """The selected configuration with its INVARIANTS section replaced by `invariants`."""
+    text = ((directory or SPEC_DIR) / f"{name}.cfg").read_text()
     head = text.split("INVARIANTS", 1)[0]
     return head + "INVARIANTS\n" + "".join(f"    {name}\n" for name in invariants)
 
 
-def tlc(jar: pathlib.Path, workers: int, module: str, config: str) -> str:
+def tlc(jar: pathlib.Path, workers: int, module: str, config: str, name=MODULE) -> str:
     """Runs TLC on `module` (the text of the model) with `config`, in a directory of its own, and gives its output."""
     with tempfile.TemporaryDirectory() as work:
         place = pathlib.Path(work)
-        (place / f"{MODULE}.tla").write_text(module)
-        (place / f"{MODULE}.cfg").write_text(config)
+        (place / f"{name}.tla").write_text(module)
+        (place / f"{name}.cfg").write_text(config)
         run = subprocess.run(
             ["java", "-XX:+UseParallelGC", "-cp", str(jar), "tlc2.TLC", "-workers", str(workers), "-deadlock",
-             "-cleanup", "-metadir", str(place / "states"), "-config", f"{MODULE}.cfg", f"{MODULE}.tla"],
+             "-cleanup", "-metadir", str(place / "states"), "-config", f"{name}.cfg", f"{name}.tla"],
             cwd=place, capture_output=True, text=True, check=False,
         )
         return run.stdout + run.stderr
@@ -67,29 +68,37 @@ def summary(output: str) -> str:
     return "\n".join(line for line in output.splitlines() if any(word in line for word in wanted))
 
 
-def unmatched(invariants: list[str], breaks: list[dict]) -> list[str]:
+def unmatched(invariants: list[str], breaks: list[dict], name=MODULE) -> list[str]:
     """What keeps the configuration's invariants and the breaks' from being the same list, but `TypeOK`."""
     broken = {one["invariant"] for one in breaks}
-    unchecked = [f"break '{one['break']}' names {one['invariant']}, which {MODULE}.cfg does not check"
+    unchecked = [f"break '{one['break']}' names {one['invariant']}, which {name}.cfg does not check"
                  for one in breaks if one["invariant"] not in invariants]
-    unbroken = [f"{MODULE}.cfg checks {name}, which no break shows to be live"
-                for name in invariants if name != "TypeOK" and name not in broken]
+    unbroken = [f"{name}.cfg checks {invariant}, which no break shows to be live"
+                for invariant in invariants if invariant != "TypeOK" and invariant not in broken]
     return unchecked + unbroken
+
+
+def module_name(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", value):
+        raise argparse.ArgumentTypeError("expected a TLA+ module identifier")
+    return value
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--spec-dir", type=pathlib.Path, default=SPEC_DIR)
+    parser.add_argument("--module", type=module_name, default=MODULE)
     args = parser.parse_args()
     jar = tools(args.jar)
-    module = (SPEC_DIR / f"{MODULE}.tla").read_text()
-    invariants = (SPEC_DIR / f"{MODULE}.cfg").read_text().split("INVARIANTS", 1)[1].split()
-    breaks = json.loads((SPEC_DIR / "breaks.json").read_text())
-    failed = unmatched(invariants, breaks)
+    module = (args.spec_dir / f"{args.module}.tla").read_text()
+    invariants = (args.spec_dir / f"{args.module}.cfg").read_text().split("INVARIANTS", 1)[1].split()
+    breaks = json.loads((args.spec_dir / "breaks.json").read_text())
+    failed = unmatched(invariants, breaks, args.module)
 
-    print(f"== {MODULE}: every invariant ({', '.join(invariants)})", flush=True)
-    output = tlc(jar, args.workers, module, config_with(invariants))
+    print(f"== {args.module}: every invariant ({', '.join(invariants)})", flush=True)
+    output = tlc(jar, args.workers, module, config_with(invariants, args.spec_dir, args.module), args.module)
     print(summary(output), flush=True)
     if "Model checking completed. No error has been found." not in output:
         print(output)
@@ -105,7 +114,7 @@ def main() -> int:
         else:
             invariant = one["invariant"]
             print(f"== break: {one['break']} -> {invariant} must be violated", flush=True)
-            output = tlc(jar, args.workers, broken, config_with([invariant]))
+            output = tlc(jar, args.workers, broken, config_with([invariant], args.spec_dir, args.module), args.module)
             print(summary(output), flush=True)
             if f"Invariant {invariant} is violated" not in output:
                 failed.append(f"break '{one['break']}': TLC found no counterexample to {invariant}")
