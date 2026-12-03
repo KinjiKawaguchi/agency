@@ -19,5 +19,8 @@ thiserror.workspace = true
 ts-rs.workspace = true
 time.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
