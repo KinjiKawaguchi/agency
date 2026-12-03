@@ -1,8 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
-import { TAB_VIEWS } from './tabs'
+import { Skeleton } from '../shared/Skeleton'
+import { TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
 import { UNIT_TABS, type UnitTab } from './unitTabs'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -17,6 +18,27 @@ interface Props {
   assignee?: string | undefined
 }
 
+const everyone = (): TabAccess => 'available'
+
+/** How long the row waits for the answers: a read that is slow does not leave it a bar for good, the tabs it has not heard of come in, and each shows its own state. */
+const WAIT_MS = 6000
+
+/**
+ * What each tab needs, asked of its entry in the registry in the tabs' fixed order (so the hooks are called in the same order each time): the tabs the viewer
+ * may have, in order, and whether every answer is in.
+ */
+function useTabs(props: TabProps): { shown: readonly UnitTab[]; isReading: boolean } {
+  const access = UNIT_TABS.map((one) => (TAB_VIEWS[one]?.useAccess ?? everyone)(props))
+  const [isLate, setIsLate] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLate(true), WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  const isReading = !isLate && access.includes('loading')
+  // Only a node that says no hides a tab: one that has not answered yet (late) or failed to is kept, and its frame says what is the matter.
+  return { shown: UNIT_TABS.filter((_, index) => access[index] !== 'none'), isReading }
+}
+
 /**
  * The page of one unit, the right side of the org screen: its name, its head, and the tabs of what the unit has. Each tab is an empty frame until the
  * slice of the screen that fills it (state, tasks, budget, goal, results), so the page never shows a value the node has not given.
@@ -25,6 +47,13 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const text = t.orgUnits.page
+  const { shown: tabs, isReading } = useTabs({ org, chart, unit })
+  // The address names a tab the viewer may not have, now that every answer is in: the first they may have is shown instead, and the address says so.
+  const first = tabs[0]
+  const isHidden = !isReading && !tabs.includes(tab) && first !== undefined
+  useEffect(() => {
+    if (isHidden) void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab: first }, replace: true })
+  }, [isHidden, navigate, unit, org, first])
   const shown = chart.units.find((one) => one.id === unit)
   if (shown === undefined) {
     return (
@@ -37,7 +66,8 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
       </div>
     )
   }
-  const View = TAB_VIEWS[tab]
+  // The tab shown is drawn once it is known that the viewer may have it; a tab with no entry is an empty frame.
+  const View = isReading || !tabs.includes(tab) ? undefined : TAB_VIEWS[tab]?.view
   const head = shown.head === undefined ? undefined : chart.members.find((member) => member.id === shown.head)
   return (
     <div className="unit-page">
@@ -46,13 +76,20 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
         <h2>{shown.label}</h2>
         {head === undefined ? null : <p className="muted">{text.head(head.label)}</p>}
       </header>
-      <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
-        {UNIT_TABS.map((one) => (
-          <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
-            {text.tabs[one]}
-          </Link>
-        ))}
-      </nav>
+      {isReading ? (
+        // Which tabs the viewer may have is not known yet: the row comes whole, in the order of the mock, once it is, so that no tab is put in among the others later.
+        <div className="unit-tabs unit-tabs-reading" aria-hidden="true">
+          <Skeleton kind="short" />
+        </div>
+      ) : (
+        <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
+          {tabs.map((one) => (
+            <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+              {text.tabs[one]}
+            </Link>
+          ))}
+        </nav>
+      )}
       <div className="unit-frame" role="region" aria-label={text.tabs[tab]}>
         {View === undefined ? null : (
           <Suspense fallback={null}>

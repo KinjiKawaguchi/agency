@@ -5,8 +5,8 @@
     "Markdown": 54000,
     "SettingsPage": 27000,
     "BudgetTab": 25000,
-    "TasksTab": 30000,
-    "NewTaskSheet": 32000
+    "TasksTab": 32000,
+    "NewTaskSheet": 33000
   },
   "loadDefaultGzip": 24000,
   "totalJsGzip": 400000,
