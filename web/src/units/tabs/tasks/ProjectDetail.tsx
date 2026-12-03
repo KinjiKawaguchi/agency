@@ -1,5 +1,7 @@
+import type { OrgChart } from '../../../api/clientApi'
 import { useI18n } from '../../../i18n'
 import { Gauge } from '../../../shared/Gauge'
+import { AimProperty } from './AimProperty'
 import { DetailShell, Property } from './DetailShell'
 import { StateIcon } from './icons'
 import { PriorityRow } from './PriorityRow'
@@ -9,6 +11,10 @@ import '../../../i18n/areas/unitTasks'
 
 interface ProjectDetailProps {
   org: string
+  /** The org's chart, as the page read it: the KPIs and the units' targets an aim is shown with. */
+  chart: OrgChart
+  /** The unit whose page it is. */
+  unit: string
   project: Project
   /** Every task of the unit: those of the project are drawn in groups by state. */
   tasks: readonly Task[]
@@ -22,8 +28,8 @@ interface ProjectDetailProps {
   onClose: () => void
 }
 
-/** The detail of a project: how far it is, the tasks of it by state, and its properties. Its aim has no place yet, and says so. */
-export function ProjectDetail({ org, project, tasks, teamName, teamNameOf, selected, backTo, onOpenTask, onClose }: ProjectDetailProps) {
+/** The detail of a project: how far it is, the tasks of it by state, and its properties, what it aims at among them. */
+export function ProjectDetail({ org, chart, unit, project, tasks, teamName, teamNameOf, selected, backTo, onOpenTask, onClose }: ProjectDetailProps) {
   const { t, fmt } = useI18n()
   const text = t.unitTasks.detail
   const { epic } = project
@@ -56,7 +62,9 @@ export function ProjectDetail({ org, project, tasks, teamName, teamNameOf, selec
             <span className="ut-tag">{epic.assignee ?? t.unitTasks.row.unassigned}</span>
           </Property>
           <Property name={text.team}>{teamName}</Property>
-          <Property name={text.aim}>{text.noAim}</Property>
+          <Property name={text.aim}>
+            <AimProperty org={org} chart={chart} team={project.team} epic={epic.ref} teamName={teamName} isTeamsPage={unit === project.team} />
+          </Property>
         </>
       }
     />

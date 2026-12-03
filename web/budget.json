@@ -5,8 +5,8 @@
     "Markdown": 54000,
     "SettingsPage": 27000,
     "BudgetTab": 26000,
-    "TasksTab": 17000,
-    "NewTaskSheet": 19000,
+    "TasksTab": 19000,
+    "NewTaskSheet": 21000,
     "HeldTasks": 25000
   },
   "loadDefaultGzip": 24000,

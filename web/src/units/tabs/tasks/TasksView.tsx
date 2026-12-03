@@ -207,6 +207,8 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
       {projectOpened === undefined ? null : (
         <ProjectDetail
           org={answer.org}
+          chart={chart}
+          unit={unit}
           project={projectOpened}
           tasks={tasks}
           teamName={label(projectOpened.team)}
