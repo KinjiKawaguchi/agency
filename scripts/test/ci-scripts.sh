@@ -117,6 +117,10 @@ case "$(cat "$work/summary")" in *"Every mutant"*) fail "a broken run says every
 mutants hung
 case "$(cat "$work/summary")" in *"stopped on an error"*) fail "a timeout is called an error: $(cat "$work/summary")" ;; esac
 
+mutants none
+expect "a share with no mutant exits 0" "$status" 0
+summary_has "none" "No mutant fell to this share."
+
 mutants nobase
 expect "a baseline that fails judges nothing and fails the run, so that it is seen" "$status" 1
 summary_has "no baseline" "No mutant was judged (cargo-mutants exit 4)."

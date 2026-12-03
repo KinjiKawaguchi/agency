@@ -43,8 +43,12 @@ set -e
 
 outcomes="${work}/mutants.out/outcomes.json"
 if [ ! -f "${outcomes}" ]; then
+  if [ "${status}" -eq 0 ]; then
+    printf '%s\n\nNo mutant fell to this share.\n' "${title}" | say
+    exit 0
+  fi
   printf '%s\n\nNo mutant was judged (cargo-mutants exit %s).\n' "${title}" "${status}" | say
-  [ "${status}" -eq 0 ] && exit 0 || exit 1
+  exit 1
 fi
 
 judged="$(jq '.total_mutants' "${outcomes}")"

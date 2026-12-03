@@ -9,6 +9,7 @@
 #   missed  one caught, one survives, one times out, one does not compile (exit 2)
 #   hung    one caught, one times out, none survives                      (exit 3)
 #   broke   one caught, then an error of its own (a full disk)     (exit 1)
+#   none    no mutant in this share: nothing is written                    (exit 0)
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
 #   slow    waits to be interrupted, then writes the one it judged (exit 1)
 echo "$*" >> "${FAKE_STATE:?}/calls"
@@ -40,6 +41,7 @@ if [ "${1:-}" = mutants ]; then
       echo "ERROR Worker thread failed: No space left on device" >&2
       exit 1
       ;;
+    none) ;;
     nobase) echo "ERROR baseline failed" >&2; exit 4 ;;
     slow)
       trap 'write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"; exit 1' INT
