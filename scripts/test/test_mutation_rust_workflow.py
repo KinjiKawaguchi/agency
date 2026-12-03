@@ -157,6 +157,31 @@ class ClientProtocolJob(unittest.TestCase):
                     self.assertEqual(output.read_text(), f'any={expected}\n')
                     self.assertEqual('changes no Rust line of crates/agency-client-protocol' in summary.read_text(), expected == 'false')
 
+    def test_a_diff_that_fails_fails_the_step_and_is_not_read_as_no_change(self) -> None:
+        """An unresolvable base must not read as "no Rust line", which would skip the job and pass it (the step runs under `bash -eo pipefail`)."""
+        look = next(step for step in self.steps if step.get('id') == 'touched')
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder) / 'repo'
+            repo.mkdir()
+            git = lambda *args: subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args], check=True, capture_output=True, text=True)  # noqa: E731
+            git('init', '-q', '-b', 'main')
+            git('commit', '-q', '--allow-empty', '-m', 'base')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            (repo / 'crates' / 'agency-client-protocol' / 'src').mkdir(parents=True)
+            (repo / 'crates' / 'agency-client-protocol' / 'src' / 'lib.rs').write_text('fn a() {}\n')
+            git('add', '-A')
+            git('commit', '-q', '-m', 'change')
+            for base, wanted in (('main', 0), ('', 1), ('gone', 1)):
+                with self.subTest(base=base):
+                    output, summary = Path(folder) / 'output', Path(folder) / 'summary'
+                    output.write_text('')
+                    summary.write_text('')
+                    env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary), 'BASE_REF': base}
+                    done = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', look['run']], cwd=repo, env=env, capture_output=True, text=True)
+                    self.assertEqual(done.returncode == 0, wanted == 0, done.stderr)
+                    self.assertEqual(output.read_text(), 'any=true\n' if wanted == 0 else '', 'a failed diff names no answer')
+                    self.assertNotIn('changes no Rust line', summary.read_text())
+
     def test_it_builds_with_the_toolchain_and_the_mutants_the_other_jobs_use_and_not_with_the_cache_of_the_root_workspace(self) -> None:
         uses = {step['uses'].split('@')[0]: step for step in self.steps if 'uses' in step}
         other = {step['uses']: step for step in self.document['jobs']['mutation-rust']['steps'] if 'uses' in step}

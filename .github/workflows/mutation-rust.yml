@@ -124,7 +124,9 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ -n "$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')" ]; then
+          # Its own statement: a diff that fails (a base that does not resolve) fails the step, and is not read as "no Rust line" inside a test.
+          changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
+          if [ -n "${changed}" ]; then
             echo "any=true" >> "$GITHUB_OUTPUT"
           else
             echo "any=false" >> "$GITHUB_OUTPUT"
