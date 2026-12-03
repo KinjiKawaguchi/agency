@@ -100,6 +100,10 @@ jobs:
   # tested here too, against stand-ins, since no macOS job runs on GitHub's runners.
   linux-scripts:
     runs-on: ubuntu-latest
+    env:
+      # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
+      # for __pycache__ would make a place for a test to leave a file).
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,6 +112,8 @@ jobs:
         run: |
           shellcheck -x scripts/ci/flaky-weekly.sh scripts/test/flaky-weekly.sh scripts/test/flaky-fakes/*
           scripts/test/flaky-weekly.sh
+      - name: Test the check that an implementation keeps the criteria its issue was given as tests
+        run: python3 -m unittest discover -s scripts/test -p 'test_criteria_held.py'
       - name: Test what merge-ready by machine decides and writes
         run: python3 -m unittest discover -s scripts/test -p 'test_machine_ready.py'
       - name: Check the scripts
@@ -171,6 +177,14 @@ jobs:
         run: |
           shellcheck -x scripts/test/release-snapshot.sh
           scripts/test/release-snapshot.sh
+      - name: Test the check that the tests left the tree as it was
+        run: |
+          shellcheck -x scripts/ci/check-clean-tree.sh
+          python3 -I -B -m unittest discover -s scripts/test -p 'test_clean_tree*.py'
+      - name: Check that the tests left the tree as it was
+        run: |
+          set -o pipefail
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
 
   # The newest release of the node has its data and answers kept in testdata/releases/ (docs/releasing.md, "Keeping what the
   # release wrote"): what a later build is tested on reading. Keeping them is a step after the tag, so nothing else stops a release

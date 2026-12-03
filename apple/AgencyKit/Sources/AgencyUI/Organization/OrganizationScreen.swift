@@ -77,7 +77,7 @@ public struct OrganizationScreen: View {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
                 case .units:
-                    UnitsPage(store: orgChart, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
+                    UnitsPage(store: orgChart, tickets: tickets, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:

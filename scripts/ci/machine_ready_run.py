@@ -93,7 +93,12 @@ def lines(results: list[Result]) -> str:
 
 
 def give(gh, repo: str, number: int, head: str, results: list[Result], config: dict) -> str:
-    """Puts the label on after the checks, then says so once for this head; the daemon reads the label's time against the commit's."""
+    """Puts the label on after the checks, then says so once for this head; the daemon reads the label's time against the commit's.
+
+    The label is taken off and put on again when it is already there but older than the head's newest commit, so that its time is new. A reviewer
+    who gives a go on a head while this label is on must do the same (remove it, then add it): adding a label that is already on changes nothing,
+    and the daemon would read the machine's time, not the go's. A label whose last event is a person's is never touched by this workflow.
+    """
     current = read_pr(gh, repo, number)
     if current["head_sha"] != head or config["hold"] in current["labels"]:
         return "the pull request changed while it was read: nothing done"

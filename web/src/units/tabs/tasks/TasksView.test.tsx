@@ -397,6 +397,30 @@ describe('the detail of a task', () => {
     expect(await screen.findByText('Nothing has happened in the last 6 hours.')).toBeInTheDocument()
   })
 
+  it('says each kind of event of the task in its words: added, moved, a pull request opened and one merged', async () => {
+    const user = userEvent.setup()
+    const all: ActivityEvent[] = [
+      { id: 'k-1', at: ago(50), kind: 'itemAdded', ref: 'app#13', title: 'Ask', assignee: 'bob' },
+      { id: 'k-2', at: ago(40), kind: 'statusChanged', ref: 'app#13', title: 'Ask', from: 'next', to: 'inProgress' },
+      { id: 'k-3', at: ago(30), kind: 'prOpened', ref: 'acme/app#41', title: 'feat', by: 'bob', issue: 'app#13' },
+      { id: 'k-4', at: ago(20), kind: 'prMerged', ref: 'acme/app#41', title: 'feat', by: 'carol', issue: 'app#13', leadSeconds: 600 },
+    ]
+    show(oneTeam, 'top', answer, 'en', all)
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    const list = within(await screen.findByRole('region', { name: 'Activity' }))
+    const lines = (await list.findAllByRole('listitem')).map((item) => item.textContent)
+    expect(lines).toHaveLength(4)
+    // The time and the words are two words, not one.
+    expect(lines).toEqual(['20 minutes ago carol merged a pull request.', '30 minutes ago bob opened a pull request.', '40 minutes ago Went from Next to In progress.', '50 minutes ago Added, for bob.'])
+  })
+
+  it('says that nothing happened to a task none of whose events are in a whole answer that holds those of others', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', EVENTS)
+    await user.click(rowsOf(section('Tasks that are backlog'))[0] as HTMLElement)
+    expect(await screen.findByText('Nothing has happened in the last 6 hours.')).toBeInTheDocument()
+  })
+
   it('does not take a read that failed for nothing having happened', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top', answer, 'en', 'fails')

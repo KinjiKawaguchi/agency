@@ -17,11 +17,23 @@ All five hold, at the head it reads again from the API (`machine_ready.py`):
    routes, stored data, the glossary, the lint and budget files, and the workflows and scripts of CI. That list (and the ruleset) is
    read at the repository's default branch, never at the pull request's own base, and it lists itself.
 5. **shape**: either test-only (every file is a **new** test file: a line added to an existing test can turn it off, a line removed
-   weakens it, so a change to an existing test goes to a reviewer) or an internal refactor (Rust in the modules listed under
+   weakens it, so a change to an existing test goes to a reviewer; a file under `src/bin` is never one, since Cargo builds it as a program
+   of the package, whatever its name: `notTestFiles` in the config) or an internal refactor (Rust in the modules listed under
    `innerModules`, which touches no test and has no line that names a test or an assertion). `innerModules` is an allowlist: code that
    keeps keys, signing, admission, membership, stored data or a route is never on it, whatever its name, and a reviewer adds a module.
 
 Anything else is left to a reviewer, as before. Screens keep the rule of the team notes: the author sets the label, captures attached.
+
+**What the test-only shape leans on, and where it stops.** A new test file is read by nobody, and it runs in the job of the checks. So each job that
+runs tests ends with `scripts/ci/check-clean-tree.sh` (#1864): it fails when the tests changed a tracked file or left a file no `.gitignore` names, so
+a test cannot rewrite `testdata/` or a spec file and then agree with itself. The job runs it from the commit it checked out, with git and bash by
+their path, and compares the tree with that commit, so a plain rewrite of the check, a commit made by the tests, a file marked assume-unchanged or
+skip-worktree, a line in `.git/info/exclude`, an added `.gitignore`, a configured excludes file and a git on the PATH do not turn it off. It does not
+stop an author who means to get round it from inside the same job (`BASH_ENV` or another change of the environment of the steps after the tests, or a
+crafted git configuration, set of objects or attributes of the checked-out repository: a replaced object, a filter, a `core.worktree`, a monitor, and whatever
+else of that kind is found next): a test is code that runs with the job's rights, and the check closes the ones tried, not the kind. The check is a guard against accidents and plain rewrites; what
+a test-only pull request can still do on purpose is the limit of this shape, and the review of the check and the workflow files (spec-side) is where it
+is held. It does not cover `apple-package`, `apple-scripts`, the Android and desktop jobs and the mutation runs.
 
 ## What it leaves
 
@@ -29,6 +41,10 @@ A comment marked `<!-- machine-ready <head> -->`: "`merge-ready` set by machine-
 the five results. When a later run finds the pull request no longer eligible, it takes the label off only if its own run put it on (the
 label's last event is by `github-actions[bot]`; a reviewer's go is never touched) and leaves `<!-- machine-ready-off <head> -->` with the
 results. The merge daemon reads the label as for any go: it counts when it is newer than the head's newest commit.
+
+A reviewer who gives a go while this label is on **removes it and adds it again**: adding a label that is already there changes nothing, and
+the daemon would read the time of the machine's label against the head's newest commit, not that of the go. After that the label's last event is
+the reviewer's, and the workflow leaves it alone.
 
 ## Changing it
 

@@ -71,7 +71,10 @@ function OpenPullRequests({ count }: { count: number }) {
   return <>{t.unitTasks.detail.openPullRequests(fmt.integer(count))}</>
 }
 
-/** What happened to the task in the last six hours, newest first; the words are the board's, and a node that does not report activity is said so, never taken for nothing having happened. */
+/**
+ * What happened to the task in the last six hours, newest first; the words are the board's. "Nothing has happened" is said only of an answer the node gave whole: while it
+ * has not answered there is a placeholder, a read that failed says so, and a cut answer says it is cut (the newest events may be the ones it left out).
+ */
 function TaskEvents({ org, team, reference }: { org: string; team: string; reference: string }) {
   const { t, fmt } = useI18n()
   const text = t.unitTasks.detail
@@ -79,16 +82,18 @@ function TaskEvents({ org, team, reference }: { org: string; team: string; refer
   return (
     <section className="ut-events" aria-label={text.activity}>
       <h3>{text.activity}</h3>
-      {events.data === undefined ? (
-        events.error === null ? (
-          <Loading quiet>
-            <Skeleton />
-          </Loading>
-        ) : (
-          <p className="muted" role="status">{text.activityUnavailable}</p>
-        )
+      {events.status === 'loading' ? (
+        <Loading quiet>
+          <Skeleton />
+        </Loading>
+      ) : events.status === 'unreadable' ? (
+        <p className="muted" role="status">{text.activityUnavailable}</p>
       ) : (
-        <EventList events={eventsOf(events.data.events, reference)} isCut={events.data.isCut} fmt={fmt} />
+        <EventList
+          events={eventsOf(events.status === 'complete' ? events.value : events.readSoFar, reference)}
+          isCut={events.status === 'partial'}
+          fmt={fmt}
+        />
       )}
     </section>
   )
@@ -101,21 +106,21 @@ function EventList({ events, isCut, fmt }: { events: ReturnType<typeof eventsOf>
   if (events.length === 0) return <p className="muted">{isCut ? text.activityCut : text.noActivity}</p>
   return (
     <>
-    <ul>
-      {events.map((event) => (
-        <li key={event.id}>
-          <time dateTime={event.at}>{fmt.relative(event.at, t.time.justNow)}</time>{' '}
-          {event.kind === 'itemAdded'
-            ? text.event.itemAdded(event.assignee)
-            : event.kind === 'statusChanged'
-              ? text.event.statusChanged(t.unitTasks.states[event.from], t.unitTasks.states[event.to]) /* shown-ok(status): the states of a work item are words of the node, drawn through the table of states */
-              : event.kind === 'prOpened'
-                ? text.event.prOpened(event.by)
-                : text.event.prMerged(event.by)}
-        </li>
-      ))}
-    </ul>
-    {isCut ? <p className="muted">{text.activityCut}</p> : null}
+      <ul>
+        {events.map((event) => (
+          <li key={event.id}>
+            <time dateTime={event.at}>{fmt.relative(event.at, t.time.justNow)}</time>{' '}
+            {event.kind === 'itemAdded'
+              ? text.event.itemAdded(event.assignee)
+              : event.kind === 'statusChanged'
+                ? text.event.statusChanged(t.unitTasks.states[event.from], t.unitTasks.states[event.to]) /* shown-ok(status): the states of a work item are words of the node, drawn through the table of states */
+                : event.kind === 'prOpened'
+                  ? text.event.prOpened(event.by)
+                  : text.event.prMerged(event.by)}
+          </li>
+        ))}
+      </ul>
+      {isCut ? <p className="muted">{text.activityCut}</p> : null}
     </>
   )
 }
