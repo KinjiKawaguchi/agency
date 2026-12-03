@@ -273,6 +273,45 @@ async fn a_refused_join_frees_its_invite_and_the_joiner_forgets_it() {
     ));
 }
 
+/// A join whose version was kept before the run stopped, and before the join was settled, is answered with that
+/// version: the joiner is told it is in, not "pending" until the held change expires. Here the run stops because the
+/// version cannot be queued for the other team's node (the outbox cannot be written), right after it is kept.
+#[tokio::test]
+async fn a_join_whose_version_is_out_before_a_stop_is_answered_with_the_version() {
+    use std::os::unix::fs::PermissionsExt;
+    let (alice, _) = alice().await;
+    agency_core::orgs::add_team(
+        &alice.node,
+        &id("acme"),
+        agency_proto::org::TeamPlace::new(id("site"), "site", "https://bob.example"),
+    )
+    .unwrap();
+    alice.root_keys.ask_presence(true);
+    let carol = node("carol", memory_runtime().0).await;
+    let link = invites::invite(&alice.node, &id("acme"), None, Role::Member).unwrap();
+    join(&carol.node, &link, |_| true).await.unwrap();
+    let handle = held_ids(&alice).remove(0);
+    let outbox = alice.data_dir().join("outbox");
+    std::fs::create_dir_all(&outbox).unwrap();
+    std::fs::set_permissions(&outbox, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let stopped = sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle)).await;
+    std::fs::set_permissions(&outbox, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(stopped.is_err(), "the run ends before it settles");
+    let kept = alice.node.store().load_org(&id("acme")).unwrap();
+    assert!(
+        kept.body.member(&id("carol")).is_some(),
+        "the version is kept"
+    );
+    match pending_root::join_answer(&alice.node, &id("acme"), &handle).unwrap() {
+        agency_proto::root_change::RootAnswer::Signed(doc) => {
+            assert_eq!(doc.body.version, kept.body.version)
+        }
+        agency_proto::root_change::RootAnswer::Pending(_) => {
+            panic!("told pending, though the version is out")
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_held_change_expires_after_seven_days_and_its_handle_answers_nothing() {
     let (alice, _) = alice().await;
