@@ -77,7 +77,7 @@ describe('the page of a person or an agent', () => {
         withoutEpic: team.withoutEpic.map((one) => ({ ...one, assignee: 'lead' })),
       })),
     }
-    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }) => {
+    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en') => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...options })
       const client = createApiClient(async (request) => {
         if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ticketsAnswer()
@@ -85,7 +85,7 @@ describe('the page of a person or an agent', () => {
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
+      renderApp({ path: '/org/acme/app?person=app-lead', locale, node, client, enrolled: true })
     }
     const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -100,12 +100,20 @@ describe('the page of a person or an agent', () => {
       // The one done and the two in the backlog are not listed; the backlog is counted.
       expect(within(section).queryByText('Store the passkey’s public key')).not.toBeInTheDocument()
       expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
-      const backlog = within(section).getByRole('link', { name: '2 in the backlog of App' })
+      const backlog = within(section).getByRole('link', { name: 'See 2 in the backlog of App' })
       // The tasks tab of the team narrows to the name the team gives the agent, by the address.
       expect(backlog.getAttribute('href')).toContain('tab=tasks')
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
-      // The full stop is outside the link, so that it is not underlined.
-      expect(backlog.parentElement?.textContent).toBe('2 in the backlog of App.')
+      // The link says what it is for, in no sentence of its own: nothing else is in its line.
+      expect(backlog.parentElement?.textContent).toBe('See 2 in the backlog of App')
+    })
+
+    it('says what the link of the backlog is for, in Japanese too, with no sentence around it', async () => {
+      openWith(ok(held), { tickets: true }, 'ja')
+      await screen.findByText('プロジェクトなし', undefined, { timeout: 5000 })
+      const section = screen.getByRole('region', { name: '抱えているタスク' })
+      const backlog = within(section).getByRole('link', { name: 'App のバックログで 2 件を見る' })
+      expect(backlog.parentElement?.textContent).toBe('App のバックログで 2 件を見る')
     })
 
     it('says it in Japanese with the owner’s words', async () => {
