@@ -9,7 +9,8 @@ import { Notices } from '../notifications/Notices'
 import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { SendingTray } from '../outbox/SendingTray'
-import { AppBar } from './AppBar'
+import { MainNav } from './MainNav'
+import { ShellTop } from './ShellTop'
 import { lazyPage } from './lazyPage'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
@@ -49,23 +50,26 @@ function AppShell({ path }: { path: string }) {
   // The desk and the devices are the guest's own, so they open at once; the owner's pages wait to learn who is asking.
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
   return (
-    <>
-      <AppBar />
-      <Notices />
-      <main className="page">
-        <SignInExpiredBanner />
-        <AddDeviceNotice />
-        {isWaiting ? (
-          <Loading>
-            <Skeleton kind="title" />
-            <Skeleton />
-          </Loading>
-        ) : (
-          <Outlet />
-        )}
-      </main>
+    <div className="shell">
+      <MainNav />
+      <div className="shell-body">
+        <ShellTop />
+        <Notices />
+        <main className="page">
+          <SignInExpiredBanner />
+          <AddDeviceNotice />
+          {isWaiting ? (
+            <Loading>
+              <Skeleton kind="title" />
+              <Skeleton />
+            </Loading>
+          ) : (
+            <Outlet />
+          )}
+        </main>
+      </div>
       <SendingTray />
-    </>
+    </div>
   )
 }
 

@@ -52,9 +52,11 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/talk?theme=${theme}`)
       await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
       await expect(page.getByText('8 agents')).toBeAttached()
-      // The two icon buttons and the counts are on one row, at the width of a phone too.
-      const row = await page.evaluate(() => [...document.querySelectorAll('.talk-tools > *')].map((one) => Math.round(one.getBoundingClientRect().top + one.getBoundingClientRect().height / 2)))
-      expect(new Set(row).size).toBe(1)
+      // The two icon buttons and the counts are on one row, at the width of a phone too: their centres are within a pixel of each other (rounding each centre
+      // instead splits a row whose centres lie either side of a half pixel).
+      const row = await page.evaluate(() => [...document.querySelectorAll('.talk-tools > *')].map((one) => one.getBoundingClientRect().top + one.getBoundingClientRect().height / 2))
+      expect(row).toHaveLength(3)
+      expect(Math.max(...row) - Math.min(...row)).toBeLessThan(1)
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await page.screenshot({ path: `${DIRECTORY}/talk-head-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
