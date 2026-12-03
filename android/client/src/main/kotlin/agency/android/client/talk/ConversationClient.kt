@@ -7,6 +7,7 @@ import agency.android.client.text.trimNodeWhitespace
 class ConversationClient internal constructor(
     private val capabilities: Set<String>,
     private val owner: Boolean,
+    private val account: String,
     private val get: (String) -> NodeResponse,
     private val post: (String, String) -> NodeResponse,
 ) {
@@ -15,8 +16,19 @@ class ConversationClient internal constructor(
     val canSearch: Boolean get() = available && "conversationSearch" in capabilities
     val canMarkRead: Boolean get() = available && "conversationUnread" in capabilities
 
-    @Suppress("UNUSED_PARAMETER")
-    fun send(submission: SignedMessageSubmission): MessageSendResult = throw NodeFailure(Failure.REJECTED)
+    /** The host must retain this verified document before calling, and keep it until Accepted. */
+    fun send(submission: SignedMessageSubmission): MessageSendResult {
+        requireAvailable()
+        requireNode(submission.account == account, Failure.NOT_ADMITTED)
+        return try { messageResult(post(submission.path, submission.body)) }
+        catch (failure: NodeFailure) {
+            when (failure.reason) {
+                Failure.TRANSPORT -> MessageSendResult.Retryable()
+                Failure.NOT_ADMITTED -> MessageSendResult.SignInRequired
+                else -> MessageSendResult.Unexpected()
+            }
+        }
+    }
 
     fun list(): ConversationList {
         requireAvailable()

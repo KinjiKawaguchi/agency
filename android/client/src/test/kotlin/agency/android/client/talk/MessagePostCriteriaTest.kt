@@ -5,7 +5,6 @@ import agency.android.client.node.*
 import org.junit.Assert.*
 import org.junit.Test
 
-@org.junit.Ignore("#1857: message POST criteria")
 class MessagePostCriteriaTest {
     @Test fun signedBytesAndDestinationSurviveExactlyOneStaleTokenRenewal() {
         val node = MessageNode(post = { if (it == 1) NodeResponse(403, errorBody("missing or wrong write token")) else NodeResponse(202, "") })
