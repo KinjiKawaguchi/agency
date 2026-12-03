@@ -27,6 +27,26 @@ mod tests {
     }
 
     #[test]
+    fn root_changes_put_each_value_where_each_language_puts_it() {
+        assert_eq!(
+            Words::English.root_add_member("Bob", "bob"),
+            "Add member Bob (bob)"
+        );
+        assert_eq!(
+            Words::Japanese.root_add_device("Laptop", "bob"),
+            "bob のブラウザやアプリ「Laptop」の追加"
+        );
+        assert_eq!(
+            Words::Japanese.root_remove_device("d-1", "bob"),
+            "bob のブラウザやアプリ d-1 の取り外し"
+        );
+        assert_eq!(
+            Words::Japanese.root_unknown_change(),
+            "この画面では説明できない変更"
+        );
+    }
+
+    #[test]
     fn counts_distinguish_zero_one_and_many_in_each_language() {
         assert_eq!(Words::English.posts(0), "0 posts");
         assert_eq!(Words::English.posts(1), "1 post");
