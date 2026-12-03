@@ -127,11 +127,76 @@ describe('claiming a seat by link', () => {
     const user = userEvent.setup()
     const { node } = land({ claim: { ...SEAT, failWith: 'other-email' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
-    expect(screen.getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+    // A node that does not list `signOut` cannot say, so the path of Access is drawn, as before.
+    expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
     expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
     expect(node.claim.state()).toBeUndefined()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+  })
+
+  describe('the sign-out the node names', () => {
+    const OTHER_EMAIL = { ...SEAT, failWith: 'other-email' } as const
+    const aboutReads = (requests: Array<{ method: string; url: string }>) => requests.filter((one) => one.url.endsWith('/api/about'))
+
+    it.each([
+      ['a path of the host', '/cdn-cgi/access/logout'],
+      ['an https address of a gateway', 'https://login.example.com/logout?next=%2Fclaim'],
+    ])('draws the sign-out where the node says it is: %s', async (_name, place) => {
+      land({ claim: OTHER_EMAIL, signOut: place })
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+      expect(screen.getByRole('alert')).toHaveTextContent('Sign out, then sign in with the address it was sent to.')
+    })
+
+    it('draws no sign-out when the node lists the capability and has none, and still offers to try again', async () => {
+      const { requests } = land({ claim: OTHER_EMAIL, signOut: false })
+      expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+      await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
+      await act(async () => {})
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+      // The sentence does not tell the person to use a control that is not there.
+      expect(screen.getByRole('alert')).toHaveTextContent('This link was made for another address. Sign in with the address it was sent to.')
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Sign out')
+    })
+
+    it.each(['javascript:alert(1)', '//elsewhere.example/logout', 'http://login.example.com/logout', 'logout', '/\\elsewhere.example'])('draws no sign-out for an address it will not follow: %s', async (place) => {
+      const { requests } = land({ claim: OTHER_EMAIL, signOut: place })
+      expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+      await waitFor(() => expect(aboutReads(requests)).toHaveLength(1))
+      await act(async () => {})
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Sign out')
+    })
+
+    it('draws nothing in its place while the node has not said, then the path of Access when the node refuses to say (the person a claim is refused to may not read about either)', async () => {
+      const node = createMockNode({ claim: OTHER_EMAIL, signOut: 'https://login.example.com/logout' })
+      window.sessionStorage.setItem('agency.claimCode', CODE)
+      let release: (() => void) | undefined
+      const held = new Promise<void>((resolve) => (release = resolve))
+      const client = createApiClient(async (request) => {
+        if (new URL(request.url, 'http://mock.local').pathname === '/api/about') {
+          await held
+          return new Response(JSON.stringify({ error: 'Not for this person.' }), { status: 403, headers: { 'content-type': 'application/json' } })
+        }
+        return node.handle(request)
+      })
+      renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
+      expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
+      release?.()
+      // It cannot say, so the way out the page had stays, and the sentence offers it.
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+      expect(screen.getByRole('alert')).toHaveTextContent('Sign out, then sign in with the address it was sent to.')
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    })
+
+    it('does not read what the node says about itself when the page has no sign-out to draw', async () => {
+      const { requests } = land({ claim: { ...SEAT, failWith: 'expired' }, signOut: '/cdn-cgi/access/logout' })
+      expect(await screen.findByRole('alert')).toHaveTextContent('expired')
+      await act(async () => {})
+      expect(aboutReads(requests)).toHaveLength(0)
+    })
   })
 
   it('says the node cannot be reached, keeps the code, and claims when it is tried again', async () => {
