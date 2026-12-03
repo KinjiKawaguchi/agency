@@ -165,6 +165,21 @@ class PrYml(unittest.TestCase):
     def test_pr_result_runs_whatever_the_other_jobs_did(self) -> None:
         self.assertEqual(self.jobs['pr-result']['if'], 'always()')
 
+    def test_pr_result_runs_the_script_of_the_default_branch_not_the_pull_requests(self) -> None:
+        checkouts = [step for step in self.jobs['pr-result']['steps'] if str(step.get('uses', '')).startswith('actions/checkout@')]
+        self.assertEqual(len(checkouts), 1)
+        self.assertEqual(checkouts[0]['with']['ref'], '${{ github.event.repository.default_branch }}')
+        self.assertTrue(all('pr_result.py' in step['run'] for step in self.jobs['pr-result']['steps'] if 'run' in step))
+
+    def test_a_change_to_the_script_or_to_the_picker_selects_everything(self) -> None:
+        picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'
+        spec = importlib.util.spec_from_file_location('pick_checks', picker)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for path in ('scripts/ci/pr_result.py', '.github/workflows/pr.yml'):
+            flags, _ = module.pick([path])
+            self.assertTrue(all(flags.values()), path)
+
     def test_the_areas_have_the_names_the_picker_prints(self) -> None:
         picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'
         printed = subprocess.run([sys.executable, '-I', '-B', str(picker), '--all'], capture_output=True, text=True, check=True).stdout

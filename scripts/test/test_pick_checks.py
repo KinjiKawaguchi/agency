@@ -126,7 +126,7 @@ class RulesTest(unittest.TestCase):
 
     def test_the_entry_and_the_check_workflows_the_shared_steps_and_the_picker_select_everything(self):
         names = ['pr', 'main', 'ci', 'rust', 'web', 'apple', 'android', 'desktop', 'e2e', 'repo', 'workflows', 'mutation', 'proofs']
-        for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py']:
+        for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py']:
             with self.subTest(path):
                 self.assertEqual(selected(path), ALL)
 

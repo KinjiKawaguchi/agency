@@ -80,7 +80,9 @@ jobs:
     uses: ./.github/workflows/workflows.yml
 
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
-  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check.
+  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The script is the default branch's, not the
+  # pull request's own: a pull request cannot change what its result is made of (one that changes the script is picked by the rule that
+  # selects everything, and a reviewer reads it).
   pr-result:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows]
     if: always()
@@ -92,6 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - name: Every area the change picked passed, and the others were left out
         env:

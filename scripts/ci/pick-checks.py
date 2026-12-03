@@ -36,7 +36,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml', '.github/workflows/android.yml',
       '.github/workflows/desktop.yml', '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml',
-      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py'),
+      '.github/workflows/mutation.yml', '.github/workflows/proofs.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
