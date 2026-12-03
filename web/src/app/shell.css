@@ -287,6 +287,41 @@
   }
 }
 
+/*
+ * The line that says what is shown is a copy, or that the node cannot be reached. It is always there and always one line high, whether it has words or not, so that a notice
+ * that comes or goes moves nothing; empty, it draws nothing. Quiet: the muted ink, the icon in it too, no border, no background. Words that do not fit are cut with an ellipsis.
+ */
+.node-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 var(--gutter);
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.node-notice .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.node-notice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 719px) {
+  .node-notice {
+    padding-inline: 16px;
+  }
+}
+
 /* The name of the home node this tab is on, shown once the owner lists another one. */
 .node-chip {
   max-width: 160px;
