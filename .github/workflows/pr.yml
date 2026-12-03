@@ -3,7 +3,7 @@ name: pr
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
 # reusable workflow, and `pr-result` says whether every area that was picked passed. It runs beside ci.yml, which still runs everything and
 # whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
-# The areas without a reusable workflow yet (android, desktop, mutation, proofs) are not run from here, and merge_group is not listened to
+# The mutation and proof areas report beside pr-result and are not waited for; merge_group is not listened to
 # (no queue is used: the merge daemon's trains are pull requests).
 on:
   pull_request:
@@ -28,6 +28,10 @@ jobs:
       web: ${{ steps.pick.outputs.web }}
       e2e: ${{ steps.pick.outputs.e2e }}
       workflows: ${{ steps.pick.outputs.workflows }}
+      android: ${{ steps.pick.outputs.android }}
+      desktop: ${{ steps.pick.outputs.desktop }}
+      mutation: ${{ steps.pick.outputs.mutation }}
+      proofs: ${{ steps.pick.outputs.proofs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,12 +84,61 @@ jobs:
     if: needs.changes.outputs.workflows == 'true'
     uses: ./.github/workflows/workflows.yml
 
+  # The Android checks: the client, the inbox and the native protocol (android-client.yml, android-inbox.yml, android-protocol.yml).
+  area-android-client:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-client.yml
+
+  area-android-inbox:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-inbox.yml
+
+  area-android-protocol:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android-protocol.yml
+
+  # The desktop client's prototype and the Windows installer (desktop-prototype.yml, desktop-windows-installer.yml).
+  area-desktop-prototype:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/desktop-prototype.yml
+
+  area-desktop-installer:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    uses: ./.github/workflows/desktop-windows-installer.yml
+
+  # The mutants and the proofs report and do not judge: pr-result does not wait for them (they take longest) and does not look at them. They skip a
+  # train branch themselves (the mutation workflows), and a red one is read by whoever reads the checks.
+  area-mutation-rust:
+    needs: changes
+    if: needs.changes.outputs.mutation == 'true'
+    uses: ./.github/workflows/mutation-rust.yml
+
+  area-mutation-web:
+    needs: changes
+    if: needs.changes.outputs.mutation == 'true'
+    uses: ./.github/workflows/mutation-web.yml
+
+  area-proofs-kani:
+    needs: changes
+    if: needs.changes.outputs.proofs == 'true'
+    uses: ./.github/workflows/proto-kani.yml
+
+  area-proofs-tla:
+    needs: changes
+    if: needs.changes.outputs.proofs == 'true'
+    uses: ./.github/workflows/tla-model.yml
+
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
   # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The script is the default branch's, not the
   # pull request's own: a pull request cannot change what its result is made of (one that changes the script is picked by the rule that
   # selects everything, and a reviewer reads it).
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows]
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -24,6 +24,10 @@ ALL = set(PICK.AREAS)
 # path is read by the first rule that matches it, so a rule that a rule above it shadows fails here.
 EXAMPLES = {
     'it decides what runs': ('.github/workflows/pr.yml', ALL),
+    'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
+    'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
+    'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
+    'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
@@ -40,6 +44,7 @@ EXAMPLES = {
     'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
+    'the code the TLA+ model of the held owner change stands for': ('crates/agency-core/src/pending_root.rs', {'rust', 'mutation', 'proofs'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
@@ -130,7 +135,7 @@ class RulesTest(unittest.TestCase):
         self.assertNotIn('e2e', selected('apple/App/Main.swift', 'android/app/a.kt', 'desktop/a.rs', 'docs/a.md'))
 
     def test_the_entry_and_the_check_workflows_the_shared_steps_and_the_picker_select_everything(self):
-        names = ['pr', 'main', 'ci', 'rust', 'web', 'apple', 'android', 'desktop', 'e2e', 'repo', 'workflows', 'mutation', 'proofs']
+        names = ['pr', 'main', 'ci', 'rust', 'web', 'apple', 'e2e', 'repo', 'workflows']
         for path in [f'.github/workflows/{name}.yml' for name in names] + ['.github/actions/rust/action.yml', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py']:
             with self.subTest(path):
                 self.assertEqual(selected(path), ALL)
@@ -176,6 +181,24 @@ class RulesTest(unittest.TestCase):
         for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):
             with self.subTest(path):
                 self.assertIn('mutation', selected(path))
+
+    def test_the_code_the_owner_change_model_stands_for_runs_the_model(self):
+        for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'rust', 'mutation', 'proofs', 'e2e'})
+        self.assertEqual(selected('scripts/test/test_check_tla.py'), {'proofs', 'repo'})
+        self.assertEqual(selected('crates/agency-core/src/units.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the crate does not run the model')
+
+    def test_each_workflow_the_entry_calls_for_an_area_selects_that_area_when_it_changes(self):
+        for area, workflows in {
+            'android': ('android-client', 'android-inbox', 'android-protocol'),
+            'desktop': ('desktop-prototype', 'desktop-windows-installer'),
+            'mutation': ('mutation-rust', 'mutation-web'),
+            'proofs': ('proto-kani', 'tla-model'),
+        }.items():
+            for workflow in workflows:
+                with self.subTest(workflow=workflow):
+                    self.assertEqual(selected(f'.github/workflows/{workflow}.yml'), {area, 'workflows', 'repo'})
 
     def test_the_proofs_script_selects_the_proofs(self):
         self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo'})
