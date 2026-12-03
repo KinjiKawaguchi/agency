@@ -10,12 +10,10 @@ use gpui_component::{ActiveTheme, Selectable, Sizable, button::*};
 const ROOT_SIGN: &str = "agency root-sign";
 
 impl InboxView {
-    /// How long ago a node's time was; a time not in the protocol's form is shown as the node wrote it.
-    fn when(&self, at: &str) -> String {
-        utc_millis(at).map_or_else(
-            || at.to_owned(),
-            |time| self.words.ago((self.clock)() - time),
-        )
+    /// How long ago a node's time was, or nothing for a time not in the protocol's form: what the node wrote there
+    /// is never drawn in its place.
+    pub(super) fn when(&self, at: &str) -> Option<String> {
+        utc_millis(at).map(|time| self.words.ago((self.clock)() - time))
     }
 
     /// The open item's place: the item, or with nothing open the line that says how to open one.
@@ -194,10 +192,10 @@ impl InboxView {
                     .gap_x_3()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child(
-                        self.words
-                            .from(author, &self.when(&detail.request.created_at)),
-                    )
+                    .child(match self.when(&detail.request.created_at) {
+                        Some(when) => self.words.from(author, &when),
+                        None => author.to_owned(),
+                    })
                     .when(detail.blocked > 0, |el| {
                         el.child(
                             div()
@@ -226,7 +224,7 @@ impl InboxView {
                     .child(name),
             )
             .when_some(choice, |el, choice| el.child(self.words.chose(choice)))
-            .child(self.when(at))
+            .children(self.when(at))
     }
 
     fn post(&self, index: usize, post: &PostLine<'_>, cx: &Context<Self>) -> Div {
@@ -320,7 +318,7 @@ impl InboxView {
                             div()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(self.when(&detail.change.received_at)),
+                                .children(self.when(&detail.change.received_at)),
                         ),
                 )
                 .child(

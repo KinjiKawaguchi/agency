@@ -89,6 +89,9 @@ for name, file, deciding, replacement, test in [
      "the_newest_six_posts_show_and_the_older_ones_fold"),
     ("item-copy", "inbox/item.rs", "cx.write_to_clipboard(ClipboardItem::new_string(\n", "drop((\n",
      "a_held_change_opens_to_the_command_that_signs_it"),
+    ("item-raw-time", "inbox/item.rs", "utc_millis(at).map(|time| self.words.ago((self.clock)() - time))",
+     "Some(utc_millis(at).map_or_else(|| at.to_owned(), |time| self.words.ago((self.clock)() - time)))",
+     "a_time_not_in_the_protocols_form_is_not_drawn"),
     ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
      "the_jump_scrolls_to_the_first_explanation"),
 ]:

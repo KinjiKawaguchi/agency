@@ -251,3 +251,42 @@ fn a_failed_read_keeps_the_item_and_one_without_it_closes_it(cx: &mut TestAppCon
     assert!(!app.shows("inbox-item-title"));
     assert!(app.shows("inbox-nothing-open"));
 }
+
+#[gpui::test]
+fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
+    let written = "2026-01-02\u{202E}Z00:00:00T";
+    let mut app = start(
+        cx,
+        Words::English,
+        team(
+            vec![json!({"from": "backend", "text": "ok", "at": written})],
+            json!({"createdAt": written}),
+        ),
+    );
+    app.visual.run_until_parked();
+    let first = row(&mut app, "r-1");
+    app.click(first);
+    assert!(app.shows("inbox-item-title"));
+    let view = app.view.clone();
+    let (unreadable, readable) = app.visual.update(|_, cx| {
+        let view = view.read(cx);
+        let unreadable: Vec<_> = [
+            "",
+            "x",
+            "9999999999999999",
+            "2026-13-45T25:00:00Z",
+            "2026-01-02T00:00:00\u{202E}Z",
+        ]
+        .into_iter()
+        .map(|at| (at, view.when(at)))
+        .collect();
+        (unreadable, view.when("2026-01-02T00:00:00Z"))
+    });
+    for (at, drawn) in unreadable {
+        assert_eq!(
+            drawn, None,
+            "{at:?}: what the node wrote is never drawn in a time's place"
+        );
+    }
+    assert!(readable.is_some());
+}
