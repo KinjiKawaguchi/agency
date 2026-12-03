@@ -16,7 +16,7 @@ const lookup = (root, path) => path.split('.').reduce((value, key) => value[key]
 for (const language of ['en', 'ja']) {
   const { talk } = await import(new URL(`../../web/src/i18n/${language}/talk.ts`, import.meta.url))
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
-  const { app } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
+  const { app, nav } = await import(new URL(`../../web/src/i18n/${language}/shell.ts`, import.meta.url))
   const iconSource = await readFile(new URL(`../../web/src/i18n/${language}/icons.ts`, import.meta.url), 'utf8')
   const icons = ['search', 'filter', 'close', 'refresh'].map(key => {
     // These icon words are plain literals; a changed shape asks for a wording review.
@@ -26,9 +26,14 @@ for (const language of ['en', 'ja']) {
   })
   const expected = {
     ...Object.fromEntries(['list', 'unavailable', 'empty', 'teamsMissing', 'awaitingReply', 'noConversation',
+      'back', 'reading', 'nothingWritten', 'notFound', 'away', 'youWrote',
       'states.working', 'states.idle', 'states.away', 'head.teams', 'head.noMatch', 'held']
       .map(key => [key, lookup(talk, key)])),
     ...Object.fromEntries(icons), ...native[language],
+    'nav.inbox': nav.desk, 'nav.talk': nav.talk,
+    'conversation.readFailed': talk.readFailed,
+    ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
+    earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
     open: talk.open('{label}'), missing: talk.missing('{org}', '{team}'),
     'last.message': talk.last('message', '{when}'), 'last.reply': talk.last('reply', '{when}'),
