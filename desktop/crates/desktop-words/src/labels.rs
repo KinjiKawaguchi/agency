@@ -192,6 +192,13 @@ impl Words {
         }
     }
 
+    pub const fn time_unknown(self) -> &'static str {
+        match self {
+            Self::English => "Time not known",
+            Self::Japanese => "時刻は分かりません",
+        }
+    }
+
     pub const fn only_this_team(self) -> &'static str {
         match self {
             Self::English => "Show only this team’s requests",
