@@ -11,7 +11,7 @@ describe('the send button while the message is signed', () => {
     const user = userEvent.setup()
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
     await user.type(await screen.findByRole('textbox', { name: 'Message to Lead' }), 'Where are we?')
-    const send = () => screen.getByRole('button', { name: /^Send/ })
+    const send = () => screen.getByRole('button', { name: /^Send \(/ })
     await waitFor(() => expect(send()).toBeEnabled())
     await user.click(send())
     const signing = await screen.findByRole('button', { name: 'Signing…' })

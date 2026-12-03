@@ -5,7 +5,7 @@ import Testing
 struct OutboxWordingTests {
     @Test("a reason is shown as given, and the buttons and the sentence under them are the web's")
     func words() {
-        #expect(Ja.Outbox.sendAgain == "もう一度送る" && Ja.Outbox.discard == "破棄")
+        #expect(Ja.Outbox.sendAgain == "再送信" && Ja.Outbox.discard == "破棄")
         #expect(Ja.InboxItem.decidedFailed == "送信できませんでした" && Ja.InboxItem.resend == "再送信" && Ja.InboxItem.discard == "破棄")
         #expect(Ja.InboxItem.decidedRefused == "ノードが決定を受け付けませんでした。")
         #expect(Ja.InboxItem.discardNote == "破棄すると、書いた内容つきでリクエストが一覧に戻ります。")

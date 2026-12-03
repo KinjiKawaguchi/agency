@@ -1,10 +1,12 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import type { ConversationAnswer, ShownItem } from '../api/conversationAnswers'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { Face } from '../people/Face'
 import { printable } from '../shared/printable'
-import type { KeptMessage } from '../outbox/entry'
+import { MESSAGE_ANCHOR, type KeptMessage } from '../outbox/entry'
+import { useOutbox } from '../outbox/OutboxProvider'
+import { writeAgain } from './writeAgain'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -37,6 +39,14 @@ export function Entry({ entry, conversation }: { entry: ShownItem; conversation:
           <Head who={t.talk.youWrote} at={entry.at} />
           <p className="talk-text">{entry.text}</p>
           {status === undefined ? null : <p className={`talk-status is-${entry.state}`}>{status}</p>}
+          {entry.state === 'expired' || entry.state === 'refused' ? (
+            // The line above stays as the record of what happened; the words go back into the box as a new message.
+            <p className="talk-actions">
+              <button className="btn small" type="button" onClick={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}>
+                {t.desk.tray.sendAgain}
+              </button>
+            </p>
+          ) : null}
         </div>
       </li>
     )
@@ -71,19 +81,38 @@ export function Entry({ entry, conversation }: { entry: ShownItem; conversation:
   )
 }
 
-/** A message of the owner's that the node has not taken yet: kept on this device, and sent as often as it takes (the tray has Send again and Discard). */
+/**
+ * A message of the owner's that the node has not taken yet: kept on this device, and sent as often as it takes. It shows as written and says nothing while it is
+ * on its way (sending, or waiting for its next try): only when the sending stopped does it say so, with the way to send it again or to discard it.
+ */
 export function KeptEntry({ entry }: { entry: KeptMessage }) {
-  const { t, fmt } = useI18n()
-  const untilRetry = entry.nextAt === undefined ? 0 : Date.parse(entry.nextAt) - Date.now()
-  const retry = entry.nextAt === undefined || untilRetry <= 0 ? null : fmt.relative(entry.nextAt, t.time.justNow)
-  const state = entry.phase === 'sending' ? t.talk.keptState.sending : entry.phase === 'retrying' ? t.talk.keptState.retrying(retry) : t.talk.keptState.failed(printable(entry.reason ?? '') /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
+  const { t } = useI18n()
+  const outbox = useOutbox()
+  const isStopped = entry.phase === 'failed'
+  const row = useRef<HTMLLIElement>(null)
+  // The tray's row for a message that did not go opens its conversation at it.
+  useEffect(() => {
+    if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [entry.id])
   return (
-    <li className={`talk-item is-mine is-kept is-${entry.phase}`}>
+    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
       <Face label={t.talk.youWrote} kind="human" size="sm" />
       <div className="talk-body">
         <Head who={t.talk.youWrote} at={entry.createdAt} />
         <p className="talk-text">{entry.signed.body.text}</p>
-        <p className="talk-status">{state}</p>
+        {isStopped ? (
+          <>
+            <p className="talk-status is-failed">{t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
+            <p className="talk-actions">
+              <button className="btn small" type="button" onClick={() => outbox.sendAgain(entry.id)}>
+                {t.desk.tray.sendAgain}
+              </button>
+              <button className="btn small" type="button" onClick={() => outbox.discard(entry.id)}>
+                {t.desk.tray.discard}
+              </button>
+            </p>
+          </>
+        ) : null}
       </div>
     </li>
   )

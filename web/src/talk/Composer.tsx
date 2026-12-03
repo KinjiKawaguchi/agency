@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
@@ -10,6 +10,7 @@ import { IconButton } from '../icons/IconButton'
 import { isMessageIn, messageKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
+import { onWriteAgain } from './writeAgain'
 import { spokenInto } from './voice/spokenInto'
 import { useComposerVoice } from './voice/useComposerVoice'
 import './talk.css'
@@ -79,19 +80,32 @@ export function Composer({ org, team, talkWith, label }: Props) {
     field.current?.setSelectionRange(cursorAfterWords.current, cursorAfterWords.current)
     cursorAfterWords.current = undefined
   })
-  // A message the owner gives up before the node took it comes back to the field, in front of what is there.
+  // Words that come back to the field, in front of what is there: a message the owner gives up before the node took it (what was signed, not a copy of it), and the words
+  // of a message the node holds as expired or refused, which the owner sends again as a new message.
+  const putBack = useCallback(
+    (words: string) => {
+      setDrafts((now) => {
+        const current = draftOf(now, key).text
+        return withDraft(now, key, { text: current.trim() === '' ? words : `${words}\n\n${current}` })
+      })
+    },
+    [key],
+  )
   useEffect(
     () =>
       outbox.onDiscard((entry) => {
-        if (!isMessageIn(entry, org, team, talkWith)) return
-        // What comes back is what was signed, not a copy of it.
-        const signedText = entry.signed.body.text
-        setDrafts((now) => {
-          const current = draftOf(now, key).text
-          return withDraft(now, key, { text: current.trim() === '' ? signedText : `${signedText}\n\n${current}` })
-        })
+        if (isMessageIn(entry, org, team, talkWith)) putBack(entry.signed.body.text)
       }),
-    [outbox, org, team, talkWith, key],
+    [outbox, org, team, talkWith, putBack],
+  )
+  useEffect(
+    () =>
+      onWriteAgain((again) => {
+        if (again.org !== org || again.team !== team || again.talkWith !== talkWith) return
+        putBack(again.text)
+        field.current?.focus()
+      }),
+    [org, team, talkWith, putBack],
   )
 
   const trimmed = text.trim()
