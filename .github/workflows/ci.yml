@@ -17,9 +17,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # A queued group is never cancelled by another run: the queue itself decides which groups to rebuild.
-  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
+  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
+  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
+  # the group, and the newer one replaces the one that waits.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
