@@ -65,10 +65,10 @@ describe('costs', () => {
     expect(screen.queryByText('This team does not report token usage.')).not.toBeInTheDocument()
   })
 
-  it('reports any other failure as the node being unreachable', async () => {
+  it('reports a server failure as the node being unable to answer', async () => {
     renderApp({ path: '/costs', usageFailsWith: 500 })
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
-    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Could not reach the node: Token usage could not be read.')
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('The node could not answer just now. Try again in a moment.')
     expect(screen.queryByText('This team does not report token usage.')).not.toBeInTheDocument()
   })
 })
