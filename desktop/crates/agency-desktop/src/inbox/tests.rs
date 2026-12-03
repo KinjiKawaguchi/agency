@@ -82,6 +82,7 @@ impl ReadTransport for Node {
 }
 
 struct Harness<'a> {
+    account: AccountKey,
     view: Entity<InboxView>,
     visual: &'a mut VisualTestContext,
     answer: Arc<Mutex<Answer>>,
@@ -95,11 +96,21 @@ impl Harness<'_> {
     fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
-    /// Whether the view as it is now, drawn once in a window of its own, shows the selector. A window keeps
-    /// every selector it has ever drawn in its frames' debug map, so only a new window can say one went away.
-    /// Opening it draws it at the end of the update and runs no task, so a read under way stays under way.
+    /// Whether the view's state as it is now, drawn once in a window of its own, shows the selector. A window
+    /// keeps every selector it has ever drawn in its frames' debug map, so only a new window can say one went
+    /// away. Opening it draws it at the end of the update and runs no task, so a read under way stays under
+    /// way. The copy has its own search input: an input notifies its state on every paint, so one drawn in two
+    /// windows would have each redraw the other without end.
     fn shows(&mut self, selector: &'static str) -> bool {
-        let view = self.view.clone();
+        let account = self.account.clone();
+        let (inbox, filters_open, read, words) = self.view.read_with(&*self.visual, |view, _| {
+            (
+                view.inbox.clone(),
+                view.filters_open,
+                view.read.clone(),
+                view.words,
+            )
+        });
         let app = self.visual.cx.clone();
         let window = app
             .update(|cx| {
@@ -109,7 +120,14 @@ impl Harness<'_> {
                         window_bounds: Some(WindowBounds::Windowed(bounds)),
                         ..Default::default()
                     },
-                    |window, cx| cx.new(|cx| Root::new(view, window, cx)),
+                    |window, cx| {
+                        let copy = cx.new(|cx| InboxView {
+                            inbox,
+                            filters_open,
+                            ..InboxView::new(account, read, words, window, cx)
+                        });
+                        cx.new(|cx| Root::new(copy, window, cx))
+                    },
                 )
             })
             .unwrap();
@@ -160,7 +178,7 @@ fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
     let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
     let mut view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
-        let inbox = cx.new(|cx| InboxView::new(account, read, words, window, cx));
+        let inbox = cx.new(|cx| InboxView::new(account.clone(), read, words, window, cx));
         view = Some(inbox.clone());
         Root::new(inbox, window, cx)
     });
@@ -168,6 +186,7 @@ fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
     let view = view.unwrap();
     view.update(visual, |view, cx| view.refresh(cx));
     Harness {
+        account,
         view,
         visual,
         answer,
