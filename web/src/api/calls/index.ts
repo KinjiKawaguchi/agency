@@ -11,6 +11,7 @@ import { historyCalls } from './history'
 import { membersCalls } from './members'
 import { metricsCalls } from './metrics'
 import { outcomesCalls } from './outcomes'
+import { pluginsCalls } from './plugins'
 import { pushCalls } from './push'
 import { telemetryCalls } from './telemetry'
 import { ticketsCalls } from './tickets'
@@ -23,12 +24,13 @@ export type * from './conversations'
 export type * from './devices'
 export type * from './history'
 export type * from './members'
+export type * from './plugins'
 export type * from './push'
 export type * from './telemetry'
 export type * from './usage'
 
 /** The feature modules, in the order their calls are put together. */
-export const CALL_MODULES = [activityCalls, budgetCalls, chartCalls, claimCalls, conversationsCalls, devicesCalls, evaluationCalls, historyCalls, membersCalls, metricsCalls, outcomesCalls, pushCalls, telemetryCalls, ticketsCalls, usageCalls] as const
+export const CALL_MODULES = [activityCalls, budgetCalls, chartCalls, claimCalls, conversationsCalls, devicesCalls, evaluationCalls, historyCalls, membersCalls, metricsCalls, outcomesCalls, pluginsCalls, pushCalls, telemetryCalls, ticketsCalls, usageCalls] as const
 
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never
 

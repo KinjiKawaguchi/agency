@@ -30,6 +30,7 @@ struct SettingsWordsTieTests {
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
         "rows.members", "rows.history", "about.members", "about.history", "rows.account",
+        "rows.plugins", "about.plugins", "values.pluginsOn",
     ]
 
     @Test("each word of the settings is the web's")

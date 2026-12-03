@@ -218,8 +218,10 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   /** A write must carry the page's token and say it is JSON; answers the refusal, or the parsed body. */
   const readWrite = async (request: Request): Promise<Response | { body: unknown }> => {
     if (request.headers.get('x-agency-token') !== writeToken) return failure(403, 'missing or wrong write token')
-    if (request.method !== 'DELETE' && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
-    return { body: request.method === 'DELETE' ? null : await request.json().catch(() => null) }
+    // A write with no body (a DELETE, a switch) has nothing to say of its type.
+    const hasBody = request.method !== 'DELETE' && request.body !== null
+    if (hasBody && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
+    return { body: hasBody ? await request.json().catch(() => null) : null }
   }
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */
