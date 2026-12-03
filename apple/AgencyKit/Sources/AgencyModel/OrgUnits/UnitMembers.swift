@@ -35,6 +35,12 @@ public struct MemberStates: Equatable, Sendable {
         self.persons = persons
     }
 
+    /// Adds what another team's view says: the agents by their ids, the persons under their team.
+    public mutating func merge(_ other: MemberStates) {
+        agents.merge(other.agents) { _, new in new }
+        for (team, states) in other.persons { persons[team, default: [:]].merge(states) { _, new in new } }
+    }
+
     /// The state of one member: an agent's by its id; a person's only from the view of the team the node names for them, so that a person named in another team's view is not
     /// taken for them. `nil` for a member of a kind this app does not know.
     public func state(of member: ChartMember) -> UnitMember.State? {
@@ -65,21 +71,42 @@ public enum UnitMembers {
         place(orgPlace, head: chart.head, in: chart, states: states, talkAgent: talkAgent)
     }
 
+    /// The people and agents of every place at once, by place (a unit's id, or `orgPlace`): what `members(of:in:states:talkAgent:)` and `members(ofOrgIn:states:talkAgent:)` give for
+    /// each, made in one pass over the chart's members instead of one for each place.
+    public static func all(in chart: OrgChartAnswer, states: MemberStates, talkAgent: (String) -> TalkableAgent?) -> [String: [UnitMember]] {
+        let units = Dictionary(chart.units.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let byID = Dictionary(chart.members.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var sitting: [String: [ChartMember]] = [:]
+        for member in chart.members { sitting[member.unit ?? orgPlace, default: []].append(member) }
+        var grouped: [String: [UnitMember]] = [:]
+        let heads = chart.units.map { ($0.id, $0.head) } + [(orgPlace, chart.head)]
+        for (place, headID) in heads where grouped[place] == nil {
+            grouped[place] = cards(place: place, head: headID.flatMap { byID[$0] }, sitting: sitting[place, default: []], units: units, states: states, talkAgent: talkAgent)
+        }
+        return grouped
+    }
+
     private static func place(
         _ place: String, head headID: String?, in chart: OrgChartAnswer, states: MemberStates, talkAgent: (String) -> TalkableAgent?
     ) -> [UnitMember] {
         let units = Dictionary(chart.units.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let head = headID.flatMap { id in chart.members.first { $0.id == id } }
+        let sitting = chart.members.filter { ($0.unit ?? orgPlace) == place }
+        return cards(place: place, head: head, sitting: sitting, units: units, states: states, talkAgent: talkAgent)
+    }
+
+    /// The head is drawn first wherever they sit; then whoever sits in the place, in the order the chart gave.
+    private static func cards(
+        place: String, head: ChartMember?, sitting: [ChartMember], units: [String: ChartUnit], states: MemberStates, talkAgent: (String) -> TalkableAgent?
+    ) -> [UnitMember] {
         func card(_ member: ChartMember) -> UnitMember {
             let isCopy = (member.unit ?? orgPlace) != place
             return UnitMember(
-                member: member, isLead: member.id == headID, isCopy: isCopy, sitsIn: isCopy ? member.unit.flatMap { units[$0] } : nil,
+                member: member, isLead: member.id == head?.id, isCopy: isCopy, sitsIn: isCopy ? member.unit.flatMap { units[$0] } : nil,
                 state: states.state(of: member), talk: member.kind == .agent ? talkAgent(member.id) : nil, place: place
             )
         }
-        // The head is drawn first wherever they sit; then whoever sits in the place.
-        let head = headID.flatMap { id in chart.members.first { $0.id == id } }
-        let others = chart.members.filter { ($0.unit ?? orgPlace) == place && $0.id != headID }
-        return (head.map { [card($0)] } ?? []) + others.map(card)
+        return (head.map { [card($0)] } ?? []) + sitting.filter { $0.id != head?.id }.map(card)
     }
 
     /// The states of the org's agents and people from the teams' views: the participant the node names as the agent (`agentParties`) or as the person (`personParties`), and what
