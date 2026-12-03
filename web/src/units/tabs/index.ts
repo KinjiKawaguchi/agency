@@ -1,9 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { OrgChart } from '../../api/clientApi'
-import type { UnitTab } from '../unitTabs'
-import { useBudgetAccess } from './budget/useBudgetAccess'
-import { useResultsAccess } from './results/useResultsAccess'
-import { useTasksAccess } from './tasks/useTasksAccess'
+import { UNIT_TABS, type UnitTab } from '../unitTabs'
 
 /** What a tab of a unit's page is given: the org, its chart (units and members, already read) and the unit whose page it is. */
 export interface TabProps {
@@ -27,7 +24,7 @@ export interface TabEntry {
   view: LazyExoticComponent<ComponentType<TabProps>>
   /**
    * What the tab needs of the viewer and the node, said once here and decided by the page: a tab that is `none` is not in the row (nothing is said of it,
-   * as the menu does for a page of the owner's), and the address that names it goes to the first tab that is. A hook, given the page's org, chart and unit (an access can depend on the unit: an org reader may read the team budgets of a unit's teams and not the funding), called for every tab in the same order each time; the same
+   * as the menu does for a page of the owner's), and the address that names it goes to the first tab that is. A hook, given the page's org, chart and unit (an access can depend on the unit: an org
    * reads as the menu's, so a tab asks nothing the page has not. A tab with none is for everyone.
    */
   useAccess?: (props: TabProps) => TabAccess
@@ -35,14 +32,34 @@ export interface TabEntry {
 
 export type TabViews = Partial<Record<UnitTab, TabEntry>>
 
-/**
- * One entry per slice of the org screen, each loaded with the tab it is for (`{ view: lazy(() => import('./tasks/TasksTab')) }`), in a directory of its own beside
- * this file. A tab with no entry is an empty frame, for everyone.
- */
-export const TAB_VIEWS: TabViews = {
-  state: { view: lazy(() => import('./state/StateTab')) },
-  tasks: { view: lazy(() => import('./tasks/TasksTab')), useAccess: useTasksAccess },
-  results: { view: lazy(() => import('./results/ResultsTab')), useAccess: useResultsAccess },
-  budget: { view: lazy(() => import('./budget/BudgetTab')), useAccess: useBudgetAccess },
-  goal: { view: lazy(() => import('./goal/GoalTab')) },
+type TabLoader = () => Promise<{ default: ComponentType<TabProps> }>
+
+/** A tab is the file `<tab>/<Name>Tab.tsx` of this folder, whatever it is called: the tab is the name of its folder, which `UNIT_TABS` says. */
+const LOADERS = import.meta.glob('./*/*Tab.tsx') as Record<string, TabLoader>
+
+/** What a tab needs of the viewer is the hook `use<Name>Access` exported by the file `use<Name>Access.ts` beside its view `<Name>Tab.tsx` (none when it has no such file). */
+const ACCESS_MODULES = import.meta.glob('./*/use*Access.ts', { eager: true }) as Record<string, Record<string, unknown>>
+
+/** The tab a file belongs to: the name of its folder, when that is a tab of a unit's page. */
+export const tabOfFile = (path: string): UnitTab | undefined => UNIT_TABS.find((tab) => tab === path.split('/')[1])
+
+/** The access of the view at `path`: the hook `use<Name>Access` of the file `use<Name>Access.ts` beside `<Name>Tab.tsx`. */
+export const accessOfView = (path: string, modules: Record<string, Record<string, unknown>>): TabEntry['useAccess'] => {
+  const name = /([^/]+)Tab\.tsx$/.exec(path)?.[1]
+  if (name === undefined) return undefined
+  const hook = modules[path.replace(/[^/]+$/, `use${name}Access.ts`)]?.[`use${name}Access`]
+  return typeof hook === 'function' ? (hook as NonNullable<TabEntry['useAccess']>) : undefined
 }
+
+/**
+ * The view of each tab, found and not listed: one folder of this directory for each slice of the org screen, with its view in `<Name>Tab.tsx` (loaded with the tab it is for) and,
+ * when the tab needs something of the viewer, its access in `use<Name>Access.ts`. A new tab is its own folder and edits nothing here. A tab with no folder is an empty frame, for everyone.
+ */
+export const TAB_VIEWS: TabViews = Object.fromEntries(
+  Object.entries(LOADERS).flatMap(([path, load]) => {
+    const tab = tabOfFile(path)
+    if (tab === undefined) return []
+    const useAccess = accessOfView(path, ACCESS_MODULES)
+    return [[tab, { view: lazy(load), ...(useAccess === undefined ? {} : { useAccess }) }] as const]
+  }),
+)
