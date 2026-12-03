@@ -34,7 +34,7 @@ function Entry({ entry }: { entry: OutboxEntry }) {
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
       {entry.kind === 'message' ? <span className="tray-chose">{snippetOf(entry.signed.body.text)}</span> : entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
-      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isRefusedDecision ? t.desk.inbox.decided.refusedLead : text.failed(failedReason)}</span>
+      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isRefusedDecision ? t.desk.inbox.decided.refusedLead : entry.isUnreachable === true ? t.desk.tray.unreachable : text.failed(failedReason)}</span>
       {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
       {isRefusedDecision && failedReason !== '' ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
