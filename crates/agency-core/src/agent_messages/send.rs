@@ -10,6 +10,7 @@ use crate::read_auth::sign_request_for_peer;
 use crate::routes;
 use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::clock::Duration;
+use agency_proto::view::VIA_AGENT_KEY;
 use agency_proto::{EnvelopeId, Id};
 
 /// What an agent of a team on this node writes: to the agent `to` of `team`, as the agent `from` of `from_team`.
@@ -33,6 +34,16 @@ pub enum Sent {
 /// Keeps the agent message and tells the addressee's team's node of it. A refusal of that node is the sender's
 /// refusal; a node that cannot be reached leaves the message `queued`, which is `Sent::Queued`.
 pub async fn send(node: &Node, org: &Id, outgoing: Outgoing) -> Result<Sent> {
+    send_with_key(node, org, outgoing, None).await
+}
+
+/// `send`, for an agent that wrote with the agent key `agent_key` (a fingerprint): the record and the copy say so.
+pub async fn send_with_key(
+    node: &Node,
+    org: &Id,
+    outgoing: Outgoing,
+    agent_key: Option<&str>,
+) -> Result<Sent> {
     if !node.runs_here(org, &outgoing.from_team) {
         return Err(Error::not_found(format!(
             "team {} does not run on this node",
@@ -62,7 +73,7 @@ pub async fn send(node: &Node, org: &Id, outgoing: Outgoing) -> Result<Sent> {
     if crate::secrets::looks_secret(&message.text) {
         return Err(held(node, &message));
     }
-    keep(node, &message).await?;
+    keep(node, &message, agent_key).await?;
     let answer = deliver(node, &place.node, &message).await;
     settle(node, &message, answer).await
 }
@@ -95,7 +106,7 @@ pub(super) async fn deliver(
 }
 
 /// Keeps it as `queued`, within the sender's rate, and in the copy for the root.
-async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
+async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let now = node.now();
     let kept: Vec<SentRecord> = node
@@ -124,10 +135,12 @@ async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
         reason: None,
         told_at: Some(node.now_text()),
         tries: 1,
+        agent_key: agent_key.map(str::to_owned),
     };
     node.store()
         .save_agent_messages_sent(&message.org, &[kept, vec![record]].concat())?;
-    copies::keep_copy(node, message, None)
+    let via = agent_key.map(|_| VIA_AGENT_KEY.to_owned());
+    copies::keep_copy(node, message, None, via)
 }
 
 /// Tells the addressee's team's node, at the address the org definition gives its team, with a POST signed as a read.

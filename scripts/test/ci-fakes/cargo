@@ -13,14 +13,21 @@
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
 #   (FAKE_SLOW_NAME, FAKE_SLOW_SECONDS: the one mutant whose tests take longer; FAKE_LIST_BLANKS: blank lines in the list)
 #   (FAKE_BUILD_SECONDS, FAKE_TEST_SECONDS: the phases of each mutant; FAKE_PLANNED: how many `cargo mutants --list` names)
+#   short   judged one of its three mutants and ended by itself (exit 0)
 #   slow    has judged one, then waits to be stopped by the time limit
+#   slowmiss     the one it has judged survived, then waits as slow does
+#   slowlisted   has listed its three mutants and judged none, then waits as slow does
+#   slownothing  waits as slow does before it has written anything
 # and for `cargo mutants --list --json` (what the diff of the tests adds, line 1 of crates/agency-core/src/a.rs, is taken in by one mutant):
 #   FAKE_LIST_NONE   no mutant is listed (every function of the change is under a mark)
 #   FAKE_LIST_FAILS  the listing fails, as a diff it cannot read does
 #   FAKE_LIST_JUNK   the listing is not JSON
 #   FAKE_LIST_EMPTY  the listing is empty, as cargo-mutants answers a change that no mutant is made of in the workspace
-#   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON)
+#   (FAKE_LIST_FILE: the file the one listed mutant is in, as the workspace cargo-mutants runs in names it; FAKE_MUTANT_DIR: the folder of the mutants it judges)
+#   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON,
+#    FAKE_ITEMS_TESTS says every line of the file is code compiled for tests only)
 echo "$*" >> "${FAKE_STATE:?}/calls"
+echo "$PWD" >> "${FAKE_STATE}/dirs"
 if [ "${1:-}" = run ]; then
   [ -z "${FAKE_ITEMS_FAILS:-}" ] || { echo "rust-items: cannot parse" >&2; exit 1; }
   if [ -n "${FAKE_ITEMS_JUNK:-}" ]; then echo 'not json'; exit 0; fi
@@ -29,7 +36,9 @@ if [ "${1:-}" = run ]; then
   shift
   printf '{'
   separator=""
-  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[]}' "${separator}" "${file}"; separator=","; done
+  tests='[]'
+  [ -z "${FAKE_ITEMS_TESTS:-}" ] || tests='[{"start":[1,1],"end":[9999,1]}]'
+  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[],"tests":%s}' "${separator}" "${file}" "${tests}"; separator=","; done
   printf '}\n'
   exit 0
 fi
@@ -46,13 +55,13 @@ if [ "${1:-}" = mutants ]; then
     if [ -n "${FAKE_LIST_NONE:-}" ]; then echo '[]'; exit 0; fi
     if [ -n "${FAKE_LIST_JUNK:-}" ]; then echo 'not a list'; exit 0; fi
     if [ -n "${FAKE_LIST_EMPTY:-}" ]; then exit 0; fi
-    echo '[{"file":"crates/agency-core/src/a.rs","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"crates/agency-core/src/a.rs:1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
+    echo '[{"file":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"'","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"':1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
     exit 0 ;;
   esac
   out=""
   while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
   dir="$out/mutants.out"
-  mutant() { printf '{"scenario":{"Mutant":{"name":"crates/agency-core/src/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
+  mutant() { printf '{"scenario":{"Mutant":{"name":"%s/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "${FAKE_MUTANT_DIR:-crates/agency-core/src}" "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
   write() { # write <total> <caught> <missed> <timeout> <unviable> <planned> <outcomes...>
     mkdir -p "$dir"
     list="$(printf '%s,' "${@:7}")"
@@ -78,6 +87,24 @@ if [ "${1:-}" = mutants ]; then
       ;;
     none) ;;
     nobase) echo "ERROR baseline failed" >&2; exit 4 ;;
+    short)
+      # It ends by itself (exit 0) having judged one mutant of the three it listed.
+      write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"
+      ;;
+    slowmiss)
+      # As slow, but the mutant it has judged is one that survived.
+      write 1 0 1 0 0 3 "$(mutant a.rs:1:1:replace_f_with_true MissedMutant)"
+      sleep 30
+      ;;
+    slowlisted)
+      # Stopped before it judged one, with the mutants it was to judge listed.
+      mkdir -p "$dir"; printf '[1,2,3]' > "$dir/mutants.json"
+      sleep 30
+      ;;
+    slownothing)
+      # Stopped before it listed anything.
+      sleep 30
+      ;;
     slow)
       # It has judged one mutant when the limit comes, and is stopped with a signal that ends it (no trap: a step of a workflow may start with
       # SIGINT ignored, which a shell cannot undo).

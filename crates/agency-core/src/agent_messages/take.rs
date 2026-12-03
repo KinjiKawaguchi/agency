@@ -158,7 +158,7 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
         .collect();
     node.store()
         .save_agent_messages_taken(&message.org, &message.team, &records)?;
-    copies::keep_copy(node, message, Some(node.now_text()))
+    copies::keep_copy(node, message, Some(node.now_text()), None)
 }
 
 /// Keeps the record and takes the id, within the addressee's rate. For an id taken already, what its copy is told.

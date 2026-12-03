@@ -58,6 +58,21 @@ struct VoiceSnapshotTests {
         }
     }
 
+    @Test("the language choice is underlined tabs, in both languages and both schemes, and fits the screen")
+    func languageTabs() {
+        let japanese = voice(Recognizer(), language: .japanese).settings
+        let english = voice(Recognizer(), language: .english).settings
+        let rows = VStack(alignment: .leading, spacing: 24) {
+            VoiceLanguageTabs(voice: japanese)
+            VoiceLanguageTabs(voice: english)
+        }
+        .padding(Theme.gutter)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("voice-language-tabs", rows, scheme: scheme), "the language tabs (\(scheme))")
+        }
+        #expect(japanese.language == .japanese && english.language == .english)
+    }
+
     @Test("a refused permission, a language that cannot be recognized and one that failed are said in words and fit the screen")
     func refusals() async {
         let denied = voice(Recognizer(permission: .denied))

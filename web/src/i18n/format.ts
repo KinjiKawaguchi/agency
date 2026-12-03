@@ -1,3 +1,6 @@
+import { time as enTime } from './en/shell'
+import { time as jaTime } from './ja/shell'
+import { instantOf } from './instant'
 import type { Locale } from './locale'
 
 const MINUTE = 60_000
@@ -5,11 +8,13 @@ const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
 export interface Formatters {
+  /** Whether a time the node gave can be read. A line built around a time ("You wrote <time>") says the word of an unreadable one alone, as the formatters say it. */
+  isTime: (iso: string) => boolean
   /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. */
   relative: (iso: string, justNow: string) => string
   /** How long ago, in the fewest words: "20 min", "3 hr", "2 days" (ja "20 分"); `justNow` under a minute. For a row that has no room for a sentence. */
   short: (iso: string, justNow: string) => string
-  /** "Nov 25, 2:02 PM" */
+  /** "Nov 25, 2:02 PM" (every formatter of a time says the catalog's `time.unknown` for a time that cannot be read, never the string it was given) */
   dateTime: (iso: string) => string
   /** "2:02 PM" */
   clock: (iso: string) => string
@@ -39,31 +44,42 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
   const shortDateFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const calendarDateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 
+  const unknown = (locale === 'ja' ? jaTime : enTime).unknown
+  /** The formatted time, or the word for one that cannot be read. */
+  const when = (iso: string, format: (moment: number) => string): string => {
+    const moment = instantOf(iso)
+    return moment === undefined ? unknown : format(moment)
+  }
+  const dayStart = (date: string): string => `${date}T00:00:00Z`
+
   return {
-    relative: (iso, justNow) => {
-      const delta = Date.parse(iso) - now()
-      const size = Math.abs(delta)
-      if (size < MINUTE) return justNow
-      if (size < HOUR) return relativeFormat.format(Math.round(delta / MINUTE), 'minute')
-      if (size < 2 * DAY) return relativeFormat.format(Math.round(delta / HOUR), 'hour')
-      return relativeFormat.format(Math.round(delta / DAY), 'day')
-    },
-    short: (iso, justNow) => {
-      const size = Math.abs(Date.parse(iso) - now())
-      if (size < MINUTE) return justNow
-      if (size < HOUR) return shortFormat('minute').format(Math.round(size / MINUTE))
-      if (size < 2 * DAY) return shortFormat('hour').format(Math.round(size / HOUR))
-      return shortFormat('day').format(Math.round(size / DAY))
-    },
-    dateTime: (iso) => dateTimeFormat.format(new Date(iso)),
-    clock: (iso) => clockFormat.format(new Date(iso)),
-    day: (iso) => dayFormat.format(new Date(iso)),
+    isTime: (iso) => instantOf(iso) !== undefined,
+    relative: (iso, justNow) =>
+      when(iso, (moment) => {
+        const delta = moment - now()
+        const size = Math.abs(delta)
+        if (size < MINUTE) return justNow
+        if (size < HOUR) return relativeFormat.format(Math.round(delta / MINUTE), 'minute')
+        if (size < 2 * DAY) return relativeFormat.format(Math.round(delta / HOUR), 'hour')
+        return relativeFormat.format(Math.round(delta / DAY), 'day')
+      }),
+    short: (iso, justNow) =>
+      when(iso, (moment) => {
+        const size = Math.abs(moment - now())
+        if (size < MINUTE) return justNow
+        if (size < HOUR) return shortFormat('minute').format(Math.round(size / MINUTE))
+        if (size < 2 * DAY) return shortFormat('hour').format(Math.round(size / HOUR))
+        return shortFormat('day').format(Math.round(size / DAY))
+      }),
+    dateTime: (iso) => when(iso, (moment) => dateTimeFormat.format(moment)),
+    clock: (iso) => when(iso, (moment) => clockFormat.format(moment)),
+    day: (iso) => when(iso, (moment) => dayFormat.format(moment)),
     integer: (value) => numberFormat.format(value),
     money: (usd) => `$${usd >= 1000 ? numberFormat.format(Math.round(usd)) : usd >= 10 ? usd.toFixed(0) : usd.toFixed(2)}`,
     compact: (value) =>
       value >= 1e9 ? `${(value / 1e9).toFixed(2)}B` : value >= 1e6 ? `${(value / 1e6).toFixed(1)}M` : value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : String(Math.round(value)),
     percent: (value) => `${Math.round(value)}%`,
-    shortDate: (date) => shortDateFormat.format(new Date(`${date}T00:00:00Z`)),
-    calendarDate: (date) => calendarDateFormat.format(new Date(`${date}T00:00:00Z`)),
+    shortDate: (date) => when(dayStart(date), (moment) => shortDateFormat.format(moment)),
+    calendarDate: (date) => when(dayStart(date), (moment) => calendarDateFormat.format(moment)),
   }
 }

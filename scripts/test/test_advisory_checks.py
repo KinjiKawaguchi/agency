@@ -79,6 +79,18 @@ class AdvisoryChecksFile(unittest.TestCase):
         self.assertEqual([name for name in listed if re.search(r'[\t,]|  ', name)], [], 'a tab, a comma or a double space in a name')
 
 
+class WhileTheEntryRunsBeside(unittest.TestCase):
+    """pr.yml runs beside the per-area workflows, and nothing it reports is judged until it replaces them (agency#1823)."""
+
+    # Skipped on a pull request: its job runs for a release only.
+    NOT_ON_PULL_REQUESTS = {'area-repo / release-snapshot'}
+
+    def test_every_check_of_the_entry_is_listed(self) -> None:
+        produced = {name for name in check_names(WORKFLOWS) if name.startswith('area-') or name in ('changes', 'pr-result')}
+        listed = set(names_of(LIST.read_text()))
+        self.assertEqual(sorted(produced - listed - self.NOT_ON_PULL_REQUESTS), [], 'a check of pr.yml that is not advisory')
+
+
 class WhatCountsAsACheck(unittest.TestCase):
     def folder(self, files: dict[str, str]) -> Path:
         directory = tempfile.TemporaryDirectory()

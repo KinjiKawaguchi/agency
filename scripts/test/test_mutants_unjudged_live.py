@@ -13,12 +13,15 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
-# The version of cargo-mutants whose `attrs_excluded` (src/visit.rs) scripts/ci/rust-items/src/main.rs copies. test_mutants_unjudged.py
-# fails when the workflow installs another one, until the predicates are read again and this is changed with them.
-READ_VERSION = "27.1.0"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+
+import mutants_unjudged as mu  # noqa: E402
+
 CAPTURED = pathlib.Path(__file__).resolve().parent / "mutants-unjudged"
 # The version of cargo-mutants whose `attrs_excluded` (src/visit.rs) scripts/ci/rust-items/src/main.rs copies. test_mutants_unjudged.py fails
 # when the workflow installs another one, until the predicates are read again and this file is changed with them.
@@ -35,6 +38,8 @@ CASES = {
     "marks": (None, "marks.rs.txt"),
     "file-mark": (None, "file-mark.rs.txt"),
     "test-attr": (None, "test-attr.rs.txt"),
+    "cfg-test": (None, "cfg-test.rs.txt"),
+    "file-test": (None, "file-test.rs.txt"),
 }
 RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
@@ -103,6 +108,15 @@ class TheInstalledVersion(unittest.TestCase):
     def test_it_is_the_one_whose_exclusions_rust_items_copies(self):
         done = subprocess.run(["cargo-mutants", "mutants", "--version"], check=True, capture_output=True, text=True)
         self.assertEqual(done.stdout.split()[-1], READ_VERSION)
+
+
+@unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+class TheMembersOfTheRootWorkspace(unittest.TestCase):
+    def test_the_directories_read_from_cargo_toml_are_the_ones_cargo_says_and_desktop_is_not_one(self):
+        done = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1", "--offline"], check=True, capture_output=True, text=True, cwd=ROOT)
+        said = sorted(pathlib.Path(package["manifest_path"]).parent.relative_to(ROOT).as_posix() for package in json.loads(done.stdout)["packages"])
+        self.assertEqual(mu.workspace_directories(ROOT), said)
+        self.assertFalse(mu.in_workspace("desktop/crates/desktop-words/src/lib.rs", said))
 
 
 @unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
