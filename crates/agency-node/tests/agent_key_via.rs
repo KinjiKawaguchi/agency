@@ -13,7 +13,7 @@ use agency_core::read_auth::sign_request_for_peer;
 use agency_core::routes;
 use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::clock::Duration;
-use agency_proto::EnvelopeId;
+use agency_proto::{EnvelopeId, TeamView};
 use common::agent_keys::{call, grant_in, key};
 use common::talk::{agent, two_teams, Memory};
 use common::{alice, body, id, post, Running, TOKEN};
@@ -57,12 +57,13 @@ fn via_of(vias: &[(String, Value)], id: &str) -> Value {
 }
 
 fn revoke(running: &Running, seed: u8) {
-    agent_keys::revoke_grant(
+    let revoked = agent_keys::revoke_grant(
         &DataDir::new(running.data_dir()),
         &key(seed).public().fingerprint(),
         running.node.now(),
     )
     .unwrap();
+    assert!(revoked.unmarked.is_none(), "{:?}", revoked.unmarked);
 }
 
 #[tokio::test]
@@ -141,8 +142,9 @@ async fn the_node_forgets_a_keyed_request_once_it_has_left_the_view() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{first}");
-    // Closed and gone from the view, as far as the next ask can tell.
+    // Closed and gone from the view, as far as the next ask can tell, which reads it a second later.
     memory.lock().unwrap().asked[0].id = "closed".into();
+    alice.clock.advance(Duration::seconds(1));
     let (status, second) = call(
         &alice,
         1,
@@ -153,13 +155,56 @@ async fn the_node_forgets_a_keyed_request_once_it_has_left_the_view() {
     .await;
     assert_eq!(status, StatusCode::OK, "{second}");
 
-    let kept: Vec<String> = DataDir::new(alice.data_dir())
+    assert_eq!(noted(&alice), [second["id"].as_str().unwrap()]);
+}
+
+/// The requests `agent-asks.json` holds, in its order.
+fn noted(running: &Running) -> Vec<String> {
+    DataDir::new(running.data_dir())
         .agent_asks()
         .unwrap()
         .into_iter()
         .map(|ask| ask.request)
-        .collect();
-    assert_eq!(kept, vec![second["id"].as_str().unwrap().to_owned()]);
+        .collect()
+}
+
+/// Two keyed asks at once: the first has read the view and waits for the runtime while the second files its request
+/// and notes it; the first then notes its own against the view it read, which does not have the second's yet. The
+/// second's entry, and so its mark, is kept.
+#[tokio::test]
+async fn a_keyed_request_filed_while_another_keyed_ask_waits_keeps_its_mark() {
+    let (alice, _) = team().await;
+    grant_in(&alice, "app", 1, "backend");
+    let read_at = alice.node.now();
+    let url = format!("{}/api/orgs/acme/teams/app/view", alice.url());
+    let read: Value = reqwest::get(url).await.unwrap().json().await.unwrap();
+    let open: TeamView = serde_json::from_value(read["view"].clone()).unwrap();
+    alice.clock.advance(Duration::seconds(1));
+    let (status, meanwhile) = call(
+        &alice,
+        1,
+        "POST",
+        &format!("{BACKEND}/ask"),
+        &question("Filed meanwhile?"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{meanwhile}");
+    let meanwhile = meanwhile["id"].as_str().unwrap().to_owned();
+
+    let (acme, app) = (id("acme"), id("app"));
+    let fingerprint = key(1).public().fingerprint();
+    let filed = agent_keys::Filed {
+        org: &acme,
+        team: &app,
+        participant: "backend",
+        request: "late",
+        fingerprint: &fingerprint,
+        open: &open,
+        read_at,
+    };
+    agent_keys::note_ask(&DataDir::new(alice.data_dir()), &filed, alice.node.now()).unwrap();
+    assert_eq!(noted(&alice), [meanwhile.as_str(), "late"]);
+    assert_eq!(via_of(&vias(&alice).await, &meanwhile), "agent-key");
 }
 
 const REVIEWER: &str = "/fed/v1/teams/acme/web/agents/reviewer";

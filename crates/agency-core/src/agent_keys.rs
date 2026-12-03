@@ -238,19 +238,33 @@ pub fn add_grant(
     Ok(grant)
 }
 
-/// `agency agent-key revoke`: the grant revoked, written under the grants' lock.
+/// What `revoke_grant` did: the grant it revoked, and why the requests the key filed could not be marked revoked, when
+/// they could not.
+#[derive(Debug)]
+pub struct Revoked {
+    pub grant: AgentKeyGrant,
+    pub unmarked: Option<Error>,
+}
+
+/// `agency agent-key revoke`: the grant revoked, written under the grants' lock, then the requests the key filed
+/// marked revoked. The revoke never waits on that record: when it cannot be read or written, the grant is revoked all
+/// the same, its requests keep the mark `agent-key`, and `unmarked` says why.
 pub fn revoke_grant(
     store: &impl AgentKeyStore,
     prefix: &str,
     now: OffsetDateTime,
-) -> Result<AgentKeyGrant> {
+) -> Result<Revoked> {
     let _lock = store.lock_agent_keys(true)?;
     let (grants, grant) = revoke(&store.agent_keys()?, prefix, now)?;
-    // Read before anything is written, so that a record that does not parse leaves the grant as it was.
-    let asks = store.agent_asks()?;
     store.save_agent_keys(&grants)?;
-    store.save_agent_asks(&asks::revoked(asks, &grant.public_key.fingerprint(), now))?;
-    Ok(grant)
+    let fingerprint = grant.public_key.fingerprint();
+    let marked = store
+        .agent_asks()
+        .and_then(|kept| store.save_agent_asks(&asks::revoked(kept, &fingerprint, now)));
+    Ok(Revoked {
+        grant,
+        unmarked: marked.err(),
+    })
 }
 
 mod admission;

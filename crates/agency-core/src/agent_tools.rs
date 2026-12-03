@@ -23,6 +23,7 @@ use agency_proto::agent_tools::{
     check_name, limits, AgentClose, AgentInbox, AgentMessage, AgentReply, AgentTalkReply, Ask,
     Asked, TalkReplied,
 };
+use agency_proto::clock::OffsetDateTime;
 use agency_proto::runtime::{RuntimeError, RESERVED_NAMES};
 use agency_proto::view::PersonKind;
 use agency_proto::{Id, TeamView};
@@ -141,6 +142,7 @@ fn refused(error: RuntimeError) -> Error {
 /// `limits::WAITING_REQUESTS` requests that wait for an answer is refused (429) before the runtime is run.
 pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: &By, ask: Ask) -> Result<Asked> {
     let ask = ask.settled().map_err(Error::bad_request)?;
+    let read_at = node.now();
     let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let waiting = view
         .requests
@@ -161,9 +163,19 @@ pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: &By, ask: Ask
         .await
         .map_err(refused)?;
     if let Some(fingerprint) = by.agent_key() {
-        note_keyed_ask(node, org, team, name, fingerprint, &asked, &view);
+        let open = Open {
+            view: &view,
+            read_at,
+        };
+        note_keyed_ask(node, org, team, name, fingerprint, &asked, open);
     }
     Ok(asked)
+}
+
+/// The view an ask was checked against, and when the node began to read it.
+struct Open<'a> {
+    view: &'a TeamView,
+    read_at: OffsetDateTime,
 }
 
 /// Notes that `asked` was filed with the key `fingerprint`, so that the view says so. The request is filed whatever
@@ -175,7 +187,7 @@ fn note_keyed_ask(
     name: &str,
     fingerprint: &str,
     asked: &Asked,
-    view: &TeamView,
+    open: Open,
 ) {
     let filed = agent_keys::Filed {
         org,
@@ -183,7 +195,8 @@ fn note_keyed_ask(
         participant: name,
         request: &asked.id,
         fingerprint,
-        open: view,
+        open: open.view,
+        read_at: open.read_at,
     };
     if let Err(error) = agent_keys::note_ask(node.store(), &filed, node.now()) {
         node.journal().warn(

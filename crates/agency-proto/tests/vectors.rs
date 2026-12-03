@@ -1,5 +1,7 @@
 //! The test vectors: `testdata/vectors.json` is what the protocol's code makes of the fixed keys and values here
 //! (`AGENCY_WRITE_VECTORS=1` writes it again; CI fails when an existing entry changes).
+// One `json!` holds every entry, and each entry is a level of the macro's expansion.
+#![recursion_limit = "256"]
 use agency_proto::canonical::canonical_of;
 use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
@@ -109,6 +111,7 @@ fn vectors_match_testdata() {
         "weakKeys": weak_keys_vectors(),
         "fundingAccount": funding_account_vector(),
         "orgWithTargets": org_with_targets(&key, &org_in_units(&key, &org_moved_to_units(&key, &org))),
+        "viewTagWithVia": view_tag_with_via_vector(),
     });
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
     if std::env::var("AGENCY_WRITE_VECTORS").is_ok() {

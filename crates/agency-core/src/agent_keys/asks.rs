@@ -1,6 +1,7 @@
 //! The requests agents filed with an agent key (`agent-asks.json`, docs/data.md), so that the view the node serves says
 //! so (`Request::via`): the node keeps the mark itself, and a runtime has no say in it. An entry is kept while its
-//! request is in the team's view, and marked once its key is revoked. It is written under the grants' lock, which the
+//! request is in the team's view, or was filed after the view that would judge it was read, and marked once its key is
+//! revoked. It is written under the grants' lock, which the
 //! CLI's revoke holds too.
 use crate::error::Result;
 use crate::ports::AgentKeyStore;
@@ -34,9 +35,12 @@ pub struct Filed<'a> {
     pub participant: &'a str,
     pub request: &'a str,
     pub fingerprint: &'a str,
-    /// The view of the team (both turns) read before the request was filed: an entry of the team whose request is not
-    /// in it is dropped.
+    /// The view of the team (both turns) read before the request was filed: an entry of the team filed before
+    /// `read_at` whose request is not in it is dropped.
     pub open: &'a TeamView,
+    /// When the node began to read `open`, by its clock. An entry filed since may be missing from it, as another keyed
+    /// ask files its request while this one waits for the runtime, so it is kept.
+    pub read_at: OffsetDateTime,
 }
 
 /// Notes a request filed with a key, and drops the entries of its team whose request has left the team's view.
@@ -46,12 +50,10 @@ pub fn note_ask(
     now: OffsetDateTime,
 ) -> Result<()> {
     let _lock = store.lock_agent_keys(true)?;
-    let is_open = |id: &str| filed.open.requests.iter().any(|request| request.id == id);
-    // The request just filed is not in that view yet; a request that left it is gone for good.
     let kept: Vec<AgentAsk> = store
         .agent_asks()?
         .into_iter()
-        .filter(|ask| (&ask.org, &ask.team) != (filed.org, filed.team) || is_open(&ask.request))
+        .filter(|ask| !has_left(ask, filed))
         .collect();
     let filed = AgentAsk {
         org: filed.org.clone(),
@@ -63,6 +65,20 @@ pub fn note_ask(
         revoked_at: None,
     };
     store.save_agent_asks(&[kept, vec![filed]].concat())
+}
+
+/// Whether `ask` is of `filed`'s team, was filed before `filed.open` was read, and its request is not in that view: a
+/// request that left the view is gone for good. Times are kept to the second, so an entry of the second the read
+/// began in is kept, and so is one whose time does not parse.
+fn has_left(ask: &AgentAsk, filed: &Filed) -> bool {
+    let read_at = filed.read_at.replace_nanosecond(0).unwrap_or(filed.read_at);
+    (&ask.org, &ask.team) == (filed.org, filed.team)
+        && clock::parse(&ask.at).is_some_and(|at| at < read_at)
+        && !filed
+            .open
+            .requests
+            .iter()
+            .any(|request| request.id == ask.request)
 }
 
 /// The asks with those of the key `fingerprint` marked revoked at `now`. The caller holds the grants' lock.
@@ -121,6 +137,64 @@ mod tests {
             at: "2026-12-03T10:00:00Z".into(),
             revoked_at: None,
         }
+    }
+
+    /// acme/app's view with the one request of the explanation sample, as read at `read_at`.
+    fn open_view() -> TeamView {
+        let request: agency_proto::view::Request = serde_json::from_str(include_str!(
+            "../../../../testdata/request-explanation.sample.json"
+        ))
+        .unwrap();
+        TeamView {
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            label: "App".into(),
+            generated_at: agency_proto::Timestamp::parse("2026-12-03T12:00:00Z").unwrap(),
+            people: vec![],
+            requests: vec![request],
+            work: vec![],
+            epics: vec![],
+        }
+    }
+
+    #[test]
+    fn an_entry_is_dropped_only_when_filed_before_the_view_was_read_and_not_in_it() {
+        let view = open_view();
+        let in_view = view.requests[0].id.clone();
+        let (acme, app) = (Id::parse("acme").unwrap(), Id::parse("app").unwrap());
+        let filed = Filed {
+            org: &acme,
+            team: &app,
+            participant: "backend",
+            request: "new",
+            fingerprint: "k1",
+            open: &view,
+            read_at: clock::parse("2026-12-03T12:00:00Z").unwrap()
+                + clock::Duration::milliseconds(400),
+        };
+        let at = |request: &str, at: &str| AgentAsk {
+            at: at.into(),
+            ..ask(request, "k1")
+        };
+        assert!(has_left(&at("gone", "2026-12-03T11:59:59Z"), &filed));
+        assert!(
+            !has_left(&at(&in_view, "2026-12-03T11:59:59Z"), &filed),
+            "in the view"
+        );
+        assert!(
+            !has_left(&at("meanwhile", "2026-12-03T12:00:00Z"), &filed),
+            "the second the read began in"
+        );
+        assert!(
+            !has_left(&at("meanwhile", "2026-12-03T12:00:01Z"), &filed),
+            "filed after the read"
+        );
+        assert!(!has_left(&at("unknown", "not a time"), &filed));
+        let elsewhere = AgentAsk {
+            team: Id::parse("web").unwrap(),
+            ..at("gone", "2026-12-03T11:59:59Z")
+        };
+        assert!(!has_left(&elsewhere, &filed), "another team's");
     }
 
     #[test]

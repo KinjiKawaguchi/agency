@@ -146,6 +146,7 @@ async fn a_key_made_for_an_agent_is_granted_listed_and_revoked_by_the_node_owner
         agency(&dir, &["agent-key", "revoke", &fingerprint[..8]]).await;
     assert!(is_revoked, "{said}");
     assert!(printed.contains(&fingerprint), "{printed}");
+    assert!(said.is_empty(), "the requests marked: {said}");
     assert!(grants(&dir)[0]["revokedAt"].is_string());
     let (_, printed, _) = agency(&dir, &["agent-key", "list"]).await;
     assert!(printed.contains("revoked"), "{printed}");
@@ -220,4 +221,47 @@ async fn a_grants_file_that_does_not_parse_is_neither_read_as_no_grants_nor_writ
     );
     let (is_listed, _, _) = agency(&dir, &["agent-key", "list"]).await;
     assert!(!is_listed);
+}
+
+/// A leaked key is revoked even when the record of the requests it filed does not parse: the grant is what stops the
+/// key, and the command says the requests are not marked.
+#[tokio::test]
+async fn a_key_is_revoked_when_the_record_of_its_requests_does_not_parse() {
+    let (alice, _) = alice().await;
+    let dir = alice.data_dir();
+    let key = agency_proto::AccountKey::from_seed([7; 32]).public();
+    let fingerprint = key.fingerprint();
+    let (is_granted, _, said) = agency(
+        &dir,
+        &[
+            "agent-key",
+            "add",
+            "--org",
+            "acme",
+            "--team",
+            "app",
+            "--as",
+            "dev",
+            "--key",
+            &String::from(key),
+        ],
+    )
+    .await;
+    assert!(is_granted, "{said}");
+    std::fs::write(dir.join("agent-asks.json"), "not json").unwrap();
+
+    let (is_revoked, printed, said) =
+        agency(&dir, &["agent-key", "revoke", &fingerprint[..8]]).await;
+    assert!(is_revoked, "{said}");
+    assert!(printed.contains(&fingerprint), "{printed}");
+    assert!(grants(&dir)[0]["revokedAt"].is_string());
+    assert!(
+        said.contains("not marked") && said.contains("agent-asks.json"),
+        "{said}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("agent-asks.json")).unwrap(),
+        "not json",
+        "left for the owner to fix"
+    );
 }
