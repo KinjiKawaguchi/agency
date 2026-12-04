@@ -114,6 +114,7 @@ extension Ja {
             public static let pullRequests = "プルリクエスト"
             public static func openPullRequests(_ count: String) -> String { "\(count) 件が開いています" }
             public static let noPullRequests = "なし"
+            public static let cannotChange = "（このボードは、ここからは変えられません）"
             public static func effectiveFromProject(_ name: String) -> String { "いま効いているのは、プロジェクトの「\(name)」" }
         }
 
