@@ -1,12 +1,14 @@
 """The rules for jobs on the self-hosted runners (self_hosted_routing.py) hold for the workflows of the repository, and the rules see what they are meant to see (#2201)."""
 
 import pathlib
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
-from self_hosted_routing import Workflows, load_workflows
+from self_hosted_routing import Workflows, load_workflows, this_repository
 
 WORKFLOW_DIR = pathlib.Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 READ = {'contents': 'read'}
@@ -25,8 +27,8 @@ def call(workflow: str, **more: object) -> dict:
     return {'uses': f'./.github/workflows/{workflow}', **more}
 
 
-def problems(documents: dict) -> list[str]:
-    return Workflows(documents).problems()
+def problems(documents: dict, repository: str | None = 'owner/repo') -> list[str]:
+    return Workflows(documents, repository).problems()
 
 
 def one(on: object, a_job: dict | None = None, **more: object) -> list[str]:
@@ -35,7 +37,7 @@ def one(on: object, a_job: dict | None = None, **more: object) -> list[str]:
 
 class TheWorkflowsOfTheRepository(unittest.TestCase):
     def test_no_job_that_can_run_self_hosted_breaks_a_rule(self) -> None:
-        self.assertEqual(problems(load_workflows(WORKFLOW_DIR)), [])
+        self.assertEqual(problems(load_workflows(WORKFLOW_DIR), this_repository()), [])
 
     def test_both_extensions_are_loaded_and_judged(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -93,11 +95,10 @@ class ReusableWorkflows(unittest.TestCase):
 
 
 class CallsByFullName(unittest.TestCase):
-    def test_a_workflow_called_by_its_full_name_is_a_call(self) -> None:
-        for uses in ('owner/repo/.github/workflows/callee.yml@main', 'owner/repo/.github/workflows/callee.yml@0123abcd'):
+    def test_a_workflow_of_this_repository_called_by_its_full_name_is_a_call(self) -> None:
+        for uses in ('owner/repo/.github/workflows/callee.yml@main', 'Owner/Repo/.github/workflows/callee.yml@0123abcd'):
             callee = doc('workflow_call', {'j': job()})
-            qualifying = {'callee.yml': callee, 'a.yml': doc('push', {'c': {'uses': uses}})}
-            self.assertEqual(problems(qualifying), [], uses)
+            self.assertEqual(problems({'callee.yml': callee, 'a.yml': doc('push', {'c': {'uses': uses}})}), [], uses)
             for bad in ('pull_request_target', 'schedule'):
                 self.assertEqual(len(problems({'callee.yml': callee, 'a.yml': doc('push', {'c': call('callee.yml')}), 'b.yml': doc(bad, {'c': {'uses': uses}})})), 1, (uses, bad))
 
@@ -111,6 +112,69 @@ class CallsByFullName(unittest.TestCase):
         documents = {'callee.yml': doc('workflow_call', {'j': job()}), 'a.yml': doc('push', {'c': call('callee.yml')}),
                      'b.yml': doc('schedule', {'c': {'uses': 'owner/repo/.github/workflows/other.yml@main', 'secrets': 'inherit'}})}
         self.assertEqual(problems(documents), [])
+
+
+class CallsOfAnotherRepository(unittest.TestCase):
+    """A reusable workflow of another repository (the same owner's, say) runs on the caller's runners and can name any label: its call is judged as reaching one."""
+
+    OTHER = 'owner/other/.github/workflows/build.yml@main'
+
+    def one_call(self, on: object = 'push', permissions: object = READ, **call_more: object) -> list[str]:
+        return problems({'a.yml': doc(on, {'c': {'uses': self.OTHER, **call_more}}, permissions=permissions)})
+
+    def test_the_case_that_got_through(self) -> None:
+        # a push workflow with contents and id-token write, calling another repository's workflow with secrets: inherit; there is no local build.yml
+        found = self.one_call(permissions={'contents': 'write', 'id-token': 'write'}, secrets='inherit')
+        self.assertEqual(len(found), 2, found)
+        self.assertTrue(any('secrets: inherit' in problem for problem in found))
+        self.assertTrue(any('not read-only' in problem for problem in found))
+
+    def test_a_clean_call_passes(self) -> None:
+        self.assertEqual(self.one_call(), [])
+        self.assertEqual(self.one_call(secrets={}), [])
+        self.assertEqual(self.one_call(on={'pull_request': None, 'workflow_dispatch': None}), [])
+
+    def test_each_part_is_judged(self) -> None:
+        self.assertEqual(len(self.one_call(secrets='inherit')), 1)
+        self.assertEqual(len(self.one_call(secrets={'T': 'x'})), 1)
+        for permissions in ({'contents': 'write'}, {'id-token': 'write'}, 'write-all', None):
+            documents = {'a.yml': doc('push', {'c': {'uses': self.OTHER}})}
+            if permissions is None:
+                del documents['a.yml']['permissions']
+            else:
+                documents['a.yml']['permissions'] = permissions
+            self.assertEqual(len(problems(documents)), 1, permissions)
+        for bad in ('schedule', 'workflow_run', 'pull_request_target', {'push': None, 'schedule': None}):
+            self.assertEqual(len(self.one_call(on=bad)), 1, bad)
+
+    def test_the_grant_of_the_call_wins_over_the_workflow_one(self) -> None:
+        wide_workflow = doc('push', {'c': {'uses': self.OTHER, 'permissions': READ}}, permissions={'contents': 'write'})
+        self.assertEqual(problems({'a.yml': wide_workflow}), [])
+        wide_call = doc('push', {'c': {'uses': self.OTHER, 'permissions': {'contents': 'write'}}}, permissions=READ)
+        self.assertEqual(len(problems({'a.yml': wide_call})), 1)
+
+    def test_a_call_by_a_name_that_only_starts_like_this_repository_is_external(self) -> None:
+        uses = 'owner/repo-two/.github/workflows/callee.yml@main'
+        documents = {'callee.yml': doc('workflow_call', {'j': job()}), 'a.yml': doc('push', {'c': {'uses': uses, 'secrets': 'inherit'}}),
+                     'b.yml': doc('push', {'c': call('callee.yml')})}
+        self.assertEqual(len(problems(documents)), 1)
+
+    def test_when_the_repository_is_not_known_every_call_by_full_name_is_external(self) -> None:
+        documents = {'a.yml': doc('push', {'c': {'uses': 'owner/repo/.github/workflows/callee.yml@main', 'secrets': 'inherit'}})}
+        self.assertEqual(len(problems(documents, None)), 1)
+
+    def test_a_call_of_another_repository_does_not_make_a_local_file_of_that_name_its_callee(self) -> None:
+        documents = {'callee.yml': doc('workflow_call', {'j': job()}), 'a.yml': doc('push', {'c': call('callee.yml')}),
+                     'b.yml': doc('schedule', {'c': {'uses': 'owner/other/.github/workflows/callee.yml@main'}})}
+        self.assertEqual(len(problems(documents)), 1)                      # b.yml's own call, and nothing for callee.yml
+
+    def test_the_name_of_this_repository_is_compared_without_case(self) -> None:
+        documents = {'callee.yml': doc('workflow_call', {'j': job()}), 'a.yml': doc('push', {'c': {'uses': 'owner/repo/.github/workflows/callee.yml@main', 'secrets': 'inherit'}})}
+        self.assertEqual(len(problems(documents, 'Owner/Repo')), 1)         # a local call that passes secrets to a self-hosted job: one problem, not two
+        self.assertEqual(len(problems(documents, 'owner/repo')), 1)
+
+    def test_a_local_call_is_not_external(self) -> None:
+        self.assertEqual(problems({'callee.yml': doc('workflow_call', {'j': {'runs-on': 'ubuntu-latest'}}), 'a.yml': doc('schedule', {'c': call('callee.yml', secrets='inherit')})}), [])
 
 
 class Steps(unittest.TestCase):
@@ -254,6 +318,19 @@ class SecretsOfTheCall(unittest.TestCase):
     def test_the_reach_goes_through_calls(self) -> None:
         documents = {'leaf.yml': doc('workflow_call', {'j': job()}), 'mid.yml': doc('workflow_call', {'m': call('leaf.yml')}), 'top.yml': doc('push', {'t': call('mid.yml', secrets='inherit')})}
         self.assertEqual(len(problems(documents)), 1)
+
+
+class ThisRepository(unittest.TestCase):
+    def test_the_environment_of_a_run_names_it(self) -> None:
+        with mock.patch.dict('os.environ', {'GITHUB_REPOSITORY': 'o/n'}):
+            self.assertEqual(this_repository(), 'o/n')
+
+    def test_else_the_git_remote_does(self) -> None:
+        for url, wanted in (('https://github.com/o/n.git', 'o/n'), ('git@github.com:o/n.git', 'o/n'), ('https://github.com/o/n', 'o/n'), ('https://github.com/o/n/', 'o/n'),
+                            ('https://example.com/o/n.git', None), ('', None)):
+            result = subprocess.CompletedProcess([], 0, stdout=url + '\n')
+            with mock.patch.dict('os.environ', {}, clear=True), mock.patch('subprocess.run', return_value=result):
+                self.assertEqual(this_repository(), wanted, url)
 
 
 if __name__ == '__main__':

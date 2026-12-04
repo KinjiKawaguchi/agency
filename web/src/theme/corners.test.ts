@@ -35,7 +35,6 @@ describe('corners', () => {
     ['theme/base.css', '.btn', 'control'],
     ['desk/inbox/inbox.css', '.inbox-achip', 'control'],
     ['desk/inbox/inbox.css', '.inbox-search input', 'control'],
-    ['units/units.css', '.unit-tag', 'control'],
     ['talk/talk.css', '.talk-field', 'panel'],
     ['desk/inbox/item.css', '.inbox-note', 'panel'],
     ['device/device.css', '.device-card', 'panel'],

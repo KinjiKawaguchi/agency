@@ -12,15 +12,17 @@ and a call of a reusable workflow that can reach such a job passes no secrets, a
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
+import subprocess
 
 import yaml
 
 ALLOWED_TRIGGERS = frozenset({'push', 'merge_group', 'pull_request', 'workflow_dispatch'})
 HOSTED_LABEL = re.compile(r'(ubuntu|windows|macos)-[a-z0-9._-]+')
 MATRIX_REFERENCE = re.compile(r'\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}')
-REMOTE_CALL = re.compile(r'[^/@]+/[^/@]+/\.github/workflows/([^/@]+)@.+')
+REMOTE_CALL = re.compile(r'([^/@]+/[^/@]+)/\.github/workflows/([^/@]+)@.+')
 FORBIDDEN_STEP_WORDS = ('docker', 'sudo', 'apt-get', 'apt ')
 READ_LEVELS = frozenset({'read', 'none'})
 # Release and publish: hosted whatever the rules above say. Whole workflows, and single jobs of workflows that also hold other jobs.
@@ -30,6 +32,16 @@ NEVER_HOSTED_JOBS = frozenset({
     ('android-play-internal.yml', 'verify'), ('repo.yml', 'release-snapshot'),
 })
 LOCAL_CALL_PREFIX = './.github/workflows/'
+
+
+def this_repository() -> str | None:
+    """`owner/name` of the repository being checked: from the environment of a workflow run, else from the git remote; None when neither says."""
+    named = os.environ.get('GITHUB_REPOSITORY')
+    if named:
+        return named
+    url = subprocess.run(['git', 'config', '--get', 'remote.origin.url'], capture_output=True, text=True, check=False).stdout.strip()
+    match = re.search(r'github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$', url)
+    return match.group(1) if match else None
 
 
 def load_workflows(directory: pathlib.Path) -> dict[str, dict]:
@@ -90,8 +102,9 @@ def can_run_self_hosted(job: dict) -> bool:
 class Workflows:
     """The workflow documents of a repository by file name, and what calls what."""
 
-    def __init__(self, documents: dict[str, dict]) -> None:
+    def __init__(self, documents: dict[str, dict], repository: str | None = None) -> None:
         self.documents = documents
+        self.repository = repository.lower() if repository else None
 
     def jobs(self, name: str) -> dict[str, dict]:
         return {job_id: job for job_id, job in (self.documents[name].get('jobs') or {}).items() if isinstance(job, dict)}
@@ -104,12 +117,18 @@ class Workflows:
         return frozenset(on) if isinstance(on, (list, dict)) else frozenset()
 
     def callee_of(self, job: dict) -> str | None:
-        """The workflow file a call names: `./.github/workflows/X`, and the same file by its full name `owner/repo/.github/workflows/X@ref` (read as a call of X)."""
+        """The workflow file of this repository that a call names: `./.github/workflows/X`, and the same file by its full name `owner/repo/.github/workflows/X@ref` when
+        owner/repo is this repository. A call of another repository's workflow names no file here (see is_external_call)."""
         uses = str(job.get('uses', ''))
         remote = REMOTE_CALL.fullmatch(uses)
         if remote:
-            return remote.group(1)
+            return remote.group(2) if remote.group(1).lower() == self.repository else None
         return uses[len(LOCAL_CALL_PREFIX):] if uses.startswith(LOCAL_CALL_PREFIX) else None
+
+    def is_external_call(self, job: dict) -> bool:
+        """A call of a reusable workflow of another repository (or of one whose repository is not known): its jobs can name any label, so it is judged as reaching a self-hosted runner."""
+        remote = REMOTE_CALL.fullmatch(str(job.get('uses', '')))
+        return bool(remote) and remote.group(1).lower() != self.repository
 
     def callers(self, name: str) -> list[tuple[str, str, dict]]:
         """Every call of the workflow `name`: (calling workflow, job id of the call, the job)."""
@@ -171,13 +190,24 @@ class Workflows:
         return found
 
     def call_problems(self, name: str, job_id: str, job: dict) -> list[str]:
+        external = self.is_external_call(job)
         callee = self.callee_of(job)
-        if callee is None or not self.reaches_self_hosted(callee) or 'secrets' not in job:
+        if not external and (callee is None or not self.reaches_self_hosted(callee)):
             return []
-        secrets = job['secrets']
+        found = []
+        secrets = job.get('secrets')
         if secrets == 'inherit':
-            return ['a call that can reach a self-hosted job passes secrets: inherit']
-        return ['a call that can reach a self-hosted job passes secrets'] if secrets else []
+            found.append('a call that can reach a self-hosted job passes secrets: inherit')
+        elif secrets:
+            found.append('a call that can reach a self-hosted job passes secrets')
+        if external:
+            granted = job['permissions'] if 'permissions' in job else self.documents[name].get('permissions')
+            problem = token_problem(granted)
+            if problem:
+                found.append(f'a call of a workflow of another repository, whose jobs can name any label: the grant of the call is not read-only: {problem}')
+            if not self.qualifies(name):
+                found.append('a call of a workflow of another repository is in a workflow triggered by something other than ' + ', '.join(sorted(ALLOWED_TRIGGERS)))
+        return found
 
     def problems(self) -> list[str]:
         found = []
