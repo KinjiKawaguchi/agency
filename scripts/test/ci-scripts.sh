@@ -345,6 +345,19 @@ summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
 expect "asked to block, it is not red as a stopped run is not" "$status" 0
 summary_has "137 after the limit, blocking" "Not judged in time: 2 of 3 mutants"
+# An error that cargo-mutants writes after the limit is an error: the Rust timeout passes its status on (1), and it is not the limit.
+mkdir -p "$work/rust-timeout-error"
+printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 1\n' "$real_timeout" > "$work/rust-timeout-error/timeout"
+chmod +x "$work/rust-timeout-error/timeout"
+mutants slow PATH="$work/rust-timeout-error:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "an error status after the limit is red even when the run only reports" "$status" 1
+summary_has "error after the limit" "stopped on an error (exit 1)"
+case "$(cat "$work/summary")" in *"Not judged in time"*) fail "an error after the limit is read as not judged in time: $(cat "$work/summary")" ;; esac
+case "$output" in *"::warning"*) fail "an error after the limit has the warning of a run that was only slow: $output" ;; esac
+mutants slow PATH="$work/rust-timeout-error:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "and so when it blocks" "$status" 1
+mutants slowlisted PATH="$work/rust-timeout-error:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "an error after the limit before any mutant was judged is red too" "$status" 1
 mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
 expect "a 137 well before the limit is an error, not the limit" "$status" 1
 summary_has "early 137" "stopped on an error (exit 137)"

@@ -100,7 +100,7 @@ async function aimOf(definition: Definition, { chart = CHART, locale = 'en', pag
 }
 
 const NONE = 'This project has no aim yet.'
-const FAILED = 'Could not read the aim: The definition could not be read.'
+const FAILED = 'Could not read the aim: The node could not answer just now. Try again in a moment.'
 /** What the property says of a KPI the team's own unit has no target for, on the page of a unit above it, which names the team's unit. */
 const NO_TARGET = 'Unit app has no target for this KPI.'
 
@@ -240,7 +240,8 @@ describe('the aim of a project in Japanese', () => {
     expect(await (await aimOf({ aims: { app: [] } }, { locale: 'ja' })).findByText('このプロジェクトの狙いはまだありません。')).toBeInTheDocument()
     cleanup()
     const failed = await aimOf('fails', { locale: 'ja' })
-    expect(await failed.findByRole('alert')).toHaveTextContent('狙いを読めませんでした: The definition could not be read.')
+    expect(await failed.findByRole('alert')).toHaveTextContent('狙いを読めませんでした: ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
+    expect(failed.queryByText(/The definition could not be read/)).toBeNull()
     expect(failed.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
   })
 })
