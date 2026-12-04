@@ -29,6 +29,8 @@ export const icons = {
     agent: 'Agent',
     clock: 'Waiting',
     plug: 'Plugin',
+    key: 'Agent key',
+    'key-revoked': 'Agent key (revoked)',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const

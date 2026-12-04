@@ -25,7 +25,7 @@ public struct TicketLine: Equatable, Identifiable, Sendable {
     public let isDone: Bool
 
     init(org: String, team: String, ticket: Ticket) {
-        id = "\(team)/\(ticket.ref)"
+        id = "\(team)/\(ticket.rawRef)"
         self.org = org
         self.team = team
         prioritizeWith = ticket.prioritizeWith
@@ -118,7 +118,7 @@ public struct TicketsScreenContent: Equatable, Sendable {
     public init(_ org: OrgTickets) {
         notice = org.readNotice
         isEmpty = org.isEmpty
-        missing = (org.answer?.unavailable ?? []).map { Ja.Tickets.missing(team: $0.team, reason: $0.reason) }
+        missing = (org.answer?.unavailable ?? []).map { Ja.Tickets.missing(team: $0.team) }
         epicSections = org.openEpics.map { group in
             TicketSection(group: group.group, title: Ja.Tickets.group(group.group), lines: group.items.map { EpicLine(org: org.id, team: $0.team, epic: $0.item) })
         }
