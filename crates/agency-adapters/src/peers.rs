@@ -1,4 +1,5 @@
 //! Other nodes over HTTP (`/fed/v1`). Signed reads travel in the `x-agency-*` headers.
+use crate::peer_routes::PeerRoutes;
 use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, PeerError, Peers, ViewRead};
 use agency_core::read_auth::ReadAuth;
@@ -36,7 +37,7 @@ pub const TIMEOUT: Duration = Duration::from_secs(8);
 
 pub struct HttpPeers {
     http: reqwest::Client,
-    reached_at: Vec<(String, String)>,
+    routes: PeerRoutes,
 }
 
 impl HttpPeers {
@@ -49,43 +50,25 @@ impl HttpPeers {
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(TIMEOUT)
                 .build()?,
-            reached_at: Vec::new(),
+            routes: PeerRoutes::default(),
         })
     }
 
-    /// Sends what is meant for the node at the first origin of a pair to the second: a test's node keeps a URL
-    /// that repeats on every run while it listens on a port the system hands out. Only the connection changes;
-    /// what is signed for the node still names the first.
-    pub fn reaching(self, reached_at: Vec<(String, String)>) -> Self {
-        Self { reached_at, ..self }
+    /// The same, connecting as `routes` say: only the node's tests have any (`PeerRoutes`).
+    pub fn routed(self, routes: PeerRoutes) -> Self {
+        Self { routes, ..self }
     }
 
     fn url(&self, node: &str, path: &str) -> String {
-        let node = self
-            .reached_at
-            .iter()
-            .find(|(named, _)| named == node)
-            .map_or(node, |(_, actual)| actual.as_str());
-        format!("{node}{path}")
+        self.routes.url(node, path)
     }
 
-    /// Sends `request`; an error names the node's origin as it was asked for, not where the connection went.
+    /// Sends `request`; an error names the node as it was asked for (`PeerRoutes::as_named`).
     async fn send(&self, request: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
-        request.send().await.map_err(|error| self.as_named(error))
-    }
-
-    fn as_named(&self, error: reqwest::Error) -> reqwest::Error {
-        let Some(sent_to) = error.url().map(reqwest::Url::to_string) else {
-            return error;
-        };
-        let named = self.reached_at.iter().find_map(|(named, actual)| {
-            let rest = sent_to.strip_prefix(actual.as_str())?;
-            rest.starts_with('/').then(|| format!("{named}{rest}"))
-        });
-        match named.and_then(|named| reqwest::Url::parse(&named).ok()) {
-            Some(url) => error.with_url(url),
-            None => error,
-        }
+        request
+            .send()
+            .await
+            .map_err(|error| self.routes.as_named(error))
     }
 }
 
@@ -445,65 +428,5 @@ impl Peers for HttpPeers {
         answer::<RootWire>(self.send(self.http.get(self.url(node, path))).await)
             .await
             .map(RootWire::into_answer)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn reaching() -> HttpPeers {
-        let pairs = vec![(
-            "http://127.0.0.1:7701".to_owned(),
-            "http://127.0.0.1:41000".to_owned(),
-        )];
-        HttpPeers::new().unwrap().reaching(pairs)
-    }
-
-    #[test]
-    fn a_named_node_is_connected_to_where_it_listens_and_any_other_where_it_is_named() {
-        let peers = reaching();
-        assert_eq!(
-            peers.url("http://127.0.0.1:7701", "/fed/v1/x"),
-            "http://127.0.0.1:41000/fed/v1/x"
-        );
-        assert_eq!(
-            peers.url("http://127.0.0.1:7702", "/fed/v1/x"),
-            "http://127.0.0.1:7702/fed/v1/x"
-        );
-    }
-
-    #[tokio::test]
-    async fn an_error_names_the_node_as_it_was_asked_for() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = closed.local_addr().unwrap().port();
-        drop(closed);
-        let listens_at = format!("http://127.0.0.1:{port}");
-        let named = "http://127.0.0.1:7701".to_owned();
-        let peers = HttpPeers::new()
-            .unwrap()
-            .reaching(vec![(named.clone(), listens_at.clone())]);
-        let sent = peers.send(peers.http.get(peers.url(&named, "/a"))).await;
-        let error = sent.unwrap_err().to_string();
-        assert!(error.contains("http://127.0.0.1:7701/a"), "{error}");
-        assert!(!error.contains(&listens_at), "{error}");
-    }
-
-    #[tokio::test]
-    async fn an_error_for_another_port_that_begins_the_same_keeps_its_url() {
-        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = closed.local_addr().unwrap().port();
-        drop(closed);
-        let shorter = format!(
-            "http://127.0.0.1:{}",
-            &port.to_string()[..port.to_string().len() - 1]
-        );
-        let peers = HttpPeers::new()
-            .unwrap()
-            .reaching(vec![("http://127.0.0.1:1".to_owned(), shorter)]);
-        let asked = format!("http://127.0.0.1:{port}");
-        let sent = peers.send(peers.http.get(format!("{asked}/a"))).await;
-        let error = sent.unwrap_err().to_string();
-        assert!(error.contains(&format!("{asked}/a")), "{error}");
     }
 }
