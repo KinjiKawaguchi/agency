@@ -1,0 +1,17 @@
+{
+  "treeLabel": "単位の木",
+  "above": "上の単位",
+  "loading": "単位を読み込み中です。",
+  "empty.title": "まだ何もありません",
+  "empty.text": "組織に単位ができると、ここに表示されます。",
+  "oldNode.title": "ホームノードが古いようです",
+  "oldNode.text": "組織の画面を出せません。ノードを更新すると出ます。",
+  "fold": "{name}をたたむ",
+  "unfold": "{name}を開く",
+  "level": "{count} 段目",
+  "showMore": "さらに {shown} 件を表示（残り {rest}）",
+  "moreAbove.one": "… ほか 1 段上まで",
+  "moreAbove.many": "… ほか {count} 段上まで",
+  "readFailed": "このページを読み込めませんでした。",
+  "retry": "もう一度読み込む"
+}
