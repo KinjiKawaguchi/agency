@@ -255,30 +255,169 @@ async fn a_command_that_never_reads_stdin_or_never_closes_stdout_is_timed_out_on
     );
 }
 
+/// Whether the process whose id the command wrote to `file` in its working directory has ended (within 2 s).
+fn is_gone(bench: &Bench, plugin: &str, file: &str) -> bool {
+    let text = std::fs::read_to_string(bench.working(plugin).join(file)).unwrap();
+    let pid = rustix::process::Pid::from_raw(text.trim().parse().unwrap()).unwrap();
+    (0..40).any(|_| {
+        let is_gone = rustix::process::test_kill_process(pid).is_err();
+        if !is_gone {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        is_gone
+    })
+}
+
 #[tokio::test]
-async fn a_child_left_holding_stdout_is_timed_out_on_time_and_nothing_of_its_group_remains() {
+async fn a_child_left_holding_stdout_ends_when_the_command_exits_and_the_answer_is_read() {
     let bench = bench();
     // Both ignore TERM, so that only the group's KILL ends them.
     let script = "trap '' TERM\nsleep 30 &\necho $! > child\nprintf '%s' '{\"parts\":[],\"measures\":[]}'\nexit 0\n";
     let plugin = bench.plugin("leaver", script, &[]);
     let started = Instant::now();
     let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
+    assert!(
+        started.elapsed() < Duration::from_millis(900),
+        "not timed out"
+    );
+    assert!(
+        is_gone(&bench, "leaver", "child"),
+        "the child left behind is still there"
+    );
+}
+
+/// Processes that leave the call's group and session: at once (`setsid`), as an orphan whose parent has exited, and
+/// the child of one, which is handed to the reaper only when its parent is killed. The command goes on only once each
+/// has left (`left`: it leads a group of its own), so that none ends with the command's group instead.
+#[cfg(target_os = "linux")]
+const ESCAPES: &str =
+    "left() { while [ \"$(cut -d' ' -f5 /proc/$1/stat)\" != \"$1\" ]; do sleep 0.02; done; }\n\
+    setsid sleep 30 </dev/null >/dev/null 2>&1 &\necho $! > escaped\nleft $!\n\
+    sh -c 'setsid sleep 30 </dev/null >/dev/null 2>&1 & echo $! > orphaned'\nleft $(cat orphaned)\n\
+    setsid sh -c 'sleep 30 & echo $! > deep; wait' </dev/null >/dev/null 2>&1 &\nleft $!\n\
+    while [ ! -s deep ]; do sleep 0.05; done\n";
+
+#[cfg(target_os = "linux")]
+const ESCAPED: [&str; 3] = ["escaped", "orphaned", "deep"];
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn on_linux_a_process_that_left_the_group_and_session_ends_with_the_call() {
+    let bench = bench();
+    let answers = format!("{ESCAPES}printf '%s' '{ANSWER}'\nexit 0\n");
+    let plugin = bench.plugin("escaper", &answers, &[]);
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
+    for file in ESCAPED {
+        assert!(is_gone(&bench, "escaper", file), "{file} is still there");
+    }
+    // It ignores TERM, so that it ends only with the reaper's KILL after its grace.
+    let hangs = format!("{ESCAPES}trap '' TERM\nexec sleep 30\n");
+    let plugin = bench.plugin("hanger", &hangs, &[]);
+    let started = Instant::now();
+    let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(read.unwrap_err(), PluginFailure::TimedOut);
     assert_on_time(started);
-    let child: i32 = std::fs::read_to_string(bench.working("leaver").join("child"))
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
-    let child = rustix::process::Pid::from_raw(child).unwrap();
-    let gone = (0..40).any(|_| {
-        let is_gone = rustix::process::test_kill_process(child).is_err();
-        if !is_gone {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        is_gone
-    });
-    assert!(gone, "the child left behind is still there");
+    for file in ESCAPED {
+        assert!(is_gone(&bench, "hanger", file), "{file} is still there");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn on_linux_a_command_that_kills_its_group_or_its_reaper_ends_and_leaves_nothing_of_its_group(
+) {
+    let bench = bench();
+    // Its own group, once the process it started has left it: the reaper is not in it, so it still ends that one.
+    let script = "setsid sleep 30 </dev/null >/dev/null 2>&1 &\n\
+        escaped=$!\necho $escaped > escaped\n\
+        while [ \"$(cut -d' ' -f5 /proc/$escaped/stat)\" != \"$escaped\" ]; do sleep 0.02; done\n\
+        kill -KILL 0\n";
+    let plugin = bench.plugin("grouper", script, &[]);
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap_err(), PluginFailure::Failed);
+    assert!(
+        is_gone(&bench, "grouper", "escaped"),
+        "escaped is still there"
+    );
+    // Its reaper (its parent): the command is killed with it, rather than left holding stdout.
+    let script = "echo $$ > me\nkill -KILL $PPID\nexec sleep 30\n";
+    let plugin = bench.plugin("parricide", script, &[]);
+    let started = Instant::now();
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap_err(), PluginFailure::Failed);
+    assert!(
+        started.elapsed() < Duration::from_millis(900),
+        "not timed out"
+    );
+    assert!(
+        is_gone(&bench, "parricide", "me"),
+        "the command is still there"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn on_linux_the_command_starts_with_no_signal_blocked() {
+    let bench = bench();
+    // No shell: a shell unblocks the signals itself when it starts.
+    let argv = [
+        "/usr/bin/awk",
+        "/^SigBlk/ { print $2 > \"blocked\" }",
+        "/proc/self/status",
+    ];
+    let plugin = PluginConfig::command(
+        Id::parse("masked").unwrap(),
+        "Masked",
+        "Its signal mask",
+        argv.into_iter().map(str::to_owned).collect(),
+    )
+    .with_timeout_seconds(1);
+    let _ = bench.runner.read(&plugin, &read_request()).await;
+    let blocked = std::fs::read_to_string(bench.working("masked").join("blocked")).unwrap();
+    assert_eq!(blocked.trim(), "0000000000000000");
+}
+
+#[tokio::test]
+async fn a_command_that_writes_past_the_file_size_limit_fails_and_leaves_no_core() {
+    let bench = bench();
+    let past = limits::MAX_FILE_BYTES;
+    let script = format!(
+        "ulimit -c > core-limit\nulimit -Hc >> core-limit\n\
+         dd if=/dev/zero of=big bs=1 count=1 seek={past} 2>/dev/null || exit 1\n\
+         printf '%s' '{ANSWER}'\n"
+    );
+    let plugin = bench.plugin("writer", &script, &[]);
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap_err(), PluginFailure::Failed);
+    let core = std::fs::read_to_string(bench.working("writer").join("core-limit")).unwrap();
+    assert_eq!(core, "0\n0\n", "soft and hard");
+    let within = format!("dd if=/dev/zero of=big bs=1 count=1 seek={} 2>/dev/null || exit 1\nprintf '%s' '{ANSWER}'\n", past - 1);
+    let plugin = bench.plugin("fits", &within, &[]);
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(
+        read.unwrap(),
+        serde_json::from_str(ANSWER).unwrap(),
+        "a file of the limit is written"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn on_linux_a_command_that_maps_past_the_address_space_limit_fails() {
+    let bench = bench();
+    let mapping = |bytes: u64| {
+        format!(
+            "python3 -c 'import mmap; mmap.mmap(-1, {bytes})' 2>/dev/null || exit 1\nprintf '%s' '{ANSWER}'\n"
+        )
+    };
+    let past = bench.plugin("mapper", &mapping(limits::MAX_ADDRESS_SPACE_BYTES), &[]);
+    let read = bench.runner.read(&past, &read_request()).await;
+    assert_eq!(read.unwrap_err(), PluginFailure::Failed);
+    let within = bench.plugin("small", &mapping(64 * 1024 * 1024), &[]);
+    let read = bench.runner.read(&within, &read_request()).await;
+    assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
 }
 
 #[tokio::test]
