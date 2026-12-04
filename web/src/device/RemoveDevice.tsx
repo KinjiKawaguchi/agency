@@ -82,6 +82,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   // What the node holds for a team that has not taken it yet ("Saved, not delivered"): a decision signed by the device being removed is
   // refused when the node tries again. The log entry names the signing device, so the confirmation counts only those.
   const log = useRead(allDecisionsQuery(api))
+  // Stryker disable next-line StringLiteral: the name only keeps this key apart from other queries'; the public key in it is what tells one device's code from another's (tested).
   const code = useRead({ queryKey: ['pairing-code', device.publicKey], queryFn: () => pairingCodeOf(device.publicKey), staleTime: Infinity })
   const viewer = completeOf(me)
   const pairingCode = completeOf(code)

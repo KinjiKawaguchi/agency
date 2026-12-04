@@ -20,6 +20,7 @@ export function AddDeviceNotice() {
   // While this device is not added, the list is read often, so the notice changes when it asks and goes when it is approved.
   const devices = useRead({ ...devicesQuery(api), refetchInterval: (query) => devicesPoll(query, noticePollMs(key, query.state.data)) })
   const path = useRouterState({ select: (state) => state.location.pathname })
+  // Stryker disable next-line ConditionalExpression,StringLiteral: `/devices` only redirects to `/settings` (checked next), so this is the one render before the redirect, which no test can stop at.
   if (key.status !== 'ready' || devices.status !== 'complete' || path === '/devices' || path === '/settings') return null
   const { status } = enrollmentOf(key.key.publicKey, devices.value)
   if (status === 'enrolled') return null
