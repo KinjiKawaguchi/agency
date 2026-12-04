@@ -80,6 +80,13 @@
 .ut-detail-props dl { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 10px 12px; margin: 0; font-size: 14px; }
 .ut-detail-props dt { color: var(--ink-3); }
 .ut-detail-props dd { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ut-aims { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ut-aims li, .ut-aim-failed { display: grid; gap: 2px; }
+.ut-aim-target { font-size: 13px; }
+.ut-aim-failed p { margin: 0; }
+.ut-aim-failed .btn { justify-self: start; }
+/* A property's value is a flex row: a bar that stands in for one takes the row, or it has no width to draw in. */
+.ut-detail-props dd > [aria-busy='true'] { flex: 1 1 auto; }
 .ut-link { border: none; background: none; padding: 0; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
 .ut-events h3 { margin: 8px 0 6px; font-size: 14px; }
 .ut-events ul { list-style: none; margin: 0; padding: 0; }

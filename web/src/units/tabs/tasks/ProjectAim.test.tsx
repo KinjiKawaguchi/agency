@@ -46,6 +46,7 @@ const definitionOf = (aims: Aims) => ({
   org: 'acme',
   label: 'Acme',
   version: 7,
+  kpis: KPIS,
   teams: Object.entries(aims).map(([id, held]) => ({
     id,
     label: `Unit ${id}`,
@@ -99,19 +100,19 @@ async function aimOf(definition: Definition, { chart = CHART, locale = 'en', pag
 }
 
 const NONE = 'This project has no aim yet.'
-const FAILED = 'Could not read the aim: The definition could not be read.'
+const FAILED = 'Could not read the aim: The node could not answer just now. Try again in a moment.'
 /** What the property says of a KPI the team's own unit has no target for, on the page of a unit above it, which names the team's unit. */
 const NO_TARGET = 'Unit app has no target for this KPI.'
 
 describe('the aim of a project', () => {
-  it.skip('names the KPI it aims at and the target its team’s own unit has for it, in the words of the targets tab (#1896)', async () => {
+  it('names the KPI it aims at and the target its team’s own unit has for it, in the words of the targets tab (#1896)', async () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'activation' }] } })
     expect(await aim.findByText('Activation')).toBeInTheDocument()
     expect(aim.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
   })
 
-  it.skip('names the KPI alone where only a unit above has a target for it: that target is a reference, not the project’s (#1896)', async () => {
+  it('names the KPI alone where only a unit above has a target for it: that target is a reference, not the project’s (#1896)', async () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'revenue' }] } })
     expect(await aim.findByText('Monthly revenue')).toBeInTheDocument()
     expect(aim.getByText(NO_TARGET)).toBeInTheDocument()
@@ -119,7 +120,7 @@ describe('the aim of a project', () => {
     expect(aim.queryByText(/3,000,000/)).not.toBeInTheDocument()
   })
 
-  it.skip('lists every aim of the project, in the order of the plan, and none of another project (#1896)', async () => {
+  it('lists every aim of the project, in the order of the plan, and none of another project (#1896)', async () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'signups' }, { epic: 'app#11', kpi: 'revenue' }, { epic: 'app#10', kpi: 'activation' }] } })
     const signups = await aim.findByText('Sign-ups')
     const activation = aim.getByText('Activation')
@@ -129,7 +130,7 @@ describe('the aim of a project', () => {
     expect(aim.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
   })
 
-  it.skip('finds the link by ids only: the aims of another team, and the targets of a unit that only bears the team’s name, are not the project’s (#1896)', async () => {
+  it('finds the link by ids only: the aims of another team, and the targets of a unit that only bears the team’s name, are not the project’s (#1896)', async () => {
     // The unit `twin` is labelled like the team's own unit and has a target for the KPI; the team's own unit has none for it.
     const chart: OrgChart = { ...CHART, units: [...CHART.units, unit('twin', { label: 'Unit app', targets: [{ kpi: 'signups', value: '1200', by: '2027-01-31' }] })] }
     const aim = await aimOf({ aims: { web: [{ epic: 'app#10', kpi: 'revenue' }], app: [{ epic: 'app#10', kpi: 'signups' }] } }, { chart })
@@ -139,13 +140,13 @@ describe('the aim of a project', () => {
     expect(aim.queryByText('Monthly revenue')).not.toBeInTheDocument()
   })
 
-  it.skip('compares the project’s reference as text, whole: an aim at a reference that only starts like it is not the project’s (#1896)', async () => {
+  it('compares the project’s reference as text, whole: an aim at a reference that only starts like it is not the project’s (#1896)', async () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#1', kpi: 'activation' }, { epic: 'app#100', kpi: 'signups' }, { epic: 'App#10', kpi: 'revenue' }] } })
     expect(await aim.findByText(NONE)).toBeInTheDocument()
     expect(aim.queryByText('Activation')).not.toBeInTheDocument()
   })
 
-  it.skip('says the project has no aim when the team’s plan names none for it, and when the team has no plan (#1896)', async () => {
+  it('says the project has no aim when the team’s plan names none for it, and when the team has no plan (#1896)', async () => {
     expect(await (await aimOf({ aims: { app: [] } })).findByText(NONE)).toBeInTheDocument()
     cleanup()
     expect(await (await aimOf({ aims: { app: undefined } })).findByText(NONE)).toBeInTheDocument()
@@ -153,13 +154,13 @@ describe('the aim of a project', () => {
     expect(await (await aimOf({ aims: {} })).findByText(NONE)).toBeInTheDocument()
   })
 
-  it.skip('says “this unit” of the team’s own unit when the page is that unit’s (#1896)', async () => {
+  it('says “this unit” of the team’s own unit when the page is that unit’s (#1896)', async () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'revenue' }] } }, { page: 'app' })
     expect(await aim.findByText('This unit has no target for this KPI.')).toBeInTheDocument()
     expect(aim.queryByText(NO_TARGET)).not.toBeInTheDocument()
   })
 
-  it.skip('names a KPI the chart does not list by its id, with no target, rather than leaving the aim out (#1896)', async () => {
+  it('names a KPI the chart does not list by its id, with no target, rather than leaving the aim out (#1896)', async () => {
     const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'churn' }] } })
     expect(await aim.findByText('churn')).toBeInTheDocument()
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
@@ -168,22 +169,32 @@ describe('the aim of a project', () => {
   })
 })
 
+describe('the aim of a project at a KPI no unit has a target for', () => {
+  it('names the KPI by its label and says the unit has no target, as the node draws the chart: only the KPIs a target names are on it (#1896)', async () => {
+    // docs/protocol.md, "The chart": `kpis` lists the KPIs that a target of the chart names. `signups` has no target anywhere, so the chart does not list it; the definition does.
+    const chart: OrgChart = { ...CHART, kpis: KPIS.filter((kpi) => kpi.id !== 'signups') }
+    const aim = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'signups' }] } }, { chart })
+    expect(await aim.findByText('Sign-ups')).toBeInTheDocument()
+    expect(aim.getByText(NO_TARGET)).toBeInTheDocument()
+  })
+})
+
 describe('the aim of a project before and without an answer', () => {
-  it.skip('is a loading bar while the definition is read, and says neither that there is no aim nor that the read failed (#1896)', async () => {
+  it('is a loading bar while the definition is read, and says neither that there is no aim nor that the read failed (#1896)', async () => {
     const aim = await aimOf('pending')
     expect(aim.value.querySelector('[aria-busy="true"]')).not.toBeNull()
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
     expect(aim.queryByText(FAILED)).not.toBeInTheDocument()
   })
 
-  it.skip('says the aim could not be read, with the node’s reason, as an alert, and never that there is none (#1896)', async () => {
+  it('says the aim could not be read, with the node’s reason, as an alert, and never that there is none (#1896)', async () => {
     const aim = await aimOf('fails')
     expect(await aim.findByRole('alert')).toHaveTextContent(FAILED)
     expect(aim.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
   })
 
-  it.skip('reads the definition again when asked, and then shows the aim (#1896)', async () => {
+  it('reads the definition again when asked, and then shows the aim (#1896)', async () => {
     const aim = await aimOf('failsUntilUp')
     const again = await aim.findByRole('button', { name: 'Read again' })
     aim.node.isUp = true
@@ -192,7 +203,7 @@ describe('the aim of a project before and without an answer', () => {
     expect(aim.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it.skip('is a bar again, and no longer the failure, while it reads again (#1896)', async () => {
+  it('is a bar again, and no longer the failure, while it reads again (#1896)', async () => {
     const aim = await aimOf('failsThenHangs')
     const again = await aim.findByRole('button', { name: 'Read again' })
     aim.node.isUp = true
@@ -202,7 +213,7 @@ describe('the aim of a project before and without an answer', () => {
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
   })
 
-  it.skip('is a bar, and not a failure, while the browser is offline and the read waits for it (#1896)', async () => {
+  it('is a bar, and not a failure, while the browser is offline and the read waits for it (#1896)', async () => {
     onlineManager.setOnline(false)
     try {
       const aim = await aimOf({ aims: ONE_AIM })
@@ -216,7 +227,7 @@ describe('the aim of a project before and without an answer', () => {
 })
 
 describe('the aim of a project in Japanese', () => {
-  it.skip('says the target and that a unit has none, in the words of the targets tab (#1896)', async () => {
+  it('says the target and that a unit has none, in the words of the targets tab (#1896)', async () => {
     const above = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'activation' }, { epic: 'app#10', kpi: 'revenue' }] } }, { locale: 'ja' })
     expect(await above.findByText('目標 41.5%（2027年3月31日まで）')).toBeInTheDocument()
     expect(above.getByText('Unit appには、この KPI の目標がありません。')).toBeInTheDocument()
@@ -225,11 +236,12 @@ describe('the aim of a project in Japanese', () => {
     expect(await own.findByText('この KPI の、この単位の目標は、まだありません。')).toBeInTheDocument()
   })
 
-  it.skip('says that there is no aim, and that it could not be read with a way to read it again (#1896)', async () => {
+  it('says that there is no aim, and that it could not be read with a way to read it again (#1896)', async () => {
     expect(await (await aimOf({ aims: { app: [] } }, { locale: 'ja' })).findByText('このプロジェクトの狙いはまだありません。')).toBeInTheDocument()
     cleanup()
     const failed = await aimOf('fails', { locale: 'ja' })
-    expect(await failed.findByRole('alert')).toHaveTextContent('狙いを読めませんでした: The definition could not be read.')
+    expect(await failed.findByRole('alert')).toHaveTextContent('狙いを読めませんでした: ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
+    expect(failed.queryByText(/The definition could not be read/)).toBeNull()
     expect(failed.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
   })
 })

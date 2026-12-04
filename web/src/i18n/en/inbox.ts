@@ -42,6 +42,16 @@ export const inbox = {
     othersLine: (who: string) => `Waiting for ${who}’s reply. You can read it, but not answer it.`,
     othersLineUnnamed: 'Waiting for another member’s reply. You can read it, but not answer it.',
   },
+  /**
+   * The mark of a request raised with an agent key (`Request.via`, as the team's node says): the same in the list and on the open request, a key and the words, never the key or a
+   * colour alone. A value the screen does not know is marked as `agent-key`; a request with no `via` has no mark. The title is the mark's hover word, and the open request also shows it as a line.
+   */
+  via: {
+    agentKey: 'Agent key',
+    revokedAgentKey: 'Agent key (revoked)',
+    agentKeyTitle: 'Raised by an agent with its own key, from another machine than the node.',
+    revokedAgentKeyTitle: 'Raised with an agent key that has been revoked since. The request is still open.',
+  },
   /** What a screen reader is told while the teams are read. */
   loading: 'Reading the requests.',
   empty: { title: 'No requests', text: 'New ones from your teams appear here.' },

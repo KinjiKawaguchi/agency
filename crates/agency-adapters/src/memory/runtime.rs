@@ -93,13 +93,16 @@ pub struct MemoryRuntimeState {
     /// A gate `agentMessage` waits at before it takes the message, as a slow harness does: it says it has come, then
     /// waits to be let through. Neither side depends on how long the other takes.
     pub agent_message_gate: Option<AgentMessageGate>,
+    /// A gate the next `ask` waits at before it files the request, as a slow harness does; that ask takes it, so the
+    /// asks after it pass, and one can be filed while the first waits.
+    pub ask_gate: Option<AgentMessageGate>,
     /// Every `ask`, `reply` and `talkReply` it was run for, by op and agent, refused or not: what a test reads to
     /// know the runtime was never run.
     pub agent_calls: Vec<(String, String)>,
 }
 
-/// The two sides of a held `agentMessage`: the runtime notifies `entered` once the message is in its hands, and takes it
-/// when `release` is notified.
+/// The two sides of a held `agentMessage` or `ask`: the runtime notifies `entered` once the call is in its hands, and
+/// goes on when `release` is notified.
 #[derive(Clone, Debug, Default)]
 pub struct AgentMessageGate {
     pub entered: Arc<tokio::sync::Notify>,
@@ -143,6 +146,7 @@ fn question(id: &str, title: &str, to: Option<&String>, at: &Timestamp) -> Reque
             target: id.to_owned(),
         },
         waiting: None,
+        via: None,
     }
 }
 
@@ -258,6 +262,7 @@ fn asked_request(id: &str, from: &str, ask: Ask) -> Request {
             target: id.to_owned(),
         },
         waiting: Some(RequestTurn::Owner),
+        via: None,
     }
 }
 
@@ -371,6 +376,11 @@ impl TeamRuntime for MemoryRuntime {
     }
 
     async fn ask(&self, _team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
+        let gate = self.0.lock().map_err(|_| poisoned())?.ask_gate.take();
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
+        }
         let mut state = self.0.lock().map_err(|_| poisoned())?;
         state.agent_calls.push((ASK_OP.into(), from.into()));
         agent_op_allowed(&state, ASK_OP)?;

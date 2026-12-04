@@ -163,8 +163,9 @@ pub fn run(data: &DataDir, command: &AgentKeyCommand) -> Result<()> {
         AgentKeyCommand::Add(args) => add(data, args, now),
         AgentKeyCommand::List => list(data, now),
         AgentKeyCommand::Revoke(args) => {
-            let grant = agent_keys::revoke_grant(data, &args.fingerprint, now)
+            let revoked = agent_keys::revoke_grant(data, &args.fingerprint, now)
                 .map_err(|error| anyhow!(error.message))?;
+            let grant = &revoked.grant;
             println!(
                 "Revoked the key {} of {} of {}/{} ({}).",
                 grant.fingerprint(),
@@ -173,6 +174,12 @@ pub fn run(data: &DataDir, command: &AgentKeyCommand) -> Result<()> {
                 grant.team,
                 grant.revoked_at.as_deref().unwrap_or_default()
             );
+            if let Some(error) = &revoked.unmarked {
+                eprintln!(
+                    "The requests this key filed are not marked as filed with a revoked key: agent-asks.json could not be updated ({}). Fix or delete that file, then run this revoke again.",
+                    error.message
+                );
+            }
             Ok(())
         }
     }

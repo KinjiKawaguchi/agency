@@ -110,7 +110,7 @@ struct BoardCard: View {
             HStack(spacing: 8) {
                 PriorityIcon(priority: task.ticket.effectivePriority)
                 Text(task.ticket.ref).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-                TaskTag(text: task.ticket.assignee ?? Ja.UnitTasks.Row.unassigned)
+                TaskTag(text: task.assigneeWords)
             }
             Text(task.ticket.title).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             if let teamName { Text(teamName).font(.caption).foregroundStyle(.secondary).wrapping() }
@@ -119,6 +119,7 @@ struct BoardCard: View {
         .padding(.horizontal, Theme.rowInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .opensTask(task)
     }
 }
 #endif

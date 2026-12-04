@@ -297,6 +297,7 @@ mod tests {
                 target: "r-1".into(),
             },
             waiting: None,
+            via: None,
         }
     }
 

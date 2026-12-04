@@ -65,7 +65,10 @@ export const unitTasks = {
     effectiveFromProject: (name: string) => `What counts now is the project’s “${name}”.`,
     cannotChange: '(This board cannot change it from here.)',
     aim: 'Aim',
-    noAim: 'None yet. Once the team has a plan (shares and a weekly budget), you can choose the KPI this project moves. If the unit has a goal for that KPI, it is shown beside it here.',
+    noAim: 'This project has no aim yet.',
+    aimUnread: (reason: string) => `Could not read the aim: ${reason}`,
+    readAgain: 'Read again',
+    noTargetOf: (unit: string) => `${unit} has no target for this KPI.`,
     progress: (done: string, total: string) => `${done} of ${total} tasks done`,
     progressEnd: (total: string) => `${total} tasks (100%)`,
     tally: (done: string, rest: string) => `${done} done, ${rest} left`,
@@ -88,8 +91,8 @@ export const unitTasks = {
   },
   noMatch: { text: 'No task matches the filters.', remove: 'Remove the filters' },
   teamsMissing: 'These teams’ tasks are not here:',
-  missing: (team: string, reason: string) => `${team}: ${reason}`,
-  notNamed: 'The node’s answer did not include this team.',
+  missing: (team: string) => `${team} could not be read`,
+  notNamed: (team: string) => `The node’s answer did not include ${team}.`,
 } as const
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

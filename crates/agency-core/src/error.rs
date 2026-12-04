@@ -30,6 +30,8 @@ pub struct Error {
     /// Why the request was really refused, when `message` hides it (see `unseen`). For the node's own
     /// log; never sent to the caller.
     pub reason: Option<Reason>,
+    /// How many seconds the caller waits before it sends the request again, for a refusal that passes (`Retry-After`).
+    pub retry_after: Option<u64>,
 }
 
 /// The real reason behind a refusal that looks like "not found" to the caller.
@@ -50,6 +52,15 @@ impl Error {
             kind,
             message: message.into(),
             reason: None,
+            retry_after: None,
+        }
+    }
+
+    /// The same error, telling the caller to send the request again after `seconds`.
+    pub fn retry_after(self, seconds: u64) -> Self {
+        Self {
+            retry_after: Some(seconds),
+            ..self
         }
     }
 

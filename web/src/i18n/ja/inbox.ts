@@ -41,6 +41,12 @@ export const inbox: Messages['desk']['inbox'] = {
     othersLine: (who) => `${who} さんの返信待ちです。読むことはできますが、答えることはできません。`,
     othersLineUnnamed: 'ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。',
   },
+  via: {
+    agentKey: 'エージェントの鍵',
+    revokedAgentKey: 'エージェントの鍵（取り消し済み）',
+    agentKeyTitle: 'エージェントが自分の鍵で、ノードとは別のマシンから起案したリクエストです。',
+    revokedAgentKeyTitle: 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。',
+  },
   loading: '読み込み中です。',
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。' },
   noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },

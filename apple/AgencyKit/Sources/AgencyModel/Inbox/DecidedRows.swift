@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 /// One row of what the owner decided lately. A decision leaves the list the moment it is made and is a row here at once, with nothing said of how far it
@@ -62,7 +63,7 @@ public enum DecidedRows {
 
     private static func row(_ entry: PendingDecision) -> DecidedRow {
         let outcome: DecidedRow.Outcome = entry.failure.map {
-            .failed(reason: entry.shownReason(of: $0).nonEmpty, canSendAgain: !$0.isFinal, canDiscard: $0.isFinal)
+            .failed(reason: entry.shownReason(of: $0).nonEmpty.map(NodeLabel.shown), canSendAgain: !$0.isFinal, canDiscard: $0.isFinal)
         } ?? .made
         return DecidedRow(
             id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome,
@@ -73,7 +74,7 @@ public enum DecidedRows {
     private static func row(_ entry: DecisionEntry) -> DecidedRow {
         let outcome: DecidedRow.Outcome
         if case .refused(let message) = entry.state {
-            outcome = .failed(reason: message.nonEmpty, canSendAgain: false, canDiscard: false)
+            outcome = .failed(reason: message.nonEmpty.map(NodeLabel.shown), canSendAgain: false, canDiscard: false)
         } else {
             outcome = .made
         }

@@ -92,7 +92,12 @@ fn a_notice_is_sent_with_nothing_that_hides_or_reorders_a_line() {
 fn the_rest_of_a_text_is_kept_as_written() {
     let notice = &notices()[0];
     let apns = apns::payload(notice, None);
-    assert_eq!(apns["aps"]["alert"]["body"], SHOWN, "{apns}");
+    // A request's body is the team's label and its title quoted after it (both are this text here).
+    assert_eq!(
+        apns["aps"]["alert"]["body"],
+        format!("{SHOWN}: \u{201c}{SHOWN}\u{201d}"),
+        "{apns}"
+    );
     let web = web_push::payload(notice);
     assert!(strings(&web).contains(&SHOWN.to_owned()), "{web}");
 }

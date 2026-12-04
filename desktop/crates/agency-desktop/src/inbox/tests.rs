@@ -15,23 +15,25 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-fn fixture(name: &str) -> Value {
+pub(super) fn fixture(name: &str) -> Value {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../testdata/client");
     serde_json::from_slice(&std::fs::read(root.join(name)).unwrap()).unwrap()
 }
 
 /// What the disposable node answers next.
 #[derive(Clone)]
-enum Answer {
+pub(super) enum Answer {
     Inbox {
         mine: Vec<&'static str>,
         roots: bool,
         reply: bool,
     },
+    /// The fixture viewer, and this body as the one team's view.
+    Team(Value),
     Fail(Error),
 }
 
-fn inbox(mine: Vec<&'static str>) -> Answer {
+pub(super) fn inbox(mine: Vec<&'static str>) -> Answer {
     Answer::Inbox {
         mine,
         roots: false,
@@ -43,11 +45,25 @@ struct Node(Answer);
 
 impl ReadTransport for Node {
     fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
-        let Answer::Inbox { mine, roots, reply } = &self.0 else {
-            let Answer::Fail(error) = self.0 else {
-                unreachable!()
-            };
-            return Err(error);
+        let (mine, roots, reply) = match &self.0 {
+            Answer::Inbox { mine, roots, reply } => (mine.clone(), *roots, *reply),
+            Answer::Team(body) => {
+                let body = match route {
+                    ReadRoute::About => {
+                        return Ok(ReadResponse {
+                            status: 404,
+                            body: vec![],
+                        });
+                    }
+                    ReadRoute::Me => fixture("me.json"),
+                    ReadRoute::TeamView { .. } => body.clone(),
+                };
+                return Ok(ReadResponse {
+                    status: 200,
+                    body: serde_json::to_vec(&body).unwrap(),
+                });
+            }
+            Answer::Fail(error) => return Err(*error),
         };
         let body = match route {
             ReadRoute::About => {
@@ -58,7 +74,7 @@ impl ReadTransport for Node {
             }
             ReadRoute::Me => {
                 let mut me = fixture("me.json");
-                if *roots {
+                if roots {
                     me["rootChanges"] = fixture("me-root-changes.json")["rootChanges"].clone();
                 }
                 me
@@ -66,7 +82,7 @@ impl ReadTransport for Node {
             ReadRoute::TeamView { .. } => {
                 let mut team = fixture("team-snapshot-local.json");
                 team["mine"] = json!(mine);
-                if *reply {
+                if reply {
                     team["view"]["requests"][0]["thread"] = json!([
                         {"from":"lead", "text":"A reply from the lead", "at":"2026-01-02T00:00:00Z"}
                     ]);
@@ -81,19 +97,19 @@ impl ReadTransport for Node {
     }
 }
 
-struct Harness<'a> {
+pub(super) struct Harness<'a> {
     account: AccountKey,
-    view: Entity<InboxView>,
-    visual: &'a mut VisualTestContext,
+    pub(super) view: Entity<InboxView>,
+    pub(super) visual: &'a mut VisualTestContext,
     answer: Arc<Mutex<Answer>>,
     calls: Arc<AtomicUsize>,
 }
 
 impl Harness<'_> {
-    fn answer(&self, answer: Answer) {
+    pub(super) fn answer(&self, answer: Answer) {
         *self.answer.lock().unwrap() = answer;
     }
-    fn calls(&self) -> usize {
+    pub(super) fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
     /// Whether the view's state as it is now, drawn once in a window of its own, shows the selector. A window
@@ -101,20 +117,24 @@ impl Harness<'_> {
     /// away. Opening it draws it at the end of the update and runs no task, so a read under way stays under
     /// way. The copy has its own search input: an input notifies its state on every paint, so one drawn in two
     /// windows would have each redraw the other without end.
-    fn shows(&mut self, selector: &'static str) -> bool {
+    pub(super) fn shows(&mut self, selector: &'static str) -> bool {
         let account = self.account.clone();
-        let (inbox, filters_open, read, words) = self.view.read_with(&*self.visual, |view, _| {
-            (
-                view.inbox.clone(),
-                view.filters_open,
-                view.read.clone(),
-                view.words,
-            )
-        });
+        let (inbox, filters_open, opened, clock, read, words) =
+            self.view.read_with(&*self.visual, |view, _| {
+                (
+                    view.inbox.clone(),
+                    view.filters_open,
+                    view.opened,
+                    view.clock,
+                    view.read.clone(),
+                    view.words,
+                )
+            });
+        let size = self.visual.update(|window, _| window.viewport_size());
         let app = self.visual.cx.clone();
         let window = app
             .update(|cx| {
-                let bounds = Bounds::maximized(None, cx);
+                let bounds = Bounds::new(gpui::point(gpui::px(0.), gpui::px(0.)), size);
                 cx.open_window(
                     WindowOptions {
                         window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -124,6 +144,8 @@ impl Harness<'_> {
                         let copy = cx.new(|cx| InboxView {
                             inbox,
                             filters_open,
+                            opened,
+                            clock,
                             ..InboxView::new(account, read, words, window, cx)
                         });
                         cx.new(|cx| Root::new(copy, window, cx))
@@ -136,7 +158,7 @@ impl Harness<'_> {
         fresh.update(|window, _| window.remove_window());
         shown
     }
-    fn click(&mut self, selector: &'static str) {
+    pub(super) fn click(&mut self, selector: &'static str) {
         assert!(
             self.shows(selector),
             "{selector} is on screen to be clicked"
@@ -146,11 +168,11 @@ impl Harness<'_> {
             .simulate_click(bounds.center(), Modifiers::default());
         self.visual.run_until_parked();
     }
-    fn reread(&mut self) {
+    pub(super) fn reread(&mut self) {
         self.view
             .update(&mut *self.visual, |view, cx| view.refresh(cx));
     }
-    fn row_ids(&mut self) -> Vec<String> {
+    pub(super) fn row_ids(&mut self) -> Vec<String> {
         self.view.read_with(&*self.visual, |view, _| {
             view.inbox
                 .visible()
@@ -162,7 +184,7 @@ impl Harness<'_> {
     }
 }
 
-fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
+pub(super) fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
     cx.update(gpui_component::init);
     let answer = Arc::new(Mutex::new(first));
     let calls = Arc::new(AtomicUsize::new(0));

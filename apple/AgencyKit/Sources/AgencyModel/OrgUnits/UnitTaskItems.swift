@@ -44,12 +44,12 @@ public enum UnitTaskItems {
         var projects: [UnitProject] = []
         for team in teams {
             for epic in team.epics {
-                let key = key(team: team.team, ref: epic.ticket.ref)
+                let key = key(team: team.team, ref: epic.ticket.rawRef)
                 let reference = ProjectRef(key: key, title: shortTitle(epic.ticket.title))
                 projects.append(UnitProject(key: key, team: team.team, epic: epic))
-                tasks += epic.children.map { UnitTask(key: Self.key(team: team.team, ref: $0.ref), team: team.team, ticket: $0, project: reference) }
+                tasks += epic.children.map { UnitTask(key: Self.key(team: team.team, ref: $0.rawRef), team: team.team, ticket: $0, project: reference) }
             }
-            tasks += team.withoutEpic.map { UnitTask(key: key(team: team.team, ref: $0.ref), team: team.team, ticket: $0, project: nil) }
+            tasks += team.withoutEpic.map { UnitTask(key: key(team: team.team, ref: $0.rawRef), team: team.team, ticket: $0, project: nil) }
         }
         return (tasks, projects)
     }

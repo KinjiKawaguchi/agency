@@ -17,12 +17,13 @@ const Markdown = lazy(() => import('../markdown/Markdown').then((module) => ({ d
 const NO_REPLY_AFTER_MS = 24 * 60 * 60 * 1000
 
 /** The head of an entry: who wrote it and when. */
-function Head({ who, at }: { who: string; at: string }) {
+function Head({ who, at, note }: { who: string; at: string; note?: string }) {
   const { fmt } = useI18n()
   return (
     <div className="talk-h">
       <span className="talk-who">{who}</span>
       <time className="muted talk-time" dateTime={at}>{fmt.dateTime(at)}</time>
+      {note === undefined ? null : <span className="muted talk-note">{note}</span>}
     </div>
   )
 }
@@ -70,7 +71,7 @@ export function Entry({ entry, conversation }: { entry: ShownItem; conversation:
     <li className="talk-item is-agent">
       <Face label={conversation.label} kind="agent" size="sm" />
       <div className="talk-body">
-        <Head who={t.talk.replyFrom(conversation.label)} at={entry.at} />
+        <Head who={t.talk.replyFrom(conversation.label)} at={entry.at} {...(entry.isWrittenAgain === true ? { note: t.talk.writtenAgain } : {})} />
         <div className="talk-text talk-reply">
           <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
             <Markdown source={entry.text} />
@@ -102,7 +103,7 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
         <p className="talk-text">{entry.signed.body.text}</p>
         {isStopped ? (
           <>
-            <p className="talk-status is-failed">{t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
+            <p className="talk-status is-failed">{entry.isUnreachable === true ? t.desk.tray.unreachable : t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
             <p className="talk-actions">
               <button className="btn small" type="button" onClick={() => outbox.sendAgain(entry.id)}>
                 {t.desk.tray.sendAgain}
@@ -136,7 +137,7 @@ function stateLine(t: Messages, message: Extract<ShownItem, { kind: 'message' }>
   const words = t.talk.message
   if (message.state === 'queued') return conversation.state === 'away' ? words.queuedAway(conversation.label) : words.queued(conversation.label)
   if (message.state === 'expired') return words.expired
-  if (message.state === 'refused') return message.reason === undefined ? words.refusedNoReason : words.refused(message.reason)
+  if (message.state === 'refused') return words.refused
   if (message.state === 'unknown') return words.unknown
   const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
   const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS

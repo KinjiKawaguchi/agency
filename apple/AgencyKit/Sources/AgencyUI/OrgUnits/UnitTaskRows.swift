@@ -30,7 +30,7 @@ struct TaskRow: View {
             if let project = task.project { TaskTag(text: project.title) }
             if let teamName { TaskTag(text: Ja.UnitTasks.Row.team(teamName)) }
             ForEach(task.ticket.pullRequests, id: \.number) { TaskTag(text: Ja.UnitTasks.Row.pullRequest($0.number)) }
-            TaskTag(text: task.ticket.assignee ?? Ja.UnitTasks.Row.unassigned)
+            TaskTag(text: task.assigneeWords)
         }
     }
 
@@ -52,6 +52,7 @@ struct TaskRow: View {
         .padding(.horizontal, Theme.rowInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .opensTask(task)
     }
 }
 

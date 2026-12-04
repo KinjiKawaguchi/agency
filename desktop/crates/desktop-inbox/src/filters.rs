@@ -53,6 +53,25 @@ impl Filters {
         }
     }
 
+    /// The open request's place tag, as the web's: narrows the list to the request's team, in place of its whole
+    /// org, and takes that off again.
+    pub fn toggle_only_team(&self, team: &TeamKey) -> Self {
+        let here = Scope::Team(team.clone());
+        if self.scopes.contains(&here) {
+            return self.toggle_scope(here);
+        }
+        Self {
+            scopes: self
+                .scopes
+                .iter()
+                .filter(|scope| **scope != Scope::Org(team.org.clone()))
+                .cloned()
+                .chain([here])
+                .collect(),
+            ..self.clone()
+        }
+    }
+
     pub fn toggle_author(&self, author: AuthorKey) -> Self {
         Self {
             authors: toggled(&self.authors, author),

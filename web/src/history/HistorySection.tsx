@@ -71,7 +71,7 @@ function OrgHistory({ org }: { org: string }) {
       {history.hasNextPage ? (
         <div className="hs-more">
           {history.isFetchNextPageError && history.error !== null ? (
-            <p className="empty" role="alert">{t.history.moreFailed(history.error.message)}</p>
+            <p className="empty" role="alert">{t.history.moreFailed(failureText(t, history.error))}</p>
           ) : null}
           <button className="btn small" type="button" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>
             {history.isFetchingNextPage ? t.history.loadingMore : history.isFetchNextPageError ? t.history.retry : t.history.more}

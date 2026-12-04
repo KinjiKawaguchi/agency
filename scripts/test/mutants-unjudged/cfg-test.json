@@ -1,0 +1,170 @@
+[
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "gate",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 3
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:2:5: replace gate -> bool with true",
+  "span": {
+   "end": {
+    "column": 10,
+    "line": 2
+   },
+   "start": {
+    "column": 5,
+    "line": 2
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "gate",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 3
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:2:5: replace gate -> bool with false",
+  "span": {
+   "end": {
+    "column": 10,
+    "line": 2
+   },
+   "start": {
+    "column": 5,
+    "line": 2
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "gate",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 3
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:2:7: replace > with == in gate",
+  "span": {
+   "end": {
+    "column": 8,
+    "line": 2
+   },
+   "start": {
+    "column": 7,
+    "line": 2
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "gate",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 3
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:2:7: replace > with < in gate",
+  "span": {
+   "end": {
+    "column": 8,
+    "line": 2
+   },
+   "start": {
+    "column": 7,
+    "line": 2
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "gate",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 3
+    },
+    "start": {
+     "column": 1,
+     "line": 1
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:2:7: replace > with >= in gate",
+  "span": {
+   "end": {
+    "column": 8,
+    "line": 2
+   },
+   "start": {
+    "column": 7,
+    "line": 2
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "record",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 36
+    },
+    "start": {
+     "column": 1,
+     "line": 31
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:32:5: replace record with ()",
+  "span": {
+   "end": {
+    "column": 18,
+    "line": 35
+   },
+   "start": {
+    "column": 5,
+    "line": 32
+   }
+  }
+ }
+]

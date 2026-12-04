@@ -25,6 +25,7 @@ export const claim: Messages['claim'] = {
     unreachable: 'ノードに接続できません。少し待って、もう一度試してください。',
     failed: (reason) => `招待を受けられませんでした: ${reason}`,
   },
+  otherEmailWithoutSignOut: 'このリンクは、別のアドレス用です。リンクが送られたアドレスでサインインしてください。',
   signOut: 'サインアウト',
   tryAgain: 'もう一度試す',
   reload: '読み込み直す',

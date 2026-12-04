@@ -113,6 +113,19 @@ describe('one conversation', () => {
     expect(read.entries).toHaveLength(conversationSample.entries.length)
   })
 
+  it('keeps a reply the agent wrote again after a held one, and takes anything but true as none, keeping the thread', () => {
+    const reply = { kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:30Z', text: 'Again.', inReplyTo: [] }
+    const entriesOf = (extra: Record<string, unknown>) => readConversation({ ...conversation(), entries: [{ ...reply, ...extra }, { kind: 'held', id: 'c-2', at: '2026-11-29T12:02:00Z', inReplyTo: [] }] }).entries
+    expect(entriesOf({ isWrittenAgain: true })[0]).toMatchObject({ kind: 'reply', isWrittenAgain: true })
+    for (const given of [{}, { isWrittenAgain: false }, { isWrittenAgain: 'yes' }, { isWrittenAgain: 1 }, { isWrittenAgain: null }, { isWrittenAgain: [true] }]) {
+      const entries = entriesOf(given)
+      expect(entries, JSON.stringify(given)).toHaveLength(2)
+      expect(entries[0], JSON.stringify(given)).toMatchObject({ kind: 'reply', text: 'Again.' })
+      expect(entries[0], JSON.stringify(given)).not.toHaveProperty('isWrittenAgain')
+    }
+    expect(entriesOf({ isWrittenAgain: true })[1]).not.toHaveProperty('isWrittenAgain')
+  })
+
   it('makes every text printable but keeps its line breaks', () => {
     const answer = conversation()
     const rlo = String.fromCharCode(0x202e)

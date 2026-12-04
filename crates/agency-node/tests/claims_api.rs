@@ -401,6 +401,43 @@ async fn a_claim_refused_while_its_confirmation_waited_is_dropped_at_signing() {
 }
 
 #[tokio::test]
+async fn a_confirmation_held_before_the_claim_ended_is_dropped_at_signing_after_it() {
+    let alice = with_a_waiting_claim().await;
+    let before = version(&alice);
+    alice.root_keys.ask_presence(true);
+    alice.clock.advance(
+        agency_proto::clock::Duration::days(claims::CLAIM_DAYS)
+            - agency_proto::clock::Duration::seconds(1),
+    );
+    // The use case, not the route: the owner's sign-in token is only good around T0.
+    claims::confirm_from_client(
+        &alice.node,
+        &id("acme"),
+        &id("dave"),
+        &phone().public().pairing_code(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(held(&alice).len(), 1, "held while the claim lasts");
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::seconds(1));
+
+    let run = pending_root::sign_held(&alice.node, &id("acme"), &held(&alice))
+        .await
+        .unwrap();
+    assert!(run.signed.is_empty(), "{:?}", run.signed);
+    assert_eq!(run.dropped.len(), 1);
+    assert!(
+        run.dropped[0].1.contains("no longer waits"),
+        "{:?}",
+        run.dropped
+    );
+    assert_eq!(version(&alice), before);
+    assert!(guests::admit(&alice.node, DAVE).is_none());
+}
+
+#[tokio::test]
 async fn a_held_confirmation_is_dropped_after_seven_days() {
     let alice = with_a_waiting_claim().await;
     alice.root_keys.ask_presence(true);

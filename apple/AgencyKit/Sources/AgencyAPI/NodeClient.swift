@@ -193,6 +193,13 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/tickets")
     }
 
+    /// What moved in a team after `since`, oldest first, at most `limit` events (1 to 500; the node's own 200 when left out). A team whose runtime does not report activity answers 404, a
+    /// team's answerer 403, and an answer the node could not check, or a team's node it could not reach, 503. `truncated` in the answer says `limit` cut the list.
+    public func activity(org: String, team: String, since: Date, limit: Int? = nil) async throws -> Activity {
+        let query = "since=\(Timestamp.string(from: since))" + (limit.map { "&limit=\($0)" } ?? "")
+        return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/activity?\(query)")
+    }
+
     /// The agents the account may talk to, and the teams whose agents the node could not read. The team's owner's alone (403 for anyone else);
     /// a node without the capability `agentMessages` answers 404.
     public func conversations() async throws -> ConversationList {

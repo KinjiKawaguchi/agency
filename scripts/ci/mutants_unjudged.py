@@ -19,20 +19,27 @@ reads the source with the parser cargo-mutants reads it with: an added line insi
 its own (a nested function is the function of a listed mutant; any other item holds a mutant's span).
 
     mutants_unjudged.py --files <diff> [<config>]
-    mutants_unjudged.py <diff> <list.json> <items.json> [<config>]
+    mutants_unjudged.py <diff> <list.json> <items.json> [<config>] [--test-code <file>]
     mutants_unjudged.py --inside <root> <diff> [<manifest>]
     mutants_unjudged.py --outside <root> <diff> [<manifest>]
+    mutants_unjudged.py --below <directory> <diff>
+    mutants_unjudged.py --relative <directory> <diff>
 
     <diff>        the change, as `git diff` writes it: the same file cargo-mutants was given as `--in-diff`
     <list.json>   what `cargo mutants --list --json --in-diff <diff>` printed
     <items.json>  what `rust-items` printed for the files that `--files` named
-    <config>      the machine-ready configuration, for the files that are tests (default: .github/machine-ready.json)
+    <config>      the lists of the files that are tests (default: .github/test-files.json)
 
 `--files` prints the Rust files outside the tests that the diff adds lines to, one to a line, to be given to `rust-items`. The other form
 prints `path:line: text` for each unjudged line and exits 1; it exits 0 when there is none, and 2 for an input it cannot read (an answer it
 cannot give is not guessed): a listing or an items file that is not one, no items for a file, and a file name that git still writes in quotes
 (the diff is made with `core.quotePath=false`, which leaves those with a quote, a tab or a newline in them). Lines are counted by `\n` alone,
 as git does, and the files are read as they are: a lone `\r` or `\x0b` in a comment is not a line end.
+
+An added line in code compiled for tests only (`#[cfg(test)]` or `#[test]` on an item, `#![cfg(test)]` on a file: `rust-items` says where) is not
+unjudged: no mutant can be made of it and it holds no decision of the program. With `--test-code <file>` those lines are written to the file as
+`path:first-last`, one run to a line, for the summary to show them. A test attribute on anything but an item (a statement, a field, a generic
+parameter) says nothing of how far test code goes, so the lines it is on stay unjudged.
 
 A Rust file that is in no member of the workspace at `<root>` (`desktop/` is a workspace of its own) is one that cargo-mutants of the root does not
 reach, so this run judges nothing of it and has no business naming its lines: `--inside` prints the diff of the files that are in the root's workspace
@@ -41,6 +48,12 @@ members are the members of `<root>/Cargo.toml` and of `<manifest>`, the manifest
 pattern may end in `*` and is matched against the directories of `<root>`, and `exclude` is honoured). A manifest with no `[workspace]` table is
 one package, which holds every file. Both are read so that a change that drops a member from the checked-out manifest does not move that member's
 files out of the mutation run, and one that adds a member has its files judged.
+
+`--below` and `--relative` are for a workspace that sits below the top of the repository (`crates/agency-client-protocol`, with a `[workspace]` of its
+own), judged by a run of its own: `--below` prints the diff of the files below `<directory>` as it is, with the paths from the top (what the check of
+the added lines reads), and `--relative` the same files with that part of their paths taken off, since cargo-mutants run in that directory matches a
+diff by paths relative to it. Only the file headers are rewritten, never a line of code. A `<directory>` that is not the name of a directory below the
+top is an error.
 
 A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
 (a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
@@ -55,7 +68,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import machine_ready  # noqa: E402  (the one definition of which files are tests)
+import testfiles  # noqa: E402  (the one definition of which files are tests)
 
 HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 NEW_FILE = re.compile(r"^\+\+\+ (?:b/)?(.+)$")
@@ -105,10 +118,12 @@ class Item(NamedTuple):
 
 
 class FileItems(NamedTuple):
-    """What rust-items says of a file: the items nested in a function body, and the spans an attribute naming `mutants` is on."""
+    """What rust-items says of a file: the items nested in a function body, the spans an attribute naming `mutants` (or a test attribute that is
+    not on an item) is on, and the spans of code compiled for tests only (a test attribute on an item or on the file)."""
 
     nested: list[Item]
     marked: list[Span]
+    tests: list[Span]
 
 
 class Listing(NamedTuple):
@@ -143,6 +158,7 @@ def items_by_file(raw: dict) -> dict[str, FileItems]:
         path: FileItems(
             [Item(item["kind"], (position(item["start"]), position(item["end"]))) for item in entry["nested"]],
             [(position(mark["start"]), position(mark["end"])) for mark in entry["marked"]],
+            [(position(mark["start"]), position(mark["end"])) for mark in entry["tests"]],
         )
         for path, entry in raw.items()
     }
@@ -235,14 +251,64 @@ def outside_workspace(diff: str, directories: list[str]) -> list[str]:
     return list(dict.fromkeys(path for path, _ in sections(diff) if path is not None and path.endswith(".rs") and not in_workspace(path, directories)))
 
 
+def check_directory(directory: str) -> None:
+    if directory in ("", ".") or directory.startswith("/") or directory.endswith("/") or ".." in directory.split("/"):
+        raise ValueError(f"not the name of a directory below the top: {directory!r}")
+
+
+def below(diff: str, directory: str) -> str:
+    """The diff of the files below `directory`, with their paths from the top."""
+    check_directory(directory)
+    return inside_workspace(diff, [directory])
+
+
+def relative_to(diff: str, directory: str) -> str:
+    """The diff of the files below `directory`, with `directory/` taken off the paths of their headers (the lines before the first hunk)."""
+    check_directory(directory)
+    prefix = re.escape(directory) + "/"
+
+    def header(row: str) -> str:
+        if row.startswith("diff --git "):
+            return re.sub(rf" ([ab])/{prefix}", r" \1/", row)
+        if row.startswith(("--- ", "+++ ")):
+            return re.sub(rf"^(--- |\+\+\+ )([ab])/{prefix}", r"\1\2/", row)
+        if row.startswith(("rename ", "copy ")):
+            return re.sub(rf"^((?:rename|copy) (?:from|to) ){prefix}", r"\1", row)
+        return row
+
+    kept = []
+    for path, rows in sections(diff):
+        if path is None or not path.startswith(directory + "/"):
+            continue
+        hunks_at = next((at for at, row in enumerate(rows) if row.startswith("@@")), len(rows))
+        kept.append([header(row) for row in rows[:hunks_at]] + rows[hunks_at:])
+    text = "\n".join(row for rows in kept for row in rows)
+    return text if not text or text.endswith("\n") else text + "\n"
+
+
 def changed_files(diff: str, config: dict) -> list[str]:
     """The Rust files outside the tests that the diff adds code to, in the order of the diff."""
-    paths = [added.path for added in added_lines(diff) if is_code(added.text) and not machine_ready.is_test_file(added.path, config)]
+    paths = [added.path for added in added_lines(diff) if is_code(added.text) and not testfiles.is_test_file(added.path, config)]
     return list(dict.fromkeys(paths))
 
 
+class Judged(NamedTuple):
+    """The added lines of a change outside the test files, apart: those that no mutant is made of, and those in code compiled for tests only."""
+
+    unjudged: list[Added]
+    test_code: list[Added]
+
+
 def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, FileItems]) -> list[Added]:
-    """The added lines that no mutant is made of.
+    return judge(diff, mutants, config, items).unjudged
+
+
+def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileItems]) -> Judged:
+    """The added lines that no mutant is made of, and those in code compiled for tests only.
+
+    A line inside code compiled for tests only (`#[cfg(test)]` or `#[test]` on an item, or `#![cfg(test)]` on the file) is `test_code`, whatever
+    else the listing or a mark says: no mutant can be made of it, and it holds no decision of the program. It is told apart from the rest so that
+    a reviewer is shown it and the run is not red for it.
 
     A line inside a node that an attribute naming `mutants` is on is named whatever the listing says: cargo-mutants makes no mutant of a
     function, a statement or an expression it marks, and which kinds of node it reads the mark on is its own business.
@@ -253,11 +319,15 @@ def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, File
     """
     listings = listings_by_file(mutants)
     found: list[Added] = []
+    in_tests: list[Added] = []
     for added in added_lines(diff):
-        if not is_code(added.text) or machine_ready.is_test_file(added.path, config):
+        if not is_code(added.text) or testfiles.is_test_file(added.path, config):
             continue
         listing = listings.get(added.path, Listing([], set()))
         in_file = items[added.path]  # KeyError: rust-items was not asked about the file
+        if any(holds_line(span, added.line) for span in in_file.tests):
+            in_tests.append(added)
+            continue
         if any(holds_line(span, added.line) for span in in_file.marked):
             found.append(added)
             continue
@@ -266,11 +336,28 @@ def unjudged(diff: str, mutants: list[dict], config: dict, items: dict[str, File
         in_a_span = any(holds_line(span, added.line) for span in [*listing.mutant_spans, *listing.function_spans])
         if not (in_a_span and every_nested_item_judged):
             found.append(added)
-    return found
+    return Judged(found, in_tests)
+
+
+def line_ranges(diff: str, lines: list[Added]) -> list[str]:
+    """`path:first-last` for the runs of `lines` (the lines of one file, in the order of the diff); a blank or comment line added between two of them
+    does not end a run, and a line of code that is not one of `lines`, or one the change leaves as it was, does."""
+    added_numbers: dict[str, set[int]] = {}
+    for added in added_lines(diff):
+        if not is_code(added.text):
+            added_numbers.setdefault(added.path, set()).add(added.line)
+    runs: list[list] = []
+    for line in lines:
+        last = runs[-1] if runs else None
+        if last and last[0] == line.path and all(number in added_numbers.get(line.path, set()) for number in range(last[2] + 1, line.line)):
+            last[2] = line.line
+        else:
+            runs.append([line.path, line.line, line.line])
+    return [f"{path}:{first}" if first == last else f"{path}:{first}-{last}" for path, first, last in runs]
 
 
 def default_config() -> Path:
-    return Path(__file__).resolve().parents[2] / ".github" / "machine-ready.json"
+    return Path(__file__).resolve().parents[2] / ".github" / "test-files.json"
 
 
 def print_changed_files(arguments: list[str]) -> int:
@@ -281,17 +368,19 @@ def print_changed_files(arguments: list[str]) -> int:
     return 0
 
 
-def print_unjudged(arguments: list[str]) -> int:
+def print_unjudged(arguments: list[str], test_code_file: str | None = None) -> int:
     diff = read_text(arguments[0])
     mutants = json.loads(read_text(arguments[1]))
     if not isinstance(mutants, list):
         raise ValueError("the listing is not a list of mutants")
     items = items_by_file(json.loads(read_text(arguments[2])))
     config = json.loads(read_text(arguments[3] if len(arguments) == 4 else default_config()))
-    found = unjudged(diff, mutants, config, items)
-    for added in found:
+    judged = judge(diff, mutants, config, items)
+    for added in judged.unjudged:
         print(f"{added.path}:{added.line}: {added.text.strip()[:100]}")
-    return 1 if found else 0
+    if test_code_file is not None:
+        Path(test_code_file).write_text("".join(f"{run}\n" for run in line_ranges(diff, judged.test_code)), encoding="utf-8")
+    return 1 if judged.unjudged else 0
 
 
 def print_workspace_split(mode: str, arguments: list[str]) -> int:
@@ -307,9 +396,14 @@ def print_workspace_split(mode: str, arguments: list[str]) -> int:
 
 def main(argv: list[str]) -> int:
     arguments = argv[1:]
-    mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"]) else None
-    allowed = {"--files": (1, 2), "--inside": (2, 3), "--outside": (2, 3), None: (3, 4)}[mode]
-    if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1]:
+    test_code_file = None
+    if "--test-code" in arguments[:-1]:
+        at = arguments.index("--test-code")
+        test_code_file = arguments[at + 1]
+        arguments = arguments[:at] + arguments[at + 2:]
+    mode = arguments[0] if arguments[:1] in (["--files"], ["--inside"], ["--outside"], ["--below"], ["--relative"]) else None
+    allowed = {"--files": (1, 2), "--inside": (2, 3), "--outside": (2, 3), "--below": (2, 2), "--relative": (2, 2), None: (3, 4)}[mode]
+    if not allowed[0] <= len(arguments) - (mode is not None) <= allowed[1] or (test_code_file is not None and mode is not None):
         print(__doc__, file=sys.stderr)
         return 2
     if hasattr(sys.stdout, "reconfigure"):
@@ -317,7 +411,10 @@ def main(argv: list[str]) -> int:
     try:
         if mode == "--files":
             return print_changed_files(arguments[1:])
-        return print_unjudged(arguments) if mode is None else print_workspace_split(mode, arguments[1:])
+        if mode in ("--below", "--relative"):
+            sys.stdout.write((below if mode == "--below" else relative_to)(read_text(arguments[2]), arguments[1]))
+            return 0
+        return print_unjudged(arguments, test_code_file) if mode is None else print_workspace_split(mode, arguments[1:])
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"mutants_unjudged: cannot read the input: {error!r}", file=sys.stderr)
         return 2

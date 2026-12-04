@@ -38,6 +38,8 @@ CASES = {
     "marks": (None, "marks.rs.txt"),
     "file-mark": (None, "file-mark.rs.txt"),
     "test-attr": (None, "test-attr.rs.txt"),
+    "cfg-test": (None, "cfg-test.rs.txt"),
+    "file-test": (None, "file-test.rs.txt"),
 }
 RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'

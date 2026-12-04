@@ -3,6 +3,7 @@ mod about;
 mod error;
 mod identity;
 pub mod inbox;
+mod printable;
 mod transport;
 
 pub use about::{About, Compatibility};
@@ -13,6 +14,7 @@ pub use transport::{
 };
 
 use inbox::{InboxSnapshot, Me, TeamSnapshot};
+use printable::made_printable;
 
 /// Admission belongs to the transport adapter; every inbox read checks discovery first.
 pub struct ReadClient<T> {
@@ -53,8 +55,10 @@ impl<T: ReadTransport> ReadClient<T> {
             })
             .map(|route| {
                 let bytes = accepted(self.get(&route)?)?;
-                let team: TeamSnapshot =
-                    serde_json::from_slice(&bytes).map_err(|_| Error::InvalidResponse)?;
+                let team: TeamSnapshot = serde_json::from_value(made_printable(
+                    serde_json::from_slice(&bytes).map_err(|_| Error::InvalidResponse)?,
+                ))
+                .map_err(|_| Error::InvalidResponse)?;
                 team.check(&route)?;
                 Ok(team)
             })

@@ -1,20 +1,22 @@
 import { Link } from '@tanstack/react-router'
 import { useI18n } from '../i18n'
 import { Skeleton } from '../shared/Skeleton'
-import { SIGN_OUT_PATH } from './signOut'
+import { useSignOut } from '../signout/useSignOut'
 import { useClaim, type ClaimProblem } from './useClaim'
 import '../device/device.css'
 import './claim.css'
 
-function Problem({ problem, message, onTryAgain }: { problem: ClaimProblem; message: string; onTryAgain: () => void }) {
+function Problem({ problem, message, signOutPlace, onTryAgain }: { problem: ClaimProblem; message: string; signOutPlace: string | undefined; onTryAgain: () => void }) {
   const { t } = useI18n()
   const text = t.claim.problems
-  const sentence = problem === 'failed' ? text.failed(message) : text[problem]
+  const signOut = useSignOut(problem === 'other-email', signOutPlace)
+  const hasSignOut = signOut.status === 'at'
+  const sentence = problem === 'failed' ? text.failed(message) : problem === 'other-email' && !hasSignOut ? t.claim.otherEmailWithoutSignOut : text[problem]
   return (
     <>
       <p className="device-invalid" role="alert">{sentence}</p>
       <p className="claim-actions">
-        {problem === 'other-email' ? <a className="btn primary" href={SIGN_OUT_PATH}>{t.claim.signOut}</a> : null}
+        {problem === 'other-email' && signOut.status === 'at' ? <a className="btn primary" href={signOut.href}>{t.claim.signOut}</a> : null}
         {problem === 'signed-out' ? <button className="btn primary" type="button" onClick={() => window.location.reload()}>{t.claim.reload}</button> : null}
         {problem === 'other-email' || problem === 'unreachable' ? <button className="btn" type="button" onClick={onTryAgain}>{t.claim.tryAgain}</button> : null}
       </p>
@@ -43,7 +45,7 @@ export function ClaimPage() {
       ) : null}
       {view.step === 'no-code' ? <p className="device-lead">{text.noCode}</p> : null}
       {view.step === 'unsupported' ? <p className="device-invalid" role="alert">{text.unsupported}</p> : null}
-      {view.step === 'failed' ? <Problem problem={view.problem} message={view.message} onTryAgain={retry} /> : null}
+      {view.step === 'failed' ? <Problem problem={view.problem} message={view.message} signOutPlace={view.signOut} onTryAgain={retry} /> : null}
       {view.step === 'waiting' ? (
         <>
           <p className="device-lead">{text.waitingLead(view.claim.seat, view.claim.org)}</p>

@@ -68,6 +68,36 @@ run_case(("root-value-order", "templates.rs",
           'format!("{member} のブラウザやアプリ「{label}」の追加")',
           'format!("{label} のブラウザやアプリ「{member}」の追加")',
           "root_changes_put_each_value_where_each_language_puts_it"), "desktop-words")
+for name, deciding, replacement, test in [
+    ("ago-future", "if elapsed < MINUTE {", "if (0..MINUTE).contains(&elapsed) {",
+     "each_span_is_said_in_its_own_unit_at_the_webs_bounds"),
+    ("ago-hours", "} else if elapsed < 2 * DAY {", "} else if elapsed < DAY {",
+     "each_span_is_said_in_its_own_unit_at_the_webs_bounds"),
+    ("ago-half", "let count = (elapsed - unit / 2 + unit - 1) / unit;", "let count = (elapsed + unit / 2) / unit;",
+     "a_half_rounds_as_the_web_rounds_it"),
+    ("ago-group", "is_multiple_of(3)", "is_multiple_of(4)", "counts_are_grouped_by_threes"),
+]:
+    run_case((name, "ago.rs", deciding, replacement, test), "desktop-words")
+for name, file, deciding, replacement, test in [
+    ("item-title-focus", "inbox/mod.rs", "window.focus(&self.title_focus);", "",
+     "opening_a_row_shows_the_request_beside_the_list_and_focuses_its_title"),
+    ("item-row-focus", "inbox/mod.rs", "window.focus(&self.row_focus);", "",
+     "below_the_wide_width_the_item_takes_the_lists_place_and_back_returns_to_its_row"),
+    ("item-narrow", "inbox/mod.rs", "let is_wide = window.viewport_size().width >= item::WIDE;", "let is_wide = true;",
+     "below_the_wide_width_the_item_takes_the_lists_place_and_back_returns_to_its_row"),
+    ("item-unfold", "inbox/item.rs", "this.opened.is_unfolded = true;", "",
+     "the_newest_six_posts_show_and_the_older_ones_fold"),
+    ("item-copy", "inbox/item.rs", "cx.write_to_clipboard(ClipboardItem::new_string(\n", "drop((\n",
+     "a_held_change_opens_to_the_command_that_signs_it"),
+    ("item-raw-time", "inbox/item.rs", "utc_millis(at).map(|time| self.words.ago((self.clock)() - time))",
+     "Some(utc_millis(at).map_or_else(|| at.to_owned(), |time| self.words.ago((self.clock)() - time)))",
+     "a_time_not_in_the_protocols_form_is_not_drawn"),
+    ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
+     "the_jump_scrolls_to_the_first_explanation"),
+    ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
+     "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
+]:
+    run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",
           "Failure::Refused => (words.failed_title(), Some(words.failed_refused())),",
           "Failure::Refused => (words.failed_title(), Some(words.failed_other())),",
@@ -83,7 +113,7 @@ run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failu
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".when(true, |el| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
-run_case(("inbox-open", "inbox/rows.rs", "this.inbox = this.inbox.open(&key);", "let _ = &key;",
+run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",

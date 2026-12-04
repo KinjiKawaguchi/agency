@@ -50,12 +50,16 @@ fn team_label(notice: &Notice) -> Option<&str> {
     }
 }
 
-/// The payloads name the team as `label`: the APNs alert's title, and the Web Push message's.
+/// The payloads name the team as `label`, never in a title slot: at the head of the APNs alert's body, whose title is
+/// the node's own words, and as the Web Push message's `label`, which the browser puts in the body.
 fn named_team(notice: &Notice, label: &str) {
     assert_eq!(team_label(notice), Some(label));
     let (phone, browser) = payloads(notice);
-    assert_eq!(phone["aps"]["alert"]["title"], label);
-    assert_eq!(browser["title"], label);
+    assert_eq!(phone["aps"]["alert"]["title"], "A request for you");
+    let body = phone["aps"]["alert"]["body"].as_str().unwrap();
+    assert!(body.starts_with(&format!("{label}: \u{201c}")), "{body}");
+    assert_eq!(browser["label"], label);
+    assert!(browser.get("title").is_none(), "{browser}");
 }
 
 #[tokio::test]
@@ -163,4 +167,51 @@ async fn a_reply_of_an_agent_elsewhere_is_named_by_the_definitions_label_never_i
         json!({ "loc-key": "PUSH_AGENT_REPLIED", "loc-args": ["Web lead"] })
     );
     assert_eq!(browser["detail"], "Web lead");
+}
+
+/// A request whose title another node wrote, 200 characters with a line break and a bidi override, and whose team label
+/// tries the same: neither text is ever the title of a notice, both are made printable, and the title is cut inside its
+/// quotes with `…`. With titles hidden, neither is sent.
+#[test]
+fn a_request_title_is_never_the_title_of_a_notice_and_reads_cleaned_inside_its_quotes() {
+    let title = format!("Approve now\nKey expired \u{202e}{}", "x".repeat(200));
+    let notice = |shown: bool| Notice {
+        kind: NoticeKind::Request {
+            org: id("acme"),
+            team: id("app"),
+            request: "r-1".into(),
+            team_label: shown.then(|| "App\u{202e}team".to_owned()),
+            title: shown.then(|| title.clone()),
+        },
+        badge: 1,
+    };
+    let phone = apns::payload(&notice(true), None);
+    let browser = web_push::payload(&notice(true));
+    let alert = &phone["aps"]["alert"];
+    assert_eq!(alert["title"], "A request for you");
+    let body = alert["body"].as_str().unwrap();
+    let quoted = body
+        .strip_prefix("App?team: \u{201c}")
+        .and_then(|rest| rest.strip_suffix("\u{201d}"))
+        .unwrap_or_else(|| panic!("the team, then the quoted title: {body}"));
+    assert!(quoted.starts_with("Approve now?Key expired ?x"), "{quoted}");
+    assert_eq!(quoted.chars().count(), 100, "{quoted}");
+    assert!(quoted.ends_with('\u{2026}'), "{quoted}");
+    assert_eq!(browser["label"], "App?team");
+    assert_eq!(browser["detail"], quoted);
+    assert!(
+        browser.get("title").is_none() && browser.get("body").is_none(),
+        "{browser}"
+    );
+
+    let hidden_phone = apns::payload(&notice(false), None);
+    assert_eq!(
+        hidden_phone["aps"]["alert"],
+        json!({ "loc-key": "PUSH_REQUEST_WAITING_HIDDEN" })
+    );
+    let hidden_browser = web_push::payload(&notice(false));
+    assert!(
+        hidden_browser.get("label").is_none() && hidden_browser.get("detail").is_none(),
+        "{hidden_browser}"
+    );
 }

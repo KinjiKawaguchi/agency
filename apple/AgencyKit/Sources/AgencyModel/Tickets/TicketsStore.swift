@@ -276,7 +276,7 @@ public final class TicketsStore {
         } catch OutboxError.alreadyDecided {
             priorityFailure = Ja.Tickets.alreadyKept
         } catch {
-            priorityFailure = Ja.Tickets.notSent(DeskStore.reason(error))
+            priorityFailure = Ja.Tickets.notSent
         }
     }
 }

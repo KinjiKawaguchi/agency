@@ -22,7 +22,7 @@ describe('the tasks an agent holds, when the teams that name it are not all read
     const section = await screen.findByRole('region', { name: 'Tasks they hold' })
     await waitFor(() => expect(section.querySelector('.skeleton')).toBeNull())
     expect(section).not.toHaveTextContent('Their tasks cannot be found, because no team names them.')
-    expect(section).toHaveTextContent('cannot be read yet, so what they hold there is not known.')
+    expect(section).toHaveTextContent('could not be read, so what they hold there is not known.')
   })
 })
 
@@ -37,9 +37,9 @@ it('lists what the teams that were read give and names the team whose view could
   })
   renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
   await screen.findByRole('region', { name: 'Tasks they hold' })
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('cannot be read yet, so what they hold there is not known.'), { timeout: 8000 })
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('could not be read, so what they hold there is not known.'), { timeout: 8000 })
   // Nothing listed is not said as "no tasks" while a team that may name them is unread.
-  expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('Site cannot be read yet')
+  expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('Site could not be read')
   expect(screen.getByRole('region', { name: 'Tasks they hold' })).not.toHaveTextContent('No tasks in progress, waiting for release or next.')
 })
 

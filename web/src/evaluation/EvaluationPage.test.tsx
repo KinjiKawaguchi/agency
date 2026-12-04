@@ -229,8 +229,9 @@ describe('evaluation', () => {
     renderApp({ path: '/evaluation', evaluation: true, evaluationFailsWith: 503 })
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
     const texts = screen.getAllByRole('alert').map((alert) => alert.textContent)
-    expect(texts).toContain('A team could not report its numbers right now: The evaluation could not be read.')
-    expect(texts).toContain('A team could not report its effort right now: The evaluation could not be read.')
+    expect(texts).toContain('A team could not report its numbers right now: The node could not answer just now. Try again in a moment.')
+    expect(texts).toContain('A team could not report its effort right now: The node could not answer just now. Try again in a moment.')
+    expect(texts.join(' ')).not.toContain('The evaluation could not be read')
     expect(screen.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeInTheDocument()
   })
 

@@ -78,7 +78,7 @@ describe('the owner’s history, in the settings', () => {
     renderApp({ path: '/settings?item=history', node, client, enrolled: true })
     await screen.findByText(`Version ${HISTORY_PAGE}`)
     await user.click(screen.getByRole('button', { name: 'Show later versions' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^Could not read later versions/)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read later versions: The node could not answer just now. Try again in a moment.')
     expect(versionsShown()).toHaveLength(HISTORY_PAGE)
     isDown = false
     await user.click(screen.getByRole('button', { name: 'Try again' }))

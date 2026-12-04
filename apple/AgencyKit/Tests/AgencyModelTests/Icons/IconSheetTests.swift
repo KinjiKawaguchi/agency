@@ -16,10 +16,10 @@ struct IconSheetTests {
         #expect(IconSheetSource.svg == file.trimmingCharacters(in: .newlines), "run apple/scripts/embed-icon-sheet.sh")
     }
 
-    @Test("thirty icons and three state marks, each with a drawing, and the sheet has no other")
+    @Test("thirty-two icons and three state marks, each with a drawing, and the sheet has no other")
     func everyNameHasADrawing() {
-        #expect(IconName.allCases.count == 30 && StateMarkName.allCases.count == 3)
-        #expect(IconSheet.all.count == 33, "no symbol is left without a name")
+        #expect(IconName.allCases.count == 32 && StateMarkName.allCases.count == 3)
+        #expect(IconSheet.all.count == 35, "no symbol is left without a name")
         for name in IconName.allCases { #expect(!(IconSheet.drawing(name)?.parts.isEmpty ?? true), "\(name)") }
         for mark in StateMarkName.allCases { #expect(!(IconSheet.drawing(mark)?.parts.isEmpty ?? true), "\(mark)") }
     }
@@ -27,14 +27,14 @@ struct IconSheetTests {
     @Test("four icons are drawn and not adopted: a decision, a comment, a re-send and a discard stay word buttons")
     func notAdopted() {
         #expect(IconName.allCases.filter { !$0.isAdopted } == [.seal, .comment, .resend, .discard])
-        #expect(IconName.adopted.count == 26)
+        #expect(IconName.adopted.count == 28)
     }
 
     @Test("the word of each icon is the sheet's title, which the web says too")
     func wordsAreTheTitles() {
         for name in IconName.allCases { #expect(IconSheet.drawing(name)?.title == Ja.Icon.word(name), "\(name)") }
         for mark in StateMarkName.allCases { #expect(IconSheet.drawing(mark)?.title == Ja.Icon.word(mark), "\(mark)") }
-        #expect(Set(IconName.allCases.map(Ja.Icon.word)).count == 30, "one meaning, one word: no two icons have the same")
+        #expect(Set(IconName.allCases.map(Ja.Icon.word)).count == 32, "one meaning, one word: no two icons have the same")
     }
 
     @Test("every drawing stays on the 24 by 24 grid")

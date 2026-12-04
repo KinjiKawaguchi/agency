@@ -146,6 +146,18 @@ describe('a screen before the node has answered', () => {
     await waitFor(() => expect(document.querySelector('.ov-teams .ov-line .skeleton')).toBeNull())
   })
 
+  it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
+    const { release } = await held('/talk', [/\/api\/conversations$/], { conversations: true })
+    await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())
+    expect(document.querySelector('.talk-counts')).toBeNull()
+    expect(screen.queryByText(/\d+ agents?|waiting for a reply/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing written yet')).not.toBeInTheDocument()
+    await release()
+    await waitFor(() => expect(document.querySelector('.talk-counts')).not.toBeNull())
+    expect(document.querySelector('.talk-list-pane .skeleton')).toBeNull()
+    expect(screen.getByText('3 agents')).toBeInTheDocument()
+  })
+
   it('does not let the overview lead pass for the whole when a team could not be read', async () => {
     renderApp({ path: '/overview', client: flakyNode([{ match: '/teams/site/view', status: 500 }]).client })
     await screen.findByText(/team could not be read\./, undefined, { timeout: 8_000 })

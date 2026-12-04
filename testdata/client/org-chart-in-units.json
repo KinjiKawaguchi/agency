@@ -9,6 +9,7 @@
       "id": "alice",
       "kind": "person",
       "label": "ALICE",
+      "role": "member",
       "unit": "product"
     },
     {
@@ -17,6 +18,7 @@
       "kind": "person",
       "label": "BOB",
       "reportsTo": "app-lead",
+      "role": "member",
       "team": "app",
       "unit": "app"
     },
@@ -26,6 +28,7 @@
       "kind": "person",
       "label": "Carol",
       "reportsTo": "alice",
+      "role": "member",
       "unit": "studio"
     },
     {

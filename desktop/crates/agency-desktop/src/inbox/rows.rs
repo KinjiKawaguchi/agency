@@ -111,20 +111,23 @@ impl InboxView {
             .inbox
             .selected()
             .is_some_and(|open| open.key == row.key);
-        div().debug_selector(move || selector).child(
-            ListItem::new(SharedString::from(id))
-                .selected(selected)
-                .w_full()
-                .h_auto()
-                .p_3()
-                .rounded_md()
-                .text_sm()
-                .child(self.row_content(row, cx))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.inbox = this.inbox.open(&key);
-                    cx.notify();
-                })),
-        )
+        div()
+            .debug_selector(move || selector)
+            // The open item's row is where the focus goes back to from the item.
+            .when(selected, |el| el.track_focus(&self.row_focus))
+            .child(
+                ListItem::new(SharedString::from(id))
+                    .selected(selected)
+                    .w_full()
+                    .h_auto()
+                    .p_3()
+                    .rounded_md()
+                    .text_sm()
+                    .child(self.row_content(row, cx))
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.open_item(&key, window, cx)),
+                    ),
+            )
     }
 
     fn row_content(&self, row: &Row, cx: &App) -> Div {

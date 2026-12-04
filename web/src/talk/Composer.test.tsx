@@ -66,6 +66,21 @@ describe('writing to an agent', () => {
     expect(send()).toBeDisabled()
   })
 
+  it('says a half of a surrogate pair is a character that cannot be sent, with the sentence of a hidden one, and sends nothing', async () => {
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const box = await field()
+    fireEvent.change(box, { target: { value: 'ok \uD800' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
+    expect(box).toHaveAttribute('aria-invalid', 'true')
+    expect(send()).toBeDisabled()
+    fireEvent.change(box, { target: { value: 'ok \u{1F44D}' } })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(box).not.toHaveAttribute('aria-invalid', 'true')
+    await sendIsOn()
+    expect(node.messages()).toHaveLength(0)
+  })
+
   it('signs what is written as a message to the agent by its target and keeps it until the node has it, then shows it in the conversation as the node says', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
@@ -285,7 +300,8 @@ describe('writing to an agent', () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const refused = await rowOf('Who is on call?')
-      expect(refused).toHaveTextContent('Not delivered: this device cannot write to agents')
+      expect(refused).toHaveTextContent('Not delivered. The node did not accept it.')
+      expect(refused).not.toHaveTextContent('this device cannot write to agents')
       await user.type(await field(), 'and another thing')
       await user.click(within(refused).getByRole('button', { name: 'Send again' }))
       expect(await field()).toHaveValue('Who is on call?\n\nand another thing')
@@ -431,6 +447,50 @@ describe('writing to an agent', () => {
       expect(await thread.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
       expect(thread.queryByText('for the other one')).not.toBeInTheDocument()
       window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+    })
+  })
+
+  describe('a message the home node has not taken in an hour', () => {
+    const hours = (count: number): string => new Date(Date.now() - count * 3_600_000).toISOString()
+    const keep = (createdAt: string): void => {
+      // An id the node's conversation does not have: the conversation shows a kept message until the node has it.
+      const id = 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
+      const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Please pause the deploy.', account: 'alice', at: createdAt }, signer: 'x', signature: 'sig' }
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Please pause the deploy.', draft: { text: 'Please pause the deploy.', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt, attempts: 5, phase: 'retrying', nextAt: new Date(Date.now() - 1000).toISOString(), reason: 'Failed to fetch' }]))
+    }
+    const down = () => {
+      const node = createTestNode({ conversations: true })
+      return { node, client: createApiClient(async (request) => (isSend(request) ? Promise.reject(new TypeError('Failed to fetch')) : node.handle(request))) }
+    }
+    afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
+
+    it('says that the home node cannot be reached, with the way to send it again and to discard it, in the conversation, and that it was not sent in the tray, which points there', async () => {
+      keep(hours(2))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent. The home node cannot be reached.'))
+      const tray = screen.getByRole('region', { name: 'Sending messages' })
+      expect(tray).toHaveTextContent('Not sent')
+      expect(tray).not.toHaveTextContent('cannot be reached')
+      expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'failed', isUnreachable: true })
+    })
+
+    it('says it in Japanese as the owner words it', async () => {
+      keep(hours(2))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('送れませんでした。ホームノードに届きません。'))
+    })
+
+    it('does not say the home node cannot be reached of a message that is still in its hour', async () => {
+      keep(hours(0.5))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying', attempts: 6 }))
+      expect(row).not.toHaveTextContent(/cannot be reached/)
     })
   })
 

@@ -52,7 +52,7 @@ body:has(.talk-chat) .shell-body > main.page { flex: 1; width: 100%; display: fl
 .talk-item .face { margin-top: 0.125rem; }
 .talk-item.is-mine { padding-left: 0.625rem; box-shadow: inset 2px 0 0 var(--border-strong); }
 .talk-body { min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
-.talk-h { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.9em; }
+.talk-h { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; font-size: 0.9em; }
 .talk-who { font-weight: 600; }
 .talk-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .talk-reply { white-space: normal; max-width: 100%; overflow: hidden; }

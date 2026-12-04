@@ -30,11 +30,30 @@ def me(state):
     return body
 
 
-def team(mine):
+def long_thread():
+    """Eight posts after the first explanation, so that the older ones fold: one is the owner's, one chose."""
+    posts = [{"from": "backend" if index % 2 else "frontend", "at": f"2026-01-0{2 + index // 4}T0{index}:00:00Z",
+              "text": f"Note {index + 1} on the key: what was checked, and what is left to check before it is made."}
+             for index in range(8)]
+    posts[6]["by"], posts[6]["from"], posts[6]["text"] = "alice", "owner", "Make it after the review."
+    posts[7]["choice"] = "make"
+    return posts
+
+
+def team(state):
     body = fixture("team-snapshot-local.json")
-    body["mine"] = mine
-    body["view"]["requests"][0]["thread"] = [
-        {"from": "lead", "text": "The key is ready to make once you agree.", "at": "2026-01-02T00:00:00Z"}]
+    body["mine"] = [] if state in ("empty", "change") else ["r-1", "r-2"]
+    request = body["view"]["requests"][0]
+    if state == "item":
+        request["context"] = "The signing key for the release is due. Make it now, or after the review of the build?"
+        request["options"] = [{"key": "make", "text": "Make it now", "isRecommended": True},
+                              {"key": "wait", "text": "After the review", "isRecommended": False}]
+        request["blocks"] = ["backend"]
+        request["document"] = "# Release key\n\nThe key signs the desktop builds. It is kept on the release machine."
+        request["thread"] = long_thread()
+    else:
+        request["thread"] = [
+            {"from": "lead", "text": "The key is ready to make once you agree.", "at": "2026-01-02T00:00:00Z"}]
     return body
 
 
@@ -61,7 +80,7 @@ class Node(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/me":
             body = me(state)
         elif self.path == "/api/orgs/acme/teams/app/view":
-            body = team([] if state == "empty" else ["r-1", "r-2"])
+            body = team(state)
         else:
             code = 404
         data = json.dumps(body if body is not None else {"error": "fixture"}).encode()
@@ -110,6 +129,29 @@ def is_painted(window, path):
     return False
 
 
+def first_frame(window, path):
+    """Whether the window shows its first frame within 20 s, before anything is sent to it. The window is sized only
+    after that: a size changed while the first frame is drawn can drop it (the renderer finds its surface out of date
+    and shows nothing), and nothing draws again until an event comes. On slower runners every Japanese start, whose
+    first frame takes longest, stayed one colour that way."""
+    for _ in range(40):
+        command("import", "-window", window, str(path))
+        if int(command("identify", "-format", "%k", str(path))) > 1:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+DROPPED = "surface is out of date"
+
+
+def say_dropped(name, log):
+    """Name a start whose renderer dropped a frame, from the GPUI log the development run writes."""
+    log.flush()
+    if DROPPED in pathlib.Path(log.name).read_text(errors="replace"):
+        print(f"{name}: the renderer dropped a frame ({DROPPED})", flush=True)
+
+
 def threads(pid):
     """Each thread's name, state and CPU ticks, from /proc."""
     found = []
@@ -121,8 +163,14 @@ def threads(pid):
     return found
 
 
-def describe_stall(app, log):
-    """Write what a start that never drew is doing: its threads twice, a second apart, and their stacks."""
+def describe_stall(app, window, log):
+    """Write what a start that never drew is doing: the windows over it, its threads twice, a second apart, and
+    their stacks."""
+    if not shutil.which("xwininfo"):
+        subprocess.run(["sudo", "-n", "apt-get", "install", "-y", "-qq", "x11-utils"], stdout=log, stderr=log)
+    for arguments in (["-id", window, "-stats"], ["-root", "-tree"]):
+        found = subprocess.run(["xwininfo", *arguments], capture_output=True, text=True)
+        log.write(found.stdout + found.stderr)
     log.write("threads:\n" + "\n".join(threads(app.pid)) + "\n")
     time.sleep(1)
     log.write("a second later:\n" + "\n".join(threads(app.pid)) + "\n")
@@ -140,15 +188,28 @@ def launch_and_save(address, locale, theme, width, name, log, before_save):
                            stdout=log, stderr=subprocess.STDOUT)
     try:
         window = window_for(app)
+        if not first_frame(window, OUTPUT / f"{name}.png"):
+            say_dropped(name, log)
+            describe_stall(app, window, log)
+            return False
         command("xdotool", "windowfocus", "--sync", window)
         command("xdotool", "mousemove", "--window", window, "20", "20")
-        command("xdotool", "windowsize", "--sync", window, str(width), "821")
+        # The window opens at 1000 x 720, so this is always one change of size, never two in a row.
         command("xdotool", "windowsize", "--sync", window, str(width), "820")
         time.sleep(2)
         before_save(window)
         painted = is_painted(window, OUTPUT / f"{name}.png")
+        say_dropped(name, log)
         if not painted:
-            describe_stall(app, log)
+            describe_stall(app, window, log)
+            # An idle window draws again on an event: raise it and click the heading's text, which does nothing.
+            command("xdotool", "windowraise", window)
+            command("xdotool", "mousemove", "--window", window, "20", "20", "click", "1")
+            time.sleep(2)
+            painted = is_painted(window, OUTPUT / f"{name}.png")
+            if painted:
+                print(f"{name}: drew only after it was raised and clicked", flush=True)
+                log.write("drew only after it was raised and clicked\n")
         return painted
     finally:
         app.terminate()
@@ -173,10 +234,22 @@ def capture(address, state, locale, theme, width, before_save=lambda _: None):
 
 
 def read_again_after_failing(window):
-    """Fail the next read, then press the heading's "Read again" (top right of the 720 px column at 1000 px)."""
+    """Fail the next read, then press the heading's "Read again" (top right of the 340 px list at 1000 px)."""
     Node.state = "other"
-    command("xdotool", "mousemove", "--window", window, "800", "32", "click", "1")
+    command("xdotool", "mousemove", "--window", window, "290", "35", "click", "1")
     time.sleep(2)
+
+
+def open_first_row(width):
+    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px. The pointer
+    rests on the row first, so that the window has drawn the rows (an idle one draws on the move) before the click."""
+    def click(window):
+        left = (width - min(width, 1200)) // 2 if width >= 720 else 0
+        command("xdotool", "mousemove", "--window", window, str(left + 150), "285")
+        time.sleep(2)
+        command("xdotool", "click", "1")
+        time.sleep(2)
+    return click
 
 
 def main():
@@ -196,6 +269,10 @@ def main():
                 captured.append(capture(address, state, locale, "light", 1000))
             captured.append(capture(closed, "unreachable", locale, "light", 1000))
             captured.append(capture(address, "kept", locale, "light", 1000, read_again_after_failing))
+            for theme in ["light", "dark"]:
+                for width in [390, 1000, 1560]:
+                    captured.append(capture(address, "item", locale, theme, width, open_first_row(width)))
+            captured.append(capture(address, "change", locale, "light", 1000, open_first_row(1000)))
     finally:
         node.shutdown()
         node.server_close()
@@ -203,6 +280,8 @@ def main():
     identities = {(client, api) for _, client, api in Node.calls}
     assert identities == {IDENTITY}, identities
     print(f"{len(Node.calls)} node reads, all with the binary identity", flush=True)
+    logs = [path.read_text(errors="replace") for path in OUTPUT.glob("inbox-*.log")]
+    assert any("agency-desktop [" in text for text in logs), "a development run writes GPUI's log on standard error"
     assert all(captured), f"{captured.count(False)} of {len(captured)} states did not draw"
 
 
