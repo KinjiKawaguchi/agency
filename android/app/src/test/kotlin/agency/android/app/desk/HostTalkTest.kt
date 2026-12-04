@@ -16,7 +16,7 @@ class HostTalkTest {
         TalkTestNode().use { node ->
             val client = node.client()
             val host = HostTalk(this, StandardTestDispatcher(testScheduler))
-            var pending: Continuation<ConversationClient>? = null
+            var pending: Continuation<Conversations>? = null
             host.open { suspendCoroutine { pending = it } }; runCurrent()
             assertTrue(host.state.value.reading)
             host.hide(); pending!!.resume(client); runCurrent()

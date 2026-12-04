@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal data class HostTalkState(
     val visible: Boolean = false, val reading: Boolean = false,
-    val client: ConversationClient? = null, val selected: ConversationKey? = null,
+    val client: Conversations? = null, val selected: ConversationKey? = null,
     val readMarks: ReadMarkGate = ReadMarkGate(),
     val problem: HostProblem? = null, val denied: Boolean = false, val refresh: Long = 0,
 )
@@ -23,7 +23,7 @@ internal class HostTalk(private val scope: CoroutineScope, private val io: Corou
     private var job: Job? = null
     private var generation = 0L
 
-    fun open(read: suspend () -> ConversationClient) {
+    fun open(read: suspend () -> Conversations) {
         if (state.value.denied || state.value.reading) return
         val turn = ++generation
         job?.cancel()

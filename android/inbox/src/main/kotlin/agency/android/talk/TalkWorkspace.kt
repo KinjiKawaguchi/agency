@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 
 /** One admitted client owns the whole talk view. None of its search or conversation state is saved. */
 @Composable
-fun TalkWorkspace(client: ConversationClient, selected: ConversationKey?, onSelect: (ConversationKey?) -> Unit,
+fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (ConversationKey?) -> Unit,
     onDenied: () -> Unit, modifier: Modifier = Modifier, active: Boolean = true, refresh: Long = 0, readMarks: ReadMarkGate? = null,
 ) = key(client) {
     val scope = rememberCoroutineScope()
