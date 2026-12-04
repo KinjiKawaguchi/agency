@@ -364,6 +364,20 @@ pub trait PluginStore {
     /// read, which must never be written over.
     fn plugin_state(&self) -> Result<crate::plugins::PluginState>;
     fn save_plugin_state(&self, state: &crate::plugins::PluginState) -> Result<()>;
+    /// The last good answer of an attachment, none when none is kept, and an error when one is kept that cannot be
+    /// read.
+    fn plugin_answer(
+        &self,
+        attachment: &crate::plugins::AttachmentOf,
+    ) -> Result<Option<crate::plugins::KeptAnswer>>;
+    /// Keeps it in place of the one before, which a reader sees whole until the new one is.
+    fn save_plugin_answer(
+        &self,
+        attachment: &crate::plugins::AttachmentOf,
+        kept: &crate::plugins::KeptAnswer,
+    ) -> Result<()>;
+    /// Takes it away; none kept is no error.
+    fn remove_plugin_answer(&self, attachment: &crate::plugins::AttachmentOf) -> Result<()>;
 }
 
 pub trait Store:

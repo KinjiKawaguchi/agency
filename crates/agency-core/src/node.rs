@@ -74,6 +74,8 @@ pub struct Node {
     outbox_lanes: crate::outbox::LanesInFlight,
     /// The last describe of each available plugin (see `plugins::describe_all`), in memory only.
     plugin_descriptions: crate::plugins::Descriptions,
+    /// How the last read of each plugin attachment since the start ended (see `plugins::read_due`), in memory only.
+    plugin_readings: crate::plugins::Readings,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -133,6 +135,7 @@ impl Node {
             agent_calls: crate::agent_keys::AgentCalls::new(started_at),
             outbox_lanes: crate::outbox::LanesInFlight::default(),
             plugin_descriptions: crate::plugins::Descriptions::default(),
+            plugin_readings: crate::plugins::Readings::default(),
         };
         node.remember_own_origin()?;
         crate::conversations::begin_reads(&node)?;
@@ -352,6 +355,10 @@ impl Node {
 
     pub(crate) fn plugin_descriptions(&self) -> &crate::plugins::Descriptions {
         &self.plugin_descriptions
+    }
+
+    pub(crate) fn plugin_readings(&self) -> &crate::plugins::Readings {
+        &self.plugin_readings
     }
 
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
