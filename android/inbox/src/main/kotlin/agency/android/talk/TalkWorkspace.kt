@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (ConversationKey?) -> Unit,
     onDenied: () -> Unit, modifier: Modifier = Modifier, active: Boolean = true, refresh: Long = 0, readMarks: ReadMarkGate? = null,
+    writing: @Composable (Conversation, TalkableAgent?, () -> Unit) -> ConversationWriting? = { _, _, _ -> null },
 ) = key(client) {
     val scope = rememberCoroutineScope()
     val marks = readMarks ?: remember { ReadMarkGate() }
@@ -39,7 +40,9 @@ fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (
                         val conversation by reader.state.collectAsState()
                         OnRefresh(refresh) { reader.refresh() }
                         ConversationScreen(conversation, { onSelect(null) }, reader::refresh, reader::visible,
-                            active = active)
+                            active = active, writing = conversation.conversation?.let { answer ->
+                                writing(answer, state.answer?.agents?.firstOrNull { it.key == selected }, reader::refresh)
+                            })
                     }
                 } else if (split) Text(InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
                     .text("detail.nothingOpen"), Modifier.weight(1f).padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

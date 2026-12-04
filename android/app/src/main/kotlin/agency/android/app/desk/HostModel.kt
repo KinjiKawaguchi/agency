@@ -3,6 +3,7 @@ package agency.android.app.desk
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
 import agency.android.app.decisions.*
+import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
 import agency.android.client.node.*
 import agency.android.inbox.*
@@ -18,6 +19,7 @@ internal class HostModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val decisions: HostDecisionFactory? = null,
     private val talkStorage: agency.android.app.talk.storage.HostTalkStorage? = null,
+    private val messages: HostMessageFactory? = null,
 ) : ViewModel() {
     private val current = MutableStateFlow(HostState())
     val state: StateFlow<HostState> = current.asStateFlow()
@@ -48,7 +50,8 @@ internal class HostModel(
         val report: suspend (agency.android.app.talk.storage.TalkHomeSnapshot) -> Unit = { storage ->
             val finish: (Set<String>?) -> Unit = { ids ->
                 if (session !== active || pendingAddress != address) throw CancellationException()
-                complete(DisconnectSnapshot(ids, storage.messages?.ids, storage.drafts?.ids, storage.revision))
+                val inspected = current.value.messages?.inspected(storage) ?: storage
+                complete(DisconnectSnapshot(ids, inspected.messages?.ids, inspected.drafts?.ids, inspected.revision))
             }
             val host = current.value.decisions
             if (active == null) finish(if (address == null) emptySet() else null)
@@ -95,6 +98,7 @@ internal class HostModel(
                     canTalk = !snapshot.me.isGuest && node is ConversationHomeNode)
                 readEnrollment()
                 openDecisions(active, snapshot)
+                openMessages(active)
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 current.value = HostState(problem = hostProblem(error), recoveryAddress =
@@ -108,6 +112,7 @@ internal class HostModel(
         departure.cancel()
         val oldOperation = operation
         val oldDecisions = decisionJobs
+        val oldMessages = current.value.messages?.close()
         val oldScope = session?.scope
         val oldAddress = pendingAddress
         val oldTalkHome = oldScope?.origin ?: oldAddress?.origin
@@ -133,6 +138,7 @@ internal class HostModel(
                     previous?.join()
                     oldOperation?.join()
                     oldDecisions?.join()
+                    oldMessages?.join()
                     try { removeRetiredScopes() }
                     catch (error: Exception) { current.update { it.copy(problem = hostProblem(error)) } }
                     finally { current.update { if (it.disconnecting) it.copy(busy = false, disconnecting = false) else it } }
@@ -174,6 +180,7 @@ internal class HostModel(
                 current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org, recoveryAddress = null) }
                 readEnrollment()
                 refreshDecisions(snapshot)
+                current.value.messages?.refresh()
             } catch (error: CancellationException) { throw error }
             catch (_: AccountChanged) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
             catch (error: Exception) {
@@ -204,6 +211,22 @@ internal class HostModel(
             if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest) throw AccountChanged()
             source.conversations()
         }
+    }
+
+    fun refreshTalk() {
+        refresh()
+        talk.refresh()
+    }
+
+    private fun openMessages(active: Session) {
+        val factory = messages ?: return
+        val storage = talkStorage ?: return
+        if (active.guest || active.node !is ConversationHomeNode) return
+        val host = factory.open(active.node, active.scope, viewModelScope, storage,
+            { session === active }, { talk.refresh() }, {
+                if (session === active) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
+            })
+        current.update { it.copy(messages = host) }
     }
 
     fun selectOrg(org: String) {

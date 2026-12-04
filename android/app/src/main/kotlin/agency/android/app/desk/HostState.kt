@@ -52,5 +52,6 @@ internal data class HostState(
     val list: InboxListState = InboxListState(), val selected: String? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,
+    val messages: agency.android.app.talk.host.HostMessages? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )

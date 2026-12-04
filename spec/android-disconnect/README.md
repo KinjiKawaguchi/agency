@@ -42,3 +42,14 @@ Twelve deliberate breaks exercise ignored categories, unknown treated as zero,
 missing snapshot recheck, stale callbacks, omitted store retirement, early admission, lost intent, skipped recovery and
 premature journal completion. JVM criteria separately
 exercise cancellation, replaced callbacks, exact identities and the approved words.
+
+`StartWrite` and `FinishWrite` represent each admitted host's draft and retained
+message workers, including blocking I/O that completes after cancellation.
+`CloseWriters` maps to `HostMessages.close`; `Persist` requires both closure and
+joining its job in `HostModel.disconnect`. `NoWriterAfterRetirement` says no old
+writer remains once durable retirement begins. Each kind can have one outstanding
+write; the production storage mutex serializes inspection and writers, and the
+application owns one host across Activities. The JVM criteria exercise that
+ownership, retained bytes before POST, edited drafts during signing, and closed
+prompt callbacks. Three additional breaks omit joining, omit closing, or let a
+closed session start a writer. This does not undo an HTTP request already sent.

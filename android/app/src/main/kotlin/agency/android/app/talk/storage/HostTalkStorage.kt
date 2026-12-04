@@ -6,10 +6,19 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Serializes home inspection and retirement. No writer may outlive its admitted session. */
+/** Serializes home inspection, writers and retirement. No writer may outlive its admitted session. */
 internal class HostTalkStorage(val messages: MessageStore, val drafts: MessageDraftStore,
     private val retirements: FileTalkRetirements) {
     private val gate = Mutex()
+
+    suspend fun <T> access(current: () -> Boolean, action: suspend () -> T): T = gate.withLock {
+        currentCoroutineContext().ensureActive()
+        if (!current()) throw CancellationException()
+        val result = action()
+        currentCoroutineContext().ensureActive()
+        if (!current()) throw CancellationException()
+        result
+    }
 
     suspend fun inspect(origin: String, io: CoroutineDispatcher, complete: suspend (TalkHomeSnapshot) -> Unit) = gate.withLock {
         val snapshot = withContext(io) {

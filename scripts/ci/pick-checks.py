@@ -101,7 +101,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('android/app/src/main/kotlin/agency/android/app/talk/outbox/**',), ('android', 'proofs'), 'the signed message retention model maps to this store'),
     (('android/app/src/main/kotlin/agency/android/app/talk/drafts/**',), ('android', 'proofs'), 'the draft lifecycle model maps to this store'),
     (('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt',), ('android', 'proofs'), 'the admitted conversation lifecycle'),
-    (('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt', 'android/app/src/main/kotlin/agency/android/app/talk/storage/**'), ('android', 'proofs'), 'the disconnect confirmation lifecycle'),
+    (('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt', 'android/app/src/main/kotlin/agency/android/app/talk/storage/**', 'android/app/src/main/kotlin/agency/android/app/talk/host/**', 'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'), ('android', 'proofs'), 'the disconnect confirmation lifecycle'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
     (('desktop/**',), ('desktop',), 'the desktop client'),

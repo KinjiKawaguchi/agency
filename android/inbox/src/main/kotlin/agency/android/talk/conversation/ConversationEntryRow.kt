@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 
 /** Text stays inside its author's row; held content has a separate, app-drawn mark. */
 @Composable
-internal fun ConversationEntryRow(entry: ConversationEntry, author: String, words: TalkWords) {
+internal fun ConversationEntryRow(entry: ConversationEntry, author: String, words: TalkWords, status: @Composable () -> Unit = {}) {
     val mine = entry.kind == "message"
     val line = MaterialTheme.colorScheme.outline
     Column {
@@ -34,6 +34,7 @@ internal fun ConversationEntryRow(entry: ConversationEntry, author: String, word
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (entry.kind == "held") HeldReply(words)
                 else entry.text?.let { Text(shownText(it), style = MaterialTheme.typography.bodyMedium) }
+                status()
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

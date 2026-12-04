@@ -121,7 +121,7 @@ prompt, and checks them again before returning. Subsequent editor changes cannot
 change the signed message. Fixed failures expose neither authored words nor
 platform exceptions. A completed signature is not a delivery result: the host
 must check its session again, retain the signed document durably, and only then
-attempt sending. Message retention, POST and app host wiring are separate work.
+attempt sending. The sending host below enforces this ordering.
 
 The bounded [signing lifecycle model](../spec/android-signing/README.md) covers
 editing, cancellation, replaced contexts/keys and duplicate or substituted
@@ -472,8 +472,8 @@ Search and conversation state are excluded from Android saved state; no query
 is persisted, logged, measured or included in failure reports. Read marks belong
 to the node, not to local storage.
 
-The reusable `MessageComposer` is separate from this read-only host. Its host
-owns a `MessageComposition` and injected edit/submit callbacks. `begin()` freezes
+The reusable `MessageComposer` is attached to the conversation by its host.
+The host owns a `MessageComposition` and injected edit/submit callbacks. `begin()` freezes
 the home, account, conversation, label and trimmed text; the field stays editable
 during signing. Only a `KEPT` completion for that session and attempt clears the
 unchanged draft revision. A newer edit stays, even if it returned to the submitted
@@ -486,11 +486,10 @@ write or an empty field hides the note. While shown, availability and signing
 messages omit their claim that the draft was kept. This draft-write outcome is
 independent of retaining a signed message before transmission.
 
-This component has no signer, sender, message outbox or durable draft store and
-is not wired into the app host. Before enabling real sends, the host must attempt
-to persist drafts per home/account/org/team/agent without gating Send on that
-write, retain the signed message before reporting `KEPT`, and keep
-sending/queued/refused/expired outcomes distinct. `KEPT` means
+The component receives app-owned signing, sending and persistence callbacks.
+The host attempts draft persistence per home/account/org/team/agent without
+gating Send on that write, retains the signed message before reporting `KEPT`,
+and keeps sending/queued/refused/expired outcomes distinct. `KEPT` means
 retained locally, never delivered. A locally stopped message offers retry of its
 original signed document and discard. A node-refused or node-expired message
 offers only returning its words to the field for a new explicit send. There is
@@ -509,9 +508,8 @@ conversations do not invalidate the ticket.
 conversation files, without reading corrupt contents. Reopening finishes cleanup.
 Old tickets cannot resurrect it after a new sign-in.
 All operations share a process-wide lock; multi-process writers are unsupported.
-The host integration is still separate: serialize its draft writes, retain
-unsaved field text in memory, retry after the next edit, and call `removeHome`
-on disconnect. A stale ticket requires a fresh read and reconciliation, not an
+The host serializes draft writes, retains unsaved field text in memory,
+retries after the next edit, and calls `removeHome` on disconnect. A stale ticket requires a fresh read and reconciliation, not an
 automatic overwrite. The [bounded lifecycle model](../spec/android-drafts/README.md)
 and JVM criteria cover this storage boundary.
 
@@ -579,7 +577,7 @@ cannot retract an HTTP request already sent. One app process owns the directory.
 No age-based deletion occurs here: the delivery loop must stop automatic attempts
 one hour after the signed time while keeping the stopped message for explicit
 Send again or Discard. A retry must use the same document, never a new signature.
-The delivery controller below uses this store; app host integration is separate.
+The delivery controller and sending host below use this store.
 `spec/android-message-store` states the bounded lifecycle proof and assumptions.
 
 ### Message delivery lifecycle
@@ -613,7 +611,7 @@ The host calls `advance` once per wake and uses `wakeAt` for its next timer. An
 authority callback returning false means the current signing identity is not
 authorized; it needs a host enrollment/admission event, not a tight loop on a
 due timestamp. Transport and sign-in exceptions use the scheduled outcomes above. The controller owns no detached worker and changes no
-screen words. App wiring, the admission wakeups and screen actions remain separate.
+screen words. `HostMessages` owns admission wakeups and the screen actions below.
 `spec/android-message-delivery` maps the bounded safety proof to these operations.
 
 ### Admitted conversation calls
@@ -634,9 +632,8 @@ conversation behavior; ordinary refused/retryable message outcomes do not sign
 out the owner. A stale call cannot expire a replacement credential. The port
 creates no browser window: the host's explicit sign-in flow supplies renewal.
 No credentials or authored text are copied into the proxy or its errors.
-`spec/android-talk-admission` states the bounded concurrency proof. Composer,
-signing and retained-message workers require host wiring. Disconnect storage
-inspection and retirement are described below.
+`spec/android-talk-admission` states the bounded concurrency proof. The sending
+host uses this same port. Disconnect inspection and retirement are described below.
 
 
 ### Disconnect consequences
@@ -658,7 +655,7 @@ unreadable store names no number. Long combined consequences scroll while both
 actions remain visible. Expired sign-in does not open this destructive prompt.
 These Android-only words describe deliberate home retirement, not the web's
 sign-out operation. The host supplies the message and draft snapshots and retires
-both stores as described below. Composer and delivery workers remain separate.
+both stores as described below after joining composer and delivery workers.
 
 
 ### Home-wide talk discard
@@ -679,9 +676,8 @@ expired sign-in does not retire talk storage. The real-file tests verify that
 both accounts' signed messages and drafts are gone after disconnect, another
 home remains, and old write tickets cannot restore discarded data.
 
-The host still has no composer or message delivery writer. Integrating one must
-serialize its writes with inspection and join its jobs before retirement. The
-home retirement journal is durable. Before removing credentials, messages or
+The host serializes composer and delivery writes with inspection and joins
+its jobs before retirement. The home retirement journal is durable. Before removing credentials, messages or
 drafts, it records the canonical home origin in the private,
 backup-excluded `talk-retirements/<sha256-of-origin>.pending` file. The file holds
 no account, key, message or draft. After both stores and the credential finish
@@ -694,3 +690,38 @@ own generation marker also completes its interrupted cleanup on reopen.
 The restart criteria reopen fresh store and host objects over the same real files;
 the state model checks recovery between the two removals. They assume one app
 process and a filesystem honoring atomic rename and synchronization.
+
+
+### Sending from a conversation
+
+`AgencyApplication` owns one `HostModel` across Activity instances. Each admitted
+connection owns one `HostMessages` job and its editors; navigation does not discard
+drafts or create another sender. All store operations share `HostTalkStorage`'s
+mutex with the disconnect inspection. `close` cancels signing, delivery and draft
+workers, and the host joins that job before recording retirement intent. A blocking
+file write may complete during cancellation, but cannot run after retirement.
+An unsaved edit makes the draft loss count unknown; every edit revision invalidates
+a confirmation even when its text returns to a previous value.
+
+`NodeMessageHostPort` checks account, owner access, org membership and the exact
+approved device key before signing and before each POST. The prompt shows the
+signed recipient, org/team ids and frozen text. Draft edits remain available while
+signing. Only durable retention clears the matching submitted revision and wakes
+delivery; a newer edit remains. A renewed sign-in resumes the same document only
+after a fresh read for the same home/account. Restored documents are not signed again.
+
+A queue that cannot be read stops sending and offers Read again without deleting
+its data; the conversation and draft editor remain usable. It never shows an
+empty-conversation claim while the local queue is unknown. Draft write failures
+remain independent, and remove the claim that entered text is kept.
+An unexpected POST result stays retained with no automatic retry. Read again
+settles it only when the conversation contains its exact id and text. Send again
+moves its text to the field and discards the old document; only another explicit
+Send signs a new message. Discard removes the retained document. No node error
+text is displayed. Stopped, refused and expired rows use their separate actions;
+ordinary queued/retrying rows add no status line or delivery claim.
+
+The shutdown test lets real draft I/O finish after cancellation and checks that
+retirement waits. JVM signing tests use software keys, not a biometric sensor.
+The lifecycle model assumes one app process and atomic durable file operations;
+it cannot retract a dispatched HTTP request or prove hardware/filesystem behavior.

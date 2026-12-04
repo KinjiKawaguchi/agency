@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class MessageDraftState(val composition: MessageComposition,
-    val saveFailed: Boolean = false, val unreadable: Boolean = false) {
+    val saveFailed: Boolean = false, val unreadable: Boolean = false, val durableRevision: Long? = null) {
     override fun toString(): String = "MessageDraftState"
 }
 
@@ -77,6 +77,7 @@ internal class MessageDraftSession(initial: MessageComposition, jobs: CoroutineS
         ticket = found
         val composition = state.value.composition
         mutable.value = state.value.copy(unreadable = found is Ticket.Replace,
+            durableRevision = if (restore && composition.revision == 0L && found is Ticket.Read) 0L else state.value.durableRevision,
             composition = if (restore && composition.revision == 0L && found is Ticket.Read)
                 composition.copy(draft = found.saved.text) else composition)
     }
@@ -101,7 +102,7 @@ internal class MessageDraftSession(initial: MessageComposition, jobs: CoroutineS
         if (saved == null) mutable.value = state.value.copy(saveFailed = true)
         else {
             ticket = Ticket.Read(saved)
-            mutable.value = state.value.copy(unreadable = false,
+            mutable.value = state.value.copy(unreadable = false, durableRevision = draft.revision,
                 saveFailed = if (state.value.composition.revision == draft.revision) false else state.value.saveFailed)
         }
     }

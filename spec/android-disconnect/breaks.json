@@ -118,5 +118,35 @@
         "Complete == /\\ phase = \"left\" /\\ journal"
       ]
     ]
+  },
+  {
+    "break": "retire without joining writers",
+    "invariant": "NoWriterAfterRetirement",
+    "edits": [
+      [
+        " /\\ closed /\\ writers = {}",
+        " /\\ closed"
+      ]
+    ]
+  },
+  {
+    "break": "retire without closing the session",
+    "invariant": "NoWriterAfterRetirement",
+    "edits": [
+      [
+        " /\\ closed /\\ writers = {}",
+        " /\\ writers = {}"
+      ]
+    ]
+  },
+  {
+    "break": "start a writer after disconnect",
+    "invariant": "NoWriterAfterRetirement",
+    "edits": [
+      [
+        "StartWrite(kind) == /\\ phase # \"left\" /\\ ~closed /\\ kind",
+        "StartWrite(kind) == /\\ kind"
+      ]
+    ]
   }
 ]

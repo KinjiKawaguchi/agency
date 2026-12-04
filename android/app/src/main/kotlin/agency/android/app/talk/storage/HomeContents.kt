@@ -6,9 +6,9 @@ internal class HomeContents(ids: Set<String>, val revision: String) {
     override fun toString(): String = "HomeContents"
 }
 
-internal class TalkHomeSnapshot(val messages: HomeContents?, val drafts: HomeContents?) {
-    val revision: String? = if (messages?.revision == "" && drafts?.revision == "") null
-        else "${messages?.revision ?: "unknown"}|${drafts?.revision ?: "unknown"}"
+internal class TalkHomeSnapshot(val messages: HomeContents?, val drafts: HomeContents?, extraRevision: String = "") {
+    val revision: String? = if (messages?.revision == "" && drafts?.revision == "" && extraRevision.isEmpty()) null
+        else "${messages?.revision ?: "unknown"}|${drafts?.revision ?: "unknown"}|$extraRevision"
     override fun toString(): String = "TalkHomeSnapshot"
     companion object {
         fun empty() = TalkHomeSnapshot(HomeContents(emptySet(), ""), HomeContents(emptySet(), ""))

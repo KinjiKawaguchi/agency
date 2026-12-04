@@ -21,6 +21,8 @@ on:
       - 'android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt'
       - 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt'
       - 'android/app/src/main/kotlin/agency/android/app/talk/storage/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/host/**'
+      - 'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'
       - 'android/app/src/main/kotlin/agency/android/app/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/drafts/**'

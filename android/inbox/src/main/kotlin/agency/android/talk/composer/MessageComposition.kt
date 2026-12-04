@@ -6,7 +6,7 @@ import agency.android.client.talk.checkedMessageText
 import java.util.UUID
 
 data class MessageScope(val home: String, val account: String, val conversation: ConversationKey)
-enum class MessageReadiness { READING, READY, NOT_ADDED, UNAVAILABLE, SIGN_IN }
+enum class MessageReadiness { READING, READY, NOT_ADDED, UNAVAILABLE, SIGN_IN, KEPT_UNREADABLE }
 enum class MessageDraftProblem { EMPTY, TOO_LONG, HIDDEN }
 enum class MessageProblem { SIGNING, KEEPING, SIGN_IN }
 enum class MessageCompletion { KEPT, CANCELLED, SIGNING_FAILED, KEEPING_FAILED, SIGN_IN }

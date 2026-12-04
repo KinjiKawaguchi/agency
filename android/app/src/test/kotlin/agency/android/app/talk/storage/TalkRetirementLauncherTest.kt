@@ -7,7 +7,6 @@ import agency.android.app.talk.outbox.*
 import agency.android.client.talk.ConversationKey
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -34,7 +33,7 @@ class TalkRetirementLauncherTest {
         requireNotNull(drafts.write(drafts.read(draft), "unfinished"))
         FileTalkRetirements(File(context.noBackupFilesDir, "talk-retirements"), syncDirectory = {})
             .begin(fixture.scope.origin)
-        val model = ViewModelProvider(compose.activity)[HostModel::class.java]
+        val model = (compose.activity.application as AgencyApplication).hostModel
         try {
             compose.runOnIdle { model.connect(fixture.scope.origin) }
             compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); !model.state.value.busy }

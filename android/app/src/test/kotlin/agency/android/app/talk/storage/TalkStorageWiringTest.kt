@@ -6,8 +6,9 @@ import agency.android.app.desk.*
 import agency.android.app.talk.drafts.*
 import agency.android.app.talk.outbox.*
 import agency.android.client.talk.ConversationKey
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Rule
@@ -37,10 +38,11 @@ class TalkStorageWiringTest {
         val draft = DraftScope(fixture.scope, ConversationKey("acme", "app", "worker-7"))
         requireNotNull(messages.write(messages.read(fixture.scope), listOf(fixture.entry())))
         requireNotNull(drafts.write(drafts.read(draft), "unfinished"))
-        val model = ViewModelProvider(compose.activity)[HostModel::class.java]
+        val model = (compose.activity.application as AgencyApplication).hostModel
         try {
             compose.runOnIdle { model.connect(fixture.scope.origin) }
             compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); !model.state.value.busy }
+            compose.onNodeWithText(compose.activity.getString(agency.android.app.R.string.change_node)).assertIsDisplayed()
             compose.runOnIdle { model.departure.request() }
             compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); model.departure.state.value != DisconnectPrompt.Checking }
             val snapshot = (model.departure.state.value as DisconnectPrompt.Confirm).snapshot

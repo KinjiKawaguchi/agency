@@ -78,6 +78,12 @@ class NodeMessageHostCriteriaTest {
             device.copy(publicKey = SigningFixture().publicKey)
         }) })
         assertFalse(port.authorized(kept))
+        val replacement = SigningFixture().publicKey
+        keys.existing = PairingIdentity(replacement, "local-id", "pairing-code")
+        home.devices = original.copy(orgs = original.orgs.map { it.copy(devices = it.devices.map { device ->
+            device.copy(publicKey = replacement)
+        }) })
+        assertFalse(port.authorized(kept))
         assertTrue(sent.isEmpty())
     }
 
