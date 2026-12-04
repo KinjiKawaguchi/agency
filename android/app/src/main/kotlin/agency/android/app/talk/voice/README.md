@@ -17,7 +17,16 @@ result records permission refusal, never starts recognition. Off, missing consen
 or an unavailable chosen mode opens the reusable voice-only settings sheet. Only
 an explicit subsequent microphone press may start. The app supplies one
 `VoicePreferences` from a private no-backup directory; its record contains enabled,
-language, per-language mode and consent choices, never audio or text.
+language, per-language mode and consent choices, and each consent's service
+package, never audio or text. Unbound records cannot authorize any service.
+
+The host reads the default recognition component from Android and displays its
+application label through the printable-label filter, capped at 80 Unicode
+scalars. A missing label is omitted. Agree names the displayed package and checks
+it is still current. Every gate reads the current package; a change stops capture
+and requires agreement for that app. Creation pins the current component explicitly
+and checks its package against the gate, so a default change cannot redirect audio
+to an app the person did not agree to use.
 
 The fixed failure notice leaves typing and Send available. Missing service or local
 capability is quiet settings text. No-match and cancellation stay quiet; final text

@@ -22,7 +22,7 @@ enum class VoiceAvailability { CHECKING, UNAVAILABLE, LOCAL, SERVICE, BOTH }
 fun VoiceSettingsPane(choices: VoiceChoices, availability: VoiceAvailability, words: TalkWords,
     uiLanguage: String, onEnabled: (Boolean) -> Unit, onLanguage: (VoiceLanguage) -> Unit,
     onAgree: (VoiceLanguage) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
-    onMode: (VoiceMode) -> Unit = {}) {
+    onMode: (VoiceMode) -> Unit = {}, service: VoiceService? = null) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp)
         .semantics { paneTitle = words.text("voice.use") }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -37,7 +37,7 @@ fun VoiceSettingsPane(choices: VoiceChoices, availability: VoiceAvailability, wo
                 Switch(choices.enabled, onEnabled, Modifier.testTag("voice-enabled")
                     .semantics { contentDescription = words.text("voice.use") })
             }
-            if (choices.enabled) VoiceSettingDetails(choices, availability, words, uiLanguage, onLanguage, onAgree, onMode)
+            if (choices.enabled) VoiceSettingDetails(choices, availability, words, uiLanguage, onLanguage, onAgree, onMode, service)
         }
     }
 }
@@ -45,7 +45,7 @@ fun VoiceSettingsPane(choices: VoiceChoices, availability: VoiceAvailability, wo
 @Composable
 private fun VoiceSettingDetails(choices: VoiceChoices, availability: VoiceAvailability, words: TalkWords,
     uiLanguage: String, onLanguage: (VoiceLanguage) -> Unit, onAgree: (VoiceLanguage) -> Unit,
-    onMode: (VoiceMode) -> Unit) {
+    onMode: (VoiceMode) -> Unit, service: VoiceService?) {
     val language = choices.spokenLanguage(uiLanguage)
     Column {
         Text(words.text("voice.language"), style = MaterialTheme.typography.bodyMedium)
@@ -62,26 +62,26 @@ private fun VoiceSettingDetails(choices: VoiceChoices, availability: VoiceAvaila
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VoiceMode.entries.forEach { mode ->
                 FilterChip(choices.mode(language) == mode, { onMode(mode) }, shape = RoundedCornerShape(50), label = {
-                    Text(words.text(if (mode == VoiceMode.LOCAL) "voice.local" else "voice.service"))
+                    Text(if (mode == VoiceMode.LOCAL) words.text("voice.local") else voiceServiceWords(words, "voice.service", service))
                 })
             }
         }
     }
-    VoiceModeDetails(choices, language, availability, words, onAgree)
+    VoiceModeDetails(choices, language, availability, words, onAgree, service)
 }
 
 @Composable
 private fun VoiceModeDetails(choices: VoiceChoices, language: VoiceLanguage, availability: VoiceAvailability,
-    words: TalkWords, onAgree: (VoiceLanguage) -> Unit) {
+    words: TalkWords, onAgree: (VoiceLanguage) -> Unit, service: VoiceService?) {
     when {
         availability == VoiceAvailability.CHECKING -> VoiceSettingNote(words.text("voice.checking"))
         choices.mode(language) == VoiceMode.LOCAL -> VoiceSettingNote(words.text(
             if (availability == VoiceAvailability.SERVICE) "voice.localUnavailable" else "voice.onDevice"))
         availability == VoiceAvailability.LOCAL -> VoiceSettingNote(words.text("voice.serviceUnavailable"))
         else -> Column(Modifier.testTag("voice-consent"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(words.text("voice.note"), style = MaterialTheme.typography.bodyMedium)
-            if (choices.consented(language)) VoiceSettingNote(words.text("voice.agreed"))
-            else Button(onClick = { onAgree(language) }) { Text(words.text("voice.agree")) }
+            Text(voiceServiceWords(words, "voice.note", service), style = MaterialTheme.typography.bodyMedium)
+            if (choices.consented(language, service?.packageName)) VoiceSettingNote(words.text("voice.agreed"))
+            else Button(onClick = { onAgree(language) }, enabled = service != null) { Text(words.text("voice.agree")) }
         }
     }
 }

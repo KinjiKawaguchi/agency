@@ -29,14 +29,14 @@ class FileVoiceChoiceStoreTest {
         val store = FileVoiceChoiceStore(directory) { if (fail) throw IOException("test fault") else it.fd.sync() }
         fail = true
         val preferences = VoicePreferences(store)
-        preferences.agree(VoiceLanguage.ENGLISH)
+        preferences.agree(VoiceLanguage.ENGLISH, "example.speech")
         assertTrue(preferences.state.value.englishConsent)
         assertNull(FileVoiceChoiceStore(directory).read())
         assertTrue(directory.listFiles()!!.isEmpty())
         fail = false
         store.write(VoiceChoices(japaneseConsent = true).encode())
         fail = true
-        VoicePreferences(store).agree(VoiceLanguage.ENGLISH)
+        VoicePreferences(store).agree(VoiceLanguage.ENGLISH, "example.speech")
         assertEquals(VoiceChoices(japaneseConsent = true), VoiceChoices.decode(FileVoiceChoiceStore(directory).read()))
         assertEquals(1, directory.listFiles()!!.size)
     }

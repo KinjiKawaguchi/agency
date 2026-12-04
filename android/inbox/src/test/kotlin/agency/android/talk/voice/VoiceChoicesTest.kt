@@ -9,21 +9,21 @@ class VoiceChoicesTest {
         assertTrue(choices.enabled)
         assertEquals(VoiceLanguage.JAPANESE, choices.spokenLanguage("ja"))
         assertEquals(VoiceLanguage.ENGLISH, choices.spokenLanguage("en"))
-        assertTrue(VoiceLanguage.entries.none(choices::consented))
+        assertTrue(VoiceLanguage.entries.none({ choices.consented(it, "example.speech") }))
         assertEquals(VoiceLanguage.ENGLISH, choices.copy(language = VoiceLanguage.ENGLISH).spokenLanguage("ja"))
     }
 
     @Test fun `agreement belongs only to the chosen language and changing or disabling never grants it`() {
         for (language in VoiceLanguage.entries) {
             val original = VoiceChoices()
-            val agreed = original.agree(language)
-            assertTrue(agreed.consented(language))
-            assertFalse(original.consented(language))
+            val agreed = original.agree(language, "example.speech")
+            assertTrue(agreed.consented(language, "example.speech"))
+            assertFalse(original.consented(language, "example.speech"))
             val other = VoiceLanguage.entries.single { it != language }
-            assertFalse(agreed.copy(language = other).consented(other))
-            assertFalse(original.copy(enabled = false).copy(enabled = true).consented(language))
-            assertTrue(agreed.copy(enabled = false).consented(language))
-            assertEquals(agreed, agreed.agree(language))
+            assertFalse(agreed.copy(language = other).consented(other, "example.speech"))
+            assertFalse(original.copy(enabled = false).copy(enabled = true).consented(language, "example.speech"))
+            assertTrue(agreed.copy(enabled = false).consented(language, "example.speech"))
+            assertEquals(agreed, agreed.agree(language, "example.speech"))
         }
     }
 

@@ -20,7 +20,7 @@ class VoiceModeStoreTest {
         assertEquals(VoiceMode.LOCAL, reopened.mode(VoiceLanguage.ENGLISH))
         assertFalse(reopened.japaneseConsent)
         assertFalse(reopened.englishConsent)
-        preferences.agree(VoiceLanguage.JAPANESE)
+        preferences.agree(VoiceLanguage.JAPANESE, "example.speech")
         assertTrue(VoicePreferences(store).state.value.japaneseConsent)
     }
 
@@ -46,7 +46,7 @@ class VoiceModeStoreTest {
         val target = File(directory, "voice-choices")
         target.appendText("x".repeat(100_000))
         assertEquals(VoiceChoices(), VoicePreferences(store).state.value)
-        assertTrue(store.read()!!.length <= 8)
+        assertTrue(store.read()!!.length <= VoiceChoices.MAX_BYTES + 1)
         assertTrue(target.length() > 100_000)
     }
 }

@@ -780,9 +780,10 @@ microphone-permission or recognition API. A failed write retains the choice in
 that owner only. Missing, unreadable and invalid records grant no consent.
 `FileVoiceChoiceStore`, in the settings package outside the audio callbacks,
 keeps a versioned record in `voice-choices` (enabled, optional language, two
-consent bits, and two mode bits when service is chosen). Five-byte records mean
-local for both languages, even with consent; seven-byte records keep each mode.
-File sync precedes atomic replacement; an eight-byte read rejects trailing data. Interrupted temporary files are never read.
+consent bits, mode bits and the package agreed for each language). Unbound
+five/seven-byte records never authorize a service. Package-bound records are at
+most 519 ASCII bytes; a 520-byte read rejects oversized data. File sync precedes
+atomic replacement. Interrupted temporary files are never read.
 These are convenience preferences: loss of a replacement on power failure can
 restore a previously kept choice. The host must provide a private no-backup
 directory and serialize changes; `AgencyApplication` supplies that single owner.

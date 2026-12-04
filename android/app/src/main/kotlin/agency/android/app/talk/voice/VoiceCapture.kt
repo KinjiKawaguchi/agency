@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal data class VoiceTarget(val home: String, val account: String, val session: String,
     val conversation: ConversationKey, val draftRevision: Long, val cursor: Int, val language: VoiceLanguage)
 internal data class VoiceGate(val target: VoiceTarget?, val selections: VoiceSelections, val enabled: Boolean,
-    val availability: VoiceAvailability, val microphoneAllowed: Boolean)
+    val availability: VoiceAvailability, val microphoneAllowed: Boolean, val servicePackage: String? = null)
 internal enum class VoicePress { UNAVAILABLE, SETTINGS, PERMISSION, STARTED, STOPPED }
 internal data class VoiceCaptureState(val listening: Boolean = false, val partial: String? = null,
     val failure: VoiceFailure? = null)
@@ -19,7 +19,10 @@ internal interface VoiceSession {
     fun start(language: VoiceLanguage, listener: RecognitionListener)
     fun close()
 }
-internal fun interface VoiceFactory { fun create(mode: VoiceMode): VoiceSession }
+internal fun interface VoiceFactory {
+    fun create(mode: VoiceMode): VoiceSession
+    fun create(mode: VoiceMode, servicePackage: String?): VoiceSession = create(mode)
+}
 
 /** Calls, gate changes and recognition callbacks belong to one UI dispatcher. */
 internal class VoiceCapture(private val factory: VoiceFactory, private val current: () -> VoiceGate,
@@ -59,7 +62,7 @@ internal class VoiceCapture(private val factory: VoiceFactory, private val curre
         active = Active(token, gate, null)
         mutable.value = VoiceCaptureState(listening = true)
         try {
-            val session = factory.create(mode)
+            val session = factory.create(mode, gate.servicePackage)
             if (!valid(token, gate)) {
                 if (active?.token === token) retire()
                 release(session)

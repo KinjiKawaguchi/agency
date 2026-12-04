@@ -19,7 +19,7 @@ internal class VoicePreferences(private val store: VoiceChoiceStore) {
     fun setEnabled(enabled: Boolean) = change(state.value.copy(enabled = enabled))
     fun setLanguage(language: VoiceLanguage) = change(state.value.copy(language = language))
     fun setMode(language: VoiceLanguage, mode: VoiceMode) = change(state.value.choose(language, mode))
-    fun agree(language: VoiceLanguage) = change(state.value.agree(language))
+    fun agree(language: VoiceLanguage, servicePackage: String) = change(state.value.agree(language, servicePackage))
 
     private fun change(next: VoiceChoices) {
         mutable.value = next

@@ -18,7 +18,7 @@ two languages, independent mode choices and consent for each language, independe
 local/service availability, every initial enabled/permission/visibility combination,
 one explicit Send split across invalidation, cleanup and the callback,
 and permission revocation. Target leases abstract home, account,
-admission session, conversation, draft revision, cursor and language. Changes to
+admission session, conversation, draft revision, cursor, language and the current recognition-service package. Changes to
 these never reuse a lease: typing the same words again is still a newer edit.
 Other gate changes use the same invalidation path, checked individually by JVM
 criteria. Partial/final text is abstracted to its kind; text insertion is tested
@@ -60,3 +60,10 @@ they are delivered on the UI dispatcher and does not model the OS scheduler.
 ```sh
 python3 -I scripts/ci/check_tla.py --spec-dir spec/android-voice --module VoiceCapture
 ```
+
+Service consent is computed for the current package before entering this model's
+per-language consent bits. `VoiceServiceConsentTest` exhausts both languages and
+16 distinct package identities (512 pairs), including encode/decode reopening;
+`VoiceServiceInputTest` covers a service change and an obsolete Agree action.
+The factory pins the approved package's explicit component. Package changes are
+gate changes, represented by the target lease abstraction above.

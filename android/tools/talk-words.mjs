@@ -9,13 +9,15 @@ const native = {
     "voice.unsupported": "This app cannot recognize this language here. Pick the other one, or keep typing.",
     "voice.mode": "How speech is turned into text",
     "voice.local": "On this Android device",
-    "voice.service": "Android’s speech recognition service",
+    "voice.service": "Default speech recognition service",
+    "voice.serviceNamed": "Default speech recognition service ({app})",
     "voice.localUnavailable": "This Android device cannot turn speech into text itself.",
-    "voice.serviceUnavailable": "Android’s speech recognition service is not available. You can keep typing.",
+    "voice.serviceUnavailable": "The default speech recognition service is not available. You can keep typing.",
     "voice.unavailable": "This app cannot turn speech into text.",
     "voice.onDevice": "What you say is turned into text on this Android device, without sending it away.",
     "voice.checking": "Checking where this app turns speech into text.",
-    "voice.note": "Android’s speech recognition service may send what you say away to turn it into text. This app may be handed the audio, but it does not read, keep or send it. Only the text reaches the home node, and only when you send the message.",
+    "voice.note": "This Android’s default speech recognition service may send audio away to turn what you say into text. This app may receive the audio, but does not read it, keep it or send it anywhere. Only text reaches your home node, and only when you send the message.",
+    "voice.noteNamed": "This Android’s default speech recognition service ({app}) may send audio away to turn what you say into text. This app may receive the audio, but does not read it, keep it or send it anywhere. Only text reaches your home node, and only when you send the message.",
 
     'host.unreadable': 'The messages kept in this app could not be read. You cannot send until they are. What you wrote is kept.',
     'host.unexpected': 'The message may have reached the home node. It is not sent again by itself. Read the conversation before sending again.',
@@ -40,13 +42,15 @@ const native = {
     "voice.unsupported": "このアプリでは、この言語を認識できません。もう一方の言語を選ぶか、入力を続けてください。",
     "voice.mode": "文字にする方法",
     "voice.local": "この Android の中",
-    "voice.service": "Android の音声認識サービス",
+    "voice.service": "標準の音声認識サービス",
+    "voice.serviceNamed": "標準の音声認識サービス（{app}）",
     "voice.localUnavailable": "この Android の中では、話した言葉を文字にできません。",
-    "voice.serviceUnavailable": "Android の音声認識サービスは、使えません。入力は続けられます。",
+    "voice.serviceUnavailable": "標準の音声認識サービスは、いま使えません。入力は続けられます。",
     "voice.unavailable": "このアプリは、話した言葉を文字にできません。",
     "voice.onDevice": "話した言葉を、外へ送らず、この Android の中で文字にします。",
     "voice.checking": "このアプリが、どこで話した言葉を文字にするかを調べています。",
-    "voice.note": "Android の音声認識サービスは、話した言葉を文字にするため、音声を外へ送る場合があります。このアプリは、音声を受け取ることがあっても、読まず、残さず、どこへも送りません。ホームノードへ届くのは文字だけで、メッセージを送ったときだけです。",
+    "voice.note": "この Android の標準の音声認識サービスは、話した言葉を文字にするため、音声を外へ送る場合があります。このアプリは、音声を受け取ることがあっても、読まず、残さず、どこへも送りません。ホームノードへ届くのは文字だけで、メッセージを送ったときだけです。",
+    "voice.noteNamed": "この Android の標準の音声認識サービス（{app}）は、話した言葉を文字にするため、音声を外へ送る場合があります。このアプリは、音声を受け取ることがあっても、読まず、残さず、どこへも送りません。ホームノードへ届くのは文字だけで、メッセージを送ったときだけです。",
 
     'host.unreadable': 'このアプリに残したメッセージを読み込めませんでした。読み込めるまで、送れません。書いた内容は残してあります。',
     'host.unexpected': 'このメッセージは、ホームノードに届いている場合があります。自動では送り直しません。送り直す前に、会話を読み直してください。',
@@ -121,7 +125,8 @@ for (const language of ['en', 'ja']) {
     ])),
     'unread.one': inbox.card.newReplies(1), 'unread.many': inbox.card.newReplies('{count}'),
   }
-  assert(!/never receives|届くことはなく/.test(expected['voice.note']), 'Android may receive ignored audio buffers')
+  for (const key of ['voice.note', 'voice.noteNamed'])
+    assert(!/never receives|届くことはなく/.test(expected[key]), 'Android may receive ignored audio buffers')
   assert(Object.values(expected).every(value => typeof value === 'string'))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/talk_${language}.json`, import.meta.url)
   if (process.argv.includes('--write')) await writeFile(path, JSON.stringify(expected, null, 2) + '\n')

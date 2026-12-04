@@ -12,9 +12,9 @@ class VoiceModesTest {
             assertEquals(VoiceMode.SERVICE, chosen.mode(language))
             assertEquals(VoiceMode.LOCAL, chosen.mode(other))
             assertEquals(VoiceMode.LOCAL, original.mode(language))
-            assertFalse(chosen.consented(language))
-            assertEquals(VoiceMode.SERVICE, chosen.agree(language).mode(language))
-            assertTrue(chosen.agree(language).choose(language, VoiceMode.LOCAL).consented(language))
+            assertFalse(chosen.consented(language, "example.speech"))
+            assertEquals(VoiceMode.SERVICE, chosen.agree(language, "example.speech").mode(language))
+            assertTrue(chosen.agree(language, "example.speech").choose(language, VoiceMode.LOCAL).consented(language, "example.speech"))
             assertEquals(VoiceMode.SERVICE, chosen.copy(enabled = false).copy(enabled = true).mode(language))
         }
     }
@@ -40,7 +40,7 @@ class VoiceModesTest {
         val old = VoiceChoices.decode("11-11")!!
         for (language in VoiceLanguage.entries) {
             assertEquals(VoiceMode.LOCAL, old.mode(language))
-            assertTrue(old.consented(language))
+            assertFalse(old.consented(language, "example.speech"))
         }
     }
 }

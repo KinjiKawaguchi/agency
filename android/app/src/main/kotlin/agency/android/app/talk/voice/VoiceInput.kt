@@ -4,6 +4,7 @@ import agency.android.app.settings.voice.VoicePreferences
 import agency.android.talk.composer.*
 import agency.android.talk.voice.VoiceLanguage
 import agency.android.talk.voice.VoiceMode
+import agency.android.talk.voice.VoiceService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -14,6 +15,7 @@ internal class VoiceInput(factory: VoiceFactory, val field: MessageEditor, priva
     private val current: () -> MessageComposition, private val visible: () -> Boolean,
     private val permission: () -> Boolean, private val availability: () -> VoiceAvailability,
     private val uiLanguage: () -> String, private val onEdit: (String) -> Unit,
+    private val service: () -> VoiceService? = { null },
 ) {
     private val mutable = MutableStateFlow(VoiceInputState())
     val state = mutable.asStateFlow()
@@ -44,7 +46,10 @@ internal class VoiceInput(factory: VoiceFactory, val field: MessageEditor, priva
     fun enabled(value: Boolean) = change { preferences.setEnabled(value) }
     fun language(value: VoiceLanguage) = change { preferences.setLanguage(value) }
     fun mode(value: VoiceMode) = change { preferences.setMode(preferences.state.value.spokenLanguage(uiLanguage()), value) }
-    fun agree(value: VoiceLanguage) = change { preferences.agree(value) }
+    fun agree(value: VoiceLanguage, shownService: VoiceService?) = change {
+        val named = shownService?.packageName
+        if (named != null && named == service()?.packageName) preferences.agree(value, named)
+    }
     fun dismissSettings() { mutable.value = mutable.value.copy(settingsOpen = false) }
     fun dismissNotice() { stop(); mutable.value = mutable.value.copy(permissionRefused = false) }
     fun reconcile() { capture.reconcile(); if (!captureState.value.listening) lease = null }
@@ -58,12 +63,13 @@ internal class VoiceInput(factory: VoiceFactory, val field: MessageEditor, priva
         val composition = current()
         val choices = preferences.state.value
         val language = choices.spokenLanguage(uiLanguage())
+        val servicePackage = service()?.packageName
         val live = if (!closed && visible()) field.lease(composition) else null
         val target = live?.let { VoiceTarget(composition.scope.home, composition.scope.account,
             composition.session, composition.scope.conversation, it.revision, it.cursor, language) }
         return VoiceGate(target, VoiceSelections(
-            VoiceSelection(choices.mode(VoiceLanguage.JAPANESE), choices.consented(VoiceLanguage.JAPANESE)),
-            VoiceSelection(choices.mode(VoiceLanguage.ENGLISH), choices.consented(VoiceLanguage.ENGLISH))),
-            choices.enabled, availability(), permission())
+            VoiceSelection(choices.mode(VoiceLanguage.JAPANESE), choices.consented(VoiceLanguage.JAPANESE, servicePackage)),
+            VoiceSelection(choices.mode(VoiceLanguage.ENGLISH), choices.consented(VoiceLanguage.ENGLISH, servicePackage))),
+            choices.enabled, availability(), permission(), servicePackage)
     }
 }

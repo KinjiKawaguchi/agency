@@ -21,7 +21,7 @@ class VoiceInputTest {
         val f = InputFixture(); f.allowed = false
         assertEquals(VoicePress.SETTINGS, f.input.press())
         assertTrue(f.input.state.value.settingsOpen)
-        f.input.agree(VoiceLanguage.ENGLISH); f.input.dismissSettings()
+        f.input.agree(VoiceLanguage.ENGLISH, f.service); f.input.dismissSettings()
         assertTrue(f.sessions.isEmpty())
         assertFalse(f.input.state.value.settingsOpen)
         assertEquals(VoicePress.PERMISSION, f.input.press())
@@ -49,11 +49,11 @@ class VoiceInputTest {
     @Test fun `off opens settings and changing language never carries service consent across`() {
         val f = InputFixture(); f.input.enabled(false)
         assertEquals(VoicePress.SETTINGS, f.input.press())
-        f.input.enabled(true); f.input.agree(VoiceLanguage.ENGLISH); f.input.dismissSettings()
+        f.input.enabled(true); f.input.agree(VoiceLanguage.ENGLISH, f.service); f.input.dismissSettings()
         f.input.language(VoiceLanguage.JAPANESE)
         assertEquals(VoicePress.SETTINGS, f.input.press())
         assertTrue(f.sessions.isEmpty())
-        f.input.agree(VoiceLanguage.JAPANESE); f.input.dismissSettings(); f.input.press()
+        f.input.agree(VoiceLanguage.JAPANESE, f.service); f.input.dismissSettings(); f.input.press()
         assertEquals(VoiceLanguage.JAPANESE, f.sessions.single().language)
     }
 
@@ -137,7 +137,7 @@ class VoiceInputTest {
         assertTrue(f.sessions.isEmpty())
         f.input.mode(VoiceMode.SERVICE)
         assertEquals(VoicePress.SETTINGS, f.input.press())
-        f.input.agree(VoiceLanguage.ENGLISH); f.input.dismissSettings()
+        f.input.agree(VoiceLanguage.ENGLISH, f.service); f.input.dismissSettings()
         assertEquals(VoicePress.STARTED, f.input.press())
         assertEquals(listOf(VoiceMode.SERVICE), f.modes)
     }
@@ -178,6 +178,7 @@ internal class InputFixture {
         ConversationKey("acme", "app", "builder")), "Builder", MessageReadiness.READY,
         draft = "Please the build", session = "session")
     val field = MessageEditor(composition)
+    var service: VoiceService? = VoiceService("example.speech")
     var visible = true
     var allowed = true
     var available = VoiceAvailability(local = true, service = true)
@@ -194,6 +195,6 @@ internal class InputFixture {
     val sessions = mutableListOf<FakeVoiceSession>()
     val modes = mutableListOf<VoiceMode>()
     val input = VoiceInput(VoiceFactory { mode -> modes.add(mode); FakeVoiceSession().also(sessions::add) },
-        field, preferences, { composition }, { visible }, { allowed }, { available }, { "en" }, ::edit)
+        field, preferences, { composition }, { visible }, { allowed }, { available }, { "en" }, ::edit, { service })
     fun edit(text: String) { writes = writes + text; composition = composition.edit(text) }
 }

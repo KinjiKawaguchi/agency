@@ -39,23 +39,26 @@ internal fun rememberHostVoice(host: HostMessages, draft: MessageDraftSession, f
     val window = LocalWindowInfo.current
     val view = LocalView.current
     val factory = remember(context) { AndroidVoiceFactory(context) }
+    val service = remember(factory) { mutableStateOf(factory.service()) }
     val input = remember(host, draft, field, owner, window) {
         VoiceInput(factory, field, preferences, { draft.state.value.composition },
             { host.isOpen() && currentVisible.value() && window.isWindowFocused &&
                 owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
             { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED },
-            factory::available, { language.value }, draft::edit)
+            factory::available, { language.value }, draft::edit, factory::service)
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), input::permissionResult)
     DisposableEffect(input, host, owner, view, onNavigation) {
         val lifetime = VoiceLifetime(input, owner.lifecycle, host::onClosed)
         val unsubscribe = onNavigation(input::stop)
+        val unobserve = factory.observeService { input.stop(); service.value = factory.service() }
         val observer = view.viewTreeObserver
         val focus = ViewTreeObserver.OnWindowFocusChangeListener { if (!it) input.stop() }
         observer.addOnWindowFocusChangeListener(focus)
         onDispose {
             lifetime.close()
             unsubscribe()
+            unobserve()
             if (observer.isAlive) observer.removeOnWindowFocusChangeListener(focus)
         }
     }
@@ -63,13 +66,13 @@ internal fun rememberHostVoice(host: HostMessages, draft: MessageDraftSession, f
     val observed = Triple(preferences.state.collectAsState().value,
         draft.state.collectAsState().value, window.isWindowFocused)
     SideEffect { if (!observed.third) input.stop() else input.reconcile() }
-    return HostVoice(input, preferences, factory, language.value) {
+    return HostVoice(input, preferences, factory, service, language.value) {
         if (input.press() == VoicePress.PERMISSION) launcher.launch(Manifest.permission.RECORD_AUDIO)
     }
 }
 
 internal class HostVoice(val input: VoiceInput, private val preferences: VoicePreferences,
-    private val factory: AndroidVoiceFactory, private val language: String, private val press: () -> Unit,
+    private val factory: AndroidVoiceFactory, private val serviceState: State<VoiceService?>, private val language: String, private val press: () -> Unit,
 ) {
     @Composable fun Button(enabled: Boolean) {
         val capture by input.captureState.collectAsState()
@@ -96,6 +99,7 @@ internal class HostVoice(val input: VoiceInput, private val preferences: VoicePr
         if (state.settingsOpen) ModalBottomSheet(onDismissRequest = input::dismissSettings,
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
             val available = factory.available()
+            val service = serviceState.value
             val shown = when {
                 available.local && available.service -> PaneAvailability.BOTH
                 available.local -> PaneAvailability.LOCAL
@@ -103,7 +107,7 @@ internal class HostVoice(val input: VoiceInput, private val preferences: VoicePr
                 else -> PaneAvailability.UNAVAILABLE
             }
             VoiceSettingsPane(choices, shown, words, language, input::enabled, input::language,
-                input::agree, input::dismissSettings, onMode = input::mode)
+                { input.agree(it, service) }, input::dismissSettings, onMode = input::mode, service = service)
         }
     }
 }

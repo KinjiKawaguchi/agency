@@ -25,13 +25,13 @@ class VoiceSettingsPaneTest {
         var closes = 0
         compose.setContent { InboxTheme { VoiceSettingsPane(choices, VoiceAvailability.SERVICE, TalkWords.forLanguage(language),
             language, { choices = choices.copy(enabled = it) }, { choices = choices.copy(language = it) },
-            { choices = choices.agree(it) }, { closes++ }) } }
+            { choices = choices.agree(it, "example.speech") }, { closes++ }, service = VoiceService("example.speech")) } }
         for (ui in listOf("en", "ja")) {
             compose.runOnIdle { language = ui; choices = serviceChoices() }
             val agree = if (ui == "ja") "同意する" else "Agree"
             compose.runOnIdle { assertFalse(choices.englishConsent); assertFalse(choices.japaneseConsent) }
             compose.onNodeWithText(agree).performScrollTo().performClick()
-            compose.runOnIdle { assertTrue(choices.consented(choices.spokenLanguage(ui))) }
+            compose.runOnIdle { assertTrue(choices.consented(choices.spokenLanguage(ui), "example.speech")) }
             compose.onNodeWithText(agree).assertDoesNotExist()
             compose.onNodeWithText(if (ui == "ja") "English" else "日本語").performScrollTo().performClick()
             compose.onNodeWithText(agree).assertExists()

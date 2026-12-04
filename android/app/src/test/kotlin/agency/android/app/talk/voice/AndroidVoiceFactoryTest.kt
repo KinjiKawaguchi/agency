@@ -4,6 +4,7 @@ import agency.android.talk.voice.VoiceMode
 
 import agency.android.talk.voice.VoiceLanguage
 import android.content.Intent
+import android.provider.Settings
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
 import android.speech.RecognitionService
@@ -28,6 +29,7 @@ class AndroidVoiceFactoryTest {
         val factory = AndroidVoiceFactory(app)
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false)
         assertEquals(VoiceAvailability(false, false), factory.available())
+        Settings.Secure.putString(app.contentResolver, "voice_recognition_service", "example.test/Speech")
         shadowOf(app.packageManager).addResolveInfoForIntent(Intent(RecognitionService.SERVICE_INTERFACE),
             ResolveInfo().apply { serviceInfo = ServiceInfo().apply { packageName = "example.test"; name = "Speech" } })
         assertEquals(VoiceAvailability(false, true), factory.available())
@@ -45,6 +47,7 @@ class AndroidVoiceFactoryTest {
     @Test fun `both languages request text only and cleanup destroys the recognizer`() {
         for (mode in VoiceMode.entries) for (language in VoiceLanguage.entries) {
             ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+            Settings.Secure.putString(app.contentResolver, "voice_recognition_service", "example.test/Speech")
             val session = AndroidVoiceFactory(app).create(mode)
             val events = mutableListOf<VoiceEvent>()
             session.start(language, TextRecognitionListener({ true }, events::add))

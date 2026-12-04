@@ -87,6 +87,21 @@ text of a decision or a request.
 - **The browser's speech recognition**, only when you speak a message in the web client: the browser's own recognizer turns your speech into text, not the node. Depending on the browser and the language, that is done on the device, or the browser sends the audio to its maker's service (Chrome and Edge do, unless they can recognize on the device; Safari uses Apple's recognizer), and the page says which before the first use. The node never receives the audio and writes nothing for voice; it only serves pages with `Permissions-Policy: microphone=(self)`. What the page keeps in the browser's local storage is your voice choices: whether voice is off, the language, and the languages you agreed to speak in knowing the audio goes away. The words you speak are in the message field like typed ones, and leave only when you send.
 - **Nothing else.** The node sends no telemetry of its own anywhere: the numbers in `metrics/` are read only where the node runs, or by a scrape the owner sets up.
 
+## Android voice choices
+
+The app keeps `voice/voice-choices` in its private no-backup directory: whether
+voice is enabled, the selected language, each language's local/service mode and
+consent, and the recognition service package each consent names. The record has
+no audio, recognized text, app label or node credential. Uninstalling the app or
+clearing its data removes it. Changing the default to another service package
+requires consent for that app; legacy records without a package grant none.
+
+The chosen default recognition service may be a third-party app and may send
+audio away. The settings pane names its app when Android provides a label. Local
+mode never falls back to that service. Agency ignores received audio buffers;
+only final text enters the draft, and only an explicit Send sends the signed
+message to the home node.
+
 ## Android message drafts
 
 The Android draft-store component uses the app's private, backup-excluded
