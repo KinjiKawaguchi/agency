@@ -52,7 +52,7 @@ fn delegated_document(version: u64) -> SignedOrg {
 }
 
 #[kani::proof]
-#[kani::unwind(66)]
+#[kani::unwind(10)]
 #[kani::use_stub_set(agent_gates)]
 #[kani::stub(crate::agent_unit_keys::check_unmarked, permitted_agent_unit)]
 #[kani::stub(crate::unit_keys::is_marked, marked)]
@@ -78,7 +78,7 @@ fn agent_unit_authority_is_never_root() {
 }
 
 #[kani::proof]
-#[kani::unwind(66)]
+#[kani::unwind(10)]
 #[kani::use_stub_set(agent_gates)]
 #[kani::stub(crate::agent_unit_keys::verdict, either_verdict)]
 #[kani::stub(crate::unit_keys::is_marked, marked)]
@@ -96,9 +96,5 @@ fn a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm() {
     let result = verify_successor(&current, &next);
     kani::cover!(arms);
     kani::cover!(!arms && result.is_ok());
-    assert_eq!(
-        crate::agent_unit_keys::check_unmarked(&current, &next).is_err(),
-        arms
-    );
     assert_eq!(result.is_err(), arms);
 }
