@@ -93,14 +93,13 @@ describe.each([
   })
 
   it('says the sentence of what was being done first and what happened after it, with no colon of its own', () => {
-    expect(writeFailureText(t, t.talk.composer.notSent, new ApiError(nodeWords, 403))).toBe(words.joined(words.forbidden))
-    expect(writeFailureText(t, t.talk.composer.notSent, new TypeError(nodeWords))).toBe(words.joined(words.unreachable))
-    expect(writeFailureText(t, t.talk.composer.notSent, 'not an error')).toBe(words.joined(words.unreachable))
-    expect(t.talk.composer.notSent).toBe(words.head)
-    expect(writeFailureText(t, t.talk.composer.notSent, new ApiError(nodeWords, 409))).toBe(words.joined(words.refused))
+    expect(writeFailureText(t, words.head, new ApiError(nodeWords, 403))).toBe(words.joined(words.forbidden))
+    expect(writeFailureText(t, words.head, new TypeError(nodeWords))).toBe(words.joined(words.unreachable))
+    expect(writeFailureText(t, words.head, 'not an error')).toBe(words.joined(words.unreachable))
+    expect(writeFailureText(t, words.head, new ApiError(nodeWords, 409))).toBe(words.joined(words.refused))
   })
 
   it('leaves an expired sign-in to the words the banner says, with no sentence of the screen before them', () => {
-    expect(writeFailureText(t, t.talk.composer.notSent, new SignInExpiredError())).toBe(t.app.signInExpired.message)
+    expect(writeFailureText(t, words.head, new SignInExpiredError())).toBe(t.app.signInExpired.message)
   })
 })
