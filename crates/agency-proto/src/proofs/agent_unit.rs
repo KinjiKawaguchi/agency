@@ -33,8 +33,7 @@ fn either_verdict(_: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), Stri
 
 fn delegated_document(version: u64) -> SignedOrg {
     let mut current = document(version, "p", None);
-    current.body.root.agent_delegations =
-        vec![AgentDelegation::new(id(), id(), key(true), String::new())];
+    current.body.root.agent_delegations = vec![AgentDelegation::new(id(), id(), key(true))];
     current
 }
 
