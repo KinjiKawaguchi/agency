@@ -83,6 +83,7 @@ extension Ja {
             }
             public static let additionNotTaken = "新しい鍵の追加が、まだノードに受け取られていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまでは、いまの鍵を使います。"
             public static let decisionsKept = "送信待ちの決定が残っているため、まだ移せません。先に送り終えてください。"
+            public static let removalNotTaken = "前の鍵を外す操作が、まだノードの一覧に反映されていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
             /// What the person is told of how the move came out.
             public static func said(_ outcome: KeyMoveOutcome) -> String {
                 switch outcome {

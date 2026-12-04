@@ -60,13 +60,28 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     var addFails = false
     var removeFails = false
     var requestFails = false
+    /// Whether the node makes a removal at once; when not, it answers 2xx and holds it, as for the root's presence.
+    var takesRemovals = true
+    /// When set, the node makes the removal in this org only.
+    var removesOnlyIn: String?
+    /// When set, the list cannot be read once a removal has been sent.
+    var listFailsAfterRemove = false
+    /// Other devices' requests that wait on the node, listed before the new key's own.
+    var otherRequests = 0
+    /// A node that answers the new key's request and then does not list it.
+    var forgetsTheNewKeysRequest = false
+    /// The keys of the requests the earlier key was asked to add.
+    private(set) var addedKeys: [String] = []
+    private var listFailing = false
 
-    init(journal: Journal, earlier: String, new: String, orgs: [String], newAlreadyListed: Bool = false, newAlreadyAsked: Bool = false) {
+    init(
+        journal: Journal, earlier: String, new: String, orgs: [String], newAlreadyListed: Bool = false, newAlreadyAsked: Bool = false, earlierListed: Bool = true
+    ) {
         self.journal = journal
         self.earlier = earlier
         self.new = new
         self.orgs = Dictionary(uniqueKeysWithValues: orgs.map { org in
-            (org, [("d-earlier", earlier), ("d-other", "other-key")] + (newAlreadyListed ? [("d-new", new)] : []))
+            (org, (earlierListed ? [("d-earlier", earlier)] : []) + [("d-other", "other-key")] + (newAlreadyListed ? [("d-new", new)] : []))
         })
         requested = newAlreadyAsked
     }
@@ -74,12 +89,17 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     func listedKeys(in org: String) -> [String] { lock.withLock { orgs[org]?.map(\.key) ?? [] } }
 
     func devices() async throws -> DeviceList {
-        lock.withLock {
+        if lock.withLock({ listFailing }) { throw Failure(description: "the node cannot be reached") }
+        return lock.withLock {
             let parts = orgs.sorted { $0.key < $1.key }.map { org, devices in
                 let items = devices.map { #"{"addedAt":"2026-11-24T12:00:00Z","id":"\#($0.id)","label":"iPhone","publicKey":"\#($0.key)"}"# }
                 return #"{"org":"\#(org)","devices":[\#(items.joined(separator: ","))]}"#
             }
-            let request = requested ? [#"{"deviceId":"d-new","label":"iPhone","pairingCode":"a652-124a-fda7","publicKey":"\#(new)","requestedAt":"2026-11-24T12:00:00Z"}"#] : []
+            let others = (0..<otherRequests).map {
+                #"{"deviceId":"d-x\#($0)","label":"iPad","pairingCode":"b652-124a-fda7","publicKey":"x-key-\#($0)","requestedAt":"2026-11-24T12:00:00Z"}"#
+            }
+            let own = requested ? [#"{"deviceId":"d-new","label":"iPhone","pairingCode":"a652-124a-fda7","publicKey":"\#(new)","requestedAt":"2026-11-24T12:00:00Z"}"#] : []
+            let request = others + own
             let json = #"{"orgs":[\#(parts.joined(separator: ","))],"requests":[\#(request.joined(separator: ","))]}"#
             return try! JSONDecoder().decode(DeviceList.self, from: Data(json.utf8))
         }
@@ -90,12 +110,13 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     func requestDevice(label: String, publicKey: String, custody: Custody?) async throws -> DeviceRequest {
         journal.add("request")
         if requestFails { throw Failure(description: "the node refused the request") }
-        lock.withLock { requested = true }
+        lock.withLock { requested = !forgetsTheNewKeysRequest }
         return Fixture.decode(DeviceRequest.self, "device-request")
     }
 
     func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] {
         journal.add("add")
+        lock.withLock { addedKeys.append(request.publicKey) }
         if addFails { throw Failure(description: "Face ID is locked out") }
         if takesAdditions {
             lock.withLock { for org in orgs.keys where addsOnlyIn == nil || org == addsOnlyIn { orgs[org]?.append(("d-new", new)) } }
@@ -106,7 +127,12 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     func remove(_ plan: DeviceRemovalPlan) async throws -> [DeviceChangeResult] {
         journal.add("remove")
         if removeFails { throw Failure(description: "the sign-in ended") }
-        lock.withLock { for target in plan.targets { orgs[target.org]?.removeAll { $0.id == target.deviceID } } }
+        lock.withLock {
+            if takesRemovals {
+                for target in plan.targets where removesOnlyIn == nil || target.org == removesOnlyIn { orgs[target.org]?.removeAll { $0.id == target.deviceID } }
+            }
+            if listFailsAfterRemove { listFailing = true }
+        }
         return []
     }
 }
@@ -125,14 +151,14 @@ struct KeyMoverTests {
     }
 
     private func rig(
-        orgs: [String] = ["acme"], newAlreadyListed: Bool = false, newAlreadyAsked: Bool = false, kept: KeptDecisions = .noneKept,
+        orgs: [String] = ["acme"], newAlreadyListed: Bool = false, newAlreadyAsked: Bool = false, earlierListed: Bool = true, kept: KeptDecisions = .noneKept,
         configure: (FakeVault, FakeNode) -> Void = { _, _ in }
     ) -> Rig {
         let journal = Journal()
         let vault = FakeVault(journal: journal, signer: newSigner)
         let node = FakeNode(
             journal: journal, earlier: earlierSigner.publicKey.string, new: newSigner.publicKey.string, orgs: orgs,
-            newAlreadyListed: newAlreadyListed, newAlreadyAsked: newAlreadyAsked
+            newAlreadyListed: newAlreadyListed, newAlreadyAsked: newAlreadyAsked, earlierListed: earlierListed
         )
         configure(vault, node)
         let mover = KeyMover(
@@ -229,6 +255,57 @@ struct KeyMoverTests {
         let rig = rig { _, node in node.addFails = true }
         await #expect(throws: (any Error).self) { try await rig.mover.move() }
         #expect(rig.journal.steps == ["stage", "request", "add"])
+    }
+
+    @Test("a removal the node answered and holds (for the root's presence) is not a removal: the earlier key is still listed, so its handle stays")
+    func heldRemovalKeepsTheHandle() async throws {
+        let rig = rig { _, node in node.takesRemovals = false }
+        let outcome = try await rig.mover.move()
+        #expect(outcome == .movedEarlierKept(Ja.Key.Move.removalNotTaken))
+        #expect(rig.journal.steps == ["stage", "request", "add", "promote", "remove"])
+        #expect(rig.node.listedKeys(in: "acme").contains(earlierSigner.publicKey.string))
+    }
+
+    @Test("a removal the node made in one org and not in the other leaves the earlier key listed in the other, so its handle stays")
+    func removalInOneOrgKeepsTheHandle() async throws {
+        let rig = rig(orgs: ["acme", "beta"]) { _, node in node.removesOnlyIn = "acme" }
+        let outcome = try await rig.mover.move()
+        #expect(outcome == .movedEarlierKept(Ja.Key.Move.removalNotTaken))
+        #expect(!rig.journal.steps.contains("deleteEarlier"))
+        #expect(rig.node.listedKeys(in: "beta").contains(earlierSigner.publicKey.string))
+    }
+
+    @Test("a list that cannot be read after the removal is no proof that it was made: the handle stays")
+    func unreadableListKeepsTheHandle() async throws {
+        let rig = rig { _, node in node.listFailsAfterRemove = true }
+        let outcome = try await rig.mover.move()
+        guard case .movedEarlierKept = outcome else { Issue.record("should say the earlier key is kept: \(outcome)"); return }
+        #expect(!rig.journal.steps.contains("deleteEarlier"))
+    }
+
+    @Test("an earlier key that another device or the terminal has already removed from the node needs no removal: the new key is promoted and the handle goes")
+    func earlierKeyAlreadyRemoved() async throws {
+        let rig = rig(newAlreadyListed: true, earlierListed: false)
+        let outcome = try await rig.mover.move()
+        #expect(outcome == .moved)
+        #expect(rig.journal.steps == ["stage", "promote", "deleteEarlier"])
+    }
+
+    @Test("the earlier key adds the staged key and no other pending request, whatever their order")
+    func addsOnlyTheStagedKey() async throws {
+        let rig = rig(newAlreadyAsked: true) { _, node in node.otherRequests = 2 }
+        _ = try await rig.mover.move()
+        #expect(rig.node.addedKeys == [newSigner.publicKey.string])
+    }
+
+    @Test("with only other devices' requests waiting, nothing is added: there is no request of the staged key")
+    func noRequestOfTheStagedKey() async {
+        let rig = rig { _, node in
+            node.otherRequests = 2
+            node.forgetsTheNewKeysRequest = true
+        }
+        await #expect(throws: KeyMoveError.notAsked(Ja.Key.Move.noRequest)) { try await rig.mover.move() }
+        #expect(rig.node.addedKeys.isEmpty)
     }
 
     @Test("the person is told how the move came out, and what the key in use is, for each outcome and each way it stops")

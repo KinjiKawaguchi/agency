@@ -93,16 +93,15 @@ public struct KeyMover {
         if case .failed(let reason) = pairing.status { throw KeyMoveError.notAsked(reason) }
     }
 
-    /// The earlier key signs its own removal, and its handle is deleted only once that is signed and sent. Past this point the new key is in use, so a failure here is
-    /// not a failure of the move: the earlier entry stays listed and its handle stays, and the person is told.
-    private func removeEarlier(in list: DeviceList) async -> KeyMoveOutcome {
-        guard let row = DeviceFacts.rows(list, ownKey: earlier.string).first(where: \.isThisPhone) else { return .moved }
-        let plan = DeviceRemovalPlan(for: row, in: list, ownKey: earlier.string)
-        guard plan.canConfirm else { return .movedEarlierKept(plan.refusal ?? Ja.Devices.Remove.cannotHere) }
-        do {
-            _ = try await remover.remove(plan)
-        } catch {
-            return .movedEarlierKept(DeskStore.reason(error))
+    /// The earlier key signs its own removal, and its handle is deleted only when the node's list, read again, holds it in no org. A removal the node
+    /// answered is not one it has made: it may be held for the root's presence. Past the promotion the new key is in use, so a failure here is not a
+    /// failure of the move: the earlier entry stays listed and its handle stays, and the person is told.
+    private func removeEarlier(in start: DeviceList) async -> KeyMoveOutcome {
+        if Self.lists(earlier, in: start) {
+            if let reason = await signRemoval(in: start) { return .movedEarlierKept(reason) }
+            let list: DeviceList
+            do { list = try await node.devices() } catch { return .movedEarlierKept(DeskStore.reason(error)) }
+            guard !Self.lists(earlier, in: list) else { return .movedEarlierKept(Ja.Key.Move.removalNotTaken) }
         }
         do {
             try vault.deleteEarlierKey(host: host)
@@ -110,6 +109,19 @@ public struct KeyMover {
             return .movedEarlierKept("\(error)")
         }
         return .moved
+    }
+
+    /// Signs and sends the removal of the earlier key in every org that lists it; why it could not, or nil.
+    private func signRemoval(in list: DeviceList) async -> String? {
+        guard let row = DeviceFacts.rows(list, ownKey: earlier.string).first(where: \.isThisPhone) else { return Ja.Devices.Remove.cannotHere }
+        let plan = DeviceRemovalPlan(for: row, in: list, ownKey: earlier.string)
+        guard plan.canConfirm else { return plan.refusal ?? Ja.Devices.Remove.cannotHere }
+        do {
+            _ = try await remover.remove(plan)
+            return nil
+        } catch {
+            return DeskStore.reason(error)
+        }
     }
 
     /// What the person is told when the move stopped with an error: the key in use is still the earlier one, or the new one is, as the step it stopped at says.
@@ -122,9 +134,15 @@ public struct KeyMover {
         }
     }
 
-    /// Whether the node lists `key` in every org that lists the earlier key, and the earlier key is listed somewhere.
+    /// Whether the node's list holds `key` in some org.
+    static func lists(_ key: DevicePublicKey, in list: DeviceList) -> Bool {
+        list.orgs.contains { $0.devices.contains { $0.publicKey == key.string } }
+    }
+
+    /// Whether the node lists `key` in every org that lists the earlier key, and in some org at all (the earlier key may be gone from the list by now: another
+    /// device or the terminal may have removed it).
     static func isListedWhereListed(_ key: DevicePublicKey, earlier: DevicePublicKey, in list: DeviceList) -> Bool {
-        let listing = list.orgs.filter { $0.devices.contains { $0.publicKey == earlier.string } }
-        return !listing.isEmpty && listing.allSatisfy { $0.devices.contains { $0.publicKey == key.string } }
+        func holds(_ org: OrgDevices, _ one: DevicePublicKey) -> Bool { org.devices.contains { $0.publicKey == one.string } }
+        return list.orgs.contains { holds($0, key) } && list.orgs.filter { holds($0, earlier) }.allSatisfy { holds($0, key) }
     }
 }
