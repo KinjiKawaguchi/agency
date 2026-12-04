@@ -121,11 +121,17 @@ export const generate = inboxes => {
 /** The names of the files whose content differs from what the web wording generates. */
 export const stale = (expected, actual) => Object.keys(expected).filter(file => actual[file] !== expected[file])
 
+// The count sentence above the list, which the web no longer draws (#2028): the desktop keeps it in these words until its own screen drops it.
+const nativeInbox = {
+  en: { summary: (requests, waiting) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.` },
+  ja: { summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。` },
+}
+
 export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
   const { settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
-  return { ...inbox, settings, time, rootChanges }
+  return { ...inbox, ...nativeInbox[locale], settings, time, rootChanges }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)
