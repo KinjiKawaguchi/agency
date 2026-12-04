@@ -17,6 +17,7 @@ pub mod conversation;
 pub mod conversation_answers;
 pub mod create_ticket;
 pub mod device;
+pub mod diagnostics;
 pub mod digest;
 pub mod directory;
 pub mod effort;

@@ -462,6 +462,9 @@ impl Opened {
             client_notes: Default::default(),
             handoff: handoff::Codes::default(),
             claim_attempts: Default::default(),
+            diagnostics: Arc::new(agency_adapters::diagnostics::FileDiagnostics::new(
+                &self.data_dir,
+            )),
         };
         let refusals = RefusalLog::new(self.logger.sink(LogLevel::Warn, "refused"));
         let app = server::router_with_log(self.node.clone(), refusals)
