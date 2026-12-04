@@ -15,8 +15,8 @@
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
 #   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
 #   MUTANTS_SECOND_PASS_MINUTES  the time kept for the second pass (the mutants the tests of their crate let through, judged by the whole workspace's
-#                    tests): the first pass is stopped that long before the limit, or at half of it (default 14)
-#   MUTANTS_SECOND_PASS_SECONDS  the least time that must be left for the second pass to start (default 120)
+#                    tests): the first pass is stopped that long before the limit, or at half of it (default 20)
+#   MUTANTS_SECOND_PASS_SECONDS  the least time that must be left for the second pass to start (default 600)
 #   MUTANTS_STOP_SIGNAL  what stops the run at its time limit (default INT, which cargo-mutants answers by writing what it has judged)
 #   MUTANTS_DIFF     a diff to read instead of the pull request's own
 #   MUTANTS_WORK     where the run writes (default target/mutants-run)
@@ -147,9 +147,9 @@ blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]
 # of the whole workspace (scripts/ci/mutants_open.py; not --iterate, which cuts its shards again from a shorter list), because a rule of one crate
 # is often held by the tests of another. A survivor is a mutant the tests of the whole workspace let through too. One the second pass had no time
 # for is neither a survivor nor caught: it is named in the summary as unconfirmed, and it is red when the run blocks, since it is a mutant that no
-# test of its crate noticed. The first pass is stopped early enough (MUTANTS_SECOND_PASS_MINUTES) that a run of the workspace's tests is left.
+# test of its crate noticed. The first pass is stopped early enough (MUTANTS_SECOND_PASS_MINUTES) that the second has the time it needs: it builds and tests the whole workspace once before the first mutant (a few minutes), and each mutant then takes 8 to 11.
 limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
-reserve_seconds="$(awk -v minutes="${MUTANTS_SECOND_PASS_MINUTES:-14}" 'BEGIN { printf "%d", minutes * 60 }')"
+reserve_seconds="$(awk -v minutes="${MUTANTS_SECOND_PASS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
 # The first pass has what the time limit leaves after the reserve, and at least half of the limit.
 first_deadline=$((limit_seconds - reserve_seconds))
 [ "${first_deadline}" -ge $((limit_seconds / 2)) ] || first_deadline=$((limit_seconds / 2))
@@ -188,7 +188,7 @@ if [ "${root}" = . ]; then
     # The names are read into a variable first: the status of a process substitution is not the status of the `mapfile` that reads it.
     if ! open_options="$(python3 -I -B "${here}/mutants_open.py" "${first_dir}/outcomes.json")"; then
       second_status=70
-    elif [ $((limit_seconds - (SECONDS - started))) -ge "${MUTANTS_SECOND_PASS_SECONDS:-120}" ]; then
+    elif [ $((limit_seconds - (SECONDS - started))) -ge "${MUTANTS_SECOND_PASS_SECONDS:-600}" ]; then
       mapfile -t only_open <<< "${open_options}"
       run_mutants "${limit_seconds}" --test-workspace=true "${only_open[@]}"
       second_status="${status}"
