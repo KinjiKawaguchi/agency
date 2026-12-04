@@ -1,0 +1,83 @@
+package agency.android.organization.tasks
+
+import agency.android.client.node.Failure
+import agency.android.client.organization.tasks.*
+import agency.android.inbox.InboxTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
+class UnitTasksPanelTest {
+    @get:Rule val compose = createComposeRule()
+    @Test fun loadingFailureAndMissingNeverClaimAnEmptyBoard() {
+        var read by mutableStateOf<TasksReading>(TasksReading.Loading)
+        var retries = 0
+        compose.setContent { InboxTheme { Column { UnitTasksPanel(chart(), "app", read) { retries++ } } } }
+        compose.onNodeWithTag("tasks-loading").assertExists()
+        compose.onNodeWithText("This unit has no tasks").assertDoesNotExist()
+        compose.runOnIdle { read = TasksReading.Answer(TasksRead.Failed(Failure.TRANSPORT)) }
+        compose.onNodeWithTag("tasks-retry").performClick()
+        assertEquals(1, retries)
+        compose.onNodeWithText("This unit has no tasks").assertDoesNotExist()
+        compose.runOnIdle { read = ready(OrgTasks("acme", emptyList(), emptySet())) }
+        compose.onNodeWithText("The node’s answer did not include app.").assertExists()
+        compose.onNodeWithText("This unit has no tasks").assertDoesNotExist()
+    }
+    @Test fun emptyAndNoTeamHaveTheirOwnWordsAndDeniedHasNothing() {
+        var read by mutableStateOf<TasksReading>(ready(emptyAnswer()))
+        var unit by mutableStateOf("app")
+        compose.setContent { InboxTheme { UnitTasksPanel(chart(), unit, read) {} } }
+        compose.onNodeWithText("This unit has no tasks").assertExists()
+        compose.runOnIdle { unit = "empty" }
+        compose.onNodeWithText("This unit has no team").assertExists()
+        compose.runOnIdle { read = TasksReading.Answer(TasksRead.Denied) }
+        compose.onNodeWithText("This unit has no team").assertDoesNotExist()
+    }
+    @Test fun rowsHaveNoUnbuiltDestinationAndDoneStartsFolded() {
+        val items = listOf(item("1", state = "inProgress"), item("2", state = "done"))
+        compose.setContent { InboxTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
+            UnitTasksPanel(chart(), "app", ready(emptyAnswer().copy(teams = listOf(TeamTasks("app", emptyList(), items))))) {}
+        } } }
+        compose.onNodeWithText("Task 1").assertExists().assertHasNoClickAction()
+        compose.onNodeWithText("Task 2").assertDoesNotExist()
+        compose.onNodeWithTag("tasks-group-done").performScrollTo().performClick()
+        compose.onNodeWithText("Task 2").assertExists()
+        compose.onNodeWithText("New task").assertDoesNotExist()
+    }
+    @Test fun pageAndFiltersOperateOnTheActualAnswer() {
+        val items = (1..51).map { item("$it", assignee = if (it == 51) "Alice" else null) }
+        compose.setContent { InboxTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
+            UnitTasksPanel(chart(), "app", ready(emptyAnswer().copy(teams = listOf(TeamTasks("app", emptyList(), items))))) {}
+        } } }
+        compose.onNodeWithText("Task 51").assertDoesNotExist()
+        compose.onNodeWithTag("tasks-more-backlog").performScrollTo().performClick()
+        compose.onNodeWithText("Task 51").assertExists()
+        compose.onNodeWithTag("tasks-filters").performScrollTo().performClick()
+        compose.onNodeWithText("Alice", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("Task 1").assertDoesNotExist()
+        compose.onNodeWithText("Task 51").assertExists()
+    }
+    @Test fun projectProgressCountsChildrenAndPartialNamesDoNotLeakReasons() {
+        val project = TaskProject(item("P"), listOf(item("1", state = "done"), item("2")))
+        val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(project), emptyList())), setOf("site", "unknown"))
+        compose.setContent { InboxTheme { Column { UnitTasksPanel(chart(), "root", ready(answer)) {} } } }
+        compose.onNodeWithText("site could not be read").assertExists()
+        compose.onNodeWithText("Projects 1").performClick()
+        compose.onNodeWithText("1 of 2").assertExists()
+        compose.onNodeWithText("Task P").assertHasNoClickAction()
+    }
+}
+internal fun emptyAnswer() = OrgTasks("acme", listOf(TeamTasks("app", emptyList(), emptyList())), emptySet())
+internal fun ready(answer: OrgTasks) = TasksReading.Answer(TasksRead.Ready(answer))
