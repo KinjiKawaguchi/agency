@@ -50,6 +50,7 @@ jobs:
       desktop: ${{ steps.pick.outputs.desktop }}
       mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
+      macos: ${{ steps.pick.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,8 +136,8 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-windows-installer.yml
 
-  # The mutants report and do not judge: pr-result does not wait for them (they take longest) and does not look at them. They skip a train branch
-  # themselves, and a red one is read by whoever reads the checks.
+  # The mutants and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner) and does not
+  # look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
   area-mutation-rust:
     needs: changes
     if: needs.changes.outputs.mutation == 'true'
@@ -157,6 +158,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
     uses: ./.github/workflows/tla-model.yml
+
+  # The Rust tests on macOS, for the code that only macOS compiles (macos.yml).
+  area-macos:
+    needs: changes
+    if: needs.changes.outputs.macos == 'true'
+    uses: ./.github/workflows/macos.yml
 
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
   # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The scripts are the default branch's, not the

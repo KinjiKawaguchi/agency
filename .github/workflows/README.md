@@ -8,7 +8,8 @@ How they fit together:
 
 - **A pull request** runs `pr.yml`: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its reusable
   workflow (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`, the Android, desktop and proof workflows), and `pr-result` judges them and the title:
-  it is the one check the ruleset requires. The mutation workflows are called from it too, and report beside `pr-result` (`.github/advisory-checks`).
+  it is the one check the ruleset requires. The mutation workflows are called from it too, and report beside `pr-result` (`.github/advisory-checks`); so does the `macos` area (`macos.yml`),
+  which has no trigger on a pull request of its own.
   The workflows that read a pull request through the API only (`criteria`, `pr-changes`) and the dry runs of the release builds
   (`release`, `sbom`, `android-release`, `desktop-release`, on their own paths) run beside it; `scripts/test/test_called_workflows.py` lists every
   workflow that listens to pull requests.
@@ -39,6 +40,7 @@ How they fit together:
 | `desktop-windows-installer.yml` | `workflow_call`, `workflow_dispatch` | The Windows installer built and run on a hosted Windows runner, with a stand-in for the app. |
 | `e2e.yml` | `workflow_call`, `workflow_dispatch` | The end-to-end runs: the web client in a browser against the mock node (`browser`), and against real nodes (`nodes`). |
 | `flaky-weekly.yml` | `schedule`, `workflow_dispatch` | Every Monday, posts the tests that passed only on a retry on the standing issue. |
+| `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
 | `mutation-rust.yml` | `workflow_call` | Mutation testing of the Rust lines a pull request changes, in the root workspace (shards) and in `crates/agency-client-protocol` (`client-protocol`): a survivor makes the check red, and it is advisory. |
 | `mutation-web.yml` | `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). A body edit or a label other than `area:` runs nothing and repeats the newest earlier result. |

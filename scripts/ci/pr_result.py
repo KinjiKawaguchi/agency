@@ -52,6 +52,7 @@ AREA_JOBS = {
 # and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
     'mutation': ('area-mutation-rust', 'area-mutation-web'),
+    'macos': ('area-macos',),
 }
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
