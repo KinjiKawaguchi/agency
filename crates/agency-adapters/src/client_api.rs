@@ -51,6 +51,7 @@ mod orgs;
 mod outcomes;
 mod owners;
 mod pages;
+mod plugins;
 mod progress;
 mod push;
 mod route;
@@ -158,7 +159,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 22] = [
+const PARTS: [&[Route]; 23] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -179,6 +180,7 @@ const PARTS: [&[Route]; 22] = [
     progress::ROUTES,
     agent_tools::ROUTES,
     aims::ROUTES,
+    plugins::ROUTES,
     targets::ROUTES,
     unit_budget_changes::ROUTES,
 ];
@@ -252,6 +254,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(progress::routes())
         .merge(agent_tools::routes())
         .merge(aims::routes())
+        .merge(plugins::routes())
         .merge(targets::routes())
         .merge(unit_budget_changes::routes())
         .merge(test_routes())

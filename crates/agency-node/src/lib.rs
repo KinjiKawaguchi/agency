@@ -221,6 +221,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .federation
         .check(&config.url)
         .map_err(anyhow::Error::msg)?;
+    agency_core::config::check_plugins(&config.plugins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
     // A team's talk setting that is wrong turns messages off for that team only; the node starts and says why.
     for problem in config
