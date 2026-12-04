@@ -1,25 +1,35 @@
 [
   {
     "property": "CutMemberIsMarkedInTheEnd",
-    "break": "`confirm` again marks nothing (it answers and leaves the claim as it was)",
+    "break": "the node's pass marks nothing (it runs and leaves the claim as it was)",
     "edits": [
       [
-        "    /\\ ConfirmFinds(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
-        "    /\\ ConfirmFinds(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = st\n"
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = st\n"
       ]
     ]
   },
   {
     "property": "CutMemberIsMarkedInTheEnd",
-    "break": "nothing makes `confirm` again after a stop (the owner and the node never ask)",
+    "break": "the node never runs its pass after a stop (and the owner is not assumed to confirm again)",
     "edits": [
       [
-        "s \\in Keys : ConfirmNow(l, s) \\/ ConfirmAgain(l, s) \\/ Hold(l, s)",
-        "s \\in Keys : ConfirmNow(l, s) \\/ Hold(l, s)"
+        "\\/ Reject(l) \\/ NodeMarks(l)",
+        "\\/ Reject(l)"
       ],
       [
-        "    /\\ SF_vars(\\E l \\in Links, s \\in Keys : ConfirmAgain(l, s))",
+        "    /\\ SF_vars(\\E l \\in Links : NodeMarks(l))",
         "    /\\ TRUE"
+      ]
+    ]
+  },
+  {
+    "property": "CutMemberIsMarkedInTheEnd",
+    "break": "the node's pass looks at the end (a claim that ended while the run was stopped is left)",
+    "edits": [
+      [
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
+        "    /\\ st[l] = \"redeemed\"\n    /\\ ~Ended(l)\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n"
       ]
     ]
   }

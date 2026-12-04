@@ -51,8 +51,13 @@
 (*   Stop         the node stops: the run in memory is lost, the files    *)
 (*                stay; a member whose run stopped is `cut`                *)
 (*   ConfirmAgain `confirm` for a seat that is a member already with the   *)
-(*                claim's key (`is_hosted_already`): it finds the claim    *)
-(*                with `redeemed_with`, the end ignored, and marks it      *)
+(*                claim's key (`is_hosted_with`): it finds the claim, the  *)
+(*                end ignored, and marks it                                *)
+(*   NodeMarks    `claims::mark_hosted_claims`, the node's own pass (at    *)
+(*                start and every 30 seconds): a redeemed claim whose seat *)
+(*                is a member with the claim's key is marked, the end      *)
+(*                ignored, with nobody to ask; it takes the write lock a   *)
+(*                run holds, so it runs between runs                       *)
 (*   seen, pairing  the owner's pairing code, compared with the key's in   *)
 (*                `confirm` and `hold_confirmation` (`redeemed_with_       *)
 (*                pairing`); a member is the one whose key the owner saw   *)
@@ -66,7 +71,8 @@
 (* alone does not stop a claim that ended in between). After the publish   *)
 (* the end is no longer looked at: the root has signed and the version is  *)
 (* out, so the claim is marked, and a stop between the publish and the     *)
-(* mark is mended by `confirm`, again with no end to look at.              *)
+(* mark is mended by the node's own pass (NodeMarks), and by `confirm`     *)
+(* again for the owner who asks first, with no end to look at.             *)
 (*                                                                         *)
 (* What it leaves out: the address and the sign-in (an address the claim   *)
 (* is not for is refused without spending the link), the key's checks      *)
@@ -187,6 +193,15 @@ ConfirmAgain(l, s) ==
     /\ st' = [st EXCEPT ![l] = "confirmed"]
     /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run, members>>
 
+(* The node marks, by itself, the claim of a seat that is a member with its key: a run that stopped before the mark,
+   whichever way the owner confirmed. A run that has marked it first finds it marked (`mark_confirmed`). *)
+NodeMarks(l) ==
+    /\ run.pc = "idle"
+    /\ st[l] = "redeemed"
+    /\ \E m \in members : m.l = l /\ m.k = key[l]
+    /\ st' = [st EXCEPT ![l] = "confirmed"]
+    /\ UNCHANGED <<now, madeAt, redeemedAt, key, redeems, made, held, run, members>>
+
 (* The owner refuses it: the record is removed, and the link stays spent. *)
 Reject(l) ==
     /\ IsWaiting(l)
@@ -261,18 +276,19 @@ Tick ==
     /\ UNCHANGED <<st, madeAt, redeemedAt, key, redeems, made, held, run, members>>
 
 Next ==
-    \/ \E l \in Links : SeatInvite(l) \/ Reject(l)
+    \/ \E l \in Links : SeatInvite(l) \/ Reject(l) \/ NodeMarks(l)
     \/ \E l \in Links, s \in Keys : ConfirmNow(l, s) \/ ConfirmAgain(l, s) \/ Hold(l, s)
     \/ \E l \in Links, k \in Keys : Redeem(l, k)
     \/ \E h \in held : RunCheck(h)
     \/ RunKeep \/ RunPublish \/ RunMark \/ Stop
     \/ Tick
 
-(* What is fair: a run that has begun goes on, and `confirm` again is made when it can be: the node does not stop
-   for ever each time between two of them (strong fairness, as it is enabled between runs only). *)
+(* What is fair: a run that has begun goes on, and the node's pass marks a claim it can: the pass finds the write lock
+   free between two runs, and the node does not stop for ever each time between them (strong fairness, as it is enabled
+   between runs only). The owner is not assumed to confirm again. *)
 Fairness ==
     /\ WF_vars(RunKeep \/ RunPublish \/ RunMark)
-    /\ SF_vars(\E l \in Links, s \in Keys : ConfirmAgain(l, s))
+    /\ SF_vars(\E l \in Links : NodeMarks(l))
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
@@ -320,6 +336,11 @@ ConfirmedWhatTheOwnerSaw == \A m \in members : m.seen = m.k
    published: one that had ended signs nothing. The version may be published after the end. *)
 NothingSignedAfterTheEnd == \A m \in members : m.keptAt < m.redeemedAt + Days
 
+(* A claim is marked confirmed only for a seat that is a member with its key: the node's pass does not mark a claim
+   that nothing made a member. *)
+ConfirmedHasItsMember ==
+    \A l \in Links : st[l] = "confirmed" => \E m \in members : m.l = l /\ m.k = key[l]
+
 (* A member that a run made is marked confirmed when the run is over, also when the end fell between the publish
    and the mark (the claim is gone only when a new link took its place). A run that stopped is mended below. *)
 MemberIsMarked ==
@@ -332,8 +353,8 @@ Recoverable ==
         \A m \in members :
             st[m.l] = "redeemed" => ENABLED (\E s \in Keys : ConfirmAgain(m.l, s))
 
-(* A member whose run stopped is marked in the end, if the owner or the node keeps asking (`confirm` is the owner's
-   `agency claim-confirm`, and the node's own loop): the claim is marked, or it is gone for a new link or a rejection. *)
+(* A member whose run stopped is marked in the end, by the node's own pass and with nobody to ask: the claim is marked,
+   or it is gone for a new link or a rejection. *)
 CutMemberIsMarkedInTheEnd ==
     \A l \in Links :
         (\E m \in members : m.l = l /\ m.cut /\ st[l] = "redeemed") ~> st[l] # "redeemed"

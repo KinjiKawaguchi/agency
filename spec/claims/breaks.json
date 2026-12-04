@@ -168,5 +168,15 @@
         "    /\\ ConfirmFinds(l)\n    /\\ ~Ended(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n"
       ]
     ]
+  },
+  {
+    "invariant": "ConfirmedHasItsMember",
+    "break": "the node's pass marks a redeemed claim whose seat is no member (`is_hosted_with` is not asked)",
+    "edits": [
+      [
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
+        "    /\\ st[l] = \"redeemed\"\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n"
+      ]
+    ]
   }
 ]
