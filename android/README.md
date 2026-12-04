@@ -725,3 +725,18 @@ The shutdown test lets real draft I/O finish after cancellation and checks that
 retirement waits. JVM signing tests use software keys, not a biometric sensor.
 The lifecycle model assumes one app process and atomic durable file operations;
 it cannot retract a dispatched HTTP request or prove hardware/filesystem behavior.
+
+## Voice input text boundary
+
+`spokenInto` converts final recognition words into an immutable field edit and a
+UTF-16 cursor. It follows the web composer's insertion rules: trim ECMAScript
+whitespace, insert at the bounded cursor without replacing either side, add a
+joining space in English only, and leave the field untouched for blank words.
+It does not truncate a long result; the message composer keeps its existing
+4,000-scalar validation. Recognized text is literal, including markup or words
+that look like commands.
+
+The function has no recognizer, storage, signer or sender. The voice host must
+keep interim guesses separate and pass only final results from the current
+visible conversation. Permission, recognition-service consent, settings and
+microphone UI are not enabled by this boundary.

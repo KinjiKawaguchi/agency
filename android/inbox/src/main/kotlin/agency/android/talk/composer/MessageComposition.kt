@@ -1,5 +1,6 @@
 package agency.android.talk.composer
 
+import agency.android.talk.text.isEcmaWhitespace
 import agency.android.client.node.NodeFailure
 import agency.android.client.talk.ConversationKey
 import agency.android.client.talk.checkedMessageText
@@ -17,11 +18,7 @@ data class MessageDraft(val text: String, val characters: Int, val problem: Mess
 
 /** The web composer trims ECMAScript whitespace; the signed-text boundary does not trim. */
 fun messageDraft(raw: String): MessageDraft {
-    val text = raw.trim { char -> when (char.code) {
-        in 0x0009..0x000D, 0x0020, 0x00A0, 0x1680, in 0x2000..0x200A,
-        0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF -> true
-        else -> false
-    } }
+    val text = raw.trim(::isEcmaWhitespace)
     val count = text.codePointCount(0, text.length)
     val problem = when {
         text.isEmpty() -> MessageDraftProblem.EMPTY
