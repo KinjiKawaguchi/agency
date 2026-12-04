@@ -37,7 +37,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('Stop the release.')
 
       await page.getByRole('button', { name: /^Send \(/ }).click()
-      const stopped = thread.getByRole('listitem').filter({ hasText: 'Not sent. The node did not accept it: only the owner writes to its agents' })
+      const stopped = thread.getByRole('listitem').filter({ hasText: 'Not sent. The node does not allow this.' })
       await expect(stopped.getByRole('button', { name: 'Send again' })).toBeVisible()
       await expect(stopped.getByRole('button', { name: 'Discard' })).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
