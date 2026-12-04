@@ -2,8 +2,10 @@ import Foundation
 
 /// What a link in authored text may open, in one place: an `http` or `https` URL whose authority, as it was written, is a host of letters, digits, dots and hyphens and an
 /// optional port, and nothing else. No user name or password (`https://a.test@b.test/` reads as `a.test` and opens `b.test`), no escape (`https://a.test%2Eb.test/` reads as
-/// `a.test` and opens `a.test.b.test`), no bracket and no backslash: the host the reader sees is the host the system opens. Anything else is not a link: it stays words,
-/// which the reader sees as they were written.
+/// `a.test` and opens `a.test.b.test`), no bracket and no backslash: the host the reader sees is the host the system opens. A host whose last label is a number is a link only
+/// as four decimal parts (`8.8.8.8`): the system reads the other forms of a number as an address that is not the one that is written. And a link never leads to this machine, a
+/// private or link-local network, or `localhost`: a tap must not send the reader's browser to their own node. Anything else is not a link: it stays words, which the reader
+/// sees as they were written.
 public enum LinkTarget {
     public static func isOpenable(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
@@ -14,9 +16,43 @@ public enum LinkTarget {
     /// Whether what was written between `://` and the first `/`, `?` or `#` is a host and an optional port in plain characters, and the URL's own host is that host.
     private static func isPlainAuthority(_ written: Substring, host: String) -> Bool {
         let parts = written.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
-        guard let name = parts.first, name.unicodeScalars.allSatisfy(isHostCharacter), name.lowercased() == host.lowercased(), hasPlainLabels(name) else { return false }
+        guard let name = parts.first, name.unicodeScalars.allSatisfy(isHostCharacter), name.lowercased() == host.lowercased(), hasPlainLabels(name), isPublicHost(name.lowercased()) else { return false }
         guard parts.count == 2 else { return true }
         return (1...5).contains(parts[1].count) && parts[1].unicodeScalars.allSatisfy { ("0"..."9").contains($0) }
+    }
+
+    /// Whether the host is a name or an address that is not this machine or a private network: `localhost` and its subdomains, and the addresses of `127/8`, `10/8`,
+    /// `172.16/12`, `192.168/16`, `169.254/16` and `0/8`, are not. A host whose last label is a number must be four decimal parts, with no leading zero, each up to 255.
+    private static func isPublicHost(_ lowercased: String) -> Bool {
+        let bare = lowercased.hasSuffix(".") ? String(lowercased.dropLast()) : lowercased
+        if bare == "localhost" || bare.hasSuffix(".localhost") { return false }
+        let labels = bare.split(separator: ".", omittingEmptySubsequences: false)
+        guard let last = labels.last, isNumber(last) else { return true }
+        guard !lowercased.hasSuffix("."), let octets = decimalOctets(labels) else { return false }
+        return !isReserved(octets)
+    }
+
+    /// A label the system may read as a number: decimal digits, or `0x` and hexadecimal digits.
+    private static func isNumber(_ label: Substring) -> Bool {
+        if label.hasPrefix("0x") { return label.dropFirst(2).unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) } }
+        return !label.isEmpty && label.unicodeScalars.allSatisfy { ("0"..."9").contains($0) }
+    }
+
+    private static func decimalOctets(_ labels: [Substring]) -> [Int]? {
+        guard labels.count == 4 else { return nil }
+        let octets = labels.compactMap { label -> Int? in
+            guard (1...3).contains(label.count), label == "0" || !label.hasPrefix("0"), label.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
+            return Int(label)
+        }
+        return octets.count == 4 && octets.allSatisfy { $0 <= 255 } ? octets : nil
+    }
+
+    private static func isReserved(_ octets: [Int]) -> Bool {
+        switch (octets[0], octets[1]) {
+        case (0, _), (10, _), (127, _), (169, 254), (192, 168): true
+        case (172, 16...31): true
+        default: false
+        }
     }
 
     /// Labels between the dots are not empty and do not begin or end with a hyphen; one trailing dot (a name written absolute) is allowed.

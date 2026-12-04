@@ -62,6 +62,33 @@ struct LinkedTextTests {
         #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
     }
 
+    @Test("a host that is a number in a shorthand the system reads differently is not a link", arguments: [
+        "https://0x7f.1/", "https://2130706433/", "https://127.1/", "https://017700000001/", "https://0x7f000001/", "https://0x7f.0.0.1/", "https://1.2.3/", "https://01.2.3.4/",
+        "https://256.1.1.1/", "https://1.2.3.4./", "https://1.2.3.4.5/", "https://8/", "https://0x/", "https://1.2.3.0x4/", "https://example.0x1/", "https://example.12/",
+    ])
+    func numericShorthands(text: String) {
+        #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
+        #expect(links(LinkedText.reading(parsed(("words", text)), repository: nil)).isEmpty, "a Markdown link to \(text)")
+        #expect(URL(string: text).map(LinkTarget.isOpenable) != true, "\(text)")
+    }
+
+    @Test("an address of this machine, a private network or a link-local one, and localhost, are not links", arguments: [
+        "http://127.0.0.1/", "http://127.255.255.254:8080/x", "http://10.0.0.5/x", "http://10.255.255.255/", "http://172.16.0.1/", "http://172.31.255.255/", "http://192.168.1.1/",
+        "http://169.254.169.254/", "http://0.0.0.0/", "http://0.1.2.3/", "http://localhost/", "http://LOCALHOST:8080/", "http://a.localhost/", "http://localhost./", "http://x.y.LocalHost/",
+    ])
+    func reservedHosts(text: String) {
+        #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
+        #expect(links(LinkedText.reading(parsed(("words", text)), repository: nil)).isEmpty, "a Markdown link to \(text)")
+        #expect(URL(string: text).map(LinkTarget.isOpenable) != true, "\(text)")
+    }
+
+    @Test("a public address in dotted decimal, and a name that only looks like localhost, stay links")
+    func publicHosts() {
+        for text in ["https://8.8.8.8/", "http://172.15.255.255/", "http://172.32.0.1/", "https://192.169.0.1/", "https://169.255.0.1/", "https://1.2.3.4:8080/x", "https://localhost.example.com/", "https://notlocalhost.test/", "https://0.example.com/"] {
+            #expect(links(LinkedText.attributed(text, repository: nil)) == [text], "\(text)")
+        }
+    }
+
     @Test("a backslash ends the address: what is a link is what stands before it, and the host after it is not the target")
     func backslash() {
         let attributed = LinkedText.attributed("https://good.test\\@evil.test/x", repository: nil)
@@ -71,7 +98,7 @@ struct LinkedTextTests {
 
     @Test("a host with a port, a trailing dot, capitals and digits stays a link, and the escapes of the path and the query stay")
     func ordinaryAuthorities() {
-        for text in ["https://example.com:8080/x", "http://Example.COM./x", "https://192.168.0.1/a", "https://a-b.example.com/p%20q?x=%2F#f%23"] {
+        for text in ["https://example.com:8080/x", "http://Example.COM./x", "https://8.8.8.8/a", "https://a-b.example.com/p%20q?x=%2F#f%23"] {
             #expect(links(LinkedText.attributed(text, repository: nil)) == [text], "\(text)")
         }
     }
