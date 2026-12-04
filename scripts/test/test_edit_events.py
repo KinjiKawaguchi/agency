@@ -8,6 +8,7 @@ skipped would be a later check of the same name that reads as a pass and hides a
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import stat
@@ -116,6 +117,17 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(follow['env']['WORKFLOW'], 'pr.yml', 'the earlier runs it waits for are the ones of this workflow')
         self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
 
+    def test_a_base_change_is_judged_on_its_own_run_and_follows_no_earlier_result(self) -> None:
+        # A pull request that went to another branch has a red result for that base (pr_result.py `base_problems`). Moved to the default branch, its
+        # `edited` event runs every check and judges them; it does not repeat the red one, and finds no earlier result missing.
+        steps = {step['name']: step for step in self.jobs['pr-result']['steps'] if 'name' in step}
+        changes = {'base': {'ref': {'from': 'other'}}}
+        self.assertTrue(evaluate(self.jobs['changes']['if'], 'edited', changes))
+        self.assertTrue(evaluate(steps['Every area the change picked passed, and the others were left out']['if'], 'edited', changes))
+        self.assertFalse(evaluate(steps['The title or body was edited, and nothing is run again; the result is the earlier one']['if'], 'edited', changes))
+        self.assertTrue(RESULT.base_problems('other', 'main'), 'the result for the old base is red')
+        self.assertFalse(RESULT.base_problems('main', 'main'), 'the result for the new base is judged on its own')
+
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
         checkout = self.jobs['pr-result']['steps'][0]
         # The default branch as the run was made: the first parent of the merge commit (test_pr_result checks the step that goes there).
@@ -205,24 +217,35 @@ class Mirror(unittest.TestCase):
         self.assertFalse(RESULT.mirror([check_run(8, 10, name='pr-changes')], '99')[0])
 
 
-class MirrorCommand(unittest.TestCase):
-    """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them)."""
+A_RUN = '{"id":10,"event":"pull_request","path":".github/workflows/pr.yml","head_sha":"abc123"}'
 
-    def run_mirror(self, answer: str, **env: str) -> tuple[int, str, str]:
+
+class MirrorCommand(unittest.TestCase):
+    """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them; a workflow
+    run as one object). Only a check run of a pull_request run of the workflow, made for the commit itself, is a result to follow."""
+
+    def run_mirror(self, answer: str, run: str = A_RUN, **env: str) -> tuple[int, str, str]:
         with tempfile.TemporaryDirectory() as folder:
             bin_dir = Path(folder)
             asked = bin_dir / 'asked'
             gh = bin_dir / 'gh'
-            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncat <<\'JSON\'\n{answer}\nJSON\n')
+            gh.write_text(
+                '#!/bin/bash\n'
+                f'echo "$*" >> "{asked}"\n'
+                'case "$*" in\n'
+                f"  *check-runs*) cat <<'JSON'\n{answer}\nJSON\n;;\n"
+                f"  *) cat <<'JSON'\n{run}\nJSON\n;;\n"
+                'esac\n')
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
-            base = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': '99', 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
+            base = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': '99', 'WORKFLOW': 'pr.yml', 'WAIT_MINUTES': '0', 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
             done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={**base, **env}, capture_output=True, text=True)
             return done.returncode, done.stdout, asked.read_text() if asked.exists() else ''
 
+    PASSED = '{"id":5,"name":"pr-result","status":"completed","conclusion":"success","details_url":"https://x/actions/runs/10/job/5"}'
+
     def test_a_passed_earlier_result_passes_and_a_failed_one_fails(self) -> None:
-        passed = '{"id":5,"name":"pr-result","status":"completed","conclusion":"success","details_url":"https://x/actions/runs/10/job/5"}'
-        failed = passed.replace('success', 'failure')
-        self.assertEqual(self.run_mirror(passed)[0], 0)
+        failed = self.PASSED.replace('success', 'failure')
+        self.assertEqual(self.run_mirror(self.PASSED)[0], 0)
         code, out, _ = self.run_mirror(failed)
         self.assertEqual(code, 1)
         self.assertIn('failure', out)
@@ -230,8 +253,64 @@ class MirrorCommand(unittest.TestCase):
     def test_it_reads_all_the_check_runs_of_the_head_by_name_and_not_only_the_latest(self) -> None:
         _, _, asked = self.run_mirror('')
         self.assertIn('commits/abc123/check-runs?check_name=pr-result&filter=all', asked)
-        _, _, asked = self.run_mirror('', CHECK='pr-changes')
+        _, _, asked = self.run_mirror('', CHECK='pr-changes', WORKFLOW='pr-changes.yml')
         self.assertIn('check_name=pr-changes&filter=all', asked)
+
+    def test_it_asks_for_the_run_of_each_check_run_it_reads(self) -> None:
+        _, _, asked = self.run_mirror(self.PASSED)
+        self.assertIn('repos/o/r/actions/runs/10', asked.splitlines()[-1])
+
+    def test_a_result_of_a_run_that_was_not_a_pull_request_run_is_no_result(self) -> None:
+        for event in ('workflow_dispatch', 'push', 'merge_group', 'schedule'):
+            with self.subTest(event):
+                code, out, _ = self.run_mirror(self.PASSED, A_RUN.replace('pull_request', event))
+                self.assertEqual(code, 1)
+                self.assertIn('no earlier result', out)
+
+    def test_a_result_of_another_workflow_is_no_result(self) -> None:
+        for path in ('.github/workflows/ci.yml', '.github/workflows/pr-changes.yml', '.github/workflows/xpr.yml', 'pr.yml', '.github/workflows/pr.yml@refs/heads/x', ''):
+            with self.subTest(path):
+                code, out, _ = self.run_mirror(self.PASSED, A_RUN.replace('.github/workflows/pr.yml', path))
+                self.assertEqual(code, 1)
+                self.assertIn('no earlier result', out)
+
+    def test_a_result_of_another_commit_is_no_result(self) -> None:
+        code, out, _ = self.run_mirror(self.PASSED, A_RUN.replace('abc123', 'def456'))
+        self.assertEqual(code, 1)
+        self.assertIn('no earlier result', out)
+
+    def test_a_run_with_no_event_path_or_commit_is_no_result(self) -> None:
+        for field in ('event', 'path', 'head_sha'):
+            with self.subTest(field):
+                run = json.loads(A_RUN)
+                del run[field]
+                self.assertEqual(self.run_mirror(self.PASSED, json.dumps(run))[0], 1)
+
+    def test_the_workflow_that_is_followed_is_the_one_named(self) -> None:
+        run = A_RUN.replace('pr.yml', 'pr-changes.yml')
+        check = self.PASSED.replace('pr-result', 'pr-changes')
+        self.assertEqual(self.run_mirror(check, run, CHECK='pr-changes', WORKFLOW='pr-changes.yml')[0], 0)
+        self.assertEqual(self.run_mirror(check, run, CHECK='pr-changes', WORKFLOW='pr.yml')[0], 1)
+
+    def test_a_check_run_with_no_run_in_its_address_is_no_result(self) -> None:
+        self.assertEqual(self.run_mirror(self.PASSED.replace('actions/runs/10/job/5', 'checks/5'))[0], 1)
+
+    def test_the_newest_result_that_counts_decides_and_one_of_another_run_is_passed_over(self) -> None:
+        newest_by_hand = '{"id":9,"name":"pr-result","status":"completed","conclusion":"failure","details_url":"https://x/actions/runs/20/job/9"}'
+        with tempfile.TemporaryDirectory() as folder:
+            bin_dir = Path(folder)
+            gh = bin_dir / 'gh'
+            gh.write_text(
+                '#!/bin/bash\n'
+                'case "$*" in\n'
+                f"  *check-runs*) cat <<'JSON'\n{self.PASSED}\n{newest_by_hand}\nJSON\n;;\n"
+                f"  *actions/runs/20*) echo '{A_RUN.replace('pull_request', 'workflow_dispatch')}' ;;\n"
+                f"  *) echo '{A_RUN}' ;;\n"
+                'esac\n')
+            gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+            env = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': '99', 'WORKFLOW': 'pr.yml', 'WAIT_MINUTES': '0', 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
+            done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env=env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout)
 
     def test_a_check_name_that_is_not_a_plain_name_is_refused_before_anything_is_asked(self) -> None:
         code, out, asked = self.run_mirror('', CHECK='pr-result&filter=latest')
@@ -240,6 +319,12 @@ class MirrorCommand(unittest.TestCase):
 
     def test_an_answer_that_cannot_be_read_is_a_failure(self) -> None:
         self.assertEqual(self.run_mirror('not json')[0], 1)
+        self.assertEqual(self.run_mirror(self.PASSED, 'not json')[0], 1)
+        self.assertEqual(self.run_mirror(self.PASSED, '[]')[0], 1)
+
+    def test_without_a_workflow_it_fails_before_anything_is_asked(self) -> None:
+        code, out, asked = self.run_mirror(self.PASSED, WORKFLOW='')
+        self.assertEqual((code, asked), (1, ''))
 
     def test_without_the_environment_it_fails(self) -> None:
         done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={'PATH': os.environ['PATH']}, capture_output=True, text=True)

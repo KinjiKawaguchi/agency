@@ -5,9 +5,9 @@
                              $DEFAULT_BRANCH; exits 1 when a check was not as it should be or the pull request goes to another branch
     pr_result.py timings     reads the jobs of run $RUN_ID of $REPO from GitHub and prints a table of each one's wait and run time
     pr_result.py mirror      for an event that changes nothing a check reads (an edit of the title or body of a pull request, a label): waits until the runs
-                             of workflow $WORKFLOW (a file name; none when unset) for commit $HEAD_SHA of $REPO that began before run $RUN_ID have ended
-                             (at most $WAIT_MINUTES, default 120), then reads the check runs named $CHECK (default `pr-result`) of the commit and exits 1
-                             unless the newest one that is not run $RUN_ID passed
+                             of workflow $WORKFLOW (a file name, required) for commit $HEAD_SHA of $REPO that began before run $RUN_ID have ended
+                             (at most $WAIT_MINUTES, default 120), then reads the check runs named $CHECK (default `pr-result`) of the commit that belong
+                             to a pull_request run of that workflow for that commit, and exits 1 unless the newest one that is not run $RUN_ID passed
 
 The verdict holds the `changes` job and the area jobs of pr.yml to what `pick-checks.py` selected: an area that was selected has run and passed,
 one that was not selected was skipped. A job that is skipped when its area was selected is a failure, so that a wrong condition in pr.yml cannot
@@ -24,6 +24,8 @@ that queues behind one in progress takes the place of the run that waits in its 
 run that tests code would take the place of a push's run and leave the commit with no check. It therefore waits for the earlier runs of the commit itself
 (`mirror` polls them, since the `pr-result` of a run exists only when its areas have ended); a result that is not there, not finished or not a success is a
 failure. pr-changes.yml does the same for the edits and the labels its report does not read.
+
+Only a result of a pull_request run of the same workflow, made for the commit itself, is followed: the run of each check run is read.
 """
 
 from __future__ import annotations
@@ -141,6 +143,20 @@ def timings(jobs: list[dict], own: str = 'pr-result') -> list[str]:
     return rows
 
 
+RUN_OF_CHECK = re.compile(r'/actions/runs/([0-9]+)(?:/|$)')
+
+
+def run_id_of(check_run: dict) -> str | None:
+    """The id of the workflow run a check run belongs to, from its address."""
+    found = RUN_OF_CHECK.search(check_run.get('details_url') or '')
+    return found.group(1) if found else None
+
+
+def is_result_of(run: dict, workflow: str, sha: str) -> bool:
+    """Whether a workflow run is one whose result an edit may repeat: a run of `workflow` for a pull request, made for the commit `sha` itself."""
+    return run.get('event') == 'pull_request' and run.get('path') == f'.github/workflows/{workflow}' and run.get('head_sha') == sha
+
+
 def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[bool, str]:
     """Whether the newest check run called `name` that is not the one of run `own_run_id` passed, and what to say about it."""
     earlier = [run for run in runs if run.get('name') == name and f'/actions/runs/{own_run_id}/' not in (run.get('details_url') or '')]
@@ -203,6 +219,24 @@ def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
+def read_workflow_run(repo: str, run_id: str) -> dict:
+    out = subprocess.run(['gh', 'api', f'repos/{repo}/actions/runs/{run_id}'], capture_output=True, text=True, check=True).stdout
+    run = json.loads(out)
+    if not isinstance(run, dict):
+        raise ValueError(run_id)
+    return run
+
+
+def results_of(check_runs: list[dict], read_run: Callable[[str], dict], workflow: str, sha: str) -> list[dict]:
+    """The check runs that belong to a run an edit may repeat (`is_result_of`). A check run whose run cannot be told is no result."""
+    kept = []
+    for check_run in check_runs:
+        run_id = run_id_of(check_run)
+        if run_id is not None and is_result_of(read_run(run_id), workflow, sha):
+            kept.append(check_run)
+    return kept
+
+
 def read_jobs(repo: str, run_id: str) -> list[dict]:
     out = subprocess.run(
         ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', '--jq', '.jobs[]'],
@@ -240,8 +274,11 @@ def main(argv: list[str]) -> int:
             wait = os.environ.get('WAIT_MINUTES') or str(WAIT_MINUTES)
             if not wait.isdigit():
                 raise ValueError(wait)
-            ok, line = follow((lambda: read_workflow_runs(repo, workflow, sha)) if workflow else None,
-                              lambda: read_check_runs(repo, sha, name), os.environ['RUN_ID'], name, wait_minutes=int(wait))
+            if workflow is None:
+                raise ValueError('WORKFLOW')
+            ok, line = follow(lambda: read_workflow_runs(repo, workflow, sha),
+                              lambda: results_of(read_check_runs(repo, sha, name), lambda run_id: read_workflow_run(repo, run_id), workflow, sha),
+                              os.environ['RUN_ID'], name, wait_minutes=int(wait))
         except (KeyError, ValueError, subprocess.CalledProcessError):
             print('pr-result: the earlier results of this commit cannot be read')
             return 1

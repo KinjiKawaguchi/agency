@@ -148,13 +148,15 @@ class TheCommand(unittest.TestCase):
                 f'echo "$*" >> "{asked}"\n'
                 'case "$*" in\n'
                 f"  *workflows/*) cat <<'JSON'\n{runs}\nJSON\n;;\n"
-                f"  *) cat <<'JSON'\n{checks}\nJSON\n;;\n"
+                f"  *check-runs*) cat <<'JSON'\n{checks}\nJSON\n;;\n"
+                f"  *) cat <<'JSON'\n{self.A_RUN}\nJSON\n;;\n"
                 'esac\n')
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
             base = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': str(EDIT), 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
             done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={**base, **env}, capture_output=True, text=True)
             return done.returncode, done.stdout, asked.read_text() if asked.exists() else ''
 
+    A_RUN = '{"id":10,"event":"pull_request","path":".github/workflows/pr.yml","head_sha":"abc123"}'
     PASSED = '{"id":5,"name":"pr-result","status":"completed","conclusion":"success","details_url":"https://x/actions/runs/10/job/5"}'
     ENDED = '{"id":10,"status":"completed","conclusion":"success"}'
 
@@ -163,10 +165,9 @@ class TheCommand(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn('repos/o/r/actions/workflows/pr.yml/runs?head_sha=abc123&event=pull_request', asked)
 
-    def test_without_a_workflow_it_does_not_ask_for_runs(self) -> None:
+    def test_without_a_workflow_it_fails_before_anything_is_asked(self) -> None:
         code, out, asked = self.run_mirror(self.ENDED, self.PASSED)
-        self.assertEqual(code, 0, out)
-        self.assertNotIn('workflows/', asked)
+        self.assertEqual((code, asked), (1, ''))
 
     def test_a_workflow_that_is_not_a_file_name_is_refused_before_anything_is_asked(self) -> None:
         for workflow in ('../x.yml', 'pr.yml?x=1', 'pr', 'Pr.yml', 'pr.yml\nx'):
