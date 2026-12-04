@@ -77,6 +77,30 @@ boundary, and display sanitization must never supply the signed text. Failures
 contain only `INVALID_INPUT`, never the authored words. This validator performs
 no signing, storage or API call.
 
+## Message signatures
+
+`MessageSigner` freezes the selected home/account/conversation, recipient, text,
+id, timestamp and optional reply before opening Android's strong-biometric prompt.
+The prompt shows the recipient label and the complete checked text using the
+existing message-field words. It shares the decision signer's platform callback,
+cancellation and key checks. There is no credential fallback or key creation.
+Only the exact authorized `Signature` may complete; the existing DER conversion
+normalizes P-256 to low-s, and Rust verifies the document before it is returned.
+
+The caller must change `SigningContext.session` on reconnect, even for the same
+home/account, and run session changes and signing on the same dispatcher. The
+signer checks connection/cancellation and the enrolled key before and after the
+prompt, and checks them again before returning. Subsequent editor changes cannot
+change the signed message. Fixed failures expose neither authored words nor
+platform exceptions. A completed signature is not a delivery result: the host
+must check its session again, retain the signed document durably, and only then
+attempt sending. Message retention, POST and app host wiring are separate work.
+
+The bounded [signing lifecycle model](../spec/android-signing/README.md) covers
+editing, cancellation, replaced contexts/keys and duplicate or substituted
+callbacks. JVM criteria use real Rust completion and capture the actual Android
+prompt's en/ja copy and security settings; they do not exercise biometric hardware.
+
 ## Sign-in code exchange
 
 `SignInExchange` implements the code/verifier part of [App sign-in](../docs/protocol.md#app-sign-in).

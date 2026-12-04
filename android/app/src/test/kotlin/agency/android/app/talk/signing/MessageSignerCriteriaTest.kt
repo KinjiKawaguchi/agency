@@ -11,7 +11,6 @@ import org.junit.Test
 import uniffi.agency_client_protocol.prepareMessage
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@org.junit.Ignore("#1857: message signing criteria")
 class MessageSignerCriteriaTest {
     @Test fun promptAndDocumentKeepTheFrozenRecipientTextAndReplyWhenTheEditorChanges() = runTest {
         val fixture = MessageSigningFixture()

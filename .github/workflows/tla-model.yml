@@ -1,6 +1,6 @@
 name: tla-model
 
-# TLC checks the held owner change and Android draft lifecycles, including each deliberate break
+# TLC checks held owner changes and Android draft/signing lifecycles, including each deliberate break
 # (scripts/ci/check_tla.py). The check reports and does not block: it is not a required check of the merge
 # queue. Only ci.yml listens to merge_group.
 on:
@@ -12,6 +12,9 @@ on:
       - 'scripts/test/test_check_tla.py'
       - 'spec/owner-changes/**'
       - 'spec/android-drafts/**'
+      - 'spec/android-signing/**'
+      - 'android/app/src/main/kotlin/agency/android/app/signing/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/drafts/**'
       # The code the model stands for: a change to it runs the model, for its reviewer to ask whether the model
       # still says what the code does.
@@ -46,3 +49,5 @@ jobs:
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts --module MessageDrafts
       - name: Check Android draft editor ordering and its deliberate breaks
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts/editor --module DraftEditor
+      - name: Check Android message signing and its deliberate breaks
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-signing --module MessageSigning
