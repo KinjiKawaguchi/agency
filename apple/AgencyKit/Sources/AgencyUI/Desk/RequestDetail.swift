@@ -76,7 +76,7 @@ struct RequestDetail: View {
                 if let heading = InboxKindGroups.heading(of: item) { Tag(text: heading) }
                 PlaceTag(text: Ja.Paper.team(org: item.org, team: item.team))
             }
-            Text(request.title).font(.title2.bold()).multilineTextAlignment(.leading).wrapping()
+            AuthoredText(text: request.title).font(.title2.bold()).multilineTextAlignment(.leading).wrapping()
             Text(Ja.InboxItem.from(item.drafterName, when: Ago.text(from: request.createdAt.date, now: now)))
                 .font(.footnote).foregroundStyle(.secondary).wrapping()
             if !item.blockedPeople.isEmpty {
@@ -121,7 +121,7 @@ struct RequestDetail: View {
         VStack(alignment: .leading, spacing: 2) {
             who(post.who, at: post.at)
             if let choice = post.choice { Text(Ja.InboxItem.chose(choice)).font(.body).wrapping() }
-            if !post.text.isEmpty { Text(post.text).font(.body).wrapping() }
+            if !post.text.isEmpty { AuthoredText(text: post.text).font(.body).wrapping() }
         }
         .card()
         .ownRule(post.isFromViewer)
@@ -136,7 +136,7 @@ struct RequestDetail: View {
             if showsExplanation, let explanation = request.explanation {
                 ExplanationView(explanation: explanation, author: post.who, columns: layout.isSplit ? 2 : 1)
             } else if !post.text.isEmpty {
-                Text(post.text).font(.body).wrapping()
+                AuthoredText(text: post.text).font(.body).wrapping()
             }
             if let document = request.document, !document.isEmpty { documentSection(document) }
         }

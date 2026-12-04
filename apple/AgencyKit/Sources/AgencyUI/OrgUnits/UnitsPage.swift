@@ -15,6 +15,8 @@ struct UnitsPage: View {
     let store: OrgChartStore
     /// The owner's tickets, which the タスク tab draws and which says whether the tab is offered.
     let tickets: TicketsStore
+    /// The owner's numbers, which the 成果 tab draws and which says whether the tab is offered; `nil` offers none.
+    var outcomes: OutcomesStore?
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
@@ -36,11 +38,12 @@ struct UnitsPage: View {
     ///   - tab: the tab of its page asked for, as an address would name it; `nil` opens the first the viewer has.
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
-        store: OrgChartStore, tickets: TicketsStore, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
+        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
         onSignInAgain: @escaping () -> Void
     ) {
         self.store = store
         self.tickets = tickets
+        self.outcomes = outcomes
         self.talk = talk
         self.toOpen = toOpen
         self.onSignInAgain = onSignInAgain
@@ -67,6 +70,7 @@ struct UnitsPage: View {
         .refreshable {
             await store.refresh()
             await tickets.refresh()
+            await outcomes?.refresh()
         }
         .polling { await store.refresh() }
         .onChange(of: toOpen.wrappedValue, initial: true) { _, _ in takeLink() }
@@ -164,7 +168,8 @@ struct UnitsPage: View {
         switch tab {
         case .state: .available
         case .tasks: tickets.access(of: org)
-        case .budget, .goal, .results: .none
+        case .results: outcomes?.resultsAccess(of: org) ?? .none
+        case .budget, .goal: .none
         }
     }
 
@@ -180,7 +185,9 @@ struct UnitsPage: View {
             }
         case .tasks:
             if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
-        case .budget, .goal, .results:
+        case .results:
+            if let outcomes { UnitResultsTab(store: outcomes, org: org, onSignInAgain: onSignInAgain) }
+        case .budget, .goal:
             EmptyView()
         }
     }

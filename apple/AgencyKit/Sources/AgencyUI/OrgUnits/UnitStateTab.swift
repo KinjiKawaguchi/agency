@@ -53,7 +53,7 @@ struct AgentStateRow: View {
                 }
                 if case .reading = line { SkeletonLines(lines: 1) }
                 if case .unreadable = line { Text(Ja.UnitState.Agents.unreadable).font(.subheadline).foregroundStyle(.secondary) }
-                if let note = row.reading?.note, !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).wrapping() }
+                if let note = row.reading?.note, !note.isEmpty { AuthoredText(text: note).font(.caption).foregroundStyle(.secondary).wrapping() }
             }
             Spacer(minLength: 0)
             if let talk {

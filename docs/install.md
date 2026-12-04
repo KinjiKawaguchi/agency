@@ -941,8 +941,39 @@ An agent of a team on this node can ask you things, read your answers, and answe
   A request it files is in your inbox on the web and on the phone like any other.
 - **The harness.** The node makes the writes through the team's runtime, which must list `ask`, `reply` and `talkReply` in `describe`. Until it does, the tools say the harness does not take them yet.
 - **This machine only.** It calls the node over loopback, where every process of this machine is you, the node's owner. On a node behind Access or another sign-in, a process of this machine still writes nothing as you: it can act as an agent through these tools, and never as the owner. So `--as` names the agent and is not a password. The node keeps agents apart from each other's requests and messages, but it does not keep a process of this machine away from your own routes. Run here only agents you would let act as you.
-- **Not where local clients are refused.** A node with `"localClients": false` (see above) refuses `agency mcp`: the agents on such a machine wait for keys of their own, a later step.
+- **Not over loopback where local clients are refused.** A node with `"localClients": false` (see above) refuses `agency mcp` over loopback: give each agent a key of its own instead (next section).
 - The node must be running, and of a release that lists `agentTools`.
+
+### An agent with a key of its own
+
+An agent key lets one agent use its own tools without being you: on a machine that other accounts log in to (a node with `"localClients": false`), or on another machine than the node's. The key acts for that one agent of that one team, never as you, and only until you revoke it or it expires.
+
+1. **Where the agent runs**, as the account it runs as:
+
+   ```sh
+   agency agent-key new --org acme --team app --as backend
+   ```
+
+   It writes the private key to `~/.config/agency/agent-keys/acme-app-backend.key` (only that account can read it) and prints the public key and the command to grant it. It refuses to write the key inside a git work tree: agents work in work trees, and a key there is one `git add` away from a repository.
+2. **On the node that runs the team**, you grant it:
+
+   ```sh
+   agency agent-key add --org acme --team app --as backend --key <the public key>
+   ```
+
+   It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` gives a member is refused: a key is never a person.
+3. **The agent's MCP configuration** names the key, and the node's URL when the agent is on another machine:
+
+   ```json
+   { "mcpServers": { "agency": { "command": "agency", "args": ["mcp", "--org", "acme", "--team", "app", "--as", "backend", "--key", "/home/backend/.config/agency/agent-keys/acme-app-backend.key", "--node", "https://work.example.com"] } } }
+   ```
+
+   Without `--node` it calls the node of its data directory on this machine. `--node` is the URL the node is configured with (its `url`): each call is signed for that node only. The server reads the key file as ssh reads a private key: a regular file, not a link, that is yours and that only you can read and write, with no extended ACL, in a directory that is yours and that the group and others cannot write. It also refuses one inside a git work tree. When it starts, it makes one call, and stops with the reason when the node refuses it. `--reads-numbers` is not given with a key.
+
+- **What it can do.** The tools above but `funding_forecast` and `org_progress`, for that agent only. A request it files shows in your inbox with a mark that it came with a key, and a mark that the key was revoked once you revoke it.
+- **Seeing and stopping it.** `agency agent-key list` shows each key's agent, state, expiry, and when and from which address it was last used. `agency agent-key revoke <fingerprint>` stops it at its next call, with no restart. Its agent messages that still wait are not delivered after that.
+- **Revoke it when the agent's work ends.** A key holds for whoever has its file, whatever session it was made for.
+- **What it does not keep apart.** The processes of one operating system account can read each other's key files. Agents that must be kept apart from each other run as accounts of their own.
 
 ### Before messages to a team's agents are turned on
 
