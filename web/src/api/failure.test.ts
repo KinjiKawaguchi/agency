@@ -32,5 +32,10 @@ describe('failureText', () => {
         expect(failureText(t, error)).not.toContain(nodeWords)
       }
     })
+
+    it(`says the node could not answer in ${language} for a node too busy to answer, which asking again may mend, and a refusal for the rest of 4xx`, () => {
+      for (const status of [408, 425, 429]) expect(failureText(t, new ApiError(nodeWords, status)), String(status)).toBe(expected.other)
+      for (const status of [400, 401, 403, 404, 409, 413, 422]) expect(failureText(t, new ApiError(nodeWords, status)), String(status)).toBe(expected.refused)
+    })
   }
 })

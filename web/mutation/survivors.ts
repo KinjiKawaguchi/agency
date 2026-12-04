@@ -28,6 +28,8 @@ export interface Survivor {
 }
 
 const SURVIVING = new Set(['Survived', 'NoCoverage'])
+// What a test run decided about a mutant: a test caught it, none did, or none runs the line. The rest (invalid code, a mutant left out) was never put to a test.
+const DECIDED = new Set(['Killed', 'Timeout', 'Survived', 'NoCoverage'])
 const SHOWN = 80
 
 const shortened = (text: string): string => {
@@ -68,14 +70,46 @@ export function counts(report: Report): Record<string, number> {
   return tally
 }
 
+const total = (tally: Record<string, number>): number => Object.values(tally).reduce((sum, count) => sum + count, 0)
+
 const code = (text: string): string => `\`${text.replaceAll('`', "'")}\``
+
+export type Judgement = 'judged' | 'nothing-to-mutate' | 'none-run'
+
+/** Whether the run judged any mutant: a report with none is no result, and must not read as one (“every mutant was caught” of no mutant at all). */
+export function judgement(report: Report): Judgement {
+  const tally = counts(report)
+  if (total(tally) === 0) return 'nothing-to-mutate'
+  return [...DECIDED].some((status) => (tally[status] ?? 0) > 0) ? 'judged' : 'none-run'
+}
+
+/** The exit status of a run: a run that no mutant could be put to a test for is a failure of the run; a survivor is one only when the run is set to block. */
+export function exitCodeOf(report: Report, isBlocking: boolean): number {
+  if (judgement(report) === 'none-run') return 1
+  return isBlocking && survivorsOf(report).length > 0 ? 1 : 0
+}
+
+const HEADING = "### Mutation testing of the web client's changed lines (report only)"
+
+/** The summary of a run that judged no mutant: it says so, and why, and never that anything was caught. */
+function unjudgedSummary(report: Report, selection: { lines: number; leftOut: number }): string {
+  const tally = counts(report)
+  const made = total(tally)
+  const why =
+    made === 0
+      ? `the ${selection.lines} changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.`
+      : `Stryker made ${made} mutants and none of them could be put to a test (${Object.entries(tally).map(([status, count]) => `${count} ${status}`).join(', ')}): the run is at fault, not the lines.`
+  const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not mutated:** a run looks at the first ${selection.lines}.` : ''
+  return `${HEADING}\n\n**No mutant was judged:** ${why}${more}\n`
+}
 
 /** The summary: the verdict first, then one line for each survivor, then what was not looked at. */
 export function summary(report: Report, selection: { lines: number; leftOut: number }): string {
+  if (judgement(report) !== 'judged') return unjudgedSummary(report, selection)
   const survivors = survivorsOf(report)
   const tally = counts(report)
-  const made = Object.values(tally).reduce((sum, count) => sum + count, 0)
-  const head = [`### Mutation testing of the web client's changed lines (report only)`]
+  const made = total(tally)
+  const head = [HEADING]
   head.push(`${selection.lines} changed lines were mutated: ${made} mutants, ${survivors.length} survived (${tally.NoCoverage ?? 0} on lines no test runs).`)
   if (selection.leftOut > 0) head.push(`**${selection.leftOut} more changed lines were not mutated:** a run looks at the first ${selection.lines}.`)
   if (survivors.length === 0) return `${head.join('\n\n')}\n\nEvery mutant was caught by a test.\n`
