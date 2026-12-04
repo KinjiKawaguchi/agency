@@ -43,6 +43,16 @@ describe('entering a number', () => {
     expect(revenue.getByText(/Rose \+¥200,000 since Oct 31/)).toBeInTheDocument()
   })
 
+  it('says nothing of a failure before anything was sent, and again after a number was saved', async () => {
+    renderApp({ path: '/outcomes', node: createTestNode({ outcomes: true }), enrolled: true })
+    const { user, form } = await open('Monthly revenue')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.type(form.getByLabelText('Number'), '5')
+    await user.click(form.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/^Saved /)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('says a mistake before sending it, and sends nothing', async () => {
     const node = createTestNode({ outcomes: true })
     const { client, writes } = clientOf(node)
