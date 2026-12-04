@@ -118,7 +118,7 @@ extension Ja {
         }
 
         public static let teamsMissing = "次のチームのタスクはここにありません:"
-        public static func missing(_ team: String, _ reason: String) -> String { "\(team): \(reason)" }
-        public static let notNamed = "ノードの答えに、このチームがありませんでした"
+        public static func missing(_ team: String) -> String { "\(team) を読めませんでした" }
+        public static func notNamed(_ team: String) -> String { "\(team) は、ノードの答えにありませんでした" }
     }
 }

@@ -114,7 +114,7 @@ struct TicketsScreenTests {
             unavailable: [TicketsUnavailable(team: "site", reason: "the team's node did not answer")]
         )
         let screen = content(answer)
-        #expect(screen.missing == ["site: the team's node did not answer"])
+        #expect(screen.missing == ["site を読めませんでした"] && !screen.missing.joined().contains("did not answer"))
         #expect(screen.epicSections.flatMap(\.lines).map(\.ticket.ref) == ["app#10"])
         #expect(screen.finishedTitle == "完了したプロジェクト(1)" && screen.finished.map(\.ticket.ref) == ["app#1"])
     }

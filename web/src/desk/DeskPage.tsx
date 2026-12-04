@@ -18,7 +18,8 @@ import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
+import { draftOf, withDraft, withoutDraft, type Draft } from './drafts'
+import { DraftStorageProvider, useStoredDrafts } from './draftStorage'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
 import { explanationKey } from './inbox/explanation/explanationKey'
@@ -75,13 +76,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
   const outbox = useOutbox()
   const toast = useToast()
-  const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
+  const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   // The requests being signed at this moment: a second press on one of them does nothing. It is not drawn: signing takes a moment and holds nothing up.
   const signingNow = useRef(new Set<string>())
   const isConfirmBefore = useConfirmBefore()
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
   const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
-  useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
@@ -186,7 +186,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
 
   return (
-    <>
+    <DraftStorageProvider value={draftStorage}>
       <RecoveryNotice me={me} />
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
@@ -236,6 +236,6 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           }}
         />
       )}
-    </>
+    </DraftStorageProvider>
   )
 }

@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { addedRanges, select } from '../mutation/changedLines.ts'
-import { summary, survivorsOf, untestedSummary, type Report } from '../mutation/survivors.ts'
+import { exitCodeOf, summary, untestedSummary, type Report } from '../mutation/survivors.ts'
 
 const root = join(import.meta.dirname, '..')
 const base = process.env.MUTATION_BASE ?? `origin/${process.env.GITHUB_BASE_REF ?? 'main'}`
@@ -41,4 +41,4 @@ if (run.status !== 0 || !existsSync(reportFile)) {
 }
 const report = JSON.parse(readFileSync(reportFile, 'utf8')) as Report
 say(summary(report, selection))
-process.exit(isBlocking && survivorsOf(report).length > 0 ? 1 : 0)
+process.exit(exitCodeOf(report, isBlocking))

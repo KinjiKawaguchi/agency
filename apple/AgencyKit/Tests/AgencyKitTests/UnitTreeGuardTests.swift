@@ -37,6 +37,7 @@ struct UnitTreeGuardTests {
         ("UnitTasksTab.swift", "filters: Binding(get: { offered }, set: { filters = $0 })", "a narrowing no menu offers any more is not kept on"),
         ("UnitTasksTab.swift", "case (nil, nil): UnitTasksSkeleton()", "the tab is bars while its first read is awaited"),
         ("UnitTasksTab.swift", "let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))", "the tasks are those of the teams under the unit"),
+        ("UnitTasksTab.swift", "Text(\"・\" + (one.reason == nil ? Ja.UnitTasks.notNamed(label(of: one.team)) : Ja.UnitTasks.missing(label(of: one.team))))", "a team that did not answer is named, and the node's own words about it are never drawn after the sentence"),
         ("UnitTasksTab.swift", "if !scoped.unavailable.isEmpty { missing(scoped.unavailable) }", "a team that did not answer is named, never counted as having none"),
         ("UnitTasksTab.swift", "if scoped.unavailable.isEmpty { notice(Ja.UnitTasks.Empty.title, Ja.UnitTasks.Empty.text) }", "no tasks is said only when every team answered"),
         ("UnitTasksTab.swift", "ForEach(UnitTaskList.groups(of: tasks)) { TaskGroupView(group: $0, teamName: teamName) }", "the tasks are listed by state, each group's highest priority first"),

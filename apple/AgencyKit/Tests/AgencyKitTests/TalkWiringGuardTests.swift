@@ -60,6 +60,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "Face(label: store.label, kind: .agent, presence: store.presence, size: .large)", "the agent's face has the ring of the state its team gives, and none for a state it does not give"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if store.hasAnswered { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }", "the list is drawn once the node has answered, under a heading that stays while it is read"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "} else if !store.hasAnswered { TalkRowsLoading() }", "the shape of the rows, and nothing counted, while the node has not answered"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.teamsMissing).font(.subheadline).wrapping()", "the sentence that says agents are missing wraps and is never cut"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.missing(org: $0.org, team: $0.team))", "the teams that could not be read are named under the notice"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if store.saysNobodyTakesMessages {", "\"no agent takes messages\" is said only when every team was read"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = TalkList.filtered(store.agents, by: filter)", "the rows are the model's: what the words and the teams leave"),
