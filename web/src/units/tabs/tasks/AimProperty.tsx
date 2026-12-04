@@ -3,8 +3,8 @@ import type { Kpi } from '../../../../../bindings/Kpi'
 import type { Target } from '../../../../../bindings/Target'
 import type { OrgChart } from '../../../api/clientApi'
 import { useApi } from '../../../api/context'
+import { failureText } from '../../../api/failure'
 import { orgDefinitionQuery } from '../../../api/queries'
-import { SignInExpiredError } from '../../../api/session'
 import { useI18n } from '../../../i18n'
 import { useRead } from '../../../reading/useRead'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
@@ -39,7 +39,7 @@ export function AimProperty({ org, chart, team, epic, teamName, isTeamsPage }: A
   const definition = orgDefinitionQuery(api, org)
   const read = useRead(definition)
   if (read.status === 'unreadable') {
-    const reason = read.failures.map((failure) => (failure.cause instanceof SignInExpiredError ? t.app.signInExpired.nothingToShow : failure.why)).join(' ')
+    const reason = read.failures.map((failure) => (failure.cause instanceof Error ? failureText(t, failure.cause) : failure.why)).join(' ')
     return (
       <div role="alert" className="ut-aim-failed">
         <p>{text.aimUnread(reason)}</p>

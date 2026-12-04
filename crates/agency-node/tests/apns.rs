@@ -146,7 +146,7 @@ async fn sends_a_signed_alert_to_the_tokens_environment() {
     assert_eq!(
         body,
         &json!({
-            "aps": { "alert": { "title": "app", "body": "Ship it?" }, "sound": "default", "thread-id": "acme/app", "badge": 3, "mutable-content": 1, "content-available": 1 },
+            "aps": { "alert": { "title": "A request for you", "body": "app: \u{201c}Ship it?\u{201d}" }, "sound": "default", "thread-id": "acme/app", "badge": 3, "mutable-content": 1, "content-available": 1 },
             "agency": { "org": "acme", "team": "app", "request": "r-20261124-110000-a1b2" },
         })
     );

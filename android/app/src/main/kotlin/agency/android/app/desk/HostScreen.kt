@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.talk.TalkNavigation
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
 import agency.android.app.enrollment.PairingCard
@@ -34,6 +35,22 @@ internal fun HostScreen(model: HostModel) {
 
 @Composable
 private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boolean) {
+    val talk by model.talk.state.collectAsState()
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
+            TextButton(onClick = { if (talk.visible) model.talk.refresh() else model.refresh() }, enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
+        }
+        if (state.canTalk && !talk.denied) TalkNavigation(talk.visible) {
+            if (interactive) { if (it) model.openTalk() else model.talk.hide() }
+        }
+        if (talk.visible) HostTalkScreen(talk, model, interactive, Modifier.weight(1f))
+        else ConnectedInbox(state, model, interactive, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Boolean, modifier: Modifier) {
     val snapshot = (state.read as? InboxRead.Ready)?.snapshot
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
@@ -48,11 +65,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
         if (state.selected != null) model.back()
         else decisions?.session?.let { it.change(it.state.copy(selected = null, confirmation = null)) }
     }
-    Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
-            TextButton(onClick = model::refresh, enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
-        }
+    Column(modifier) {
         if (snapshot != null) PairingCard(state.enrollment, snapshot.me.orgs, state.org, state.busy || !interactive,
             model::selectOrg, model::requestDevice, model::refresh)
         if (state.recoveryAddress != null) CredentialRecovery(state, model, interactive)

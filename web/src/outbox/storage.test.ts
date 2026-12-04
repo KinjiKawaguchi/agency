@@ -23,6 +23,15 @@ describe('the messages kept in the browser', () => {
     expect(loadOutbox(storage).map((one) => [one.id, one.kind])).toEqual([['e-1', 'answer'], ['m-1', 'message']])
   })
 
+  it('keep the mark of a message that the home node did not take in the hour, and read an entry kept without one as having none', () => {
+    const marked = memory()
+    saveOutbox([message({ phase: 'failed', isUnreachable: true })], marked)
+    expect(loadOutbox(marked)[0]).toMatchObject({ id: 'm-1', phase: 'failed', isUnreachable: true })
+    const unmarked = memory()
+    saveOutbox([message({ phase: 'failed' })], unmarked)
+    expect(loadOutbox(unmarked)[0]).not.toHaveProperty('isUnreachable')
+  })
+
   it('leave out a message whose stored words are not the signed words, so that what is shown is what was signed', () => {
     const storage = memory()
     storage.held.set(OUTBOX_STORAGE_KEY, JSON.stringify([message(), message({ text: 'Delete the branches', draft: { text: 'Delete the branches', choice: null } })]))

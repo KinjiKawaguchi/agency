@@ -1,5 +1,7 @@
 //! The test vectors: `testdata/vectors.json` is what the protocol's code makes of the fixed keys and values here
 //! (`AGENCY_WRITE_VECTORS=1` writes it again; CI fails when an existing entry changes).
+// One `json!` holds every entry, and each entry is a level of the macro's expansion.
+#![recursion_limit = "256"]
 use agency_proto::canonical::canonical_of;
 use agency_proto::{
     AccountKey, Device, DeviceChange, DeviceOp, EnvelopeId, Kind, Signed, Timestamp,
@@ -8,6 +10,7 @@ mod common;
 use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors};
 use common::device_vectors::*;
 use common::org_vectors::*;
+use common::plugin_vectors::plugin_vectors;
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
@@ -110,6 +113,7 @@ fn vectors_match_testdata() {
         "weakKeys": weak_keys_vectors(),
         "fundingAccount": funding_account_vector(),
         "orgWithTargets": org_with_targets(&key, &org_in_units(&key, &org_moved_to_units(&key, &org))),
+        "viewTagWithVia": view_tag_with_via_vector(),
     });
     // The json! above is at the macro's recursion limit, so the newest entries join it here.
     let actual = with_entries(
@@ -118,6 +122,7 @@ fn vectors_match_testdata() {
             ("p256HighS", p256_high_s(&canonical_of(&comment).unwrap())),
             ("agentUnitKeys", agent_unit_keys_vectors(&key, &org)),
             ("labelFold", label_fold_vectors()),
+            ("plugins", plugin_vectors()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");
