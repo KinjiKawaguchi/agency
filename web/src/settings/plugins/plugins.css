@@ -1,0 +1,53 @@
+/* The plugins of the node: two lists with a hairline between lines, no cards; a plugin's name over what it reads, and its switch at the end of the line. */
+.plugins {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.plugins-group h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.plugin-line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.plugin-line-shape {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.plugin-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.plugin-name {
+  overflow-wrap: anywhere;
+}
+
+.plugin-quiet,
+.plugin-failed {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.plugin-failed {
+  color: var(--hold);
+}
+
+.plugins-hint {
+  margin: 0;
+  font-size: 13px;
+}
