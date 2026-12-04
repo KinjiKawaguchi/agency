@@ -488,3 +488,34 @@ async fn a_node_that_starts_after_a_stopped_signing_marks_the_claim_by_itself() 
         state_of_carols_claim(&alice)
     );
 }
+
+#[tokio::test]
+async fn a_run_whose_claim_the_node_marked_first_is_done_not_failed() {
+    let alice = stopped_after_the_publish_and_ended().await;
+    // A pass of the node marked the claim between the run's publish and its mark.
+    claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    claims::mark_confirmed(&alice.node, &id("acme"), &id("carol"), &key(0x71).public())
+        .expect("the claim is marked with that key: the run's version is out, and it has nothing left to do");
+
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Confirmed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
+    );
+}
+
+#[tokio::test]
+async fn a_mark_for_another_key_finds_no_claim_even_when_the_seat_is_confirmed() {
+    let alice = stopped_after_the_publish_and_ended().await;
+    claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    let refused =
+        claims::mark_confirmed(&alice.node, &id("acme"), &id("carol"), &key(0x72).public())
+            .expect_err("a claim confirmed with another key is not this run's");
+
+    assert_eq!(refused.kind, ErrorKind::BadRequest);
+}

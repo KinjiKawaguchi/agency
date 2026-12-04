@@ -542,6 +542,17 @@ fn redeemed_with(
     .ok_or_else(no_longer_waits)
 }
 
+/// Whether `seat`'s claim is confirmed, and it was redeemed with `key`.
+fn is_confirmed_with(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> bool {
+    claim_of(
+        node,
+        org,
+        seat,
+        |state| matches!(state, ClaimState::Confirmed(redemption) if &redemption.public_key == key),
+    )
+    .is_some()
+}
+
 /// `seat`'s claim, while it waits redeemed with `key`: `redeemed_with`, and its time has not run out.
 fn waiting_with(
     node: &Node,
@@ -569,9 +580,14 @@ pub(crate) fn keep_sign_in(node: &Node, org: &Id, seat: &Id, key: &PublicKey) ->
 
 /// Once a held confirmation's version is published: the claim is confirmed. Its time may have run out since the
 /// signing checked it (`can_host`) and the version went out: the member is published by then, so the claim is marked
-/// all the same, and `confirm` finds it confirmed.
+/// all the same, and `confirm` finds it confirmed. A claim the node's own pass marked first is done.
 pub fn mark_confirmed(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Result<()> {
-    let (digest, mut record) = redeemed_with(node, org, seat, key)?;
+    let (digest, mut record) = match redeemed_with(node, org, seat, key) {
+        Ok(found) => found,
+        // The node's own pass (`mark_hosted_claims`) marked it between the publish and this mark: nothing is left to do.
+        Err(_) if is_confirmed_with(node, org, seat, key) => return Ok(()),
+        Err(error) => return Err(error),
+    };
     let ClaimState::Redeemed(redemption) = record.state.clone() else {
         return Err(unknown());
     };
