@@ -72,10 +72,10 @@ Every harness has an explicit loop-unwinding bound of 66, enough for the
 overflow checks, and memory checks remain enabled: hitting the bound is a failed
 verification, not a proof.
 
-The `proto-kani` CI check is initially advisory: it is not a required ruleset
-check and `.github/advisory-checks` lists that exact name as advisory. A proof failure
-still appears as a failed job. It must not become a train requirement until its
-runtime and reproducibility have been reviewed.
+The proofs run as `area-proofs-kani / proto-kani` of `pr.yml` when a change picks
+the proofs area, and `pr-result` counts them: a proof that fails stops the pull
+request (agency#2013). Before that, as an advisory check, the job passed in each of
+its 23 last finished runs, in 2.5 minutes at the median and 6.2 at most.
 
 ## Mutation checks
 
