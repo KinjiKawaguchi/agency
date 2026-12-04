@@ -178,7 +178,11 @@ fn a_first_read_that_missed_a_team_shows_the_teams_read_with_the_failure_and_no_
     assert_eq!(shown.titles, ["App title"], "the team read is shown");
     assert_eq!(shown.failure, Some(Failure::Unreachable));
     assert_eq!(shown.summary, None);
-    assert!(!shown.counted, "no group counts while a team failed");
+    assert_eq!(
+        shown.counted.then_some("counted"),
+        None,
+        "no group counts while a team failed"
+    );
     assert_eq!(shown.nothing, None);
     let teams = vec![
         team("acme", "app", "App title", vec![]),
@@ -225,7 +229,11 @@ fn reading_again_after_a_read_that_missed_a_team_shows_no_count() {
     assert!(during.rereading);
     assert_eq!(during.titles, ["App title"]);
     assert_eq!(during.summary, None);
-    assert!(!during.counted);
+    assert_eq!(
+        during.counted.then_some("counted"),
+        None,
+        "no group counts while a team failed"
+    );
     let again = read(&loading.finish_refresh(&refresh, web_unread("New app title"), root_title));
     assert_eq!(
         again.titles,
