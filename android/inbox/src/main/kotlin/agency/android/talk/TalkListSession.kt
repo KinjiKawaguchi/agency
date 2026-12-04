@@ -53,6 +53,14 @@ class TalkListSession internal constructor(
         load(debounce = true)
     }
 
+    /** The node's read-mark answer, never a count inferred from visible entries. */
+    fun marked(key: ConversationKey, unread: Long) {
+        if (state.value.access != TalkAccess.AVAILABLE || !state.value.canReadMarks) return
+        require(unread in 0..4_294_967_295L)
+        fun ConversationList.updated() = copy(agents = agents.map { if (it.key == key) it.copy(unread = unread) else it })
+        mutable.value = state.value.copy(base = state.value.base?.updated(), answer = state.value.answer?.updated())
+    }
+
     fun refresh() = load(debounce = false)
 
     private fun load(debounce: Boolean) {

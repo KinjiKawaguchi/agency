@@ -96,6 +96,8 @@ for name, file, deciding, replacement, test in [
      "the_jump_scrolls_to_the_first_explanation"),
     ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
      ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
+    ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
+     "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",

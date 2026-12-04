@@ -25,8 +25,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The picker is the default branch's tip, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
-  # says it selects everything, it cannot pick itself less. The base commit is only where the diff starts: it can predate the picker.
+  # The picker is the default branch's, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
+  # says it selects everything, it cannot pick itself less. It is the default branch as this run was made: the first parent of the merge commit the
+  # run is for (GITHUB_SHA), which is also where this file comes from. The tip of the default branch now can be newer than the file, and a script
+  # that reads outputs the file does not declare fails every run that was made before it. The base commit of the pull request is only where the
+  # diff starts: it can predate the picker.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -55,10 +58,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -o pipefail
-          git show "refs/remotes/origin/$DEFAULT_BRANCH:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
           if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            git show "refs/remotes/origin/$DEFAULT_BRANCH:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
             python3 -I -B "$RUNNER_TEMP/pick-checks.py" --all | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
           else
+            git show "HEAD^1:scripts/ci/pick-checks.py" > "$RUNNER_TEMP/pick-checks.py"
             python3 -I -B "$RUNNER_TEMP/pick-checks.py" --repo . "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -150,7 +154,9 @@ jobs:
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
   # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The script is the default branch's, not the
   # pull request's own: a pull request cannot change what its result is made of (one that changes the script is picked by the rule that
-  # selects everything, and a reviewer reads it).
+  # selects everything, and a reviewer reads it). It is the default branch as this run was made, the first parent of the merge commit the run is
+  # for, not the tip now: this file and the script are then always of one moment, however many changes to either landed since the run began, and
+  # a run that is run again judges as it did.
   pr-result:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
     if: always()
@@ -162,8 +168,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.event.repository.default_branch }}
+          fetch-depth: 2
           persist-credentials: false
+      - name: Go to the default branch of the merge commit
+        if: github.event_name == 'pull_request'
+        run: git checkout -q --detach HEAD^1
       - name: Every area the change picked passed, and the others were left out
         env:
           NEEDS: ${{ toJSON(needs) }}
