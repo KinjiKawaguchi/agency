@@ -26,6 +26,19 @@ describe('the menus', () => {
     expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings'])
   })
 
+  it('draws no Agency mark in the frame, wide or narrow: the entries come first in the rail and the bar', async () => {
+    for (const matching of [[], ['(max-width: 719px)']]) {
+      stubMatchMedia(matching)
+      const { container, unmount } = renderApp({ path: '/desk' })
+      const main = await screen.findByRole('navigation', { name: 'Main menu' })
+      const frame = main.parentElement as HTMLElement
+      expect(frame.firstElementChild).toBe(main)
+      expect(screen.queryByRole('link', { name: 'Agency' })).not.toBeInTheDocument()
+      expect(container.querySelector('.brand-seal')).toBeNull()
+      unmount()
+    }
+  })
+
   it('opens the organization at its first page, and lists its pages in a menu of its own', async () => {
     renderApp({ path: '/people' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
