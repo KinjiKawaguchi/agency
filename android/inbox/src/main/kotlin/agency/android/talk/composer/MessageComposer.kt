@@ -25,6 +25,7 @@ import java.text.NumberFormat
 fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmit: () -> Unit,
     modifier: Modifier = Modifier, custodyNote: String? = null, onAdd: (() -> Unit)? = null,
     draftSaveFailed: Boolean = false, draftUnreadable: Boolean = false, signInNotice: String? = null,
+    fieldEditor: MessageEditor? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val words = TalkWords.forLanguage(locale.language)
