@@ -135,6 +135,7 @@ describe('claiming a seat by link', () => {
   it('says it needs the link when there is no code and no claim to ask about', async () => {
     land({ claim: SEAT }, { hasCode: false })
     expect(await screen.findByText('This page needs the link you were sent. Open that link again.')).toHaveClass('claim-problem')
+    expect(screen.queryByText(/Making the key of this browser/)).not.toBeInTheDocument()
     expectFlat()
   })
 
@@ -303,6 +304,26 @@ describe('claiming a seat by link', () => {
     expect(screen.getByRole('button', { name: 'Reload' })).toHaveClass('claim-button')
     expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
     expectFlat()
+    // The button reloads the page, which signs in again and claims again with the code kept.
+    const original = window.location
+    const reload = vi.fn()
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...original, reload } })
+    try {
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Reload' }))
+      expect(reload).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original })
+    }
+  })
+
+  it('says why the seat could not be taken, with the node’s own words, when the refusal is none of the known ones', async () => {
+    const node = createMockNode({ claim: SEAT })
+    window.sessionStorage.setItem('agency.claimCode', CODE)
+    const client = createApiClient(async () => new Response(JSON.stringify({ error: 'the store is full' }), { status: 500 }))
+    renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
+    expect(await screen.findByRole('alert')).toHaveTextContent('The seat could not be taken: the store is full')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expectFlat()
   })
 
   it('draws the page flat while the seat is being taken, before there is anything to say', async () => {
@@ -311,6 +332,7 @@ describe('claiming a seat by link', () => {
     const client = createApiClient(() => new Promise<Response>(() => {}))
     renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
     expect(await screen.findByText('Making the key of this browser and taking the seat…')).toBeInTheDocument()
+    expect(screen.queryByText(/needs the link you were sent|cannot make the key/)).not.toBeInTheDocument()
     expectFlat()
   })
 
@@ -320,6 +342,7 @@ describe('claiming a seat by link', () => {
       const { node } = land()
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot make the key your decisions are signed with')
       expect(node.claim.state()).toBeUndefined()
+      expect(screen.queryByText(/needs the link you were sent/)).not.toBeInTheDocument()
       expectFlat()
     } finally {
       spy.mockRestore()
