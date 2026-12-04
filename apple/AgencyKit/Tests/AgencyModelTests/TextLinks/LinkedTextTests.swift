@@ -43,6 +43,39 @@ struct LinkedTextTests {
         }
     }
 
+    @Test("a percent-escape in the host is not a link: the reader sees one host and the system would open another", arguments: [
+        "https://google.com%2Eevil.test/", "https://google.com%40evil.test/", "https://evil.test%2F.google.com/", "https://evil.test%23.google.com/",
+        "https://evil.test%3F.google.com", "https://%65vil.test/", "https://example.com%/", "http://exa%6dple.com/x",
+    ])
+    func percentEscapesInTheHost(text: String) {
+        #expect(links(LinkedText.attributed("see \(text) now", repository: nil)).isEmpty, "\(text)")
+        #expect(links(LinkedText.reading(parsed(("words", text)), repository: nil)).isEmpty, "a Markdown link to \(text)")
+        #expect(URL(string: text).map(LinkTarget.isOpenable) != true, "\(text)")
+    }
+
+    @Test("an authority is a host of letters, digits, dots and hyphens and an optional port, and nothing else", arguments: [
+        "https://[::1]/", "https://example.com:/x", "https://example.com:80a/", "https://example.com:123456/", "https://exa_mple.com/", "https://-.test", "https://a..test/", "https://.test/",
+        "https://-a.test/", "https://a-.test/",
+    ])
+    func oddAuthorities(text: String) {
+        #expect(URL(string: text).map(LinkTarget.isOpenable) != true, "\(text)")
+        #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
+    }
+
+    @Test("a backslash ends the address: what is a link is what stands before it, and the host after it is not the target")
+    func backslash() {
+        let attributed = LinkedText.attributed("https://good.test\\@evil.test/x", repository: nil)
+        #expect(links(attributed) == ["https://good.test"], "the link is the characters that are drawn as one")
+        #expect(URL(string: "https://good.test\\@evil.test/x").map(LinkTarget.isOpenable) != true)
+    }
+
+    @Test("a host with a port, a trailing dot, capitals and digits stays a link, and the escapes of the path and the query stay")
+    func ordinaryAuthorities() {
+        for text in ["https://example.com:8080/x", "http://Example.COM./x", "https://192.168.0.1/a", "https://a-b.example.com/p%20q?x=%2F#f%23"] {
+            #expect(links(LinkedText.attributed(text, repository: nil)) == [text], "\(text)")
+        }
+    }
+
     @Test("a URL with a host that is not ASCII is not a link, and a URL ends where ASCII ends")
     func nonAsciiHost() {
         #expect(links(LinkedText.attributed("https://exаmple.com/x", repository: nil)).isEmpty, "a Cyrillic а in the host")
