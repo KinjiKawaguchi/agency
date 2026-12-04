@@ -7,11 +7,6 @@ name: desktop-windows-installer
 # here: that the compiler accepts the script, that the installer installs where it is told to, and that an upgrade and
 # an uninstall work. The release workflow (desktop-release.yml) runs the same two scripts on the real app.
 on:
-  pull_request:
-    paths:
-      - .github/workflows/desktop-windows-installer.yml
-      - desktop/release/windows/**
-      - desktop/release/common.sh
   workflow_call:
   workflow_dispatch:
 
