@@ -404,6 +404,27 @@ struct DeviceRemovalStoreTests {
         #expect(store.removalNotes[target.id] != nil && store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした: refused")
     }
 
+    @Test("a removal whose signature was not made: a cancel says nothing, a lock says what to do, any other says the app's words, with no sentence of the removal's before them")
+    func signingFails() async throws {
+        for (error, said) in [
+            (SigningFailure.cancelled, String?.none),
+            (SigningFailure.biometryLocked(.touchID, .iPhone), "Touch ID が使えなくなっています。iPhone のパスコードを入力して使えるようにしてから、もう一度試してください。"),
+            (SigningFailure.other, Ja.Failure.couldNotSign),
+            (DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .pending, message: nil)], cause: SigningFailure.other), Ja.Failure.couldNotSignSome),
+            (DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .pending, message: nil)], cause: SigningFailure.cancelled), nil),
+        ] as [(any Error, String?)] {
+            let remover = ScriptedRemover()
+            remover.set(.failure(error))
+            let store = store(ListSource(list([("acme", both)])), remover)
+            await store.refresh()
+            let target = try row(store, Keys.phone)
+            await store.remove(target)
+            #expect(store.removalFailures[target.id] == said, "\(error)")
+            #expect(store.removedNotice == nil && !store.didRemoveThisDevice)
+            #expect((store.removalNotes[target.id] != nil) == (error is DeviceChangePartlyAnswered), "the answer of an org that answered first stays, and only then (\(error))")
+        }
+    }
+
     @Test("a removal the client does not make is refused in words and nothing is asked of the node")
     func blocked() async throws {
         let source = ListSource(list([("acme", [device(Keys.own, "This phone"), device(Keys.phone, "Old phone")]), ("beta", [device(Keys.phone, "Old phone")])]))
