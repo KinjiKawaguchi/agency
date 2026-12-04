@@ -183,7 +183,7 @@ struct ConversationWireTests {
     }
 
     @Test("the count a read mark is answered with is a whole number from 0, and anything else is not a count", arguments: [#"{"unread":-1}"#, #"{"unread":1.5}"#, #"{"unread":"2"}"#, #"{}"#, #"{"unread":null}"#])
-    func readMarkOddCount(answer: String) {
+    func readMarkOddCount(answer: String) throws {
         #expect(throws: (any Error).self) { try JSONDecoder().decode(ConversationUnread.self, from: Data(answer.utf8)) }
         #expect(try JSONDecoder().decode(ConversationUnread.self, from: Data(#"{"unread":0}"#.utf8)).unread == 0)
     }
