@@ -300,6 +300,7 @@ costs="$(jq -r --arg shown "${shown}" '
     printf 'Every mutant that compiled was caught by a test.\n'
   fi
   if [ -n "${unconfirmed}" ]; then
+    # shellcheck disable=SC2016  # the backticks are for Markdown
     printf '**Not confirmed**: no test of the crate the line is in noticed a change to it, and the run had no time left to judge it by the tests of the whole workspace. It is probably a survivor: run it again, or judge it by hand with `cargo mutants --test-workspace=true --re <name>`.\n\n%s\n\n' "${unconfirmed}"
   fi
   if [ -n "${survivors}" ]; then
