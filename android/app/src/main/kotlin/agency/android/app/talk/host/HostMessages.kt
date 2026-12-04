@@ -154,6 +154,9 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     /** The caller joins this job before beginning durable retirement. */
+    fun isOpen(): Boolean = true
+    fun onClosed(callback: () -> Unit): () -> Unit = {}
+
     fun close(): Job {
         editors.values.forEach { it.close() }
         job.cancel()
