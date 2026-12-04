@@ -25,7 +25,12 @@ workflow.
   tries to read them and to reach the node, and fails if any attempt works.
 - Limits per container (CPU, memory, processes) and a cap on how many run at once, so that the members' sessions and the node keep their share.
 - Runner-side admission checks.
-- A job gets no secret that a hosted job does not get, and its `GITHUB_TOKEN` is read-only: a self-hosted job declares `permissions` with no write scope and no `id-token` (checked by `scripts/test/test_self_hosted_routing.py`).
+- A job gets no secret that a hosted job does not get, and its `GITHUB_TOKEN` is read-only. `scripts/test/test_self_hosted_routing.py` checks, over all the workflows, what a job that can run there must meet:
+  - its workflow is started only by `push`, `merge_group`, `pull_request` or `workflow_dispatch`; a reusable workflow qualifies only when every workflow that calls it does;
+  - it declares `permissions` with no write scope and no `id-token`, and for a reusable workflow the grant of each call counts too (a reusable job's token is capped by its caller's grant, and a reusable workflow without `permissions` inherits it);
+  - it has no `container:`, `services:`, or step that uses docker, sudo or apt;
+  - a call of a reusable workflow that can reach such a job passes no `secrets:`, and never `secrets: inherit`;
+  - the release and publish jobs stay on hosted runners.
 
 ## Rollback
 
