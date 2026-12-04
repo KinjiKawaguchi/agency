@@ -38,7 +38,7 @@ jobs:
   # diff starts: it can predate the picker.
   changes:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       repo: ${{ steps.pick.outputs.repo }}
@@ -167,7 +167,9 @@ jobs:
   pr-result:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
     if: always()
-    runs-on: ubuntu-latest
+    # The run of an edit that runs no check waits for the run it repeats, up to two hours. It stays on a hosted runner on purpose: on freccia each
+    # such edit would hold one of the few slots for that long, and a burst of edits could take the pool. Every other event picks its runner by LINUX_RUNNER.
+    runs-on: ${{ github.event.action == 'edited' && !github.event.changes.base && 'ubuntu-latest' || (vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest') }}
     # An edit waits for the run it repeats the result of (at most WAIT_MINUTES, 120), which a run of the checks may take that long to end.
     timeout-minutes: ${{ github.event.action == 'edited' && !github.event.changes.base && 130 || 5 }}
     permissions:
