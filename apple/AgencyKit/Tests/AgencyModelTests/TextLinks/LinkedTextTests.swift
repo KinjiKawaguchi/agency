@@ -82,6 +82,33 @@ struct LinkedTextTests {
         #expect(URL(string: text).map(LinkTarget.isOpenable) != true, "\(text)")
     }
 
+    @Test("the shared address space, the benchmark range, multicast and the reserved top of the space are not links, at both edges of each", arguments: [
+        "http://100.64.0.0/", "http://100.100.100.100/", "http://100.127.255.255/", "http://198.18.0.1/", "http://198.19.255.255/", "http://224.0.0.1/", "http://239.255.255.250/",
+        "http://240.0.0.1/", "http://255.255.255.255/", "http://250.1.2.3:8080/x",
+    ])
+    func moreReservedAddresses(text: String) {
+        #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
+        #expect(links(LinkedText.reading(parsed(("words", text)), repository: nil)).isEmpty, "a Markdown link to \(text)")
+    }
+
+    @Test("a name of one label, and a name of a network that is not the internet's, are not links", arguments: [
+        "http://freccia/", "http://freccia./", "http://FRECCIA:8080/x", "http://printer.local/", "http://a.b.LOCAL/", "http://local/", "http://home.arpa/", "http://router.home.arpa/",
+        "http://app.internal/", "http://internal/", "http://nas.lan/", "http://lan/",
+    ])
+    func privateNames(text: String) {
+        #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
+        #expect(links(LinkedText.reading(parsed(("words", text)), repository: nil)).isEmpty, "a Markdown link to \(text)")
+    }
+
+    @Test("the addresses and names next to those, and public names that only contain them, stay links")
+    func neighbours() {
+        let texts = [
+            "http://100.63.255.255/", "http://100.128.0.0/", "http://198.17.255.255/", "http://198.20.0.0/", "http://223.255.255.255/", "https://example.com/", "https://local.example.com/",
+            "https://notlocal.test/", "https://lan.example.org/", "https://internal.example.org/", "https://x.myhome.arpa/", "https://a.b/",
+        ]
+        for text in texts { #expect(links(LinkedText.attributed(text, repository: nil)) == [text], "\(text)") }
+    }
+
     @Test("a public address in dotted decimal, and a name that only looks like localhost, stay links")
     func publicHosts() {
         for text in ["https://8.8.8.8/", "http://172.15.255.255/", "http://172.32.0.1/", "https://192.169.0.1/", "https://169.255.0.1/", "https://1.2.3.4:8080/x", "https://localhost.example.com/", "https://notlocalhost.test/", "https://0.example.com/"] {
