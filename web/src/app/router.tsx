@@ -10,6 +10,7 @@ import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { SendingTray } from '../outbox/SendingTray'
 import { MainNav } from './MainNav'
+import { NodeNoticeLine } from './NodeNoticeLine'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from './lazyPage'
 
@@ -53,6 +54,7 @@ function AppShell({ path }: { path: string }) {
     <div className="shell">
       <MainNav />
       <div className="shell-body">
+        <NodeNoticeLine />
         <ShellTop />
         <Notices />
         <main className="page">
