@@ -26,6 +26,9 @@ describe('recently decided', () => {
     const [held] = (await recent()).getAllByRole('listitem')
     expect(held).toHaveTextContent('Which hosting plan should the landing page use?')
     expect(held).not.toHaveTextContent(/try|tried|error|delivered/i)
+    // A decision the node holds says nothing of a refusal: it is on its way.
+    expect(held).not.toHaveTextContent('did not accept')
+    expect((held as HTMLElement).querySelector('.decided-detail')).toBeNull()
   })
 
   it('gives the reason a team’s node refused a decision', async () => {
