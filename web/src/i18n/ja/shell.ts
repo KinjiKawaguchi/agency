@@ -21,7 +21,7 @@ export const app: Messages['app'] = {
   writeTooLarge: '大きすぎて、ノードが受け取れません。小さくしてください。',
   writeBusy: 'ノードが、受け付ける速さを抑えています。少し待って、もう一度試してください。',
   writeNotAccepted: 'ノードが受け付けませんでした。',
-  writeRefused: (reason: string) => `ノードが受け付けませんでした: ${reason}`,
+  writeRefused: (reason: string) => `ノードが受け付けませんでした: 「${reason}」`,
   writeFailure: (head: string, tail: string) => `${head}${tail}`,
   signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {

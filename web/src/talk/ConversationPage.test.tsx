@@ -314,7 +314,7 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       // The sending tray at the foot of the page says the same of it: this is what the conversation itself shows.
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
-      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: refused')
+      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: “refused”')
       expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
     })
   })

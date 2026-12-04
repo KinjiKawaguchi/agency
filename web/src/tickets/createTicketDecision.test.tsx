@@ -85,7 +85,7 @@ describe('a new ticket kept in the browser', () => {
   it.each([
     [404, 'not found', 'This team’s board does not take tasks from here.'],
     [403, 'only the owner of this team creates a ticket', 'Only this team’s owner can make a task here.'],
-    [400, 'malformed title', 'The node did not accept it: malformed title'],
+    [400, 'malformed title', 'The node did not accept it: “malformed title”'],
   ])('tells a refusal with %s in the page’s words, or the node’s own, and offers only to discard it', async (status, message, words) => {
     const node = createTestNode({ createTicket: true })
     const client = createApiClient(async (request) => (isEnvelopes(request) ? json({ error: message }, status) : node.handle(request)))

@@ -22,7 +22,7 @@ export const app = {
   writeTooLarge: 'This is too large for the node to take. Make it smaller.',
   writeBusy: 'The node is limiting how fast it takes this. Wait a moment, then try again.',
   writeNotAccepted: 'The node did not accept it.',
-  writeRefused: (reason: string) => `The node did not accept it: ${reason}`,
+  writeRefused: (reason: string) => `The node did not accept it: “${reason}”`,
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {

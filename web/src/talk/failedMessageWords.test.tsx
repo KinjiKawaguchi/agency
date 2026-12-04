@@ -41,13 +41,13 @@ describe('what a message that did not go says of why', () => {
 
   it.each([400, 409])('keeps the node’s own reason after our words for a %s', async (status) => {
     const row = await stoppedWith(status, 'en', 'Please look at #12')
-    await waitFor(() => expect(row).toHaveTextContent(`Not sent. The node did not accept it: ${PROBE}`))
+    await waitFor(() => expect(row).toHaveTextContent(`Not sent. The node did not accept it: “${PROBE}”`))
   })
 
   it.each([
     [403, '送れませんでした。このノードでは、この操作は許されていません。'],
     [413, '送れませんでした。大きすぎて、ノードが受け取れません。小さくしてください。'],
-    [409, `送れませんでした。ノードが受け付けませんでした: ${PROBE}`],
+    [409, `送れませんでした。ノードが受け付けませんでした: 「${PROBE}」`],
   ])('says it in Japanese for a %s, and the node’s English only as the reason of a refusal', async (status, words) => {
     const row = await stoppedWith(status, 'ja', 'お願いします')
     await waitFor(() => expect(row).toHaveTextContent(words))

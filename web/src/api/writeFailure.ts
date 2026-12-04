@@ -22,6 +22,23 @@ export function writeFailureKind(status: number | undefined): WriteFailureKind {
   return 'couldNotAnswer'
 }
 
+/** The longest reason of the node a line shows, counting the ellipsis, by code point as the node counts. */
+const MAX_REASON = 200
+
+// The closing quotes of the two languages and the plain one: a reason that held one would end the quotation early and the rest would read as ours.
+const CLOSING_QUOTES = /[”」"]/g
+
+/**
+ * The node's reason as it is quoted: the closing quotes taken out, the spaces around it too (so that a reason of spaces is none), hidden characters made visible, cut with an ellipsis when it is longer than a line should carry. Nothing when
+ * nothing is left.
+ */
+export function quotableReason(reason: string | undefined): string {
+  const unquoted = (reason ?? '' /* stand-in-ok(optional): a refusal may come with no reason, and then it says only that it was not accepted */).replace(CLOSING_QUOTES, '').trim()
+  const characters = [...printable(unquoted)]
+  if (characters.length <= MAX_REASON) return characters.join('')
+  return `${characters.slice(0, MAX_REASON - 1).join('').trimEnd()}…`
+}
+
 /**
  * What a failed write says of what happened, in our words, from the status of the node's answer (nothing when it gave none) and the reason it gave. The reason is shown only
  * for a 400 and a 409, where it is the content; a refusal that came with none says that it was not accepted.
@@ -31,7 +48,7 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
     case 'unreachable':
       return t.app.unreachable
     case 'refused': {
-      const shown = printable((reason ?? '' /* stand-in-ok(optional): a refusal may come with no reason, and then it says only that it was not accepted */).trim())
+      const shown = quotableReason(reason)
       return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
     }
     case 'forbidden':

@@ -239,7 +239,7 @@ describe('writing to an agent', () => {
     await user.type(await field(), 'Please look at #12')
     await sendNow(user)
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please look at #12')).closest('li') as HTMLElement
-    await waitFor(() => expect(row).toHaveTextContent('Not sent. The node did not accept it: only the owner of this team writes to its agents'))
+    await waitFor(() => expect(row).toHaveTextContent('Not sent. The node did not accept it: “only the owner of this team writes to its agents”'))
     expect(await field()).toHaveValue('')
     // The tray keeps it in view from anywhere, and points to the conversation: its buttons are the conversation's.
     const tray = screen.getByRole('region', { name: 'Sending messages' })
@@ -262,7 +262,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'Hello')
     await sendNow(user)
-    expect(await screen.findAllByText(/Not sent\. The node did not accept it: only the \?owner writes/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/Not sent\. The node did not accept it: “only the \?owner writes/)).not.toHaveLength(0)
     expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
@@ -272,7 +272,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'first')
     await sendNow(user)
-    await screen.findAllByText(/Not sent\. The node did not accept it: refused/)
+    await screen.findAllByText(/Not sent\. The node did not accept it: “refused”/)
     await user.type(await field(), 'second')
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('first')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Discard' }))
@@ -341,7 +341,7 @@ describe('writing to an agent', () => {
       await sendNow(user)
       const thread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
       const row = (await thread.findByText('Please look at #12')).closest('li') as HTMLElement
-      await waitFor(() => expect(row).toHaveTextContent('Not sent. The node did not accept it: only the owner writes to its agents'))
+      await waitFor(() => expect(row).toHaveTextContent('Not sent. The node did not accept it: “only the owner writes to its agents”'))
       return { row, node }
     }
 

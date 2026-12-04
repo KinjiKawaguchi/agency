@@ -58,7 +58,7 @@ describe('what a task that did not go says of why, in the tray', () => {
 
   it.each([400, 409])('keeps the node’s reason when it refused with a %s', async (status) => {
     const row = await tried(() => json({ error: PROBE }, status))
-    await waitFor(() => expect(row()).toHaveTextContent(`The node did not accept it: ${PROBE}`))
+    await waitFor(() => expect(row()).toHaveTextContent(`The node did not accept it: “${PROBE}”`))
   })
 
   it('says it in Japanese, and the node’s English only as the reason of a refusal', async () => {
