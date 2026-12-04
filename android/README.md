@@ -741,6 +741,9 @@ keep interim guesses separate and pass only final results from the current
 visible conversation. Permission, recognition-service consent, settings and
 microphone UI are not enabled by this boundary.
 
+The composer's [shared field editor](inbox/src/main/kotlin/agency/android/talk/composer/README.md)
+binds final text to the current field and cursor without signing or sending it.
+
 `TextRecognitionListener` projects Android callbacks into text and fixed event
 categories. It drops callbacks when the caller's current-session predicate is
 false and ignores audio buffers without reading or retaining them. Partial text

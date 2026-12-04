@@ -15,8 +15,6 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 
@@ -32,12 +30,12 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
     val label = shownLabel(state.label)
     val draftNotKept = draftSaveFailed && state.draft.isNotEmpty()
     val draftNotRead = draftUnreadable && state.draft.isEmpty()
-    var editor by remember(state.session) { mutableStateOf(TextFieldValue(state.draft)) }
-    val field = if (editor.text == state.draft) editor else TextFieldValue(state.draft, TextRange(state.draft.length))
+    val editor = fieldEditor ?: remember(state.scope, state.session) { MessageEditor(state) }
+    val field = editor.field(state)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         MessageAvailability(state, words, onAdd, draftNotKept || draftUnreadable, signInNotice)
-        OutlinedTextField(field, { editor = it; onEdit(it.text) }, Modifier.fillMaxWidth().testTag("message-field")
+        OutlinedTextField(field, { editor.edit(it, onEdit) }, Modifier.fillMaxWidth().testTag("message-field")
             .onPreviewKeyEvent { event ->
                 val shortcut = event.key == Key.Enter && (event.isCtrlPressed || event.isMetaPressed)
                 if (shortcut && event.type == KeyEventType.KeyDown && field.composition == null && state.canSubmit) onSubmit()
