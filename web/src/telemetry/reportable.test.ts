@@ -26,6 +26,10 @@ const usedTemplates = (): Set<string> => {
  */
 const NOT_REPORTED: Readonly<Record<string, string>> = {
   'POST /api/telemetry': 'the report itself is never timed',
+  // The node serves the plugins with the node part of #1535; its table then lists them, and these lines go.
+  'GET /api/plugins': 'no node serves it yet, so its table does not list it',
+  'POST /api/plugins/{plugin}/on': 'no node serves it yet, so its table does not list it',
+  'POST /api/plugins/{plugin}/off': 'no node serves it yet, so its table does not list it',
 }
 
 describe('the routes the page may name in a report', () => {
