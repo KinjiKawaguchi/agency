@@ -8,6 +8,7 @@
 | `Press` | `press` checks enabled, the target language's chosen mode and consent, availability, permission and visible target; `start` creates exactly the selected recognizer. |
 | `Change` / `Revoke` | The caller changes a target/gate; `valid` rejects callbacks immediately and `reconcile` stops the resource. |
 | `Result` | `TextRecognitionListener` checks the capture token and gate before `receive`; partial text stays separate. |
+| `BeginSend` / `Submit` | `VoiceInput.submit` invalidates the editor lease, stops recognition and completes cleanup before invoking the signing callback. |
 | `Stop` / `Close` | `retire` invalidates before platform cleanup; `close` also permanently prevents another start. |
 | `Release` | `VoiceSession.close`; the Android adapter calls cancel and destroys in a finally block. |
 | `Commit` | After cleanup, `receive` rechecks the target and retirement marker before handing final text to the editor. |
@@ -15,6 +16,7 @@
 Bounds: two distinct capture tokens, one original and one changed target lease,
 two languages, independent mode choices and consent for each language, independent
 local/service availability, every initial enabled/permission/visibility combination,
+one explicit Send split across invalidation, cleanup and the callback,
 and permission revocation. Target leases abstract home, account,
 admission session, conversation, draft revision, cursor and language. Changes to
 these never reuse a lease: typing the same words again is still a newer edit.
@@ -25,9 +27,9 @@ by `SpokenEditTest`. No liveness/fairness assumption requires a service to answe
 Invariants hold that creation is gated, the selected mode is preserved, callbacks
 belong to the current capture, only current final text can reach the editor,
 each capture contributes at most once, and at most one recognizer is owned.
-Thirteen deliberate breaks pin these invariants, including borrowing the other
+Fourteen deliberate breaks pin these invariants, including borrowing the other
 language's consent, selecting from availability, ignoring availability, an old capture callback,
-a pending final result after explicit Stop, and delivery before resource release.
+a pending final result after explicit Stop, delivery before resource release, and signing before cleanup.
 
 The model exposes cleanup and final delivery as separate steps to explore a
 callback or invalidation during cleanup. Production calls and gate changes must
@@ -40,14 +42,20 @@ a failing recognition service physically stopped its microphone.
 The caller supplies truthful persisted per-language choices, platform capabilities,
 permission and current-session information. `press` resolves the target language's
 choice itself; a single precomputed consent boolean cannot authorize it.
-This slice does not yet connect a microphone button, permission launcher,
-settings store or the composer. The caller must call `stop` before Send,
-backgrounding, navigation or disconnect, and `close` at disposal. Host wiring
-must test each of these events; the controller tests alone do not prove that a
-screen invokes them. Discovery reports both capabilities without selecting either and makes no recognizer;
-a chosen local mode that is unavailable cannot start, and local creation never falls
-back to a generic service. The manifest declares `RECORD_AUDIO` and service
-visibility, but no app entry point starts this controller yet.
+`VoiceInput` reads the current draft and the shared `MessageEditor`, so field
+changes reject callbacks before a render. `VoiceLifetime` stops synchronously on
+pause/stop and closes on disposal or admitted-host close. Navigation and window
+focus events stop before another frame, including a leave-and-return sequence.
+The host calls the same `submit` wrapper for the button and keyboard shortcut.
+The production settings store lives in the application no-backup directory;
+changing enabled/language/mode stops before persistence. Permission answers never
+start recognition: another explicit microphone press is required.
+
+Discovery reports both capabilities without selecting either and makes no
+recognizer; unavailable local mode never falls back to a generic service. JVM
+criteria and actual host Compose tests pin these call sites. The model abstracts
+Android lifecycle/permission events as gate changes or Stop/Close; it assumes
+they are delivered on the UI dispatcher and does not model the OS scheduler.
 
 ```sh
 python3 -I scripts/ci/check_tla.py --spec-dir spec/android-voice --module VoiceCapture

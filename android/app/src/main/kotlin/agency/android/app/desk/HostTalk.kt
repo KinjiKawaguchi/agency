@@ -22,9 +22,18 @@ internal class HostTalk(private val scope: CoroutineScope, private val io: Corou
     val state = mutable.asStateFlow()
     private var job: Job? = null
     private var generation = 0L
+    private var navigationListeners: Map<Any, () -> Unit> = emptyMap()
+
+    fun onNavigation(callback: () -> Unit): () -> Unit {
+        val token = Any()
+        navigationListeners = navigationListeners + (token to callback)
+        return { navigationListeners = navigationListeners - token }
+    }
+    private fun navigating() { navigationListeners.values.forEach { it() } }
 
     fun open(read: suspend () -> Conversations) {
         if (state.value.denied || state.value.reading) return
+        navigating()
         val turn = ++generation
         job?.cancel()
         mutable.value = HostTalkState(visible = true, reading = true)
@@ -46,12 +55,14 @@ internal class HostTalk(private val scope: CoroutineScope, private val io: Corou
     fun refresh() { mutable.value = state.value.copy(refresh = state.value.refresh + 1) }
 
     fun select(key: ConversationKey?) {
+        navigating()
         if (state.value.client != null && !state.value.denied) mutable.value = state.value.copy(selected = key)
     }
 
     fun deny() { reset(); mutable.value = HostTalkState(denied = true) }
     fun hide() { val denied = state.value.denied; reset(); mutable.value = HostTalkState(denied = denied) }
     fun reset() {
+        navigating()
         generation++; job?.cancel(); job = null
         mutable.value = HostTalkState()
     }

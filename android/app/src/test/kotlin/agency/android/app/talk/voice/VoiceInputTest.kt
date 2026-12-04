@@ -35,6 +35,17 @@ class VoiceInputTest {
         assertEquals(1, f.sessions.size)
     }
 
+    @Test fun `permission restored in Android settings clears the notice only on a new press`() {
+        val f = InputFixture(); f.mode = VoiceMode.LOCAL; f.allowed = false
+        assertEquals(VoicePress.PERMISSION, f.input.press())
+        f.input.permissionResult(false)
+        assertTrue(f.input.state.value.permissionRefused)
+        f.allowed = true; f.input.reconcile()
+        assertTrue(f.sessions.isEmpty())
+        assertEquals(VoicePress.STARTED, f.input.press())
+        assertFalse(f.input.state.value.permissionRefused)
+    }
+
     @Test fun `off opens settings and changing language never carries service consent across`() {
         val f = InputFixture(); f.input.enabled(false)
         assertEquals(VoicePress.SETTINGS, f.input.press())

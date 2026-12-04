@@ -12,6 +12,21 @@ import kotlin.coroutines.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HostTalkTest {
+    @Test fun `navigation notifies synchronously even when the same conversation is selected again`() = runTest {
+        TalkTestNode().use { node ->
+            val host = HostTalk(this, StandardTestDispatcher(testScheduler))
+            host.open { node.client() }; advanceUntilIdle()
+            val key = ConversationKey("acme", "app", "alice")
+            host.select(key)
+            var seen = emptyList<ConversationKey?>()
+            val remove = host.onNavigation { seen = seen + host.state.value.selected }
+            host.select(null); host.select(key); host.hide()
+            assertEquals(listOf(key, null, key), seen)
+            remove(); host.reset()
+            assertEquals(3, seen.size)
+        }
+    }
+
     @Test fun `hide reset and denial drop client selection and late replies`() = runTest {
         TalkTestNode().use { node ->
             val client = node.client()

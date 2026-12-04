@@ -34,7 +34,10 @@ internal fun HostTalkScreen(state: HostTalkState, model: HostModel, interactive:
         active = resumed && LocalWindowInfo.current.isWindowFocused && interactive, refresh = state.refresh, readMarks = state.readMarks,
         writing = { conversation, agent, read -> host.messages?.let {
             agency.android.app.talk.host.hostMessageWriting(it, conversation, agent, interactive,
-                { it.refresh(); read(); model.refreshTalk() }, { model.talk.hide(); model.selectOrg(conversation.org) })
+                { it.refresh(); read(); model.refreshTalk() }, { model.talk.hide(); model.selectOrg(conversation.org) },
+                visible = { model.talk.state.value.let { now -> now.visible && now.client === client &&
+                    now.selected == conversation.key } && model.state.value.messages === it &&
+                    model.departure.state.value == null }, onNavigation = model.talk::onNavigation)
         } })
     else Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())

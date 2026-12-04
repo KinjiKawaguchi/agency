@@ -2,16 +2,17 @@
 EXTENDS Naturals, FiniteSets, TLC
 VARIABLES language, choices, consents, available, enabled, permission, visible, mode, epoch, closed,
           active, nextId, leases, selected, resources, closing, pending,
-          isFinal, writes, startOK, deliveryOK, cancelled, callbackOK
+          isFinal, writes, startOK, deliveryOK, cancelled, callbackOK, sending, sent, sendOK
 vars == <<language, choices, consents, available, enabled, permission, visible, mode, epoch, closed,
           active, nextId, leases, selected, resources, closing, pending,
-          isFinal, writes, startOK, deliveryOK, cancelled, callbackOK>>
+          isFinal, writes, startOK, deliveryOK, cancelled, callbackOK, sending, sent, sendOK>>
 Ids == 0..1
 None == 2
 Allowed == enabled /\ permission /\ visible /\ available[mode] /\ (mode = 0 \/ consents[language])
 Authorized == enabled /\ permission /\ visible /\ available[choices[language]]
               /\ (choices[language] = 0 \/ consents[language])
-Init == /\ language \in 0..1 /\ choices \in [0..1 -> 0..1]
+Init == /\ sending = FALSE /\ sent = FALSE /\ sendOK = TRUE
+        /\ language \in 0..1 /\ choices \in [0..1 -> 0..1]
         /\ consents \in [0..1 -> BOOLEAN] /\ available \in [0..1 -> BOOLEAN]
         /\ enabled \in BOOLEAN
         /\ permission \in BOOLEAN /\ visible \in BOOLEAN /\ mode = choices[language]
@@ -22,22 +23,22 @@ Init == /\ language \in 0..1 /\ choices \in [0..1 -> 0..1]
         /\ startOK = TRUE /\ deliveryOK = TRUE /\ cancelled = {} /\ callbackOK = TRUE
 
 Press == /\ nextId < 2 /\ active = None /\ closing = None /\ pending = None
-         /\ ~closed /\ Allowed
+         /\ ~closed /\ Allowed /\ ~sending
          /\ active' = nextId /\ nextId' = nextId + 1
          /\ leases' = [leases EXCEPT ![nextId] = epoch]
          /\ selected' = [selected EXCEPT ![nextId] = mode]
          /\ resources' = resources \cup {nextId}
          /\ startOK' = (startOK /\ Authorized /\ mode = choices[language] /\ ~closed)
-         /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode, epoch,
+         /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode, epoch,
                         closed, closing, pending, isFinal, writes, deliveryOK, cancelled, callbackOK>>
 
 \* A different home/account/session/conversation/edit/language is a new lease.
 Change == /\ epoch = 0 /\ epoch' = 1
-          /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode, closed,
+          /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode, closed,
                          active, nextId, leases, selected, resources, closing,
                          pending, isFinal, writes, startOK, deliveryOK, cancelled, callbackOK>>
 Revoke == /\ permission /\ permission' = FALSE
-          /\ UNCHANGED <<language, choices, consents, available, enabled, visible, mode, epoch, closed,
+          /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, visible, mode, epoch, closed,
                          active, nextId, leases, selected, resources, closing,
                          pending, isFinal, writes, startOK, deliveryOK, cancelled, callbackOK, cancelled, callbackOK>>
 
@@ -45,19 +46,19 @@ Stop == /\ (active # None \/ pending # None)
         /\ closing' = IF active # None THEN active ELSE closing
         /\ active' = None /\ pending' = None
         /\ cancelled' = cancelled \cup ({active, pending} \ {None})
-        /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode, epoch,
+        /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode, epoch,
                        closed, nextId, leases, selected, resources, isFinal,
                        writes, startOK, deliveryOK, callbackOK>>
 Close == /\ ~closed /\ closed' = TRUE
          /\ closing' = IF active # None THEN active ELSE closing
          /\ active' = None /\ pending' = None
          /\ cancelled' = cancelled \cup resources
-        /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode, epoch,
+        /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode, epoch,
                         nextId, leases, selected, resources, isFinal,
                         writes, startOK, deliveryOK, callbackOK, callbackOK>>
 Release == /\ closing # None /\ resources' = resources \ {closing}
            /\ closing' = None
-           /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode, epoch,
+           /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode, epoch,
                           closed, active, nextId, leases, selected, pending,
                           isFinal, writes, startOK, deliveryOK, callbackOK, callbackOK, cancelled, callbackOK>>
 
@@ -66,7 +67,7 @@ Result(id, final) == /\ id = active /\ leases[id] = epoch /\ Allowed /\ ~closed
                     /\ pending' = id /\ isFinal' = final
                     /\ closing' = id /\ active' = None
                     /\ callbackOK' = (callbackOK /\ id = active /\ leases[id] = epoch /\ id \notin cancelled)
-                    /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode,
+                    /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode,
                                    epoch, closed, nextId, leases, selected,
                                    resources, writes, startOK, deliveryOK, cancelled>>
 Commit == /\ pending # None /\ closing = None
@@ -75,10 +76,25 @@ Commit == /\ pending # None /\ closing = None
           /\ deliveryOK' = (deliveryOK /\ leases[pending] = epoch
                            /\ Allowed /\ ~closed /\ isFinal /\ pending \notin resources /\ pending \notin cancelled)
           /\ pending' = None
-          /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible, mode, epoch,
+          /\ UNCHANGED <<sending, sent, sendOK, language, choices, consents, available, enabled, permission, visible, mode, epoch,
                          closed, active, nextId, leases, selected, resources,
                          closing, isFinal, startOK, cancelled, cancelled, callbackOK>>
-Next == Press \/ Change \/ Revoke \/ Stop \/ Close \/ Release \/ Commit
+\* The host invalidates first, waits for cleanup, then invokes the signing callback.
+BeginSend == /\ ~sending /\ ~sent /\ ~closed
+             /\ sending' = TRUE
+             /\ closing' = IF active # None THEN active ELSE closing
+             /\ active' = None /\ pending' = None
+             /\ cancelled' = cancelled \cup ({active, pending} \ {None})
+             /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible,
+                            mode, epoch, closed, nextId, leases, selected, resources, isFinal,
+                            writes, startOK, deliveryOK, callbackOK, sent, sendOK>>
+Submit == /\ sending /\ closing = None /\ active = None /\ pending = None /\ ~closed
+          /\ sending' = FALSE /\ sent' = TRUE
+          /\ sendOK' = (sendOK /\ resources = {} /\ active = None /\ pending = None)
+          /\ UNCHANGED <<language, choices, consents, available, enabled, permission, visible,
+                         mode, epoch, closed, active, nextId, leases, selected, resources, closing,
+                         pending, isFinal, writes, startOK, deliveryOK, cancelled, callbackOK>>
+Next == BeginSend \/ Submit \/ Press \/ Change \/ Revoke \/ Stop \/ Close \/ Release \/ Commit
         \/ (\E id \in Ids, final \in BOOLEAN : Result(id, final))
 Spec == Init /\ [][Next]_vars
 
@@ -91,5 +107,6 @@ CurrentCallback == callbackOK
 SelectedMode == \A i \in Ids : selected[i] = choices[language]
 CurrentFinalOnly == deliveryOK
 AtMostOnce == \A i \in Ids : writes[i] <= 1
+StoppedBeforeSend == sendOK
 OneRecognizer == Cardinality(resources) <= 1
 =============================================================================

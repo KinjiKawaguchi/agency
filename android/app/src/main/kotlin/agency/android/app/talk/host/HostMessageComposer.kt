@@ -13,13 +13,16 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun hostMessageWriting(host: HostMessages, conversation: Conversation, agent: TalkableAgent?,
-    interactive: Boolean, onRead: () -> Unit, onAdd: () -> Unit,
+    interactive: Boolean, onRead: () -> Unit, onAdd: () -> Unit, visible: () -> Boolean = { interactive },
+    onNavigation: (() -> Unit) -> (() -> Unit) = { {} },
 ): ConversationWriting {
     val language = LocalConfiguration.current.locales[0].language
     val words = TalkWords.forLanguage(language)
     val kept by host.state.collectAsState()
     val editor = remember(host, conversation.key) { host.editor(conversation.key, conversation.label) }
     val draft by editor.state.collectAsState()
+    val field = remember(editor) { MessageEditor(editor.state.value.composition) }
+    val voice = rememberHostVoice(host, editor, field, visible, onNavigation)
     val entries = (kept as? KeptMessagesRead.Ready)?.entries?.filter { it.content().key == conversation.key }
     val rows = entries?.map { entry ->
         val content = entry.content()
@@ -38,10 +41,14 @@ internal fun hostMessageWriting(host: HostMessages, conversation: Conversation, 
     }, composer = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val composition = draft.composition.let { if (interactive) it else it.copy(readiness = MessageReadiness.READING) }
-            MessageComposer(composition, editor::edit, { if (interactive) host.submit(conversation.key) },
+            MessageComposer(composition, editor::edit, {
+                val send = { if (interactive) host.submit(conversation.key) }
+                if (voice != null) voice.input.submit(send) else send()
+            }, fieldEditor = field, voiceControl = { voice?.Button(interactive) },
                 custodyNote = custodyNote(agent, composition.readiness, words, language), onAdd = onAdd,
                 draftSaveFailed = draft.saveFailed, draftUnreadable = draft.unreadable,
                 signInNotice = words.text("host.signIn").takeIf { entries?.any { it.phase == MessagePhase.SIGN_IN } == true })
+            voice?.Feedback()
             if (kept == KeptMessagesRead.Unreadable)
                 TextButton(onClick = onRead, enabled = interactive) { Text(words.text("retry")) }
         }

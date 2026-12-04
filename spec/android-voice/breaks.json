@@ -128,5 +128,15 @@
         "visible"
       ]
     ]
+  },
+  {
+    "break": "sign before capture cleanup finishes",
+    "invariant": "StoppedBeforeSend",
+    "edits": [
+      [
+        "Submit == /\\ sending /\\ closing = None",
+        "Submit == /\\ sending"
+      ]
+    ]
   }
 ]

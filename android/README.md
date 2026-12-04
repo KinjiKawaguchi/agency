@@ -764,8 +764,8 @@ Creation requires a press plus enabled/consent/permission/visibility gates. A
 changed target or a stopped capture cannot update the draft. The lifecycle's
 [bounds and caller contract](../spec/android-voice/README.md) include cleanup
 before final-text delivery. The manifest declares microphone permission and
-recognition-service visibility; the microphone button, permission launcher,
-settings and composer connection remain separate work.
+recognition-service visibility. The host connects the microphone, permission
+launcher, settings pane and shared editor; both Send paths stop capture first.
 
 `VoiceSettingsPane` is the reusable voice-only settings content: enabled state,
 spoken language, an explicit local/service choice and service consent for each
@@ -785,6 +785,6 @@ local for both languages, even with consent; seven-byte records keep each mode.
 File sync precedes atomic replacement; an eight-byte read rejects trailing data. Interrupted temporary files are never read.
 These are convenience preferences: loss of a replacement on power failure can
 restore a previously kept choice. The host must provide a private no-backup
-directory and serialize changes; no production entry point constructs this store
-or opens the pane yet. Permission, visibility and an explicit microphone press
-remain independent requirements when the host connects it.
+directory and serialize changes; `AgencyApplication` supplies that single owner.
+Permission, visibility and an explicit microphone press remain independent
+requirements. See [voice host boundaries](app/src/main/kotlin/agency/android/app/talk/voice/README.md).

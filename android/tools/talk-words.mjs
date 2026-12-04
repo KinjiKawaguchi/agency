@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 
 const native = {
   en: {
+    "voice.microphone": "Microphone access is not allowed. Allow it for this app in Android settings to speak. You can keep typing.",
+    "voice.network": "The speech recognition service did not answer. You can keep typing.",
+    "voice.unsupported": "This app cannot recognize this language here. Pick the other one, or keep typing.",
     "voice.mode": "How speech is turned into text",
     "voice.local": "On this Android device",
     "voice.service": "Android’s speech recognition service",
@@ -32,6 +35,9 @@ const native = {
     'composer.custodyTakes': 'This team takes messages only from a key kept in {taken}. This app’s key is kept in {own}, so what you send is shown as not delivered.',
   },
   ja: {
+    "voice.microphone": "マイクの使用が許可されていません。話すには、Android の設定でこのアプリに許可してください。入力は続けられます。",
+    "voice.network": "音声認識サービスから応答がありませんでした。入力は続けられます。",
+    "voice.unsupported": "このアプリでは、この言語を認識できません。もう一方の言語を選ぶか、入力を続けてください。",
     "voice.mode": "文字にする方法",
     "voice.local": "この Android の中",
     "voice.service": "Android の音声認識サービス",
@@ -82,7 +88,7 @@ for (const language of ['en', 'ja']) {
   const expected = {
     ...Object.fromEntries(['use', 'language', 'agree', 'agreed'].map(key => [`voice.${key}`, settingsScreen.voice[key]])),
     'voice.japanese': settingsScreen.voice.languages['ja-JP'], 'voice.english': settingsScreen.voice.languages['en-US'],
-    'voice.offTitle': talk.voice.offTitle,
+    'voice.offTitle': talk.voice.offTitle, 'voice.failed': talk.voice.problems.failed,
     ...Object.fromEntries(['list', 'unavailable', 'empty', 'teamsMissing', 'awaitingReply', 'noConversation',
       'back', 'reading', 'nothingWritten', 'notFound', 'away', 'youWrote',
       'states.working', 'states.idle', 'states.away', 'head.teams', 'head.noMatch', 'held']

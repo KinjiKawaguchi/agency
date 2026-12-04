@@ -23,7 +23,7 @@ import java.text.NumberFormat
 fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmit: () -> Unit,
     modifier: Modifier = Modifier, custodyNote: String? = null, onAdd: (() -> Unit)? = null,
     draftSaveFailed: Boolean = false, draftUnreadable: Boolean = false, signInNotice: String? = null,
-    fieldEditor: MessageEditor? = null,
+    fieldEditor: MessageEditor? = null, voiceControl: @Composable () -> Unit = {},
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val words = TalkWords.forLanguage(locale.language)
@@ -52,6 +52,7 @@ fun MessageComposer(state: MessageComposition, onEdit: (String) -> Unit, onSubmi
             if (state.submission != null) Text(words.text("composer.sending"),
                 Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall)
+            voiceControl()
             FilledIconButton(onClick = onSubmit, enabled = state.canSubmit,
                 modifier = Modifier.size(44.dp).semantics { stateDescription = words.text("composer.sendWith") }) {
                 TalkIcon(R.drawable.talk_send, words.text("icon.send"))

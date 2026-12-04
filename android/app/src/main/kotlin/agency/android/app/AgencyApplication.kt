@@ -18,6 +18,10 @@ import agency.android.talk.TalkWords
 
 /** One admitted coordinator across all Activities; no Activity owns or cancels its writers. */
 open class AgencyApplication : Application() {
+    internal val voicePreferences by lazy {
+        agency.android.app.settings.voice.VoicePreferences(
+            agency.android.app.settings.voice.FileVoiceChoiceStore(java.io.File(noBackupFilesDir, "voice")))
+    }
     internal val hostModel: HostModel by lazy { createHostModel() }
 
     private fun createHostModel(): HostModel {

@@ -36,6 +36,8 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     private val prompts = Mutex()
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var refreshing: Job? = null
+    private var closed = false
+    private var closingListeners: Map<Any, () -> Unit> = emptyMap()
 
     init {
         jobs.launch { for (signal in wake) deliverUntilWaiting() }
@@ -154,10 +156,20 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     /** The caller joins this job before beginning durable retirement. */
-    fun isOpen(): Boolean = true
-    fun onClosed(callback: () -> Unit): () -> Unit = {}
+    fun isOpen(): Boolean = live()
+    fun onClosed(callback: () -> Unit): () -> Unit {
+        if (closed) { callback(); return {} }
+        val token = Any()
+        closingListeners = closingListeners + (token to callback)
+        return { closingListeners = closingListeners - token }
+    }
 
     fun close(): Job {
+        if (closed) return job
+        closed = true
+        val listeners = closingListeners.values
+        closingListeners = emptyMap()
+        listeners.forEach { try { it() } catch (_: RuntimeException) { /* Other resources must still close. */ } }
         editors.values.forEach { it.close() }
         job.cancel()
         wake.close()
@@ -196,6 +208,6 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
         readiness == null -> MessageReadiness.READING
         else -> readiness?.get(key.org) ?: MessageReadiness.UNAVAILABLE
     }
-    private fun live() = job.isActive && current()
+    private fun live() = !closed && job.isActive && current()
     private fun requireLive() { if (!live()) throw CancellationException() }
 }
