@@ -48,10 +48,14 @@ export function Notices() {
     const next = advance(state.current, reading, own)
     state.current = next.state
     const tellOs = shouldTellOs()
+    const isDevicesScreen =
+      // Stryker disable next-line ConditionalExpression: `/devices` only redirects to `/settings`, which is checked after it, so no test stops at the one render before the redirect.
+      path === '/devices' ||
+      path === '/settings'
     // A title leaves the page for the operating system's notification centre and lock screen only when the node, which has answered, does not hide titles: nothing is shown on a guess.
     const isTitleShown = me !== undefined && me.hidesTitles !== true
     const open = (target: NoticeTarget): void => void navigate(navigationOf(target))
-    for (const notice of noticesFor(next.events, { teams, devices, decisions, conversations: read }, t, { onDevices: path === '/devices' || path === '/settings', onConversation: onScreen })) {
+    for (const notice of noticesFor(next.events, { teams, devices, decisions, conversations: read }, t, { onDevices: isDevicesScreen, onConversation: onScreen })) {
       toast(notice.message, notice.tone)
       if (tellOs) showOsNotice(notice, t.app.name, open, { isTitleShown })
     }

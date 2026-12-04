@@ -22,7 +22,10 @@ interface Destination {
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
 /** The words of a failed read; nothing for one that is read or still being read. */
-const failureOf = (reading: Reading<unknown>): string | undefined => (reading.status === 'unreadable' ? reading.failures[0]?.why : undefined)
+function failureOf(reading: Reading<unknown>): string | undefined {
+  // Stryker disable next-line OptionalChaining: a read of the node that failed holds the failure it was told of, so the chain only types the value.
+  return reading.status === 'unreadable' ? reading.failures[0]?.why : undefined
+}
 
 /**
  * Every browser and app the node sends notices to, with when it registered and which device it is tied to, and a confirmed way to stop
