@@ -199,6 +199,7 @@ internal class DeliveryFixture(private val dispatcher: CoroutineDispatcher) {
             if (failAfter) throw MessageStoreUnavailable()
             return result
         }
+        override fun inspectHome(origin: String) = files.inspectHome(origin)
         override fun removeHome(origin: String) = files.removeHome(origin)
     }
     var delivery = open()

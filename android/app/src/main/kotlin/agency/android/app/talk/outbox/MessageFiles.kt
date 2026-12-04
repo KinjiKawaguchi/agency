@@ -41,6 +41,11 @@ internal class MessageFiles(private val directory: File, private val syncFile: (
     fun record(scope: KeyScope, generation: String): File =
         File(directory, "${prefix(scope.origin)}$generation.${hash(scope.account)}.json")
 
+    fun records(origin: String, generation: String): List<File> =
+        checkNotNull(directory.listFiles()).filter {
+            it.name.startsWith("${prefix(origin)}$generation.") && it.extension == "json"
+        }.sortedBy { it.name }
+
     fun exists(file: File): Boolean = try {
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
         true

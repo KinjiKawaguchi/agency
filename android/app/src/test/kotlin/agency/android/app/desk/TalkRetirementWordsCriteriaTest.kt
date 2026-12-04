@@ -26,7 +26,6 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja-w390dp-h844dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Ignore("#1857: home retirement criteria before host wiring")
 class TalkRetirementWordsCriteriaTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temporary = TemporaryFolder()

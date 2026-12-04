@@ -6,6 +6,9 @@ import agency.android.app.enrollment.Enrollment
 import agency.android.app.enrollment.androidDeviceKeys
 import agency.android.app.decisions.*
 import agency.android.app.signing.*
+import agency.android.app.talk.storage.HostTalkStorage
+import agency.android.app.talk.drafts.androidMessageDraftStore
+import agency.android.app.talk.outbox.androidMessageStore
 import agency.android.inbox.InboxTheme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -28,7 +31,8 @@ class MainActivity : ComponentActivity() {
                     AndroidDecisionAuthentication(context), { preferences.getBoolean("confirm-before", true) },
                     { preferences.edit().putBoolean("confirm-before", it).apply() })
                 HostModel((application as AgencyApplication).admission,
-                    Enrollment(keys), decisions = decisions)
+                    Enrollment(keys), decisions = decisions,
+                    talkStorage = HostTalkStorage(androidMessageStore(context), androidMessageDraftStore(context)))
             }
         }
         val model = ViewModelProvider(this, factory)[HostModel::class.java]

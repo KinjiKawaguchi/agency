@@ -1,5 +1,7 @@
 package agency.android.app.talk.outbox
 
+import agency.android.app.talk.storage.HomeContents
+
 import agency.android.app.enrollment.KeyScope
 import kotlinx.serialization.Serializable
 
@@ -25,5 +27,7 @@ internal interface MessageStore {
     fun read(scope: KeyScope): MessageSnapshot
     /** Null means a newer write or disconnect invalidated the ticket; never retry with a fresh ticket blindly. */
     fun write(previous: MessageSnapshot, entries: List<KeptMessage>): MessageSnapshot?
+    /** Inspect every account at this home; an unreadable record throws, never returns empty. */
+    fun inspectHome(origin: String): HomeContents
     fun removeHome(origin: String)
 }

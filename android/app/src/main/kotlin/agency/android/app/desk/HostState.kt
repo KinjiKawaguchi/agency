@@ -14,10 +14,11 @@ import agency.android.inbox.*
 import agency.android.inbox.item.ItemDraft
 
 internal enum class HostProblem {
-    ADDRESS, SIGN_IN, KEPT_SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT,
+    ADDRESS, SIGN_IN, KEPT_SIGN_IN, CONNECTION, UPDATE_APP, UPDATE_NODE, HARDWARE, ENROLLMENT, ACCOUNT_CHANGED, LABEL, SAVED_DECISIONS, DECISION_NOT_KEPT, TALK_DISCARD,
 }
 
 internal fun hostProblem(error: Exception): HostProblem = when (error) {
+    is agency.android.app.talk.storage.TalkRetirementIncomplete -> HostProblem.TALK_DISCARD
     is DecisionNotKept -> HostProblem.DECISION_NOT_KEPT
     is OutboxUnavailable -> HostProblem.SAVED_DECISIONS
     is AdmissionUnavailable -> HostProblem.SIGN_IN

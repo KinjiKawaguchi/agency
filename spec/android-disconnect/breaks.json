@@ -58,5 +58,35 @@
       ]
     ],
     "break": "accept cancelled callback"
+  },
+  {
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "disk' = disk \\ {kind}",
+        "disk' = IF kind = \"messages\" THEN disk ELSE disk \\ {kind}"
+      ]
+    ],
+    "break": "skip message retirement"
+  },
+  {
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "disk' = disk \\ {kind}",
+        "disk' = IF kind = \"drafts\" THEN disk ELSE disk \\ {kind}"
+      ]
+    ],
+    "break": "skip draft retirement"
+  },
+  {
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "phase = \"left\" /\\ pendingCleanup = {}",
+        "phase = \"left\""
+      ]
+    ],
+    "break": "admit before cleanup finishes"
   }
 ]

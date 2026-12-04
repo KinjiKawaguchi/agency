@@ -19,6 +19,8 @@ on:
       - 'spec/android-disconnect/**'
       - 'android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt'
       - 'android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/storage/**'
       - 'android/app/src/main/kotlin/agency/android/app/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/drafts/**'

@@ -18,7 +18,6 @@ import org.junit.Assert.*
 import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@Ignore("#1857: home retirement criteria before host wiring")
 class HostTalkRetirementCriteriaTest {
     @get:Rule val temporary = TemporaryFolder()
     private val dispatcher = StandardTestDispatcher()

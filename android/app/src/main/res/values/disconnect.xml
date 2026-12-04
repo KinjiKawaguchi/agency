@@ -11,4 +11,5 @@
         <item quantity="one">This app keeps %1$d message for this home node. Changing the home node discards them, and this app will not send them again. Messages the home node has already taken cannot be recalled.</item>
         <item quantity="other">This app keeps %1$d messages for this home node. Changing the home node discards them, and this app will not send them again. Messages the home node has already taken cannot be recalled.</item>
     </plurals>
+    <string name="problem_talk_discard">This app is disconnected from the home node. Discarding the messages and drafts kept in this app is not finished. Connect again to try discarding them again.</string>
 </resources>

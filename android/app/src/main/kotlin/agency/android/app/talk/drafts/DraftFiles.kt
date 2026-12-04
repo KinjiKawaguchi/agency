@@ -19,7 +19,12 @@ internal class DraftFiles(private val directory: File, private val syncFile: (Fi
         val marker = marker(origin)
         val generation = if (exists(marker)) read(marker).decodeToString(throwOnInvalidSequence = true).also {
             require(UUID.fromString(it).toString() == it)
-        } else UUID.randomUUID().toString().also { persist(marker, it.toByteArray()) }
+        } else {
+            require(!directory.exists() || checkNotNull(directory.listFiles()).none {
+                it.name.startsWith(prefix(origin)) && it.extension == "json"
+            })
+            UUID.randomUUID().toString().also { persist(marker, it.toByteArray()) }
+        }
         prune(origin, generation)
         return generation
     }
@@ -35,6 +40,11 @@ internal class DraftFiles(private val directory: File, private val syncFile: (Fi
             scope.conversation.talkWith).joinToString("\n")
         return File(directory, "${prefix(scope.owner.origin)}$generation.${hash(key)}.json")
     }
+
+    fun records(origin: String, generation: String): List<File> =
+        checkNotNull(directory.listFiles()).filter {
+            it.name.startsWith("${prefix(origin)}$generation.") && it.extension == "json"
+        }.sortedBy { it.name }
 
     fun exists(file: File): Boolean = try {
         Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)

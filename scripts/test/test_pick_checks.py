@@ -103,6 +103,12 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'android', 'proofs'})
 
+    def test_talk_retirement_host_and_storage_select_the_lifecycle_proof(self):
+        for path in ('android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/storage/HostTalkStorage.kt'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'android', 'proofs'})
+
     def test_a_rule_names_only_known_areas(self):
         for patterns, areas, why in PICK.RULES:
             with self.subTest(why):

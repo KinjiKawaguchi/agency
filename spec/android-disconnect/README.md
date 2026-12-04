@@ -16,11 +16,19 @@ ticket; the implementation consumes its ticket before acting.
 
 The inspector must serialize its callback and session invalidation with delivery,
 and supply immutable home-wide identities/revisions for all affected accounts.
-The model assumes that contract; it does not prove filesystem enumeration, durable
-retirement, host wiring or the cancellation of an already dispatched HTTP request.
+`Retire` maps to `HostTalkStorage.removeHome`, called by
+`HostModel.removeRetiredScopes`; `Reopen` maps to admission after that cleanup.
+The two stores must finish discarding before a new session opens. A failed cleanup
+leaves it pending; another attempt may finish it. The model includes two stores
+and tests both omitted removals and early admission. No old session writes after
+retirement begins: the host invalidates the session and joins its old operations.
+
+The model assumes atomic per-store retirement and the inspector contract. It does
+not prove filesystem enumeration, durable sync, process-death recovery between
+store retirements, or cancellation of an already dispatched HTTP request.
 The message and draft stores and delivery controller have their own models.
 
 Run `python3 -I scripts/ci/check_tla.py --spec-dir spec/android-disconnect --module Disconnect`.
-Six deliberate breaks exercise ignored categories, unknown treated as zero,
-missing snapshot recheck and stale callback acceptance. JVM criteria separately
+Nine deliberate breaks exercise ignored categories, unknown treated as zero,
+missing snapshot recheck, stale callbacks, omitted store retirement and early admission. JVM criteria separately
 exercise cancellation, replaced callbacks, exact identities and the approved words.

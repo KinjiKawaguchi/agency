@@ -1,6 +1,8 @@
 package agency.android.app.talk.outbox
 
 import agency.android.app.enrollment.KeyScope
+import agency.android.app.talk.storage.HomeContents
+import kotlinx.serialization.json.*
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
@@ -28,6 +30,23 @@ internal class FileMessageStore(directory: File, syncFile: (FileOutputStream) ->
         val current = load(scope, generation)
         if (current.revision != previous.revision) return@messageStoreGuard null
         persist(scope, generation, entries.toList()).snapshot(scope)
+    } }
+
+    override fun inspectHome(origin: String): HomeContents = synchronized(lock) { messageStoreGuard {
+        val generation = files.generation(origin)
+        val records = files.records(origin, generation).map { file ->
+            val record = messageStoreJson.decodeFromString<MessageRecord>(files.read(file)
+                .decodeToString(throwOnInvalidSequence = true))
+            val scope = KeyScope(origin, record.account)
+            require(file == files.record(scope, generation))
+            file.name to record.checked(scope, generation)
+        }
+        val ids = records.flatMap { (name, record) -> record.entries.map { entry ->
+            val id = messageStoreJson.parseToJsonElement(entry.document).jsonObject
+                .getValue("body").jsonObject.getValue("id").jsonPrimitive.content
+            "$name:$id"
+        } }.toSet()
+        HomeContents(ids, generation + records.joinToString { (name, record) -> "$name:${record.revision}" })
     } }
 
     /** Confirmed disconnect must discard even unreadable records, without parsing them first. */

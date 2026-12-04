@@ -1,5 +1,7 @@
 package agency.android.app.talk.drafts
 
+import agency.android.app.talk.storage.HomeContents
+
 import agency.android.app.enrollment.KeyScope
 import agency.android.client.talk.ConversationKey
 
@@ -30,5 +32,7 @@ internal interface MessageDraftStore {
     fun read(scope: DraftScope): DraftSnapshot
     /** Null means another edit or a home retirement superseded this ticket. It is never an overwrite. */
     fun write(previous: DraftSnapshot, text: String): DraftSnapshot?
+    /** Inspect every account at this home; an unreadable record throws, never returns empty. */
+    fun inspectHome(origin: String): HomeContents
     fun removeHome(origin: String)
 }

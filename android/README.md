@@ -634,7 +634,8 @@ out the owner. A stale call cannot expire a replacement credential. The port
 creates no browser window: the host's explicit sign-in flow supplies renewal.
 No credentials or authored text are copied into the proxy or its errors.
 `spec/android-talk-admission` states the bounded concurrency proof. Composer,
-signing, retained-message workers and disconnect warnings require host wiring.
+signing and retained-message workers require host wiring. Disconnect storage
+inspection and retirement are described below.
 
 
 ### Disconnect consequences
@@ -655,6 +656,30 @@ message, draft order. Known message counts use Android catalog plurals; an
 unreadable store names no number. Long combined consequences scroll while both
 actions remain visible. Expired sign-in does not open this destructive prompt.
 These Android-only words describe deliberate home retirement, not the web's
-sign-out operation. The reusable warning is ready for message/draft inspection;
-the app host currently supplies its decision snapshot only, until its message
-and draft lifecycle is wired. This slice does not claim to retire unwired stores.
+sign-out operation. The host supplies the message and draft snapshots and retires
+both stores as described below. Composer and delivery workers remain separate.
+
+
+### Home-wide talk discard
+
+The app host owns the message and draft stores even before opening a conversation.
+Each store's `inspectHome` validates every current-generation file for the home,
+across all accounts. Message identities include their account file; drafts include
+their conversation file. Empty tombstones do not add a loss. Revisions include
+all record revisions, so a same-count edit requires a new confirmation. Unreadable
+storage is an unknown category, never zero. Missing generation metadata alongside
+draft files is unreadable; inspection must not erase them to invent emptiness.
+
+Confirmed departure invalidates the session, joins its old operations, then calls
+both stores' `removeHome` through `HostTalkStorage`. Cleanup failure leaves the
+home pending and prevents admission until cleanup succeeds. The setup screen
+says the app is disconnected and discard is unfinished; Connect retries it. An
+expired sign-in does not retire talk storage. The real-file tests verify that
+both accounts' signed messages and drafts are gone after disconnect, another
+home remains, and old write tickets cannot restore discarded data.
+
+The host still has no composer or message delivery writer. Integrating one must
+serialize its writes with inspection and join its jobs before retirement. The
+host's pending-home list is process-local; process-death recovery between the two
+store retirements is not provided by this slice. Each store's own generation
+marker completes its interrupted cleanup on reopen.

@@ -32,6 +32,7 @@ internal class HostModel(
     private var pendingAddress: NodeAddress? = null
     private var retiredAdmissions: Set<String> = emptySet()
     private var retiredHomeOutboxes: Set<String> = emptySet()
+    private var retiredTalkHomes: Set<String> = emptySet()
 
     val departure by lazy {
         DisconnectGuard(viewModelScope, ::inspectDeparture) { next ->
@@ -41,16 +42,21 @@ internal class HostModel(
     }
 
     private suspend fun inspectDeparture(complete: (DisconnectSnapshot) -> Unit) {
-        // This host owns no message or draft store; a host that owns either must inspect it here.
-        val active = session ?: return complete(DisconnectSnapshot(
-            if (pendingAddress == null) emptySet() else null, emptySet(), emptySet()))
-        val host = current.value.decisions
-        val report: (Set<String>?) -> Unit = { ids ->
-            if (session !== active) throw CancellationException()
-            complete(DisconnectSnapshot(ids, emptySet(), emptySet()))
+        val active = session
+        val address = pendingAddress
+        val origin = active?.scope?.origin ?: address?.origin
+        val report: suspend (agency.android.app.talk.storage.TalkHomeSnapshot) -> Unit = { storage ->
+            val finish: (Set<String>?) -> Unit = { ids ->
+                if (session !== active || pendingAddress != address) throw CancellationException()
+                complete(DisconnectSnapshot(ids, storage.messages?.ids, storage.drafts?.ids, storage.revision))
+            }
+            val host = current.value.decisions
+            if (active == null) finish(if (address == null) emptySet() else null)
+            else if (host != null) host.inspectDisconnect(finish)
+            else finish(decisions?.inspectDisconnect(active.scope) ?: if (decisions == null) emptySet() else null)
         }
-        if (host != null) host.inspectDisconnect(report)
-        else report(decisions?.inspectDisconnect(active.scope) ?: if (decisions == null) emptySet() else null)
+        if (origin != null && talkStorage != null) talkStorage.inspect(origin, io, report)
+        else report(agency.android.app.talk.storage.TalkHomeSnapshot.empty())
     }
 
     fun connect(input: String) {
@@ -70,11 +76,13 @@ internal class HostModel(
 
     private fun openConnection(input: String) {
         talk.reset()
-        current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress)
+        current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress,
+            problem = current.value.problem?.takeIf { it == HostProblem.TALK_DISCARD })
         operation = viewModelScope.launch {
             try {
                 cleanup?.join()
                 removeRetiredScopes()
+                current.update { it.copy(problem = null) }
                 val address = NodeAddress.parse(input)
                 pendingAddress = address
                 val (node, snapshot) = withContext(io) {
@@ -102,6 +110,7 @@ internal class HostModel(
         val oldDecisions = decisionJobs
         val oldScope = session?.scope
         val oldAddress = pendingAddress
+        val oldTalkHome = oldScope?.origin ?: oldAddress?.origin
         pendingAddress = null
         operation?.cancel()
         operation = null
@@ -109,7 +118,8 @@ internal class HostModel(
         decisionJobs = null
         session = null
         current.value = HostState()
-        if (oldAddress != null || (oldScope != null && decisions != null)) {
+        if (oldTalkHome != null && talkStorage != null) retiredTalkHomes = retiredTalkHomes + oldTalkHome
+        if (oldAddress != null || (oldScope != null && decisions != null) || retiredTalkHomes.isNotEmpty()) {
             if (oldScope != null && decisions != null) retiredScopes = retiredScopes + oldScope
             if (oldAddress != null) {
                 retiredAdmissions = retiredAdmissions + oldAddress.origin
@@ -139,6 +149,10 @@ internal class HostModel(
         for (origin in retiredHomeOutboxes) {
             decisions?.forgetHome(origin)
             retiredHomeOutboxes = retiredHomeOutboxes - origin
+        }
+        for (origin in retiredTalkHomes) {
+            talkStorage?.removeHome(origin, io)
+            retiredTalkHomes = retiredTalkHomes - origin
         }
         for (scope in retiredScopes) {
             decisions?.forget(scope)

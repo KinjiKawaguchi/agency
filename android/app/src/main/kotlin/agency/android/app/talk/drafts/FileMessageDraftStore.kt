@@ -1,5 +1,6 @@
 package agency.android.app.talk.drafts
 
+import agency.android.app.talk.storage.HomeContents
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
@@ -38,6 +39,20 @@ internal class FileMessageDraftStore(directory: File,
         val unreadable = try { load(scope, generation); false } catch (_: DraftUnreadable) { true }
         if (!unreadable) return@guarded null
         persist(scope, generation, text)
+    } }
+
+    override fun inspectHome(origin: String): HomeContents = synchronized(lock) { guarded {
+        val generation = files.generation(origin)
+        val records = files.records(origin, generation).map { file ->
+            val document = draftJson.decodeFromString<DraftDocument>(files.read(file)
+                .decodeToString(throwOnInvalidSequence = true)).checked(origin)
+            require(document.generation == generation)
+            val record = document.records.single()
+            require(file == files.record(record.scope(origin), generation))
+            file.name to record
+        }
+        HomeContents(records.filter { it.second.text().isNotEmpty() }.map { it.first }.toSet(),
+            generation + records.joinToString { (name, record) -> "$name:${record.revision}" })
     } }
 
     /** Rotate first: interrupted cleanup can never make retired files visible after reopening. */
