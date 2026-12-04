@@ -10,14 +10,14 @@ const added = (a: ReturnType<typeof emptyCounts>, b: ReturnType<typeof emptyCoun
 const cents = (value: number): number => Math.round(value * 100) / 100
 
 /** The funding the mock node shows: its own sources (the second reported by another node as the same account), another node it reads, and one in each state it cannot be read. */
-function fundingOf(now: Date): OrgProgress['funding'] {
+export function fundingOf(now: Date): OrgProgress['funding'] {
   const own = fundingSources(now).filter((source) => source.kind === 'subscription').map(({ id, label, kind, windows, readAt }) => ({ id, label, kind, windows, ...(readAt === undefined ? {} : { readAt }), sameAs: id === 'lab' ? [{ origin: 'https://lab-server.example', source: 'lab' }] : [] }))
-  const home = { node: { origin: 'https://alice.example', label: 'alice' }, isHome: true, state: 'read' as const, sources: own }
+  const home = { node: { origin: 'https://node.example.com', label: 'alice' }, isHome: true, state: 'read' as const, sources: own }
   const lab = own.find((source) => source.id === 'lab')
   return {
     nodes: [
       home,
-      { node: { origin: 'https://lab-server.example', label: 'lab-server' }, isHome: false, state: 'read', sources: lab === undefined ? [] : [{ ...lab, sameAs: [{ origin: 'https://alice.example', source: 'lab' }] }] },
+      { node: { origin: 'https://lab-server.example', label: 'lab-server' }, isHome: false, state: 'read', sources: lab === undefined ? [] : [{ ...lab, sameAs: [{ origin: 'https://node.example.com', source: 'lab' }] }] },
       { node: { origin: 'https://office-mac.example', label: 'office-mac' }, isHome: false, state: 'unreachable', reason: 'The node did not answer.' },
       { node: { origin: 'https://partner.example', label: 'partner' }, isHome: false, state: 'notShown' },
       { node: { origin: 'https://old-laptop.example', label: 'old-laptop' }, isHome: false, state: 'notOffered', release: 'v0.6.0' },
