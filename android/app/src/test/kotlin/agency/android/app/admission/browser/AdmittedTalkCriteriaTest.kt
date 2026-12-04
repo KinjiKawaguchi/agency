@@ -6,7 +6,6 @@ import agency.android.client.talk.*
 import org.junit.Assert.*
 import org.junit.Test
 
-@org.junit.Ignore("#1857: admitted conversation routing")
 class AdmittedTalkCriteriaTest {
     @Test fun everyOperationUsesTheRenewedDelegateAndPreservesItsArguments() {
         val f = AdmittedTalkFixture(); val api = f.open()

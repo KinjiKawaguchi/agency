@@ -613,3 +613,24 @@ authorized; it needs a host enrollment/admission event, not a tight loop on a
 due timestamp. Transport and sign-in exceptions use the scheduled outcomes above. The controller owns no detached worker and changes no
 screen words. App wiring, the admission wakeups and screen actions remain separate.
 `spec/android-message-delivery` maps the bounded safety proof to these operations.
+
+### Admitted conversation calls
+
+The app's conversation views depend on the `Conversations` port, not a captured
+HTTP client. `AdmittedHomeNode` exposes that port after checking the admitted
+account. Its metadata is a snapshot for rendering without I/O; every operation
+resolves the current delegate, checks its account and owner access, and checks
+the lease and delegate again before invoking the client and before accepting the
+result. These checks are the dispatch and completion acceptance points; a later
+renewal cannot recall an already authorized HTTP operation.
+Reopen the view to refresh displayed capability metadata. The underlying client
+still gates each operation on its freshly read capabilities.
+
+A typed message sign-in outcome, an unauthorized read or an Access redirect
+expires only the credential used for that call. A 403/404 read keeps its quiet
+conversation behavior; ordinary refused/retryable message outcomes do not sign
+out the owner. A stale call cannot expire a replacement credential. The port
+creates no browser window: the host's explicit sign-in flow supplies renewal.
+No credentials or authored text are copied into the proxy or its errors.
+`spec/android-talk-admission` states the bounded concurrency proof. Composer,
+signing, retained-message workers and disconnect warnings require host wiring.
