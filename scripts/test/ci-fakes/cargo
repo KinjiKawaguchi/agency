@@ -7,10 +7,16 @@
 # and for `cargo mutants` (scripts/ci/mutants-in-diff.sh), which writes mutants.out under its --output:
 #   caught  three mutants, all caught                              (exit 0)
 #   missed  one caught, one survives, one times out, one does not compile (exit 2)
+#   rescued the two mutants `missed` leaves, both caught             (exit 0)
+#   rescuedslow  the mutant `slowmiss` leaves, caught                     (exit 0)
+#   brokemiss    one caught, one survives, then an error of its own      (exit 1)
+#   junkout      outcomes.json that is not JSON                           (exit 2)
+#   missonly     one caught, one survives                                    (exit 2)
 #   hung    one caught, one times out, none survives                      (exit 3)
 #   broke   one caught, then an error of its own (a full disk)     (exit 1)
 #   none    no mutant in this share: nothing is written                    (exit 0)
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
+#   (FAKE_MODE_WORKSPACE: what it does in the pass given --test-workspace=true, the second pass, in place of FAKE_MODE)
 #   (FAKE_SLOW_NAME, FAKE_SLOW_SECONDS: the one mutant whose tests take longer; FAKE_LIST_BLANKS: blank lines in the list)
 #   (FAKE_BUILD_SECONDS, FAKE_TEST_SECONDS: the phases of each mutant; FAKE_PLANNED: how many `cargo mutants --list` names)
 #   short   judged one of its three mutants and ended by itself (exit 0)
@@ -58,9 +64,13 @@ if [ "${1:-}" = mutants ]; then
     echo '[{"file":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"'","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"':1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
     exit 0 ;;
   esac
+  # The pass that runs the tests of the whole workspace may answer otherwise than the one that runs the tests of the crate.
+  case " $* " in *" --test-workspace=true "*) [ -z "${FAKE_MODE_WORKSPACE:-}" ] || FAKE_MODE="$FAKE_MODE_WORKSPACE" ;; esac
   out=""
   while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
   dir="$out/mutants.out"
+  # As cargo-mutants does: what an earlier run wrote there is moved aside, and --iterate reads it.
+  if [ -d "$dir" ]; then rm -rf "$out/mutants.out.old"; mv "$dir" "$out/mutants.out.old"; fi
   mutant() { printf '{"scenario":{"Mutant":{"name":"%s/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "${FAKE_MUTANT_DIR:-crates/agency-core/src}" "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
   write() { # write <total> <caught> <missed> <timeout> <unviable> <planned> <outcomes...>
     mkdir -p "$dir"
@@ -74,6 +84,27 @@ if [ "${1:-}" = mutants ]; then
     missed)
       write 4 1 1 1 1 4 "$(mutant a.rs:10:5:replace_f_with_true CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)" \
         "$(mutant b.rs:7:3:replace_g_with_false Timeout)" "$(mutant b.rs:8:3 Unviable)"
+      exit 2
+      ;;
+    rescued)
+      # The second pass: the two mutants that `missed` left, caught by the tests of the whole workspace.
+      write 2 2 0 0 0 2 "$(mutant units.rs:121:5:replace_is_exceeded_with_true CaughtMutant)" "$(mutant b.rs:7:3:replace_g_with_false CaughtMutant)"
+      ;;
+    rescuedslow)
+      # The second pass: the one mutant `slowmiss` left, caught.
+      write 1 1 0 0 0 1 "$(mutant a.rs:1:1:replace_f_with_true CaughtMutant)"
+      ;;
+    brokemiss)
+      write 2 1 1 0 0 2 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)"
+      echo "ERROR Worker thread failed: No space left on device" >&2
+      exit 1
+      ;;
+    junkout)
+      mkdir -p "$dir"; printf '{' > "$dir/outcomes.json"; printf '[1]' > "$dir/mutants.json"
+      exit 2
+      ;;
+    missonly)
+      write 2 1 1 0 0 2 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)"
       exit 2
       ;;
     hung)

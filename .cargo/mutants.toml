@@ -1,7 +1,9 @@
 # cargo-mutants, run by .github/workflows/mutation-rust.yml on the Rust lines a pull request changes (scripts/ci/mutants-in-diff.sh).
 #
-# What decides a line is often pinned by a test in another crate (a rule of agency-core is held by the Client API tests of agency-node), so a
-# mutant is tested against the whole workspace, not against the tests of its own crate.
+# What decides a line is often pinned by a test in another crate (a rule of agency-core is held by the Client API tests of agency-node). The run of
+# a pull request (scripts/ci/mutants-in-diff.sh) tests a mutant by the tests of its own crate first, which is quick, and judges the ones those let
+# through again by the tests of the whole workspace, which builds every crate that depends on the mutated one again. This setting is what a run by
+# hand gets, and what the second pass asks for.
 test_workspace = true
 
 # A mutant that is not worth a test is named here, with the reason on the line before it and the mutant's name as `cargo mutants --list` writes
