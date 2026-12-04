@@ -414,6 +414,11 @@ describe('the list beside the open conversation', () => {
     expect(document.querySelector('.talk-back')).toHaveTextContent('‹ 会話')
   })
 
+  it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByText('次のチームを読めませんでした。そのエージェントは一覧にありません:')).toBeInTheDocument()
+  })
+
   it('says it in Japanese: choose a conversation', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     expect(await screen.findByText('会話を選んでください')).toBeInTheDocument()
