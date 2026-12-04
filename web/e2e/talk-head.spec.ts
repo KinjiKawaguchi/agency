@@ -72,3 +72,18 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`draws the notice of teams that could not be read as a thin rule at the left, not a box, in ${theme}`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    await page.goto(`/talk?theme=${theme}`)
+    const notice = page.getByRole('status').filter({ hasText: 'could not be read' })
+    await expect(notice).toBeVisible()
+    // The owner's rule for the screens of this epic: no card. A rule at the left only, as the custody note has, and no rounded corners.
+    const style = await notice.evaluate((element) => {
+      const computed = getComputedStyle(element)
+      return { left: computed.borderLeftWidth, top: computed.borderTopWidth, right: computed.borderRightWidth, bottom: computed.borderBottomWidth, radius: computed.borderTopLeftRadius }
+    })
+    expect(style).toEqual({ left: '3px', top: '0px', right: '0px', bottom: '0px', radius: '0px' })
+  })
+}

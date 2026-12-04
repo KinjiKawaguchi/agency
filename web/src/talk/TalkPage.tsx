@@ -114,7 +114,7 @@ function Missing({ answer }: { answer: ConversationListAnswer }) {
   const { t } = useI18n()
   if (answer.unavailable.length === 0) return null
   return (
-    <div className="talk-missing" role="status">
+    <div className="talk-rule talk-missing" role="status">
       <p>{t.talk.teamsMissing}</p>
       <ul>
         {answer.unavailable.map((one) => (

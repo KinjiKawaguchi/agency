@@ -26,7 +26,8 @@
   .talk-split[data-open] .talk-detail { display: flex; }
   .talk-back { display: none; }
 }
-.talk-missing { margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-panel); }
+.talk-rule.talk-missing { margin-bottom: 1rem; }
+.talk-missing p, .talk-missing ul { margin: 0; }
 .talk-cannot { margin: 0; }
 .talk-count.is-over, .talk-problem { color: var(--hold); }
 .talk-interim { margin: 0; font-style: italic; opacity: 0.7; }
