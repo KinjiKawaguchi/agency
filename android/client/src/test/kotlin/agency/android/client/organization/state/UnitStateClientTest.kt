@@ -6,7 +6,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /** Criteria for #2267: no failed or refused read is a successful empty unit. */
-@org.junit.Ignore("#2267: unit State reader implementation")
 class UnitStateClientTest {
     @Test fun joinsOnlyTheNodesAgentIdsAndKeepsUnknownApartFromIdle() {
         val f = Fixture()

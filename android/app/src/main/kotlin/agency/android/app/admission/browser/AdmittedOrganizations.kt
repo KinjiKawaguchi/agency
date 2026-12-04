@@ -12,6 +12,7 @@ internal interface OrganizationReadBoundary {
 internal class AdmittedOrganizations(
     private val source: Organizations, private val boundary: OrganizationReadBoundary,
 ) : Organizations {
+    override val unitStates get() = boundary.read { source.unitStates?.let { AdmittedUnitStates(it, boundary) } }
     override val account get() = boundary.read { source.account }
     override val isGuest get() = boundary.read { source.isGuest }
     override val organizations get() = boundary.read { source.organizations }
