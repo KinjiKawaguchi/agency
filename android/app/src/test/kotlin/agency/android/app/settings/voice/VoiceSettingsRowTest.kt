@@ -7,6 +7,10 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import java.io.File
@@ -44,6 +48,7 @@ class VoiceSettingsRowTest {
         compose.onNodeWithText(if (ja) "設定" else "Settings").assertDoesNotExist()
         compose.onAllNodes(isHeading()).assertCountEquals(1)
         compose.onNode(hasText(if (ja) "入力" else "Input") and isHeading()).assertExists()
+        assertHeading(title)
         assertEnd(title, "$on · ${if (ja) "日本語" else "English"}")
         capture(view, "$language-on")
         compose.runOnIdle { preferences.setLanguage(if (ja) VoiceLanguage.ENGLISH else VoiceLanguage.JAPANESE) }
@@ -58,6 +63,15 @@ class VoiceSettingsRowTest {
         capture(view, "$language-unavailable")
         compose.onNodeWithText(title).performClick()
         compose.onNodeWithTag("voice-enabled").assertDoesNotExist()
+    }
+    private fun assertHeading(title: String) {
+        val heading = compose.onNode(isHeading())
+        val label = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("Heading and row name share the left edge", heading.fetchSemanticsNode().boundsInRoot.left,
+            label.left, 0f)
+        val layouts = mutableListOf<TextLayoutResult>()
+        heading.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals("Both languages use regular weight", FontWeight.Normal, layouts.single().layoutInput.style.fontWeight)
     }
     private fun assertEnd(title: String, value: String) {
         val label = compose.onNodeWithText(title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
