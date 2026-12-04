@@ -60,4 +60,32 @@ class DisconnectGuardTest {
         guard.confirm(); runCurrent()
         assertEquals("http://127.0.0.1:4701", destination)
     }
+    @Test fun oneInspectionCannotLeaveTwiceOrReplaceItsCompletedPrompt() = runTest {
+        var callback: ((DisconnectSnapshot) -> Unit)? = null
+        var leaves = 0
+        val guard = DisconnectGuard(backgroundScope, { callback = it }, { leaves++ })
+        guard.request(); runCurrent()
+        val kept = DisconnectSnapshot(emptySet(), setOf("message"))
+        callback!!(kept)
+        callback!!(DisconnectSnapshot(emptySet()))
+        assertEquals(0, leaves)
+        assertEquals(kept, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+        guard.confirm(); runCurrent()
+        callback!!(kept); callback!!(kept)
+        assertEquals(1, leaves)
+    }
+
+    @Test fun aRevisionChangeAloneNeedsFreshConsent() = runTest {
+        var fresh = DisconnectSnapshot(setOf("decision"), setOf("message"), setOf("draft"), "before")
+        var leaves = 0
+        val guard = DisconnectGuard(backgroundScope, { it(fresh) }, { leaves++ })
+        guard.request(); runCurrent()
+        fresh = fresh.copy(revision = "after")
+        guard.confirm(); runCurrent()
+        assertEquals(0, leaves)
+        assertEquals(fresh, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
+        guard.confirm(); runCurrent()
+        assertEquals(1, leaves)
+    }
+
 }

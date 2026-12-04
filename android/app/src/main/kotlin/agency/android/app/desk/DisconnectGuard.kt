@@ -9,6 +9,11 @@ internal data class DisconnectSnapshot(val ids: Set<String>?,
     val revision: String? = null,
 ) {
     val count: Int? get() = ids?.size
+    val messageCount: Int? get() = messageIds?.size
+    val losesDecisions: Boolean get() = ids?.isEmpty() != true
+    val losesMessages: Boolean get() = messageIds?.isEmpty() != true
+    val losesDrafts: Boolean get() = draftIds?.isEmpty() != true
+    val verifiedEmpty: Boolean get() = !losesDecisions && !losesMessages && !losesDrafts
 }
 internal sealed interface DisconnectPrompt {
     data object Checking : DisconnectPrompt
@@ -25,6 +30,7 @@ internal class DisconnectGuard(
     val state: StateFlow<DisconnectPrompt?> = current.asStateFlow()
     private var work: Job? = null
     private var destination: String? = null
+    private var inspection: Any? = null
 
     fun request(next: String? = null) {
         if (current.value != null) return
@@ -38,6 +44,7 @@ internal class DisconnectGuard(
     }
 
     fun cancel() {
+        inspection = null
         work?.cancel()
         work = null
         current.value = null
@@ -45,10 +52,14 @@ internal class DisconnectGuard(
     }
 
     private fun check(previous: DisconnectSnapshot?) {
+        val ticket = Any()
+        inspection = ticket
         current.value = DisconnectPrompt.Checking
         work = jobs.launch {
             inspect { fresh ->
-                if (fresh.count == 0 || (previous != null && fresh == previous)) leave(destination)
+                if (inspection !== ticket) return@inspect
+                inspection = null
+                if (fresh.verifiedEmpty || (previous != null && fresh == previous)) leave(destination)
                 else current.value = DisconnectPrompt.Confirm(fresh)
             }
         }

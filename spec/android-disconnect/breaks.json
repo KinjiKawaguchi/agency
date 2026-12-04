@@ -1,0 +1,62 @@
+[
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\" /\\ s.drafts = \"empty\"",
+        "VerifiedEmpty(s) == s.messages = \"empty\" /\\ s.drafts = \"empty\""
+      ]
+    ],
+    "break": "ignore decisions"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\" /\\ s.drafts = \"empty\"",
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.drafts = \"empty\""
+      ]
+    ],
+    "break": "ignore messages"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\" /\\ s.drafts = \"empty\"",
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\""
+      ]
+    ],
+    "break": "ignore drafts"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "s.messages = \"empty\"",
+        "s.messages \\in {\"empty\", \"unknown\"}"
+      ]
+    ],
+    "break": "unknown messages count as empty"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "(previous[ticket] # None /\\ previous[ticket] = snapshot)\n       IN",
+        "(previous[ticket] # None)\n       IN"
+      ]
+    ],
+    "break": "skip snapshot recheck"
+  },
+  {
+    "invariant": "NoStaleInspection",
+    "edits": [
+      [
+        "valid == ticket = turn /\\ phase = \"checking\"",
+        "valid == TRUE"
+      ]
+    ],
+    "break": "accept cancelled callback"
+  }
+]

@@ -3,11 +3,9 @@ package agency.android.app.desk
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
-import org.junit.Ignore
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@Ignore("#1857: disconnect must include kept messages and drafts")
 class DisconnectTalkCriteriaTest {
     @Test fun everyKeptOrUnreadableCategoryNeedsConsentEvenWithNoDecisions() = runTest {
         for (message in listOf(emptySet(), setOf("message"), null)) {

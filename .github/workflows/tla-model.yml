@@ -16,7 +16,9 @@ on:
       - 'spec/android-message-store/**'
       - 'spec/android-message-delivery/**'
       - 'spec/android-talk-admission/**'
+      - 'spec/android-disconnect/**'
       - 'android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt'
       - 'android/app/src/main/kotlin/agency/android/app/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'
       - 'android/app/src/main/kotlin/agency/android/app/talk/drafts/**'
@@ -62,3 +64,5 @@ jobs:
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-delivery --module Delivery
       - name: Check admitted Android conversation calls and deliberate breaks
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-talk-admission --module TalkAdmission
+      - name: Check Android disconnect confirmation and deliberate breaks
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-disconnect --module Disconnect

@@ -5,7 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,7 +14,6 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "ja-w360dp-h800dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Ignore("#1857: disconnect must include kept messages and drafts")
 class DisconnectTalkWordsCriteriaTest {
     @get:Rule val compose = createComposeRule()
     @Test fun japaneseNamesOnlyWhatWillBeLostAndNeverInventsACount() = exercise(true)

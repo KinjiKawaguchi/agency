@@ -634,3 +634,24 @@ creates no browser window: the host's explicit sign-in flow supplies renewal.
 No credentials or authored text are copied into the proxy or its errors.
 `spec/android-talk-admission` states the bounded concurrency proof. Composer,
 signing, retained-message workers and disconnect warnings require host wiring.
+
+
+### Disconnect consequences
+
+`DisconnectSnapshot` describes all accounts' decisions, kept messages and drafts
+for the home being left. Null identities mean unreadable, never zero; its opaque
+revision can include store generations and draft contents. The inspector must
+provide immutable sets and serialize the callback with session invalidation and
+delivery. The guard leaves without a prompt only when every category is verified
+empty, and otherwise rechecks the exact snapshot after consent. Cancellation or a
+new inspection invalidates the old callback. `spec/android-disconnect` bounds the
+concurrency proof.
+
+The confirmation names only the categories that will be lost, in decision,
+message, draft order. Known message counts use Android catalog plurals; an
+unreadable store names no number. Long combined consequences scroll while both
+actions remain visible. Expired sign-in does not open this destructive prompt.
+These Android-only words describe deliberate home retirement, not the web's
+sign-out operation. The reusable warning is ready for message/draft inspection;
+the app host currently supplies its decision snapshot only, until its message
+and draft lifecycle is wired. This slice does not claim to retire unwired stores.
