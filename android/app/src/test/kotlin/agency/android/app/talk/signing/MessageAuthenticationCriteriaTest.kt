@@ -56,7 +56,7 @@ class MessageAuthenticationCriteriaTest {
     @Test fun cancellationStopsThePromptAndIgnoresLateSuccess() = runTest {
         val auth = authentication("en")
         val signature = Signature.getInstance("SHA256withECDSA")
-        val pending = async { auth.authenticate(signature, MessageConfirmation("Agent", "text")) }
+        val pending = async { auth.authenticate(signature, MessageConfirmation("Agent", "text", "acme", "app")) }
         runCurrent()
         val call = CapturedBiometricPrompt.last
         assertSame(signature, call.crypto.signature)
@@ -70,7 +70,7 @@ class MessageAuthenticationCriteriaTest {
         for (kind in listOf("credential", "cancel", "error", "missing", "throws")) {
             val auth = authentication("en")
             CapturedBiometricPrompt.failStart = kind == "throws"
-            val pending = async { runCatching { auth.authenticate(Signature.getInstance("SHA256withECDSA"), MessageConfirmation("Agent", "text")) } }
+            val pending = async { runCatching { auth.authenticate(Signature.getInstance("SHA256withECDSA"), MessageConfirmation("Agent", "text", "acme", "app")) } }
             runCurrent()
             val call = CapturedBiometricPrompt.last
             when (kind) {

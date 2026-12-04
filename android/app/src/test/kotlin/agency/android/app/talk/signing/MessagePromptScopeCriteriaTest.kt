@@ -18,14 +18,13 @@ import org.robolectric.annotation.Config
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], shadows = [CapturedBiometricPrompt::class])
-@org.junit.Ignore("#1857: show the signed org and team in the prompt")
 class MessagePromptScopeCriteriaTest {
     @Before fun setup() { Dispatchers.setMain(UnconfinedTestDispatcher()); CapturedBiometricPrompt.failStart = false }
     @After fun reset() { Dispatchers.resetMain() }
 
     @Test fun sameRecipientIsDistinguishedByTheFrozenSignedOrgAndTeamInBothLanguages() = runTest {
         for (language in listOf("en", "ja")) {
-            val subtitles = mutableSetOf<CharSequence>()
+            var subtitles = emptySet<CharSequence>()
             for ((org, team) in listOf("acme" to "app", "acme" to "site", "other" to "app", "other" to "site")) {
                 val f = MessageSigningFixture()
                 val words = TalkWords.forLanguage(language)
@@ -49,7 +48,7 @@ class MessagePromptScopeCriteriaTest {
                 assertEquals(words.text("composer.field", "label" to body.getValue("to").jsonPrimitive.content), call.prompt.title)
                 assertEquals(body.getValue("text").jsonPrimitive.content, call.prompt.description)
                 assertEquals(inbox.text("confirm.cancel"), call.prompt.negativeButtonText)
-                subtitles.add(requireNotNull(call.prompt.subtitle))
+                subtitles = subtitles + requireNotNull(call.prompt.subtitle)
             }
             assertEquals(4, subtitles.size)
         }

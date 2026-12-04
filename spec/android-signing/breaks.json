@@ -58,5 +58,25 @@
       ]
     ],
     "break": "display an unrelated label instead of the signed recipient"
+  },
+  {
+    "break": "display the other scope",
+    "invariant": "PromptNamesSignedScope",
+    "edits": [
+      [
+        "promptScope' = scope",
+        "promptScope' = 1 - scope"
+      ]
+    ]
+  },
+  {
+    "break": "sign the edited scope",
+    "invariant": "PromptNamesSignedScope",
+    "edits": [
+      [
+        "signedScope' = frozenScope",
+        "signedScope' = scope"
+      ]
+    ]
   }
 ]
