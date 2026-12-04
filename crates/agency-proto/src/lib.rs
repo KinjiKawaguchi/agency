@@ -42,6 +42,7 @@ pub mod participant_metrics;
 pub mod plugin;
 pub mod prioritize;
 pub mod progress;
+pub mod project_progress;
 pub mod reading;
 pub mod root_change;
 pub mod runtime;
