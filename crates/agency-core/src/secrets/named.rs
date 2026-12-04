@@ -76,7 +76,9 @@ pub(super) fn has_basic_credentials(text: &str) -> bool {
 /// A URL with a user and a password: a scheme (a letter, then letters, digits, `+`, `.` or `-`), `://`, a user, `:`, a
 /// password of at least one character, and `@`, none of them white space, `/`, `?`, `#` or `@`. A URL with a user and
 /// no password (`ssh://git@host`) is let through, and so is one whose user and password are both example words
-/// ([`EXAMPLE_USERS`], [`EXAMPLE_PASSWORDS`]: `user:pass`, `foo:bar`), as a setup is explained with.
+/// ([`EXAMPLE_USERS`], [`EXAMPLE_PASSWORDS`]: `user:pass`, `foo:bar`), as a setup is explained with. A default that real
+/// setups are installed with (`admin:admin`, `root:root`, `admin:changeme`) is no example word: on a real host it opens
+/// the service, so a URL with one is held whatever its host.
 pub(super) fn has_url_credentials(text: &str) -> bool {
     let bytes = text.as_bytes();
     let is_scheme = |byte: &u8| byte.is_ascii_alphanumeric() || b"+.-".contains(byte);
@@ -101,15 +103,16 @@ pub(super) fn has_url_credentials(text: &str) -> bool {
         })
 }
 
-/// The users of a URL an example is written with: none, a placeholder, or a name examples use.
-const EXAMPLE_USERS: [&str; 13] = [
-    "", "user", "username", "name", "a", "x", "foo", "me", "root", "admin", "alice", "bob", "test",
+/// The users of a URL an example is written with: none, a placeholder, or a name examples use. No account a setup
+/// is installed with (`root`, `admin`, `test`).
+const EXAMPLE_USERS: [&str; 10] = [
+    "", "user", "username", "name", "a", "x", "foo", "me", "alice", "bob",
 ];
 
-/// The passwords of a URL an example is written with: a placeholder, or a word examples use.
-const EXAMPLE_PASSWORDS: [&str; 13] = [
-    "pass", "password", "passwd", "pw", "secret", "b", "x", "bar", "foobar", "root", "admin",
-    "test", "changeme",
+/// The passwords of a URL an example is written with: a placeholder, or a word examples use. No password a setup is
+/// installed with (`root`, `admin`, `test`, `changeme`).
+const EXAMPLE_PASSWORDS: [&str; 9] = [
+    "pass", "password", "passwd", "pw", "secret", "b", "x", "bar", "foobar",
 ];
 
 /// Whether a URL's user and password are both example words.
