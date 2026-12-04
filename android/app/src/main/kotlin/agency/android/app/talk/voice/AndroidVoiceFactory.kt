@@ -9,13 +9,13 @@ import android.speech.SpeechRecognizer
 
 /** Explicit local recognition is a distinct service; its failure must never select a generic one. */
 internal class AndroidVoiceFactory(private val context: Context) : VoiceFactory {
-    fun available(): VoiceMode? = try {
+    fun available(): VoiceAvailability = try {
         when {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> VoiceMode.LOCAL
-            SpeechRecognizer.isRecognitionAvailable(context) -> VoiceMode.SERVICE
-            else -> null
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> VoiceAvailability(true, false)
+            SpeechRecognizer.isRecognitionAvailable(context) -> VoiceAvailability(false, true)
+            else -> VoiceAvailability(false, false)
         }
-    } catch (_: RuntimeException) { null }
+    } catch (_: RuntimeException) { VoiceAvailability(false, false) }
 
     override fun create(mode: VoiceMode): VoiceSession {
         val recognizer = when (mode) {

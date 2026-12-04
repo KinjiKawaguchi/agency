@@ -9,8 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 internal data class VoiceTarget(val home: String, val account: String, val session: String,
     val conversation: ConversationKey, val draftRevision: Long, val cursor: Int, val language: VoiceLanguage)
 internal enum class VoiceMode { LOCAL, SERVICE }
-internal data class VoiceGate(val target: VoiceTarget?, val mode: VoiceMode?, val enabled: Boolean,
-    val consented: Boolean, val microphoneAllowed: Boolean)
+internal data class VoiceGate(val target: VoiceTarget?, val selections: VoiceSelections, val enabled: Boolean,
+    val availability: VoiceAvailability, val microphoneAllowed: Boolean) {
+    val mode: VoiceMode? get() = target?.language?.let { selections.forLanguage(it).mode }
+    val consented: Boolean get() = selections.english.consented
+}
 internal enum class VoicePress { UNAVAILABLE, SETTINGS, PERMISSION, STARTED, STOPPED }
 internal data class VoiceCaptureState(val listening: Boolean = false, val partial: String? = null,
     val failure: VoiceFailure? = null)

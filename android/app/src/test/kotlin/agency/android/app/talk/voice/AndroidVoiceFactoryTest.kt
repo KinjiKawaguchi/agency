@@ -22,15 +22,15 @@ import org.robolectric.shadows.ShadowSpeechRecognizer
 class AndroidVoiceFactoryTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
-    @Test fun `discovery prefers explicit local recognition and does not create a recognizer`() {
+    @Test fun `discovery reports independent capabilities and does not create a recognizer`() {
         val factory = AndroidVoiceFactory(app)
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false)
-        assertNull(factory.available())
+        assertEquals(VoiceAvailability(false, false), factory.available())
         shadowOf(app.packageManager).addResolveInfoForIntent(Intent(RecognitionService.SERVICE_INTERFACE),
             ResolveInfo().apply { serviceInfo = ServiceInfo().apply { packageName = "example.test"; name = "Speech" } })
-        assertEquals(VoiceMode.SERVICE, factory.available())
+        assertEquals(VoiceAvailability(false, true), factory.available())
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
-        assertEquals(VoiceMode.LOCAL, factory.available())
+        assertEquals(VoiceAvailability(true, true), factory.available())
         assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
     }
 
