@@ -4,7 +4,10 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
 /** Null ids mean unreadable, not zero. Compare identities as well as the displayed count. */
-internal data class DisconnectSnapshot(val ids: Set<String>?) {
+internal data class DisconnectSnapshot(val ids: Set<String>?,
+    val messageIds: Set<String>? = emptySet(), val draftIds: Set<String>? = emptySet(),
+    val revision: String? = null,
+) {
     val count: Int? get() = ids?.size
 }
 internal sealed interface DisconnectPrompt {
