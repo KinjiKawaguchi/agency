@@ -118,6 +118,14 @@ describe('the home node row', () => {
     expect((screen.getByText('State').nextElementSibling as HTMLElement).textContent).toBe('Connected')
   })
 
+  it('draws a bar, and not a failure, for a fact the node has not yet answered', async () => {
+    show(createTestNode(), (request) => (isAbout(request) ? hang() : undefined), <Detail context={context} />)
+    const version = (await screen.findByText('Version')).nextElementSibling as HTMLElement
+    await settle()
+    expect(version.textContent).toBe('')
+    expect(version.firstElementChild).not.toBeNull()
+  })
+
   it('says the state could not be read when only that read failed, and a bar while it is read', async () => {
     const hung = show(createTestNode(), (request) => (isMe(request) ? hang() : undefined), <Detail context={context} />)
     await settle()
@@ -146,7 +154,8 @@ describe('the members row', () => {
     const node = createTestNode({ members: true })
     const members = await answerOf(node, '/api/orgs/acme/members')
     show(node, () => undefined, <Value context={context} />)
-    await waitFor(() => expect(text()).toHaveTextContent(`${members.members.length} people`))
+    expect(members.members.length).toBeGreaterThan(0)
+    await waitFor(() => expect(text()).toHaveTextContent(new RegExp(`^${members.members.length} people$`)))
   })
 
   it('says it could not be read when the node would not say which orgs the owner can read', async () => {

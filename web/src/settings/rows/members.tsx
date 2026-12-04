@@ -25,7 +25,7 @@ function Value() {
   if (access.status === 'unknown') return <>{t.settingsScreen.values.unreadable}</>
   const counts = reads.map((read) => countOf(read.reading, (answer) => answer.members.length))
   // The orgs of an `available` access are those whose people it has read, so every count here is there; a number is drawn only from all of them.
-  // Stryker disable next-line ConditionalExpression: every read of the available orgs is complete, so the check never decides
+  // Stryker disable next-line ConditionalExpression,MethodExpression: every read of the available orgs is complete, so the check never decides
   const isCounted = counts.every((count) => count !== undefined)
   if (access.status !== 'available' || !isCounted) return <Skeleton kind="short" />
   return <>{t.settingsScreen.values.people(counts.reduce((sum, count) => sum + count, 0))}</>
