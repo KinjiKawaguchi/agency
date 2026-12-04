@@ -390,6 +390,18 @@ struct NodeClientTests {
         #expect(answer.org == "acme")
     }
 
+    @Test("a team's activity is read at its route with the time as the node reads it, and with a limit only when one is asked for")
+    func activity() async throws {
+        let since = Date(timeIntervalSince1970: 1_795_521_000)
+        let time = Timestamp.string(from: since)
+        let limited = ScriptedTransport([("GET /api/orgs/a%2Fb/teams/c/activity?since=\(time)&limit=500", fixture("activity"))])
+        _ = try await client(limited).activity(org: "a/b", team: "c", since: since, limit: 500)
+        #expect(limited.requests.first?.method == "GET")
+        let plain = ScriptedTransport([("GET /api/orgs/acme/teams/app/activity?since=\(time)", fixture("activity"))])
+        _ = try await client(plain).activity(org: "acme", team: "app", since: since)
+        #expect(plain.requests.first?.path.contains("limit") == false)
+    }
+
     @Test("an id from the node never adds a segment or a query to the path")
     func segments() async throws {
         let transport = ScriptedTransport([("GET /api/orgs/a%2Fb/teams/c%3Fd%23e/view", fixture("team-snapshot-local"))])

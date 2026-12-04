@@ -91,8 +91,8 @@ export const unitTasks = {
   },
   noMatch: { text: 'No task matches the filters.', remove: 'Remove the filters' },
   teamsMissing: 'These teams’ tasks are not here:',
-  missing: (team: string, reason: string) => `${team}: ${reason}`,
-  notNamed: 'The node’s answer did not include this team.',
+  missing: (team: string) => `${team} could not be read`,
+  notNamed: (team: string) => `The node’s answer did not include ${team}.`,
 } as const
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

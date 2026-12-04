@@ -30,7 +30,7 @@ test('a message from a key the team does not take is shown as not delivered, wit
   await page.getByRole('textbox', { name: 'Message to Lead' }).fill(text)
   await page.getByRole('button', { name: 'Send' }).click()
 
-  await expect(page.getByText(/^Not delivered: this device cannot write to agents/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/^Not delivered\. The node did not accept it\./)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(text)).toBeVisible()
   expect(node.recorded('messages.jsonl')).toEqual([])
 })
