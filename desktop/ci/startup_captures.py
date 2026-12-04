@@ -83,6 +83,29 @@ def is_painted(window, path):
     return False
 
 
+def first_frame(window, path):
+    """Whether the window shows its first frame within 20 s, before anything is sent to it. The window is sized only
+    after that: a size changed while the first frame is drawn can drop it (the renderer finds its surface out of date
+    and shows nothing), and nothing draws again until an event comes. On slower runners every Japanese start, whose
+    first frame takes longest, stayed one colour that way."""
+    for _ in range(40):
+        command("import", "-window", window, str(path))
+        if int(command("identify", "-format", "%k", str(path))) > 1:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+DROPPED = "surface is out of date"
+
+
+def say_dropped(name, log):
+    """Name a start whose renderer dropped a frame, from the GPUI log the development run writes."""
+    log.flush()
+    if DROPPED in pathlib.Path(log.name).read_text(errors="replace"):
+        print(f"{name}: the renderer dropped a frame ({DROPPED})", flush=True)
+
+
 def launch_and_save(address, locale, width, name, log):
     """Start the app once, size its window and save it; say whether it drew."""
     before = len(Discovery.calls)
@@ -90,12 +113,17 @@ def launch_and_save(address, locale, width, name, log):
                            stdout=log, stderr=subprocess.STDOUT)
     try:
         window = window_for(app)
+        if not first_frame(window, OUTPUT / f"{name}.png"):
+            say_dropped(name, log)
+            return False
         command("xdotool", "windowfocus", "--sync", window)
         command("xdotool", "mousemove", "--window", window, "20", "20")
-        command("xdotool", "windowsize", "--sync", window, str(width), "721")
-        command("xdotool", "windowsize", "--sync", window, str(width), "720")
+        # The window opens at 1000 x 720: a narrower capture is one change of size, and the full width none.
+        if width != 1000:
+            command("xdotool", "windowsize", "--sync", window, str(width), "720")
         time.sleep(1.5)
         painted = is_painted(window, OUTPUT / f"{name}.png")
+        say_dropped(name, log)
         assert Discovery.calls[before:] == [("/api/about", f"linux/{VERSION}", "1")]
         return painted
     finally:

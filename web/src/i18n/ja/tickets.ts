@@ -25,13 +25,13 @@ export const tickets: Messages['tickets'] = {
   points: (points) => `${points} ポイント`,
   pullRequests: '開いているプルリクエスト',
   teamsMissing: '次のチームのタスクはここにありません:',
-  missing: (team, reason) => `${team}: ${reason}`,
+  missing: (team) => `${team} を読めませんでした`,
   source: (path) => `エージェントが読むのと同じ答えです: GET ${path}`,
   // タスクの優先度を決める: チームの既定の回答者の決定。このブラウザが署名し、ほかの決定と同じように送る。
   set: {
     label: (title) => `${title} の優先度`,
     placeholder: '優先度を決める…',
     clear: '外す（プロジェクトに従う）',
-    notSent: (reason) => `優先度を送れませんでした: ${reason}`,
+    notSent: '優先度を送れませんでした。',
   },
 }

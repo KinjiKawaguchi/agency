@@ -1,12 +1,13 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
 
 describe('people and work', () => {
   it('shows a section for each team, with the viewer left out of the people', async () => {
     renderApp({ path: '/people' })
-    expect(await screen.findByRole('heading', { level: 2, name: 'App team' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Site team' })).toBeInTheDocument()
+    // The page is drawn again as each team's answer comes in, so each is looked for on the page as it stands, not on an element found before the next drawing.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'App team' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Site team' })).toBeInTheDocument())
     expect(await screen.findByText('2 of 4 participants are working. 1 is waiting for your answer.')).toBeInTheDocument()
     expect(screen.queryByText('Three requests are waiting for an answer')).not.toBeInTheDocument()
   })

@@ -87,7 +87,7 @@ struct TalkContent: View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             if !store.unavailable.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Ja.Talk.teamsMissing).font(.subheadline)
+                    Text(Ja.Talk.teamsMissing).font(.subheadline).wrapping()
                     ForEach(store.unavailable, id: \.self) { Text(Ja.Talk.missing(org: $0.org, team: $0.team)).font(.footnote).wrapping() }
                 }
                 .padding(.leading, 8)

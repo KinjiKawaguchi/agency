@@ -5,6 +5,7 @@
 import base64
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import unittest
@@ -505,13 +506,19 @@ class Workflow(unittest.TestCase):
         self.assertEqual(document["permissions"], {})
         job = document["jobs"]["machine-ready"]
         self.assertEqual(job["permissions"], {"contents": "read", "checks": "read", "pull-requests": "write"})
-        self.assertNotIn("if", job, "a condition on the event's words skipped a run once (#1722)")
         for step in job["steps"]:
             self.assertNotIn("${{", step.get("run", ""), "a value of the event in a script's text")
             if "actions/checkout" in step.get("uses", ""):
                 self.assertEqual(step["with"], {"persist-credentials": False})
                 self.assertNotIn("ref", step["with"], "the default branch is the code of the decision")
         self.assertEqual(job["steps"][-1]["env"]["HEAD_SHA"], "${{ github.event.workflow_run.head_sha }}")
+
+    def test_only_the_runs_of_a_push_a_merge_group_and_a_schedule_are_left_out_and_any_other_event_is_decided_from_the_api(self):
+        # A condition on the event's words skipped a run once (#1722): this one names the three events that have no pull request, and nothing else.
+        condition = yaml.safe_load((ROOT / ".github/workflows/machine-ready.yml").read_text())["jobs"]["machine-ready"]["if"]
+        match = re.fullmatch(r"\$\{\{ !contains\(fromJSON\('(\[.*\])'\), github\.event\.workflow_run\.event\) \}\}", condition)
+        self.assertIsNotNone(match, condition)
+        self.assertEqual(sorted(json.loads(match.group(1))), ["merge_group", "push", "schedule"])
 
     def test_a_later_run_for_a_head_cancels_the_earlier_one_which_is_why_the_comment_is_written_before_the_label(self):
         document = yaml.safe_load((ROOT / ".github/workflows/machine-ready.yml").read_text())
@@ -522,8 +529,10 @@ class Workflow(unittest.TestCase):
         self.assertLess(give.index("comment(gh,"), give.index('gh.write("DELETE"'))
 
     def test_the_mutation_run_ends_red_on_a_survivor_which_condition_two_reads(self):
-        text = (ROOT / ".github/workflows/mutation-rust.yml").read_text()
-        self.assertIn("MUTANTS_BLOCKING: 1", text)
+        jobs = yaml.safe_load((ROOT / ".github/workflows/mutation-rust.yml").read_text())["jobs"]
+        for name in ("mutation-rust", "client-protocol"):
+            step = next(step for step in jobs[name]["steps"] if "mutants-in-diff.sh" in step.get("run", ""))
+            self.assertEqual(step["env"]["MUTANTS_BLOCKING"], 1, f"the {name} job's run is the one whose red a survivor makes")
 
 
 if __name__ == "__main__":
