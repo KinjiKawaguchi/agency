@@ -51,6 +51,8 @@ describe('the refusals of the team’s node, each as what it means', () => {
     "the team's runtime refused the message: made up",
     "the team's runtime refused the message: constructor",
     "the team's runtime refused the message:signature",
+    // Anything of the length of the runtime's sentence, followed by a reason word, is not that sentence.
+    `${'x'.repeat("the team's runtime refused the message: ".length)}custody`,
     'constructor',
     'toString',
     '__proto__',

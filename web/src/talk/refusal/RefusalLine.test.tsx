@@ -40,8 +40,8 @@ const CASES: ReadonlyArray<{ said: string; en: string; ja: string; next: { word?
 
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
 
-function showRefused(said: string, locale: 'en' | 'ja') {
-  const entry = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: '2026-11-29T08:00:00Z', text: 'Who is on call?', state: 'refused', reason: said }
+function showRefused(said: string | undefined, locale: 'en' | 'ja', state: 'refused' | 'expired' = 'refused') {
+  const entry = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: '2026-11-29T08:00:00Z', text: 'Who is on call?', state, ...(said === undefined ? {} : { reason: said }) }
   const node = createTestNode({ conversations: true })
   const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/conversations/lead') ? json({ ...sample, entries: [entry] }) : node.handle(request)))
   renderApp({ path: PATH, node, client, enrolled: true, locale })
@@ -67,6 +67,14 @@ describe('the line under a message the team’s node refused', () => {
     const row = await rowOf()
     expect(row.querySelector('.talk-status')).toHaveTextContent(`届きませんでした。${ja}`)
     expect(row).not.toHaveTextContent(/the (team|message|node)|this (team|device)|only the owner|no agent/i)
+  })
+
+  it.each([undefined, NODE_WORDS.node, NODE_WORDS.ownerOnly])('says that a message the node holds as expired expired, whatever reason it carries (%#)', async (said) => {
+    showRefused(said, 'en', 'expired')
+    const row = await rowOf()
+    expect(row.querySelector('.talk-status')).toHaveTextContent('Not delivered. It expired before the agent took it.')
+    expect(row.querySelector('.talk-status')).toHaveClass('is-expired')
+    expect(within(row).getAllByRole('button').map((button) => button.textContent)).toEqual(['Write again'])
   })
 
   it('has a thin amber rule of its own and is no card', async () => {
