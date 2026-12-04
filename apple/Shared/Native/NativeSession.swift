@@ -14,6 +14,8 @@ final class NativeSession {
     /// `nil` when this phone cannot make the key that signs decisions (no Secure Enclave, or Face ID is not set up).
     let pairing: PairingStore?
     let keyProblem: String?
+    /// What the key in use asks of the person for each signature (the words of the screens follow it); what a key made now asks while there is none in use.
+    let keyProtection: KeyProtection
     /// This device's key is stored and cannot be used now: the whole app says so, and nothing is decided or signed meanwhile.
     let keyUnusable: KeyProblem?
     /// The devices screen's state; `nil` when this phone has no key.
@@ -92,12 +94,14 @@ final class NativeSession {
         let signer: (any DeviceSigner)?
         var problem: String?
         var unusable: KeyProblem?
+        var protection = KeyProtection.platform
         switch key {
-        case .ready(let ready): signer = ready
+        case .ready(let ready, let kept): (signer, protection) = (ready, kept)
         case .cannotMake(let reason): (signer, problem) = (nil, reason)
         case .unusable(let reason): (signer, unusable) = (nil, reason)
         }
         keyProblem = problem
+        keyProtection = protection
         keyUnusable = unusable
         pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody) }
         // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.

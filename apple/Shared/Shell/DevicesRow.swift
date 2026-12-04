@@ -21,7 +21,7 @@ struct DevicesRow: View {
         .confirmationDialog(Ja.Device.reset, isPresented: $confirmsReset, titleVisibility: .visible) {
             Button(Ja.Device.resetConfirm, role: .destructive, action: model.resetKey)
         } message: {
-            Text(Ja.Key.resetExplain(.platform))
+            Text(Ja.Key.resetExplain(session.keyProtection))
         }
     }
 
@@ -29,7 +29,7 @@ struct DevicesRow: View {
     private var resetKey: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
-            Text(Ja.Key.resetExplain(.platform)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(Ja.Key.resetExplain(session.keyProtection)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 

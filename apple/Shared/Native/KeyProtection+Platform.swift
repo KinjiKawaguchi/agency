@@ -1,12 +1,12 @@
 import AgencyModel
 
 extension KeyProtection {
-    /// How the key of this platform asks the person to confirm each signature.
+    /// How a key made on this platform asks the person to confirm each signature.
     static var platform: KeyProtection {
         #if os(macOS)
         .touchIDOrPassword
         #else
-        .faceID
+        .faceIDOrPasscode
         #endif
     }
 }

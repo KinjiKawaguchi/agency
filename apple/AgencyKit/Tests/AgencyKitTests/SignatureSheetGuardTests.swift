@@ -36,8 +36,8 @@ struct SignatureSheetGuardTests {
     private static let context = "LAContext"
     private static let freshContext = "let context = LAContext()"
     private static let handedContext = "authenticationContext: context)"
-    private static let confirmation = "#if os(macOS) [.privateKeyUsage, .userPresence] #else [.privateKeyUsage, .biometryCurrentSet] #endif"
-    private static let keyMade = "SecAccessControlCreateWithFlags( nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, confirmation, &error )"
+    private static let confirmation = "case .faceID: [.privateKeyUsage, .biometryCurrentSet] case .faceIDOrPasscode, .touchIDOrPassword: [.privateKeyUsage, .userPresence]"
+    private static let keyMade = "SecAccessControlCreateWithFlags( nil, accessible(protection), confirmation(of: protection), &error )"
 
     /// The text between the braces of `signEach`, found by matching them: the function's own body and nothing declared after it.
     static func signEachBody(in code: String) -> String? {
@@ -91,7 +91,7 @@ struct SignatureSheetGuardTests {
         #expect(problems.isEmpty, Comment(rawValue: problems.joined(separator: "\n")))
     }
 
-    @Test("the key asks the person for each use: a biometric on the iPhone, the presence of the person on the Mac")
+    @Test("the key asks the person for each use: Face ID or the passcode, and Face ID alone only for a key made so")
     func keyAsks() {
         let problems = Self.accessControlProblems(in: Self.sources())
         #expect(problems.isEmpty, Comment(rawValue: problems.joined(separator: "\n")))
@@ -141,23 +141,22 @@ struct SignatureSheetGuardTests {
     func keyScanSees() {
         func code(_ text: String) -> String { TicketsScreenGuardTests.code(text) }
         let good = code("""
-        private static var confirmation: SecAccessControlCreateFlags {
-            #if os(macOS)
-            [.privateKeyUsage, .userPresence]
-            #else
-            [.privateKeyUsage, .biometryCurrentSet]
-            #endif
+        private static func confirmation(of protection: KeyProtection) -> SecAccessControlCreateFlags {
+            switch protection {
+            case .faceID: [.privateKeyUsage, .biometryCurrentSet]
+            case .faceIDOrPasscode, .touchIDOrPassword: [.privateKeyUsage, .userPresence]
+            }
         }
         func create() {
             guard let control = SecAccessControlCreateWithFlags(
-                nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, confirmation, &error
+                nil, accessible(protection), confirmation(of: protection), &error
             ) else { }
         }
         """)
         #expect(Self.accessControlProblems(in: [(Self.signer, good)]).isEmpty)
-        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: ", .userPresence]", with: "]"))]).isEmpty, "the Mac's presence dropped")
-        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: ", .biometryCurrentSet]", with: "]"))]).isEmpty, "the iPhone's biometric dropped")
-        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: "confirmation, &error", with: "[], &error"))]).isEmpty, "a key made with no flags")
+        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: ", .userPresence]", with: "]"))]).isEmpty, "the passcode's presence dropped")
+        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: ", .biometryCurrentSet]", with: "]"))]).isEmpty, "the old key's biometric dropped")
+        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: "confirmation(of: protection), &error", with: "[], &error"))]).isEmpty, "a key made with no flags")
         #expect(!Self.accessControlProblems(in: [(Self.signer, good), ("Shared/Other.swift", code("SecAccessControlCreateWithFlags(nil, x, [], &e)"))]).isEmpty, "a second key made")
     }
 

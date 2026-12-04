@@ -180,12 +180,15 @@ struct DevicesContent: View {
     /// What the removal of a device needs; `nil` where it is not offered.
     var removal: RemovalSupport?
 
+    @Environment(\.keyProtection) private var protection
+
     private var isAdded: Bool { if case .ready = pairing { true } else { false } }
     private var thisDeviceID: String? { rows.first(where: \.isThisPhone)?.id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(Ja.Devices.intro).font(.footnote).foregroundStyle(.secondary).wrapping()
+            if protection == .faceIDOrPasscode { Text(Ja.Devices.ifLost).font(.footnote).foregroundStyle(.secondary).wrapping() }
             if let loadFailure {
                 Text(Ja.Devices.listFailed(loadFailure)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
             }

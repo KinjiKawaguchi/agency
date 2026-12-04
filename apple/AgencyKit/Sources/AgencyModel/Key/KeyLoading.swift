@@ -4,7 +4,8 @@ import Foundation
 /// What reading this device's stored key handle came to. Only "there is none" lets a key be made: every other failure leaves the stored
 /// handle alone, because a key that was made again under a handle that exists is a different device to the node.
 public enum KeyHandleRead: Equatable, Sendable {
-    case found(Data)
+    /// The handle, and what the key it opens asks of the person (which depends on how the key was made, and is not in the handle).
+    case found(Data, KeyProtection)
     /// Nothing is stored for the home node: a first launch, or after the person made the key again.
     case notFound
     /// The store did not answer, or refused: `isTransient` for a failure that another try, or the phone being unlocked, may mend.
@@ -14,8 +15,10 @@ public enum KeyHandleRead: Equatable, Sendable {
 /// The device's key store, as the loader needs it. The app's is the Keychain with the Secure Enclave; tests use a stand-in.
 public protocol KeyVault: Sendable {
     func readHandle(host: String) -> KeyHandleRead
+    /// What a key made now asks of the person.
+    var madeProtection: KeyProtection { get }
     /// Opens a stored handle as a signer; throws when it cannot be opened.
-    func open(_ handle: Data) throws -> any DeviceSigner
+    func open(_ handle: Data, protection: KeyProtection) throws -> any DeviceSigner
     /// Makes a key and stores its handle. It never replaces a handle that is stored: it throws `KeyCreateError.alreadyStored` when there is
     /// one (stored by another run between the read and now), and the loader then reads it.
     func create(host: String) throws -> any DeviceSigner
@@ -36,7 +39,8 @@ public struct KeyProblem: Equatable, Sendable {
 
 /// What loading the key came to.
 public enum KeyLoad: Sendable {
-    case ready(any DeviceSigner)
+    /// The key in use, and what it asks of the person for each signature: the words of the screens follow the key that is used, not the platform.
+    case ready(any DeviceSigner, KeyProtection)
     /// A key is stored and cannot be used now. Nothing was replaced; the person chooses to try again or to make a new key.
     case unusable(KeyProblem)
     /// There is no key and none could be made (no Secure Enclave, or its protection could not be set): the desk can only be read.
@@ -83,9 +87,9 @@ public struct KeyLoader: Sendable {
             case .failed(let reason, let isTransient):
                 last = KeyProblem(reason: reason, isTransient: isTransient)
                 guard isTransient else { return unusable(last) }
-            case .found(let handle):
+            case .found(let handle, let protection):
                 do {
-                    return .ready(try vault.open(handle))
+                    return .ready(try vault.open(handle, protection: protection), protection)
                 } catch {
                     // A handle that exists and does not open: tried again, since a locked phone looks the same, and never replaced.
                     last = KeyProblem(reason: "\(error)", isTransient: true)
@@ -97,7 +101,7 @@ public struct KeyLoader: Sendable {
 
     private func make(host: String) async -> KeyLoad {
         do {
-            return .ready(try vault.create(host: host))
+            return .ready(try vault.create(host: host), vault.madeProtection)
         } catch KeyCreateError.alreadyStored {
             // A handle was stored meanwhile: it is the key, and it is read, not replaced and not reported as "none could be made".
             return await load(host: host, canMake: false)

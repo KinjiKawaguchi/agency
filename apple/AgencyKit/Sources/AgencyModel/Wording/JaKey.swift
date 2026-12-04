@@ -1,10 +1,12 @@
 import Foundation
 
-/// How this device's key asks the person to confirm each signature: the iPhone with Face ID, the Mac with
-/// Touch ID or the account's password (the key is the Secure Enclave's on both; the Mac has no rule that
-/// needs a biometric, because a Mac may have none, or be used closed).
+/// How this device's key asks the person to confirm each signature: the iPhone and iPad with Face ID or the device passcode, the Mac with
+/// Touch ID or the account's password (the key is the Secure Enclave's on all of them; none has a rule that needs a biometric, because a
+/// device may have none, or be used closed, and a biometric that is locked out has to have another way). `faceID` is a key that was made to
+/// take Face ID alone, and that stays in use until the person moves it.
 public enum KeyProtection: Sendable {
     case faceID
+    case faceIDOrPasscode
     case touchIDOrPassword
 }
 
@@ -15,6 +17,7 @@ extension Ja {
         static func by(_ protection: KeyProtection) -> String {
             switch protection {
             case .faceID: "Face ID で"
+            case .faceIDOrPasscode: "Face ID かパスコードで"
             case .touchIDOrPassword: "Touch ID か Mac のパスワードで"
             }
         }
@@ -22,7 +25,7 @@ extension Ja {
         /// The symbol for the confirmation.
         public static func symbol(_ protection: KeyProtection) -> String {
             switch protection {
-            case .faceID: "faceid"
+            case .faceID, .faceIDOrPasscode: "faceid"
             case .touchIDOrPassword: "touchid"
             }
         }
@@ -35,6 +38,8 @@ extension Ja {
             switch protection {
             case .faceID:
                 "Face ID の登録を変えたあとで署名できなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。"
+            case .faceIDOrPasscode:
+                "鍵を使えなくなったときに使います。作り直すと、このアプリをもう一度追加する必要があります。"
             case .touchIDOrPassword:
                 "鍵を使えなくなったときに使います。作り直すと、この Mac をもう一度追加する必要があります。"
             }
@@ -43,7 +48,7 @@ extension Ja {
         /// The screen for a key that is stored and cannot be used now.
         public enum Unusable {
             public static let title = "このアプリの鍵を使えません"
-            public static let explain = "決定に署名する鍵はこのアプリに残っていますが、いまは使えません。画面がロックされている、Face ID の登録を変えた、などが考えられます。鍵は自動では作り直しません。"
+            public static let explain = "決定に署名する鍵はこのアプリに残っていますが、いまは使えません。画面がロックされている、Face ID の登録を変えた、パスコードを消した、などが考えられます。鍵は自動では作り直しません。"
             public static func reason(_ text: String) -> String { "理由: \(text)" }
             public static let tryAgain = "もう一度試す"
             /// What a decision that cannot be signed says while the key cannot be used.
@@ -56,6 +61,7 @@ extension Ja {
         public static func noKey(_ protection: KeyProtection) -> String {
             switch protection {
             case .faceID: "このアプリでは、決定に署名する鍵を作れません。Face ID を設定してから、アプリを開き直してください。"
+            case .faceIDOrPasscode: "このアプリでは、決定に署名する鍵を作れません。パスコードを設定してから、アプリを開き直してください。"
             case .touchIDOrPassword: "この Mac では、決定に署名する鍵を作れません。Touch ID かパスワードを使える状態にしてから、アプリを開き直してください。"
             }
         }

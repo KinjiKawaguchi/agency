@@ -7,6 +7,8 @@ extension Ja {
     public enum Devices {
         public static let title = "署名に使うブラウザとアプリ"
         public static let intro = "決定に署名するブラウザ、アプリ、コマンドラインは、それぞれ自分の鍵を持ちます。鍵はブラウザやアプリの中に残り、外へ取り出せません。決定にはこの鍵で署名します。"
+        /// Said where this device's key takes the passcode: whoever knows the passcode can sign on the device, so a lost one is removed at once.
+        public static let ifLost = "この iPhone や iPad のパスコードを知っている人は、このアプリで決定に署名できます。なくしたときは、すぐに外して、そのあとに追加されたブラウザやアプリがないか、一覧で確かめてください。"
         public static let thisDevice = "このアプリ"
         /// The heading of the card that says whether APNs takes this phone's notices.
         public static let pushTitle = "プッシュ通知"
@@ -104,7 +106,10 @@ extension Ja {
             public static func pendingRoot(command: String) -> String {
                 "ここでは外すことをリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで \(command) を実行してください。"
             }
-            public static func faceIDReason(_ label: String) -> String { "ブラウザやアプリを外す: \(label)" }
+            /// What the system's sheet says: one confirmation signs the removal in every org that lists the device, so it says how many when there are several.
+            public static func faceIDReason(_ label: String, orgs: Int) -> String {
+                orgs > 1 ? "ブラウザやアプリを外す: \(label)（\(orgs) つの組織で、まとめて署名します）" : "ブラウザやアプリを外す: \(label)"
+            }
         }
 
         /// An outcome the app does not know, with no message of the node's: never a success, so it says what is known and where the result is.
