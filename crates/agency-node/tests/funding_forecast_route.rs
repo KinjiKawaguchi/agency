@@ -8,7 +8,7 @@ use agency_proto::client::FundingKind;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::org::TeamPlace;
 use agency_proto::runtime::RuntimeError;
-use agency_proto::runtime_members::{RuntimeMember, RuntimeMembers, Standby};
+use agency_proto::runtime_members::{MemberStandby, RuntimeMember, RuntimeMembers};
 use common::{alice, id, Running};
 use reqwest::Client;
 use serde_json::Value;
@@ -133,7 +133,7 @@ fn member(name: &str, running: bool, source: Option<&str>, standby: bool) -> Run
         name: name.into(),
         running,
         source: source.map(str::to_owned),
-        standby: standby.then(|| Standby {
+        standby: standby.then(|| MemberStandby {
             reason: "usage".into(),
             since: "2026-12-01T00:00:00Z".into(),
         }),

@@ -28,14 +28,14 @@ pub struct RuntimeMember {
     pub source: Option<String>,
     /// The harness's own standby, none for a member that is not on standby. An expired one is not included.
     #[serde(default)]
-    pub standby: Option<Standby>,
+    pub standby: Option<MemberStandby>,
 }
 
 /// Why a member waits, and since when.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct Standby {
+pub struct MemberStandby {
     pub reason: String,
     pub since: String,
 }

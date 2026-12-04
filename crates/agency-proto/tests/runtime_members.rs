@@ -49,6 +49,20 @@ fn a_member_that_runs_on_its_own_login_or_names_an_empty_source_has_none() {
 }
 
 #[test]
+fn a_member_that_does_not_run_is_not_counted_even_when_it_names_a_source() {
+    // The contract says a member that does not run has no source; a runtime that names one anyway is not counted.
+    let members: RuntimeMembers = serde_json::from_value(json!({ "members": [
+        { "name": "a", "running": false, "source": "x", "standby": null },
+        { "name": "b", "running": true, "source": "x", "standby": null }
+    ]}))
+    .unwrap();
+    assert_eq!(
+        members.working_by_source(),
+        BTreeMap::from([("x".to_owned(), 1)])
+    );
+}
+
+#[test]
 fn a_running_that_is_not_a_boolean_or_is_missing_is_refused_and_other_fields_are_ignored() {
     for bad in [
         json!({ "members": [{ "name": "a", "running": "yes", "source": "x" }] }),
