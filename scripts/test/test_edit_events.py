@@ -112,6 +112,7 @@ class PrYmlEdits(unittest.TestCase):
                 self.assertEqual(evaluate(timings['if'], action, changes), not plain)
         self.assertEqual(follow['run'], 'python3 -I -B scripts/ci/pr_result.py mirror')
         self.assertEqual(follow['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
+        self.assertEqual(follow['env']['HEAD_REF'], '${{ github.event.pull_request.head.ref }}')
         self.assertEqual(follow['env']['RUN_ID'], '${{ github.run_id }}')
         self.assertNotIn('CHECK', follow['env'], 'the default check is pr-result')
         self.assertEqual(follow['env']['WORKFLOW'], 'pr.yml', 'the earlier runs it waits for are the ones of this workflow')
@@ -266,6 +267,39 @@ class MirrorCommand(unittest.TestCase):
                 code, out, _ = self.run_mirror(self.PASSED, A_RUN.replace('pull_request', event))
                 self.assertEqual(code, 1)
                 self.assertIn('no earlier result', out)
+
+    SNAPSHOT = 'test/keep-data-v1.2.3'
+    BY_HAND = '{"id":10,"event":"workflow_dispatch","path":".github/workflows/pr.yml","head_sha":"abc123","head_branch":"test/keep-data-v1.2.3"}'
+
+    def test_a_run_by_hand_on_the_branch_of_the_snapshot_pull_request_is_a_result(self) -> None:
+        self.assertEqual(self.run_mirror(self.PASSED, self.BY_HAND, HEAD_REF=self.SNAPSHOT)[0], 0)
+        failed = self.PASSED.replace('success', 'failure')
+        self.assertEqual(self.run_mirror(failed, self.BY_HAND, HEAD_REF=self.SNAPSHOT)[0], 1, 'a red one is followed as red')
+
+    def test_a_run_by_hand_is_no_result_unless_the_pull_request_is_the_snapshot_and_the_run_is_on_its_branch(self) -> None:
+        other = json.loads(self.BY_HAND)
+        cases = {
+            'no head ref': (self.BY_HAND, {}),
+            'a head ref that is no snapshot branch': (json.dumps({**other, 'head_branch': 'feat/x'}), {'HEAD_REF': 'feat/x'}),
+            'another snapshot branch than the head': (json.dumps({**other, 'head_branch': 'test/keep-data-v9.9.9'}), {'HEAD_REF': self.SNAPSHOT}),
+            'a run on a snapshot branch for a pull request of another branch': (self.BY_HAND, {'HEAD_REF': 'feat/x'}),
+            'a run with no branch': (json.dumps({k: v for k, v in other.items() if k != 'head_branch'}), {'HEAD_REF': self.SNAPSHOT}),
+            'a head ref that only starts like a snapshot': (json.dumps({**other, 'head_branch': 'test/keep-data-v1.2.3-x'}), {'HEAD_REF': 'test/keep-data-v1.2.3-x'}),
+            'a snapshot branch at another commit': (self.BY_HAND.replace('abc123', 'def456'), {'HEAD_REF': self.SNAPSHOT}),
+            'another event on the snapshot branch': (json.dumps({**other, 'event': 'push'}), {'HEAD_REF': self.SNAPSHOT}),
+            'a merge group run on the snapshot branch': (json.dumps({**other, 'event': 'merge_group'}), {'HEAD_REF': self.SNAPSHOT}),
+            'a snapshot branch of another workflow': (self.BY_HAND.replace('pr.yml', 'ci.yml'), {'HEAD_REF': self.SNAPSHOT}),
+        }
+        for label, (run, env) in cases.items():
+            with self.subTest(label):
+                code, out, _ = self.run_mirror(self.PASSED, run, **env)
+                self.assertEqual(code, 1)
+                self.assertIn('no earlier result', out)
+
+    def test_a_pull_request_run_counts_whatever_the_head_ref_is(self) -> None:
+        for head_ref in ('feat/x', self.SNAPSHOT):
+            with self.subTest(head_ref):
+                self.assertEqual(self.run_mirror(self.PASSED, HEAD_REF=head_ref)[0], 0)
 
     def test_a_result_of_another_workflow_is_no_result(self) -> None:
         for path in ('.github/workflows/ci.yml', '.github/workflows/pr-changes.yml', '.github/workflows/xpr.yml', 'pr.yml', '.github/workflows/pr.yml@refs/heads/x', ''):

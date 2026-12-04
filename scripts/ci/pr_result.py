@@ -25,7 +25,9 @@ run that tests code would take the place of a push's run and leave the commit wi
 (`mirror` polls them, since the `pr-result` of a run exists only when its areas have ended); a result that is not there, not finished or not a success is a
 failure. pr-changes.yml does the same for the edits and the labels its report does not read.
 
-Only a result of a pull_request run of the same workflow, made for the commit itself, is followed: the run of each check run is read.
+Only a result of a pull_request run of the same workflow, made for the commit itself, is followed: the run of each check run is read. The pull request of
+a release snapshot is the one case of a run by hand that counts: when $HEAD_REF, the head branch of the pull request, is a snapshot branch and the run ran on
+that branch.
 """
 
 from __future__ import annotations
@@ -63,7 +65,8 @@ PASSED = 'success'
 # A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
 # there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
 # request's head that never tested that merge.
-DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
+SNAPSHOT_BRANCH = re.compile(r'test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
+DISPATCH_REF = re.compile(f'refs/heads/{SNAPSHOT_BRANCH.pattern}')
 LEFT_OUT = 'skipped'
 CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
 
@@ -152,9 +155,15 @@ def run_id_of(check_run: dict) -> str | None:
     return found.group(1) if found else None
 
 
-def is_result_of(run: dict, workflow: str, sha: str) -> bool:
-    """Whether a workflow run is one whose result an edit may repeat: a run of `workflow` for a pull request, made for the commit `sha` itself."""
-    return run.get('event') == 'pull_request' and run.get('path') == f'.github/workflows/{workflow}' and run.get('head_sha') == sha
+def is_result_of(run: dict, workflow: str, sha: str, head_ref: str | None = None) -> bool:
+    """Whether a workflow run is one whose result an edit may repeat: a run of `workflow` made for the commit `sha` itself, for a pull request. The pull
+    request of a release snapshot (head branch `head_ref`) has no such run, its checks being started by hand on that branch (pr.yml, `dispatch_problems`):
+    a run by hand counts for it, and only when it ran on the very branch that is the head of the pull request."""
+    if run.get('path') != f'.github/workflows/{workflow}' or run.get('head_sha') != sha:
+        return False
+    if run.get('event') == 'pull_request':
+        return True
+    return run.get('event') == 'workflow_dispatch' and head_ref is not None and run.get('head_branch') == head_ref
 
 
 def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[bool, str]:
@@ -227,12 +236,12 @@ def read_workflow_run(repo: str, run_id: str) -> dict:
     return run
 
 
-def results_of(check_runs: list[dict], read_run: Callable[[str], dict], workflow: str, sha: str) -> list[dict]:
+def results_of(check_runs: list[dict], read_run: Callable[[str], dict], workflow: str, sha: str, head_ref: str | None = None) -> list[dict]:
     """The check runs that belong to a run an edit may repeat (`is_result_of`). A check run whose run cannot be told is no result."""
     kept = []
     for check_run in check_runs:
         run_id = run_id_of(check_run)
-        if run_id is not None and is_result_of(read_run(run_id), workflow, sha):
+        if run_id is not None and is_result_of(read_run(run_id), workflow, sha, head_ref):
             kept.append(check_run)
     return kept
 
@@ -277,7 +286,7 @@ def main(argv: list[str]) -> int:
             if workflow is None:
                 raise ValueError('WORKFLOW')
             ok, line = follow(lambda: read_workflow_runs(repo, workflow, sha),
-                              lambda: results_of(read_check_runs(repo, sha, name), lambda run_id: read_workflow_run(repo, run_id), workflow, sha),
+                              lambda: results_of(read_check_runs(repo, sha, name), lambda run_id: read_workflow_run(repo, run_id), workflow, sha, os.environ.get('HEAD_REF') or None),
                               os.environ['RUN_ID'], name, wait_minutes=int(wait))
         except (KeyError, ValueError, subprocess.CalledProcessError):
             print('pr-result: the earlier results of this commit cannot be read')
