@@ -1,6 +1,6 @@
 name: tla-model
 
-# TLC checks the TLA+ model of the held owner change (spec/owner-changes), and that each deliberate break of the model
+# TLC checks the bounded state models under spec/ and that each deliberate break
 # is caught (scripts/ci/check_tla.py). The check reports and does not block: it is not a required check of the merge
 # queue. Only ci.yml listens to merge_group.
 on:
@@ -11,6 +11,8 @@ on:
       - 'scripts/ci/check_tla.py'
       - 'scripts/test/test_check_tla.py'
       - 'spec/owner-changes/**'
+      - 'spec/android-organization-reads/**'
+      - 'android/app/src/main/kotlin/agency/android/app/admission/**'
       # The code the model stands for: a change to it runs the model, for its reviewer to ask whether the model
       # still says what the code does.
       - 'crates/agency-core/src/owner_changes.rs'
@@ -40,3 +42,6 @@ jobs:
       # The script fetches the TLA+ tools at a pinned release and refuses them unless their SHA-256 is the pinned one.
       - name: Check the model and its deliberate breaks with TLC
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
+      - name: Check admitted organization reads and their deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --module OrganizationReads --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4

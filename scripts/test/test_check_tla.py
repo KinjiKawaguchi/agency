@@ -1,5 +1,6 @@
 """scripts/ci/check_tla.py: the model check fails when an invariant the breaks show to be live is not checked on the model itself."""
 
+import argparse
 import importlib.util
 import json
 import pathlib
@@ -14,7 +15,7 @@ check_tla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_tla)
 
 
-def fake_tlc(_jar, _workers, _module, config):
+def fake_tlc(_jar, _workers, _module, config, _name="HeldOwnerChange"):
     """TLC as the script reads it: no error with every invariant on the model, and each break's counterexample."""
     names = config.split("INVARIANTS", 1)[1].split()
     if len(names) == 1:
@@ -49,6 +50,40 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
         # shows RecheckedAtSigning can fail.
         without = lambda breaks: [one for one in breaks if one["invariant"] != "RecheckedAtSigning"]
         self.assertEqual(self.run_with_config(lambda text: text, without), 1)
+
+    def test_named_model_uses_its_own_module_and_config(self):
+        with tempfile.TemporaryDirectory() as work:
+            directory = pathlib.Path(work)
+            (directory / "Drafts.tla").write_text("MODEL RULE")
+            (directory / "Drafts.cfg").write_text("INVARIANTS\nTypeOK\nSafe\n")
+            (directory / "breaks.json").write_text(json.dumps([
+                {"break": "rule", "invariant": "Safe", "edits": [["RULE", "BROKEN"]]}]))
+            with mock.patch.object(check_tla, "tools", lambda path: path), \
+                 mock.patch.object(check_tla, "tlc", side_effect=fake_tlc) as tlc, \
+                 mock.patch.object(sys, "argv", ["check_tla.py", "--spec-dir", work, "--module", "Drafts"]):
+                self.assertEqual(check_tla.main(), 0)
+                self.assertEqual([call.args[4] for call in tlc.call_args_list], ["Drafts", "Drafts"])
+                self.assertEqual(tlc.call_args_list[1].args[2], "MODEL BROKEN")
+
+    def test_tlc_runs_the_selected_module_from_its_own_files(self):
+        def run(command, **options):
+            directory = pathlib.Path(options["cwd"])
+            self.assertEqual(command[-3:], ["-config", "Drafts.cfg", "Drafts.tla"])
+            self.assertEqual((directory / "Drafts.tla").read_text(), "MODEL")
+            self.assertEqual((directory / "Drafts.cfg").read_text(), "CONFIG")
+            return mock.Mock(stdout="output", stderr="")
+        with mock.patch.object(check_tla.subprocess, "run", side_effect=run):
+            self.assertEqual(check_tla.tlc(pathlib.Path("tools.jar"), 1, "MODEL", "CONFIG", "Drafts"), "output")
+
+    def test_named_model_errors_name_the_module_and_missing_invariant(self):
+        self.assertEqual(check_tla.unmatched(["TypeOK", "Safe"], [], "Drafts"),
+                         ["Drafts.cfg checks Safe, which no break shows to be live"])
+
+    def test_module_names_cannot_escape_the_temporary_directory(self):
+        self.assertEqual(check_tla.module_name("MessageDrafts"), "MessageDrafts")
+        for value in ["../Drafts", "/Drafts", "a/b", "a.b", ""]:
+            with self.assertRaises(argparse.ArgumentTypeError):
+                check_tla.module_name(value)
 
     def test_type_ok_needs_no_break(self):
         self.assertIn("TypeOK", (check_tla.SPEC_DIR / "HeldOwnerChange.cfg").read_text())
