@@ -5,12 +5,15 @@ the queue is what limits how fast pull requests land (#2201).
 
 ## How a job picks its runner
 
-The label of a job comes from the repository variable `LINUX_RUNNER`:
+A job that can move chooses its runner from the repository variable `LINUX_RUNNER`:
 
-| value | where the Linux jobs of `pr` and the merge trains run |
+| value | where the job runs |
 |---|---|
-| `ubuntu-latest` (the default, and the value when the variable is not set) | GitHub's hosted runners |
 | `freccia-linux` | the runners on freccia |
+| anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
+
+Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. A pull request from a fork
+stays on a hosted runner; the job's `runs-on` says so.
 
 Only Linux jobs are moved. macOS, Windows, Android and every job that uses a container or Docker stay on hosted runners, chosen per job in the
 workflow.
@@ -22,11 +25,11 @@ workflow.
   tries to read them and to reach the node, and fails if any attempt works.
 - Limits per container (CPU, memory, processes) and a cap on how many run at once, so that the members' sessions and the node keep their share.
 - Runner-side admission checks.
-- A job gets no secret that a hosted job does not get.
+- A job gets no secret that a hosted job does not get, and its `GITHUB_TOKEN` is read-only: a self-hosted job declares `permissions` with no write scope and no `id-token` (checked by `scripts/test/test_self_hosted_routing.py`).
 
 ## Rollback
 
-Set the variable back: `gh variable set LINUX_RUNNER --body ubuntu-latest`. New runs go to hosted runners at once; a run that is already on freccia
+Set the variable back: `gh variable set LINUX_RUNNER --body ubuntu-latest` (or delete it). New runs go to hosted runners at once; a run that is already on freccia
 finishes there. To stop the runners themselves, drain the supervisor (the file `drain` in its state folder) and wait for the running jobs to end.
 The rollback is tried once after the first setup and written here with its date.
 
