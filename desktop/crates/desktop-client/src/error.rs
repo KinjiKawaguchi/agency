@@ -19,7 +19,7 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::InvalidAddress => "The development node address is not valid.",
+            Self::InvalidAddress => "The node address is not valid.",
             Self::InvalidIdentity => "The app release identity is not valid.",
             Self::InvalidPath => "The node identifier is not valid.",
             Self::InvalidResponse => "The node answer could not be read.",

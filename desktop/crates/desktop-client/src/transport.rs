@@ -1,5 +1,8 @@
 use crate::{CLIENT_API, ClientIdentity, Error, Result};
-use reqwest::{blocking::Client, redirect::Policy};
+use reqwest::{
+    blocking::{Client, RequestBuilder},
+    redirect::Policy,
+};
 use std::{io::Read, time::Duration};
 use url::Url;
 
@@ -105,29 +108,37 @@ impl ReadTransport for DevelopmentTransport {
             .origin
             .join(&route.path()?)
             .map_err(|_| Error::InvalidPath)?;
-        let response = self
-            .client
-            .get(url)
-            .timeout(self.timeout)
-            .header("Accept", "application/json")
-            .header("x-agency-client", identity.header())
-            .header("x-agency-client-api", CLIENT_API.to_string())
-            .send()
-            .map_err(|_| Error::Transport)?;
-        if response.status().is_redirection() {
-            return Err(Error::Redirect);
-        }
-        let status = response.status().as_u16();
-        let mut body = Vec::new();
-        response
-            .take(MAX_RESPONSE_BYTES as u64 + 1)
-            .read_to_end(&mut body)
-            .map_err(|_| Error::Transport)?;
-        if body.len() > MAX_RESPONSE_BYTES {
-            return Err(Error::ResponseTooLarge);
-        }
-        Ok(ReadResponse { status, body })
+        read(self.client.get(url), self.timeout, identity)
     }
+}
+
+/// Sends one Client API read with both identity headers and a whole-response deadline. A redirect is an error,
+/// never followed, and an answer over `MAX_RESPONSE_BYTES` is refused.
+pub(crate) fn read(
+    request: RequestBuilder,
+    deadline: Duration,
+    identity: &ClientIdentity,
+) -> Result<ReadResponse> {
+    let response = request
+        .timeout(deadline)
+        .header("Accept", "application/json")
+        .header("x-agency-client", identity.header())
+        .header("x-agency-client-api", CLIENT_API.to_string())
+        .send()
+        .map_err(|_| Error::Transport)?;
+    if response.status().is_redirection() {
+        return Err(Error::Redirect);
+    }
+    let status = response.status().as_u16();
+    let mut body = Vec::new();
+    response
+        .take(MAX_RESPONSE_BYTES as u64 + 1)
+        .read_to_end(&mut body)
+        .map_err(|_| Error::Transport)?;
+    if body.len() > MAX_RESPONSE_BYTES {
+        return Err(Error::ResponseTooLarge);
+    }
+    Ok(ReadResponse { status, body })
 }
 
 #[cfg(test)]

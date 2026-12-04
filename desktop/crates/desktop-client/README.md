@@ -10,7 +10,7 @@ This unpublished crate prepares the production inbox's read boundary. It has no 
 
 `ReadTransport` is the replaceable admission/HTTP boundary. `DevelopmentTransport` is only for disposable test nodes: literal `127.0.0.1` or `[::1]`, HTTP, explicit ports 4700–4799, no credentials, no proxy and no redirects. Responses are bounded to 4 MiB, with ten-second connection and whole-response deadlines. The app runs these blocking reads off the UI thread.
 
-Remote admission awaits the desktop loopback sign-in contract. Its adapter will use the reviewed code/verifier exchange and preserve these HTTP limits and identity headers. It must bind admission to the selected node and never forward credentials on a redirect. This crate neither implements the Apple callback flow nor reads a live node or credential store by default.
+`SignedInTransport` reads a home node with the token its sign-in handed over (protocol, "App sign-in"). It is made for one `NodeOrigin` (`https`, or `http` on a loopback host for a disposable node; no user, path, query or fragment), the same rule `AccountKey` keeps, and sends the token only to it, in `cf-access-token`. It shares the development transport's limits and identity headers. It never follows a redirect: a 3xx is `Error::Redirect`, which behind Access means the token is no longer accepted. A `Token` is 1 to 16 KiB of visible ASCII without space; it is never shown by `Debug`, and its header value is marked sensitive. A system proxy is used for a remote node and never for a local one. Getting the token (the loopback sign-in) and keeping it in the system's store are separate parts. This crate neither implements the Apple callback flow nor reads a live node or credential store by default.
 
 ## Inbox boundary
 

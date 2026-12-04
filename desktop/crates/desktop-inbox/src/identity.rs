@@ -1,5 +1,4 @@
-use desktop_client::{Error, Result};
-use url::{Host, Url};
+use desktop_client::{Error, NodeOrigin, Result};
 
 /// The selected home node and account, independent of labels and credentials.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -10,29 +9,12 @@ pub struct AccountKey {
 
 impl AccountKey {
     pub fn new(origin: &str, id: &str) -> Result<Self> {
-        let url = Url::parse(origin).map_err(|_| Error::InvalidAddress)?;
-        let loopback = match url.host() {
-            Some(Host::Ipv4(ip)) => ip.is_loopback(),
-            Some(Host::Ipv6(ip)) => ip.is_loopback(),
-            Some(Host::Domain(name)) => name == "localhost",
-            None => false,
-        };
-        if !(url.scheme() == "https" || url.scheme() == "http" && loopback)
-            || url.host().is_none()
-            || !url.username().is_empty()
-            || url.password().is_some()
-            || url.path() != "/"
-            || url.query().is_some()
-            || url.fragment().is_some()
-            || origin.chars().any(char::is_whitespace)
-        {
-            return Err(Error::InvalidAddress);
-        }
+        let origin = NodeOrigin::new(origin)?;
         if !valid_account_id(id) {
             return Err(Error::InvalidIdentity);
         }
         Ok(Self {
-            origin: url.origin().ascii_serialization(),
+            origin: origin.text(),
             id: id.to_owned(),
         })
     }
