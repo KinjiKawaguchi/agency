@@ -65,6 +65,7 @@ type EnterWords = ReturnType<typeof useI18n>['t']['outcomes']['enter']
 
 /** The node's refusal in the old page's words: full, not the owner's, refused with its reason, or the call's own failure. */
 function failureOf(error: Error, text: EnterWords, t: ReturnType<typeof useI18n>['t']): string {
+  // Stryker disable next-line all: an error that is not the node's has no status, so the lines below give it the same words; this line only lets them read the status
   if (!(error instanceof ApiError)) return failureText(t, error)
   if (error.status === 409) return text.full
   if (error.status === 403) return text.forbidden

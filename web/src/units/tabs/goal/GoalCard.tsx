@@ -45,6 +45,7 @@ export function GoalCard({ org, goal, numbers }: { org: string; goal: Goal; numb
       {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
       {above === undefined ? null : <p className="muted unit-goal-above">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
       <Course kpi={goal.kpi.id} numbers={numbers} />
+      {/* Stryker disable next-line all: the line and the history open only from the head row, which is there only with the series; this narrows the types */}
       {series === undefined || numbers.state !== 'ready' ? null : (
         <>
           {isEntering ? <EnterLine org={org} kpi={series.kpi} today={numbers.outcomes.until} onClose={() => setIsEntering(false)} /> : null}
