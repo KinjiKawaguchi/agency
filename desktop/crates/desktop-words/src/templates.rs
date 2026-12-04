@@ -31,13 +31,6 @@ impl Words {
         }
     }
 
-    pub fn summary(self, requests: &str, waiting: &str) -> String {
-        match self {
-            Self::English => format!("Requests for you: {requests}. Participants waiting for a reply: {waiting}."),
-            Self::Japanese => format!("あなた宛てのリクエストが {requests} 件あります。メンバー {waiting} 人が返信を待っています。"),
-        }
-    }
-
     pub fn root_add_member(self, label: &str, member: &str) -> String {
         match self {
             Self::English => format!("Add member {label} ({member})"),

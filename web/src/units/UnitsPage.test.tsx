@@ -122,32 +122,43 @@ describe('the people and agents under the units', () => {
   const node = () => createTestNode({ chart: 'sample', conversations: true, conversationAnswers: { list: { agents: [agentEntry], unavailable: [] } } })
   const rowOf = async (label: string): Promise<HTMLElement> => (await screen.findAllByText(label))[0]?.closest('[data-person]') as HTMLElement
 
-  it('draws each under its unit, says which is the head of it, and offers talk only on the agent the node lists', async () => {
+  it('draws each under its unit and offers talk only on the agent the node lists', async () => {
     renderApp({ path: '/org', node: node(), enrolled: true })
     const lead = await rowOf('App lead')
-    expect(within(lead).getByText('Head')).toBeInTheDocument()
     expect(await within(lead).findByRole('link', { name: 'Talk to App lead' })).toHaveAttribute('href', '/talk/acme/app/lead')
     expect(within(await rowOf('Carol')).queryByRole('link')).not.toBeInTheDocument()
     expect(within(await rowOf('Development lead')).queryByRole('link')).not.toBeInTheDocument()
   })
 
-  it('marks the one who heads several units in each of them, and only there', async () => {
+  const peopleRows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-person]')]
+
+  it.each([
+    ['English', 'en', ['Head', 'Also here']],
+    ['Japanese', 'ja', ['責任者', '兼務']],
+  ] as const)('draws no role or affiliation tag on a row of a person or agent, in %s', async (_name, locale, words) => {
+    renderApp({ path: '/org', locale, node: node(), enrolled: true })
+    await rowOf('App lead')
+    const rows = peopleRows()
+    expect(rows.length).toBeGreaterThan(3)
+    for (const row of rows) {
+      for (const word of words) expect(row).not.toHaveTextContent(word)
+      expect(row.querySelector('.unit-tag')).toBeNull()
+    }
+  })
+
+  it('draws the head of a unit as the first row of the unit, and the one who heads several units as a row like any other in each', async () => {
     renderApp({ path: '/org', node: node(), enrolled: true })
     await rowOf('App lead')
-    const rows = (await screen.findAllByText('Also here')).map((tag) => tag.closest('[data-person]') as HTMLElement)
-    expect(rows.length).toBeGreaterThan(0)
-    for (const row of rows) expect(within(row).getByText('Head')).toBeInTheDocument()
-    expect(within(await rowOf('Carol')).queryByText('Also here')).not.toBeInTheDocument()
+    const firstUnder = (unit: string): string | undefined => peopleRows().find((row) => row.dataset.unit === unit)?.dataset.person
+    expect([firstUnder('app'), firstUnder('dev'), firstUnder('product')]).toEqual(['app-lead', 'dev-lead', 'alice'])
+    const alice = peopleRows().filter((row) => row.dataset.person === 'alice')
+    expect(alice).toHaveLength(2)
+    for (const row of alice) expect(row.querySelectorAll('.unit-person > *')).toHaveLength(2)
   })
 
   it('asks no list of conversations of a node that does not offer them, and shows no talk', async () => {
     renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(within(await rowOf('App lead')).queryByRole('link')).not.toBeInTheDocument()
-  })
-
-  it('says 責任者 and 兼務 in Japanese', async () => {
-    renderApp({ path: '/org', locale: 'ja', node: node(), enrolled: true })
-    expect(within(await rowOf('App lead')).getByText('責任者')).toBeInTheDocument()
   })
 })
 
