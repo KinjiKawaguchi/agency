@@ -43,6 +43,15 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// What copying this entry puts on the pasteboard: the words as they were written, with nothing added. A reply the agent's harness held back has no words.
+    public var copyText: String? {
+        switch content {
+        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _)): text
+        case .item(.held): nil
+        case .kept(let pending): pending.text
+        }
+    }
+
     /// A message of the owner's that did not get through for good: the node refused it or let it expire, or it was refused for good before it was kept as the node's.
     /// Its line is said in the warning colour, apart from the lines that only say where a message waits.
     public var hasProblem: Bool {

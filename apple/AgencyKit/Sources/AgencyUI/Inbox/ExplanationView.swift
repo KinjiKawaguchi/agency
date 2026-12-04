@@ -5,7 +5,7 @@ import SwiftUI
 
 /// What the author wrote for a reader who knows nothing of the team, drawn in the body of the request in the style of the team's own text: the summary, the background and
 /// the parts. The text is the author's: it is drawn as plain text, never as Markdown, never as a link, never as a control or in the app's own alert styles; only the headings
-/// ("この判断の背景", "なぜ今") are the app's. A part of a kind the app does not know has already been left out where it was read.
+/// ("この判断の背景", "なぜ今") are the app's. It can be selected and copied, and nothing in it opens anything. A part of a kind the app does not know has already been left out where it was read.
 struct ExplanationView: View {
     let explanation: Explanation
     /// Who wrote it, for the heading of its caution.
@@ -23,6 +23,7 @@ struct ExplanationView: View {
                 }
             }
         }
+        .textSelection(.enabled)
     }
 }
 
