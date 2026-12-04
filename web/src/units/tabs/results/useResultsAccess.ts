@@ -25,5 +25,6 @@ export function useResultsAccess({ org }: TabProps): TabAccess {
     return 'available'
   }
   if (isRefused) return 'none'
-  return reading.status === 'loading' && failedAt === 0 ? 'loading' : 'available'
+  // Here the reading is not whole and the refusal is not the node's: it is still being asked if no read has failed, and otherwise it failed for another reason.
+  return failedAt === 0 ? 'loading' : 'available'
 }
