@@ -16,7 +16,8 @@ impl InboxView {
         utc_millis(at).map(|time| self.words.ago((self.clock)() - time))
     }
 
-    /// The open item's place: the item, or with nothing open the line that says how to open one.
+    /// The open item's place: the item, or with nothing open the line that says how to open one, only beside rows
+    /// to open. Beside a list being read, empty, failed or with every row hidden, it is blank: the list says why.
     pub(super) fn item_pane(&self, has_back: bool, cx: &mut Context<Self>) -> Div {
         let detail = self
             .inbox
@@ -25,12 +26,13 @@ impl InboxView {
         match detail {
             Some(Detail::Request(detail)) => self.request(&detail, has_back, cx),
             Some(Detail::RootChange(detail)) => self.change(&detail, has_back, cx),
-            None => div().p_4().child(
+            None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) => div().p_4().child(
                 div()
                     .debug_selector(|| "inbox-nothing-open".into())
                     .text_color(cx.theme().muted_foreground)
                     .child(self.words.nothing_open()),
             ),
+            None => div(),
         }
     }
 

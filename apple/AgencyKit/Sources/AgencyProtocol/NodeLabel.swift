@@ -164,6 +164,61 @@ public struct ShownIfPresent: Decodable, Equatable, Sendable {
     }
 }
 
+/// `ShownIfPresent` for a field the app also matches against what the node wrote elsewhere (a work item's assignee is a participant's id): it keeps what the node wrote (`$field`),
+/// for matching and never for drawing.
+@propertyWrapper
+public struct ShownWithRawIfPresent: Decodable, Equatable, Sendable {
+    private var raw: String?
+    private var text: String?
+
+    public var wrappedValue: String? {
+        get { text }
+        set {
+            raw = newValue
+            text = newValue.map(NodeLabel.shown)
+        }
+    }
+
+    public var projectedValue: String? { raw }
+
+    public init(wrappedValue: String?) {
+        raw = wrappedValue
+        text = wrappedValue.map(NodeLabel.shown)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        raw = container.decodeNil() ? nil : try container.decode(String.self)
+        text = raw.map(NodeLabel.shown)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// A label the node leaves out is `nil`, as an optional field is, though its wrapper is not optional.
+    public func decode(_ type: ShownWithRawIfPresent.Type, forKey key: Key) throws -> ShownWithRawIfPresent {
+        try decodeIfPresent(type, forKey: key) ?? ShownWithRawIfPresent(wrappedValue: nil)
+    }
+}
+
+/// A list of labels the node gives (what a participant holds, the other epics a reading overlaps): each is shown, in the order the node gave.
+@propertyWrapper
+public struct ShownList: Decodable, Equatable, Sendable {
+    private var values: [String]
+
+    public var wrappedValue: [String] {
+        get { values }
+        set { values = newValue.map(NodeLabel.shown) }
+    }
+
+    public init(wrappedValue: [String]) {
+        values = wrappedValue.map(NodeLabel.shown)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        values = try decoder.singleValueContainer().decode([String].self).map(NodeLabel.shown)
+    }
+}
+
 /// The same for a map of labels by id that may be missing (whom each request is answered for): the values are shown, the keys (ids)
 /// are as the node wrote them, and a missing map is `nil`.
 @propertyWrapper
