@@ -136,6 +136,24 @@ struct LinkedTextTests {
         #expect(links(LinkedText.attributed("https://日本語.jp/", repository: nil)).isEmpty)
     }
 
+    /// A match that is only a scheme and a host, followed by a letter or a digit of any script, is no link, whatever the scheme is and whether or not punctuation follows the host
+    /// in what was matched. The Cyrillic letters are written as escapes so that a reader of this file sees what they are.
+    @Test("a match that is only a scheme and a host, followed by a letter or a digit of any script, is no link", arguments: [
+        "http://a.b\u{0445}d.com", "https://a.b\u{0445}d.com", "https://a.b.\u{0445}d", "http://a.b.\u{0445}d", "https://a.b,\u{0445}d", "https://a.b\u{0665}", "https://a.b.\u{0665}",
+    ])
+    func hostOnlyBeforeALetterOfAnyScript(text: String) {
+        #expect(links(LinkedText.attributed(text, repository: nil)).isEmpty, "\(text)")
+        #expect(String(LinkedText.attributed(text, repository: nil).characters) == text)
+    }
+
+    @Test("a host followed by the end of a sentence, a space or the end of the text is still a link, for http and https")
+    func hostOnlyBeforeAnEnd() {
+        #expect(links(LinkedText.attributed("see http://a.b.", repository: nil)) == ["http://a.b"])
+        #expect(links(LinkedText.attributed("see https://a.b. Next", repository: nil)) == ["https://a.b"])
+        #expect(links(LinkedText.attributed("see http://a.b, then", repository: nil)) == ["http://a.b"])
+        #expect(links(LinkedText.attributed("http://a.b", repository: nil)) == ["http://a.b"])
+    }
+
     /// A run as the Markdown parser makes it: its words, and the address when it is a link.
     private func parsed(_ parts: (String, String?)...) -> AttributedString {
         parts.reduce(into: AttributedString()) { result, part in

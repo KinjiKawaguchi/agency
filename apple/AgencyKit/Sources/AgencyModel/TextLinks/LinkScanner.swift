@@ -36,16 +36,22 @@ enum LinkScanner {
         return reference(match, in: text, range: range, repository: repository)
     }
 
-    /// An address stops before the punctuation that ends a sentence, and before a closing bracket that nothing in it opened. One whose host is cut by a letter that is
-    /// not ASCII (`https://exаmple.com`, with a Cyrillic а) is no link: it would open another host than the one the reader sees.
+    /// An address stops before the punctuation that ends a sentence, and before a closing bracket that nothing in it opened. A match that is only a scheme and a host, followed
+    /// by a letter or a digit of any script, is no link: it would open another host than the one the reader sees.
     private static func address(in text: String, range: Range<String.Index>) -> (range: Range<String.Index>, target: URL)? {
         var end = range.upperBound
         while end > range.lowerBound, let last = text[range.lowerBound..<end].last, endsSentence(last, in: text[range.lowerBound..<end]) { end = text.index(before: end) }
         let written = String(text[range.lowerBound..<end])
-        let isHostOnly = !LinkTarget.authority(of: written).isEmpty && written.count == "https://".count + LinkTarget.authority(of: written).count
-        if isHostOnly, end < text.endIndex, isLetterOrDigit(text[end]) { return nil }
+        if isOnlySchemeAndHost(text[range]), range.upperBound < text.endIndex, isLetterOrDigit(text[range.upperBound]) { return nil }
         guard let url = LinkTarget.url(from: written) else { return nil }
         return (range.lowerBound..<end, url)
+    }
+
+    /// Whether a match is a scheme and an authority and nothing after it: the match the scanner cut, before the punctuation of a sentence is taken off it.
+    private static func isOnlySchemeAndHost(_ match: Substring) -> Bool {
+        guard let scheme = match.range(of: "://") else { return false }
+        let authority = LinkTarget.authority(of: String(match))
+        return !authority.isEmpty && match[scheme.upperBound...].count == authority.count
     }
 
     private static func endsSentence(_ character: Character, in address: Substring) -> Bool {
