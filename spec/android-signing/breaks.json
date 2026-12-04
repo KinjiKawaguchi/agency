@@ -48,5 +48,15 @@
         "phase = \"prompt\""
       ]
     ]
+  },
+  {
+    "invariant": "PromptNamesSignedRecipient",
+    "edits": [
+      [
+        "prompt' = editor",
+        "prompt' = label"
+      ]
+    ],
+    "break": "display an unrelated label instead of the signed recipient"
   }
 ]

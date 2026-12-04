@@ -37,7 +37,7 @@ class MessageAuthenticationCriteriaTest {
             runCurrent()
             val call = CapturedBiometricPrompt.last
             message = message.copy(submission = message.submission.copy(label = "Another", text = "new"))
-            assertEquals(TalkWords.forLanguage(language).text("composer.field", "label" to "Research agent"), call.prompt.title)
+            assertEquals(TalkWords.forLanguage(language).text("composer.field", "label" to "worker-7"), call.prompt.title)
             assertEquals(text, call.prompt.description)
             assertEquals(InboxWords.forLanguage(language).text("confirm.cancel"), call.prompt.negativeButtonText)
             assertEquals(BIOMETRIC_STRONG, call.prompt.allowedAuthenticators)

@@ -14,7 +14,7 @@ internal data class MessageToSign(val context: SigningContext, val submission: M
     override fun toString(): String = "MessageToSign"
 }
 
-internal data class MessageConfirmation(val label: String, val text: String) {
+internal data class MessageConfirmation(val recipient: String, val text: String) {
     override fun toString(): String = "MessageConfirmation"
 }
 
@@ -27,7 +27,7 @@ internal class MessageSigner(private val keys: DecisionKeys, private val authent
     private val current: () -> SigningContext?) {
     suspend fun sign(message: MessageToSign): String = try {
         prepareSubmission(message).use { prepared ->
-            val confirmation = MessageConfirmation(shownLabel(message.submission.label), shownText(message.submission.text))
+            val confirmation = MessageConfirmation(shownLabel(message.submission.scope.conversation.talkWith), shownText(message.submission.text))
             SigningOperation(keys, current).complete(message.context, prepared.signingText(),
                 { authentication.authenticate(it, confirmation) }, prepared::completed)
         }

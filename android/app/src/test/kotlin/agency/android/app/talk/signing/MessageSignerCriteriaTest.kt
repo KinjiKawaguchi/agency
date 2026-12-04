@@ -20,7 +20,7 @@ class MessageSignerCriteriaTest {
             val ready = CompletableDeferred<Signature>()
             val release = CompletableDeferred<Signature>()
             val signer = fixture.signer { signature, copy ->
-                assertEquals(original.submission.label, copy.label)
+                assertEquals(original.submission.scope.conversation.talkWith, copy.recipient)
                 assertEquals(original.submission.text, copy.text)
                 ready.complete(signature)
                 release.await()
