@@ -30,11 +30,12 @@ public enum Ja {
         public static func unreadableTeam(_ team: String, reason: String) -> String { "\(team) を読み込めませんでした: \(reason)" }
         public static func loadFailed(_ reason: String) -> String { "ノードに接続できません: \(reason)" }
 
+        /// The reason sits inside the sentence, so it is one line: a line break of the node's is `?`, as in every label (`NodeLabel.shown`).
         public static func staleCopy(when: String, reason: String) -> String {
-            "このチームは \(when) に読んだ写しを表示しています。チームのノードに接続できません: \(reason)"
+            "このチームは \(when) に読んだ写しを表示しています。チームのノードに接続できません: \(NodeLabel.shown(reason))"
         }
 
-        public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(reason)" }
+        public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(NodeLabel.shown(reason))" }
     }
 
     public enum Paper {
