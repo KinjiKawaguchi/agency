@@ -482,18 +482,21 @@ pub fn is_repository(name: &str) -> bool {
 
 /// The owner and the name of a repository, when `name` is one (see `is_repository`).
 pub fn split_repository(name: &str) -> Option<(&str, &str)> {
-    let part = |part: &str| {
-        !part.is_empty()
-            && !matches!(part, "." | "..")
-            && part
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-    };
     if name.len() > MAX_REPOSITORY_BYTES {
         return None;
     }
     let (owner, repo) = name.split_once('/')?;
-    (part(owner) && part(repo)).then_some((owner, repo))
+    (is_repository_part(owner) && is_repository_part(repo)).then_some((owner, repo))
+}
+
+/// Whether `part` can be an owner or a repository name on its own: letters, digits, `.`, `_` and `-`, not empty, and
+/// not `.` or `..` (a path step). A bare repository name, with no owner, is one part.
+pub fn is_repository_part(part: &str) -> bool {
+    !part.is_empty()
+        && !matches!(part, "." | "..")
+        && part
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 /// Checks a team's repositories: named `owner/name`, in order and once, with no cost, and adding up to the
