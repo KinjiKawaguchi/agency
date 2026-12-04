@@ -472,19 +472,28 @@ fn check_participants(team: &TeamEvaluation, team_days: u32) -> Result<(), Strin
     Ok(())
 }
 
-/// Whether `name` is a repository as GitHub writes it, `owner/name`: what a report names and what a team's
-/// `delivery.repos` may hold.
+/// Whether `name` is a repository as GitHub writes it, `owner/name`: two parts of letters, digits, `.`, `_` and `-`,
+/// neither empty nor `.` or `..` (a path step), at most `MAX_REPOSITORY_BYTES` in all. It is the one rule for every
+/// repository name the node reads: from its configuration, from a report another node sends, and before a name goes
+/// into a request path or a link.
 pub fn is_repository(name: &str) -> bool {
+    split_repository(name).is_some()
+}
+
+/// The owner and the name of a repository, when `name` is one (see `is_repository`).
+pub fn split_repository(name: &str) -> Option<(&str, &str)> {
     let part = |part: &str| {
         !part.is_empty()
+            && !matches!(part, "." | "..")
             && part
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
     };
-    name.len() <= MAX_REPOSITORY_BYTES
-        && name
-            .split_once('/')
-            .is_some_and(|(owner, repo)| part(owner) && part(repo))
+    if name.len() > MAX_REPOSITORY_BYTES {
+        return None;
+    }
+    let (owner, repo) = name.split_once('/')?;
+    (part(owner) && part(repo)).then_some((owner, repo))
 }
 
 /// Checks a team's repositories: named `owner/name`, in order and once, with no cost, and adding up to the
