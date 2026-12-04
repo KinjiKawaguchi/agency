@@ -48,7 +48,8 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await store.sendAgain(id)", "send again sends the same signed message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "store.discard($0)", "discard lets go of the message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)", "the composer is by the key and the node's custody"),
-        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "Text(verbatim: text).font(.body).multilineTextAlignment(.leading)", "a reply is drawn as plain text: never read as Markdown, so that no link in it is drawn or tappable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: text).font(.body).multilineTextAlignment(.leading)", "a reply's words go through AuthoredText: never read as Markdown, links only as LinkedText allows, selectable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "Pasteboard.copy(words)", "a whole message is copied from its menu, as written"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "case .item(.held(_, let at, _)): reply(at.date) { held }", "a held reply says in words that it was held"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "MessageRow( entry: entry, agent: store.label, line: store.stateLine(of: entry), isBusy: store.isSigning,", "the thread's buttons know that a message is being signed"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", ".buttonStyle(.bordered) .font(.subheadline) .disabled(isBusy)", "and wait for it: nothing is sent or put in the composer meanwhile"),
@@ -131,8 +132,8 @@ struct TalkWiringGuardTests {
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
     }
 
-    /// What no source of the talk screens may hold: a reply is the agent's own words, shown as plain text. A string that is read as Markdown draws a link
-    /// in it and makes it tappable, and a key is looked up in the app's strings instead of shown as it is.
+    /// What no source of the talk screens may hold: a reply is the agent's own words, shown as written. A string that is read as Markdown makes its own links
+    /// (`LinkedText` is the one place that decides what is a link), and a key is looked up in the app's strings instead of shown as it is.
     static let forbidden = ["LocalizedStringKey", "AttributedString(markdown", "Text(.init("]
 
     static func hasForbidden(_ code: String) -> [String] { forbidden.filter { code.contains($0) } }
