@@ -11,6 +11,7 @@ import { printable } from '../shared/printable'
 import type { OutboxEntry } from '../outbox/entry'
 import { nextTryIn } from '../outbox/nextTry'
 import { useOutbox } from '../outbox/OutboxProvider'
+import { isWaitingForSignIn, pauseSaid } from '../outbox/signInPause'
 import { isInPlaces, needleOf, type Conditions } from './inbox/conditions'
 import { GroupHead } from './inbox/GroupHead'
 
@@ -79,7 +80,7 @@ function DecidedRow({ entry, teamLabel }: { entry: DecisionEntry; teamLabel: str
 }
 
 /** A decision of this browser that the node has not taken: told as the other decisions are, at once, with nothing of how far it has got; only one that cannot go is said: that the node refused it, with its reason, and that discarding it gives the request back. Sending the same decision again would be refused again, so it is not offered. */
-function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }) {
+function KeptRow({ entry, teamLabel, saysPause }: { entry: OutboxEntry; teamLabel: string; saysPause: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.decided
   const outbox = useOutbox()
@@ -96,10 +97,11 @@ function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }
         <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
         {entry.text === '' ? null : ` ${entry.text}`}
       </p>
-      {entry.phase === 'retrying' ? <p className="decided-detail">{retryLine(nextTryIn(entry, t, fmt.relative))}</p> : null}
+      {/* While the sign-in is gone no time is told (nothing is sent before it is back): a decision that waits alone says why, a group says it once at its head. */}
+      {isWaitingForSignIn(outbox.isPaused, entry) ? (saysPause ? <p className="decided-detail">{text.signInEnded}</p> : null) : entry.phase === 'retrying' ? <p className="decided-detail">{retryLine(nextTryIn(entry, t, fmt.relative))}</p> : null}
       {isFailed ? (
         <>
-          <p className="decided-detail">{text.refusedLead}</p>
+          <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>
           {entry.reason === undefined || printable(entry.reason) === '' ? null : <p className="decided-detail">{printable(entry.reason)}</p>}
           <p className="decided-detail">{text.discardNote}</p>
           <div className="decided-acts">
@@ -160,16 +162,18 @@ export function RecentDecisions({ me, conditions, isFolded, onToggle }: RecentDe
   const entries = log.data.entries.filter((entry) => !keptIds.has(entry.id) && meetsConditions(me, entry, conditions))
   const count = kept.length + entries.length
   if (count === 0) return null
+  const pause = pauseSaid(outbox.isPaused, kept)
   // While words are searched the group is open, as the groups of requests are.
   const isShut = isFolded && needleOf(conditions.query) === ''
   const shown = isExpanded ? entries : entries.slice(0, Math.max(FOLD_AT - kept.length, 1))
   return (
     <section className="recent" aria-label={t.desk.inbox.decided.title}>
       <GroupHead label={t.desk.inbox.decided.title} count={count} isFolded={isShut} onToggle={onToggle} />
+      {isShut || pause.where !== 'head' ? null : <p className="decided-detail decided-pause" role="status">{t.desk.inbox.decided.signInEnded}</p>}
       {isShut ? null : (
       <ol className="decided-list">
         {kept.map((entry) => (
-          <KeptRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} />
+          <KeptRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} saysPause={pause.where === 'row'} />
         ))}
         {shown.map((entry) => (
           <DecidedRow key={entry.id} entry={entry} teamLabel={teamLabelOf(me, entry)} />

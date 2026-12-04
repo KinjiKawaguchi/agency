@@ -2,6 +2,7 @@
 // when the owner decides, and sent as many times as it takes: always the same envelope with the same id, which the node keeps once.
 import type { Envelope, Message, Signed } from '../api/clientApi'
 import { RETRIED_STATUSES } from '../api/errors'
+import { isPastMaxAge } from './expiry'
 
 /** Where a kept decision stands: on its way, waiting for the next try, or stopped for a reason that will not change by itself. */
 export type Phase = 'sending' | 'retrying' | 'failed'
@@ -46,6 +47,8 @@ interface EntryBase {
   reason?: string
   /** The HTTP status of the refusal that stopped it, when the node gave one: the words of some decisions are chosen by it. */
   status?: number
+  /** It stopped because its signature is older than the protocol allows (`expiry.ts`): it was not sent, and the node gave no reason. */
+  isExpired?: true
   /** A message the home node did not take in the hour after it was written: the tries stopped because the node did not answer, not because it refused. */
   isUnreachable?: true
 }
@@ -122,6 +125,12 @@ export function afterFailure(entry: OutboxEntry, failure: Failure, now: number):
 
 /** The entry without what a try that ended left: its next time and the status that stopped it. */
 const withoutNext = ({ nextAt: _nextAt, status: _status, isUnreachable: _isUnreachable, ...rest }: OutboxEntry): OutboxEntry => rest
+
+/** Whether a decision (never a message, which has its own hour) is too old to be sent: the receiver would refuse it. */
+export const isExpiredDecision = (entry: OutboxEntry, nowMs: number): boolean => entry.kind !== 'message' && isPastMaxAge(entry.envelope.body.at, nowMs)
+
+/** The entry stopped for its age: failed, with nothing to wait for and no reason, since no node refused it. */
+export const expired = ({ reason: _reason, ...rest }: OutboxEntry): OutboxEntry => ({ ...withoutNext(rest as OutboxEntry), phase: 'failed', isExpired: true })
 
 /** "Send again": the same envelope, at once, whatever the wait was. */
 export const sendAgain = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'sending' })
