@@ -15,7 +15,7 @@ const labels = {
   failed_title: 'failed.title', retry: 'failed.retry', failed_unreachable: 'failed.unreachable',
   failed_refused: 'failed.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
-  root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow',
+  root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow', time_unknown: 'time.unknown',
   only_this_team: 'detail.onlyThisTeam', sign_here: 'detail.signHere', copy: 'detail.copy', copied: 'detail.copied',
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
 }

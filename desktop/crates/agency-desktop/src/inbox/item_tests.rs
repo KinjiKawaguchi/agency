@@ -288,8 +288,10 @@ fn a_failed_read_keeps_the_item_and_one_without_it_closes_it(cx: &mut TestAppCon
     assert!(app.shows("inbox-nothing-open"));
 }
 
+/// A time the node wrote that cannot be read is said with the web's word, never as written; the line that says who
+/// raised the request is the word alone, and the item around it is still drawn.
 #[gpui::test]
-fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
+fn a_time_not_in_the_protocols_form_is_said_with_the_webs_word(cx: &mut TestAppContext) {
     let written = "2026-01-02\u{202E}Z00:00:00T";
     let mut app = start(
         cx,
@@ -303,26 +305,25 @@ fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
     let first = row(&mut app, "r-1");
     app.click(first);
     assert!(app.shows("inbox-item-title"));
+    assert!(app.shows("inbox-first-post"));
     let view = app.view.clone();
     let (unreadable, readable) = app.visual.update(|_, cx| {
         let view = view.read(cx);
-        let unreadable: Vec<_> = [
-            "",
-            "x",
-            "9999999999999999",
-            "2026-13-45T25:00:00Z",
-            "2026-01-02T00:00:00\u{202E}Z",
-        ]
-        .into_iter()
-        .map(|at| (at, view.when(at)))
-        .collect();
-        (unreadable, view.when("2026-01-02T00:00:00Z"))
+        let unreadable: Vec<_> = ["", "x", "9999999999999999", "2026-13-45T25:00:00Z", written]
+            .into_iter()
+            .map(|at| (at, view.time(at), view.raised("bob", at)))
+            .collect();
+        let at = "2026-01-02T00:00:00Z";
+        (unreadable, (view.time(at), view.raised("bob", at)))
     });
-    for (at, drawn) in unreadable {
+    for (at, time, raised) in unreadable {
+        assert_eq!(time, "Time not known", "{at:?} drawn bare");
         assert_eq!(
-            drawn, None,
-            "{at:?}: what the node wrote is never drawn in a time's place"
+            raised, "Time not known",
+            "{at:?} in the line of who raised it"
         );
     }
-    assert!(readable.is_some());
+    let (time, raised) = readable;
+    assert_ne!(time, "Time not known");
+    assert!(raised.contains("bob") && raised.contains(&time), "{raised}");
 }
