@@ -17,6 +17,7 @@ internal class HostModel(
     private val admission: Admission, private val enrollment: Enrollment,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val decisions: HostDecisionFactory? = null,
+    private val talkStorage: agency.android.app.talk.storage.HostTalkStorage? = null,
 ) : ViewModel() {
     private val current = MutableStateFlow(HostState())
     val state: StateFlow<HostState> = current.asStateFlow()
