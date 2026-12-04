@@ -1,7 +1,9 @@
 //! Binding of a message completion to its body, kind and selected device key.
 use super::*;
+#[cfg(kani)]
 use crate::Kind;
 
+#[cfg(kani)]
 #[kani::proof]
 #[kani::unwind(66)]
 #[kani::stub(crate::canonical::canonical_of, super::message_body::canonical)]
@@ -44,4 +46,43 @@ fn message_crypto(verifier: &PublicKey, text: &[u8], signature: &str) -> bool {
         _ => return false,
     };
     verifier == &key(bytes[0] == b'u') && text == expected
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_stub_checks_every_key_kind_and_body_combination() {
+        for bits in 0..64 {
+            let signing_key = bits & 1 != 0;
+            let verifying_key = bits & 2 != 0;
+            let signed_kind = if bits & 4 != 0 { 'm' } else { 'e' };
+            let supplied_kind = if bits & 8 != 0 { "message" } else { "envelope" };
+            let signed_body = (bits >> 4) & 1;
+            let supplied_body = (bits >> 5) & 1;
+            let signature = format!(
+                "{}{signed_kind}{signed_body}",
+                if signing_key { 'u' } else { 'r' }
+            );
+            let text = format!("agency/v1/{supplied_kind}\n{supplied_body}");
+            assert_eq!(
+                message_crypto(&key(verifying_key), text.as_bytes(), &signature),
+                signing_key == verifying_key
+                    && ((signed_kind == 'm') == (supplied_kind == "message"))
+                    && signed_body == supplied_body
+            );
+        }
+    }
+
+    #[test]
+    fn message_stub_refuses_outside_its_token_shape() {
+        for signature in ["", "rm", "rm00", "rx0", "rm2"] {
+            assert!(!message_crypto(
+                &key(false),
+                b"agency/v1/message\n0",
+                signature
+            ));
+        }
+    }
 }

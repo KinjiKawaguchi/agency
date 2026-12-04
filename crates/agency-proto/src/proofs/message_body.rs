@@ -109,3 +109,54 @@ impl Serializer for SmallBody {
         self.serialize_seq(None)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_stub_encodes_only_its_two_bounded_bodies() {
+        assert_eq!(canonical(&0u8).unwrap(), "0");
+        assert_eq!(canonical(&1u8).unwrap(), "1");
+        for value in [2u8, 255] {
+            assert!(std::panic::catch_unwind(|| canonical(&value)).is_err());
+        }
+    }
+
+    #[test]
+    fn message_stub_refuses_unmodeled_shapes() {
+        assert!(SmallBody.serialize_none().is_err());
+        assert!(SmallBody.serialize_unit().is_err());
+        assert!(SmallBody.serialize_unit_struct("A").is_err());
+        assert!(SmallBody.serialize_unit_variant("A", 0, "B").is_err());
+        assert!(SmallBody.serialize_some(&0u8).is_err());
+        assert!(SmallBody.serialize_newtype_struct("A", &0u8).is_err());
+        assert!(SmallBody
+            .serialize_newtype_variant("A", 0, "B", &0u8)
+            .is_err());
+        assert!(SmallBody.serialize_seq(None).is_err());
+        assert!(SmallBody.serialize_tuple(0).is_err());
+        assert!(SmallBody.serialize_tuple_struct("A", 0).is_err());
+        assert!(SmallBody.serialize_tuple_variant("A", 0, "B", 0).is_err());
+        assert!(SmallBody.serialize_map(None).is_err());
+        assert!(SmallBody.serialize_struct("A", 0).is_err());
+        assert!(SmallBody.serialize_struct_variant("A", 0, "B", 0).is_err());
+    }
+
+    #[test]
+    fn message_stub_refuses_other_scalar_types() {
+        assert!(canonical(&true).is_err());
+        assert!(canonical(&0i8).is_err());
+        assert!(canonical(&0i16).is_err());
+        assert!(canonical(&0i32).is_err());
+        assert!(canonical(&0i64).is_err());
+        assert!(canonical(&0u16).is_err());
+        assert!(canonical(&0u32).is_err());
+        assert!(canonical(&0u64).is_err());
+        assert!(canonical(&0f32).is_err());
+        assert!(canonical(&0f64).is_err());
+        assert!(canonical(&'a').is_err());
+        assert!(canonical(&"a").is_err());
+        assert!(SmallBody.serialize_bytes(&[]).is_err());
+    }
+}

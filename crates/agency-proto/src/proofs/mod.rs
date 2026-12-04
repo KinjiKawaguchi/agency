@@ -3,7 +3,9 @@
 
 mod message_body;
 mod messages;
+#[cfg(kani)]
 mod signatures;
+#[cfg(kani)]
 mod succession;
 
 use crate::org::{OrgDefinition, Root, SignedOrg};

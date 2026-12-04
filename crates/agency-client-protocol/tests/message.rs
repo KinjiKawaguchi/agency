@@ -172,6 +172,18 @@ fn input_bound_accepts_maximum_escaped_unicode_but_refuses_larger_json() {
 }
 
 #[test]
+fn json_byte_limit_includes_exactly_64_kib() {
+    let body = text(&vectors()["message"], "canonical");
+    let padded = format!("{}{body}", " ".repeat(65_536 - body.len()));
+    assert_eq!(padded.len(), 65_536);
+    assert!(prepare(padded.clone()).is_ok());
+    assert!(matches!(
+        prepare(format!(" {padded}")),
+        Err(ProtocolError::InvalidMessage)
+    ));
+}
+
+#[test]
 fn signer_and_key_errors_are_fixed_and_do_not_include_the_input() {
     let body = text(&vectors()["message"], "canonical");
     assert!(prepare(body.clone()).is_ok());
