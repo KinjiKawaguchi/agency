@@ -1,11 +1,14 @@
 //! The port to the platform's key provider: one request per send, and what the provider answered.
 use crate::prepare::Prepared;
+use agency_proto::PublicKey;
 use sha2::{Digest, Sha256};
 
-/// What the provider is asked to sign: the SHA-256 of the prepared signed text, taken once here, and whether it may
+/// What the provider is asked to sign: with which key (the public key the decision was prepared for, which the
+/// provider's key reference must match), the SHA-256 of the prepared signed text, taken once here, and whether it may
 /// sign without asking the person. The app never sets `silent`: every signature asks for the person's presence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SignRequest {
+    pub key: PublicKey,
     pub digest: [u8; 32],
     pub silent: bool,
 }
@@ -13,6 +16,7 @@ pub struct SignRequest {
 impl SignRequest {
     pub(crate) fn of(prepared: &Prepared) -> Self {
         Self {
+            key: prepared.signer().key.clone(),
             digest: Sha256::digest(prepared.signing_text()).into(),
             silent: false,
         }

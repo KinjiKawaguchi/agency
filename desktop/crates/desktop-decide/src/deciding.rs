@@ -86,8 +86,8 @@ impl Deciding {
         }
     }
 
-    /// The person pressed a send button: the decision is prepared, then confirmed when the setting asks it or the
-    /// person has just read a changed explanation.
+    /// The person pressed a send button: the decision is prepared for `signer`'s key, then confirmed when the setting
+    /// asks it or the person has read a changed explanation and not confirmed a send since.
     pub fn send(
         self,
         send: SendKind,
@@ -98,19 +98,11 @@ impl Deciding {
         if !matches!(self.stage, Stage::Reviewing { .. }) {
             return self;
         }
-        match prepare(
-            &self.decidable,
-            &self.draft,
-            send,
-            signer,
-            &self.read,
-            id_at,
-        ) {
+        match prepare(&self.decidable, &self.draft, send, signer, id_at) {
             Err(why) => self.back_to_box(Some(Notice::NotPrepared(why))),
             Ok(prepared) if confirmation == Confirmation::Ask || self.is_confirmation_forced => {
                 Self {
                     stage: Stage::Confirming(prepared),
-                    is_confirmation_forced: false,
                     ..self
                 }
             }
@@ -121,10 +113,13 @@ impl Deciding {
         }
     }
 
+    /// The person confirmed: only this spends a confirmation that reading a changed explanation asked for, so a
+    /// cancel and a send again are confirmed again.
     pub fn confirm(self) -> Self {
         match self.stage {
             Stage::Confirming(prepared) => Self {
                 stage: Stage::Prepared(prepared),
+                is_confirmation_forced: false,
                 ..self
             },
             stage => Self { stage, ..self },
@@ -157,13 +152,13 @@ impl Deciding {
 
     /// The provider answered. A signature over a stale explanation is dropped and the person reads the new one; any
     /// answer that is no document goes back to the box with what was written, and is not retried.
-    pub fn answered(self, outcome: Outcome, signer: &Signer) -> Self {
+    pub fn answered(self, outcome: Outcome) -> Self {
         match self.stage {
             Stage::AwaitingPresence { is_stale: true, .. } => Self {
                 stage: Stage::Held,
                 ..self
             },
-            Stage::AwaitingPresence { prepared, .. } => match complete(prepared, outcome, signer) {
+            Stage::AwaitingPresence { prepared, .. } => match complete(prepared, outcome) {
                 Ok(document) => Self {
                     stage: Stage::Signed(document),
                     ..self

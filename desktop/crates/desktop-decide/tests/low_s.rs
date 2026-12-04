@@ -5,7 +5,7 @@ mod support;
 use agency_proto::{Envelope, Signed};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use desktop_decide::{ExplanationKey, NoDocument, Outcome, SendKind, complete, low_s, prepare};
+use desktop_decide::{NoDocument, Outcome, SendKind, complete, low_s, prepare};
 use proptest::prelude::*;
 use sha2::{Digest, Sha256};
 use support::{decidable, draft, envelope_id, high, low, signer, signing_key};
@@ -16,7 +16,6 @@ fn prepared(text: &str) -> desktop_decide::Prepared {
         &draft(Some("ship"), text),
         SendKind::Decide,
         &signer(9),
-        &ExplanationKey::new("first"),
         envelope_id(1),
     )
     .unwrap()
@@ -27,7 +26,7 @@ fn digest(prepared: &desktop_decide::Prepared) -> [u8; 32] {
 }
 
 fn document(text: &str, raw: Vec<u8>) -> Result<Signed<Envelope>, NoDocument> {
-    complete(prepared(text), Outcome::Signed(raw), &signer(9))
+    complete(prepared(text), Outcome::Signed(raw))
 }
 
 proptest! {

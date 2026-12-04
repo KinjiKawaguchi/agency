@@ -49,7 +49,7 @@ pub enum Confirmation {
 
 /// The app's device on this home node and account: the account it decides for, and its kept public identity. Only
 /// the public key is here; the private key stays in the platform's provider.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Signer {
     pub account: Id,
     pub device: Id,

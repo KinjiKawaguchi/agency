@@ -2,46 +2,121 @@
   {
     "invariant": "OneAskPerSend",
     "break": "an answer with no signature goes back to the prepared decision, so the provider is asked again (a retry)",
-    "edits": [["/\\ stage' = IF stale THEN \"held\" ELSE \"reviewing\"", "/\\ stage' = IF stale THEN \"held\" ELSE \"prepared\""]]
+    "edits": [
+      [
+        "/\\ stage' = IF stale THEN \"held\" ELSE \"reviewing\"",
+        "/\\ stage' = IF stale THEN \"held\" ELSE \"prepared\""
+      ]
+    ]
   },
   {
     "invariant": "OneAskPerSend",
     "break": "asking the provider leaves the decision prepared, so it can be asked twice",
-    "edits": [["    /\\ stage' = \"awaiting\"\n", "    /\\ stage' = \"prepared\"\n"]]
+    "edits": [
+      [
+        "    /\\ stage' = \"awaiting\"\n",
+        "    /\\ stage' = \"prepared\"\n"
+      ]
+    ]
   },
   {
     "invariant": "SignedOnWhatWasRead",
     "break": "a rewrite during the check is not marked stale",
-    "edits": [["THEN stale' = TRUE /\\ UNCHANGED stage", "THEN UNCHANGED <<stale, stage>>"]]
+    "edits": [
+      [
+        "THEN stale' = TRUE /\\ UNCHANGED stage",
+        "THEN UNCHANGED <<stale, stage>>"
+      ]
+    ]
   },
   {
     "invariant": "SignedOnWhatWasRead",
     "break": "a rewrite before the check keeps the prepared decision",
-    "edits": [["stage' = IF stage \\in Unsigned THEN \"held\" ELSE stage", "stage' = IF stage \\in Unsigned \\ {\"prepared\"} THEN \"held\" ELSE stage"]]
+    "edits": [
+      [
+        "stage' = IF stage \\in Unsigned THEN \"held\" ELSE stage",
+        "stage' = IF stage \\in Unsigned \\ {\"prepared\"} THEN \"held\" ELSE stage"
+      ]
+    ]
   },
   {
     "invariant": "SignedOnWhatWasRead",
     "break": "a signature that answers a stale check makes a document",
-    "edits": [["/\\ IF stale\n       THEN stage' = \"held\"", "/\\ IF FALSE\n       THEN stage' = \"held\""]]
+    "edits": [
+      [
+        "/\\ IF stale\n       THEN stage' = \"held\"",
+        "/\\ IF FALSE\n       THEN stage' = \"held\""
+      ]
+    ]
   },
   {
     "invariant": "DraftKept",
     "break": "a cancelled confirmation empties the box",
-    "edits": [["stage = \"confirming\"\n    /\\ stage' = \"reviewing\"\n    /\\ UNCHANGED <<draft, ", "stage = \"confirming\"\n    /\\ stage' = \"reviewing\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"]]
+    "edits": [
+      [
+        "stage = \"confirming\"\n    /\\ stage' = \"reviewing\"\n    /\\ UNCHANGED <<draft, ",
+        "stage = \"confirming\"\n    /\\ stage' = \"reviewing\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+      ]
+    ]
   },
   {
     "invariant": "DraftKept",
     "break": "a send the home node did not take empties the box",
-    "edits": [["IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ UNCHANGED <<draft, ", "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"]]
+    "edits": [
+      [
+        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ UNCHANGED <<draft, ",
+        "IF rev = seen THEN \"reviewing\" ELSE \"held\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+      ]
+    ]
   },
   {
     "invariant": "DraftKept",
     "break": "an answer with no signature empties the box",
-    "edits": [["/\\ stage' = IF stale THEN \"held\" ELSE \"reviewing\"\n    /\\ UNCHANGED <<draft, ", "/\\ stage' = IF stale THEN \"held\" ELSE \"reviewing\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"]]
+    "edits": [
+      [
+        "/\\ stage' = IF stale THEN \"held\" ELSE \"reviewing\"\n    /\\ UNCHANGED <<draft, ",
+        "/\\ stage' = IF stale THEN \"held\" ELSE \"reviewing\"\n    /\\ draft' = \"empty\"\n    /\\ UNCHANGED <<"
+      ]
+    ]
   },
   {
     "invariant": "SignedOnWhatWasRead",
     "break": "a send the home node did not take reopens the box on the explanation read before a rewrite",
-    "edits": [["/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"", "/\\ stage' = \"reviewing\""]]
+    "edits": [
+      [
+        "/\\ stage' = IF rev = seen THEN \"reviewing\" ELSE \"held\"",
+        "/\\ stage' = \"reviewing\""
+      ]
+    ]
+  },
+  {
+    "invariant": "SignedOnWhatWasRead",
+    "break": "a read that finds no change reopens a box held for a rewrite (an ordinary poll)",
+    "edits": [
+      [
+        "IF stage = \"held\" /\\ rev = seen THEN",
+        "IF stage = \"held\" THEN"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedAfterRead",
+    "break": "a send spends the confirmation a rewrite asked for before it is confirmed, so a cancel and a send again go out unconfirmed",
+    "edits": [
+      [
+        "ELSE \"prepared\"\n    /\\ UNCHANGED <<draft, rev, seen, stale, forced, ",
+        "ELSE \"prepared\"\n    /\\ forced' = FALSE\n    /\\ UNCHANGED <<draft, rev, seen, stale, "
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedAfterRead",
+    "break": "reading a rewritten explanation asks for no confirmation",
+    "edits": [
+      [
+        "    /\\ forced' = TRUE\n",
+        "    /\\ UNCHANGED forced\n"
+      ]
+    ]
   }
 ]

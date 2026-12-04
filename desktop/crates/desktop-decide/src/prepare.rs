@@ -1,6 +1,6 @@
 //! The prepared decision: the envelope made once from what the person reviewed, and its signed text. Nothing of it
 //! changes after it is made, so the bytes the key is asked to sign are the reviewed ones.
-use crate::request::{Decidable, Draft, ExplanationKey, SendKind, Signer};
+use crate::request::{Decidable, Draft, SendKind, Signer};
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 
 /// The kind line of a decision's signed text.
@@ -19,12 +19,13 @@ pub enum NotPrepared {
     Shape,
 }
 
-/// A decision ready for the key: the envelope, its signed text, and the explanation the person read before it.
+/// A decision ready for the key: the envelope, its signed text, and the device whose key signs it. None of them
+/// changes after preparation: the request names that key, and only a signature that verifies with it completes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Prepared {
     envelope: Envelope,
     text: Vec<u8>,
-    read: ExplanationKey,
+    signer: Signer,
 }
 
 impl Prepared {
@@ -37,24 +38,23 @@ impl Prepared {
         &self.text
     }
 
-    /// The explanation the person had read when this was prepared.
-    pub fn read(&self) -> &ExplanationKey {
-        &self.read
+    /// The device whose key signs this decision, and whose kept public key checks the signature.
+    pub fn signer(&self) -> &Signer {
+        &self.signer
     }
 
-    pub(crate) fn into_envelope(self) -> Envelope {
-        self.envelope
+    pub(crate) fn into_parts(self) -> (Envelope, Signer) {
+        (self.envelope, self.signer)
     }
 }
 
-/// Prepares the decision the person sends from `draft` on `decidable`, having read `read`. `id` and `at` are the
-/// envelope's, from the app's random source and clock. A comment never carries an option, so it never decides.
+/// Prepares the decision the person sends from `draft` on `decidable`, signed by `signer`'s key. `id` and `at` are
+/// the envelope's, from the app's random source and clock. A comment never carries an option, so it never decides.
 pub fn prepare(
     decidable: &Decidable,
     draft: &Draft,
     send: SendKind,
     signer: &Signer,
-    read: &ExplanationKey,
     (id, at): (EnvelopeId, String),
 ) -> Result<Prepared, NotPrepared> {
     let kind = decidable.answer_with.kind;
@@ -84,7 +84,7 @@ pub fn prepare(
     Ok(Prepared {
         envelope,
         text,
-        read: read.clone(),
+        signer: signer.clone(),
     })
 }
 

@@ -27,7 +27,7 @@ fn check(deciding: Deciding, provider: &mut RecordingProvider) -> Deciding {
     match request {
         Some(request) => {
             let outcome = provider.sign(&request);
-            deciding.answered(outcome, &signer(KEY))
+            deciding.answered(outcome)
         }
         None => deciding,
     }
@@ -226,9 +226,9 @@ proptest! {
                     }
                     next
                 }
-                Step::Answer(0) => deciding.answered(last.take().unwrap_or(Outcome::Failed), &signer(KEY)),
-                Step::Answer(1) => deciding.answered(Outcome::Cancelled, &signer(KEY)),
-                Step::Answer(_) => deciding.answered(Outcome::Failed, &signer(KEY)),
+                Step::Answer(0) => deciding.answered(last.take().unwrap_or(Outcome::Failed)),
+                Step::Answer(1) => deciding.answered(Outcome::Cancelled),
+                Step::Answer(_) => deciding.answered(Outcome::Failed),
                 Step::Read(n) => deciding.read(Some(decidable(&["ship", "wait"], ["first", "second"][n as usize]))),
                 Step::Gone => deciding.read(None),
                 Step::ReadExplanation => deciding.read_explanation(),
@@ -242,4 +242,49 @@ proptest! {
         }
         prop_assert!(provider.requests.iter().all(|request| !request.silent));
     }
+}
+
+#[test]
+fn a_confirmation_asked_by_a_rewrite_is_spent_only_by_confirming() {
+    let rewritten = Some(decidable(&["ship", "wait"], "second"));
+    let read = open_box().read(rewritten).read_explanation();
+    let confirming = send(read, Confirmation::Skip);
+    assert!(matches!(confirming.stage(), Stage::Confirming(_)));
+    let again = send(confirming.cancel(), Confirmation::Skip);
+    assert!(
+        matches!(again.stage(), Stage::Confirming(_)),
+        "a cancel does not spend it: {:?}",
+        again.stage()
+    );
+    let mut provider = RecordingProvider::new(KEY, Answer::Give(Outcome::Cancelled));
+    let back = check(again.confirm(), &mut provider);
+    assert!(
+        matches!(send(back, Confirmation::Skip).stage(), Stage::Prepared(_)),
+        "after a confirmed send the setting decides again"
+    );
+}
+
+#[test]
+fn nothing_typed_while_the_box_is_closed_changes_what_was_written() {
+    let written = open_box().draft().clone();
+    let other = draft(Some("wait"), "Hold on.");
+    let cancelled = send(open_box(), Confirmation::Ask)
+        .edit(other.clone())
+        .cancel();
+    assert_eq!(cancelled.draft(), &written, "typed during the confirmation");
+
+    let (awaiting, _) = send(open_box(), Confirmation::Skip).ask_presence();
+    let unsigned = awaiting.edit(other.clone()).answered(Outcome::Cancelled);
+    assert_eq!(unsigned.draft(), &written, "typed during the check");
+
+    let mut provider = RecordingProvider::new(KEY, Answer::Low);
+    let (sending, _) = check(send(open_box(), Confirmation::Skip), &mut provider).sending();
+    let not_sent = sending.edit(other.clone()).sent(Err(SendFailure::Other));
+    assert_eq!(not_sent.draft(), &written, "typed while sending");
+
+    assert_eq!(
+        open_box().edit(other.clone()).draft(),
+        &other,
+        "the open box takes what is typed"
+    );
 }

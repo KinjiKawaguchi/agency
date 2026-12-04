@@ -63,7 +63,7 @@ fn signed(written: &Draft, send: SendKind, provider: &mut RecordingProvider) -> 
     );
     let (deciding, request) = deciding.ask_presence();
     let outcome = provider.sign(&request.expect("a prepared decision"));
-    deciding.answered(outcome, &signer(KEY))
+    deciding.answered(outcome)
 }
 
 proptest! {
@@ -90,7 +90,6 @@ proptest! {
             &written,
             SendKind::Comment,
             &signer(KEY),
-            &desktop_decide::ExplanationKey::new("first"),
             envelope_id(1),
         )
         .unwrap();
@@ -132,7 +131,7 @@ fn what_is_written_after_the_send_does_not_change_what_is_signed() {
         .edit(draft(Some("wait"), "Hold on."));
     let (deciding, request) = deciding.ask_presence();
     let outcome = provider.sign(&request.unwrap());
-    let _ = deciding.answered(outcome, &signer(KEY));
+    let _ = deciding.answered(outcome);
     assert_eq!(
         provider.requests[0].digest,
         digest_of_reviewed(&written, SendKind::Decide)
@@ -236,15 +235,14 @@ fn a_rewritten_explanation_before_the_check_drops_the_prepared_decision() {
             &signer(KEY),
             envelope_id(2),
         );
-        let Stage::Confirming(prepared) = again.stage() else {
-            panic!(
-                "after reading a changed explanation the send is confirmed: {:?}",
-                again.stage()
-            );
-        };
-        assert_eq!(
-            prepared.read(),
-            &desktop_decide::ExplanationKey::new("second")
+        assert!(
+            matches!(again.stage(), Stage::Confirming(_)),
+            "after reading a changed explanation the send is confirmed: {:?}",
+            again.stage()
+        );
+        assert!(
+            confirmed_and_signed(again),
+            "a decision on the explanation read is made"
         );
     }
 }
@@ -255,7 +253,7 @@ fn a_rewritten_explanation_during_the_check_sends_nothing_even_when_signed() {
     let (deciding, request) = prepared().ask_presence();
     let deciding = deciding.read(rewritten());
     let outcome = provider.sign(&request.unwrap());
-    let deciding = deciding.answered(outcome, &signer(KEY));
+    let deciding = deciding.answered(outcome);
     assert_eq!(deciding.stage(), &Stage::Held);
     assert_eq!(deciding.sending().1, None);
 }
@@ -266,7 +264,7 @@ fn a_request_gone_during_the_check_sends_nothing() {
     let (deciding, request) = prepared().ask_presence();
     let deciding = deciding.read(None);
     let outcome = provider.sign(&request.unwrap());
-    let deciding = deciding.answered(outcome, &signer(KEY));
+    let deciding = deciding.answered(outcome);
     assert_eq!(deciding.stage(), &Stage::Gone);
     assert_eq!(deciding.sending().1, None);
 }
@@ -276,10 +274,7 @@ fn a_signed_decision_goes_on_whatever_is_read_after_it() {
     let mut provider = RecordingProvider::new(KEY, Answer::Low);
     let (deciding, request) = prepared().ask_presence();
     let outcome = provider.sign(&request.unwrap());
-    let deciding = deciding
-        .answered(outcome, &signer(KEY))
-        .read(rewritten())
-        .read(None);
+    let deciding = deciding.answered(outcome).read(rewritten()).read(None);
     assert!(
         deciding.sending().1.is_some(),
         "what the person checked is sent"
@@ -291,10 +286,7 @@ fn a_send_not_taken_after_a_rewrite_holds_the_box_for_the_new_explanation() {
     let mut provider = RecordingProvider::new(KEY, Answer::Low);
     let (deciding, request) = prepared().ask_presence();
     let outcome = provider.sign(&request.unwrap());
-    let (deciding, document) = deciding
-        .answered(outcome, &signer(KEY))
-        .read(rewritten())
-        .sending();
+    let (deciding, document) = deciding.answered(outcome).read(rewritten()).sending();
     assert!(document.is_some(), "what the person checked is sent");
     let deciding = deciding.sent(Err(desktop_decide::SendFailure::Unreachable));
     assert_eq!(
@@ -310,14 +302,86 @@ fn a_send_not_taken_after_a_rewrite_holds_the_box_for_the_new_explanation() {
         &signer(KEY),
         envelope_id(2),
     );
-    let Stage::Confirming(prepared) = again.stage() else {
-        panic!(
-            "confirmed after reading the new explanation: {:?}",
-            again.stage()
-        );
-    };
-    assert_eq!(
-        prepared.read(),
-        &desktop_decide::ExplanationKey::new("second")
+    assert!(
+        matches!(again.stage(), Stage::Confirming(_)),
+        "confirmed after reading the new explanation: {:?}",
+        again.stage()
     );
+    assert!(confirmed_and_signed(again));
+}
+
+/// Confirms, asks the provider and gives its signature: whether that made a document.
+fn confirmed_and_signed(deciding: Deciding) -> bool {
+    let mut provider = RecordingProvider::new(KEY, Answer::Low);
+    let (deciding, request) = deciding.confirm().ask_presence();
+    let Some(request) = request else {
+        return false;
+    };
+    let outcome = provider.sign(&request);
+    matches!(deciding.answered(outcome).stage(), Stage::Signed(_))
+}
+
+#[test]
+fn a_second_read_of_the_same_rewrite_keeps_the_box_held() {
+    let held = open().read(rewritten());
+    assert_eq!(held.stage(), &Stage::Held);
+    let polled = held.read(rewritten());
+    assert_eq!(
+        polled.stage(),
+        &Stage::Held,
+        "an ordinary poll does not reopen the box"
+    );
+    let (polled, request) = polled
+        .send(
+            SendKind::Decide,
+            Confirmation::Skip,
+            &signer(KEY),
+            envelope_id(2),
+        )
+        .ask_presence();
+    assert_eq!(
+        request, None,
+        "nothing is signed on the explanation not read"
+    );
+    assert_eq!(polled.stage(), &Stage::Held);
+
+    let back = polled.read(Some(decidable(&OPTIONS, "first")));
+    assert_eq!(
+        back.stage(),
+        &Stage::Reviewing { notice: None },
+        "the one read is back"
+    );
+}
+
+#[test]
+fn the_request_names_the_prepared_key_and_only_that_key_completes() {
+    let (deciding, request) = prepared().ask_presence();
+    let request = request.unwrap();
+    assert_eq!(
+        request.key,
+        signer(KEY).key,
+        "the provider is told which key"
+    );
+    let Stage::AwaitingPresence { prepared, .. } = deciding.stage() else {
+        panic!("{:?}", deciding.stage());
+    };
+    assert_eq!(prepared.signer(), &signer(KEY));
+
+    let mut another = RecordingProvider::new(KEY + 1, Answer::Low);
+    let outcome = another.sign(&request);
+    assert_eq!(
+        deciding.clone().answered(outcome).stage(),
+        &Stage::Reviewing {
+            notice: Some(Notice::NoDocument(
+                desktop_decide::NoDocument::DoesNotVerify
+            ))
+        },
+        "another device's signature makes no document"
+    );
+    let mut own = RecordingProvider::new(KEY, Answer::Low);
+    let outcome = own.sign(&request);
+    let Stage::Signed(document) = deciding.answered(outcome).stage().clone() else {
+        panic!("the prepared key's signature completes");
+    };
+    assert_eq!(document.signer, signer(KEY).device);
 }
