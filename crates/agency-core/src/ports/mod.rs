@@ -34,6 +34,10 @@ pub trait Clock: Send + Sync {
     fn utc_offset(&self) -> agency_proto::clock::UtcOffset {
         agency_proto::clock::UtcOffset::UTC
     }
+
+    /// Done once `wait` has passed on the wall clock, whatever `now` says: how a use case stops waiting for an answer
+    /// that does not come.
+    fn sleep(&self, wait: std::time::Duration) -> futures_util::future::BoxFuture<'static, ()>;
 }
 
 pub trait Random: Send + Sync {

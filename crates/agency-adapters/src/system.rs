@@ -38,6 +38,10 @@ impl Clock for SystemClock {
         OffsetDateTime::now_utc()
     }
 
+    fn sleep(&self, wait: Duration) -> futures_util::future::BoxFuture<'static, ()> {
+        Box::pin(tokio::time::sleep(wait))
+    }
+
     fn utc_offset(&self) -> UtcOffset {
         static KEPT: Mutex<Option<(Instant, UtcOffset)>> = Mutex::new(None);
         let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

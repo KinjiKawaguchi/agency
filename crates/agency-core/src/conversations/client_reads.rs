@@ -36,11 +36,17 @@ struct TeamAgents {
     parties: Vec<AgentParty>,
 }
 
+/// How long the list waits for each team's runtime. The teams are read at once, so a runtime that does not answer holds
+/// the list this long, never longer, and is listed as unavailable now.
+pub const LIST_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// What the team gives the account, waiting for its runtime at most `wait` when there is one.
 async fn team_read(
     node: &Node,
     definition: &OrgDefinition,
     me: &Id,
     place: &TeamPlace,
+    wait: Option<std::time::Duration>,
 ) -> TeamRead {
     let org = &definition.org;
     if let Some(hosted) = node.hosted(org, &place.id) {
@@ -48,7 +54,11 @@ async fn team_read(
             return TeamRead::NotOwned;
         }
         let takes = hosted.talk_custody().unwrap_or_default();
-        return match views::runtime_view(node, &hosted).await {
+        let view = match wait {
+            Some(wait) => views::runtime_view_within(node, &hosted, wait).await,
+            None => views::runtime_view(node, &hosted).await,
+        };
+        return match view {
             Ok(view) => TeamRead::Read(TeamAgents {
                 people: view.people,
                 takes,
@@ -74,7 +84,8 @@ async fn team_read(
     }
 }
 
-/// The agents the account may talk to in every team it owns, newest conversation first, and the teams it could not read.
+/// The agents the account may talk to in every team it owns, newest conversation first, and the teams it could not read
+/// now (a runtime that did not answer within `LIST_WAIT` among them).
 pub async fn conversation_list(node: &Node) -> Result<ConversationList> {
     listed(node, None).await
 }
@@ -97,23 +108,36 @@ pub(super) async fn listed(node: &Node, needle: Option<&Needle>) -> Result<Conve
         reads: all_reads.as_ref(),
         needle,
     };
+    let docs = node.store().orgs();
+    let places: Vec<(&OrgDefinition, Id, TeamPlace)> = docs
+        .iter()
+        .filter_map(|doc| {
+            let me = doc.body.member(&account)?.id.clone();
+            Some((&doc.body, me))
+        })
+        .flat_map(|(definition, me)| {
+            definition
+                .teams()
+                .map(move |place| (definition, me.clone(), place))
+        })
+        .collect();
+    let reads =
+        futures_util::future::join_all(places.iter().map(|(definition, me, place)| {
+            team_read(node, definition, me, place, Some(LIST_WAIT))
+        }))
+        .await;
     let (mut agents, mut unavailable) = (vec![], vec![]);
-    for doc in node.store().orgs() {
-        let Some(me) = doc.body.member(&account).map(|person| person.id.clone()) else {
-            continue;
-        };
-        let org = doc.body.org.clone();
-        for place in doc.body.teams() {
-            match team_read(node, &doc.body, &me, &place).await {
-                TeamRead::NotOwned => {}
-                TeamRead::Unread => unavailable.push(UnreadTeam {
-                    org: org.clone(),
-                    team: place.id.clone(),
-                }),
-                TeamRead::Read(team) => {
-                    let records = node.store().conversation(&org, &place.id);
-                    agents.extend(agents_of(&org, &place, &me, &team, &records, &notes));
-                }
+    for ((definition, me, place), read) in places.iter().zip(reads) {
+        let org = &definition.org;
+        match read {
+            TeamRead::NotOwned => {}
+            TeamRead::Unread => unavailable.push(UnreadTeam {
+                org: org.clone(),
+                team: place.id.clone(),
+            }),
+            TeamRead::Read(team) => {
+                let records = node.store().conversation(org, &place.id);
+                agents.extend(agents_of(org, place, me, &team, &records, &notes));
             }
         }
     }
@@ -272,7 +296,7 @@ pub async fn conversation(
         .map(|person| person.id.clone())
         .ok_or_else(unknown)?;
     let place = doc.body.team(team).ok_or_else(unknown)?;
-    let people = match team_read(node, &doc.body, &me, &place).await {
+    let people = match team_read(node, &doc.body, &me, &place, None).await {
         TeamRead::NotOwned => {
             return Err(Error::new(
                 ErrorKind::Forbidden,

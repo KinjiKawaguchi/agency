@@ -99,6 +99,8 @@ pub struct MemoryRuntimeState {
     /// Every `ask`, `reply` and `talkReply` it was run for, by op and agent, refused or not: what a test reads to
     /// know the runtime was never run.
     pub agent_calls: Vec<(String, String)>,
+    /// The teams whose view it never answers, as a harness that hangs: by team id.
+    pub views_stalled: Vec<agency_proto::Id>,
 }
 
 /// The two sides of a held `agentMessage` or `ask`: the runtime notifies `entered` once the call is in its hands, and
@@ -281,6 +283,17 @@ fn pending_decision(item: &str, title: &str, to: Option<&String>, at: &Timestamp
 
 impl MemoryRuntime {
     /// The view, with the requests whose turn is the team's only when `with_team_turn`, as a harness lists them.
+    /// Never done for a team in `views_stalled`.
+    async fn stall_if_asked(&self, team: &HostedTeam) {
+        let is_stalled = self
+            .0
+            .lock()
+            .is_ok_and(|state| state.views_stalled.contains(&team.team));
+        if is_stalled {
+            std::future::pending::<()>().await;
+        }
+    }
+
     fn team_view(&self, team: &HostedTeam, with_team_turn: bool) -> Result<TeamView, RuntimeError> {
         let state = self.0.lock().map_err(|_| poisoned())?;
         let at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|error| RuntimeError {
@@ -317,10 +330,12 @@ impl MemoryRuntime {
 #[async_trait]
 impl TeamRuntime for MemoryRuntime {
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.stall_if_asked(team).await;
         self.team_view(team, false)
     }
 
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.stall_if_asked(team).await;
         self.team_view(team, true)
     }
 
