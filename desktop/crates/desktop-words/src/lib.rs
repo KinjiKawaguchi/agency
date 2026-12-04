@@ -61,9 +61,14 @@ mod tests {
             let distinct: std::collections::BTreeSet<_> = reasons.iter().collect();
             assert_eq!(distinct.len(), 3, "{words:?}");
         }
+        // The web's own sentence for a refused answer (`app.refused`), the same on every screen (#1809).
         assert_eq!(
             Words::Japanese.failed_refused(),
-            "ノードは、リクエストの一覧を渡しませんでした。"
+            "ノードは、答えを渡しませんでした。"
+        );
+        assert_eq!(
+            Words::English.failed_refused(),
+            "The node did not give the answer."
         );
         assert!(!Words::Japanese.failed_other().is_ascii());
     }
