@@ -7,7 +7,7 @@ extension Ja.Tickets {
     public static let setPriority = "優先度を決める"
     public static let clearPriority = "外す（プロジェクトに従う）"
     public static func pickFor(_ title: String) -> String { "\(title) の優先度" }
-    public static func notSent(_ reason: String) -> String { "優先度を送れませんでした: \(reason)" }
+    public static let notSent = "優先度を送れませんでした。"
     public static let alreadyKept = "このタスクの優先度は、まだ送っている途中です。"
 
     /// What a pick is called: the priority's name, or that it has none.

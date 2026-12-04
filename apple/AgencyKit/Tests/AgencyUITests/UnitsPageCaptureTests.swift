@@ -51,10 +51,14 @@ struct UnitsPageCaptureTests {
         }
         func orgTickets(org: String) async throws -> OrgTicketsAnswer {
             if lock.withLock({ isDown }) { throw NodeError.http(status: 503, message: nil) }
-            func ticket(_ ref: String, _ title: String, _ status: String, priority: String? = nil, assignee: String? = nil, pull: Int? = nil) -> String {
+            func ticket(
+                _ ref: String, _ title: String, _ status: String, priority: String? = nil, inherited: String? = nil, assignee: String? = nil, pull: Int? = nil, points: Int? = nil
+            ) -> String {
                 var fields = [#""ref":"\#(ref)""#, #""title":"\#(title)""#, #""status":"\#(status)""#]
                 if let priority { fields.append(#""priority":"\#(priority)","effectivePriority":"\#(priority)""#) }
+                if let inherited { fields.append(#""effectivePriority":"\#(inherited)""#) }
                 if let assignee { fields.append(#""assignee":"\#(assignee)""#) }
+                if let points { fields.append(#""points":\#(points)"#) }
                 let pulls = pull.map { #"[{"repo":"acme/app","number":\#($0),"title":"A change"}]"# } ?? "[]"
                 fields.append(#""pullRequests":\#(pulls)"#)
                 return "{" + fields.joined(separator: ",") + "}"
@@ -62,7 +66,7 @@ struct UnitsPageCaptureTests {
             func epic(_ base: String, _ children: [String]) -> String { String(base.dropLast()) + #","children":[\#(children.joined(separator: ","))]}"# }
             let app = #"""
             {"org":"acme","team":"app","generatedAt":"2026-12-02T12:00:00Z","epics":[\#(epic(ticket("E-1", "Epic: Sign-in screens", "inProgress", priority: "high", assignee: "lead"), [
-              ticket("T-101", "Build the sign-in form", "inProgress", priority: "highest", assignee: "swe", pull: 41), ticket("T-102", "Add the reset link", "next", priority: "medium"),
+              ticket("T-101", "Build the sign-in form", "inProgress", priority: "highest", assignee: "swe", pull: 41, points: 5), ticket("T-102", "Add the reset link", "next", inherited: "high"),
               ticket("T-103", "Draw the empty state", "done", priority: "low", assignee: "qa")]))],
             "withoutEpic":[\#(ticket("T-110", "Fix the crash on launch with a very long title that needs more than one line on a phone", "backlog", priority: "high"))]}
             """#
@@ -322,6 +326,49 @@ struct UnitsPageCaptureTests {
             // Wide enough for every column, the finished one too.
             let all = capture("units-tasks-board-all", try await tasksView(teamed, unit: "product", layout: .board, showDone: true), scheme: scheme, width: 1180, height: 520)
             #expect(isDrawn(all, x: 960...1160, y: 180...300), "the finished column is drawn at the right of the others (\(scheme))")
+        }
+    }
+
+    /// The detail of a task of the made-up org, opened over the tab. `without` takes a team's answer out of the read (the team did not answer), so that what shows is the task as it was last read.
+    private func detailView(_ ref: String, without team: String? = nil, isWhole: Bool = true) async throws -> some View {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == ref })
+        let answer = team.map { gone in
+            OrgTicketsAnswer(
+                org: full.org, generatedAt: full.generatedAt, teams: full.teams.filter { $0.team != gone }, unavailable: [TicketsUnavailable(team: gone, reason: "the team's node does not answer")]
+            )
+        } ?? full
+        return UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: answer, isWhole: isWhole, opened: task)
+    }
+
+    @Test("a task's detail: its text and its properties, beside each other from 1000 points and one under the other below, with what the node left out said as the list says it")
+    func taskDetail() async throws {
+        for scheme in schemes {
+            for width in [390, 760, 1180] as [CGFloat] {
+                let full = capture("units-task-detail", try await detailView("T-101"), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(full, x: 20...(Int(width) - 20), y: 20...300), "the way back, the reference, the title and the properties at \(Int(width)) (\(scheme))")
+                let bare = capture("units-task-detail-bare", try await detailView("T-110"), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(bare, x: 20...(Int(width) - 20), y: 20...300), "a task with no assignee, no project and no points at \(Int(width)) (\(scheme))")
+                let inherited = capture("units-task-detail-project-priority", try await detailView("T-102"), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(inherited, x: 20...(Int(width) - 20), y: 20...300), "a priority that is the project's says so at \(Int(width)) (\(scheme))")
+                let kept = capture("units-task-detail-team-unanswered", try await detailView("T-101", without: "app"), scheme: scheme, width: width, height: 620)
+                #expect(isDrawn(kept, x: 20...(Int(width) - 20), y: 20...360), "a team that did not answer is named above, and the task stays as it was last read at \(Int(width)) (\(scheme))")
+            }
+        }
+    }
+
+    @Test("a task that a whole answer no longer has closes its detail, and the list is drawn in its place")
+    func taskDetailGone() async throws {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+        let app = try #require(full.teams.first { $0.team == "app" })
+        let without = TeamTickets(
+            org: app.org, team: app.team, generatedAt: app.generatedAt, epics: app.epics.map { TicketEpic(ticket: $0.ticket, children: $0.children.filter { $0.ref != "T-101" }) }, withoutEpic: app.withoutEpic
+        )
+        let answer = OrgTicketsAnswer(org: full.org, generatedAt: full.generatedAt, teams: [without] + full.teams.filter { $0.team != "app" }, unavailable: full.unavailable)
+        for scheme in schemes {
+            let rep = capture("units-task-detail-gone", UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: answer, isWhole: true, opened: task), scheme: scheme, width: 390, height: 700)
+            #expect(isDrawn(rep, x: 20...370, y: 20...400), "the list is drawn where the detail was (\(scheme))")
         }
     }
 

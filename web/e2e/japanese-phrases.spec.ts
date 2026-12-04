@@ -20,7 +20,7 @@ const SCREENS = [
 ] as const
 
 /** The phrases of the device notice, which every screen has until the browser is added, and of the list of agents. */
-const PHRASES = ['決めたり', 'コメントしたり', 'このブラウザ', '追加されて', 'エージェント', '読み取れなかった']
+const PHRASES = ['決めたり', 'コメントしたり', 'このブラウザ', '追加されて', 'エージェント', '読めませんでした']
 
 /** The tops of the lines that the characters of `phrase` are on, in the first element that holds it: more than one means the phrase was broken. */
 async function linesOf(page: Page, phrase: string): Promise<number[] | undefined> {
