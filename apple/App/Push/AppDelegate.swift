@@ -3,7 +3,12 @@ import UIKit
 import UserNotifications
 
 /// Receives what SwiftUI's lifecycle does not: the device token, and taps on notifications.
-final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+///
+/// The notification methods run on the main actor, as the rest of the class does. The system's completion for them is called when the method returns, and UIKit's own work
+/// after a tap (the snapshot and the state of the app) asserts that it is on the main thread: a `nonisolated` method returned on a thread of the concurrency pool and the
+/// app aborted on a tap (the iPad, iPadOS 26.5, 0.5.0).
+@MainActor
+final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     let push = PushCoordinator(platform: UIKitPushPlatform())
 
     func application(
@@ -38,14 +43,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     /// A notification that arrives while the app is open still shows as a banner and sets the badge.
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .badge]
     }
 
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
