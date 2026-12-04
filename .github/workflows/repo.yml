@@ -12,7 +12,7 @@ permissions:
 jobs:
   # Conflict markers in Markdown build and pass every test, so they are checked on their own.
   conflict-markers:
-    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,7 +21,7 @@ jobs:
 
   # A word the glossary rules out cannot come back in a screen's text.
   words:
-    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +33,7 @@ jobs:
   # A push to main has nothing to compare with; a merge group compares with main.
   vectors-append-only:
     if: github.event_name != 'push'
-    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,7 +43,7 @@ jobs:
 
   # A translated document must keep the sections of its English source.
   doc-translations:
-    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +54,7 @@ jobs:
   # systemd-analyze, and the scripts that build the release tarball. The macOS deploy and release scripts are
   # tested here too, against stand-ins, since no macOS job runs on GitHub's runners.
   linux-scripts:
-    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -143,7 +143,7 @@ jobs:
   # the pull requests made while the snapshot waits, are not blocked.
   release-snapshot:
     if: github.event_name == 'push'
-    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

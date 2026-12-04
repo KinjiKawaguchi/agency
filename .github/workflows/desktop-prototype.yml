@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
-    runs-on: ${{ matrix.os == 'windows-2022' && matrix.os || vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
       run:
