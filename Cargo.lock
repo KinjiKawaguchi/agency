@@ -119,6 +119,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "p256",
+ "proptest",
  "serde",
  "serde_json",
  "sha2",

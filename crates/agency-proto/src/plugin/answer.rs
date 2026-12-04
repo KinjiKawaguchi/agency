@@ -5,6 +5,7 @@ use super::{Description, Measure, ReadAnswer, MAX_LABEL, MAX_MEASURES, MAX_RULES
 use super::{MAX_VERSION, PROTOCOL};
 use crate::explanation::{limits, Part, PART_TYPES};
 use crate::org::{printable, printable_text};
+use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -32,7 +33,8 @@ pub const MIN_KEY_CHARS: usize = 8;
 
 /// A `read` answer, with `keys` the values of the keys the node gave the command. The tripwire looks at every text
 /// and every member name as read (JSON escapes undone) before anything else; then every text is made printable, the
-/// parts of types this release does not know are left out, and the limits are checked. The words of a bad answer are
+/// parts of types this release does not know are left out, and the limits are checked; then the tripwire looks again
+/// at what would be kept, since a text made printable is not the text that was read. The words of a bad answer are
 /// the node's own and hold no text of the answer.
 pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer> {
     let value = tripped(parse(bytes)?, keys)?;
@@ -47,7 +49,15 @@ pub fn read_answer(bytes: &[u8], keys: &[&str]) -> Result<ReadAnswer, BadAnswer>
     };
     check_parts(&parts)?;
     check_measures(&measures)?;
-    Ok(ReadAnswer { parts, measures })
+    kept(ReadAnswer { parts, measures }, keys)
+}
+
+/// `answer`, or `KeyInAnswer` when what would be kept of it holds one of `keys`.
+fn kept<T: Serialize>(answer: T, keys: &[&str]) -> Result<T, BadAnswer> {
+    let value = serde_json::to_value(&answer)
+        .map_err(|_| BadAnswer::Malformed("the answer cannot be written back".into()))?;
+    tripped(value, keys)?;
+    Ok(answer)
 }
 
 fn parse(bytes: &[u8]) -> Result<Value, BadAnswer> {
@@ -61,7 +71,7 @@ fn parse(bytes: &[u8]) -> Result<Value, BadAnswer> {
     Ok(value)
 }
 
-/// `value`, or `KeyInAnswer` when any text or member name in it holds one of `keys` as it is.
+/// `value`, or `KeyInAnswer` when any text, member name or number in it holds one of `keys` as it is.
 fn tripped(value: Value, keys: &[&str]) -> Result<Value, BadAnswer> {
     let given: Vec<&str> = keys
         .iter()
@@ -74,11 +84,12 @@ fn tripped(value: Value, keys: &[&str]) -> Result<Value, BadAnswer> {
     Ok(value)
 }
 
-/// Whether any text or member name in `value` holds one of `keys` as it is.
+/// Whether any text, member name or number (as its decimal text) in `value` holds one of `keys` as it is.
 fn holds_a_key(value: &Value, keys: &[&str]) -> bool {
     let holds = |text: &str| keys.iter().any(|key| text.contains(key));
     match value {
         Value::String(text) => holds(text),
+        Value::Number(number) => holds(&number.to_string()),
         Value::Array(items) => items.iter().any(|item| holds_a_key(item, keys)),
         Value::Object(members) => members
             .iter()
@@ -214,7 +225,7 @@ pub fn read_describe(bytes: &[u8], keys: &[&str]) -> Result<Description, BadAnsw
         BadAnswer::Malformed("the description does not have the shape of a describe".into())
     })?;
     description.check().map_err(BadAnswer::OverLimit)?;
-    Ok(description)
+    kept(description, keys)
 }
 
 impl Description {
