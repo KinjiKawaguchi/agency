@@ -123,6 +123,14 @@ impl InboxData {
     pub fn waiting_people(&self) -> usize {
         self.snapshot.waiting_people()
     }
+    /// Whether every team was read, so that the numbers count every request.
+    pub fn is_complete(&self) -> bool {
+        self.snapshot.is_complete()
+    }
+    /// The error of the first team whose read failed, in the order /api/me lists them.
+    pub fn team_failure(&self) -> Option<Error> {
+        self.snapshot.failed_teams().first().map(|team| team.error)
+    }
 
     pub fn with_root_titles(&self, root_title: impl Fn(&RootChange) -> String) -> Self {
         Self {
