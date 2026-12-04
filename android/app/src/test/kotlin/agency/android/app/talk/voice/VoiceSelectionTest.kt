@@ -1,5 +1,7 @@
 package agency.android.app.talk.voice
 
+import agency.android.talk.voice.VoiceMode
+
 import agency.android.talk.voice.VoiceLanguage
 import org.junit.Assert.*
 import org.junit.Test

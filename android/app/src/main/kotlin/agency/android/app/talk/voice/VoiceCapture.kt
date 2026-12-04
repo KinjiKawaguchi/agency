@@ -1,5 +1,7 @@
 package agency.android.app.talk.voice
 
+import agency.android.talk.voice.VoiceMode
+
 import agency.android.client.talk.ConversationKey
 import agency.android.talk.voice.VoiceLanguage
 import android.speech.RecognitionListener
@@ -8,12 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal data class VoiceTarget(val home: String, val account: String, val session: String,
     val conversation: ConversationKey, val draftRevision: Long, val cursor: Int, val language: VoiceLanguage)
-internal enum class VoiceMode { LOCAL, SERVICE }
 internal data class VoiceGate(val target: VoiceTarget?, val selections: VoiceSelections, val enabled: Boolean,
-    val availability: VoiceAvailability, val microphoneAllowed: Boolean) {
-    val mode: VoiceMode? get() = target?.language?.let { selections.forLanguage(it).mode }
-    val consented: Boolean get() = selections.english.consented
-}
+    val availability: VoiceAvailability, val microphoneAllowed: Boolean)
 internal enum class VoicePress { UNAVAILABLE, SETTINGS, PERMISSION, STARTED, STOPPED }
 internal data class VoiceCaptureState(val listening: Boolean = false, val partial: String? = null,
     val failure: VoiceFailure? = null)
@@ -40,10 +38,12 @@ internal class VoiceCapture(private val factory: VoiceFactory, private val curre
         if (active != null) { stop(); return VoicePress.STOPPED }
         val gate = current()
         observed = gate
-        if (gate.target == null || gate.mode == null) return VoicePress.UNAVAILABLE
-        if (!gate.enabled || (gate.mode == VoiceMode.SERVICE && !gate.consented)) return VoicePress.SETTINGS
+        if (gate.target == null) return VoicePress.UNAVAILABLE
+        val choice = gate.selections.forLanguage(gate.target.language)
+        if (!gate.availability.supports(choice.mode)) return VoicePress.UNAVAILABLE
+        if (!gate.enabled || (choice.mode == VoiceMode.SERVICE && !choice.consented)) return VoicePress.SETTINGS
         if (!gate.microphoneAllowed) return VoicePress.PERMISSION
-        return start(gate)
+        return start(gate, choice.mode)
     }
 
     fun reconcile() {
@@ -53,13 +53,13 @@ internal class VoiceCapture(private val factory: VoiceFactory, private val curre
     fun stop() { retire() }
     fun close() { closed = true; stop() }
 
-    private fun start(gate: VoiceGate): VoicePress {
+    private fun start(gate: VoiceGate, mode: VoiceMode): VoicePress {
         val token = Any()
         boundary = token
         active = Active(token, gate, null)
         mutable.value = VoiceCaptureState(listening = true)
         try {
-            val session = factory.create(requireNotNull(gate.mode))
+            val session = factory.create(mode)
             if (!valid(token, gate)) {
                 if (active?.token === token) retire()
                 release(session)
