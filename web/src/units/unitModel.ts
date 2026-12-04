@@ -21,6 +21,21 @@ export interface UnitTree {
   pathOf: (id: string) => readonly ChartUnit[]
 }
 
+/** The ids of the teams that run in `unit` and in every unit under it, in the order the definition gives the units (the unit first, then its children, deep first). */
+export function teamsOfUnit(tree: UnitTree, unit: string): readonly string[] {
+  const teams: string[] = []
+  const seen = new Set<string>()
+  const walk = (id: string): void => {
+    // A unit is walked once: a cycle in a chart that is not well formed does not loop.
+    if (seen.has(id)) return
+    seen.add(id)
+    if (tree.units.get(id)?.team !== undefined) teams.push(id)
+    for (const child of tree.childrenOf(id)) walk(child)
+  }
+  walk(unit)
+  return teams
+}
+
 export function treeOf(chart: OrgChart): UnitTree {
   const areas = buildAreas(chart)
   const units = new Map(chart.units.map((unit) => [unit.id, unit]))
