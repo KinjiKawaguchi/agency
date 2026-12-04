@@ -740,3 +740,18 @@ The function has no recognizer, storage, signer or sender. The voice host must
 keep interim guesses separate and pass only final results from the current
 visible conversation. Permission, recognition-service consent, settings and
 microphone UI are not enabled by this boundary.
+
+`TextRecognitionListener` projects Android callbacks into text and fixed event
+categories. It drops callbacks when the caller's current-session predicate is
+false and ignores audio buffers without reading or retaining them. Partial text
+is distinct from final text; only the latter can enter the draft. The listener
+does not own a recognizer or request permission. Its caller must serialize lease
+changes with callbacks and invalidate the lease before aborting recognition.
+
+`VoiceAudioPrivacyTest` drives the real listener repeatedly with 32-byte and
+1-MiB buffers before, between and after text callbacks. It observes draft,
+message, retirement and settings stores, files, logs, outbound calls and direct
+listener fields/containers. Final text enters the draft; explicit Send alone
+signs and posts it. This bounded test does not inspect a recognition service's
+memory or prove its network behavior. A source guard separately excludes audio
+recording and file/database writers from the callback package.
