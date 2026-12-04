@@ -7,7 +7,7 @@
 # items inside a function body: a function under `mutants::skip`, however spelled, is judged by nothing, and a green run says nothing of it).
 # A run that reaches its time limit with no survivor is not red for it: a mutant takes 5 to 19 minutes on a hosted runner, and a share that runs out
 # of time has said nothing wrong about the change. It ends green and says "Not judged in time: N of M mutants", in its summary and as a warning on
-# the check (the title is NOT_JUDGED_TITLE of scripts/ci/machine_ready.py, which reads it: such a leg is not taken for a judged one).
+# the check, which shows beside the pull request's checks: a leg that ends so is green, and is not one that judged everything.
 # A Rust file in no member of the root Cargo workspace (desktop/ is a workspace of its own) is not judged and not named as unjudged: the run leaves
 # it out and the summary says so. A workspace of its own that has a run of its own (MUTANTS_ROOT) is judged there.
 #   usage: scripts/ci/mutants-in-diff.sh [base]      base is what the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main)
@@ -150,7 +150,7 @@ status=$?
 set -e
 if [ "${status}" -eq 137 ] && [ $((SECONDS - started)) -ge "${limit_seconds}" ]; then status=124; fi
 
-# The warning on the check that says how many mutants the run left, for machine-ready (a workflow command: the runner reads it from the output).
+# The warning on the check that says how many mutants the run left (a workflow command: the runner reads it from the output).
 not_judged_warning() { # <how many were left> <how many there were>, or nothing when the run does not know
   if [ -n "${2:-}" ]; then
     echo "::warning title=Mutants not judged in time::$1 of $2 mutants of shard ${shard} were not judged in ${MUTANTS_MINUTES:-20} minutes"

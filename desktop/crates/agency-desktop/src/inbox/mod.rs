@@ -1,6 +1,7 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+mod element_ids;
 mod filters;
 mod item;
 #[cfg(test)]
