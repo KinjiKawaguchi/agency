@@ -10,6 +10,7 @@ import '../../../i18n/areas/durationUnits'
 /** A change over its baseline as a percent with its sign; a ratio that is written as 0% has none. */
 function signedRatio(ratio: number, percent: (value: number) => string): string {
   const shown = percent(Math.abs(ratio) * 100)
+  // Stryker disable next-line EqualityOperator: a ratio of 0 is written as 0% and takes the first branch, so > and >= draw the same
   return `${shown === percent(0) ? '' : ratio > 0 ? '+' : '−'}${shown}`
 }
 

@@ -97,7 +97,7 @@ it('says the change as a share of the baseline with its sign, none when it is wr
   expect(row('share').getByText(/^Rose/)).toHaveTextContent(/\(\+13%\)better$/)
   expect(row('fell').getByText(/^Fell/)).toHaveTextContent(/\(−11%\)worse$/)
   expect(row('tinyshare').getByText(/^Rose/)).toHaveTextContent(/ \(0%\)better$/)
-  expect(row('noshare').getByText(/^Rose/)).not.toHaveTextContent('(')
+  expect(row('noshare').getByText(/^Rose/)).toHaveTextContent(/^Rose \+5 pointsbetter$/)
 })
 
 it.each([
