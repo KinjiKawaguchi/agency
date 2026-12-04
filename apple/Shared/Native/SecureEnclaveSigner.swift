@@ -4,6 +4,9 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import Security
+#if os(iOS)
+import UIKit
+#endif
 
 enum SecureEnclaveError: Error, CustomStringConvertible {
     case unavailable
@@ -87,12 +90,35 @@ struct SecureEnclaveSigner: DeviceSigner {
     /// stands in for the confirmation: a signature that is asked for shows the sheet.
     func signEach(_ texts: [Data], reason: String) async throws -> [Data] {
         let handle = handle
+        let device = await Self.device()
         // The call waits for the person to confirm, so it runs off the main actor.
         return try await Task.detached(priority: .userInitiated) {
             let context = LAContext()
             context.localizedReason = reason
-            let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle, authenticationContext: context)
-            return try texts.map { try LowSSignature.sign($0, with: key) }
+            do {
+                let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle, authenticationContext: context)
+                return try texts.map { try LowSSignature.sign($0, with: key) }
+            } catch {
+                // The kind of biometry is known to the context only after it has been asked.
+                _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+                throw Self.failure(of: error, biometry: context.biometryType == .touchID ? .touchID : .faceID, device: device)
+            }
         }.value
+    }
+
+    /// The system's error mapped once, here: a cancelled confirmation is no failure, a locked Face ID says what to do, and the system's own words are never shown.
+    private static func failure(of error: Error, biometry: SigningFailure.Biometry, device: SigningFailure.Device) -> SigningFailure {
+        let error = error as NSError
+        return SigningFailure(domain: error.domain, code: error.code, biometry: biometry, device: device)
+    }
+
+    /// Which kind of device this is, for the words that name it; read on the main actor, where the device is asked.
+    @MainActor
+    private static func device() -> SigningFailure.Device {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad ? .iPad : .iPhone
+        #else
+        .iPhone
+        #endif
     }
 }

@@ -179,6 +179,19 @@ extension DeskStoreTests {
         #expect(store.sendFailures[first] == nil)
     }
 
+    @Test("a cancelled confirmation says nothing and keeps the draft; a locked Face ID says what to do")
+    func signCancelledOrLocked() async {
+        let store = makeStore()
+        await store.refresh()
+        store.setText("keep me", for: first)
+        sender.set(failure: SigningFailure.cancelled)
+        await store.send(.answer("keep me"), for: first)
+        #expect(store.sendFailures[first] == nil && store.draft(for: first).text == "keep me" && store.outbox.entries.isEmpty && store.sending.isEmpty)
+        sender.set(failure: SigningFailure.biometryLocked(.touchID, .iPhone))
+        await store.send(.answer("keep me"), for: first)
+        #expect(store.sendFailures[first] == Ja.Failure.biometryLocked(biometry: "Touch ID", device: "iPhone") && store.draft(for: first).text == "keep me")
+    }
+
     @Test("a decision that cannot be written to the device is not accepted: the draft stays and the item stays")
     func notKept() async {
         let store = makeStore()

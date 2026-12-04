@@ -210,6 +210,22 @@ struct ConversationStoreTests {
         #expect(signer.reasons == [Ja.Talk.faceIDReason(agent: "Lead")])
     }
 
+    @Test("a cancelled confirmation says nothing and keeps the words; a locked Face ID says what to do; another failure says it in the app's words")
+    func signingFails() async {
+        for (failure, said) in [
+            (SigningFailure.cancelled, String?.none),
+            (.biometryLocked(.faceID, .iPad), Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPad")),
+            (.other, Ja.Failure.couldNotSign),
+        ] {
+            let store = store(key: FailingMessageSigner(inner: signer, failure: failure))
+            await store.refresh()
+            store.draft = "Please look at #12"
+            await store.send()
+            #expect(store.sendFailure == said, "\(failure)")
+            #expect(store.draft == "Please look at #12" && !store.isSigning && store.canSend && node.submitted.isEmpty, "the words stay and the send is back (\(failure))")
+        }
+    }
+
     @Test("a message the node did not take stays after the conversation with where it stands, and is sent again as signed")
     func keptMessage() async throws {
         node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]

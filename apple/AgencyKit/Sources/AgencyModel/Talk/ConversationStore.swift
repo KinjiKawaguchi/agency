@@ -267,6 +267,8 @@ public final class ConversationStore {
             // message is signed trimmed, so a composer that differs from what was written only by it holds nothing that was not sent.
             if MessageBody.isIdentical(MessageBody.trimmed(draft), MessageBody.trimmed(written)) { draft = "" }
         } catch {
+            // A confirmation that was cancelled is no failure: the words stay in the composer and nothing is said.
+            if SigningFailure.isCancelled(error) { return }
             sendFailure = Self.words(for: error)
             if case NodeError.sessionExpired = error { needsSignIn = true }
             return
@@ -295,6 +297,7 @@ public final class ConversationStore {
         case MessageError.hiddenCharacter: Ja.Talk.Composer.hidden
         case MessageError.textTooLong: Ja.Talk.Composer.tooLong
         case OutboxError.notKept: Ja.Talk.Kept.notKept
+        case let failure as SigningFailure: failure.words ?? ""
         case NodeError.sessionExpired, NodeError.notSignedIn: Ja.Talk.Composer.signInEnded
         default: DeskStore.reason(error)
         }
