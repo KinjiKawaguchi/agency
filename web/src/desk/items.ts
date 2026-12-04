@@ -101,11 +101,14 @@ export function resolveSelection(items: readonly DeskItem[], selected: string | 
   return items.some((item) => item.key === selected) ? selected : items[0]?.key
 }
 
-/** The key `step` places away from `from` among `keys` (the order the list shows them in), stopping at the ends. */
+/**
+ * The key `step` places away from `from` among `keys` (the order the list shows them in), stopping at the ends. With nothing of the order open
+ * (no request, or one in a folded group or left out by the search), either step opens the first key.
+ */
 export function stepKey(keys: readonly string[], from: string | undefined, step: 1 | -1): string | undefined {
-  if (keys.length === 0) return undefined
-  const index = keys.indexOf(from ?? '' /* stand-in-ok(routing): no request is open yet, so the first is where a step starts */)
-  return keys[Math.max(0, Math.min(keys.length - 1, (index === -1 ? 0 : index) + step))]
+  const index = from === undefined ? -1 : keys.indexOf(from)
+  if (index === -1) return keys[0]
+  return keys[Math.max(0, Math.min(keys.length - 1, index + step))]
 }
 
 /** The key `step` places away from `from`, stopping at the ends. */
