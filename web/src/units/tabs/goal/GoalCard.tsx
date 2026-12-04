@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Outcomes } from '../../../api/outcomesApi'
+import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
 import { IconButton } from '../../../icons/IconButton'
 import { formatKpiValue } from '../../../outcomes/format'
@@ -26,12 +26,11 @@ export function GoalCard({ org, goal, numbers }: { org: string; goal: Goal; numb
   const { own, above } = goal
   const [isEntering, setIsEntering] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
-  // The owner's numbers have answered with this KPI: what is entered is checked and shown in its unit.
-  const series = numbers.state === 'ready' ? numbers.outcomes.series.find((one) => one.kpi.id === goal.kpi.id) : undefined
+  const owned = numbers.state === 'ready' ? ownedOf(numbers.outcomes, goal.kpi.id) : undefined
   const history = isOpen ? t.outcomes.history.hide : t.outcomes.history.show
   return (
     <article className="unit-goal-kpi" aria-label={goal.kpi.label}>
-      {series === undefined ? (
+      {owned === undefined ? (
         <h4>{goal.kpi.label}</h4>
       ) : (
         <div className="unit-goal-head">
@@ -45,15 +44,20 @@ export function GoalCard({ org, goal, numbers }: { org: string; goal: Goal; numb
       {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
       {above === undefined ? null : <p className="muted unit-goal-above">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
       <Course kpi={goal.kpi.id} numbers={numbers} />
-      {/* Stryker disable next-line all: the line and the history open only from the head row, which is there only with the series; this narrows the types */}
-      {series === undefined || numbers.state !== 'ready' ? null : (
+      {owned === undefined ? null : (
         <>
-          {isEntering ? <EnterLine org={org} kpi={series.kpi} today={numbers.outcomes.until} onClose={() => setIsEntering(false)} /> : null}
-          {isOpen ? <History org={org} kpi={series.kpi} /> : null}
+          {isEntering ? <EnterLine org={org} kpi={owned.series.kpi} today={owned.today} onClose={() => setIsEntering(false)} /> : null}
+          {isOpen ? <History org={org} kpi={owned.series.kpi} /> : null}
         </>
       )}
     </article>
   )
+}
+
+/** The owner's numbers of this KPI, when they have answered with it: what is entered is checked and shown in its unit, on the node's today unless changed. */
+function ownedOf(outcomes: Outcomes, kpi: string): { series: KpiSeries; today: string } | undefined {
+  const series = outcomes.series.find((one) => one.kpi.id === kpi)
+  return series === undefined ? undefined : { series, today: outcomes.until }
 }
 
 /** The latest number and the course of the KPI, from the owner's numbers: a loading bar while they are read, and nothing when they are not the viewer's. */

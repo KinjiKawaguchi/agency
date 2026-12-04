@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../api/client'
+import type { Outcomes } from '../../../api/outcomesApi'
 import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 
@@ -173,6 +174,22 @@ describe('entering a number', () => {
     await waitFor(() => expect(outcomes.map((query) => query.state.dataUpdatedAt)).not.toEqual(readAt))
     expect(client.getQueryState(['org-chart', 'acme'])?.isInvalidated).toBe(false)
     expect(client.getQueryState(['org-chart', 'acme'])?.dataUpdatedAt).toBe(chartAt)
+  })
+
+  it('goes away, with the fold, when the node’s numbers come back without the KPI', async () => {
+    const user = userEvent.setup()
+    open()
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    await user.click(kpi.getByRole('button', { name: 'Show history' }))
+    await kpi.findByRole('list', { name: 'History: Activation' })
+    await act(async () => {
+      currentQueryClient().setQueriesData<Outcomes>({ queryKey: ['outcomes', 'acme'] }, (old) => (old === undefined ? old : { ...old, series: old.series.filter((one) => one.kpi.id !== 'activation') }))
+    })
+    await waitFor(() => expect(kpi.queryByRole('form')).not.toBeInTheDocument())
+    expect(kpi.queryByRole('list')).not.toBeInTheDocument()
+    expect(kpi.queryByRole('button')).not.toBeInTheDocument()
+    expect(kpi.getByRole('heading', { level: 4, name: 'Activation' })).toBeInTheDocument()
   })
 
   it('closes the line with its close button', async () => {
