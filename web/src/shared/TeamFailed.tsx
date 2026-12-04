@@ -21,7 +21,7 @@ export function TeamFailed({ org, team, failure }: Props) {
   if (failure.error instanceof SignInExpiredError) return <p className="ov-line ov-failed" role="status">{failureText(t, failure.error)}</p>
   return (
     <div className="ov-failed-block" role="status">
-      <p className="ov-line ov-failed">{t.overview.loadFailed(failure.error.message)}</p>
+      <p className="ov-line ov-failed">{t.overview.loadFailed(failureText(t, failure.error))}</p>
       <p className="ov-line ov-quiet">
         {seconds > 0 ? t.loading.retryIn(seconds) : t.loading.retrying}{' '}
         <button type="button" className="btn small" onClick={() => void queryClient.invalidateQueries({ queryKey: [...TEAM_KEY, org, team] })}>{t.loading.tryAgain}</button>

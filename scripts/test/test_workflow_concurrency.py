@@ -26,19 +26,20 @@ ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml'}
 
 QUOTED = re.compile(r"('(?:[^']*)')")
 NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.]*')
+FUNCTIONS = ('and', 'or', 'not', 'True', 'False', 'startsWith')
 
 
 def evaluate(expression: str, context: dict[str, str]) -> object:
-    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `&&`, `||`, as GitHub reads them (a missing name is '')."""
+    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `!`, `&&`, `||`, `startsWith`, as GitHub reads them (a missing name is '')."""
     pieces = QUOTED.split(expression)
     python = ''
     for index, piece in enumerate(pieces):
         if index % 2:
             python += piece
             continue
-        piece = piece.replace('&&', ' and ').replace('||', ' or ')
-        python += NAME.sub(lambda found: found.group() if found.group() in ('and', 'or', 'not', 'True', 'False') else f'ctx.get({found.group()!r}, "")', piece)
-    return eval(python, {'__builtins__': {}}, {'ctx': context})  # noqa: S307 - the workflows of this repository, in a test
+        piece = piece.replace('&&', ' and ').replace('||', ' or ').replace('!=', '\0').replace('!', ' not ').replace('\0', '!=')
+        python += NAME.sub(lambda found: found.group() if found.group() in FUNCTIONS else f'ctx.get({found.group()!r}, "")', piece)
+    return eval(python, {'__builtins__': {}}, {'ctx': context, 'startsWith': lambda text, prefix: str(text).startswith(str(prefix))})  # noqa: S307 - the workflows of this repository, in a test
 
 
 def render(template: object, context: dict[str, str]) -> object:
@@ -91,6 +92,31 @@ class OldRunsOfAPullRequestAreCancelled(unittest.TestCase):
                 self.assertTrue(cancels, 'a new push does not cancel the run of the pull request')
                 self.assertEqual(first, again, 'a new commit of one pull request is in another group: the older run is not found')
                 self.assertNotEqual(first, other, 'two pull requests share a group: one cancels the other')
+
+
+class AnEditOrALabelWaitsForTheRunInsteadOfCancellingIt(unittest.TestCase):
+    """pr.yml and pr-changes.yml follow an edit that runs nothing (#2037): it must not cancel the run it repeats the result of."""
+
+    def cancels(self, name: str, action: str, **context: str) -> bool:
+        return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[1]
+
+    def test_a_push_cancels_and_an_edit_of_the_body_does_not(self) -> None:
+        for name in ('pr.yml', 'pr-changes.yml'):
+            with self.subTest(name):
+                self.assertTrue(self.cancels(name, 'synchronize'))
+                self.assertFalse(self.cancels(name, 'edited'))
+
+    def test_a_new_base_cancels_in_both_and_a_new_title_in_pr_changes_only(self) -> None:
+        for name in ('pr.yml', 'pr-changes.yml'):
+            with self.subTest(name):
+                self.assertTrue(self.cancels(name, 'edited', **{'github.event.changes.base': 'x'}))
+        self.assertTrue(self.cancels('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'}))
+
+    def test_a_label_of_an_area_cancels_and_another_does_not(self) -> None:
+        for action in ('labeled', 'unlabeled'):
+            with self.subTest(action):
+                self.assertTrue(self.cancels('pr-changes.yml', action, **{'github.event.label.name': 'area:rust'}))
+                self.assertFalse(self.cancels('pr-changes.yml', action, **{'github.event.label.name': 'merge-ready'}))
 
 
 def callees(name: str, seen: frozenset[str] = frozenset()) -> list[str]:
