@@ -4,13 +4,14 @@ import agency.android.client.node.*
 import agency.android.client.text.shownLabel
 import kotlinx.serialization.json.*
 
-/** Read only tree fields. Future unit tabs supply their own readers for goals and KPI data. */
+/** A malformed target or unresolved KPI refuses the chart, never becoming an empty goal. */
 internal fun readChart(body: String): OrganizationChart {
     val raw = decode<JsonObject>(body)
     val chart = OrganizationChart(raw.text("org"), shownLabel(raw.text("label")), raw.count("version", 1),
         raw.optionalCount("shape", 1), raw.optionalText("head"), raw.optionalText("viewer"),
-        raw.array("units").map { unit(it.obj()) }, raw.array("members").map { member(it.obj()) })
+        raw.array("units").map { unit(it.obj()) }, raw.array("members").map { member(it.obj()) }, chartKpis(raw))
     checkLinks(chart)
+    checkTargets(chart)
     return chart
 }
 
@@ -19,7 +20,7 @@ private fun unit(raw: JsonObject): ChartUnit {
     return ChartUnit(raw.text("id"), shownLabel(raw.text("label")), raw.optionalText("parent"),
         raw.optionalText("head"), raw["team"]?.obj()?.let { ChartTeam(it.text("node")) },
         ChartHolds(holds.count("people"), holds.count("agents")), raw.optionalCount("waiting"),
-        raw["runtimeLead"]?.obj()?.let { ChartRuntimeLead(shownLabel(it.text("name")), it.optionalText("party")) })
+        raw["runtimeLead"]?.obj()?.let { ChartRuntimeLead(shownLabel(it.text("name")), it.optionalText("party")) }, chartTargets(raw))
 }
 
 private fun member(raw: JsonObject): ChartMember {

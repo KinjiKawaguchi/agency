@@ -59,3 +59,10 @@ acceptance points. `AdmittedUnitBudgetTest` checks replacement before and during
 reads, disconnect and sign-in expiry for those resources. The model assumes the
 route reader's access rule; capability, guest, org and route-specific refusal
 memory are pinned by `BudgetAccessTest`, independently of this lifecycle proof.
+
+`AdmittedOutcomes.read` adds the owner-only 90-day KPI course as the eighth
+operation. `AdmittedOutcomesCriteriaTest` checks same-lease replacement before
+and during reads, disconnect and admission expiry. Chart targets and KPI
+definitions use the existing chart operation. The proof does not decide
+owner access, target inheritance, chart rendering or missing-day arithmetic;
+client and UI criteria decide those properties separately.

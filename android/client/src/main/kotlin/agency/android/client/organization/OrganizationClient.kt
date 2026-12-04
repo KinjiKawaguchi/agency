@@ -8,6 +8,8 @@ import java.util.concurrent.atomic.AtomicReference
 /** Blocking reads for one admitted session. Recreate when admission changes; never contacts team nodes. */
 class OrganizationClient internal constructor(capabilities: Set<String>, viewer: Me,
     private val get: (String) -> NodeResponse) : Organizations {
+    override val targetsSupported = "unitTargets" in capabilities
+    override val outcomes: agency.android.client.organization.outcomes.OutcomeReads = agency.android.client.organization.outcomes.OutcomesClient(capabilities, viewer, get)
     override val unitBudgets: agency.android.client.organization.budget.UnitBudgetReads = agency.android.client.organization.budget.UnitBudgetClient(capabilities, viewer, get)
     override val unitTasks: agency.android.client.organization.tasks.UnitTasks = agency.android.client.organization.tasks.UnitTasksClient(capabilities, viewer, get)
     override val unitStates: agency.android.client.organization.state.UnitStates = agency.android.client.organization.state.UnitStateClient(capabilities, viewer, get)

@@ -909,3 +909,21 @@ restore a previously kept choice. The host must provide a private no-backup
 directory and serialize changes; `AgencyApplication` supplies that single owner.
 Permission, visibility and an explicit microphone press remain independent
 requirements. See [voice host boundaries](app/src/main/kotlin/agency/android/app/talk/voice/README.md).
+
+The read-only Targets tab uses the chart's KPI definitions and canonical target
+values; its nearest upper target is a reference, never an inherited target.
+`unitTargets` advertises that the node can supply this view. A node without it
+has no Targets tab, rather than an invented empty target list. Measured KPI
+numbers come separately from the owner-only 90-day outcomes route, with the
+wire limit of 10^15 in absolute value checked for readings and their baseline. Denial hides
+only the numbers and stops reads for that org/session; failure keeps targets and
+uses the shared quiet failure sentence. Only the visible tab refreshes while
+the app is started. Replacing admission invalidates both sides of a blocking
+read, and a disposed UI cannot publish its late answer.
+
+`organization/outcomes` contains the shared KPI reader, formatting and course
+for Targets and the following Results slice. Missing calendar days break a
+line; negative numbers use the web's dated list. No target write, edit sheet,
+held change or signing control is present. `org-words.mjs` binds every displayed
+word to the web catalog. Criteria pin permissions, canonical values, nearest
+references, missing/empty/failed numbers, source replacement and host wiring.

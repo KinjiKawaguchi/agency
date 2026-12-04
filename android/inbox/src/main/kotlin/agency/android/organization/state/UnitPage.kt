@@ -7,6 +7,7 @@ import agency.android.organization.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -20,7 +21,8 @@ import androidx.compose.ui.unit.dp
 /** Selection belongs to this admitted organization session, not to an account-independent shell. */
 @Composable
 internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, source: UnitStates, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
-    budgets: agency.android.client.organization.budget.UnitBudgetReads? = null) {
+    budgets: agency.android.client.organization.budget.UnitBudgetReads? = null,
+    outcomes: agency.android.client.organization.outcomes.OutcomeReads? = null, targetsSupported: Boolean = false) {
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     var initialTab by remember { mutableStateOf("state") }
     BackHandler(enabled = selection != null) { selection = null }
@@ -34,7 +36,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                 { org, unit -> initialTab = "state"; selection = TreePosition(org, unit) },
                 Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll)
             if (selection != null && chart != null) {
-                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, onBack = { selection = null }, tasks = tasks, budgets = budgets, initialTab = initialTab,
+                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, onBack = { selection = null }, tasks = tasks, budgets = budgets, initialTab = initialTab, outcomes = outcomes, targetsSupported = targetsSupported,
                     onBudgetUnit = { initialTab = "budget"; selection = TreePosition(chart.org, it) }) }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
@@ -47,7 +49,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
 @Composable
 internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boolean, onBack: () -> Unit,
     selectedTab: String = "state", tasksVisible: Boolean = false, onTab: (String) -> Unit = {},
-    budgetVisible: Boolean = false, content: @Composable () -> Unit) {
+    budgetVisible: Boolean = false, goalVisible: Boolean = false, content: @Composable () -> Unit) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val found = chart.units.find { it.id == unit }
     Column(Modifier.fillMaxSize().testTag("unit-page").verticalScroll(rememberScrollState()).padding(24.dp),
@@ -61,8 +63,8 @@ internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boo
             chart.members.find { it.id == found.head }?.let {
                 Text(words.text("page.head", "name" to shownLabel(it.label)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.fillMaxWidth().semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
-                val tabs = listOf("state") + (if (tasksVisible) listOf("tasks") else emptyList()) + (if (budgetVisible) listOf("budget") else emptyList())
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
+                val tabs = listOf("state") + (if (tasksVisible) listOf("tasks") else emptyList()) + (if (budgetVisible) listOf("budget") else emptyList()) + (if (goalVisible) listOf("goal") else emptyList())
                 tabs.forEach { tab -> Column(Modifier.width(96.dp)) {
                     Tab(selected = selectedTab == tab, onClick = { onTab(tab) }, text = { Text(words.text("page.tabs.$tab")) })
                     if (selectedTab == tab) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)

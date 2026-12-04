@@ -2,6 +2,8 @@ package agency.android.client.organization
 
 /** Organization reads and viewer identity from one home-node session. */
 interface Organizations {
+    val outcomes: agency.android.client.organization.outcomes.OutcomeReads? get() = null
+    val targetsSupported: Boolean get() = false
     val account: String
     val isGuest: Boolean
     val organizations: List<OrganizationRef>

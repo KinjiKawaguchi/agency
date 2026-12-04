@@ -25,7 +25,19 @@ for (const language of ['en', 'ja']) {
     differentWeeks: ['names'], unread: ['names'], total: ['amount'], share: ['amount', 'total'],
     threshold: ['percent'], usageLabel: ['percent'], thresholdLabel: ['used', 'threshold'], reset: ['time'], sameAs: ['source', 'node'],
   }
+  const { unitGoal: goal } = await import(new URL(`../../web/src/i18n/${language}/unitGoal.ts`, import.meta.url))
+  const { unitResults: results } = await import(new URL(`../../web/src/i18n/${language}/unitResults.ts`, import.meta.url))
+  const { outcomes } = await import(new URL(`../../web/src/i18n/${language}/outcomes.ts`, import.meta.url))
+  const { durationUnits: duration } = await import(new URL(`../../web/src/i18n/${language}/durationUnits.ts`, import.meta.url))
   const expected = {
+    'page.tabs.goal': words.page.tabs.goal,
+    ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove', 'wholeOrg', 'numbersUnread']
+      .map(key => [`goal.${key}`, lookup(goal, key)])),
+    'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
+    'results.scope': results.scope, 'results.noNumber': results.noNumber,
+    'outcomes.lastNumberIn': outcomes.lastNumberIn('{date}'), 'outcomes.trend': outcomes.trend('{label}'),
+    'outcomes.listed': outcomes.listed, 'outcomes.chartNoData': outcomes.chartNoData,
+    ...Object.fromEntries(Object.entries(duration).map(([key, value]) => [`duration.${key}`, value])),
     'page.tabs.budget': words.page.tabs.budget,
     ...Object.fromEntries(Object.entries(budget).map(([key, value]) => [`budget.${key}`,
       typeof value === 'function' ? value(...budgetArgs[key].map(name => `{${name}}`)) : value])),
