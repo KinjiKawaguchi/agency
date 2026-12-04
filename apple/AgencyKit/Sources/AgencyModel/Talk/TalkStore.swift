@@ -40,6 +40,8 @@ public final class TalkStore {
     public private(set) var isAvailable = false
     /// Whether a read has finished at least once. Set once and never reset: a refresh under way or a failed one does not make the screen unread again.
     public private(set) var hasAnswered = false
+    /// Whether the node lists the capability `conversationUnread`: it counts the replies not read and keeps a read mark for each conversation. Read with the list.
+    public private(set) var canCountUnread = false
 
     @ObservationIgnored private let source: any TalkSource
     @ObservationIgnored private let retry: RetryPolicy
@@ -65,6 +67,11 @@ public final class TalkStore {
         agents.first { $0.org == org && $0.orgAgent == id }
     }
 
+    /// Puts the count a read mark was answered with in the row of that conversation: the node's number, and no other row changes.
+    public func setUnread(_ count: Int, org: String, team: String, talkWith: String) {
+        list = list?.settingUnread(count, org: org, team: team, talkWith: talkWith)
+    }
+
     public func refresh() async {
         let before = loading
         loading = .loading
@@ -76,6 +83,7 @@ public final class TalkStore {
             guard me.guest == nil else { return unavailableAnswer() }
             let about = try await retry.run { try await source.about() }
             guard about.capabilities.contains("agentMessages") else { return unavailableAnswer() }
+            canCountUnread = about.capabilities.contains("conversationUnread")
             let read = try await retry.run { try await source.conversations() }
             list = read
             readAt = now()
@@ -97,6 +105,7 @@ public final class TalkStore {
     }
 
     private func unavailableAnswer() {
+        canCountUnread = false
         list = nil
         readAt = nil
         isAvailable = false

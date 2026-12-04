@@ -213,6 +213,16 @@ public actor NodeClient {
         return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
     }
 
+    /// Moves the account's read mark of a conversation to `entry`, the newest entry that has been on the screen, and answers the replies still unread (`POST …/conversations/<target>/read`,
+    /// with the write token and the owner's sign-in and no device signature). Only a node that lists `conversationUnread` has it. 403 for anyone but the owner, 404 for an entry the
+    /// conversation does not hold.
+    public func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> Int {
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: Self.noSuchConversationMessage) }
+        let body = Data(try CanonicalJSON.encode(.object([.init("through", .string(entry))])).utf8)
+        let answer: ConversationUnread = try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))/read", body: body)
+        return answer.unread
+    }
+
     /// The org's definition: its departments, members and the teams placed in them.
     public func orgDefinition(org: String) async throws -> OrgDefinition {
         try await get("/api/orgs/\(Self.segment(org))")

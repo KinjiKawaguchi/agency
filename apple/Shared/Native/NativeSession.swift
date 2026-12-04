@@ -52,6 +52,8 @@ final class NativeSession {
     let tickets: TicketsStore
     /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
     let talk: TalkStore
+    /// Moves the node's read mark of a conversation once its newest entry was seen, and puts the count the node answers in the list; one for the session, so that a refusal holds.
+    let readMark: ReadMark
     /// The messages to agents signed on this phone that the node has not taken yet.
     let messageOutbox: MessageOutbox
     /// Signs a message with this phone's key; `nil` when this phone has no key, and a conversation then only reads.
@@ -138,7 +140,12 @@ final class NativeSession {
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
         tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
-        talk = TalkStore(source: client)
+        let talk = TalkStore(source: client)
+        self.talk = talk
+        readMark = ReadMark(
+            source: client, isOffered: { talk.canCountUnread },
+            apply: { org, team, talkWith, unread in talk.setUnread(unread, org: org, team: team, talkWith: talkWith) }
+        )
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
         messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
         talkDrafts = TalkDraftDefaults(host: homeNode.host)

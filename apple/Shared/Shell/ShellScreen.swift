@@ -66,7 +66,7 @@ struct ShellScreen: View {
 
     /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
     private var talkKit: TalkKit {
-        let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
+        let (client, outbox, signer, drafts, readMark) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts, session.readMark)
         // The link goes to the page of units, which is offered once the node's chart of some org is written in units.
         let router = model.router
         var seeInOrg: (@MainActor (UnitRoute) -> Void)?
@@ -77,7 +77,7 @@ struct ShellScreen: View {
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
-                drafts: drafts
+                drafts: drafts, readMark: readMark
             )
         }
     }
