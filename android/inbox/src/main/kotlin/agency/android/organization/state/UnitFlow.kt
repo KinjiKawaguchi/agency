@@ -4,6 +4,7 @@ import agency.android.client.organization.OrganizationChart
 import agency.android.client.text.shownLabel
 import agency.android.client.organization.state.*
 import agency.android.organization.OrganizationWords
+import agency.android.organization.teamsUnder
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
