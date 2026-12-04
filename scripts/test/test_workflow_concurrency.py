@@ -94,29 +94,86 @@ class OldRunsOfAPullRequestAreCancelled(unittest.TestCase):
                 self.assertNotEqual(first, other, 'two pull requests share a group: one cancels the other')
 
 
-class AnEditOrALabelWaitsForTheRunInsteadOfCancellingIt(unittest.TestCase):
-    """pr.yml and pr-changes.yml follow an edit that runs nothing (#2037): it must not cancel the run it repeats the result of."""
+class AnEditThatRunsNothingHasAGroupOfItsOwn(unittest.TestCase):
+    """pr.yml and pr-changes.yml follow an edit that runs nothing (#2037, #2222). A run that queues behind one in progress takes the place of the run that
+    waits in its group, whatever `cancel-in-progress` says, so such an edit shares no group with a run that tests code or reads the report."""
 
-    def cancels(self, name: str, action: str, **context: str) -> bool:
-        return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[1]
+    def group(self, name: str, action: str, number: str = '7', **context: str) -> object:
+        return group_and_cancel(load(name), {**event('pull_request', number), 'github.event.action': action, **context})
 
-    def test_a_push_cancels_and_an_edit_of_the_body_does_not(self) -> None:
+    def test_an_edit_of_the_body_is_not_in_the_group_of_a_push(self) -> None:
         for name in ('pr.yml', 'pr-changes.yml'):
             with self.subTest(name):
-                self.assertTrue(self.cancels(name, 'synchronize'))
-                self.assertFalse(self.cancels(name, 'edited'))
+                self.assertNotEqual(self.group(name, 'edited')[0], self.group(name, 'synchronize')[0])
+                self.assertNotEqual(self.group(name, 'edited')[0], self.group(name, 'opened')[0])
+                self.assertNotEqual(self.group(name, 'edited', '7')[0], self.group(name, 'edited', '8')[0], 'two pull requests share the group of their edits')
 
-    def test_a_new_base_cancels_in_both_and_a_new_title_in_pr_changes_only(self) -> None:
+    def test_a_push_cancels_the_older_run_and_a_newer_edit_the_older_edit(self) -> None:
         for name in ('pr.yml', 'pr-changes.yml'):
             with self.subTest(name):
-                self.assertTrue(self.cancels(name, 'edited', **{'github.event.changes.base': 'x'}))
-        self.assertTrue(self.cancels('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'}))
+                self.assertTrue(self.group(name, 'synchronize')[1])
+                self.assertTrue(self.group(name, 'edited')[1])
 
-    def test_a_label_of_an_area_cancels_and_another_does_not(self) -> None:
+    def test_a_new_base_is_in_the_group_of_the_checks_in_both_and_a_new_title_in_pr_changes_only(self) -> None:
+        for name in ('pr.yml', 'pr-changes.yml'):
+            with self.subTest(name):
+                self.assertEqual(self.group(name, 'edited', **{'github.event.changes.base': 'x'})[0], self.group(name, 'synchronize')[0])
+        self.assertEqual(self.group('pr-changes.yml', 'edited', **{'github.event.changes.title': 'x'})[0], self.group('pr-changes.yml', 'synchronize')[0])
+        self.assertNotEqual(self.group('pr.yml', 'edited', **{'github.event.changes.title': 'x'})[0], self.group('pr.yml', 'synchronize')[0])
+
+    def test_a_label_of_an_area_is_in_the_group_of_the_report_and_another_is_not(self) -> None:
         for action in ('labeled', 'unlabeled'):
             with self.subTest(action):
-                self.assertTrue(self.cancels('pr-changes.yml', action, **{'github.event.label.name': 'area:rust'}))
-                self.assertFalse(self.cancels('pr-changes.yml', action, **{'github.event.label.name': 'merge-ready'}))
+                same = self.group('pr-changes.yml', 'synchronize')[0]
+                self.assertEqual(self.group('pr-changes.yml', action, **{'github.event.label.name': 'area:rust'})[0], same)
+                self.assertNotEqual(self.group('pr-changes.yml', action, **{'github.event.label.name': 'merge-ready'})[0], same)
+
+    def test_a_run_by_hand_is_in_the_group_of_its_branch(self) -> None:
+        context = {**event('workflow_dispatch'), 'github.ref': 'refs/heads/test/keep-data-v1.2.3'}
+        self.assertEqual(group_and_cancel(load('pr.yml'), context), ('pr-refs/heads/test/keep-data-v1.2.3', True))
+
+
+class WhatGitHubDoesWithAGroup(unittest.TestCase):
+    """The queue of a concurrency group as GitHub's documentation describes it, held against the sequence that left #2187 and #2235 without a check:
+    a push cancels the run before it (which takes a moment to end), and an edit follows within seconds."""
+
+    @staticmethod
+    def runs_that_test_code(arrivals: list[tuple[str, object, bool]]) -> list[str]:
+        """The runs that were not cancelled. A run arrives with its group and whether it cancels in progress. At most one run is running and one is pending
+        in a group: a run that arrives while another is running or ending is pending, and takes the place of a pending one, whatever it cancels; one that
+        cancels in progress also cancels the running run, which ends only after a moment."""
+        running: dict[object, str] = {}
+        pending: dict[object, str] = {}
+        cancelled: set[str] = set()
+        for name, group, cancels in arrivals:
+            if group in pending:
+                cancelled.add(pending.pop(group))
+            if group in running:
+                pending[group] = name
+                if cancels:
+                    cancelled.add(running[group])
+            else:
+                running[group] = name
+        return [name for name, _, _ in arrivals if name not in cancelled]
+
+    def arrivals(self, workflow: str, events: list[tuple[str, str, dict[str, str]]]) -> list[tuple[str, object, bool]]:
+        document = load(workflow)
+        return [(name, *group_and_cancel(document, {**event('pull_request', '7'), 'github.event.action': action, **context})) for name, action, context in events]
+
+    SEQUENCE = [('earlier push', 'synchronize', {}), ('push', 'synchronize', {}), ('edit', 'edited', {})]
+
+    def test_an_edit_that_follows_a_push_does_not_take_its_place(self) -> None:
+        for workflow in ('pr.yml', 'pr-changes.yml'):
+            with self.subTest(workflow):
+                self.assertEqual(self.runs_that_test_code(self.arrivals(workflow, self.SEQUENCE)), ['push', 'edit'])
+
+    def test_the_model_finds_the_loss_in_the_group_the_edit_used_to_share_with_the_push(self) -> None:
+        shared = [('earlier push', 'pr-7', True), ('push', 'pr-7', True), ('edit', 'pr-7', False)]
+        self.assertEqual(self.runs_that_test_code(shared), ['edit'], 'the push is the run that is lost')
+
+    def test_a_push_still_replaces_the_one_before_it_and_a_newer_edit_the_older_edit(self) -> None:
+        self.assertEqual(self.runs_that_test_code(self.arrivals('pr.yml', [('first', 'synchronize', {}), ('second', 'synchronize', {})])), ['second'])
+        self.assertEqual(self.runs_that_test_code(self.arrivals('pr.yml', [('first', 'edited', {}), ('second', 'edited', {})])), ['second'])
 
 
 def callees(name: str, seen: frozenset[str] = frozenset()) -> list[str]:

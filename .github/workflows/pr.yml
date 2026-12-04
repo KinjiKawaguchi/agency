@@ -11,9 +11,9 @@ name: pr
 #
 # The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change, which runs everything again, and
 # pr-result fails for a base other than the default branch. `edited` is also the event of a title or body edit (github.event.changes has no `base`), which
-# changes nothing the checks read: it runs none of them. It does not cancel the run in flight (it waits for it in the group below), `changes` and every area
-# are skipped, and pr-result says what the newest earlier pr-result of the commit said (scripts/ci/pr_result.py, `mirror`): a skipped pr-result would be a
-# later check of the same name that reads as a pass and hides an earlier failure.
+# changes nothing the checks read: it runs none of them, `changes` and every area are skipped, and pr-result says what the newest earlier pr-result of the
+# commit said (scripts/ci/pr_result.py, `mirror`): a skipped pr-result would be a later check of the same name that reads as a pass and hides an earlier
+# failure. Such an edit is in a group of its own (below), and its pr-result waits for the earlier run of the commit to end.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -23,9 +23,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number || github.ref }}
-  # A push cancels the older run of the pull request; an edit of the title or body waits for it instead (and a newer edit takes the place of one that waits).
-  cancel-in-progress: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+  # A run that queues behind one in progress takes the place of the run already waiting in its group, whatever `cancel-in-progress` says. An edit of the
+  # title or body in the group of the runs that test code would take the place of a push's run that waits there, and the commit would have no check. It
+  # is in a group of its own: a push cancels the older run of the pull request, a newer edit the older edit, and an edit touches no run that tests code.
+  # A base change runs everything again, so it is in the group of the code.
+  group: pr-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-edit' || '' }}
+  cancel-in-progress: true
 
 jobs:
   # The picker is the default branch's, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
@@ -165,7 +168,8 @@ jobs:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # An edit waits for the run it repeats the result of (at most WAIT_MINUTES, 120), which a run of the checks may take that long to end.
+    timeout-minutes: ${{ github.event.action == 'edited' && !github.event.changes.base && 130 || 5 }}
     permissions:
       contents: read
       actions: read
@@ -193,6 +197,7 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
+          WORKFLOW: pr.yml
         run: python3 -I -B scripts/ci/pr_result.py mirror
       - name: Write the wait and run time of each job to the summary
         if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}

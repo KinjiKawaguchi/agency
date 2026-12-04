@@ -19,6 +19,8 @@ from pathlib import Path
 
 import yaml
 
+import test_workflow_concurrency as concurrency
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 SCRIPT = ROOT / 'scripts' / 'ci' / 'pr_result.py'
@@ -74,12 +76,20 @@ class PrYmlEdits(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(self.runs_checks('edited', changes))
 
-    def test_only_a_plain_edit_waits_for_the_run_in_flight_and_every_other_event_cancels_it(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, cancels in (('synchronize', None, True), ('opened', None, True), ('reopened', None, True), (None, None, True), ('edited', {'base': {}}, True),
-                                         ('edited', {'body': {}}, False), ('edited', {'title': {}}, False)):
+    def timeout_of_pr_result(self, action: str | None, changes: dict | None = None) -> object:
+        context = {**concurrency.event('pull_request', '7'), 'github.event.action': action or ''}
+        if changes and 'base' in changes:
+            context['github.event.changes.base'] = 'x'
+        return concurrency.render(self.jobs['pr-result']['timeout-minutes'], context)
+
+    def test_an_edit_waits_for_the_run_it_repeats_and_has_the_time_to_while_the_other_events_keep_five_minutes(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+        for action, changes, minutes in (('synchronize', None, 5), ('opened', None, 5), (None, None, 5), ('edited', {'base': {}}, 5), ('edited', {'body': {}}, 130),
+                                         ('edited', {'title': {}}, 130)):
             with self.subTest(action=action, changes=changes):
-                self.assertEqual(evaluate(expression, action, changes), cancels)
+                self.assertEqual(self.timeout_of_pr_result(action, changes), minutes)
+        # The wait of the script (120 minutes, pr_result.py) is shorter than the job's own limit.
+        self.assertLess(RESULT.WAIT_MINUTES, 130)
 
     def test_the_areas_follow_changes_and_pr_result_is_never_skipped(self) -> None:
         for name, job in self.jobs.items():
@@ -103,6 +113,7 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(follow['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
         self.assertEqual(follow['env']['RUN_ID'], '${{ github.run_id }}')
         self.assertNotIn('CHECK', follow['env'], 'the default check is pr-result')
+        self.assertEqual(follow['env']['WORKFLOW'], 'pr.yml', 'the earlier runs it waits for are the ones of this workflow')
         self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
@@ -137,17 +148,26 @@ class PrChangesEdits(unittest.TestCase):
                 self.assertTrue(evaluate(self.follows['if'], action, changes, label))
         self.assertFalse(evaluate(self.follows['if'], 'labeled', None, 'area:web'))
 
-    def test_only_an_event_the_report_reads_cancels_the_report_in_flight(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, label in (('synchronize', None, None), ('labeled', None, 'area:node'), ('edited', {'title': {}}, None), ('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('unlabeled', None, 'area:ci')):
+    def test_an_event_that_runs_nothing_waits_for_the_report_and_the_others_keep_ten_minutes(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+        for action, changes, label in (('synchronize', None, None), ('labeled', None, 'area:node'), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None)):
             with self.subTest(action=action, changes=changes, label=label):
-                self.assertEqual(evaluate(expression, action, changes, label), self.runs_report(action, changes, label))
+                self.assertEqual(self.timeout_of_report(action, changes, label), 10)
+        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold')):
+            with self.subTest(action=action, changes=changes, label=label):
+                self.assertEqual(self.timeout_of_report(action, changes, label), 130)
+
+    def timeout_of_report(self, action: str, changes: dict | None, label: str | None) -> object:
+        context = {**concurrency.event('pull_request', '7'), 'github.event.action': action, 'github.event.label.name': label or ''}
+        context.update({f'github.event.changes.{key}': 'x' for key in (changes or {})})
+        return concurrency.render(self.document['jobs']['pr-changes']['timeout-minutes'], context)
 
     def test_the_test_of_the_report_is_not_run_for_an_event_it_does_not_follow_and_the_job_has_the_read_it_needs(self) -> None:
         self.assertEqual(self.steps['Test the report']['if'], '${{ !(%s) }}' % evaluate_text(self.follows['if']))
         self.assertTrue(self.reads['if'].startswith('${{ always() && '), 'the report is read after a step of the job that failed')
         self.assertEqual(self.follows['env']['CHECK'], 'pr-changes')
-        self.assertEqual(self.document['permissions'], {'contents': 'read', 'checks': 'read'})
+        self.assertEqual(self.follows['env']['WORKFLOW'], 'pr-changes.yml')
+        self.assertEqual(self.document['permissions'], {'contents': 'read', 'checks': 'read', 'actions': 'read'})
 
 
 def evaluate_text(expression: str) -> str:
