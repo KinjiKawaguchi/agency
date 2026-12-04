@@ -17,6 +17,8 @@ interface Props {
   chart: OrgChart
   /** How the teams of the org name the member: the tasks are not drawn, nor said to be none, until every team has answered. */
   identity: AgentNames
+  /** What the member is: the sentence that says no team names them calls them by it. */
+  kind: 'person' | 'agent'
   /** Whether the owner's access to the tickets is still being read. */
   isAccessAwaited: boolean
 }
@@ -25,7 +27,7 @@ interface Props {
  * The tasks an agent holds: in progress, waiting for release and next, by project, and how many are in the backlog. The tickets are the owner's alone, so a viewer the node does
  * not give them to is shown no section at all (`useTasksAccess`), and a read that fails is the section's failure, with its retry. An agent no team names is not counted as holding none.
  */
-export function HeldTasks({ org, chart, identity, isAccessAwaited }: Props) {
+export function HeldTasks({ org, chart, kind, identity, isAccessAwaited }: Props) {
   const { t } = useI18n()
   const text = t.unitPerson.held
   return (
@@ -38,7 +40,7 @@ export function HeldTasks({ org, chart, identity, isAccessAwaited }: Props) {
       ) : identity.names.size === 0 ? (
         <>
           <Head count={undefined} isAwaited={false} />
-          <p className="muted">{identity.unread.length === 0 ? text.unnamed : text.unread(identity.unread)}</p>
+          <p className="muted">{identity.unread.length === 0 ? (kind === 'agent' ? text.unnamed : text.unnamedMember) : text.unread(identity.unread)}</p>
         </>
       ) : (
         <Region what={text.title} skeleton={<Head count={undefined} isAwaited />}>
@@ -88,13 +90,11 @@ function HeldRead({ org, chart, names, unreadViews }: { org: string; chart: OrgC
         </div>
       ))}
       {held.backlog.map(({ team, name, count: backlogCount }) => {
-        const backlog = text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)
         return (
           <p key={team} className="muted">
             <Link className="person-held-link" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', assignee: name }}>
-              {backlog.link}
+              {text.backlog(backlogCount, chart.units.find((unit) => unit.id === team)?.label ?? team)}
             </Link>
-            {backlog.rest}
           </p>
         )
       })}

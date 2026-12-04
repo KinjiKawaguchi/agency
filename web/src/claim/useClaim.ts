@@ -18,15 +18,16 @@ export type ClaimView =
   | { step: 'unsupported' }
   | { step: 'waiting'; claim: ClaimState }
   | { step: 'in'; claim: ClaimState }
-  | { step: 'failed'; problem: ClaimProblem; message: string }
+  /** `signOut`: the place a refusal for another address names to sign out, as the node wrote it. */
+  | { step: 'failed'; problem: ClaimProblem; message: string; signOut?: string }
 
 const STATUS: Record<number, ClaimFailure> = { 404: 'unknown', 410: 'expired', 403: 'other-email', 409: 'taken' }
 
 /** What an error from the node means for the claim. A call that got no answer at all is the node being out of reach. */
-function problemOf(error: unknown): { problem: ClaimProblem; message: string } {
+function problemOf(error: unknown): { problem: ClaimProblem; message: string; signOut?: string } {
   const message = error instanceof Error ? error.message : String(error)
   if (error instanceof SignInExpiredError) return { problem: 'signed-out', message }
-  if (error instanceof ApiError) return { problem: STATUS[error.status] ?? 'failed', message }
+  if (error instanceof ApiError) return { problem: STATUS[error.status] ?? 'failed', message, ...(error.status === 403 && error.signOut !== undefined ? { signOut: error.signOut } : {}) }
   return { problem: 'unreachable', message }
 }
 
@@ -51,9 +52,9 @@ interface Needs {
 /** One try: takes the code, makes the key, claims the seat; or, with no code, asks where an earlier claim stands. Never rejects. */
 async function claim({ current }: Needs): Promise<ClaimView> {
   const failed = (error: unknown): ClaimView => {
-    const { problem, message } = problemOf(error)
+    const { problem, message, signOut } = problemOf(error)
     if (!isRetryable(problem)) forgetClaimCode()
-    return { step: 'failed', problem, message }
+    return { step: 'failed', problem, message, ...(signOut === undefined ? {} : { signOut }) }
   }
   const code = takeClaimCode()
   if (code === undefined) {
