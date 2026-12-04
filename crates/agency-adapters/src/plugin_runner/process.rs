@@ -1,6 +1,7 @@
 //! One call of a command: spawned in a process group of its own with the environment it is given and nothing else,
 //! one request written to stdin and closed, stdout read up to a cap, standard error drained and dropped, all under one
-//! deadline. Whatever way the call ends, the group is stopped and the command reaped before `call` returns.
+//! deadline. Whatever way the call ends, the group is stopped and the command reaped before `call` returns. No
+//! descriptor reaches the command but its standard input, output and error.
 use agency_proto::plugin::MAX_ANSWER_BYTES;
 use rustix::process::{kill_process_group, Pid, Signal};
 use std::path::PathBuf;
@@ -54,6 +55,8 @@ pub(super) async fn call(call: Call) -> Ended {
         .stderr(Stdio::piped())
         .process_group(0)
         .kill_on_drop(true);
+    // SAFETY: `inherited_marked` makes only system calls, which are safe between fork and exec.
+    unsafe { command.pre_exec(inherited_marked) };
     // The error of a spawn is never kept: it says nothing a reader needs, and the node's words are `failed`.
     let Ok(mut child) = command.spawn() else {
         return Ended::Failed;
@@ -134,4 +137,37 @@ async fn stop(child: &mut Child, group: Option<Pid>, ended: &Ended) {
     }
     let _ = kill_process_group(group, Signal::KILL);
     let _ = child.wait().await;
+}
+
+/// In the child, before exec: every descriptor above standard error is marked close-on-exec, so that the command gets
+/// none that the node's process was handed down without the mark (its own carry it already). They are marked rather
+/// than closed so that the one the standard library reports a failed exec through still works. Where the marking
+/// fails, the command is not run.
+#[cfg(target_os = "linux")]
+fn inherited_marked() -> std::io::Result<()> {
+    let all = libc::c_uint::MAX;
+    let flags = libc::CLOSE_RANGE_CLOEXEC;
+    // SAFETY: `close_range` (Linux 5.11) on descriptors only; with this flag it closes none.
+    let marked = unsafe { libc::syscall(libc::SYS_close_range, 3, all, flags) };
+    if marked != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// As above, one descriptor at a time up to the process's limit, since there is no `close_range` to mark them with.
+#[cfg(not(target_os = "linux"))]
+fn inherited_marked() -> std::io::Result<()> {
+    // SAFETY: `sysconf` reads a limit.
+    let limit = unsafe { libc::sysconf(libc::_SC_OPEN_MAX) };
+    // No limit to stop at is no way to know every descriptor was marked. The error is made without allocating.
+    let limit = libc::c_int::try_from(limit)
+        .ok()
+        .filter(|limit| *limit > 0)
+        .ok_or_else(|| std::io::Error::from_raw_os_error(libc::EMFILE))?;
+    for descriptor in 3..limit {
+        // SAFETY: `fcntl` on a descriptor number; one that is not open answers EBADF, which is no descriptor to mark.
+        unsafe { libc::fcntl(descriptor, libc::F_SETFD, libc::FD_CLOEXEC) };
+    }
+    Ok(())
 }

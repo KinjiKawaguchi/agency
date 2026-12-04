@@ -139,7 +139,13 @@ printf '{"parts":[{"type":"source","text":"%s| %s"}],"measures":[]}' "$names" "$
 async fn a_command_sees_path_and_its_keys_and_no_other_variable_or_descriptor() {
     let bench = bench();
     let plugin = bench.keyed("deps", SEES, "DEPS_TOKEN");
+    // A descriptor the node's process holds open without close-on-exec, as one handed down by whatever started it.
+    // SAFETY: `dup` of the test's own standard input; the copy is closed below and is never read or written.
+    let inherited = unsafe { libc::dup(0) };
+    assert!(inherited > 2, "a descriptor above 2: {inherited}");
     let answer = bench.runner.read(&plugin, &read_request()).await.unwrap();
+    // SAFETY: the copy made above, closed once.
+    unsafe { libc::close(inherited) };
     let text = source_text(&answer);
     let (names, fds) = text.split_once('|').unwrap();
     let mut names: Vec<&str> = names.split_whitespace().collect();
