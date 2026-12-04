@@ -19,9 +19,12 @@ on:
       - .cargo/**
       - scripts/ci/mutants-in-diff.sh
       - scripts/ci/mutants_unjudged.py
+      - scripts/ci/mutants_open.py
       - scripts/ci/rust-items/**
       - scripts/test/mutants-unjudged/**
       - scripts/test/test_mutants_unjudged_live.py
+      - scripts/test/mutants-second-pass/**
+      - scripts/test/test_mutants_open_live.py
       - scripts/ci/mutants-shards.sh
       - .github/workflows/mutation-rust.yml
       - '.github/actions/**'
@@ -36,7 +39,7 @@ concurrency:
 
 jobs:
   # How many shards the change needs: a mutant is judged by the tests of its own crate, 10 to 200 seconds with the build, and the ones those let
-  # through are judged again by the tests of the whole workspace (8 to 11 minutes each, scripts/ci/mutants-in-diff.sh). A shard stops at 20 minutes, so
+  # through are judged again by the tests of the whole workspace (8 to 11 minutes each, scripts/ci/mutants-in-diff.sh). A shard stops at 30 minutes, of which the second pass keeps the last 14, so
   # the shards are as many as the mutants need at five to a shard, up to twelve (scripts/ci/mutants-shards.sh; the run summary of each shard says what
   # each mutant cost, and these numbers are set from it). The name is the one the merge daemon lists as advisory.
   plan:
@@ -73,7 +76,7 @@ jobs:
     needs: plan
     if: ${{ !startsWith(github.head_ref, 'train/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       # One share for each shard the plan set: MUTANTS_SHARD is k/n with k from 0.
@@ -95,13 +98,15 @@ jobs:
           tool: cargo-mutants@27.1.0
       # The first share finds the added lines no mutant is made of by reading what this cargo-mutants lists (scripts/ci/mutants_unjudged.py): a
       # cargo-mutants that spells its answer or decides what to skip differently would blind that, so the answer for the probes is checked first.
+      # The second pass selects the mutants the first left open by name, since this cargo-mutants cuts `--iterate` into shards again from a shorter
+      # list (scripts/ci/mutants_open.py): the other live check runs both passes on a small workspace and compares what each judged.
       - name: Check that cargo-mutants and rust-items say what the probes captured
         if: ${{ startsWith(matrix.shard, '0/') }}
-        run: python3 -I -B -m unittest discover -s scripts/test -p test_mutants_unjudged_live.py
+        run: python3 -I -B -m unittest discover -s scripts/test -p 'test_mutants_*_live.py'
       - name: Put the changed lines wrong, one at a time
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
-          MUTANTS_MINUTES: 20
+          MUTANTS_MINUTES: 30
           MUTANTS_BLOCKING: 1
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"

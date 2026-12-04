@@ -14,7 +14,9 @@
 #   MUTANTS_SHARD    k/n, k from 0: the share of the mutants this run takes, so that several runs split a large change (default 0/1)
 #   MUTANTS_MINUTES  the run stops after this long, and the summary says how many mutants it left (default 20)
 #   MUTANTS_TEST_SECONDS  how long the tests of one mutant may take before it counts as a timeout (default 900)
-#   MUTANTS_SECOND_PASS_SECONDS  the least time that must be left for the second pass (the whole workspace's tests) to start (default 120)
+#   MUTANTS_SECOND_PASS_MINUTES  the time kept for the second pass (the mutants the tests of their crate let through, judged by the whole workspace's
+#                    tests): the first pass is stopped that long before the limit, or at half of it (default 14)
+#   MUTANTS_SECOND_PASS_SECONDS  the least time that must be left for the second pass to start (default 120)
 #   MUTANTS_STOP_SIGNAL  what stops the run at its time limit (default INT, which cargo-mutants answers by writing what it has judged)
 #   MUTANTS_DIFF     a diff to read instead of the pull request's own
 #   MUTANTS_WORK     where the run writes (default target/mutants-run)
@@ -141,25 +143,33 @@ blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]
 # it, so an error written after the stop is not told from the limit there.)
 #
 # A mutant is judged by the tests of its own crate first (--test-workspace=false): the workspace is not built and tested again for it, which took 8 to
-# 11 minutes a mutant for a crate every other crate depends on. The ones those tests let through are then judged again by the tests of the whole
-# workspace (--iterate leaves out what the first pass caught or could not compile), because a rule of one crate is often held by the tests of another.
-# A survivor is a mutant the tests of the whole workspace let through too. One the second pass had no time for is not a survivor: it counts as not
-# judged, like a mutant the limit stopped.
+# 11 minutes a mutant for a crate every other crate depends on. The ones those tests let through are then judged again, each by name, by the tests
+# of the whole workspace (scripts/ci/mutants_open.py; not --iterate, which cuts its shards again from a shorter list), because a rule of one crate
+# is often held by the tests of another. A survivor is a mutant the tests of the whole workspace let through too. One the second pass had no time
+# for is neither a survivor nor caught: it is named in the summary as unconfirmed, and it is red when the run blocks, since it is a mutant that no
+# test of its crate noticed. The first pass is stopped early enough (MUTANTS_SECOND_PASS_MINUTES) that a run of the workspace's tests is left.
 limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
+reserve_seconds="$(awk -v minutes="${MUTANTS_SECOND_PASS_MINUTES:-14}" 'BEGIN { printf "%d", minutes * 60 }')"
+# The first pass has what the time limit leaves after the reserve, and at least half of the limit.
+first_deadline=$((limit_seconds - reserve_seconds))
+[ "${first_deadline}" -ge $((limit_seconds / 2)) ] || first_deadline=$((limit_seconds / 2))
 started="${SECONDS}"
-# run_mutants <cargo-mutants options...>: one run in the workspace, stopped at what is left of the time limit; its status is `status`.
+# run_mutants <deadline> <cargo-mutants options...>: one run in the workspace, stopped when <deadline> seconds have passed since the start; its
+# status is `status`.
 run_mutants() {
-  local left=$((limit_seconds - (SECONDS - started)))
+  local deadline="$1"
+  shift
+  local left=$((deadline - (SECONDS - started)))
   [ "${left}" -ge 1 ] || left=1
   set +e
   # shellcheck disable=SC2016  # $1 and $@ are the inner shell's: it changes to the workspace and runs cargo-mutants there
   timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${left}s" \
-    bash -c 'cd -- "$1" && shift && exec "$@"' mutants-in-diff "${root}" cargo mutants --in-diff "${mutate_diff}" --shard "${shard}" --no-shuffle \
+    bash -c 'cd -- "$1" && shift && exec "$@"' mutants-in-diff "${root}" cargo mutants --in-diff "${mutate_diff}" --no-shuffle \
     --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
     --cargo-arg=--locked --output "${work}" "$@"
   status=$?
   set -e
-  if [ "${status}" -eq 137 ] && [ $((SECONDS - started)) -ge "${limit_seconds}" ]; then status=124; fi
+  if [ "${status}" -eq 137 ] && [ $((SECONDS - started)) -ge "${deadline}" ]; then status=124; fi
 }
 # Whether the first pass left mutants that the tests of their crate did not catch (missed, or timed out).
 has_open_mutants() { # <outcomes.json>
@@ -167,48 +177,53 @@ has_open_mutants() { # <outcomes.json>
 }
 outcomes_dir="${work}/mutants.out"
 if [ "${root}" = . ]; then
-  run_mutants --test-workspace=false
+  run_mutants "${first_deadline}" --shard "${shard}" --test-workspace=false
   first_status="${status}"
   case "${first_status}" in 0 | 2 | 3 | 124) ;; *) first_status=error ;; esac
   if [ "${first_status}" != error ] && has_open_mutants "${work}/mutants.out/outcomes.json"; then
-    # Every mutant the crate's tests let through is judged again, or counted as not judged when too little of the time is left to start.
     first_status_code="${status}"
     first_dir="${work}/mutants.out"
     second="/dev/null"
-    if [ $((limit_seconds - (SECONDS - started))) -ge "${MUTANTS_SECOND_PASS_SECONDS:-120}" ]; then
-      run_mutants --test-workspace=true --iterate
+    second_status=0
+    # The names are read into a variable first: the status of a process substitution is not the status of the `mapfile` that reads it.
+    if ! open_options="$(python3 -I -B "${here}/mutants_open.py" "${first_dir}/outcomes.json")"; then
+      second_status=70
+    elif [ $((limit_seconds - (SECONDS - started))) -ge "${MUTANTS_SECOND_PASS_SECONDS:-120}" ]; then
+      mapfile -t only_open <<< "${open_options}"
+      run_mutants "${limit_seconds}" --test-workspace=true "${only_open[@]}"
       second_status="${status}"
       # The second run moved the first pass's files aside.
       first_dir="${work}/mutants.out.old"
       [ ! -f "${work}/mutants.out/outcomes.json" ] || second="${work}/mutants.out/outcomes.json"
     else
+      # Too little time is left to start: every mutant left open stays unconfirmed.
       second_status=124
     fi
-    # The first pass's outcomes, with the second pass's where it judged the mutant again; a mutant it did not reach is `NotJudged`.
+    # The first pass's outcomes, with the second pass's for the mutants it judged again; one it did not reach is `Unconfirmed`.
     first="${first_dir}/outcomes.json"
     merged="${work}/mutants.out.merged"
     mkdir -p "${merged}"
-    if jq -n --slurpfile first "${first}" --slurpfile second "${second}" --argjson stopped "$([ "${second_status}" -eq 124 ] && echo true || echo false)" '
+    if [ "${second_status}" -ne 70 ] && jq -n --slurpfile first "${first}" --slurpfile second "${second}" '
         ($first[0]) as $one
         | (($second[0].outcomes // []) | map(select(.scenario | type == "object") | {key: .scenario.Mutant.name, value: .}) | from_entries) as $again
         | $one
         | .outcomes |= map(
             if (.scenario | type == "object") and (.summary == "MissedMutant" or .summary == "Timeout") then
-              ($again[.scenario.Mutant.name] // (if $stopped then (.summary = "NotJudged") else . end))
+              ($again[.scenario.Mutant.name] // (.summary = "Unconfirmed"))
             else . end)
         | ([.outcomes[] | select(.scenario | type == "object") | .summary] | group_by(.) | map({key: .[0], value: length}) | from_entries) as $n
         | .caught = ($n.CaughtMutant // 0) | .missed = ($n.MissedMutant // 0) | .timeout = ($n.Timeout // 0) | .unviable = ($n.Unviable // 0)
-        | .total_mutants = ([.outcomes[] | select(.scenario | type == "object") | select(.summary != "NotJudged")] | length)' > "${merged}/outcomes.json"; then
+        | .unconfirmed = ($n.Unconfirmed // 0)
+        | .total_mutants = ([.outcomes[] | select(.scenario | type == "object")] | length)' > "${merged}/outcomes.json"; then
       outcomes_dir="${merged}"
       # The first pass listed every mutant of the share; the second lists only the ones it judged again.
       cp "${first_dir}/mutants.json" "${merged}/mutants.json"
       case "${second_status}" in
-        0 | 2 | 3)
+        0 | 2 | 3 | 124)
           if [ "${first_status_code}" -eq 124 ]; then status=124
           elif [ "$(jq '.missed' "${merged}/outcomes.json")" -gt 0 ]; then status=2
           elif [ "$(jq '.timeout' "${merged}/outcomes.json")" -gt 0 ]; then status=3
           else status=0; fi ;;
-        124) status=124 ;;
         *) status="${second_status}" ;;
       esac
     else
@@ -219,7 +234,7 @@ if [ "${root}" = . ]; then
   fi
 else
   # A workspace of its own is small, and its tests run as its own settings say: there is no wider test run to judge a survivor by.
-  run_mutants
+  run_mutants "${limit_seconds}" --shard "${shard}"
 fi
 
 # The warning on the check that says how many mutants the run left (a workflow command: the runner reads it from the output).
@@ -260,10 +275,11 @@ fi
 
 judged="$(jq '.total_mutants' "${outcomes}")"
 planned="$(jq 'length' "${outcomes_dir}/mutants.json")"
-counts="$(jq -r '"\(.caught) caught, \(.missed) survived, \(.timeout) timed out, \(.unviable) did not compile"' "${outcomes}")"
+counts="$(jq -r '"\(.caught) caught, \(.missed) survived, \(.timeout) timed out, \(.unviable) did not compile" + (if (.unconfirmed // 0) > 0 then ", \(.unconfirmed) not confirmed" else "" end)' "${outcomes}")"
 named() { jq -r --arg kind "$1" --arg shown "${shown}" '.outcomes[] | select(.summary == $kind) | "- `" + $shown + .scenario.Mutant.name + "`"' "${outcomes}"; }
 survivors="$(named MissedMutant)"
 timeouts="$(named Timeout)"
+unconfirmed="$(named Unconfirmed)"
 # What each judged mutant cost (its build and its tests, in seconds, the longest first): the number of shards is set from these (mutants-shards.sh).
 # shellcheck disable=SC2016  # the backticks are for Markdown
 costs="$(jq -r --arg shown "${shown}" '
@@ -280,8 +296,11 @@ costs="$(jq -r --arg shown "${shown}" '
   fi
   if [ "${status}" -ne 0 ] && [ "${status}" -ne 2 ] && [ "${status}" -ne 3 ] && [ "${status}" -ne 124 ]; then
     printf '**cargo-mutants stopped on an error (exit %s), so this is not a complete answer.**\n\n' "${status}"
-  elif [ "${status}" -eq 0 ]; then
+  elif [ "${status}" -eq 0 ] && [ -z "${unconfirmed}" ]; then
     printf 'Every mutant that compiled was caught by a test.\n'
+  fi
+  if [ -n "${unconfirmed}" ]; then
+    printf '**Not confirmed**: no test of the crate the line is in noticed a change to it, and the run had no time left to judge it by the tests of the whole workspace. It is probably a survivor: run it again, or judge it by hand with `cargo mutants --test-workspace=true --re <name>`.\n\n%s\n\n' "${unconfirmed}"
   fi
   if [ -n "${survivors}" ]; then
     printf '**Survivors**: a change to the line that no test notices. A test is missing, or the line decides nothing (then name the mutant in .cargo/mutants.toml, with the reason).\n\n%s\n\n' "${survivors}"
@@ -298,7 +317,7 @@ costs="$(jq -r --arg shown "${shown}" '
 # A run that broke is red even when it only reports: nobody should read an empty list as a clean one.
 case "${status}" in 0 | 2 | 3 | 124) ;; *) exit 1 ;; esac
 [ "${status}" -ne 124 ] || not_judged_warning "$((planned - judged))" "${planned}"
-if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || { [ "${status}" -ne 124 ] && [ "${judged}" -lt "${planned}" ]; }; }; then
+if [ "${MUTANTS_BLOCKING:-0}" = 1 ] && { [ -n "${survivors}" ] || [ -n "${timeouts}" ] || [ -n "${unconfirmed}" ] || { [ "${status}" -ne 124 ] && [ "${judged}" -lt "${planned}" ]; }; }; then
   exit 1
 fi
 blocked_by_unjudged && exit 1

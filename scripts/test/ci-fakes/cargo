@@ -12,6 +12,7 @@
 #   brokemiss    one caught, one survives, then an error of its own      (exit 1)
 #   junkout      outcomes.json that is not JSON                           (exit 2)
 #   missonly     one caught, one survives                                    (exit 2)
+#   noname       a survivor with no name in its outcome                       (exit 2)
 #   hung    one caught, one times out, none survives                      (exit 3)
 #   broke   one caught, then an error of its own (a full disk)     (exit 1)
 #   none    no mutant in this share: nothing is written                    (exit 0)
@@ -105,6 +106,13 @@ if [ "${1:-}" = mutants ]; then
       ;;
     missonly)
       write 2 1 1 0 0 2 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)"
+      exit 2
+      ;;
+    noname)
+      # A survivor whose outcome has no name, which no second pass can select.
+      mkdir -p "$dir"
+      printf '{"total_mutants":1,"caught":0,"missed":1,"timeout":0,"unviable":0,"outcomes":[{"scenario":{"Mutant":{}},"summary":"MissedMutant","phase_results":[]}]}' > "$dir/outcomes.json"
+      printf '[1]' > "$dir/mutants.json"
       exit 2
       ;;
     hung)
