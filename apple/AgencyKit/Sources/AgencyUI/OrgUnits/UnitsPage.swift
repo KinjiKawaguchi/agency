@@ -100,7 +100,7 @@ struct UnitsPage: View {
             case .failed(let reason):
                 FailedRegion(what: Ja.OrgUnits.what, why: reason) { Task { await store.refresh() } }.padding(.horizontal, Theme.gutter)
             case .unavailable:
-                UnitsEmptyView()
+                OldNodeView()
             case .loading, nil:
                 UnitsLoadingView()
             }
@@ -259,6 +259,18 @@ struct UnitsEmptyView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Ja.OrgUnits.emptyTitle).font(.headline)
             Text(Ja.OrgUnits.emptyText).font(.subheadline).foregroundStyle(.secondary).wrapping()
+        }
+        .padding(Theme.gutter)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// What a node that does not give the chart of units says in place of the tree: it cannot give the org screen.
+struct OldNodeView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Ja.OrgUnits.oldNodeTitle).font(.headline)
+            Text(Ja.OrgUnits.oldNodeText).font(.subheadline).foregroundStyle(.secondary).wrapping()
         }
         .padding(Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)

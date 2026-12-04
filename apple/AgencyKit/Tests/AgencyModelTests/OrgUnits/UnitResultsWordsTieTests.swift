@@ -21,7 +21,6 @@ struct UnitResultsWordsTieTests {
             ("lastNumber", ["V", "D"], Ja.Outcomes.lastNumber("V", day: "D")),
             ("lastNumberIn", ["D"], Ja.Outcomes.lastEntered("D")),
             ("trend", ["L"], Ja.Outcomes.trend("L")),
-            ("chartNoData", [], Ja.Outcomes.chartNoData),
             ("listed", [], Ja.Outcomes.listed),
         ]
     }

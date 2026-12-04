@@ -131,25 +131,11 @@ struct TicketsScreenTests {
         #expect(!screen.isEmpty && screen.epicSections.isEmpty && screen.finishedTitle == "完了したプロジェクト(2)")
     }
 
-    @Test("the tickets page is in the organization tab only once the node lets the owner read it, and a choice of it falls back to the chart")
-    func page() {
-        #expect(OrganizationPage.pages(isTicketsAvailable: true) == [.orgChart, .tickets, .people, .overview, .results])
-        #expect(OrganizationPage.pages(isTicketsAvailable: false) == [.orgChart, .people, .overview, .results])
-        #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: false) == .orgChart)
-        #expect(OrganizationPage.shown(.tickets, isTicketsAvailable: true) == .tickets)
-        #expect(OrganizationPage.shown(.people, isTicketsAvailable: false) == .people)
-        #expect(OrganizationPage.shown(.overview, isTicketsAvailable: false) == .overview, "the team overview and the results are always on offer")
-        #expect(OrganizationPage.shown(.results, isTicketsAvailable: true) == .results)
-    }
-
-    @Test("the tree of units is in the organization tab only once the org's chart is read in units, and a choice of it falls back to the chart")
-    func unitsPage() {
-        #expect(OrganizationPage.pages(isTicketsAvailable: true, hasUnits: true) == [.orgChart, .units, .tickets, .people, .overview, .results])
-        #expect(OrganizationPage.pages(isTicketsAvailable: false, hasUnits: true) == [.orgChart, .units, .people, .overview, .results])
-        #expect(!OrganizationPage.pages(isTicketsAvailable: true, hasUnits: false).contains(.units))
-        #expect(OrganizationPage.shown(.units, isTicketsAvailable: true, hasUnits: false) == .orgChart)
-        #expect(OrganizationPage.shown(.units, isTicketsAvailable: false, hasUnits: true) == .units)
-        #expect(OrganizationPage.units.title == "単位")
+    @Test("the organization entry opens the unit tree first, and holds the costs until they have a place on a unit's page; no page of the old screens is left")
+    func pages() {
+        #expect(OrganizationPage.allCases == [.units, .costs])
+        #expect(OrganizationPage.units.title == Ja.OrgUnits.title)
+        #expect(OrganizationPage.costs.title == Ja.Tabs.costs)
     }
 
     @Test("an org read now has no notice; one read before says when and why it was not read again; one never read says why, and is not empty")
@@ -186,7 +172,7 @@ struct TicketsScreenTests {
         }
         let pairs: [(String, String)] = [
             ("title", Ja.Tickets.title), ("lead", Ja.Tickets.lead), ("empty", Ja.Tickets.empty), ("epics", Ja.Tickets.epics),
-            ("withoutEpic", Ja.Tickets.withoutEpic), ("notHandedOut", Ja.Tickets.notHandedOut), ("noChildren", Ja.Tickets.noChildren),
+            ("withoutEpic", Ja.Tickets.withoutEpic),
             ("unheld", Ja.Tickets.unheld), ("pullRequests", Ja.Tickets.pullRequests), ("teamsMissing", Ja.Tickets.teamsMissing),
             ("highest", Ja.Tickets.priority(.highest)), ("high", Ja.Tickets.priority(.high)), ("medium", Ja.Tickets.priority(.medium)),
             ("low", Ja.Tickets.priority(.low)), ("deferred", Ja.Tickets.priority(.deferred)), ("none", Ja.Tickets.group(.none)),
