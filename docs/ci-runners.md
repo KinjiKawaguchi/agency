@@ -12,8 +12,9 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | `freccia-linux` | the runners on freccia |
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
 
-Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. A pull request from a fork
-stays on a hosted runner; the job's `runs-on` says so.
+Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. The runs a pull request from a fork
+starts itself (`pull_request`) stay on a hosted runner; the job's `runs-on` says so. Its code reaches freccia only after the lead has read it and
+queued it.
 
 Only Linux jobs are moved. macOS, Windows, Android and every job that uses a container or Docker stay on hosted runners, chosen per job in the
 workflow.
