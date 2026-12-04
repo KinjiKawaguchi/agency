@@ -60,3 +60,10 @@ it('names the works it cannot be told apart from by title, one after another', (
   expect(row('Login').getByText(/^Cannot be told apart from/)).toHaveTextContent('Cannot be told apart from: Search, faq, which shipped in the same span.')
   expect(row('banner').queryByText(/^Cannot be told apart from/)).not.toBeInTheDocument()
 })
+
+it('says a change too small to be written in the KPI’s unit is unchanged, without better or worse', () => {
+  show({ ...answer, readings: [ready('web', 'tiny', 40, 40.0001)] })
+  const moved = row('tiny').getByText(/^Unchanged/)
+  expect(moved.className).toBe('unit-goal-move')
+  expect(moved.querySelector('.unit-goal-quality')).toBeNull()
+})
