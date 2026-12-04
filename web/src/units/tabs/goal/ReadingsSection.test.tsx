@@ -67,3 +67,46 @@ it('says a change too small to be written in the KPI’s unit is unchanged, with
   expect(moved.className).toBe('unit-goal-move')
   expect(moved.querySelector('.unit-goal-quality')).toBeNull()
 })
+
+it('says the day a work shipped beside its aim, and nothing in its place when the answer has no day', () => {
+  show({ ...answer, readings: [ready('web', 'dated', 40, 45), { ...ready('web', 'undated', 40, 45), shippedOn: undefined }] })
+  expect(row('dated').getByText(/^Aim: Activation/)).toHaveTextContent(/^Aim: Activation · Shipped Nov 10$/)
+  expect(row('undated').getByText(/^Aim: Activation/)).toHaveTextContent(/^Aim: Activation$/)
+})
+
+it('draws the numbers of a KPI it does not know as they are, with no movement, under the KPI’s reference', () => {
+  show({ ...answer, readings: [{ ...ready('web', 'other', 40, 45), kpi: 'retention' }] })
+  expect(row('other').getByText(/^Aim: /)).toHaveTextContent(/^Aim: retention · Shipped Nov 10$/)
+  expect(row('other').getByText(/^Before it shipped/)).toHaveTextContent('Before it shipped 40 (Nov 1) → after it 45 (Nov 20)')
+  expect(document.querySelector('.unit-goal-move')).toBeNull()
+})
+
+it('draws no movement where the answer gives no change', () => {
+  show({ ...answer, readings: [{ ...ready('web', 'nochange', 40, 45), change: undefined }] })
+  expect(row('nochange').getByText(/^Before it shipped/)).toBeInTheDocument()
+  expect(document.querySelector('.unit-goal-move')).toBeNull()
+})
+
+it('says the change as a share of the baseline with its sign, none when it is written as 0, and nothing when the answer has no share', () => {
+  show({ ...answer, readings: [
+    ready('web', 'share', 40, 45, { changeRatio: 0.125 }),
+    ready('web', 'fell', 45, 40, { changeRatio: -0.111 }),
+    ready('web', 'tinyshare', 40, 45, { changeRatio: 0.0000001 }),
+    ready('web', 'noshare', 40, 45),
+  ] })
+  expect(row('share').getByText(/^Rose/)).toHaveTextContent(/\(\+13%\)better$/)
+  expect(row('fell').getByText(/^Fell/)).toHaveTextContent(/\(−11%\)worse$/)
+  expect(row('tinyshare').getByText(/^Rose/)).toHaveTextContent(/ \(0%\)better$/)
+  expect(row('noshare').getByText(/^Rose/)).not.toHaveTextContent('(')
+})
+
+it.each([
+  ['a state other than ready, though the answer has both numbers', { state: 'tooEarly', readableFrom: '2026-12-04' }],
+  ['no number before', { before: undefined }],
+  ['no number after', { after: undefined }],
+] as const)('draws no numbers for %s', (_, more) => {
+  show({ ...answer, readings: [ready('web', 'partial', 40, 45, more as Partial<Reading>)] })
+  expect(row('partial').queryByText(/^Before it shipped/)).not.toBeInTheDocument()
+  expect(document.querySelector('.unit-goal-move')).toBeNull()
+  expect(row('partial').queryByText(/does not say the work moved it/)).not.toBeInTheDocument()
+})
