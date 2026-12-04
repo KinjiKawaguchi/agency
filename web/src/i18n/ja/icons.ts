@@ -31,6 +31,8 @@ export const icons: Messages['icons'] = {
     agent: 'エージェント',
     clock: '待っている',
     plug: 'プラグイン',
+    key: 'エージェントの鍵',
+    'key-revoked': 'エージェントの鍵（取り消し済み）',
   },
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
 }

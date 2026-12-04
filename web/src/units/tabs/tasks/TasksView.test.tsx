@@ -206,18 +206,20 @@ describe('a unit with nothing to show', () => {
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
-  it('names a team that did not answer, with the reason, and does not call its unit empty', () => {
+  it('names a team that did not answer, without the node’s reason, and does not call its unit empty', () => {
     const given = { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] }
     show(oneTeam, 'top', given)
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: the team’s node did not answer')).toBeInTheDocument()
+    expect(screen.getByText('Unit app could not be read')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
   })
 
   it('names a team that the answer names neither way as missing, with a sentence of its own, and never as an empty unit', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] })
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: The node’s answer did not include this team.')).toBeInTheDocument()
+    expect(screen.getByText('The node’s answer did not include Unit app.')).toBeInTheDocument()
+    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no team')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
@@ -226,7 +228,7 @@ describe('a unit with nothing to show', () => {
   it('names the team that did not answer above the tasks of the one that did', () => {
     const chart = chartOf(unit('top'), unit('app', 'top', true), unit('web', 'top', true))
     show(chart, 'top', { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer' }] })
-    expect(screen.getByText('Unit web: the team’s node did not answer')).toBeInTheDocument()
+    expect(screen.getByText('Unit web could not be read')).toBeInTheDocument()
     expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
   })
 })
@@ -251,7 +253,10 @@ describe('in Japanese', () => {
   it('says that a team is missing, and that no team runs a unit', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] }, 'ja')
     expect(screen.getByText('次のチームのタスクはここにありません:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: ノードの答えに、このチームがありませんでした')).toBeInTheDocument()
+    expect(screen.getByText('Unit app は、ノードの答えにありませんでした')).toBeInTheDocument()
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] }, 'ja')
+    expect(screen.getByText('Unit app を読めませんでした')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
     show(chartOf(unit('lone')), 'lone', answer, 'ja')
     expect(screen.getByText('この単位には、チームがありません')).toBeInTheDocument()
     expect(screen.getByText('チームができると、そのボードのタスクが、ここに並びます。')).toBeInTheDocument()
@@ -621,7 +626,7 @@ describe('what the node has not said yet', () => {
     await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
     expect(await screen.findByRole('complementary', { name: 'Properties' })).toBeInTheDocument()
     view.again({ ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] })
-    expect(await screen.findByText('Unit app: the team’s node did not answer')).toBeVisible()
+    expect(await screen.findByText('Unit app could not be read')).toBeVisible()
     expect(screen.queryByRole('complementary', { name: 'Properties' })).not.toBeInTheDocument()
   })
 

@@ -1,4 +1,4 @@
-import { counts, summary, survivorsOf, untestedSummary, type MutantReport, type Report } from './survivors'
+import { counts, exitCodeOf, judgement, summary, survivorsOf, untestedSummary, type MutantReport, type Report } from './survivors'
 
 const mutant = (status: string, line: number, replacement: string, columns: [number, number] = [5, 12]): MutantReport => ({
   mutatorName: 'ConditionalExpression',
@@ -86,5 +86,44 @@ describe('when no test imports a changed file', () => {
     expect(text).toContain('no test file imports these files')
     expect(text).toContain('**30 more changed lines were not looked at:** a run looks at the first 120.')
     expect(text).toContain('- `src/a.ts`\n- `src/b.ts`\n')
+  })
+})
+
+describe('a run that judged no mutant', () => {
+  const only = (...statuses: string[]): Report => ({ files: { 'src/a.ts': { source, mutants: statuses.map((status) => mutant(status, 2, 'false')) } } })
+
+  it('is judged when a test caught a mutant, none caught it, or no test runs the line, and not when every mutant was left out or invalid', () => {
+    for (const status of ['Killed', 'Timeout', 'Survived', 'NoCoverage']) expect(judgement(only(status))).toBe('judged')
+    expect(judgement(only('Ignored', 'CompileError', 'RuntimeError', 'Pending'))).toBe('none-run')
+    expect(judgement(only('CompileError', 'Killed'))).toBe('judged')
+  })
+
+  it('has nothing to mutate when the report holds no mutant, in no file or in a file with none', () => {
+    expect(judgement({ files: {} })).toBe('nothing-to-mutate')
+    expect(judgement(only())).toBe('nothing-to-mutate')
+  })
+
+  it('fails the run only when no mutant could be put to a test, and a survivor fails it only when the run blocks', () => {
+    expect(exitCodeOf(only('Ignored', 'CompileError'), false)).toBe(1)
+    expect(exitCodeOf(only('Ignored', 'CompileError'), true)).toBe(1)
+    expect(exitCodeOf(only(), false)).toBe(0)
+    expect(exitCodeOf(only('Killed'), true)).toBe(0)
+    expect(exitCodeOf(only('Survived'), false)).toBe(0)
+    expect(exitCodeOf(only('NoCoverage'), true)).toBe(1)
+  })
+
+  it('says so for lines with nothing to put wrong, and never that every mutant was caught', () => {
+    const text = summary(only(), { lines: 3, leftOut: 0 })
+    expect(text).toBe(
+      "### Mutation testing of the web client's changed lines (report only)\n\n**No mutant was judged:** the 3 changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.\n",
+    )
+    expect(text).not.toContain('caught by a test')
+  })
+
+  it('says so, with what became of the mutants, when none could be put to a test, and how many lines it left out', () => {
+    const text = summary(only('CompileError', 'CompileError', 'Ignored'), { lines: 5, leftOut: 7 })
+    expect(text).toContain('**No mutant was judged:** Stryker made 3 mutants and none of them could be put to a test (2 CompileError, 1 Ignored): the run is at fault, not the lines.')
+    expect(text).toContain('\n\n**7 more changed lines were not mutated:** a run looks at the first 5.\n')
+    expect(text).not.toContain('caught by a test')
   })
 })

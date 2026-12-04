@@ -7,6 +7,12 @@ export const app = {
     staleCopy: (when: string, reason: string) => `Showing a copy of this team from ${when}. Its node could not be reached: ${reason}`,
     neverRead: (reason: string) => `This team’s node has not been read yet: ${reason}`,
   },
+  // The line at the top of every screen: short, with no reason (the team's own notice gives that).
+  notice: {
+    copy: (when: string) => `A copy from ${when}`,
+    unread: 'Not read yet',
+    offline: 'The node cannot be reached',
+  },
   unreachable: 'The node cannot be reached. Try again in a moment.',
   refused: 'The node did not give the answer.',
   couldNotAnswer: 'The node could not answer just now. Try again in a moment.',
