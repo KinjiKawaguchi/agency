@@ -1,4 +1,5 @@
 import samples from '../../../testdata/conversation-text.json' with { type: 'json' }
+import surrogates from '../../../testdata/message-text-surrogates.json' with { type: 'json' }
 import vectors from '../../../testdata/vectors.json' with { type: 'json' }
 import { fromBase64 } from './bytes'
 import { canonicalJson, type Json } from './canonical'
@@ -38,6 +39,28 @@ describe('a message as the protocol signs it', () => {
       expect(signed.signature).toBe(vector.signature)
       expect(await crypto.subtle.verify('Ed25519', signer.publicKey, fromBase64(vector.signature), signedText('envelope', parse(vector.canonical)))).toBe(false)
     }
+  })
+})
+
+const fromUnits = (units: readonly number[]): string => String.fromCharCode(...units)
+
+describe('the text of a message with UTF-16 surrogates', () => {
+  it.each(surrogates.refused.map((one) => [one.why, fromUnits(one.codeUnits)] as const))('refuses as hidden: %s', (_why, text) => {
+    expect(messageTextProblem(text)).toBe('hidden')
+  })
+
+  it.each(surrogates.taken.map((one) => [one.why, fromUnits(one.codeUnits)] as const))('takes: %s', (_why, text) => {
+    expect(messageTextProblem(text)).toBeNull()
+  })
+
+  it('refuses the two the issue names, written as escapes', () => {
+    expect(messageTextProblem('\uD800')).toBe('hidden')
+    expect(messageTextProblem('\uDC00')).toBe('hidden')
+  })
+
+  it('refuses one that stands after white space, which is trimmed, and one at the limit, which is counted as the node counts', () => {
+    expect(messageTextProblem(`  \uD800\n`)).toBe('hidden')
+    expect(messageTextProblem(`${'a'.repeat(MAX_MESSAGE_CHARACTERS)}\uD800`)).toBe('tooLong')
   })
 })
 

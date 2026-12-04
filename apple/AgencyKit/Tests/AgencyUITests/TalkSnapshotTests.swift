@@ -189,7 +189,7 @@ struct TalkSnapshotTests {
             expectFits(Snapshot.capture("talk-conversation", view, scheme: scheme), "the conversation")
         }
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
-        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && lines.contains(Ja.Talk.Message.refused("only the owner writes")))
+        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && lines.contains(Ja.Talk.Message.refused))
         #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
     }
 
