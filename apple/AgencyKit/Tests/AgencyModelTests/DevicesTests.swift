@@ -353,8 +353,37 @@ private final class FakeSource: DevicesSource, @unchecked Sendable {
     var result: Result<DeviceList, Error>
     var held: Result<[RootChangeRef], Error> = .success([])
     init(_ result: Result<DeviceList, Error>) { self.result = result }
-    func devices() async throws -> DeviceList { try lock.withLock { try result.get() } }
-    func heldChanges() async throws -> [RootChangeRef] { try lock.withLock { try held.get() } }
+
+    /// Whether the next read waits, after it has taken its answer, until `releaseRead()`: an older read that ends after a newer one.
+    private var holdsNext = false
+    private var readGate: CheckedContinuation<Void, Never>?
+    func holdNextRead() { lock.withLock { holdsNext = true } }
+    var isHoldingRead: Bool { lock.withLock { readGate != nil } }
+    func releaseRead() { lock.withLock { let waiting = readGate; readGate = nil; return waiting }?.resume() }
+
+    func devices() async throws -> DeviceList {
+        let (answer, holds): (Result<DeviceList, Error>, Bool) = lock.withLock {
+            defer { holdsNext = false }
+            return (result, holdsNext)
+        }
+        if holds { await withCheckedContinuation { continuation in lock.withLock { readGate = continuation } } }
+        return try answer.get()
+    }
+    /// Whether the next read of the held changes waits, after it has taken its answer, until `releaseHeld()`.
+    private var holdsNextHeld = false
+    private var heldGate: CheckedContinuation<Void, Never>?
+    func holdNextHeldRead() { lock.withLock { holdsNextHeld = true } }
+    var isHoldingHeld: Bool { lock.withLock { heldGate != nil } }
+    func releaseHeld() { lock.withLock { let waiting = heldGate; heldGate = nil; return waiting }?.resume() }
+
+    func heldChanges() async throws -> [RootChangeRef] {
+        let (answer, holds): (Result<[RootChangeRef], Error>, Bool) = lock.withLock {
+            defer { holdsNextHeld = false }
+            return (held, holdsNextHeld)
+        }
+        if holds { await withCheckedContinuation { continuation in lock.withLock { heldGate = continuation } } }
+        return try answer.get()
+    }
 }
 
 private final class FakeAdder: DeviceAdder, @unchecked Sendable {
@@ -415,6 +444,73 @@ struct DevicesStoreTests {
         source.result = .success(waiting)
         await store.refresh()
         #expect(store.loadFailure == nil)
+    }
+
+    private func listing(_ extra: [String] = [], requests: [String] = []) -> DeviceList {
+        list(#"{"orgs":[{"org":"acme","devices":[\#(([device("d-own", own.string)] + extra).joined(separator: ","))]}],"requests":[\#(requests.joined(separator: ","))]}"#)
+    }
+
+    /// Starts a read that takes `stale` and waits, then lets a newer read take `fresh` and end, then lets the older one end.
+    private func overlap(_ source: FakeSource, _ store: DevicesStore, stale: Result<DeviceList, Error>, fresh: Result<DeviceList, Error>) async {
+        source.result = stale
+        source.holdNextRead()
+        let older = Task { await store.refresh() }
+        while !source.isHoldingRead { await Task.yield() }
+        source.result = fresh
+        await store.refresh()
+        source.releaseRead()
+        await older.value
+    }
+
+    @Test("an older read that ends after a newer one does not bring back a device the newer read no longer lists")
+    func olderReadDoesNotBringBackARemovedDevice() async {
+        let source = FakeSource(.success(listing()))
+        let store = store(source, FakeAdder())
+        await overlap(source, store, stale: .success(listing([device("d-gone", newKey.publicKey)])), fresh: .success(listing()))
+        #expect(store.rows.map(\.id) == ["d-own"], "the device was removed before the newer read, and the older read saw it")
+    }
+
+    @Test("an older read that ends after a newer one does not take back what this phone confirmed for a request the newer read lists")
+    func olderReadKeepsTheLocalConfirmation() async {
+        let withRequest = listing(requests: [request(newKey.deviceId, newKey.pairingCode, newKey.publicKey)])
+        let source = FakeSource(.success(withRequest))
+        let store = store(source, FakeAdder())
+        await store.refresh()
+        await store.confirm(newKey)
+        #expect(store.confirmed[newKey.publicKey] != nil)
+        await overlap(source, store, stale: .success(listing()), fresh: .success(withRequest))
+        #expect(store.confirmed[newKey.publicKey] != nil, "the older list did not have the request yet, and filtered the confirmation away for good")
+        #expect(store.requests.map(\.publicKey) == [newKey.publicKey])
+    }
+
+    private func additionHeldAtTheNode() -> RootChangeRef {
+        RootChangeRef(id: "c1", org: "acme", what: "x", receivedAt: "2026-11-26T09:00:00Z", kind: "addDevice", member: "alice", label: "iPhone", device: newKey.deviceId)
+    }
+
+    @Test("an older read that is still asking what the node holds when a newer one ends does not put its older answer over the newer")
+    func olderHeldReadDoesNotOverwrite() async {
+        let withRequest = listing(requests: [request(newKey.deviceId, newKey.pairingCode, newKey.publicKey)])
+        let source = FakeSource(.success(withRequest))
+        source.held = .success([additionHeldAtTheNode()])
+        source.holdNextHeldRead()
+        let store = store(source, FakeAdder())
+        let older = Task { await store.refresh() }
+        while !source.isHoldingHeld { await Task.yield() }
+        source.held = .success([])
+        await store.refresh()
+        #expect(store.held.isEmpty, "the node no longer holds the addition")
+        source.releaseHeld()
+        await older.value
+        #expect(store.held.isEmpty, "the older read asked before the node let go of it")
+    }
+
+    @Test("an older read that fails after a newer one answered shows no failure, and the answer stays")
+    func olderFailureDoesNotCoverANewerAnswer() async {
+        let source = FakeSource(.success(listing()))
+        let store = store(source, FakeAdder())
+        await overlap(source, store, stale: .failure(NodeError.http(status: 502, message: nil)), fresh: .success(listing()))
+        #expect(store.loadFailure == nil)
+        #expect(store.isLoaded && store.rows.count == 1)
     }
 
     @Test("confirming adds the device, says so, and the list is read again")
