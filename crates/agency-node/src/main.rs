@@ -15,6 +15,7 @@ mod funding_cli;
 mod funding_members;
 mod init_cli;
 mod invite_cli;
+mod key_file;
 mod kpi_cli;
 mod logs_cli;
 mod mcp_cli;

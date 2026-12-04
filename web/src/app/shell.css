@@ -31,12 +31,7 @@
   background: var(--bg);
 }
 
-.brand {
-  display: flex;
-  justify-content: center;
-  padding: 10px 0 14px;
-}
-
+/* The seal of the claim page's heading. The frame draws no mark: the entries come first in the rail and in the bar. */
 .brand-seal {
   position: relative;
   width: 16px;
@@ -226,10 +221,6 @@
     padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     border-top: 1px solid var(--border);
     border-right: 0;
-  }
-
-  .brand {
-    display: none;
   }
 
   .mainnav {
