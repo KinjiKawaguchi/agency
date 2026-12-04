@@ -98,6 +98,7 @@
       "id": "alice",
       "label": "Alice",
       "kind": "person",
+      "role": "member",
       "unit": "product",
       "heads": [
         "product"
@@ -129,6 +130,7 @@
       "id": "carol",
       "label": "Carol",
       "kind": "person",
+      "role": "member",
       "unit": "web",
       "reportsTo": "dev-lead",
       "heads": [],
@@ -138,6 +140,7 @@
       "id": "bob",
       "label": "Bob",
       "kind": "person",
+      "role": "member",
       "unit": "studio",
       "reportsTo": "alice",
       "heads": []
@@ -146,6 +149,7 @@
       "id": "erin",
       "label": "Erin",
       "kind": "person",
+      "role": "answerer",
       "reportsTo": "alice",
       "heads": []
     }

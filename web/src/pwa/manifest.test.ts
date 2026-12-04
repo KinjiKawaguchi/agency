@@ -48,8 +48,8 @@ describe('the app manifest', () => {
   it('is small files: nothing that a build has to wait for', () => {
     for (const file of ['manifest.webmanifest', 'sw.js', 'offline.html', 'offline.css']) expect(statSync(join(publicDir, file)).size).toBeLessThan(8_000)
     // The words of every kind of notice in both languages are in this one, so a kind of notice adds about a kilobyte (the team node's, 1,400 bytes
-    // of words and cases, took it from 11,098 to 12,508).
-    expect(statSync(join(publicDir, 'push-notice.js')).size).toBeLessThan(13_000)
+    // of words and cases, took it from 11,098 to 12,508; a request's own title and quoted body, agency#1967, to 13,308).
+    expect(statSync(join(publicDir, 'push-notice.js')).size).toBeLessThan(14_000)
   })
 })
 

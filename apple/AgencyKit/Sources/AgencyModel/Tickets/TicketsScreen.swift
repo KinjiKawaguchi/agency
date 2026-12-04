@@ -25,7 +25,7 @@ public struct TicketLine: Equatable, Identifiable, Sendable {
     public let isDone: Bool
 
     init(org: String, team: String, ticket: Ticket) {
-        id = "\(team)/\(ticket.ref)"
+        id = "\(team)/\(ticket.rawRef)"
         self.org = org
         self.team = team
         prioritizeWith = ticket.prioritizeWith

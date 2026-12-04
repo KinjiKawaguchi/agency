@@ -99,6 +99,11 @@ pub struct ChartMember {
     pub id: Id,
     pub label: String,
     pub kind: ChartMemberKind,
+    /// What the person may see: `member` reads and answers, `answerer` only answers and reads the requests addressed
+    /// to them. The role the signed definition gives them, never a default. Left out for an agent (it has no role) and
+    /// by a node older than this field, which a client reads as "not known", never as `member`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<crate::org::Role>,
     /// The unit it sits in. Left out for a person the org put in no unit; a screen draws them at the top.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Id>,
@@ -210,6 +215,9 @@ impl OrgChart {
             }
         }
         for member in &self.members {
+            if member.kind == ChartMemberKind::Agent && member.role.is_some() {
+                return Err(format!("{} is an agent and has a role", member.id));
+            }
             if let Some(unit) = &member.unit {
                 if !unit_at.contains_key(unit) {
                     return Err(format!(
@@ -482,6 +490,47 @@ mod tests {
             served.get("kpis").is_none(),
             "left out when no unit has a target"
         );
+    }
+
+    #[test]
+    fn the_sample_says_both_roles_and_an_agent_has_none() {
+        let chart = sample();
+        let role = |name: &str| {
+            chart
+                .members
+                .iter()
+                .find(|one| one.id == id(name))
+                .unwrap()
+                .role
+        };
+        assert_eq!(role("alice"), Some(crate::org::Role::Member));
+        assert_eq!(role("erin"), Some(crate::org::Role::Answerer));
+        assert_eq!(role("dev-lead"), None, "an agent has no role");
+        let wire = serde_json::to_value(&chart).unwrap();
+        let said = |name: &str| {
+            wire["members"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|one| one["id"] == name)
+                .unwrap()
+                .get("role")
+                .cloned()
+        };
+        assert_eq!(said("erin"), Some(serde_json::json!("answerer")));
+        assert_eq!(said("dev-lead"), None, "left out, never a default");
+    }
+
+    #[test]
+    fn a_chart_that_gives_an_agent_a_role_is_not_one_a_screen_can_draw() {
+        let mut chart = sample();
+        let agent = chart
+            .members
+            .iter()
+            .position(|one| one.kind == ChartMemberKind::Agent)
+            .unwrap();
+        chart.members[agent].role = Some(crate::org::Role::Member);
+        assert!(chart.check().unwrap_err().contains("has a role"));
     }
 
     #[test]
