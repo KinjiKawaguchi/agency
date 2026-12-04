@@ -14,27 +14,20 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.material3.MaterialTheme
 
-private val markdownLink = Regex("\\[([^\\]]+)]\\((https?://[^\\s)]+)\\)")
 private val rawLink = Regex("https?://[^\\s<>()]+")
 
 internal fun explanationText(text: String): AnnotatedString = buildAnnotatedString {
     var cursor = 0
     while (cursor < text.length) {
-        val markdown = markdownLink.find(text, cursor)
         val raw = rawLink.find(text, cursor)
-        val next = listOfNotNull(markdown, raw).minByOrNull { it.range.first }
+        val next = raw
         if (next == null) { append(text.substring(cursor)); break }
         if (next.range.first > cursor) append(text.substring(cursor, next.range.first))
-        val target: String
-        val label: String
-        val end: Int
-        if (markdown != null && next.range == markdown.range) {
-            label = markdown.groupValues[1]; target = markdown.groupValues[2]; end = markdown.range.last + 1
-        } else {
-            val rawMatch = raw ?: error("raw link missing")
-            target = rawMatch.value.trimEnd('.', ',', ';', ':', '!', '?'); label = target; end = next.range.first + target.length
-        }
-        if (raw != null && next.range == raw.range && isHostOnly(target) && !hasAllowedHostBoundary(text, end)) {
+        val rawMatch = raw
+        val target = rawMatch.value.trimEnd('.', ',', ';', ':', '!', '?')
+        val label = target
+        val end = next.range.first + target.length
+        if (isMarkdownTarget(text, next.range.first) || isHostOnly(target) && !hasAllowedHostBoundary(text, end)) {
             append(text.substring(next.range.first, end)); cursor = end; continue
         }
         val host = runCatching { URI(target).host }.getOrNull()
@@ -42,12 +35,14 @@ internal fun explanationText(text: String): AnnotatedString = buildAnnotatedStri
         pushStringAnnotation("explanation-url", target)
         withStyle(SpanStyle(fontWeight = FontWeight.Medium, textDecoration = TextDecoration.Underline)) {
             append(label)
-            if (label != target) append(" ($host)")
         }
         pop()
         cursor = end
     }
 }
+
+private fun isMarkdownTarget(text: String, start: Int): Boolean =
+    start >= 2 && text[start - 2] == ']' && text[start - 1] == '('
 
 private fun isOpenable(address: String, host: String): Boolean {
     val uri = runCatching { URI(address) }.getOrNull() ?: return false
@@ -85,7 +80,13 @@ private fun isHostOnly(address: String): Boolean = authorityOf(address).isNotEmp
 private fun hasAllowedHostBoundary(text: String, index: Int): Boolean {
     if (index >= text.length) return true
     val character = text[index]
-    return character.isWhitespace() || character in ".,;:!?')]}"
+    return isNodeWhitespace(character) || character in ".,;:!?')]}"
+}
+
+private fun isNodeWhitespace(character: Char): Boolean = when (character.code) {
+    in 0x0009..0x000D, 0x0020, 0x0085, 0x00A0, 0x1680, in 0x2000..0x200A,
+    0x2028, 0x2029, 0x202F, 0x205F, 0x3000 -> true
+    else -> false
 }
 
 @Composable

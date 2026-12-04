@@ -6,16 +6,16 @@ import org.junit.Test
 class RichTextTest {
     @Test fun onlyHttpAndHttpsBecomeLinksAndDifferingMarkdownShowsHost() {
         val text = explanationText("https://agency.dev/a javascript:evil file:///tmp/x [read](https://docs.dev/p)")
-        assertEquals(2, text.getStringAnnotations("explanation-url", 0, text.length).size)
+        assertEquals(1, text.getStringAnnotations("explanation-url", 0, text.length).size)
         assertTrue(text.text.contains("javascript:evil"))
         assertTrue(text.text.contains("file:///tmp/x"))
-        assertTrue(text.text.contains("read (docs.dev)"))
+        assertTrue(text.text.contains("[read](https://docs.dev/p)"))
     }
 
-    @Test fun sameMarkdownTargetStaysSelectableWithoutAHostSuffix() {
+    @Test fun markdownLinksRemainWrittenText() {
         val text = explanationText("[https://agency.dev/help](https://agency.dev/help)")
-        assertEquals("https://agency.dev/help", text.text)
-        assertEquals("https://agency.dev/help", text.getStringAnnotations("explanation-url", 0, text.length).single().item)
+        assertEquals("[https://agency.dev/help](https://agency.dev/help)", text.text)
+        assertEquals(0, text.getStringAnnotations("explanation-url", 0, text.length).size)
     }
 
     @Test fun unsupportedMarkdownTargetRemainsLiteral() {
@@ -50,5 +50,10 @@ class RichTextTest {
             val text = explanationText("https://agency.dev$character")
             if (text.getStringAnnotations("explanation-url", 0, text.length).isNotEmpty()) fail("U+%04X".format(character.code))
         }
+    }
+
+    @Test fun zeroWidthNoBreakSpaceIsNotAHostBoundary() {
+        val text = explanationText("https://agency.dev\uFEFF")
+        assertEquals(0, text.getStringAnnotations("explanation-url", 0, text.length).size)
     }
 }
