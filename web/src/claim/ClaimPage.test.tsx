@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
+import { SignInExpiredError } from '../api/session'
 import { deviceKeyOf } from '../device/deviceKey'
 import { createMockNode } from '../mock/node'
 import { memoryKeyStore, renderApp } from '../test/render'
@@ -27,6 +28,17 @@ function land(claim: Parameters<typeof createMockNode>[0] = { claim: SEAT }, opt
 
 let lastKeyStore: ReturnType<typeof memoryKeyStore> | undefined
 
+/** The pairing code as the page draws it, in its groups of four, back in the form the key and the node give it. */
+const shownCode = (element: HTMLElement): string => Array.from(element.querySelectorAll('span'), (group) => (group.textContent ?? '').trim()).join('-')
+
+/** What no step of the page draws: the frame of a card, the bar and menu of the app, and the old seal beside the name. */
+function expectFlat(): void {
+  expect(document.querySelector('main.claim')).not.toBeNull()
+  expect(document.querySelector('.device-card, .page, .brand-seal, .shell-body, .rail')).toBeNull()
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(screen.getAllByRole('heading')).toHaveLength(1)
+}
+
 /** The key pair the last page made, once it has. */
 async function keyStoreOf(): Promise<{ held: CryptoKeyPair }> {
   const held = await lastKeyStore?.load()
@@ -42,18 +54,25 @@ describe('claiming a seat by link', () => {
 
   it('takes the seat with this browser’s key, shows the pairing code large for the owner to compare, and has no bar of the app', async () => {
     const { node, keyStore } = land()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Check this code with the person who invited you' })).toBeInTheDocument()
-    expect(screen.getByText(/You asked to take “Carol \(finance\)” in Acme/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tell this code to the person who invited you' })).toBeInTheDocument()
+    expect(screen.getByText(/You are taking “/)).toHaveTextContent('You are taking “Carol (finance)” in Acme')
+    expect(screen.getByText('Carol (finance)').tagName).toBe('B')
+    expect(screen.getByText('Acme').tagName).toBe('B')
     const code = screen.getByLabelText('Pairing code of this browser')
-    expect(code).toHaveClass('large')
-    expect(code).toHaveTextContent(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/)
+    // Spaces between the groups, none around them: it is read out and copied as the owner says it.
+    expect(code.textContent).toMatch(/^[0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4}$/)
+    expect(code.querySelectorAll('span')).toHaveLength(3)
+    expect(screen.getByText('This page moves on by itself once they confirm')).toBeInTheDocument()
     expect(screen.getByText(/differs in any character, stop/)).toBeInTheDocument()
+    // The step waits for the owner and has no button: the page goes on by itself.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expectFlat()
     // The code is the one of the key this browser made and sent.
     const held = await keyStore.load()
     expect(held).toBeDefined()
-    expect(code.textContent).toBe((await deviceKeyOf(held as CryptoKeyPair)).pairingCode)
-    expect(node.claim.state()?.pairingCode).toBe(code.textContent)
-    expect(screen.queryByRole('navigation', { name: 'Main menu' })).not.toBeInTheDocument()
+    expect(shownCode(code)).toBe((await deviceKeyOf(held as CryptoKeyPair)).pairingCode)
+    expect(node.claim.state()?.pairingCode).toBe(shownCode(code))
     // The link is spent: its code is out of this tab, so a reload does not try it again.
     expect(window.sessionStorage.getItem('agency.claimCode')).toBeNull()
   })
@@ -68,9 +87,17 @@ describe('claiming a seat by link', () => {
         await vi.advanceTimersByTimeAsync(CLAIM_POLL_MS)
       })
       expect(await screen.findByRole('heading', { level: 1, name: 'You’re in' })).toBeInTheDocument()
-      expect(screen.getByText(/You now take “Carol \(finance\)” in Acme/)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Open what waits for you' })).toHaveAttribute('href', '/desk')
+      expect(screen.getByText(/You now take/)).toHaveTextContent('You now take “Carol (finance)” in Acme. Your decisions are signed with the key of this browser.')
+      expect(screen.getByText('Acme').tagName).toBe('B')
+      // One round button, with the inbox icon, to the inbox.
+      const toInbox = screen.getByRole('link', { name: 'Open Decisions' })
+      expect(toInbox).toHaveAttribute('href', '/desk')
+      expect(toInbox).toHaveClass('claim-button')
+      expect(toInbox.querySelector('use')).toHaveAttribute('href', '#i-inbox')
+      expect(document.querySelector('.claim-mark use')).toHaveAttribute('href', '#i-check')
+      expect(screen.getAllByRole('link')).toHaveLength(1)
       expect(screen.queryByLabelText('Pairing code of this browser')).not.toBeInTheDocument()
+      expectFlat()
     } finally {
       vi.useRealTimers()
     }
@@ -107,7 +134,8 @@ describe('claiming a seat by link', () => {
 
   it('says it needs the link when there is no code and no claim to ask about', async () => {
     land({ claim: SEAT }, { hasCode: false })
-    expect(await screen.findByText('This page needs the link you were sent. Open that link again.')).toBeInTheDocument()
+    expect(await screen.findByText('This page needs the link you were sent. Open that link again.')).toHaveClass('claim-problem')
+    expectFlat()
   })
 
   it.each([
@@ -118,21 +146,26 @@ describe('claiming a seat by link', () => {
   ])('says why the link cannot be used (%#), and what to do', async (claim, sentence) => {
     land({ claim })
     expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+    expect(screen.getByRole('alert')).toHaveClass('claim-problem')
     expect(screen.queryByLabelText('Pairing code of this browser')).not.toBeInTheDocument()
+    // A link that is spent has nothing to try again: no button.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expectFlat()
     // The code is spent: it is gone from the tab, so a reload does not try it again.
     expect(window.sessionStorage.getItem('agency.claimCode')).toBeNull()
   })
 
   it('says the link was made for another address, offers to sign out, keeps the code for another try, and goes on once the right address is in', async () => {
-    const user = userEvent.setup()
     const { node } = land({ claim: { ...SEAT, failWith: 'other-email' } })
     expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
     // A node that does not list `signOut` cannot say, so the path of Access is drawn, as before.
     expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
     expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
     expect(node.claim.state()).toBeUndefined()
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('made for another address')
+    // The one button that fits is to sign out: signing in again is a new visit, which claims again with the code kept.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expectFlat()
   })
 
   describe('the sign-out the node names', () => {
@@ -188,7 +221,7 @@ describe('claiming a seat by link', () => {
       // It cannot say, so the way out the page had stays, and the sentence offers it.
       expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
       expect(screen.getByRole('alert')).toHaveTextContent('Sign out, then sign in with the address it was sent to.')
-      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
     })
 
     it('does not read what the node says about itself when the page has no sign-out to draw', async () => {
@@ -253,9 +286,32 @@ describe('claiming a seat by link', () => {
     renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
     expect(await screen.findByRole('alert')).toHaveTextContent('The node cannot be reached')
     expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expectFlat()
     isUp = true
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByLabelText('Pairing code of this browser')).toBeInTheDocument()
+  })
+
+  it('says the sign-in ended, with the one button that reloads', async () => {
+    const node = createMockNode({ claim: SEAT })
+    window.sessionStorage.setItem('agency.claimCode', CODE)
+    const client = createApiClient(() => Promise.reject(new SignInExpiredError()))
+    renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your sign-in ended. Reload to sign in again.')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Reload' })).toHaveClass('claim-button')
+    expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
+    expectFlat()
+  })
+
+  it('draws the page flat while the seat is being taken, before there is anything to say', async () => {
+    const node = createMockNode({ claim: SEAT })
+    window.sessionStorage.setItem('agency.claimCode', CODE)
+    const client = createApiClient(() => new Promise<Response>(() => {}))
+    renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
+    expect(await screen.findByText('Making the key of this browser and taking the seat…')).toBeInTheDocument()
+    expectFlat()
   })
 
   it('says this browser cannot make the key, and claims nothing', async () => {
@@ -264,6 +320,7 @@ describe('claiming a seat by link', () => {
       const { node } = land()
       expect(await screen.findByRole('alert')).toHaveTextContent('cannot make the key your decisions are signed with')
       expect(node.claim.state()).toBeUndefined()
+      expectFlat()
     } finally {
       spy.mockRestore()
     }
@@ -296,7 +353,7 @@ describe('claiming a seat by link', () => {
     land()
     const code = await screen.findByLabelText('Pairing code of this browser')
     const held = await (await import('../device/deviceKey')).deviceKeyOf((await keyStoreOf()).held)
-    expect(code).toHaveTextContent(held.pairingCode)
+    expect(shownCode(code)).toBe(held.pairingCode)
   })
 
   it('refuses, and shows no code, when the node answers another code than the one of the key this browser made: the owner’s comparison would bind nothing', async () => {
@@ -363,8 +420,9 @@ describe('claiming a seat by link', () => {
 
   it('reads in Japanese', async () => {
     land({ claim: SEAT }, { locale: 'ja' })
-    expect(await screen.findByRole('heading', { level: 1, name: '招いた人と、このコードを照らし合わせてください' })).toBeInTheDocument()
-    expect(screen.getByText(/「Carol \(finance\)」を受け取ろうとしています/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'このコードを、招いた人に伝えてください' })).toBeInTheDocument()
+    expect(screen.getByText(/を受け取ります/)).toHaveTextContent('Acme の「Carol (finance)」を受け取ります')
+    expect(screen.getByText('確認が済むと、このページは自動で先に進みます')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('このブラウザの照合コード')).toBeInTheDocument())
   })
 })
