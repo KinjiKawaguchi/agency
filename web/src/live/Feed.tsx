@@ -4,7 +4,7 @@ import { formatDuration } from '../evaluation/duration'
 import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import type { TaggedEvent } from './stream'
-import '../i18n/areas/evaluation'
+import '../i18n/areas/durationUnits'
 import '../i18n/areas/live'
 
 const SHOWN = 60
@@ -32,7 +32,7 @@ function useDescribe(): (event: ActivityEvent) => { text: string; note?: string 
       case 'prOpened':
         return { text: text.opened(event.ref, event.title) }
       case 'prMerged':
-        return { text: text.merged(event.ref, event.title), ...(event.leadSeconds === undefined ? {} : { note: text.leadTime(formatDuration(event.leadSeconds, t.evaluation.units)) }) }
+        return { text: text.merged(event.ref, event.title), ...(event.leadSeconds === undefined ? {} : { note: text.leadTime(formatDuration(event.leadSeconds, t.durationUnits)) }) }
       case 'message':
         return { text: text.message(printable(event.from), printable(event.to)), ...(event.summary === '' ? {} : { note: event.summary }) }
     }

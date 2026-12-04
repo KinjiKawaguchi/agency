@@ -137,7 +137,7 @@ struct MockFrameImageTests {
         let parts = (sample["explanation"] as! [String: Any])["parts"] as! [[String: Any]]
         let page = try #require(parts.first { $0["type"] as? String == "mock" }?["html"] as? String)
         let runner = MockTakeOutRunner(rules: rules)
-        let cleaned = try #require(await MockTakeOut.run(page) { try await runner.pass($0) })
+        let cleaned = try #require(await MockTakeOut.run(page, timeout: MockWait.takeOut) { try await runner.pass($0) })
         let view = MockWebViews.pageView(rules: rules)
         view.frame = CGRect(x: 0, y: 0, width: 358, height: MockFrame.height)
         let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)

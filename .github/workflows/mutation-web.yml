@@ -18,12 +18,13 @@ on:
       - web/scripts/mutate-diff.ts
       - .github/workflows/mutation-web.yml
       - '.github/actions/**'
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mutation-web-${{ github.ref }}
+  group: mutation-web-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -21,6 +21,13 @@ enum Theme {
     /// The space a selected row keeps between its rule and its words, and from its edge.
     static let rowInset: CGFloat = 8
 
+    /// The width from which a list and the page it opens stand side by side (the units and the talk), and below which the page is pushed over the list.
+    static let splitFrom: CGFloat = 720
+
+    /// The width from which a task's detail has its properties in a column beside its text, and below which they stand under it; the column's width.
+    static let detailBesideFrom: CGFloat = 1000
+    static let detailPropertiesWidth: CGFloat = 260
+
     static let card = Color.primary.opacity(0.06)
     static let hairline = Color.primary.opacity(0.14)
     /// The frame of a gauge's track: darker than a hairline, so that the whole of the bar can be seen.

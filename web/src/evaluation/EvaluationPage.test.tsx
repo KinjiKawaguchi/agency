@@ -229,8 +229,9 @@ describe('evaluation', () => {
     renderApp({ path: '/evaluation', evaluation: true, evaluationFailsWith: 503 })
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
     const texts = screen.getAllByRole('alert').map((alert) => alert.textContent)
-    expect(texts).toContain('A team could not report its numbers right now: The evaluation could not be read.')
-    expect(texts).toContain('A team could not report its effort right now: The evaluation could not be read.')
+    expect(texts).toContain('A team could not report its numbers right now: The node could not answer just now. Try again in a moment.')
+    expect(texts).toContain('A team could not report its effort right now: The node could not answer just now. Try again in a moment.')
+    expect(texts.join(' ')).not.toContain('The evaluation could not be read')
     expect(screen.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeInTheDocument()
   })
 
@@ -316,7 +317,7 @@ describe('evaluation: where effort goes', () => {
     const node = pinnedNode()
     const client = createApiClient((request) => (new URL(request.url).pathname === '/api/about' ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 409, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     renderApp({ path: '/evaluation', node, client })
-    expect(await screen.findByText(/The node is busy\./)).toBeInTheDocument()
+    expect(await screen.findByText('The node did not give the answer.')).toBeInTheDocument()
     expect(screen.queryByText('This node does not report effort by work type yet.')).toBeNull()
   })
 

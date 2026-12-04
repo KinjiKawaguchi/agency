@@ -1,0 +1,15 @@
+pub struct Holder;
+
+#[mutants::skip]
+impl Holder {
+    pub fn decide(&self, n: u32) -> bool {
+        let one = 1;
+        let two = 2;
+        let three = 3;
+        n > one + two + three
+    }
+}
+
+pub fn plain(n: u32) -> bool {
+    n > 3
+}

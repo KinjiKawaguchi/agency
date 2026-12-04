@@ -1,8 +1,10 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
 import { aboutQuery, DESTINATIONS_KEY, devicesQuery, pushSubscriptionsQuery, pushTokensQuery } from '../api/queries'
 import { useI18n } from '../i18n'
+import { compareNewestFirst } from '../i18n/instant'
 import type { WebPushControl } from '../pwa/useWebPush'
 import { useToast } from '../shared/Toasts'
 
@@ -63,7 +65,7 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
   const destinations: Destination[] = [
     ...browsers.data.subscriptions.map((one): Destination => ({ kind: 'browser', id: one.id, label: one.label, registeredAt: one.registeredAt, device: one.device })),
     ...apps.data.tokens.map((one): Destination => ({ kind: 'app', id: one.id, label: one.label, registeredAt: one.registeredAt, device: one.device })),
-  ].sort((first, second) => Date.parse(second.registeredAt) - Date.parse(first.registeredAt))
+  ].sort((first, second) => compareNewestFirst(first.registeredAt, second.registeredAt))
   // This browser's own registration is turned off in this browser (its subscription is taken off the browser too), not just forgotten by
   // the node: it would register itself again the next time the page opens.
   const isThisBrowser = (destination: Destination): boolean => destination.kind === 'browser' && webPush.state.kind === 'on' && webPush.state.id === destination.id

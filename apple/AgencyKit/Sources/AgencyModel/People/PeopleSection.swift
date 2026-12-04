@@ -43,10 +43,11 @@ public struct WorkRow: Equatable, Sendable, Identifiable {
     public let etaText: String?
     /// How the forecast was made, for a long press.
     public let etaBasis: String?
-    public var id: String { ref }
+    public let id: String
 
     init(item: WorkItem, view: TeamView) {
-        let assignee = item.assignee.flatMap { name in view.people.first { $0.id == name } }
+        let assignee = item.rawAssignee.flatMap { name in view.people.first { $0.id == name } }
+        id = item.rawRef
         ref = item.ref
         title = item.title
         assigneeLabel = assignee?.label ?? item.assignee ?? Ja.People.unassigned
@@ -77,9 +78,10 @@ public struct EpicRow: Equatable, Sendable, Identifiable {
     public let basis: String
     /// The epic is done: it shows when, and no forecast.
     public let isFinished: Bool
-    public var id: String { ref }
+    public let id: String
 
     init(epic: EpicForecast) {
+        id = epic.rawRef
         ref = epic.ref
         title = epic.title
         count = "\(epic.done) / \(epic.total)"

@@ -18,7 +18,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/approve-release-checks.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml .github/workflows/release-snapshot.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/approve-release-checks.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$work/root/.github/workflows/"
   mkdir -p "$work/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$work/root/scripts/release/"
 }
@@ -144,6 +144,9 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 }
 
 # The release pull requests get their checks from the held run of ci.yml of their branches, which the 'checks' job approves.
+broken "pr.yml cannot be dispatched" pr.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "pr.yml does not listen to workflow_dispatch"
+broken "the checks job approves only the run of ci.yml" release-please.yml 's|for workflow in ci.yml pr.yml; do|for workflow in ci.yml; do|' "does not try both files"
+broken "the snapshot checks job runs only ci.yml" release-snapshot.yml 's|for workflow in ci.yml pr.yml; do|for workflow in ci.yml; do|' "does not run both ci.yml and pr.yml"
 broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held ci.yml run"
@@ -176,11 +179,14 @@ broken "the checks job checks out the repository" release-please.yml '/^  checks
 fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$work/root/.github/workflows/release-please.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
 # The approver of the held runs (approve-release-checks.yml): it runs when ci.yml's run ends, and approves only the held run of a release branch's newest commit.
-broken "the approver does not listen to ci.yml's runs ending" approve-release-checks.yml 's|    workflows: \[ci\]|    workflows: [other]|' "approve-release-checks.yml does not listen to the end of a run of ci.yml"
+broken "the approver does not listen to ci.yml's runs ending" approve-release-checks.yml 's|    workflows: \[ci, pr\]|    workflows: [other]|' "approve-release-checks.yml does not listen to the end of a run of ci.yml or pr.yml"
 broken "the approver listens to merge_group" approve-release-checks.yml 's|^on:|on:\n  merge_group:|' "listens to merge_group"
 broken "the approver listens to pull_request_target" approve-release-checks.yml 's|^on:|on:\n  pull_request_target:|' "listens to pull_request_target"
 broken "the approver listens to pull_request" approve-release-checks.yml 's|^on:|on:\n  pull_request:|' "listens to pull_request"
 broken "the approver is skipped by a condition on the event's words" approve-release-checks.yml "s|^    runs-on: ubuntu-26.04|    if: github.event.workflow_run.conclusion == 'action_required'\n    runs-on: ubuntu-26.04|" "has an if"
+broken "the approver takes a runner for every branch" approve-release-checks.yml '/^    if: startsWith(github.event.workflow_run.head_branch/d' "has an if other than the branch-name prefix"
+broken "the approver skips only the branches that do not start with release-" approve-release-checks.yml "s|head_branch, 'release-please--branches--main')|head_branch, 'release-')|" "has an if other than the branch-name prefix"
+broken "the approver also reads the event's words in its if" approve-release-checks.yml "s|head_branch, 'release-please--branches--main')|head_branch, 'release-please--branches--main') \&\& github.event.workflow_run.conclusion == 'action_required'|" "has an if other than the branch-name prefix"
 broken "the approver has no permission to approve" approve-release-checks.yml 's|      actions: write|      actions: read|' "permissions other than exactly 'actions: write' and 'contents: read'"
 broken "the approver can write contents" approve-release-checks.yml 's|      actions: write|      actions: write\n      contents: write|' "permissions other than exactly 'actions: write' and 'contents: read'"
 broken "a blank line hides a scope in the approver" approve-release-checks.yml 's|      actions: write|      actions: write\n\n      statuses: write|' "permissions other than exactly 'actions: write' and 'contents: read'"
@@ -202,7 +208,7 @@ broken "the approver does not check the answer's commit" approve-release-checks.
 broken "the approver does not check the answer's repository" approve-release-checks.yml 's| and \.head_repository\.full_name == $repo||' "does not check in the answer that the run is of this repository"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the approver does not approve" approve-release-checks.yml 's|gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/approve"|true|' "does not approve the run"
-broken "the approver dispatches ci.yml" approve-release-checks.yml 's|echo "approved the ci.yml run|gh workflow run ci.yml\n          echo "approved the ci.yml run|' "dispatches ci.yml"
+broken "the approver dispatches ci.yml" approve-release-checks.yml 's|echo "approved the run|gh workflow run ci.yml\n          echo "approved the run|' "dispatches ci.yml"
 fresh_root; sed -i 's|^on:|# actions/checkout and merge_group would be wrong here (a comment)\non:|' "$work/root/.github/workflows/approve-release-checks.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names a checkout or merge_group fails the check: $output"
 
@@ -320,7 +326,8 @@ broken "the checks job has a contents scope" release-snapshot.yml '/^  checks:/,
 broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      pull-requests: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
-broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run ci.yml --ref|gh workflow list --ref|' "does not run ci.yml on the branch"
+# shellcheck disable=SC2016  # the text of the workflow
+broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
 broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"

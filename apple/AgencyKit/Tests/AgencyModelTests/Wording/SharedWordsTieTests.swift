@@ -248,7 +248,6 @@ struct SharedWordsTieTests {
         ("talk", Ja.Talk.Message.unknown),
         ("desk", Ja.Talk.Kept.sending),
         ("desk", Ja.Talk.Kept.heading),
-        ("desk", Ja.Talk.Kept.discardExplain),
         ("talk", Ja.Talk.Composer.hidden),
         ("shell", Ja.Tickets.title),
         ("tickets", Ja.Tickets.lead),

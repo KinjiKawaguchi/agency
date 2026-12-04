@@ -1,6 +1,6 @@
 mod wire;
 
-use crate::{Error, ReadRoute, Result, transport::path_id};
+use crate::{Error, ReadRoute, Result, printable::made_printable, transport::path_id};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -24,7 +24,8 @@ struct MeWire {
 
 impl Me {
     pub(crate) fn read(bytes: &[u8]) -> Result<Self> {
-        let value: Value = serde_json::from_slice(bytes).map_err(|_| Error::InvalidResponse)?;
+        let value: Value =
+            made_printable(serde_json::from_slice(bytes).map_err(|_| Error::InvalidResponse)?);
         let object = value.as_object().ok_or(Error::InvalidResponse)?;
         let is_guest = object.contains_key("guest");
         // Any guest field, including null or an unknown shape, removes owner-only data.

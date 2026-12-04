@@ -6,13 +6,18 @@ on:
   push:
     branches: [main]
     paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-prototype-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
+  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
+  # the group, and the newer one replaces the one that waits.
+  group: desktop-prototype-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   inbox:

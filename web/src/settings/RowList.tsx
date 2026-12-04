@@ -24,7 +24,7 @@ export function RowList({ rows, context, open, isLoading, onSelect }: RowListPro
         <span className="sr-only">{text.loading}</span>
         {GROUPS.map((group) => (
           <div className="settings-group" key={group}>
-            <h2 className="settings-group-title">{text.groups[group]}</h2>
+            {group === 'account' ? null : <h2 className="settings-group-title">{text.groups[group]}</h2>}
             <Skeleton kind="box" />
           </div>
         ))}
@@ -38,11 +38,12 @@ export function RowList({ rows, context, open, isLoading, onSelect }: RowListPro
         if (inGroup.length === 0) return null
         return (
           <div className="settings-group" key={group}>
-            <h2 className="settings-group-title">{text.groups[group]}</h2>
-            <div className="settings-rows">
+            {group === 'account' ? null : <h2 className="settings-group-title">{text.groups[group]}</h2>}
+            <div className={group === 'account' ? 'settings-account' : 'settings-rows'}>
               {inGroup.map((row) => (
                 <button key={row.id} type="button" className="settings-row" aria-current={open === row.id ? 'true' : undefined} onClick={() => onSelect(row.id)}>
-                  <span>{row.title(t)}</span>
+                  {row.Lead === undefined ? null : <row.Lead />}
+                  <span className="settings-row-title">{row.title(t)}</span>
                   <span className="settings-value">
                     <row.Value context={context} />
                     <span aria-hidden="true">›</span>

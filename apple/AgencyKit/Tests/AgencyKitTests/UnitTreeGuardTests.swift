@@ -28,7 +28,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "isReadingStates: store.isReadingStates(of: org)", "a dot not there yet is a placeholder while the teams are read"),
         ("UnitsPage.swift", "case .state: .available case .tasks: tickets.access(of: org) case .budget, .goal, .results: .none", "the page of a unit offers a tab only when its slice makes it available (agency#1578): the state tab always, the tasks tab as the owner's read of the org's tickets says, no other yet"),
         ("UnitsPage.swift", "if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }", "the tasks tab draws the unit's tasks from the owner's tickets"),
-        ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer)", "what was read is drawn, even when the last read failed"),
+        ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale)", "what was read is drawn, even when the last read failed"),
         ("UnitTasksTab.swift", "case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why)", "an org whose read failed says so in the tab's own region"),
         ("UnitTasksTab.swift", "} else if let read = tickets.orgs.first(where: { $0.id == org }), read.isStale, let line = read.readNotice {", "tasks that are the earlier ones say so, with when they were read"),
         ("UnitTasksTab.swift", "if tickets.needsSignIn { VStack(alignment: .leading, spacing: 8) { Text(Ja.Desk.signInEnded)", "the sign-in line is drawn when the sign-in ended in the tickets' read"),
@@ -41,6 +41,25 @@ struct UnitTreeGuardTests {
         ("UnitTasksTab.swift", "ForEach(UnitTaskList.groups(of: tasks)) { TaskGroupView(group: $0, teamName: teamName) }", "the tasks are listed by state, each group's highest priority first"),
         ("UnitTasksTab.swift", "ProjectListView(projects: projects, teamName: teamName)", "the projects are their own list"),
         ("UnitTasksTab.swift", "if (shown == .tasks ? tasks.isEmpty : projects.isEmpty) && filters.isNarrowing {", "a narrowing that matches nothing says so and gives the way back; an empty unit says it has none"),
+        ("UnitTasksTab.swift", "if shown == .tasks && layout == .board && !(tasks.isEmpty && offered.isNarrowing) {", "the board is the tasks' layout only; a narrowing that matches nothing says so in its place"),
+        ("UnitTasksTab.swift", "UnitTaskBoard(tasks: tasks, showDone: showDone, teamName: teamName)", "the board draws the narrowed tasks, and names a team only where tasks come from more than one"),
+        ("UnitTasksTab.swift", "UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)", "a task that the whole answer for its team no longer has closes the detail; while the team's read failed, it stays as it was last read"),
+        ("UnitTasksTab.swift", ".onChange(of: task) { _, now in opened = now }", "the detail keeps the task as it was last read, to stay as it was when a read fails"),
+        ("UnitTasksTab.swift", "focusRequest = selected opened = nil", "the way back gives the focus to the row the detail came from"),
+        ("UnitTaskRows.swift", "TaskTag(text: task.assigneeWords)", "the list says who holds a task in the words the detail and the board use"),
+        ("UnitTaskBoard.swift", "TaskTag(text: task.assigneeWords)", "the board says who holds a task in the words the detail and the list use"),
+        ("UnitTaskRows.swift", ".opensTask(task)", "a row of the list opens the task"),
+        ("UnitTaskBoard.swift", ".opensTask(task)", "a card of the board opens the task"),
+        ("UnitTaskDetailView.swift", ".accessibilityAddTraits(isSelected ? .isSelected : [])", "the open row carries the selected trait, not only a rule and a fill"),
+        ("UnitTaskDetailView.swift", ".onChange(of: opening.focusRequest) { _, key in if key == task.key { isFocused = true } }", "the way back puts the screen reader's focus on the row it came from"),
+        ("UnitTaskDetailView.swift", ".onAppear { isHeadingFocused = true }", "the heading of the detail takes the screen reader's focus when it opens"),
+        ("UnitTaskDetailView.swift", "Text(Ja.UnitTasks.Detail.backTo(Ja.UnitTasks.Detail.back))", "the way back reads 「‹ タスク」"),
+        ("UnitTaskDetailView.swift", "if let unanswered {", "a team that did not answer is named above the properties while the detail shows what was last read"),
+        ("UnitTaskBoard.swift", "let columns = UnitTaskList.columns(of: tasks, showDone: showDone)", "the columns are the model's: the four states, the finished ones when asked for"),
+        ("UnitTaskBoard.swift", "let shown = column.tasks.prefix(UnitTaskList.boardMost)", "a column shows the most the model says, and counts the rest"),
+        ("UnitTaskBoard.swift", "Text(Ja.UnitTasks.Board.more(JaFormat.integer(rest)))", "the items a column does not show are counted, never dropped silently"),
+        ("UnitTaskBoard.swift", "if isScrolling { ScrollView { cards.padding(.bottom, Theme.gutter) } } else { cards }", "a column scrolls on its own, its head stays, and its last item scrolls clear of the bottom"),
+        ("UnitTaskBoard.swift", ".accessibilityElement(children: .contain)", "a column is one container, its head first"),
         ("UnitTaskRows.swift", "_isOpen = State(initialValue: group.state != .done)", "the finished tasks start folded: what is still to do comes first"),
         ("UnitTaskRows.swift", "ForEach(Array(group.tasks.prefix(page.visible).enumerated()), id: \\.element.key)", "a group shows a page of its rows at a time"),
         ("UnitTaskRows.swift", "{ asked += UnitTaskItems.page }", "each ask for more adds one page of rows"),
@@ -58,7 +77,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "case .loading, nil: UnitsLoadingView()", "the tree is loading until the node answers, never empty"),
         ("UnitsPage.swift", "case .failed(let reason): FailedRegion(what: Ja.OrgUnits.what,", "a failed read says so in its own region"),
         ("UnitsPage.swift", "geometry.size.width >= Self.splitFrom", "whether the page stands beside the tree is read from the layout pass, never from a state set after it"),
-        ("UnitsPage.swift", "static let splitFrom: CGFloat = 720", "the page stands beside the tree from 720 points"),
+        ("UnitsPage.swift", "static let splitFrom: CGFloat = Theme.splitFrom", "the page stands beside the tree from the width a list and its page share (720 points)"),
         ("UnitsPage.swift", "tree.navigationDestination(isPresented:", "on a phone the page is pushed over the tree"),
         ("UnitTreeView.swift", "shift = CGFloat(UnitLayout.shift(depth: row.depth, indent: Double(Self.indent)))", "the tree slides left by the model's shift for the row being read"),
         ("UnitTreeView.swift", "UnitLayout.stack(of: path(of: reading.unit, isOnItsUnitsWay: reading.isOnItsUnitsWay))", "the units above the row at the top are the model's stack"),
@@ -85,7 +104,7 @@ struct UnitTreeGuardTests {
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
-        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "TaskIcons.swift"] {
+        for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "UnitTaskDetailView.swift", "TaskIcons.swift"] {
             let code = try Self.code(file)
             // The geometry of the tree's scrolling is not a value of the node, so `UnitTreeView` may default a measure to 0.
             let banned = ["?? .idle", "?? .working", "?? .away"] + (file == "UnitTreeView.swift" ? [] : ["?? 0", "|| 0"])

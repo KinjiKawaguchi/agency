@@ -3,7 +3,9 @@
 mod common;
 
 use agency_core::devices::{add_device, Added};
+use agency_core::pending_root::{PendingRootChange, RootChange};
 use agency_proto::canonical::canonical_of;
+use agency_proto::{Device, DeviceChange, DeviceOp, Timestamp};
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, PublicKey, Signed};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -42,7 +44,7 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         at: T0.into(),
     };
     let message = Kind::Envelope.message(&canonical_of(&body).unwrap());
-    let signature: Signature = key.sign(&message);
+    let signature: Signature = Signer::<Signature>::sign(key, &message).normalize_s();
     Signed {
         body,
         signer: device.device_id(),
@@ -85,4 +87,113 @@ async fn a_phone_with_a_p256_key_is_added_and_decides() {
     let applied = memory.lock().unwrap().applied.clone();
     assert_eq!(applied.len(), 1);
     assert_eq!(applied[0].by, id("alice"));
+}
+
+/// A device change that adds a tablet to alice's devices, signed by the phone with the low `s` or the high `s`
+/// (`n - s`) of the same signature.
+fn tablet_added_by_phone(
+    alice: &Running,
+    key: &SigningKey,
+    phone: &PublicKey,
+    is_high_s: bool,
+) -> Signed<DeviceChange> {
+    let tablet = agency_proto::AccountKey::from_seed([0x0c; 32]).public();
+    let at = Timestamp::parse(&alice.node.now_text()).unwrap();
+    let change = DeviceChange {
+        org: id("acme"),
+        account: id("alice"),
+        op: DeviceOp::Add {
+            device: Box::new(Device::new(
+                tablet.device_id(),
+                "Tablet".into(),
+                tablet,
+                at.clone(),
+            )),
+        },
+        at,
+    };
+    let message = Kind::Device.message(&canonical_of(&change).unwrap());
+    let low = Signer::<Signature>::sign(key, &message).normalize_s();
+    let signature = if is_high_s {
+        Signature::from_scalars(low.r(), -*low.s()).unwrap()
+    } else {
+        low
+    };
+    Signed {
+        body: change,
+        signer: phone.device_id(),
+        signature: STANDARD.encode(signature.to_bytes()),
+        unit: None,
+        sequence: None,
+    }
+}
+
+fn hold(alice: &Running, handle: &str, change: Signed<DeviceChange>) {
+    let held = PendingRootChange {
+        id: handle.into(),
+        org: id("acme"),
+        received_at: alice.node.now_text(),
+        order: 0,
+        change: RootChange::Device {
+            change: Box::new(change),
+        },
+        signed_version: None,
+        signing: None,
+    };
+    alice.node.store().put_pending_root(&held).unwrap();
+}
+
+/// A device change held before the node took only the low `s` (docs/protocol.md, "What a node kept from before"):
+/// signed with the high `s`, the root's signature drops it and says why; the same change with the low `s` is signed.
+#[tokio::test]
+async fn a_held_device_change_signed_with_the_high_s_is_dropped_at_the_roots_signature() {
+    let (alice, _) = alice().await;
+    let (key, phone) = phone_key();
+    add_device(&alice.node, "iPhone", &phone, None).await;
+    let devices = |alice: &Running| {
+        alice
+            .node
+            .store()
+            .load_org(&id("acme"))
+            .unwrap()
+            .body
+            .member(&id("alice"))
+            .unwrap()
+            .devices
+            .len()
+    };
+    let before = devices(&alice);
+
+    hold(
+        &alice,
+        "high",
+        tablet_added_by_phone(&alice, &key, &phone, true),
+    );
+    let run = agency_core::pending_root::sign_held(&alice.node, &id("acme"), &["high".into()])
+        .await
+        .unwrap();
+    assert!(run.signed.is_empty(), "{:?}", run.signed.len());
+    assert_eq!(run.dropped.len(), 1);
+    assert!(
+        run.dropped[0].1.contains("signature"),
+        "{}",
+        run.dropped[0].1
+    );
+    assert_eq!(devices(&alice), before, "no tablet");
+
+    hold(
+        &alice,
+        "low",
+        tablet_added_by_phone(&alice, &key, &phone, false),
+    );
+    let run = agency_core::pending_root::sign_held(&alice.node, &id("acme"), &["low".into()])
+        .await
+        .unwrap();
+    assert_eq!(
+        (run.signed.len(), run.dropped.len()),
+        (1, 0),
+        "{:?}",
+        run.dropped
+    );
+    assert_eq!(devices(&alice), before + 1);
 }

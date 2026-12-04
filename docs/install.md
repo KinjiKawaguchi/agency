@@ -324,6 +324,13 @@ Add `oidc` to `~/.agency/config.json` (and no `access`), and restart the node:
 
 - `issuer` and `keysUrl` are `https://<host>[:<port>][/<path>]`, with no user information, query or fragment. The node finds the provider's keys at `keysUrl`; when you leave it out, it asks `<issuer>/.well-known/openid-configuration` for `jwks_uri`. It follows no redirect, waits at most 10 seconds, and asks again for an unknown key id at most once a minute, so a provider that rotates its keys is followed.
 - `tokenHeader` (default `authorization`, read as `Bearer <token>`) is the header the gateway puts the token in. `emailClaim` (default `email`) is the claim that holds the email.
+- `signOutUrl` (optional) is where the web client sends a person who signs out. Name the gateway's sign-out there: it ends the session the gateway holds, and it can go on to the provider's own sign-out. It is an `https://<host>[:<port>][/<path>]` address or a path of the public host name that starts with one `/`, either with a query; anything else stops the node (`oidc.signOutUrl …`). For example, for a gateway that signs people out at `/oauth2/sign_out` and then sends them to the provider's `end_session_endpoint`:
+
+  ```json
+  "signOutUrl": "/oauth2/sign_out?rd=https%3A%2F%2Flogin.example.com%2Frealms%2Facme%2Flogout"
+  ```
+
+  Left out, the node says it has no sign-out, and the web client draws none. The provider's `end_session_endpoint` alone is not a sign-out here: it ends the provider's session and leaves the gateway's, so the person would still be signed in to the node.
 - `ownerSubject` is the owner's `sub` in the provider's tokens. The node takes a token as the owner's only when its `iss` is `issuer` and its `sub` is `ownerSubject`; both are compared exactly, a trailing slash included. An email does not name the owner here, since a provider may let people type their own. Find the `sub` by signing in once through this node's own application registration (through the gateway) and reading it from that token, or from the provider's userinfo endpoint. With the token in `$TOKEN`:
 
   ```sh
@@ -578,7 +585,7 @@ asks the running node (over loopback, as its owner) for the org's effort over th
 
 ### Letting another node read the usage
 
-When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)); the web client and the apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
+When some of your teams run on another node, your home node can read that node's subscriptions beside its own, so that you can see how close each one is to its limits, and when two sources on two nodes report the same account. Your home node gives them to you at `GET /api/funding` of its Client API (see "The owner's view: `GET /api/funding`" in [protocol.md](protocol.md)). The web client shows them in a unit's **Budget** tab, under **Subscriptions**: for each node that runs one of the unit's teams, its subscriptions, or why they could not be read, and on each card the sources the node says report the same subscription. That is the node's word, from the accounts the sources report, never something the screen checks. The apps do not show them in this release. The other node answers only the members its owner lets read its funding, and by default no one. On the other node, run:
 
 ```sh
 agency funding allow --org acme --member alice
