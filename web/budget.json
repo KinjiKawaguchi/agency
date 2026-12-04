@@ -4,7 +4,8 @@
   "loadGzip": {
     "Markdown": 54000,
     "SettingsPage": 27900,
-    "BudgetTab": 26900,
+    "BudgetTab": 27100,
+    "TokenUse": 4400,
     "TasksTab": 19700,
     "NewTaskSheet": 21000,
     "HeldTasks": 25900

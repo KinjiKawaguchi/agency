@@ -3,14 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import type { TokenUsage } from '../api/clientApi'
 import { useApi } from '../api/context'
-import { usageQuery } from '../api/queries'
-import type { Team } from '../api/teams'
+import { teamQuery, usageQuery } from '../api/queries'
 import type { TeamView } from '../api/teamview'
 import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
+import { IconButton } from '../icons/IconButton'
+import { Loading, Skeleton } from '../shared/Skeleton'
 import { Legend, StackedColumns } from './StackedColumns'
 import { columnsFor, seriesFor, totalsOf } from './usage'
 import '../i18n/areas/costs'
+import './usage.css'
 
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -25,10 +27,10 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 const PERIODS = [7, 14, 30] as const
 
 /** Totals, cost by day, and a table by person, from one usage report. */
-function TokenReport({ view, days, report }: { view: TeamView; days: number; report: TokenUsage }) {
+function TokenReport({ people, days, report }: { people: TeamView['people']; days: number; report: TokenUsage }) {
   const { t, fmt } = useI18n()
-  const labelOf = (person: string): string => view.people.find((one) => one.id === person)?.label ?? person
-  const series = seriesFor(report, view.people.map((one) => one.id), labelOf, t.costs.tokens.other)
+  const labelOf = (person: string): string => people.find((one) => one.id === person)?.label ?? person
+  const series = seriesFor(report, people.map((one) => one.id), labelOf, t.costs.tokens.other)
   const totals = totalsOf(report)
   const { columns: text } = t.costs.tokens
   return (
@@ -75,27 +77,46 @@ function TokenReport({ view, days, report }: { view: TeamView; days: number; rep
 }
 
 interface TokenSectionProps {
-  team: Team
+  org: string
+  team: string
+  /** The team's name as the chart gives it: the heading is drawn from it while the report is read. */
+  label: string
   days: number
   onDaysChange: (days: number) => void
+  /** The heading's level and the section's class: the costs page is a page, the budget tab a tab of one. */
+  heading: 'h2' | 'h3'
+  className?: string
+}
+
+/** What stands where the numbers will be while the report is read: the fixed words stay, the figures are bars. */
+function Reading() {
+  return (
+    <Loading quiet>
+      <Skeleton kind="short" />
+      <Skeleton kind="box" />
+    </Loading>
+  )
 }
 
 /**
- * One team's token use under its heading. 404 means the team's runtime does not report it, and the
- * section then says so instead of showing numbers. 503 means the team's node or runtime could not
- * answer just now.
+ * One team's token use under its heading. The node's word about THIS team is a line inside its section: 404 means the team's runtime does not report it, 503 (and any other failure) that
+ * the node or runtime could not answer just now, with a button to read again. 403 means the viewer is not let read it, which is not said: the team has no section at all, and no figure
+ * of the section stands for a whole.
  */
-export function TokenSection({ team, days, onDaysChange }: TokenSectionProps) {
+export function TokenSection({ org, team, label, days, onDaysChange, heading: Heading, className }: TokenSectionProps) {
   const { t } = useI18n()
   const api = useApi()
-  const { view } = team
-  const usage = useQuery(usageQuery(api, view.org, view.team, days))
+  const usage = useQuery(usageQuery(api, org, team, days))
+  const named = useQuery(teamQuery(api, org, team))
   const failure = usage.error instanceof ApiError ? usage.error : null
+  if (failure?.status === 403) return null
   const isUnavailable = failure?.status === 404
   const couldNotAnswer = failure?.status === 503
+  const people = named.data?.status === 'ready' ? named.data.team.view.people : undefined
+  const isNamed = people !== undefined || !named.isPending
   return (
-    <section>
-      <h2 className="sub-head">{t.costs.tokens.title(view.label)}</h2>
+    <section className={className}>
+      <Heading className={Heading === 'h2' ? 'sub-head' : undefined}>{t.costs.tokens.title(label)}</Heading>
       {isUnavailable ? (
         <p className="empty">{t.costs.tokens.unavailable}</p>
       ) : (
@@ -108,11 +129,14 @@ export function TokenSection({ team, days, onDaysChange }: TokenSectionProps) {
             ))}
             <span className="muted">{t.costs.tokens.estimate}</span>
           </div>
-          {usage.data !== undefined ? (
-            <TokenReport view={view} days={days} report={usage.data} />
+          {usage.data !== undefined && isNamed ? (
+            <TokenReport people={people ?? [] /* stand-in-ok(optional): the team's people, left out when its own view could not be read; the report's people then order the series */} days={days} report={usage.data} />
+          ) : usage.error === null ? (
+            <Reading />
           ) : (
-            <p className={usage.error === null ? 'muted' : 'empty'} role={usage.error === null ? undefined : 'alert'}>
-              {usage.error === null ? t.costs.tokens.loading : couldNotAnswer ? t.costs.tokens.couldNotAnswer(failureText(t, usage.error)) : failureText(t, usage.error)}
+            <p className="empty" role="alert">
+              {couldNotAnswer ? t.costs.tokens.couldNotAnswer(failureText(t, usage.error)) : failureText(t, usage.error)}
+              <IconButton icon="refresh" onClick={() => void usage.refetch()} />
             </p>
           )}
         </>
