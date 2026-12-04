@@ -408,9 +408,11 @@ struct DeviceRemovalStoreTests {
     func signingFails() async throws {
         for (error, said) in [
             (SigningFailure.cancelled, String?.none),
-            (SigningFailure.biometryLocked(.touchID, .iPhone), Ja.Failure.biometryLocked(biometry: "Touch ID", device: "iPhone")),
+            (SigningFailure.biometryLocked(.touchID, .iPhone), "Touch ID が使えなくなっています。iPhone のパスコードを入力して使えるようにしてから、もう一度試してください。"),
             (SigningFailure.other, Ja.Failure.couldNotSign),
-        ] {
+            (DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .pending, message: nil)], cause: SigningFailure.other), Ja.Failure.couldNotSignSome),
+            (DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .pending, message: nil)], cause: SigningFailure.cancelled), nil),
+        ] as [(any Error, String?)] {
             let remover = ScriptedRemover()
             remover.set(.failure(error))
             let store = store(ListSource(list([("acme", both)])), remover)
@@ -419,6 +421,7 @@ struct DeviceRemovalStoreTests {
             await store.remove(target)
             #expect(store.removalFailures[target.id] == said, "\(error)")
             #expect(store.removedNotice == nil && !store.didRemoveThisDevice)
+            #expect((store.removalNotes[target.id] != nil) == (error is DeviceChangePartlyAnswered), "the answer of an org that answered first stays, and only then (\(error))")
         }
     }
 

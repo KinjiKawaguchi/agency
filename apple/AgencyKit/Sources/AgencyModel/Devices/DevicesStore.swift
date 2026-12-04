@@ -216,11 +216,12 @@ public final class DevicesStore {
     }
 
     /// What a failure says on this screen: the node's or the app's reason; for a signature that was not made, nothing for a cancel (the person said no), what to do for a lock,
-    /// and the app's words for anything else. Those words say that nothing was sent, which is not true once an earlier change was answered, so then the reason is not known.
+    /// and the app's words for anything else. Those words say that nothing was sent, which is not true once an earlier change was answered, so then they say that some org
+    /// could not be signed for and that the answers already given stay.
     private func failureWords(_ error: Error, hasAnswered: Bool) -> String? {
         guard let failure = error as? SigningFailure else { return DeskStore.reason(error) }
-        if case .other = failure, hasAnswered { return Ja.Failure.unknownReason }
-        return failure.words
+        if case .other = failure, hasAnswered { return Ja.Failure.couldNotSignSome }
+        return failure.words(retry: .tryAgain)
     }
 
     /// The same for a removal, whose own failures come after the sentence that it did not happen.

@@ -28,9 +28,13 @@ extension Ja {
 
         /// The key of this device is locked with Face ID or Touch ID, which the system has locked after attempts that did not match: the passcode of the device turns it back on.
         /// `biometry` is "Face ID" or "Touch ID", `device` is "iPhone" or "iPad".
-        public static func biometryLocked(biometry: String, device: String) -> String {
-            "\(biometry) が使えなくなっています。\(device) のパスコードを入力して使えるようにしてから、もう一度送ってください。"
+        /// `retry` is what the person does after it: send the message again, or try the change again.
+        public static func biometryLocked(biometry: String, device: String, retry: SigningRetry = .send) -> String {
+            "\(biometry) が使えなくなっています。\(device) のパスコードを入力して使えるようにしてから、\(retry.words)"
         }
+        /// A change of devices that went to several orgs: one or more of them could not be signed for after an earlier one had answered, so "nothing was sent" would be untrue.
+        /// A second try is safe: it is made again from the list the node gives, and an org that has the change is not sent it again.
+        public static let couldNotSignSome = "署名できなかった組織があります。先に答えた組織の結果は、そのまま残してあります。もう一度試してください。"
         /// The device key did not sign and the system's reason is not one the app has words for.
         public static let couldNotSign = "署名できませんでした。何も送っていません。もう一度試してください。"
 
