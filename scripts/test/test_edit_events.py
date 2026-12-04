@@ -108,7 +108,8 @@ class PrYmlEdits(unittest.TestCase):
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
         checkout = self.jobs['pr-result']['steps'][0]
-        self.assertEqual(checkout['with']['ref'], '${{ github.event.repository.default_branch }}')
+        # The default branch as the run was made: the first parent of the merge commit (test_pr_result checks the step that goes there).
+        self.assertEqual(checkout['with']['ref'], "${{ github.event_name == 'pull_request' && github.sha || github.event.repository.default_branch }}")
 
 
 PLAIN_AS_IF = '${{ %s }}' % PLAIN
