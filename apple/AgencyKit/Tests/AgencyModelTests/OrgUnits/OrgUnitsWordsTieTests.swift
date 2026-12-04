@@ -18,8 +18,6 @@ struct OrgUnitsWordsTieTests {
             ("fold", ["Sales"], W.fold("Sales")),
             ("unfold", ["Sales"], W.unfold("Sales")),
             ("level", ["5"], W.level(5)),
-            ("head", [], W.head),
-            ("also", [], W.also),
             ("loading", [], W.loading),
             ("empty.title", [], W.emptyTitle),
             ("empty.text", [], W.emptyText),

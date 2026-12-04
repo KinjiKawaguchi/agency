@@ -10,10 +10,16 @@ export const unitTasks = {
     priority: 'Priority',
     assignee: 'Assignee',
     project: 'Project',
-    all: 'All',
     unassigned: 'No assignee',
     noProject: 'In no project',
     remove: 'Remove the filters',
+    assigneeOf: (name: string) => `Assignee ${name}`,
+    projectOf: (title: string) => `Project ${title}`,
+    // The next four are the inbox's words for the same things, kept equal by filterWords.test.ts.
+    withCount: (word: string, count: number) => `${word} (${count})`,
+    drop: (what: string) => `Remove ${what}`,
+    applied: 'Conditions applied',
+    clearAll: 'Remove all',
   },
   states: { backlog: 'Backlog', next: 'Next', inProgress: 'In progress', release: 'Waiting for release', done: 'Done', unknown: 'A state this page does not know' },
   priorities: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred', none: 'None' },
@@ -91,8 +97,8 @@ export const unitTasks = {
   },
   noMatch: { text: 'No task matches the filters.', remove: 'Remove the filters' },
   teamsMissing: 'These teams’ tasks are not here:',
-  missing: (team: string, reason: string) => `${team}: ${reason}`,
-  notNamed: 'The node’s answer did not include this team.',
+  missing: (team: string) => `${team} could not be read`,
+  notNamed: (team: string) => `The node’s answer did not include ${team}.`,
 } as const
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

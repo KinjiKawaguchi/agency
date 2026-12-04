@@ -280,7 +280,7 @@ struct UnitTasksView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(Ja.UnitTasks.teamsMissing).font(.subheadline).wrapping()
             ForEach(teams, id: \.team) { one in
-                Text("・" + Ja.UnitTasks.missing(label(of: one.team), one.reason ?? Ja.UnitTasks.notNamed)).font(.subheadline).wrapping()
+                Text("・" + (one.reason == nil ? Ja.UnitTasks.notNamed(label(of: one.team)) : Ja.UnitTasks.missing(label(of: one.team)))).font(.subheadline).wrapping()
             }
         }
         .foregroundStyle(Theme.warning)

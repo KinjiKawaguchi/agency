@@ -6,10 +6,14 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
+# The report reads the title, the base and the `area:` labels (scripts/ci/pr_changes.py). An edit of the body or of any other label changes none of them:
+# it runs nothing, and it does not cancel the report in flight (it waits behind it in the group). Its result is the earlier one (pr_result.py, `mirror`),
+# not a skipped job: a later check of the same name that is skipped reads as a pass, and merge-ready counts this advisory check too.
 concurrency:
   group: pr-changes-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
 
 jobs:
   pr-changes:
@@ -24,10 +28,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test the report
+        if: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
         continue-on-error: true
         run: python3 -m unittest discover -s scripts/test -p 'test_pr_changes.py'
+      - name: Nothing this report reads changed, and it is not run again; the result is the earlier one
+        if: ${{ (github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          CHECK: pr-changes
+        run: python3 -I -B scripts/ci/pr_result.py mirror
       - name: Report recent reversals and unlabelled areas
-        if: always()
+        if: ${{ always() && !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
         run: |
           status=0
           python3 scripts/ci/pr_changes.py \
