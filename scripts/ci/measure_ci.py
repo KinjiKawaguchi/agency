@@ -13,7 +13,7 @@ For the pull requests merged into `--base` in the window (the last `--working-da
   runner minutes  the sum of the durations of every job of the head, every attempt, of the GitHub Actions app.
 
 The head is the last one pushed: a pull request pushed several times is measured at its last push, and the runs of the earlier pushes are not in
-its minutes. Pull requests from the branches the release tool and the merge train use (`.github/machine-ready.json`, `excludedBranchPrefixes`)
+its minutes. Pull requests from the branches the release tool and the merge train use (`EXCLUDED_BRANCH_PREFIXES`)
 are left out, and so is one with a required check that did not pass at its head, or whose runs have expired; the report names each.
 
 It only reads: about three calls for each pull request (the runs of the head, its check runs) and a few pages of the list of pull requests.
@@ -37,7 +37,8 @@ from github_api import Gh  # noqa: E402
 PASSED = ('success', 'skipped', 'neutral')
 ACTIONS_APP = 'github-actions'
 PER_PAGE = 100
-MACHINE_READY_CONFIG = HERE.parents[1] / '.github' / 'machine-ready.json'
+# The branches of the release tool and of the merge train: their pull requests are not pushes of a person's work, so they are not measured.
+EXCLUDED_BRANCH_PREFIXES = ('release-please--', 'train/')
 
 
 class Measured(NamedTuple):
@@ -226,8 +227,7 @@ def main(argv: list[str], gh=None, today: date | None = None, out: TextIO | None
     start, end, days = window_of(args, today or datetime.now(offset).date(), offset)
     gh = gh or CachedGh(Gh(), args.cache)
     required = args.required.split(',') if args.required else required_checks(gh, args.repo, args.base)
-    prefixes = tuple(json.loads(MACHINE_READY_CONFIG.read_text())['excludedBranchPrefixes'])
-    results = [measure_pull_request(gh, args.repo, pull, required) for pull in merged_in(gh, args.repo, args.base, start, end, prefixes)]
+    results = [measure_pull_request(gh, args.repo, pull, required) for pull in merged_in(gh, args.repo, args.base, start, end, EXCLUDED_BRANCH_PREFIXES)]
     measured = [one for one in results if isinstance(one, Measured)]
     skipped = [one for one in results if isinstance(one, Skipped)]
     if args.json:
