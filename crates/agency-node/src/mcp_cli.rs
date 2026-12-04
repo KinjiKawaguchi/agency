@@ -1,13 +1,17 @@
 //! `agency mcp` (agency#1167): the MCP server of one agent of a team this node runs, over stdio. It opens no node: it
 //! reads where the running node listens and calls it over loopback, as the node's owner, the way a client on this
-//! machine does. A node that refuses local clients (`localClients: false`) cannot serve it.
+//! machine does. A node that refuses local clients (`localClients: false`) cannot serve it that way. With `--key`, each
+//! call is signed with the agent's own key instead (docs/protocol.md, "Agent keys"), to the node at `--node` or, without
+//! it, to the node of this data directory over loopback.
 use agency_adapters::files::DataDir;
 use agency_core::ports::ConfigStore;
-use agency_node::mcp::{Agent, LoopbackNode, NodeCalls, Server};
-use agency_proto::Id;
+use agency_node::mcp::{Agent, KeyedNode, LoopbackNode, NodeCalls, Server};
+use agency_proto::client::node_id;
+use agency_proto::{AccountKey, Id};
 use anyhow::{bail, ensure, Context, Result};
 use clap::Args;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
 
 /// Serves an agent's tools to its runtime over stdio, as an MCP server: ask the owner, read its requests, reply in
 /// their threads, close them once answered, read the directory, answer a message (agency#1167, agency#1186). Put it in
@@ -24,8 +28,17 @@ pub struct Mcp {
     name: String,
     /// Also give this agent the tools that read the org's numbers (funding_forecast): what the owner pays and how
     /// the work goes. Only for the agent that reviews the org, in its own MCP config
-    #[arg(long)]
+    #[arg(long, conflicts_with = "key")]
     reads_numbers: bool,
+    /// Call the node with this agent key (the file `agency agent-key new` wrote) instead of as the node's owner over
+    /// loopback: for an agent on another machine, or on a node that refuses local clients. The node's owner grants the
+    /// key to this agent first (agency agent-key add)
+    #[arg(long, value_name = "FILE")]
+    key: Option<PathBuf>,
+    /// The node that runs the team, by the URL it is configured with (its `url`), when it is not the node of this data
+    /// directory
+    #[arg(long, value_name = "URL", requires = "key")]
+    node: Option<String>,
 }
 
 /// Where a client of this machine reaches a node that listens on `listen`: its loopback address for a node that
@@ -81,30 +94,83 @@ fn serving<N: NodeCalls>(agent: Agent, node: N, reads_numbers: bool) -> Server<N
 }
 
 pub async fn run(data: &DataDir, args: Mcp) -> Result<()> {
+    let agent = Agent {
+        org: Id::parse(&args.org).map_err(anyhow::Error::msg)?,
+        team: Id::parse(&args.team).map_err(anyhow::Error::msg)?,
+        name: args.name.clone(),
+    };
+    if let Some(key) = &args.key {
+        let node = keyed_node(data, key, args.node.as_deref())?;
+        let server = Server::new(agent, node).started().await;
+        return serve(server.map_err(anyhow::Error::msg)?).await;
+    }
     let config = data.load_config().context("cannot read config.json")?;
     ensure!(
         config.local_clients,
-        "this node refuses local clients (localClients is false), so the agents on its machine cannot use its tools; they wait for agent keys (agency#1167, step 2)"
+        "this node refuses local clients (localClients is false), so the agents on its machine reach its tools with keys of their own: make one with agency agent-key new, have the node's owner grant it, and start this server with --key"
     );
     let base = loopback_base(&config.listen)?;
     let node = LoopbackNode::new(base.clone()).map_err(anyhow::Error::msg)?;
     let about = node.get("/api/about").await.map_err(anyhow::Error::msg)?;
     check_offers(&about.body["capabilities"], args.reads_numbers, &base)?;
-    let agent = Agent {
-        org: Id::parse(&args.org).map_err(anyhow::Error::msg)?,
-        team: Id::parse(&args.team).map_err(anyhow::Error::msg)?,
-        name: args.name,
-    };
+    serve(serving(agent, node, args.reads_numbers)).await
+}
+
+async fn serve<N: NodeCalls>(server: Server<N>) -> Result<()> {
     let input = tokio::io::BufReader::new(tokio::io::stdin());
-    serving(agent, node, args.reads_numbers)
+    server
         .serve(input, tokio::io::stdout())
         .await
         .context("stdio closed with an error")
 }
 
+/// The node to call with the key in `key_file`: the one at `url`, or the node of `data` over loopback.
+fn keyed_node(data: &DataDir, key_file: &Path, url: Option<&str>) -> Result<KeyedNode> {
+    let key = agent_key(key_file)?;
+    let (base, audience) = keyed_target(data, url)?;
+    KeyedNode::new(base, audience, key).map_err(anyhow::Error::msg)
+}
+
+/// Where calls signed with a key go, and the audience they are signed for: the node at `url`, or the node of `data`
+/// over loopback, each named by the id of the `url` it is configured with, which is the id it checks the audience
+/// against (its loopback address is not).
+fn keyed_target(data: &DataDir, url: Option<&str>) -> Result<(String, String)> {
+    let (base, configured) = match url {
+        Some(url) => (url.trim_end_matches('/').to_owned(), url.to_owned()),
+        None => {
+            let config = data
+                .load_config()
+                .context("cannot read config.json (or say --node)")?;
+            (loopback_base(&config.listen)?, config.url)
+        }
+    };
+    let audience = node_id(&configured).with_context(|| {
+        format!("{configured} is not a node's URL (https, or http on loopback)")
+    })?;
+    Ok((base, audience))
+}
+
+/// The agent key in `path`: refused inside a git work tree, where it is one `git add` away from a repository, and read
+/// as ssh reads a private key (`key_file`).
+pub fn agent_key(path: &Path) -> Result<AccountKey> {
+    let path = std::path::absolute(path)
+        .with_context(|| format!("cannot make {} absolute", path.display()))?;
+    if let Some(tree) = crate::agent_key_cli::work_tree_of(&path) {
+        bail!(
+            "{} is inside the git work tree {}, one `git add` away from a repository: move it out (agency agent-key new writes outside one)",
+            path.display(),
+            tree.display()
+        );
+    }
+    let text = crate::key_file::read_private(&path)
+        .with_context(|| format!("the agent key {} is not used", path.display()))?;
+    AccountKey::from_encoded(&text)
+        .with_context(|| format!("{} is not an agent key", path.display()))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{check_offers, loopback_base, serving, Mcp};
+    use super::{agent_key, check_offers, keyed_target, loopback_base, serving, Mcp};
     use agency_node::mcp::{Agent, LoopbackNode};
     use agency_proto::Id;
     use clap::Parser;
@@ -189,5 +255,86 @@ mod tests {
         assert_eq!(loopback_base("[::1]:9").unwrap(), "http://localhost:9");
         assert!(loopback_base("192.168.1.2:4400").is_err());
         assert!(loopback_base("localhost").is_err());
+    }
+
+    #[test]
+    fn a_key_is_never_given_with_the_numbers_and_a_node_only_with_a_key() {
+        let parse = |flags: &[&str]| {
+            let mut words = vec!["agency", "--org", "acme", "--team", "web", "--as", "lead"];
+            words.extend(flags);
+            Command::try_parse_from(words).map(|_| ())
+        };
+        assert!(parse(&["--key", "/k"]).is_ok());
+        assert!(parse(&["--key", "/k", "--node", "https://work.example.com"]).is_ok());
+        assert!(
+            parse(&["--key", "/k", "--reads-numbers"]).is_err(),
+            "the numbers are the owner's"
+        );
+        assert!(
+            parse(&["--node", "https://work.example.com"]).is_err(),
+            "a node needs a key"
+        );
+    }
+
+    #[test]
+    fn a_key_file_others_can_read_or_one_in_a_work_tree_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        let key = agency_proto::AccountKey::from_seed([1; 32]);
+        let write = |path: &std::path::Path, mode: u32| {
+            std::fs::write(path, key.encoded() + "\n").unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        let own = dir.path().join("own.key");
+        write(&own, 0o600);
+        assert_eq!(agent_key(&own).unwrap().public(), key.public());
+        let open = dir.path().join("open.key");
+        write(&open, 0o644);
+        let said = format!("{:#}", agent_key(&open).unwrap_err());
+        assert!(said.contains("chmod 600"), "{said}");
+        let tree = dir.path().join("repo");
+        std::fs::create_dir_all(tree.join(".git")).unwrap();
+        let tracked = tree.join("agent.key");
+        write(&tracked, 0o600);
+        let said = agent_key(&tracked).unwrap_err().to_string();
+        assert!(said.contains("git work tree"), "{said}");
+        let not_a_key = dir.path().join("note.key");
+        std::fs::write(&not_a_key, "hello").unwrap();
+        std::fs::set_permissions(&not_a_key, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(agent_key(&not_a_key).is_err());
+    }
+
+    #[test]
+    fn without_node_a_key_is_sent_on_loopback_and_signed_for_the_url_the_node_is_configured_with() {
+        use agency_adapters::files::DataDir;
+        use agency_core::config::{Account, NodeConfig};
+        use agency_core::ports::ConfigStore;
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().join("node"));
+        let account = Account {
+            id: Id::parse("alice").unwrap(),
+            label: "ALICE".into(),
+        };
+        let config = NodeConfig::new(
+            "https://work.example.com",
+            "127.0.0.1:4400",
+            account,
+            "scrum",
+        );
+        data.save_config(&config).unwrap();
+        let (base, audience) = keyed_target(&data, None).unwrap();
+        assert_eq!(base, "http://127.0.0.1:4400");
+        assert_eq!(
+            audience,
+            agency_proto::client::node_id("https://work.example.com").unwrap()
+        );
+
+        let (base, audience) = keyed_target(&data, Some("https://other.example.com/")).unwrap();
+        assert_eq!(base, "https://other.example.com");
+        assert_eq!(
+            audience,
+            agency_proto::client::node_id("https://other.example.com/").unwrap()
+        );
     }
 }

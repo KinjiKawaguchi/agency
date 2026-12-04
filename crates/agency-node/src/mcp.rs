@@ -5,10 +5,13 @@
 //!
 //! On the node's machine a loopback client is the node's owner, so the agent's name is what `--as` says: the routes
 //! keep agents apart from each other's requests, and do not stand between a process of this machine and the owner.
+//! With an agent key (`KeyedNode`), each call is signed and the node holds it to the one agent the key was granted to.
+mod keyed_node;
 mod node_calls;
 mod org_messages;
 mod tools;
 
+pub use keyed_node::KeyedNode;
 pub use node_calls::{Answer, LoopbackNode, NodeCalls, REVIEW_TIMEOUT};
 
 use agency_proto::Id;
@@ -66,6 +69,25 @@ impl<N: NodeCalls> Server<N> {
         Self {
             reads_numbers: true,
             ..self
+        }
+    }
+
+    /// The server once the node answered a read of the agent's directory: a node that refuses it is said at the start,
+    /// not at the agent's first tool call. Every refusal of a call with an agent key is the same 404, so one says what it
+    /// can be.
+    pub async fn started(self) -> Result<Self, String> {
+        let path = format!("{}/directory", tools::agent_base(&self.agent));
+        let answer = self.node.get(&path).await?;
+        match answer.status {
+            200 => Ok(self),
+            404 => Err(format!(
+                "the node refused the key for {}/{}/{}: the node does not offer agent keys (agentKeys), no grant there holds this key for that agent (agency agent-key list on that node), the key was revoked or has expired, this computer's clock is more than 5 minutes behind the node's or 30 seconds ahead of it, or the node started less than 30 seconds ago",
+                self.agent.org, self.agent.team, self.agent.name
+            )),
+            status => Err(format!(
+                "the node answered {status} to a read of the agent's directory: {}",
+                answer.body["error"].as_str().unwrap_or("no reason given")
+            )),
         }
     }
 
