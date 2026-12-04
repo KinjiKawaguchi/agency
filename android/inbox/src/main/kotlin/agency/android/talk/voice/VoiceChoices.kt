@@ -14,6 +14,8 @@ data class VoiceChoices(val enabled: Boolean = true, val language: VoiceLanguage
         if (language == VoiceLanguage.JAPANESE) japaneseConsent else englishConsent
     fun agree(language: VoiceLanguage): VoiceChoices =
         if (language == VoiceLanguage.JAPANESE) copy(japaneseConsent = true) else copy(englishConsent = true)
+    fun consented(language: VoiceLanguage, servicePackage: String?): Boolean = consented(language)
+    fun agree(language: VoiceLanguage, servicePackage: String): VoiceChoices = agree(language)
     fun encode(): String {
         val fields = "${bit(enabled)}${when (language) {
             null -> '-'; VoiceLanguage.JAPANESE -> 'j'; VoiceLanguage.ENGLISH -> 'e'
