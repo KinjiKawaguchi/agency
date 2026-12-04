@@ -8,6 +8,7 @@ public struct OrganizationScreen: View {
     private let orgChart: OrgChartStore
     private let people: PeopleStore
     private let tickets: TicketsStore
+    private let outcomes: OutcomesStore?
     private let talk: TalkKit?
     private let onOpenDesk: () -> Void
     private let onOpenTeamDesk: (TeamScope) -> Void
@@ -30,13 +31,14 @@ public struct OrganizationScreen: View {
     ///   - onOpenOrgResults: shows the evaluation of one org, a link on the same heading.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>, unitToOpen: Binding<UnitRoute?> = .constant(nil), onOpenDesk: @escaping () -> Void,
+        orgChart: OrgChartStore, people: PeopleStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkKit? = nil, page: Binding<OrganizationPage>, unitToOpen: Binding<UnitRoute?> = .constant(nil), onOpenDesk: @escaping () -> Void,
         onOpenTeamDesk: @escaping (TeamScope) -> Void, onOpenOrgResults: @escaping (String) -> Void, onOpenConversation: @escaping (ConversationRoute) -> Void = { _ in },
         onSignInAgain: @escaping () -> Void, extraPage: @escaping (OrganizationPage) -> AnyView = { _ in AnyView(EmptyView()) }
     ) {
         self.orgChart = orgChart
         self.people = people
         self.tickets = tickets
+        self.outcomes = outcomes
         self.talk = talk
         _page = page
         _unitToOpen = unitToOpen
@@ -77,7 +79,7 @@ public struct OrganizationScreen: View {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
                 case .units:
-                    UnitsPage(store: orgChart, tickets: tickets, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
+                    UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:
@@ -90,6 +92,7 @@ public struct OrganizationScreen: View {
             // Whether the tasks page and the "Talk to" of a card are offered is known only after the node has answered the owner.
             .task {
                 await tickets.refresh()
+                await outcomes?.refresh()
                 await talk?.store.refresh()
             }
             #if os(iOS)
