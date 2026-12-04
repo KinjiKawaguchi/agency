@@ -93,6 +93,40 @@ fn is_digit_or_capital(byte: &u8) -> bool {
     byte.is_ascii_digit() || byte.is_ascii_uppercase()
 }
 
+/// How many signs together may stand between two groups of a token read loosely.
+const LOOSE_GAP: usize = 3;
+
+/// Whether `text` holds a token of `TOKENS` whose start is written as it is (`ghp_`, `sk-ant-`), with any signs that
+/// are no ASCII letter or digit between the groups of its value, at most 3 together (`ghp_/Ab3d/Ef6h…`), skipped. A
+/// value read so must have a digit or a capital, as prose after a token's start has none as often as a token has one.
+pub(super) fn any_loose(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    TOKENS.iter().any(|token| {
+        token.starts.iter().any(|start| {
+            (0..bytes.len())
+                .filter(|at| bytes[*at..].starts_with(start.as_bytes()))
+                .any(|at| {
+                    let value = loose_value(&text[at + start.len()..], token);
+                    value.len() >= token.least && value.iter().any(is_digit_or_capital)
+                })
+        })
+    })
+}
+
+/// The characters of a token's value at the start of `rest`, with the signs between them skipped.
+fn loose_value(rest: &str, token: &Token) -> Vec<u8> {
+    let mut gap = 0;
+    rest.chars()
+        .take_while(|char| {
+            let is_value = char.is_ascii_alphanumeric();
+            gap = if is_value { 0 } else { gap + 1 };
+            gap <= LOOSE_GAP && (!is_value || (token.set)(*char as u8))
+        })
+        .filter(char::is_ascii_alphanumeric)
+        .map(|char| char as u8)
+        .collect()
+}
+
 /// `-----BEGIN`, capitals and digits, `PRIVATEKEY`, `BLOCK` or not, and `-----`.
 fn has_private_key_block(bare: &[u8]) -> bool {
     const BEGIN: &[u8] = b"-----BEGIN";
