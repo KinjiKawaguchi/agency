@@ -600,8 +600,9 @@ pub fn mark_confirmed(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Resu
 /// `mark_confirmed` leaves such a claim, whichever way the owner confirmed it, and the claim's end may have passed
 /// since, so neither the owner's list nor the person's screen shows it any more. Nobody has to confirm again.
 pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
-    // A signing run holds the node's write lock from the publish to the mark: this waits for it, so it never marks a
-    // claim ahead of the run that would.
+    // Every other writer of a claim (a signing run, `confirm`, `reject`) holds the node's write lock: this waits for
+    // them, so that what it read of a claim is still what is kept when it saves it, and a claim `reject` dropped is not
+    // written back. A run whose claim this marked first is not failed: `mark_confirmed` takes it as done.
     let _guard = node.write_lock().lock().await;
     let mut marked = vec![];
     for (digest, mut record) in node.store().claims() {
