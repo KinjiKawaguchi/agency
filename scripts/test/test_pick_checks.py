@@ -105,7 +105,9 @@ class RulesTest(unittest.TestCase):
 
     def test_talk_retirement_host_and_storage_select_the_lifecycle_proof(self):
         for path in ('android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt',
-                     'android/app/src/main/kotlin/agency/android/app/talk/storage/HostTalkStorage.kt'):
+                     'android/app/src/main/kotlin/agency/android/app/talk/storage/HostTalkStorage.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/host/HostMessages.kt',
+                     'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'android', 'proofs'})
 
