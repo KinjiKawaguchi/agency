@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import org.junit.Assert.*
 import org.junit.Test
 
-@org.junit.Ignore("#1857: message POST criteria")
 class MessagePostHttpCriteriaTest {
     @Test fun actualHttpKeepsAdmissionAtTheHomeAndNeverFollowsEitherRedirect() {
         for (sessionRedirect in listOf(false, true)) withServer { server, address ->
