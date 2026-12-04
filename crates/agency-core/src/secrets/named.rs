@@ -1,5 +1,6 @@
 //! What is read on the text as it was written, with its word boundaries: a bearer token, and a key of Agency next to a
 //! word that names a key. Words run together would make these match prose, so they are never read without breaks.
+use super::encoded::decoded_base64;
 use super::{gap_ends, is_base64, is_space, is_word_edge, run_end, starts_with_any_case};
 
 /// The words that name a key, any case, each with what may stand between its two words.
@@ -114,31 +115,6 @@ const EXAMPLE_PASSWORDS: [&str; 13] = [
 /// Whether a URL's user and password are both example words.
 fn is_example(user: &str, password: &str) -> bool {
     EXAMPLE_USERS.contains(&user) && EXAMPLE_PASSWORDS.contains(&password)
-}
-
-/// Standard base64 decoded, with no padding and the bits that make no whole byte dropped.
-fn decoded_base64(encoded: &[u8]) -> Vec<u8> {
-    let value = |byte: u8| match byte {
-        b'A'..=b'Z' => byte - b'A',
-        b'a'..=b'z' => byte - b'a' + 26,
-        b'0'..=b'9' => byte - b'0' + 52,
-        b'+' => 62,
-        _ => 63,
-    };
-    let (bytes, _, _) = encoded.iter().fold(
-        (Vec::new(), 0u32, 0u32),
-        |(mut bytes, bits, count), byte| {
-            let (bits, count) = ((bits << 6) | u32::from(value(*byte)), count + 6);
-            match count >= 8 {
-                true => {
-                    bytes.push((bits >> (count - 8)) as u8);
-                    (bytes, bits & ((1 << (count - 8)) - 1), count - 8)
-                }
-                false => (bytes, bits, count),
-            }
-        },
-    );
-    bytes
 }
 
 /// Where a key of Agency's shape that starts at `start` ends: 43 characters of base64 and `=`.

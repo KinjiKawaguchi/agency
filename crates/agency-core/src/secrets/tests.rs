@@ -78,7 +78,8 @@ const LOOKALIKES: &str = "\
     СC ТT ХX аa еe оo рp сc уy хx ѕs іi \
     јj ҮY һh ӏl ԁd ԚQ ԛq ԜW ԝw զq հh ոn \
     սu ցg օo ᎢT ᎪA ᎫJ ᎬE ᎳW ᎷM ᎻH ᏀG ᏃZ \
-    ᏙV ᏚS ᏞL ᏟC ᏢP ᏦK ᏴB ‐- ‒- –- ⁃- −-";
+    ᏙV ᏚS ᏞL ᏟC ᏢP ᏦK ᏴB ạa ‐- ‒- –- —- \
+    ⁃- −- ⲟo ⲣp ꓗK ꓮA ꜱs ꞡg";
 
 #[test]
 fn the_lookalike_table_holds_these_characters_and_no_other() {
