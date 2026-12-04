@@ -2,6 +2,7 @@ package agency.android.app.settings.voice
 
 import agency.android.talk.voice.VoiceChoices
 import agency.android.talk.voice.VoiceLanguage
+import agency.android.talk.voice.VoiceMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -17,6 +18,7 @@ internal class VoicePreferences(private val store: VoiceChoiceStore) {
     val state: StateFlow<VoiceChoices> = mutable
     fun setEnabled(enabled: Boolean) = change(state.value.copy(enabled = enabled))
     fun setLanguage(language: VoiceLanguage) = change(state.value.copy(language = language))
+    fun setMode(language: VoiceLanguage, mode: VoiceMode) = Unit
     fun agree(language: VoiceLanguage) = change(state.value.agree(language))
 
     private fun change(next: VoiceChoices) {

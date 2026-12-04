@@ -15,12 +15,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
-enum class VoiceAvailability { CHECKING, UNAVAILABLE, LOCAL, SERVICE }
+enum class VoiceAvailability { CHECKING, UNAVAILABLE, LOCAL, SERVICE, BOTH }
 
 @Composable
 fun VoiceSettingsPane(choices: VoiceChoices, availability: VoiceAvailability, words: TalkWords,
     uiLanguage: String, onEnabled: (Boolean) -> Unit, onLanguage: (VoiceLanguage) -> Unit,
-    onAgree: (VoiceLanguage) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    onAgree: (VoiceLanguage) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
+    onMode: (VoiceMode) -> Unit = {}) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp)
         .semantics { paneTitle = words.text("voice.use") }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -56,7 +57,7 @@ private fun VoiceSettingDetails(choices: VoiceChoices, availability: VoiceAvaila
     }
     when (availability) {
         VoiceAvailability.CHECKING -> VoiceSettingNote(words.text("voice.checking"))
-        VoiceAvailability.LOCAL -> VoiceSettingNote(words.text("voice.onDevice"))
+        VoiceAvailability.LOCAL, VoiceAvailability.BOTH -> VoiceSettingNote(words.text("voice.onDevice"))
         VoiceAvailability.SERVICE -> Column(Modifier.testTag("voice-consent"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(words.text("voice.note"), style = MaterialTheme.typography.bodyMedium)
             if (choices.consented(language)) VoiceSettingNote(words.text("voice.agreed"))

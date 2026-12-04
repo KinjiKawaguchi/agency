@@ -15,17 +15,19 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
 class VoiceSettingsPaneTest {
+    private fun serviceChoices() = VoiceChoices(japaneseMode = VoiceMode.SERVICE, englishMode = VoiceMode.SERVICE)
+
     @get:Rule val compose = createComposeRule()
 
     @Test fun `the single voice pane changes language and agrees only on an explicit press`() {
-        var choices by mutableStateOf(VoiceChoices())
+        var choices by mutableStateOf(serviceChoices())
         var language by mutableStateOf("en")
         var closes = 0
         compose.setContent { InboxTheme { VoiceSettingsPane(choices, VoiceAvailability.SERVICE, TalkWords.forLanguage(language),
             language, { choices = choices.copy(enabled = it) }, { choices = choices.copy(language = it) },
             { choices = choices.agree(it) }, { closes++ }) } }
         for (ui in listOf("en", "ja")) {
-            compose.runOnIdle { language = ui; choices = VoiceChoices() }
+            compose.runOnIdle { language = ui; choices = serviceChoices() }
             val agree = if (ui == "ja") "同意する" else "Agree"
             compose.runOnIdle { assertFalse(choices.englishConsent); assertFalse(choices.japaneseConsent) }
             compose.onNodeWithText(agree).performScrollTo().performClick()
