@@ -52,7 +52,7 @@ function PaceFact({ reading, forecast, now, threshold }: PaceProps) {
   if (reading.utilization >= 100) return null
   if (forecast.hitAt !== undefined) {
     return (
-      <span className="sub-fact is-amber">
+      <span className="sub-fact is-amber" title={t.funding.limitTitle}>
         <Icon name="clock" />
         {t.funding.reachesThreshold(fmt.percent(100), fmt.dateTime(forecast.hitAt))}
       </span>

@@ -95,6 +95,7 @@ describe('a subscription card', () => {
     show({ windows: [reading('sevenDay', 42, 60)] })
     const fact = within(facts()).getByText(/^100% at /)
     expect(fact).toHaveClass('is-amber')
+    expect(fact).toHaveAttribute('title', 'When this pace uses up the whole allowance')
     expect(fact).toHaveTextContent(new RegExp(`^100% at ${new Date(NOW + 28 * HOUR).toLocaleString('en-US', { month: 'short', day: 'numeric' })}`))
     expect(facts().textContent).not.toMatch(/About|240/)
   })
@@ -171,5 +172,16 @@ describe('a subscription card', () => {
     expect(within(facts()).getByText(/^リセット .+（あと 3 日 12 時間）$/)).toBeInTheDocument()
     expect(screen.getByTitle('ノードの申告で、確かめられません')).toHaveTextContent('ノードB の 契約B と同じ')
     expect(document.body.textContent).not.toMatch(/達します|ごろ/)
+  })
+})
+
+describe('the title of the limit fact in Japanese', () => {
+  it('says what the time is', () => {
+    render(
+      <I18nProvider initial="ja">
+        <SubscriptionCard source={source} now={NOW} windows={[reading('sevenDay', 42, 60)]} />
+      </I18nProvider>,
+    )
+    expect(document.querySelector('.sub-facts [title="このペースで枠を使い切る時刻"]')).toHaveTextContent(/ に 100%$/)
   })
 })

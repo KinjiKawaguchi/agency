@@ -2,6 +2,7 @@
 export const funding = {
   reachesThreshold: (percent: string, time: string) => `${percent} at ${time}`,
   reachesThresholdTitle: 'When this pace reaches the threshold',
+  limitTitle: 'When this pace uses up the whole allowance',
   expected: (percent: string) => `About ${percent} by the reset`,
   expectedTitle: 'Expected by the reset',
   noPace: 'No pace yet',
