@@ -1,11 +1,12 @@
 """The rules for jobs on the self-hosted runners (self_hosted_routing.py) hold for the workflows of the repository, and the rules see what they are meant to see (#2201)."""
 
 import pathlib
+import tempfile
 import unittest
 
 import yaml
 
-from self_hosted_routing import Workflows
+from self_hosted_routing import Workflows, load_workflows
 
 WORKFLOW_DIR = pathlib.Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 READ = {'contents': 'read'}
@@ -34,8 +35,16 @@ def one(on: object, a_job: dict | None = None, **more: object) -> list[str]:
 
 class TheWorkflowsOfTheRepository(unittest.TestCase):
     def test_no_job_that_can_run_self_hosted_breaks_a_rule(self) -> None:
-        documents = {path.name: yaml.safe_load(path.read_text()) or {} for path in sorted(WORKFLOW_DIR.glob('*.yml'))}
-        self.assertEqual(problems(documents), [])
+        self.assertEqual(problems(load_workflows(WORKFLOW_DIR)), [])
+
+    def test_both_extensions_are_loaded_and_judged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ('a.yml', 'b.yaml'):
+                (pathlib.Path(directory) / name).write_text(yaml.safe_dump(doc('schedule', {'j': job()})))
+            (pathlib.Path(directory) / 'c.txt').write_text('on: schedule')
+            documents = load_workflows(pathlib.Path(directory))
+        self.assertEqual(sorted(documents), ['a.yml', 'b.yaml'])
+        self.assertEqual(len(problems(documents)), 2)
 
 
 class Triggers(unittest.TestCase):
@@ -83,6 +92,27 @@ class ReusableWorkflows(unittest.TestCase):
         self.assertEqual(len(problems(documents)), 1)
 
 
+class CallsByFullName(unittest.TestCase):
+    def test_a_workflow_called_by_its_full_name_is_a_call(self) -> None:
+        for uses in ('owner/repo/.github/workflows/callee.yml@main', 'owner/repo/.github/workflows/callee.yml@0123abcd'):
+            callee = doc('workflow_call', {'j': job()})
+            qualifying = {'callee.yml': callee, 'a.yml': doc('push', {'c': {'uses': uses}})}
+            self.assertEqual(problems(qualifying), [], uses)
+            for bad in ('pull_request_target', 'schedule'):
+                self.assertEqual(len(problems({'callee.yml': callee, 'a.yml': doc('push', {'c': call('callee.yml')}), 'b.yml': doc(bad, {'c': {'uses': uses}})})), 1, (uses, bad))
+
+    def test_secrets_passed_by_a_call_by_full_name_are_judged_too(self) -> None:
+        for secrets in ('inherit', {'T': 'x'}):
+            documents = {'callee.yml': doc('workflow_call', {'j': job()}),
+                         'a.yml': doc('push', {'c': {'uses': 'owner/repo/.github/workflows/callee.yml@main', 'secrets': secrets}})}
+            self.assertEqual(len(problems(documents)), 1, secrets)
+
+    def test_a_workflow_of_another_name_is_not_taken_for_ours(self) -> None:
+        documents = {'callee.yml': doc('workflow_call', {'j': job()}), 'a.yml': doc('push', {'c': call('callee.yml')}),
+                     'b.yml': doc('schedule', {'c': {'uses': 'owner/repo/.github/workflows/other.yml@main', 'secrets': 'inherit'}})}
+        self.assertEqual(problems(documents), [])
+
+
 class Steps(unittest.TestCase):
     def test_a_container_or_services_is_a_problem(self) -> None:
         self.assertEqual(len(one('push', job(container='x'))), 1)
@@ -93,15 +123,50 @@ class Steps(unittest.TestCase):
             self.assertEqual(len(one('push', job(steps=[{'run': step}]))), 1, step)
         self.assertEqual(len(one('push', job(steps=[{'uses': 'docker/build-push-action@v6'}]))), 1)
 
-    def test_a_literal_label_is_found_and_a_hosted_job_is_left_alone(self) -> None:
-        self.assertEqual(len(one('schedule', job(**{'runs-on': ['self-hosted', 'freccia-linux']}))), 1)
+    def test_a_hosted_job_is_left_alone(self) -> None:
         hosted = {'runs-on': 'ubuntu-latest', 'container': 'x', 'steps': [{'run': 'sudo docker run x'}], 'permissions': {'contents': 'write'}}
         self.assertEqual(one('schedule', hosted), [])
 
 
+class WhichJobsAreJudged(unittest.TestCase):
+    """A job is judged unless its runs-on is plainly a GitHub-hosted label: everything else counts as self-hosted."""
+
+    def judged(self, runs_on: object, **more: object) -> bool:
+        # a workflow that is triggered by something not allowed: whatever is judged is reported
+        return bool(one('schedule', {'runs-on': runs_on, 'steps': [], 'permissions': {}, **more}))
+
+    def test_literal_hosted_labels_are_not_judged(self) -> None:
+        for label in ('ubuntu-latest', 'ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2022', 'macos-14', 'macos-latest', 'UBUNTU-LATEST', ['ubuntu-latest'], ['ubuntu-24.04', 'ubuntu-latest']):
+            self.assertFalse(self.judged(label), label)
+
+    def test_every_other_label_is_judged(self) -> None:
+        for label in ('self-hosted', ['Linux', 'X64'], ['self-hosted', 'Linux', 'X64'], 'freccia-linux', 'Freccia-Linux', 'FRECCIA-LINUX', ['ubuntu-latest', 'self-hosted'],
+                      'linux', 'custom', 'ubuntu', 'ubuntu-', '', '${{ vars.LINUX_RUNNER }}', '${{ inputs.runner }}', '${{ matrix }}', 'ubuntu-latest ', {'group': 'x'},
+                      {'group': 'x', 'labels': ['ubuntu-latest']}, 5, None, ['ubuntu-latest', 5]):
+            self.assertTrue(self.judged(label), label)
+
+    def test_a_matrix_is_judged_by_its_values(self) -> None:
+        reference = '${{ matrix.r }}'
+        for matrix in ({'r': ['ubuntu-24.04', 'windows-2022']}, {'include': [{'r': 'ubuntu-24.04'}, {'r': 'ubuntu-24.04-arm', 'arch': 'arm64'}]},
+                       {'r': ['ubuntu-latest'], 'include': [{'r': 'macos-14'}]}):
+            self.assertFalse(self.judged(reference, strategy={'matrix': matrix}), matrix)
+        for matrix in ({'r': ['freccia-linux']}, {'r': ['ubuntu-latest', 'freccia-linux']}, {'include': [{'r': 'freccia-linux'}]}, {'r': ['ubuntu-latest'], 'include': [{'r': 'self-hosted'}]},
+                       {'other': ['ubuntu-latest']}, {'r': '${{ fromJSON(inputs.list) }}'}, '${{ fromJSON(inputs.m) }}', {'r': ['ubuntu-latest'], 'include': '${{ x }}'}, {}, {'r': []}):
+            self.assertTrue(self.judged(reference, strategy={'matrix': matrix}), matrix)
+        self.assertTrue(self.judged(reference))                                 # no strategy at all
+        self.assertTrue(self.judged(reference, strategy='${{ x }}'))
+        self.assertTrue(self.judged(['ubuntu-latest', reference], strategy={'matrix': {'r': ['freccia-linux']}}))
+
+    def test_a_judged_job_in_a_workflow_with_a_forbidden_trigger_or_shape_is_a_problem(self) -> None:
+        for runs_on in ('self-hosted', ['Linux', 'X64'], '${{ matrix.r }}', 'Freccia-Linux', '${{ inputs.r }}'):
+            bad = {'runs-on': runs_on, 'steps': [{'run': 'sudo make'}], 'container': 'x', 'permissions': {'contents': 'write', 'id-token': 'write'},
+                   'strategy': {'matrix': {'r': ['freccia-linux']}}}
+            self.assertGreaterEqual(len(one({'pull_request_target': None, 'workflow_run': None}, bad)), 4, runs_on)
+
+
 class ReleaseJobs(unittest.TestCase):
     def test_the_release_and_publish_jobs_stay_hosted(self) -> None:
-        for name, job_id in (('android-release.yml', 'build'), ('desktop-release.yml', 'crate'), ('desktop-release.yml', 'sign-windows'),
+        for name, job_id in (('android-release.yml', 'build'), ('desktop-release.yml', 'crate'), ('desktop-release.yml', 'sign-windows'), ('android-release.yaml', 'build'),
                              ('android-play-internal.yml', 'verify'), ('repo.yml', 'release-snapshot'), ('sbom.yml', 'sbom'), ('resolve-ref.yml', 'any'),
                              ('release-snapshot.yml', 'any')):
             self.assertEqual(len(problems({name: doc('push', {job_id: job()})})), 1, (name, job_id))
