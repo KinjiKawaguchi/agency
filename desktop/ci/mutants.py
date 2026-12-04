@@ -125,6 +125,8 @@ subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=T
 
 subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
 
+subprocess.run([sys.executable, str(root / "ci" / "decide_mutants.py")], check=True)
+
 for name, file, deciding, replacement, test in [
     ("startup-identity", "startup.rs", 'ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?',
      'ClientIdentity::current("999999.0.0", None)?', "discovery_uses_the_binary_version_and_only_the_about_route"),
