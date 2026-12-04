@@ -26,13 +26,16 @@ describe('recently decided', () => {
     const [held] = (await recent()).getAllByRole('listitem')
     expect(held).toHaveTextContent('Which hosting plan should the landing page use?')
     expect(held).not.toHaveTextContent(/try|tried|error|delivered/i)
+    // A decision the node holds says nothing of a refusal: it is on its way.
+    expect(held).not.toHaveTextContent('did not accept')
+    expect((held as HTMLElement).querySelector('.decided-detail')).toBeNull()
   })
 
   it('gives the reason a team’s node refused a decision', async () => {
     renderApp()
     const refused = (await recent()).getAllByRole('listitem')[1]
     expect(refused).toHaveTextContent('Could not be sent')
-    expect(refused).toHaveTextContent('The team’s node refused it: That request was already decided.')
+    expect(refused).toHaveTextContent('The node did not accept it: That request was already decided.')
     // What the node refused has no button here: it is in the log, not kept by this browser.
     expect(within(refused as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
   })

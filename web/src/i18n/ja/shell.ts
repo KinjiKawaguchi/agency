@@ -16,6 +16,13 @@ export const app: Messages['app'] = {
   unreachable: 'ノードに接続できません。少し待って、もう一度試してください。',
   refused: 'ノードは、答えを渡しませんでした。',
   couldNotAnswer: 'ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。',
+  writeForbidden: 'このノードでは、この操作は許されていません。',
+  writeGone: '対象は、もうありません。開き直して、確かめてください。',
+  writeTooLarge: '大きすぎて、ノードが受け取れません。小さくしてください。',
+  writeBusy: 'ノードが、受け付ける速さを抑えています。少し待って、もう一度試してください。',
+  writeNotAccepted: 'ノードが受け付けませんでした。',
+  writeRefused: (reason: string) => `ノードが受け付けませんでした: ${reason}`,
+  writeFailure: (head: string, tail: string) => `${head}${tail}`,
   signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',

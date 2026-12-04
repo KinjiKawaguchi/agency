@@ -7,6 +7,7 @@ import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import { decisionsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
+import { writeTail } from '../api/writeFailure'
 import { printable } from '../shared/printable'
 import type { OutboxEntry } from '../outbox/entry'
 import { nextTryIn } from '../outbox/nextTry'
@@ -27,7 +28,7 @@ function teamLabelOf(me: Me, entry: { org: string; team: string }): string {
 /** What the node says about a decision it refused. A decision it holds and has not delivered is not told: it is on its way, and the owner has nothing to do. */
 function StateDetail({ state }: { state: DecisionState }) {
   const { t } = useI18n()
-  return state.kind === 'refused' ? <p className="decided-detail">{t.desk.recent.refusedDetail(state.message)}</p> : null
+  return state.kind === 'refused' ? <p className="decided-detail">{writeTail(t, 409, state.message)}</p> : null
 }
 
 const NAMED_PRIORITIES = ['highest', 'high', 'medium', 'low', 'deferred'] as const
@@ -100,7 +101,7 @@ function KeptRow({ entry, teamLabel }: { entry: OutboxEntry; teamLabel: string }
       {isFailed ? (
         <>
           <p className="decided-detail">{text.refusedLead}</p>
-          {entry.reason === undefined || printable(entry.reason) === '' ? null : <p className="decided-detail">{printable(entry.reason)}</p>}
+          <p className="decided-detail">{writeTail(t, entry.status, entry.reason)}</p>
           <p className="decided-detail">{text.discardNote}</p>
           <div className="decided-acts">
             <button className="btn primary" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>
