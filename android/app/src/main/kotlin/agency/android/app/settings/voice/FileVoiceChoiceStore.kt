@@ -14,7 +14,7 @@ internal class FileVoiceChoiceStore(private val directory: File,
     override fun read(): String? = try {
         Files.newInputStream(target.toPath()).use { input ->
             // One extra byte distinguishes a valid record from an unbounded or trailing payload.
-            val bytes = ByteArray(6)
+            val bytes = ByteArray(8)
             var size = 0
             while (size < bytes.size) {
                 val count = input.read(bytes, size, bytes.size - size)

@@ -1,5 +1,7 @@
 package agency.android.app.talk.voice
 
+import agency.android.talk.voice.VoiceMode
+
 import agency.android.client.talk.ConversationKey
 import agency.android.talk.voice.VoiceLanguage
 import android.speech.RecognitionListener
@@ -27,10 +29,10 @@ class VoiceCaptureTest {
     @Test fun `service consent enabled permission and a visible target each independently gate creation`() {
         for ((gate, result) in listOf(
             readyGate().copy(enabled = false) to VoicePress.SETTINGS,
-            readyGate().copy(consented = false) to VoicePress.SETTINGS,
+            readyGate().copy(selections = serviceChoices(false)) to VoicePress.SETTINGS,
             readyGate().copy(microphoneAllowed = false) to VoicePress.PERMISSION,
             readyGate().copy(target = null) to VoicePress.UNAVAILABLE,
-            readyGate().copy(mode = null) to VoicePress.UNAVAILABLE,
+            readyGate().copy(availability = VoiceAvailability(false, false)) to VoicePress.UNAVAILABLE,
         )) {
             val f = CaptureFixture(gate)
             assertEquals(result, f.capture.press())
@@ -41,7 +43,7 @@ class VoiceCaptureTest {
     }
 
     @Test fun `local capture needs permission but no service consent and never falls back`() {
-        val f = CaptureFixture(readyGate().copy(mode = VoiceMode.LOCAL, consented = false))
+        val f = CaptureFixture(readyGate().copy(selections = VoiceSelections()))
         assertEquals(VoicePress.STARTED, f.capture.press())
         assertEquals(listOf(VoiceMode.LOCAL), f.modes)
         f.sessions.single().listener.onError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
@@ -69,8 +71,8 @@ class VoiceCaptureTest {
             target.copy(session = "renewed"), target.copy(conversation = target.conversation.copy(talkWith = "other")),
             target.copy(draftRevision = 2), target.copy(cursor = 7), target.copy(language = VoiceLanguage.JAPANESE))
         val changed = targets.map { original.copy(target = it) } + listOf(
-            original.copy(target = null), original.copy(enabled = false), original.copy(consented = false),
-            original.copy(microphoneAllowed = false), original.copy(mode = VoiceMode.LOCAL))
+            original.copy(target = null), original.copy(enabled = false), original.copy(selections = serviceChoices(false)),
+            original.copy(microphoneAllowed = false), original.copy(selections = VoiceSelections()))
         for (gate in changed) {
             val f = CaptureFixture(); f.capture.press(); val session = f.sessions.single()
             f.gate = gate
@@ -96,7 +98,7 @@ class VoiceCaptureTest {
     }
 
     @Test fun `creation failure never switches mode and a changed gate cannot start the created service`() {
-        val failed = CaptureFixture(readyGate().copy(mode = VoiceMode.LOCAL))
+        val failed = CaptureFixture(readyGate().copy(selections = VoiceSelections()))
         failed.onCreate = { throw SecurityException("provider text") }
         failed.capture.press()
         assertEquals(listOf(VoiceMode.LOCAL), failed.modes)
@@ -145,7 +147,10 @@ class VoiceCaptureTest {
 }
 
 internal fun readyGate() = VoiceGate(VoiceTarget("https://home.example.test", "owner", "session-1",
-    ConversationKey("acme", "app", "worker"), 1, 3, VoiceLanguage.ENGLISH), VoiceMode.SERVICE, true, true, true)
+    ConversationKey("acme", "app", "worker"), 1, 3, VoiceLanguage.ENGLISH), serviceChoices(true), true, VoiceAvailability(true, true), true)
+
+internal fun serviceChoices(consented: Boolean) = VoiceSelections(
+    VoiceSelection(VoiceMode.SERVICE, consented), VoiceSelection(VoiceMode.SERVICE, consented))
 
 internal class CaptureFixture(var gate: VoiceGate = readyGate()) {
     val modes = mutableListOf<VoiceMode>()

@@ -768,7 +768,9 @@ recognition-service visibility; the microphone button, permission launcher,
 settings and composer connection remain separate work.
 
 `VoiceSettingsPane` is the reusable voice-only settings content: enabled state,
-spoken language and explicit service consent for each language. The approved
+spoken language, an explicit local/service choice and service consent for each
+language. Availability never changes a choice; an unavailable chosen mode stays
+selected and has its own quiet explanation. Both languages default to local. The approved
 Android consent states that a service may send audio away and the app may be
 handed buffers, but ignores them; only message text reaches the home node on
 Send. The catalog binds shared words to the web and pins the Android sentences.
@@ -777,9 +779,10 @@ Send. The catalog binds shared words to the web and pins the Android sentences.
 microphone-permission or recognition API. A failed write retains the choice in
 that owner only. Missing, unreadable and invalid records grant no consent.
 `FileVoiceChoiceStore`, in the settings package outside the audio callbacks,
-keeps a five-byte versioned record (enabled, optional language, two consent bits)
-in `voice-choices`, using file sync before atomic replacement. It reads at most
-six bytes to reject trailing data. Interrupted temporary files are never read.
+keeps a versioned record in `voice-choices` (enabled, optional language, two
+consent bits, and two mode bits when service is chosen). Five-byte records mean
+local for both languages, even with consent; seven-byte records keep each mode.
+File sync precedes atomic replacement; an eight-byte read rejects trailing data. Interrupted temporary files are never read.
 These are convenience preferences: loss of a replacement on power failure can
 restore a previously kept choice. The host must provide a private no-backup
 directory and serialize changes; no production entry point constructs this store

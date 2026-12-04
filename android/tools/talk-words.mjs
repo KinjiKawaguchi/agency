@@ -4,6 +4,11 @@ import assert from 'node:assert/strict'
 
 const native = {
   en: {
+    "voice.mode": "How speech is turned into text",
+    "voice.local": "On this Android device",
+    "voice.service": "Android’s speech recognition service",
+    "voice.localUnavailable": "This Android device cannot turn speech into text itself.",
+    "voice.serviceUnavailable": "Android’s speech recognition service is not available. You can keep typing.",
     "voice.unavailable": "This app cannot turn speech into text.",
     "voice.onDevice": "What you say is turned into text on this Android device, without sending it away.",
     "voice.checking": "Checking where this app turns speech into text.",
@@ -27,6 +32,11 @@ const native = {
     'composer.custodyTakes': 'This team takes messages only from a key kept in {taken}. This app’s key is kept in {own}, so what you send is shown as not delivered.',
   },
   ja: {
+    "voice.mode": "文字にする方法",
+    "voice.local": "この Android の中",
+    "voice.service": "Android の音声認識サービス",
+    "voice.localUnavailable": "この Android の中では、話した言葉を文字にできません。",
+    "voice.serviceUnavailable": "Android の音声認識サービスは、使えません。入力は続けられます。",
     "voice.unavailable": "このアプリは、話した言葉を文字にできません。",
     "voice.onDevice": "話した言葉を、外へ送らず、この Android の中で文字にします。",
     "voice.checking": "このアプリが、どこで話した言葉を文字にするかを調べています。",

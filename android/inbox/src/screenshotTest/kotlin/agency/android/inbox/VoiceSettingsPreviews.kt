@@ -23,7 +23,7 @@ import com.android.tools.screenshot.PreviewTest
 annotation class VoiceSettingsPreviews
 
 @Composable
-private fun VoiceSettingsExample(choices: VoiceChoices = VoiceChoices(), where: VoiceAvailability = VoiceAvailability.SERVICE) {
+private fun VoiceSettingsExample(choices: VoiceChoices = VoiceChoices(), where: VoiceAvailability = VoiceAvailability.BOTH) {
     val language = LocalConfiguration.current.locales[0].language
     InboxTheme {
         Surface {
@@ -36,7 +36,7 @@ private fun VoiceSettingsExample(choices: VoiceChoices = VoiceChoices(), where: 
 }
 
 @PreviewTest @VoiceSettingsPreviews @Composable
-fun VoiceServiceConsent() = VoiceSettingsExample()
+fun VoiceServiceConsent() = VoiceSettingsExample(serviceChoices())
 
 @PreviewTest @Preview(name = "off", widthDp = 390, locale = "ja") @Composable
 fun VoiceOff() = VoiceSettingsExample(VoiceChoices(enabled = false))
@@ -51,4 +51,12 @@ fun VoiceChecking() = VoiceSettingsExample(where = VoiceAvailability.CHECKING)
 fun VoiceUnavailable() = VoiceSettingsExample(where = VoiceAvailability.UNAVAILABLE)
 
 @PreviewTest @Preview(name = "agreed", widthDp = 390, locale = "ja") @Composable
-fun VoiceAgreed() = VoiceSettingsExample(VoiceChoices(japaneseConsent = true))
+fun VoiceAgreed() = VoiceSettingsExample(serviceChoices().copy(japaneseConsent = true))
+
+private fun serviceChoices() = VoiceChoices(japaneseMode = VoiceMode.SERVICE, englishMode = VoiceMode.SERVICE)
+
+@PreviewTest @VoiceSettingsPreviews @Composable
+fun VoiceLocalUnavailable() = VoiceSettingsExample(where = VoiceAvailability.SERVICE)
+
+@PreviewTest @VoiceSettingsPreviews @Composable
+fun VoiceServiceUnavailable() = VoiceSettingsExample(serviceChoices(), VoiceAvailability.LOCAL)

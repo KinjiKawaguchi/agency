@@ -98,5 +98,35 @@
         "active' = None /\\ pending' = pending\n        /\\ cancelled'"
       ]
     ]
+  },
+  {
+    "break": "borrow the other language consent",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "(mode = 0 \\/ consents[language])",
+        "(mode = 0 \\/ consents[1 - language])"
+      ]
+    ]
+  },
+  {
+    "break": "choose a mode from availability",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "/\\ visible \\in BOOLEAN /\\ mode = choices[language]",
+        "/\\ visible \\in BOOLEAN /\\ mode = IF available[0] THEN 0 ELSE 1"
+      ]
+    ]
+  },
+  {
+    "break": "ignore chosen mode availability",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "visible /\\ available[mode]",
+        "visible"
+      ]
+    ]
   }
 ]

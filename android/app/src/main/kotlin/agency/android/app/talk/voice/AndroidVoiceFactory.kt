@@ -1,5 +1,7 @@
 package agency.android.app.talk.voice
 
+import agency.android.talk.voice.VoiceMode
+
 import agency.android.talk.voice.VoiceLanguage
 import android.content.Context
 import android.content.Intent
@@ -9,13 +11,12 @@ import android.speech.SpeechRecognizer
 
 /** Explicit local recognition is a distinct service; its failure must never select a generic one. */
 internal class AndroidVoiceFactory(private val context: Context) : VoiceFactory {
-    fun available(): VoiceMode? = try {
-        when {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> VoiceMode.LOCAL
-            SpeechRecognizer.isRecognitionAvailable(context) -> VoiceMode.SERVICE
-            else -> null
-        }
-    } catch (_: RuntimeException) { null }
+    fun available() = VoiceAvailability(
+        local = offered { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) },
+        service = offered { SpeechRecognizer.isRecognitionAvailable(context) },
+    )
+
+    private fun offered(check: () -> Boolean): Boolean = try { check() } catch (_: RuntimeException) { false }
 
     override fun create(mode: VoiceMode): VoiceSession {
         val recognizer = when (mode) {
