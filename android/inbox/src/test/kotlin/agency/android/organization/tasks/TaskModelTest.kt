@@ -48,6 +48,22 @@ class TaskModelTest {
         assertEquals(listOf("inProgress", "backlog", "done", "unknown"), groups.keys.toList())
         assertEquals(listOf("first", "second", "low"), groups.getValue("backlog").map { it.item.ref })
     }
+    @Test fun projectLabelsFollowTheWebWithoutChangingTaskTextOrIdentity() {
+        for ((title, shown) in listOf("Epic: feat(ui): Clear screen" to "Clear screen",
+            "EPIC: fix!: Clear screen" to "Clear screen",
+            "Epic:\u3000feat(ui):\u00a0Clear screen" to "Clear screen", "plan: Clear screen" to "Clear screen",
+            "Plan: Clear screen" to "Plan: Clear screen", "Plain title" to "Plain title")) {
+            val child = item("child").copy(title = "feat: Preserve the task title")
+            val project = TaskProject(item("project").copy(title = title), listOf(child))
+            val answer = OrgTasks("acme", listOf(TeamTasks("app", listOf(project), emptyList())), emptySet())
+            val scoped = scopeTasks(chart(), "app", answer)
+            assertEquals(shown, scoped.projects.single().project.item.title)
+            assertEquals(shown, scoped.tasks.single().projectTitle)
+            assertEquals(child, scoped.tasks.single().item)
+            assertEquals(TaskKey("app", "project"), scoped.tasks.single().project)
+            assertEquals(title, answer.teams.single().projects.single().item.title)
+        }
+    }
     @Test fun projectFiltersUseTheProjectsOwnNodeValuesAndOrder() {
         val a = ListedProject("app", TaskProject(item("p1", state = "backlog", assignee = "Alice"), listOf(item("1", priority = "high"))))
         val b = ListedProject("site", TaskProject(item("p2", state = "inProgress", priority = "high"), emptyList()))
