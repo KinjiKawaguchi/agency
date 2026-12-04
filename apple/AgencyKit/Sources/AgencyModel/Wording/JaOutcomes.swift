@@ -26,6 +26,7 @@ extension Ja {
         public static func lastEntered(_ day: String) -> String { "最後に入れた数値: \(day)" }
         public static func lastNumber(_ value: String, day: String) -> String { "最後の数値: \(value)（\(day)）" }
         public static func trend(_ label: String) -> String { "\(label)の期間中の推移" }
+        public static let chartNoData = "数値なし"
         /// The name of a list of a KPI's numbers by day.
         public static let listed = "数値"
 
