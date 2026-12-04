@@ -365,9 +365,12 @@ class PrYml(unittest.TestCase):
     def test_a_base_change_runs_the_workflow_again_and_every_event_runs_everything(self) -> None:
         trigger = self.document.get('on', self.document.get(True))['pull_request']
         self.assertEqual(set(trigger['types']), {'opened', 'synchronize', 'reopened', 'edited'})
+        # An edit of the title or body runs no area (test_edit_events.py holds the condition): only `changes` knows of the event, the areas follow it, and
+        # pr-result is never skipped, since a skipped pr-result on a head can hide a failure.
         for name, job in self.document['jobs'].items():
-            if name.startswith('area-') or name in ('changes', 'pr-result'):
+            if name.startswith('area-') or name == 'pr-result':
                 self.assertNotIn('github.event.action', str(job.get('if', '')), f'{name} is skipped for some events: a skipped pr-result on a head can hide a failure')
+        self.assertEqual(self.document['jobs']['pr-result']['if'], 'always()')
 
     def test_pr_result_is_given_the_base_and_the_default_branch_of_the_repository(self) -> None:
         step = next(step for step in self.document['jobs']['pr-result']['steps'] if 'verdict' in step.get('run', ''))
@@ -377,7 +380,8 @@ class PrYml(unittest.TestCase):
     def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
         # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
-        self.assertEqual(self.document['concurrency'], {'group': 'pr-${{ github.event.pull_request.number || github.ref }}', 'cancel-in-progress': True})
+        # A push cancels the run before it; an edit of the title or body waits for it (test_edit_events.py).
+        self.assertEqual(self.document['concurrency']['group'], 'pr-${{ github.event.pull_request.number || github.ref }}')
 
 
 
