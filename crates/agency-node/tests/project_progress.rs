@@ -221,3 +221,28 @@ async fn a_team_whose_activity_cannot_be_read_is_unavailable_and_not_still() {
         "the memory runtime does not report activity"
     );
 }
+
+/// A team whose next page gives back only events it already gave, and still says there are more (here 600 events in
+/// one second: each next read starts a second before the last, so it reads the same 500 again), is cut, not complete.
+#[tokio::test]
+async fn a_team_that_answers_more_with_pages_it_already_gave_is_named_cut() {
+    let (alice, memory) = reporting(|alice| {
+        (0..600)
+            .map(|index| {
+                merged(
+                    alice,
+                    &format!("s-{index}"),
+                    2 * 3600,
+                    "app#1",
+                    "Sign in with a passkey",
+                )
+            })
+            .collect()
+    })
+    .await;
+    let (status, answer) = call(&alice, Method::GET, ROUTE, OWNER, None).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["cut"], json!(["app"]), "{answer}");
+    assert_eq!(answer["projects"][0]["counts"], json!([0, 500, 0, 0, 0]));
+    assert_eq!(memory.lock().unwrap().activity_asked.len(), 2);
+}
