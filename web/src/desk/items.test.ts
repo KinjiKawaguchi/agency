@@ -23,6 +23,17 @@ describe('openItems', () => {
     expect(openItems([teamOf(replied)]).map((item) => item.request.title)).toEqual(['Drop support for the old export format?', 'Add a second frontend agent', 'Which database should the app use in production?'])
   })
 
+  it('puts a request whose post time cannot be read after the ones that can be read in its group, never first', () => {
+    const questions = sampleTeamView.requests.filter((request) => request.kind === 'question')
+    const first = questions[0]
+    if (first === undefined) throw new Error('the sample has no question')
+    const broken = { ...first, title: 'Broken time', createdAt: 'x', thread: undefined }
+    const view = { ...sampleTeamView, requests: [broken, ...sampleTeamView.requests.map((request) => (request.kind === 'question' ? { ...request, title: `${request.title} (read)` } : request))] }
+    const titles = openItems([teamOf(view)]).filter((item) => item.group === 'question').map((item) => item.request.title)
+    expect(titles.at(-1)).toBe('Broken time')
+    expect(titles).toHaveLength(questions.length + 1)
+  })
+
   it('treats an absent addressee as the owner', () => {
     expect(openItems(views).every((item) => item.isMine)).toBe(true)
   })

@@ -1,0 +1,5 @@
+#![cfg_attr(miri, mutants::skip)]
+
+pub fn gate(n: u32) -> bool {
+    n > 3
+}

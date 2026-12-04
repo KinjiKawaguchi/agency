@@ -22,7 +22,7 @@ export const talk = {
     removeQuery: (words: string) => `Remove the search ${words}`,
     removeTeam: (label: string) => `Remove the team filter ${label}`,
   },
-  last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `You wrote ${when}` : `It replied ${when}`),
+  last: (kind: 'message' | 'reply' | 'held' | 'unknown', when: string) => (kind === 'message' ? `You wrote ${when}` : kind === 'unknown' ? when : `It replied ${when}`),
   noConversation: 'Nothing written yet',
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
   back: 'Talk',
@@ -40,6 +40,7 @@ export const talk = {
   seeInOrg: 'See in the org',
   youWrote: 'You',
   replyFrom: (label: string) => label,
+  writtenAgain: 'Written again after a held reply',
   held: 'This reply was held, because it looked as if it held a secret. Its words are not shown.',
   message: {
     queued: (label: string) => `Waiting for ${label}`,

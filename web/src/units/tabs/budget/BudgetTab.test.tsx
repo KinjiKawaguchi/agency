@@ -5,12 +5,13 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import { I18nProvider } from '../../../i18n'
-import { budgetChart, budgetFunding, teamBudget } from '../../../test/unitBudget'
+import { budgetChart, budgetFunding, sameFunding, teamBudget } from '../../../test/unitBudget'
 import type { UnitBudgets } from '../../../api/clientApi'
+import type { BudgetFunding } from './fundingAnswers'
 import { POLL_MS } from '../../../api/queries'
 import BudgetTab from './BudgetTab'
 
-function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; wait?: Promise<void>; fail?: () => boolean } = {}) {
+function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding | (() => BudgetFunding); wait?: Promise<void>; fail?: () => boolean } = {}) {
   const calls: string[] = []
   const api = createApiClient(async request => {
     const path = new URL(request.url).pathname
@@ -24,10 +25,11 @@ function show(options: { allocation?: UnitBudgets; allocationStatus?: number; pa
       const amount = path.includes('/design/') ? 10 : path.includes('/product/') ? 30 : 60
       return Response.json(teamBudget(options.zero ? 0 : amount, options.partial === true && path.includes('/lab/'), options.differentWeek === true && path.includes('/lab/') ? '2026-12-07' : '2026-11-30'))
     }
-    if (path === '/api/funding') return options.accessStatus === undefined ? Response.json(budgetFunding.funding) : Response.json({ error: 'fixture access refusal' }, { status: options.accessStatus })
+    const funding = typeof options.funding === 'function' ? options.funding() : options.funding ?? budgetFunding
+    if (path === '/api/funding') return options.accessStatus === undefined ? Response.json(funding.funding) : Response.json({ error: 'fixture access refusal' }, { status: options.accessStatus })
     if (path.endsWith('/progress')) {
       const status = options.fundingOutcome?.() ?? options.fundingStatus
-      return status !== undefined ? Response.json({ error: 'fixture funding failure' }, { status }) : Response.json(budgetFunding)
+      return status !== undefined ? Response.json({ error: 'fixture funding failure' }, { status }) : Response.json(funding)
     }
     throw new Error(`Unexpected fixture call: ${path}`)
   })
@@ -78,14 +80,43 @@ describe('the budget tab', () => {
   it('keeps spend and offers retry when funding is temporarily unavailable', async () => {
     show({ fundingStatus: 503 })
     expect(await screen.findByText('$100')).toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('fixture funding failure')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
     expect(screen.getByText('$100')).toBeInTheDocument()
+  })
+  it('draws a node whose subscriptions could not be reached with a retry that reads them again, and the node’s reason nowhere', async () => {
+    const user = userEvent.setup()
+    let isReachable = false
+    const homeAndLab = (): BudgetFunding => isReachable ? budgetFunding : {
+      ...budgetFunding,
+      funding: { nodes: budgetFunding.funding.nodes.map(node => node.isHome ? node : { node: node.node, isHome: false, state: 'unreachable' as const, reason: 'private node diagnostic' }) },
+    }
+    const { calls } = show({ locale: 'en', funding: homeAndLab })
+    expect(await screen.findByText('This node’s subscriptions could not be read.')).toBeInTheDocument()
+    expect(screen.getByText('制作チームの契約')).toBeInTheDocument()
+    expect(screen.queryByText('調査チームの契約')).toBeNull()
+    expect(document.body).not.toHaveTextContent('private node diagnostic')
+    const reads = (): number => calls.filter(path => path.endsWith('/progress')).length
+    const before = reads()
+    isReachable = true
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('調査チームの契約')).toBeInTheDocument()
+    expect(reads()).toBeGreaterThan(before)
+    expect(screen.queryByText('This node’s subscriptions could not be read.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+  it.each(['notShown', 'notOffered'] as const)('draws a node that is %s with no retry: asking again would say the same', async state => {
+    show({ locale: 'en', funding: () => ({
+      ...budgetFunding,
+      funding: { nodes: budgetFunding.funding.nodes.map(node => node.isHome ? node : state === 'notShown' ? { node: node.node, isHome: false, state } : { node: node.node, isHome: false, state, release: '0.9.0' }) },
+    }) })
+    expect(await screen.findByText('制作チームの契約')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
   it('offers a real retry after every budget read fails', async () => {
     let fail = true
     const user = userEvent.setup()
     show({ fail: () => fail })
-    expect(await screen.findByRole('alert')).toHaveTextContent('fixture unavailable')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
     expect(screen.queryByText('$0')).toBeNull()
     fail = false
     await user.click(screen.getByRole('button', { name: 'もう一度試す' }))
@@ -194,7 +225,7 @@ describe('the budget tab', () => {
     let fail = true
     const user = userEvent.setup()
     const { calls } = show({ fail: () => fail })
-    expect(await screen.findByRole('alert')).toHaveTextContent('fixture unavailable')
+    expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
     expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
     expect(document.querySelector('.budget-number')).toBeNull()
     fail = false
@@ -210,6 +241,24 @@ const allocations: UnitBudgets = {
   units: [{ unit: 'design', capUsd: 200, spentUsd: 100, state: 'ok', givenUsd: 150 },
     { unit: 'product', capUsd: 150, spentUsd: 30, state: 'ok' }, { unit: 'research', spentUsd: 60 }],
 }
+it.each([
+  ['ja', '制作チームの契約', '調査チームの契約', '「調査チームの契約」（調査ノード）と同じ契約だと伝えています。', '「制作チームの契約」（このノード）と同じ契約だと伝えています。', '「max」（https://far.example.test）と同じ契約だと伝えています。'],
+  ['en', '制作チームの契約', '調査チームの契約', 'Reports the same subscription as “調査チームの契約” on 調査ノード.', 'Reports the same subscription as “制作チームの契約” on このノード.', 'Reports the same subscription as “max” on https://far.example.test.'],
+] as const)('says on both cards that two subscriptions report the same one, as the node says (%s)', async (locale, home, remote, homeSays, remoteSays, unread) => {
+  show({ funding: sameFunding, locale })
+  const homeCard = (await screen.findByRole('heading', { name: home })).closest('article')!
+  const remoteCard = screen.getByRole('heading', { name: remote }).closest('article')!
+  expect(within(homeCard).getByText(homeSays)).toBeInTheDocument()
+  expect(within(homeCard).getByText(unread)).toBeInTheDocument()
+  expect(within(remoteCard).getByText(remoteSays)).toBeInTheDocument()
+  expect(within(remoteCard).queryByText(homeSays)).toBeNull()
+  expect(screen.queryByRole('heading', { name: '調査チームのAPIキー' })).toBeNull()
+})
+it('says nothing of the same subscription when the node names none', async () => {
+  show()
+  await screen.findByRole('heading', { name: '制作チームの契約' })
+  expect(screen.queryByText(/同じ契約/)).toBeNull()
+})
 it('orders weekly spend, allocation, breakdown and subscriptions with separate access', async () => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   await screen.findByRole('heading', { name: '制作チームの契約' })
@@ -230,7 +279,7 @@ it('keeps the spend breakdown and subscriptions after the unit-budget read fails
   show({ allocationStatus: 503, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   expect(await screen.findByRole('heading', { name: '制作チームの契約' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '使った金額の内訳' })).toBeInTheDocument()
-  expect(screen.getAllByRole('alert').every(one => one.textContent?.includes('fixture allocation failure'))).toBe(true)
+  expect(screen.getAllByRole('alert').every(one => one.textContent?.includes('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。'))).toBe(true)
 })
 it('marks partial unit spend and never calls the remaining amount exact', async () => {
   const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, partial: true } : row) }

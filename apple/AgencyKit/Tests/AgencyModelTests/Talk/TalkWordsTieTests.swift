@@ -49,6 +49,7 @@ struct TalkWordsTieTests {
             ("voice.offTitle", [], W.Voice.off),
             ("keptState.sending", [], W.Kept.sending),
             ("readFailed", [], W.readFailed),
+            ("choose", [], W.choose),
             ("list", [], W.list),
             ("open", ["Lead"], W.open("Lead")),
             ("missing", ["acme", "app"], W.missing(org: "acme", team: "app")),
@@ -72,8 +73,9 @@ struct TalkWordsTieTests {
         "keptState.retrying", "keptState.failed",
         // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
         "composer.sendWith",
-        // The list beside the open conversation (a pane on the web); the iPhone has a list then a conversation.
-        "choose", "readAgain",
+        "readAgain",
+        // The line of a reply the agent wrote again after a held one: the iPhone draws it in its own change (the web is first).
+        "writtenAgain",
     ]
 
     @Test("each word of the conversation is the web's, read from the web's file")

@@ -1,0 +1,202 @@
+//! Unit plugins (docs/protocol.md, "Plugins"): what the owner's node runs to watch a unit that has no KPI, the
+//! `agency-plugin/1` exchange with a plugin's command, its rules, and the answers of the Client API's plugin routes.
+//! What a plugin reads is business data: it stays on the owner's node and is read only by the owner.
+mod answer;
+mod routes;
+mod rules;
+mod settings;
+
+pub use answer::{read_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES, MIN_KEY_CHARS};
+pub use routes::*;
+pub use rules::{evaluate, RuleState};
+pub use settings::{check_setting, MAX_CHOICES, MAX_INTEGER, MAX_LINES, MAX_TEXT, MAX_URL};
+
+use crate::explanation::Part;
+use crate::ids::Id;
+use crate::target::TargetValue;
+use crate::timestamp::Timestamp;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+/// The exchange a plugin's command speaks, which its `describe` must list.
+pub const PROTOCOL: &str = "agency-plugin/1";
+/// At most this many settings and rules a plugin declares.
+pub const MAX_SETTINGS: usize = 10;
+pub const MAX_RULES: usize = 20;
+/// At most this many measures in one answer: one for each rule, and as many again.
+pub const MAX_MEASURES: usize = 2 * MAX_RULES;
+/// The most characters of a plugin's `version`, and of a setting's or a rule's `label`.
+pub const MAX_VERSION: usize = 64;
+pub const MAX_LABEL: usize = 80;
+
+/// What kind of value a setting takes, and how the node checks it before it keeps or sends one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SettingKind {
+    /// At most 200 characters on one line.
+    Text,
+    /// A whole number of at most 9 digits.
+    Integer,
+    /// At most 50 lines, each a `text`.
+    Lines,
+    /// An `https` address with a host, no user information, at most 2,048 characters.
+    Url,
+    /// One of the spec's `choices`.
+    Choice,
+}
+
+/// A setting's value: a text (`text`, `url`, `choice`), a whole number (`integer`), or lines (`lines`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+#[ts(export)]
+pub enum SettingValue {
+    /// At most 9 digits, so a JSON number that a client reads exactly.
+    Integer(#[ts(type = "number")] i64),
+    Text(String),
+    Lines(Vec<String>),
+}
+
+/// A setting a plugin takes, as its `describe` declares it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct SettingSpec {
+    pub name: Id,
+    pub label: String,
+    pub kind: SettingKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choices: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<SettingValue>,
+}
+
+/// Whether a rule holds when its measure is at most its limit, or at least.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RuleKind {
+    AtMost,
+    AtLeast,
+}
+
+/// The unit a rule's measure and limit are in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RuleUnit {
+    Count,
+    Percent,
+    Seconds,
+    Ratio,
+}
+
+/// A rule a plugin offers: a limit on one of its measures, which the owner sets when attaching.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct RuleSpec {
+    pub id: Id,
+    pub label: String,
+    pub kind: RuleKind,
+    pub measure: Id,
+    pub unit: RuleUnit,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<TargetValue>,
+}
+
+/// The answer to `describe`: the exchanges the command speaks, its version, and what it takes and offers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct Description {
+    pub plugins: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    pub settings: Vec<SettingSpec>,
+    pub rules: Vec<RuleSpec>,
+}
+
+/// What the node writes to a command's stdin to learn what it takes and offers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DescribeRequest {
+    pub plugin: String,
+    pub op: String,
+}
+
+impl DescribeRequest {
+    pub fn new() -> Self {
+        Self {
+            plugin: PROTOCOL.to_owned(),
+            op: "describe".to_owned(),
+        }
+    }
+}
+
+impl Default for DescribeRequest {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// What the node writes to a command's stdin for a read: the org and the unit, the attachment's settings, and the
+/// node's time. Nothing of it goes into the command's argv or environment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadRequest {
+    pub plugin: String,
+    pub op: String,
+    pub org: Id,
+    pub unit: Id,
+    pub settings: BTreeMap<String, SettingValue>,
+    pub now: Timestamp,
+}
+
+impl ReadRequest {
+    pub fn new(
+        org: Id,
+        unit: Id,
+        settings: BTreeMap<String, SettingValue>,
+        now: Timestamp,
+    ) -> Self {
+        Self {
+            plugin: PROTOCOL.to_owned(),
+            op: "read".to_owned(),
+            org,
+            unit,
+            settings,
+            now,
+        }
+    }
+}
+
+/// One figure of a read, by the id a rule names as its `measure`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Measure {
+    pub id: Id,
+    pub value: TargetValue,
+}
+
+/// A read as the node keeps it: the parts of the panel (the explanation's catalog without `mock`, made printable)
+/// and the measures the rules are evaluated on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReadAnswer {
+    pub parts: Vec<Part>,
+    pub measures: Vec<Measure>,
+}
+
+impl ReadAnswer {
+    /// The value of the measure `id`, when the read gave one.
+    pub fn measure(&self, id: &Id) -> Option<&TargetValue> {
+        self.measures
+            .iter()
+            .find(|measure| &measure.id == id)
+            .map(|measure| &measure.value)
+    }
+}

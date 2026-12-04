@@ -22,6 +22,8 @@ use std::sync::PoisonError;
 /// a new one.
 pub const SIGN_IN_AGAIN: &str =
     "sign in again: this sign-in was made with a key the provider does not publish";
+/// The refusal of a sign-in the provider vouched for that names nobody the node knows: no owner, guest or claimant.
+const NOBODY_KNOWN: &str = "this sign-in is not the node's owner or a guest of it";
 /// The 503 while the provider's keys cannot be read, with `Retry-After` the seconds before the node tries again.
 const NO_KEYS: &str = "the sign-in provider's keys cannot be read now; try again in a moment";
 
@@ -101,10 +103,7 @@ async fn admit(
                     "refused an {} sign-in {why}",
                     access.provider().name()
                 ));
-                (
-                    StatusCode::FORBIDDEN,
-                    "this sign-in is not the node's owner or a guest of it",
-                )
+                (StatusCode::FORBIDDEN, NOBODY_KNOWN)
             }),
         Err(refusal) => Err(refused(api, access, refusal)),
     }
@@ -295,6 +294,13 @@ pub(super) async fn guard(
             );
             return response;
         }
+        // Of all the guard's refusals, only this one follows a sign-in the node verified: the claim routes may say
+        // where to sign out after it, and never after a request that holds no sign-in (`claimants::with_sign_out`).
+        Err((status, NOBODY_KNOWN)) => {
+            let mut response = refuse(status, NOBODY_KNOWN);
+            response.extensions_mut().insert(claimants::AfterSignIn);
+            return response;
+        }
         Err((status, message)) => return refuse(status, message),
     };
     let asked_api = match api_version::asked(request.headers()) {
@@ -426,6 +432,20 @@ mod address_tests {
         assert!(is_loopback("127.0.0.1".parse().unwrap()));
         assert!(!is_loopback("::ffff:192.0.2.1".parse().unwrap()));
         assert!(!is_loopback("192.0.2.1".parse().unwrap()));
+    }
+
+    #[test]
+    fn a_token_is_the_write_token_only_when_it_is_the_same_whole_text() {
+        assert!(is_same_secret("0123456789abcdef", "0123456789abcdef"));
+        assert!(
+            !is_same_secret("0123456789abcdef!", "0123456789abcdef"),
+            "the token and more after it"
+        );
+        assert!(
+            !is_same_secret("0123456789abcde", "0123456789abcdef"),
+            "a part of the token"
+        );
+        assert!(!is_same_secret("", "0123456789abcdef"));
     }
 
     #[test]

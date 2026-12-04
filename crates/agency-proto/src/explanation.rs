@@ -477,7 +477,8 @@ impl Explanation {
 }
 
 impl Part {
-    fn check_limits(&self) -> Result<(), String> {
+    /// Checks the part against `limits`, and says what is over.
+    pub(crate) fn check_limits(&self) -> Result<(), String> {
         match self {
             Part::Text { title, text } => {
                 check_title(title)?;

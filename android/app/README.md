@@ -241,9 +241,11 @@ removes the credential and the home's retained outboxes, and shows Disconnecting
 until cleanup finishes. When the account is already admitted, cleanup stays
 scoped to that account, as does the displayed count. A failed cleanup blocks a
 new sign-in; canceling the confirmation preserves the credential and outboxes.
-Outbox ownership and file bounds are checked before home-level removal. Outbox names include a hash of the
-home origin, so unreadable files of another home do not block cleanup or sign-in.
-An invalid file within the selected home's namespace still refuses cleanup.
+Outbox names include a hash of the home origin. Confirmed home-level removal
+records retirement before deleting every outbox in that home's namespace, even
+when its contents are unreadable, invalid or oversized. Other homes' files remain
+untouched. Deletion or sync failures still refuse completion and leave recovery
+to finish the persisted retirement.
 
 The flat home/account-hash files are migrated to the home namespace when their
 known account is read or written. Home recovery also removes identifiable,

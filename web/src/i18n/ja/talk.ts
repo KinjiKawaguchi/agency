@@ -23,7 +23,7 @@ export const talk: Messages['talk'] = {
     removeQuery: (words: string) => `検索「${words}」を外す`,
     removeTeam: (label: string) => `チームの絞り込み「${label}」を外す`,
   },
-  last: (kind: 'message' | 'reply', when: string) => (kind === 'message' ? `${when}に送信` : `${when}に返信`),
+  last: (kind: 'message' | 'reply' | 'held' | 'unknown', when: string) => (kind === 'message' ? `${when}に送信` : kind === 'unknown' ? when : `${when}に返信`),
   noConversation: 'まだ何も書かれていません',
   states: { working: '作業中', idle: '待機中', away: '起動していません' },
   back: '会話',
@@ -41,6 +41,7 @@ export const talk: Messages['talk'] = {
   seeInOrg: '組織で見る',
   youWrote: 'あなた',
   replyFrom: (label: string) => label,
+  writtenAgain: '止めた返信のあとで、書き直した返信です',
   held: 'この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。',
   message: {
     queued: (label: string) => `${label}に届くのを待っています`,

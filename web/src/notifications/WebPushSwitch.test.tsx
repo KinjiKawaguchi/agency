@@ -29,7 +29,8 @@ describe('the switch for notifications with the app closed', () => {
     for (const browser of [fakePushBrowser({ isOffered: false }).browser, fakePushBrowser({ userAgent: 'iphone' }).browser]) {
       const { unmount } = renderApp({ path: '/settings?item=notices', node: createTestNode({ webPush: true }), enrolled: true, webPushBrowser: browser })
       await screen.findByRole('button', { name: 'Turn on notifications' })
-      expect(screen.queryByText('When the app is closed')).not.toBeInTheDocument()
+      // What the browser can do is asked after the page is drawn, so the switch may be there for a moment before it is taken away.
+      await waitFor(() => expect(screen.queryByText('When the app is closed')).not.toBeInTheDocument())
       unmount()
     }
   })

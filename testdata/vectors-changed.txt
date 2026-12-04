@@ -1,1 +1,4 @@
 # A correction of a test vector's own mistake, or the removal of a file under testdata/releases/ that is not the drop of a whole oldest release (docs/releasing.md): one line '<entry>: <reason>' for each, added by the pull request that changes it.
+deviceChangeP256: its add's P-256 signature had the high s, which nodes refuse since agency#1420; the same signature with the low s (n - s), over the same bytes
+messageP256: its P-256 signature had the high s, which nodes refuse since agency#1420; the same signature with the low s (n - s), over the same bytes
+p256Device: its commentSignature had the high s, which nodes refuse since agency#1420; the same signature with the low s (n - s), over the same bytes

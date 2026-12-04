@@ -1,3 +1,4 @@
+// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
@@ -143,7 +144,7 @@ function AgentRow({ agent }: { agent: ShownAgent }) {
         <span className="talk-name">{agent.label}</span>
         <span className="muted talk-team">{t.talk.team(agent.teamLabel)}</span>
         {agent.isAwaitingReply ? <span className="talk-awaiting">{t.talk.awaitingReply}</span> : null}
-        <span className="muted talk-last">{agent.last === undefined ? t.talk.noConversation : t.talk.last(agent.last.kind, fmt.relative(agent.last.at, t.time.justNow))}</span>
+        <span className="muted talk-last">{agent.last === undefined ? t.talk.noConversation : fmt.isTime(agent.last.at) ? t.talk.last(agent.last.kind, fmt.relative(agent.last.at, t.time.justNow)) : t.time.unknown}</span>
       </Link>
     </li>
   )

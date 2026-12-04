@@ -477,20 +477,20 @@ describe('the detail of a project', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Sign in with a passkey' })).toBeInTheDocument()
   })
 
-  it('has its state, priority, lead and team, and says that its aim has no place yet', async () => {
+  it('has its state, priority, lead and team, and says that it has no aim where the team’s plan names none', async () => {
     await opened()
     const props = within(screen.getByRole('complementary', { name: 'Properties' }))
     expect(props.getByText('In progress')).toBeInTheDocument()
     expect(props.getByText('High')).toBeInTheDocument()
     expect(props.getByText('lead')).toBeInTheDocument()
     expect(props.getByText('Unit app')).toBeInTheDocument()
-    expect(props.getByText(/^None yet\. Once the team has a plan/)).toBeInTheDocument()
+    expect(await props.findByText('This project has no aim yet.')).toBeInTheDocument()
   })
 
   it('says its words in Japanese, the aim included', async () => {
     await opened('ja')
     expect(screen.getByText('1 件完了'.replace('1 件完了', '完了 1 件、残り 2 件'))).toBeInTheDocument()
-    expect(screen.getByText(/^まだありません。チームの方針（割合と週次予算）があると/)).toBeInTheDocument()
+    expect(await screen.findByText('このプロジェクトの狙いはまだありません。')).toBeInTheDocument()
   })
 })
 

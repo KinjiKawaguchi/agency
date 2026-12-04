@@ -5,11 +5,12 @@ import { MAX_MESSAGE_CHARACTERS } from '../device/messageText'
 import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
 import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { renderApp } from '../test/render'
+import { writeAgain } from './writeAgain'
 import { createTestNode } from '../test/testDevice'
 
 const PATH = '/talk/acme/app/lead'
 const field = () => screen.findByRole('textbox', { name: 'Message to Lead' })
-const send = () => screen.getByRole('button', { name: /^Send/ })
+const send = () => screen.getByRole('button', { name: /^Send \(/ })
 const sendIsOn = () => waitFor(() => expect(send()).toBeEnabled())
 /** Sends what is written. Send stays off until the page has read which devices the org lists, so a click or a key made before that does nothing: it waits for the button first. */
 const sendNow = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
@@ -63,6 +64,21 @@ describe('writing to an agent', () => {
     expect(count()).toHaveTextContent('4,001 / 4,000')
     expect(count()).toHaveClass('is-over')
     expect(send()).toBeDisabled()
+  })
+
+  it('says a half of a surrogate pair is a character that cannot be sent, with the sentence of a hidden one, and sends nothing', async () => {
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const box = await field()
+    fireEvent.change(box, { target: { value: 'ok \uD800' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
+    expect(box).toHaveAttribute('aria-invalid', 'true')
+    expect(send()).toBeDisabled()
+    fireEvent.change(box, { target: { value: 'ok \u{1F44D}' } })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(box).not.toHaveAttribute('aria-invalid', 'true')
+    await sendIsOn()
+    expect(node.messages()).toHaveLength(0)
   })
 
   it('signs what is written as a message to the agent by its target and keeps it until the node has it, then shows it in the conversation as the node says', async () => {
@@ -138,34 +154,27 @@ describe('writing to an agent', () => {
     expect(await field()).toHaveValue('half a thought')
   })
 
-  it('keeps a message the node did not take, shows it in the conversation and the tray, sends the same signed message again, and shows it as the node says once taken', async () => {
+  it('keeps a message the node did not take and tries again, saying nothing of it in the conversation or the tray while it is on its way', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
-    const bodies: string[] = []
-    let isDown = true
+    let sends = 0
     const client = createApiClient(async (request) => {
       if (isSend(request)) {
-        bodies.push(await request.clone().text())
-        if (isDown) return json({ error: 'The node could not keep it.' }, 503)
+        sends += 1
+        return json({ error: 'The node could not keep it.' }, 503)
       }
       return node.handle(request)
     })
     renderApp({ path: PATH, node, client, enrolled: true })
     await user.type(await field(), 'Please pause the deploy.')
     await sendNow(user)
-    // In the conversation, where it stands, and in the tray, where it can be sent again or discarded.
-    const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
-    const mine = await inThread.findByText('Please pause the deploy.')
-    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet/))
-    expect(screen.getByRole('region', { name: 'Sending messages' })).toHaveTextContent(/Not sent yet/)
+    const mine = await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')
+    await waitFor(() => expect(sends).toBeGreaterThanOrEqual(1))
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Sending|Next try/)
+    expect(within(mine.closest('li') as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
     expect(node.messages()).toHaveLength(0)
-    isDown = false
-    await user.click(screen.getByRole('button', { name: /^Send again/ }))
-    await waitFor(() => expect(node.messages()).toHaveLength(1))
-    expect(bodies.length).toBeGreaterThanOrEqual(2)
-    expect(new Set(bodies).size).toBe(1)
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
-    await waitFor(() => expect(screen.getByText('Please pause the deploy.').closest('li')).toHaveTextContent('Waiting for Lead'))
   })
 
   it('takes any 2xx as taken, also an outcome this page does not know', async () => {
@@ -201,7 +210,9 @@ describe('writing to an agent', () => {
     await sendNow(user)
     const inThread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
     const mine = await inThread.findByText('One more')
-    await waitFor(() => expect(mine.closest('li')).toHaveTextContent(/Not sent yet. Next try/))
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
+    expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent|Next try/)
     expect(screen.queryByText(/^Not sent: /)).not.toBeInTheDocument()
     const kept = JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]') as Array<{ nextAt: string }>
     expect(Date.parse(kept[0]?.nextAt ?? '') - Date.now()).toBeGreaterThanOrEqual(4_000)
@@ -221,22 +232,25 @@ describe('writing to an agent', () => {
     expect(paths.filter((path) => /conversations|messages/.test(path))).toEqual([])
   })
 
-  it('stops for a refusal with the node’s reason, and gives the words back to the field when it is discarded', async () => {
+  it('stops for a refusal with the node’s reason, told in the conversation, where it is sent again or discarded, and only pointed to from the tray', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true, refuseMessagesWith: 'only the owner of this team writes to its agents' })
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'Please look at #12')
     await sendNow(user)
-    expect(await screen.findAllByText(/Not sent: only the owner of this team writes to its agents/)).not.toHaveLength(0)
+    const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please look at #12')).closest('li') as HTMLElement
+    await waitFor(() => expect(row).toHaveTextContent('Not sent: only the owner of this team writes to its agents'))
     expect(await field()).toHaveValue('')
-    // A message is not a decision: its tray row does not say the node refused a decision, and keeps its send again beside discard.
+    // The tray keeps it in view from anywhere, and points to the conversation: its buttons are the conversation's.
     const tray = screen.getByRole('region', { name: 'Sending messages' })
-    expect(tray).not.toHaveTextContent('The node refused the decision.')
-    expect(within(tray).getByRole('button', { name: /^Send again/ })).toBeInTheDocument()
-    expect(within(tray).getByRole('button', { name: /^Discard/ })).toBeInTheDocument()
-    // A message does give its words back, and the tray says so; no other kind of entry has this note.
-    expect(within(tray).getByText('Discarding gives the message back to its conversation to write again.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Discard/ }))
+    const pointer = within(tray).getByRole('link')
+    expect(pointer).toHaveTextContent('Lead')
+    expect(pointer).toHaveTextContent('Not sent')
+    expect(pointer).not.toHaveTextContent('only the owner')
+    expect(pointer.getAttribute('href')).toBe(`/talk/acme/app/lead#sent-${row.id.replace('sent-', '')}`)
+    expect(within(tray).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'Discard' }))
     expect(await field()).toHaveValue('Please look at #12')
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
   })
@@ -260,8 +274,154 @@ describe('writing to an agent', () => {
     await sendNow(user)
     await screen.findAllByText(/Not sent: refused/)
     await user.type(await field(), 'second')
-    await user.click(screen.getByRole('button', { name: /^Discard/ }))
+    const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('first')).closest('li') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Discard' }))
     expect(await field()).toHaveValue('first\n\nsecond')
+  })
+
+  describe('a message the node holds as expired or refused', () => {
+    const rowOf = async (words: string): Promise<HTMLElement> => (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText(words)).closest('li') as HTMLElement
+
+    it('keeps its line as the record and offers to send it again, which puts its words back in the box as a new message and sends nothing', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const expired = await rowOf('Stop the release.')
+      expect(expired).toHaveTextContent('Not delivered: it expired')
+      await user.click(within(expired).getByRole('button', { name: 'Send again' }))
+      expect(await field()).toHaveValue('Stop the release.')
+      expect(await field()).toHaveFocus()
+      expect(expired).toHaveTextContent('Not delivered: it expired')
+      expect(within(expired).queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
+      expect(node.messages()).toHaveLength(0)
+    })
+
+    it('does the same for a refused one, in front of what has been written since', async () => {
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const refused = await rowOf('Who is on call?')
+      expect(refused).toHaveTextContent('Not delivered: this device cannot write to agents')
+      await user.type(await field(), 'and another thing')
+      await user.click(within(refused).getByRole('button', { name: 'Send again' }))
+      expect(await field()).toHaveValue('Who is on call?\n\nand another thing')
+    })
+
+    it('puts the words in the box of their own conversation only', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      await field()
+      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'someone-else', text: 'for another agent' }))
+      act(() => writeAgain({ org: 'acme', team: 'web', talkWith: 'lead', text: 'for another team' }))
+      expect(await field()).toHaveValue('')
+      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'lead', text: 'for this one' }))
+      expect(await field()).toHaveValue('for this one')
+    })
+
+    it('offers nothing on a message that is waiting or delivered', async () => {
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+      const delivered = await rowOf('Where are we on the sign-in page?')
+      expect(within(delivered).queryByRole('button')).not.toBeInTheDocument()
+      const waiting = await rowOf('Send me the link when it is up.')
+      expect(within(waiting).queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('says it in Japanese with one word, 再送信', async () => {
+      const user = userEvent.setup()
+      renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Stop the release.')).closest('li') as HTMLElement
+      await user.click(within(row).getByRole('button', { name: '再送信' }))
+      expect(await screen.findByRole('textbox', { name: 'Leadへのメッセージ' })).toHaveValue('Stop the release.')
+    })
+  })
+
+  describe('a message whose sending stopped, in the conversation', () => {
+    const stopped = async (user: ReturnType<typeof userEvent.setup>, node = createTestNode({ conversations: true, refuseMessagesWith: 'only the owner writes to its agents' })) => {
+      renderApp({ path: PATH, node, enrolled: true })
+      await user.type(await field(), 'Please look at #12')
+      await sendNow(user)
+      const thread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
+      const row = (await thread.findByText('Please look at #12')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent: only the owner writes to its agents'))
+      return { row, node }
+    }
+
+    it('says why and offers to send it again or discard it, where the message is', async () => {
+      const user = userEvent.setup()
+      const { row } = await stopped(user)
+      expect(within(row).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+      expect(within(row).getByRole('button', { name: 'Discard' })).toBeInTheDocument()
+    })
+
+    it('gives the words back to the box when it is discarded there, and the message leaves the conversation', async () => {
+      const user = userEvent.setup()
+      const { row } = await stopped(user)
+      await user.click(within(row).getByRole('button', { name: 'Discard' }))
+      expect(await field()).toHaveValue('Please look at #12')
+      expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
+      expect(row).not.toBeInTheDocument()
+    })
+
+    it('sends the same signed message again from there, and shows it as the node says once taken', async () => {
+      const user = userEvent.setup()
+      let isRefusing = true
+      const node = createTestNode({ conversations: true })
+      const bodies: string[] = []
+      const client = createApiClient(async (request) => {
+        if (!isSend(request)) return node.handle(request)
+        bodies.push(await request.clone().text())
+        return isRefusing ? json({ error: 'not now' }, 403) : node.handle(request)
+      })
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await user.type(await field(), 'Once more')
+      await sendNow(user)
+      const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Once more')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent: not now'))
+      isRefusing = false
+      await user.click(within(row).getByRole('button', { name: 'Send again' }))
+      await waitFor(() => expect(node.messages()).toHaveLength(1))
+      expect(new Set(bodies).size).toBe(1)
+    })
+
+    it('leaves the tray once it is sent again in the conversation, and the row of the tray names the way in with the icon’s word', async () => {
+      const user = userEvent.setup()
+      let isRefusing = true
+      const node = createTestNode({ conversations: true })
+      const client = createApiClient(async (request) => (isSend(request) && isRefusing ? json({ error: 'not now' }, 403) : node.handle(request)))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await user.type(await field(), 'Once more')
+      await sendNow(user)
+      const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Once more')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent: not now'))
+      const tray = screen.getByRole('region', { name: 'Sending messages' })
+      expect(within(tray).getByRole('link')).toHaveTextContent('Expand')
+      expect(within(tray).getByTitle('Expand')).toBeInTheDocument()
+      isRefusing = false
+      await user.click(within(row).getByRole('button', { name: 'Send again' }))
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
+    })
+
+    it('opens the conversation at the message from the tray’s row', async () => {
+      const user = userEvent.setup()
+      const { row } = await stopped(user)
+      const link = within(screen.getByRole('region', { name: 'Sending messages' })).getByRole('link')
+      expect(link).toHaveAttribute('href', `/talk/acme/app/lead#${row.id}`)
+      expect(row.id).toMatch(/^sent-[0-9a-f]{32}$/)
+    })
+
+    it('says it in Japanese with the words of the tray', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true, refuseMessagesWith: 'only the owner writes to its agents' })
+      renderApp({ path: PATH, node, enrolled: true, locale: 'ja' })
+      await user.type(await screen.findByRole('textbox', { name: 'Leadへのメッセージ' }), 'お願いします')
+      await waitFor(() => expect(screen.getByRole('button', { name: /^送る/ })).toBeEnabled())
+      await user.click(screen.getByRole('button', { name: /^送る/ }))
+      const row = (await within(screen.getByRole('list', { name: 'Leadとの会話' })).findByText('お願いします')).closest('li') as HTMLElement
+      await waitFor(() => expect(within(row).getByRole('button', { name: '再送信' })).toBeInTheDocument())
+      expect(within(row).getByRole('button', { name: '破棄' })).toBeInTheDocument()
+      const tray = screen.getByRole('region', { name: '送信中のメッセージ' })
+      expect(within(tray).getByRole('link')).toHaveTextContent('送れませんでした')
+      expect(within(tray).getByTitle('開く')).toBeInTheDocument()
+      expect(within(tray).queryByRole('button')).not.toBeInTheDocument()
+    })
   })
 
   describe('with two agents', () => {
@@ -286,6 +446,50 @@ describe('writing to an agent', () => {
       expect(await thread.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
       expect(thread.queryByText('for the other one')).not.toBeInTheDocument()
       window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+    })
+  })
+
+  describe('a message the home node has not taken in an hour', () => {
+    const hours = (count: number): string => new Date(Date.now() - count * 3_600_000).toISOString()
+    const keep = (createdAt: string): void => {
+      // An id the node's conversation does not have: the conversation shows a kept message until the node has it.
+      const id = 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
+      const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Please pause the deploy.', account: 'alice', at: createdAt }, signer: 'x', signature: 'sig' }
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Please pause the deploy.', draft: { text: 'Please pause the deploy.', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt, attempts: 5, phase: 'retrying', nextAt: new Date(Date.now() - 1000).toISOString(), reason: 'Failed to fetch' }]))
+    }
+    const down = () => {
+      const node = createTestNode({ conversations: true })
+      return { node, client: createApiClient(async (request) => (isSend(request) ? Promise.reject(new TypeError('Failed to fetch')) : node.handle(request))) }
+    }
+    afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
+
+    it('says that the home node cannot be reached, with the way to send it again and to discard it, in the conversation, and that it was not sent in the tray, which points there', async () => {
+      keep(hours(2))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('Not sent. The home node cannot be reached.'))
+      const tray = screen.getByRole('region', { name: 'Sending messages' })
+      expect(tray).toHaveTextContent('Not sent')
+      expect(tray).not.toHaveTextContent('cannot be reached')
+      expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'failed', isUnreachable: true })
+    })
+
+    it('says it in Japanese as the owner words it', async () => {
+      keep(hours(2))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
+      const row = (await within(await screen.findByRole('list', { name: 'Leadとの会話' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(row).toHaveTextContent('送れませんでした。ホームノードに届きません。'))
+    })
+
+    it('does not say the home node cannot be reached of a message that is still in its hour', async () => {
+      keep(hours(0.5))
+      const { node, client } = down()
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying', attempts: 6 }))
+      expect(row).not.toHaveTextContent(/cannot be reached/)
     })
   })
 
@@ -320,7 +524,7 @@ describe('writing to an agent', () => {
     it('says nothing when the team takes this device’s custody', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'browser', ...listing(lead(['browser'])) }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send \(/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
@@ -333,14 +537,14 @@ describe('writing to an agent', () => {
     it('says nothing for a hardware key when the list has no word of the agent', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware', ...listing() }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send \(/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 
     it('says nothing for a key kept in hardware', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true, deviceCustody: 'hardware' }), enrolled: true })
       await field()
-      await waitFor(() => expect(screen.getByRole('button', { name: /^Send/ })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Send \(/ })).toBeInTheDocument())
       expect(screen.queryByRole('note')).not.toBeInTheDocument()
     })
 

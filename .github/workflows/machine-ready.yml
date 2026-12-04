@@ -6,7 +6,8 @@ name: machine-ready
 # workflows are on the spec-side list (.github/machine-ready.json) and keep their reviewers; so do the screens (their rule is the author's).
 # scripts/ci/machine_ready.py says what it decides, and the comment it leaves on the pull request names the head and the results.
 #
-# It runs when a workflow that reports on pull requests ends, so that the last one to end decides. workflow_run reads this file and the
+# It runs when a workflow that reports on pull requests ends, so that the last one to end decides (a run for the same head still going or
+# waiting for a runner is cancelled by it: see `concurrency` below). workflow_run reads this file and the
 # scripts from the default branch, and the job checks out nothing of the pull request: it reads the pull request, its files and its
 # checks through the API only, and writes a label and a comment. The head it decides for is read again from the API, and what the event
 # says is only that head's id, passed in the environment. The job has no `if` on the event's words (a condition of that kind skipped the
@@ -29,22 +30,30 @@ on:
       - desktop-windows-installer
       - mutation-rust
       - mutation-web
+      - pr
       - pr-changes
       - pr-title
       - proto-kani
       - release
       - sbom
+      - tla-model
     types: [completed]
 
 permissions: {}
 
-# One decision at a time for a head: two workflows ending together would both read the same state and both write.
+# One decision at a time for a head, and the last one decides: every run reads the whole state of the head from the API when it starts, so a run
+# that a later one cancels loses nothing, and a head whose many workflows end together costs one run, not one for each. A run can be stopped
+# between two of its writes: scripts/ci/machine_ready_run.py writes the comment before the label, so that what is left is a comment with no label
+# (the next run puts the label on), never a label with no comment naming the head (which the merge daemon would not take for a go).
 concurrency:
   group: machine-ready-${{ github.event.workflow_run.head_sha }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   machine-ready:
+    # A push to main, a merge group and a schedule have no pull request to decide for: they take no runner. Only these three known events are left out, so
+    # that a run whose event says something else (the words of a held run once did, agency#1722) is still decided from the API.
+    if: ${{ !contains(fromJSON('["push", "merge_group", "schedule"]'), github.event.workflow_run.event) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

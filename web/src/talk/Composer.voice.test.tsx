@@ -144,7 +144,7 @@ describe('speaking a message into the composer', () => {
       await act(async () => new Promise((resolve) => setTimeout(resolve, 300)))
       expect(node.messages()).toHaveLength(0)
       expect(await field()).toHaveValue('send it now')
-      expect(screen.getByRole('button', { name: /^Send/ })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Send \(/ })).toBeEnabled()
     })
 
     it('stops what it listens to and drops what it still guesses at when the owner sends, and sends only what is in the field', async () => {
@@ -153,7 +153,7 @@ describe('speaking a message into the composer', () => {
       renderApp({ path: PATH, node, enrolled: true })
       const recognition = await listen(user)
       hear(final('Where are we'), guess(' on the pull'))
-      await user.click(screen.getByRole('button', { name: /^Send/ }))
+      await user.click(screen.getByRole('button', { name: /^Send \(/ }))
       await waitFor(() => expect(node.messages()).toHaveLength(1))
       expect(node.messages()[0]?.body.text).toBe('Where are we')
       expect(recognition.isAborted).toBe(true)
@@ -170,10 +170,10 @@ describe('speaking a message into the composer', () => {
       await listen(user)
       hear(final(`hide${String.fromCodePoint(0x202e)}this`))
       expect(await screen.findByText(/holds a character that cannot be sent/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /^Send/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Send \(/ })).toBeDisabled()
       hear(final('x'.repeat(MAX_MESSAGE_CHARACTERS + 1)))
       expect(await screen.findByText(/A message is at most/)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /^Send/ })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Send \(/ })).toBeDisabled()
       expect(node.messages()).toHaveLength(0)
     })
 
@@ -261,7 +261,7 @@ describe('speaking a message into the composer', () => {
       expect(await screen.findByText(new RegExp(words))).toBeInTheDocument()
       await user.type(await field(), ' more')
       expect(await field()).toHaveValue('typed more')
-      expect(screen.getByRole('button', { name: /^Send/ })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Send \(/ })).toBeEnabled()
     })
 
     it('says nothing when nothing was heard', async () => {

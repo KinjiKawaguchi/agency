@@ -7,8 +7,9 @@
 //! 3. the time is at most `SKEW_SECONDS` old and at most `AHEAD_SECONDS` ahead of the node's clock, and at least
 //!    `AHEAD_SECONDS` after the node started;
 //! 4. the path's org, team and agent are the grant's;
-//! 5. the key made fewer than `CALLS_A_MINUTE` calls in the last minute (429), and the signature was not taken
-//!    before. A call refused for the rate is not taken, so it may be sent again.
+//! 5. the key made fewer than `CALLS_A_MINUTE` calls in the last minute (429), the signature was not taken before,
+//!    and the record of taken signatures is not full (429). A call refused with 429 is not taken, so it may be sent
+//!    again after the `Retry-After` the answer gives.
 //!
 //! A call that fails any of them but the rate gets the answer an unauthenticated federation request gets (404, `unseen`); the
 //! node's log names the key by its fingerprint, never the key or the signature. Then the tools check that the agent is
@@ -95,22 +96,33 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
             grant.participant, grant.org, grant.team, call.name, call.org, call.team
         )));
     }
-    match calls.take(&fingerprint, &auth.signature, signed_at, now) {
-        Taken::Once => {}
-        Taken::Copy => {
-            return Err(unseen::refused(format!(
-                "a copy of an agent call with the key {fingerprint} that was already taken"
-            )))
-        }
-        Taken::TooMany => {
-            return Err(Error::new(
-                ErrorKind::TooMany,
-                format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in a minute"),
-            ))
-        }
-    }
+    refusal_of(
+        calls.take(&fingerprint, &auth.signature, signed_at, now),
+        &fingerprint,
+    )?;
     stamp(node, &key, call.caller, now);
     Ok(grant.clone())
+}
+
+/// What the answer says of a call `AgentCalls::take` did not take: a copy is unseen (404), and a call over the rate or
+/// past a full record is `429` with the seconds to wait in `Retry-After`.
+fn refusal_of(taken: Taken, fingerprint: &str) -> Result<()> {
+    let wait =
+        |text: String, seconds: u64| Err(Error::new(ErrorKind::TooMany, text).retry_after(seconds));
+    match taken {
+        Taken::Once => Ok(()),
+        Taken::Copy => Err(unseen::refused(format!(
+            "a copy of an agent call with the key {fingerprint} that was already taken"
+        ))),
+        Taken::TooMany(seconds) => wait(
+            format!("an agent key makes at most {CALLS_A_MINUTE} calls a minute; call again in {seconds} seconds"),
+            seconds,
+        ),
+        Taken::Full(seconds) => wait(
+            format!("this node holds as many agent calls as it keeps for now; call again in {seconds} seconds"),
+            seconds,
+        ),
+    }
 }
 
 /// The key and the signed time, once both parse. What else is malformed fails the signature or the audience.
@@ -166,6 +178,28 @@ fn stamp(node: &Node, key: &PublicKey, caller: Option<&str>, now: OffsetDateTime
         node.journal().warn(
             "agent-keys",
             &format!("agent-keys.json: the last use of a key could not be written ({error})"),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_not_taken_for_the_rate_or_a_full_record_is_429_with_its_wait_and_a_copy_is_unseen() {
+        assert!(refusal_of(Taken::Once, "f").is_ok());
+        for (taken, seconds) in [(Taken::TooMany(37), 37), (Taken::Full(291), 291)] {
+            let refused = refusal_of(taken, "f").unwrap_err();
+            assert_eq!(
+                (refused.kind, refused.retry_after),
+                (ErrorKind::TooMany, Some(seconds))
+            );
+        }
+        let copy = refusal_of(Taken::Copy, "f").unwrap_err();
+        assert_eq!(
+            (copy.kind, copy.retry_after),
+            (unseen::refused("").kind, None)
         );
     }
 }

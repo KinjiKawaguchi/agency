@@ -1,0 +1,135 @@
+"""What the real cargo-mutants lists for the probe sources of scripts/test/mutants-unjudged/ (agency#1910).
+
+mutants_unjudged.py reads the listing of `cargo mutants --list --json --in-diff`, so a cargo-mutants that spells its answer or decides what to
+skip differently changes what it finds. This lists the probes with the cargo-mutants on the PATH and compares with the captured listings the
+other tests read: the files, the spans, and the functions they belong to. It runs where cargo-mutants is installed (the plan of the Rust
+mutation run) and is skipped elsewhere.
+
+    python3 -I -B -m unittest discover -s scripts/test -p test_mutants_unjudged_live.py
+    AGENCY_WRITE_MUTANTS_FIXTURES=1 python3 -I -B -m unittest discover -s scripts/test -p test_mutants_unjudged_live.py   # captures them again
+"""
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+
+import mutants_unjudged as mu  # noqa: E402
+
+CAPTURED = pathlib.Path(__file__).resolve().parent / "mutants-unjudged"
+# The version of cargo-mutants whose `attrs_excluded` (src/visit.rs) scripts/ci/rust-items/src/main.rs copies. test_mutants_unjudged.py fails
+# when the workflow installs another one, until the predicates are read again and this file is changed with them.
+READ_VERSION = (CAPTURED / "cargo-mutants-version").read_text().strip()
+# case -> (the source before the change, or None for a new file; the source after it)
+# The sources end in `.txt` so that no Rust check takes them for code of the workspace.
+CASES = {
+    "all-added": (None, "all-added.rs.txt"),
+    "skip": ("skip-base.rs.txt", "skip-head.rs.txt"),
+    "nested": (None, "nested.rs.txt"),
+    "where": (None, "where.rs.txt"),
+    "owned": (None, "nested-owned.rs.txt"),
+    "expr-skip": (None, "expr-skip.rs.txt"),
+    "marks": (None, "marks.rs.txt"),
+    "file-mark": (None, "file-mark.rs.txt"),
+    "test-attr": (None, "test-attr.rs.txt"),
+    "cfg-test": (None, "cfg-test.rs.txt"),
+    "file-test": (None, "file-test.rs.txt"),
+}
+RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
+MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
+
+
+def git(folder: pathlib.Path, *args: str) -> str:
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    config = ["-c", "user.name=probe", "-c", "user.email=probe@example.com", "-c", "commit.gpgsign=false"]
+    return subprocess.run(["git", *config, *args], cwd=folder, env=env, check=True, capture_output=True, text=True).stdout
+
+
+def trimmed(mutants: list[dict]) -> list[dict]:
+    """What mutants_unjudged.py reads of a listing, plus the name, so that a changed answer shows."""
+    keep = ({"function_name": m["function"]["function_name"], "span": m["function"]["span"]} if m["function"] else None for m in mutants)
+    return [{"file": m["file"], "function": f, "genre": m["genre"], "name": m["name"], "span": m["span"]} for m, f in zip(mutants, keep)]
+
+
+def one_file_crate(folder: str, before: str | None, after: str) -> pathlib.Path:
+    """A git repository of a one-file crate whose `src/lib.rs` is `before` (empty for None) at the first commit and `after` in the tree."""
+    crate = pathlib.Path(folder)
+    (crate / "src").mkdir()
+    (crate / "Cargo.toml").write_text(MANIFEST)
+    (crate / "src" / "lib.rs").write_text((CAPTURED / before).read_text() if before else "")
+    git(crate, "init", "-q")
+    git(crate, "add", "-A")
+    git(crate, "commit", "-q", "-m", "base")
+    (crate / "src" / "lib.rs").write_text((CAPTURED / after).read_text())
+    return crate
+
+
+def list_with_cargo_mutants(before: str | None, after: str) -> tuple[str, list[dict]]:
+    """The diff from `before` to `after` as a source file of a one-file crate, and what cargo-mutants lists for it."""
+    with tempfile.TemporaryDirectory() as folder:
+        crate = one_file_crate(folder, before, after)
+        diff = git(crate, "diff", "--no-color", "--", "src/lib.rs")
+        (crate / "change.diff").write_text(diff)
+        listed = subprocess.run(["cargo", "mutants", "--list", "--json", "--in-diff", "change.diff"], cwd=crate, check=True, capture_output=True, text=True)
+        return diff, trimmed(json.loads(listed.stdout or "[]"))  # a change with no mutant is answered with nothing at all
+
+
+def items_with_rust_items(after: str, target: str) -> dict:
+    """What scripts/ci/rust-items prints for the source `after`, read as `src/lib.rs`."""
+    with tempfile.TemporaryDirectory() as folder:
+        crate = one_file_crate(folder, None, after)
+        env = {**os.environ, "CARGO_TARGET_DIR": target}
+        done = subprocess.run(["cargo", "run", "--quiet", "--locked", "--manifest-path", str(RUST_ITEMS), "--", "src/lib.rs"],
+                              cwd=crate, env=env, check=True, capture_output=True, text=True)
+        return json.loads(done.stdout)
+
+
+@unittest.skipUnless(shutil.which("cargo-mutants"), "cargo-mutants is not installed")
+class TheListingOfTheInstalledCargoMutants(unittest.TestCase):
+    def test_it_lists_what_was_captured(self):
+        for name, (before, after) in CASES.items():
+            with self.subTest(name):
+                diff, listed = list_with_cargo_mutants(before, after)
+                if os.environ.get("AGENCY_WRITE_MUTANTS_FIXTURES") == "1":
+                    (CAPTURED / f"{name}.diff").write_text(diff)
+                    (CAPTURED / f"{name}.json").write_text(json.dumps(listed, indent=1, sort_keys=True) + "\n")
+                self.assertEqual(diff, (CAPTURED / f"{name}.diff").read_text())
+                self.assertEqual(listed, json.loads((CAPTURED / f"{name}.json").read_text()))
+
+
+@unittest.skipUnless(shutil.which("cargo-mutants"), "cargo-mutants is not installed")
+class TheInstalledVersion(unittest.TestCase):
+    def test_it_is_the_one_whose_exclusions_rust_items_copies(self):
+        done = subprocess.run(["cargo-mutants", "mutants", "--version"], check=True, capture_output=True, text=True)
+        self.assertEqual(done.stdout.split()[-1], READ_VERSION)
+
+
+@unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+class TheMembersOfTheRootWorkspace(unittest.TestCase):
+    def test_the_directories_read_from_cargo_toml_are_the_ones_cargo_says_and_desktop_is_not_one(self):
+        done = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1", "--offline"], check=True, capture_output=True, text=True, cwd=ROOT)
+        said = sorted(pathlib.Path(package["manifest_path"]).parent.relative_to(ROOT).as_posix() for package in json.loads(done.stdout)["packages"])
+        self.assertEqual(mu.workspace_directories(ROOT), said)
+        self.assertFalse(mu.in_workspace("desktop/crates/desktop-words/src/lib.rs", said))
+
+
+@unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+class TheItemsOfTheHelper(unittest.TestCase):
+    def test_it_finds_what_was_captured(self):
+        with tempfile.TemporaryDirectory() as target:
+            for name, (_, after) in CASES.items():
+                with self.subTest(name):
+                    items = items_with_rust_items(after, target)
+                    if os.environ.get("AGENCY_WRITE_MUTANTS_FIXTURES") == "1":
+                        (CAPTURED / f"{name}.items.json").write_text(json.dumps(items, indent=1, sort_keys=True) + "\n")
+                    self.assertEqual(items, json.loads((CAPTURED / f"{name}.items.json").read_text()))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,6 +7,7 @@ import { heldNode } from '../test/heldNode'
 import { createTestNode } from '../test/testDevice'
 
 const PHONE = '(max-width: 719px)'
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** A browser whose window is as wide as the queries asked for say. */
 function stubMatchMedia(matching: readonly string[]): void {
@@ -19,6 +20,107 @@ function stubMatchMedia(matching: readonly string[]): void {
 afterEach(() => {
   Reflect.deleteProperty(window, 'matchMedia')
   window.localStorage.clear()
+})
+
+describe('the account row of the settings', () => {
+  const accountRow = () => screen.findByRole('button', { name: /^Account/ })
+
+  it('stands alone at the top of the list with no heading, before the first group, named with the account’s name as the node gave it', async () => {
+    renderApp({ path: '/settings', enrolled: true })
+    const row = await accountRow()
+    expect(row).toHaveAccessibleName('Account, Alice')
+    expect(row.closest('.settings-account')).not.toBeNull()
+    const list = within(await screen.findByRole('region', { name: 'Settings' }))
+    expect(list.queryByRole('heading', { level: 2, name: 'Account' })).not.toBeInTheDocument()
+    const groups = [...document.querySelectorAll('.settings-list > .settings-group')]
+    expect(groups[0]).toContainElement(row)
+    expect(groups[1]).toHaveTextContent('Security')
+  })
+
+  it('has the face as a decoration on its left, and the open mark at its end', async () => {
+    renderApp({ path: '/settings', enrolled: true })
+    const row = await accountRow()
+    const face = row.querySelector('.settings-account-face') as HTMLElement
+    expect(face).toHaveAttribute('aria-hidden', 'true')
+    expect(face.querySelector('.face')).not.toBeNull()
+    expect(row.firstElementChild).toBe(face)
+    expect(row.lastElementChild?.textContent).toContain('›')
+  })
+
+  it('says it in Japanese as 「アカウント、名前」', async () => {
+    renderApp({ path: '/settings', enrolled: true, locale: 'ja' })
+    expect(await screen.findByRole('button', { name: /^アカウント/ })).toHaveAccessibleName('アカウント、Alice')
+  })
+
+  it('opens its own pane with the account’s name and one word button to sign out, and no other words', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/settings', enrolled: true })
+    await user.click(await accountRow())
+    const pane = within(await screen.findByRole('article'))
+    expect(pane.getByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument()
+    expect(pane.getByText('Alice')).toBeInTheDocument()
+    // A node that does not list `signOut` cannot say: Access's path, as before.
+    const signOut = await pane.findByRole('link', { name: 'Sign out' })
+    expect(signOut).toHaveAttribute('href', '/cdn-cgi/access/logout')
+    expect(pane.queryByRole('paragraph', { name: /./ })).not.toBeInTheDocument()
+    expect(screen.getByRole('article').querySelector('header p')).toBeNull()
+  })
+
+  it('opens at its address, and leaves the first group’s row open beside the list otherwise', async () => {
+    const first = renderApp({ path: '/settings?item=account', enrolled: true })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Account' })).toBeInTheDocument()
+    expect(await accountRow()).toHaveAttribute('aria-current', 'true')
+    first.unmount()
+    renderApp({ path: '/settings', enrolled: true })
+    expect(await screen.findByRole('button', { name: /^Browsers and apps that sign/ })).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('shows no name, and no substitute word, when the account cannot be read', async () => {
+    const node = createTestNode({})
+    const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? json({ error: 'The node is unavailable.' }, 400) : node.handle(request)))
+    renderApp({ path: '/settings?item=account', node, client, enrolled: true })
+    const row = await accountRow()
+    await waitFor(() => expect(row).toHaveAccessibleName('Account'))
+    expect(row.querySelector('.settings-value')?.textContent).toBe('›')
+    expect(document.querySelector('.settings-account-name')).toBeNull()
+    expect(await screen.findByRole('link', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  describe('the sign-out the node names', () => {
+    const open = async (options: Parameters<typeof createTestNode>[0]) => {
+      renderApp({ path: '/settings?item=account', node: createTestNode(options), enrolled: true })
+      await accountRow()
+    }
+
+    it.each([
+      ['a path of the host', '/cdn-cgi/access/logout'],
+      ['an address of a gateway', 'https://login.example.com/logout?next=%2F'],
+    ])('draws the link where the node says it is: %s', async (_name, place) => {
+      await open({ signOut: place })
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+    })
+
+    it('draws no link when the node lists the capability and has none, and the pane keeps the name', async () => {
+      const node = createTestNode({ signOut: false })
+      const seen: string[] = []
+      const client = createApiClient(async (request) => {
+        seen.push(new URL(request.url, 'http://mock.local').pathname)
+        return node.handle(request)
+      })
+      renderApp({ path: '/settings?item=account', node, client, enrolled: true })
+      expect(await within(await screen.findByRole('article')).findByText('Alice')).toBeInTheDocument()
+      await waitFor(() => expect(seen).toContain('/api/about'))
+      await act(async () => {})
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
+    })
+
+    it('keeps the path of Access when the node refuses to tell the page', async () => {
+      const node = createTestNode({ signOut: 'https://login.example.com/logout' })
+      const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/about' ? json({ error: 'Not for this person.' }, 403) : node.handle(request)))
+      renderApp({ path: '/settings?item=account', node, client, enrolled: true })
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/cdn-cgi/access/logout')
+    })
+  })
 })
 
 describe('the settings screen', () => {

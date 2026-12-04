@@ -27,7 +27,8 @@ public struct PersonStatus: Decodable, Equatable, Sendable {
     public let since: Instant?
     public let waitingOn: WaitingOn?
     @Shown public private(set) var status: String
-    public let holding: [String]
+    /// What they hold, as item references: each is shown without the characters that can reorder the line it is drawn in.
+    @ShownList public private(set) var holding: [String]
     /// The target a message to this participant names, as the team's runtime gives it, for an agent only. Read it through `talkTarget`.
     public let talkWith: String?
 
@@ -109,7 +110,8 @@ public struct ThreadMessage: Decodable, Equatable, Sendable {
     /// The runtime's name for who wrote it, as written. A screen draws `shownFrom`.
     public let from: String
     @ShownText public private(set) var text: String
-    public let choice: String?
+    /// What was chosen, in the words of the option: drawn as the team wrote it, without the characters that can reorder the line.
+    @ShownIfPresent public private(set) var choice: String?
     /// The org member who decided, when the message carries a decision: their member id, the account id of the one who decided, and not a participant name. Absent on a message the
     /// team wrote. A message is the reader's own exactly when this is the reader's account id (`Me.account.id`), and never by comparing `from` with the viewer.
     public let by: String?
@@ -132,17 +134,24 @@ public struct AnswerWith: Decodable, Equatable, Sendable {
 public struct WorkItem: Decodable, Equatable, Sendable {
     public enum Status: String, OpenWireEnum { case backlog, next, inProgress, release, done, unknown }
 
-    /// The work item's item reference: an opaque string the team's harness chooses.
-    public let ref: String
+    /// The work item's item reference: an opaque string the team's harness chooses. A screen draws it as it is here; `rawRef` is what a row is told apart by.
+    @ShownWithRaw public private(set) var ref: String
     @Shown public private(set) var title: String
     public let status: Status
-    public let assignee: String?
+    /// Who holds it, by the team runtime's name. A screen draws it as it is here; `rawAssignee` finds the participant who has that name.
+    @ShownWithRawIfPresent public private(set) var assignee: String?
     public let blocked: Blocked?
-    public let epic: String?
+    /// The epic's item reference, as drawn.
+    @ShownIfPresent public private(set) var epic: String?
     public let points: Int?
     public let eta: Eta?
     /// When the item first reached done; left out while it is not done and when it is not known.
     public let doneAt: Instant?
+
+    /// The reference as the runtime wrote it, to tell items apart: never drawn.
+    public var rawRef: String { $ref }
+    /// The assignee as the runtime wrote it, to find the participant who has that name: never drawn.
+    public var rawAssignee: String? { $assignee }
 }
 
 public enum BlockedReason: String, OpenWireEnum {
@@ -158,12 +167,14 @@ public struct Blocked: Decodable, Equatable, Sendable {
 public struct Eta: Decodable, Equatable, Sendable {
     public let p50: Instant
     public let p80: Instant
-    public let basis: String
+    /// How the forecast was made, in the team's words.
+    @Shown public private(set) var basis: String
     public let isOverBudget: Bool
 }
 
 public struct EpicForecast: Decodable, Equatable, Sendable {
-    public let ref: String
+    /// The epic's item reference: drawn as it is here; `rawRef` tells epics apart.
+    @ShownWithRaw public private(set) var ref: String
     @Shown public private(set) var title: String
     public let total: Int
     public let done: Int
@@ -173,7 +184,11 @@ public struct EpicForecast: Decodable, Equatable, Sendable {
     public let forecast: Forecast?
     /// When the epic's last child reached done: present only once `done` equals `total`.
     public let doneAt: Instant?
-    public let basis: String
+    /// Why there is no forecast, in the team's words.
+    @Shown public private(set) var basis: String
+
+    /// The reference as the runtime wrote it, to tell epics apart: never drawn.
+    public var rawRef: String { $ref }
 
     /// A finished epic: a runtime may keep it for a while so that `doneAt` can be read. It has nothing doing,
     /// nothing remaining and no forecast, and is shown as finished, after the open epics.

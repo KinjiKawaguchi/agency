@@ -370,3 +370,44 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 `update_references` enabled, download the `android-inbox-previews` artifact, and
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
+
+### Read-only talk list
+
+`TalkListRoute` in `:inbox` owns one in-memory list session per admitted
+`ConversationClient`; the app supplies `onOpen(ConversationKey)`. Recreate the
+client on account/home changes. Leaving the route cancels its work and discards
+its query and answers. `TalkWorkspace` combines it with a conversation reader
+inside the admitted app host. Opening a list row never moves a read mark.
+
+The first read has skeleton rows, without counts or an empty claim. Node search
+keeps the last answer while pending or failed; only a successful complete empty
+answer says there is no match. A partial answer names the unread teams. Search
+is debounced; a stale success or failure cannot replace a newer query. HTTP 403
+hides the list and stops requests until a new admitted client exists. Guests send
+no requests and see no list; an unsupported node gets the shared unavailable
+sentence. A search failure uses one fixed sentence and a worded retry; no
+node diagnostic is displayed. The query stays in this session only: never in
+storage, metrics or failure reports. A failed list read uses the shared page-read
+failure sentence.
+
+Agent and waiting counts come from the unfiltered answer. New-reply counts come
+only from the node; an absent count stays absent, and a total is shown only when
+all listed counts are known. Team filters use both org and team. The list offers
+no composer, retained-message storage or device-local read marks. Shared words
+are checked by `node android/tools/inbox-words.mjs`, including the talk catalog.
+
+The conversation reader keeps chronological rows and starts at the newest end,
+with older rows folded. It has no composer. Only a visible row's end permits a
+read mark; fetching, precomposing or hiding the app does not. The node's answer
+alone changes the list's unread count. A mark failure is quiet: the conversation
+and last node count stay; 404 is ignored and 403 stops marking for the talk
+session. One retry per newest entry is permitted when it becomes visible on a
+later opening or explicit re-read. No timer retries a failed mark. A conversation
+read failure retains its last read with the shared notice; a missing conversation
+has its own empty region. Missing `readAt` is still loading, never "nothing written".
+
+The admitted host offers talk only to an owner. Leaving that home or account
+cancels the talk session and drops its in-memory entries, query and selection.
+Search and conversation state are excluded from Android saved state; no query
+is persisted, logged, measured or included in failure reports. Read marks belong
+to the node, not to local storage.
