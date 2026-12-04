@@ -142,4 +142,4 @@ if sys.platform == "win32":
               "the_test_server_reads_a_request_that_arrives_after_the_connection"),
              source.parent / "tests" / "support")
     run_case(("signin-blocking-accept", "signin/loopback.rs", "stream.set_nonblocking(false).ok()?;", "",
-              "only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it"))
+              "a_callback_sent_a_moment_after_the_connection_is_still_read"))

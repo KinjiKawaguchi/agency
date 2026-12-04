@@ -127,6 +127,29 @@ fn only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it() {
     );
 }
 
+/// A browser may open its connection before it sends anything (a preconnect), so the listener waits for the
+/// request on an accepted connection rather than reading only what has already arrived.
+#[test]
+fn a_callback_sent_a_moment_after_the_connection_is_still_read() {
+    let start = SignInStart::new().unwrap();
+    let state = state_of(&start);
+    let listener = Loopback::bind().unwrap();
+    let address = listener.local_addr().unwrap();
+    let browser = thread::spawn(move || {
+        let mut stream = TcpStream::connect(address).unwrap();
+        thread::sleep(Duration::from_millis(300));
+        let request = get(&format!("/callback?code={CODE}&state={state}"));
+        let _ = stream.write_all(request.as_bytes());
+        let mut answer = String::new();
+        let _ = stream.read_to_string(&mut answer);
+        answer.lines().next().unwrap_or_default().to_owned()
+    });
+    let code = listener.wait(&start.state, Duration::from_secs(3), PAGE);
+    let answer = browser.join().unwrap();
+    assert!(code.is_ok(), "{code:?}");
+    assert!(answer.contains("200"), "{answer}");
+}
+
 #[test]
 fn with_no_callback_the_wait_ends_in_time_and_the_port_closes() {
     let start = SignInStart::new().unwrap();
