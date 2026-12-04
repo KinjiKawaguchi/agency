@@ -103,9 +103,8 @@ describe('the inbox, narrowed by the filters', () => {
     expect(narrowed).toHaveAttribute('title', 'Filter (1)')
     expect(narrowed).toHaveTextContent('')
     expect(cardTitles()).toEqual(['Publish the notebook under the lab’s name?'])
-    // A team that could not be read leaves the whole unknown: the count is of what was read, and no sentence says how many there are in all.
+    // A team that could not be read leaves the whole unknown: the count is of what was read.
     expect(document.querySelector('.inbox-results')?.textContent).toBe('1 request matches.')
-    expect(document.querySelector('.inbox-summary')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Remove Lab / Notebook' }))
     expect(screen.queryByRole('group', { name: 'Conditions applied' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')

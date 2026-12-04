@@ -35,13 +35,14 @@ describe('a screen before the node has answered', () => {
   it('does not say how many requests there are, or that there are none, until the teams have answered', async () => {
     const { release } = await held('/desk', [TEAM_VIEW])
     await screen.findByRole('heading', { level: 1, name: 'Inbox' })
-    // The sentence is the page's own, and each number the node has not given is a bar.
-    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).not.toBeNull())
-    expect(document.querySelector('.inbox-summary')?.textContent).toBe('Requests for you: . Participants waiting for a reply: .')
+    // Until the teams answer, the list is a shape: no group heading with a count, no sentence of the totals, and no "none".
+    await waitFor(() => expect(document.querySelector('.inbox-card-shape')).not.toBeNull())
+    expect(document.querySelector('.inbox-group-head')).toBeNull()
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
     expect(screen.queryByText('No requests')).not.toBeInTheDocument()
     await release()
-    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).toBeNull())
-    expect(document.querySelector('.inbox-summary')?.textContent).toMatch(/^Requests for you: \d+\. Participants waiting for a reply: \d+\.$/)
+    await waitFor(() => expect(document.querySelector('.inbox-group-head .count')?.textContent).toMatch(/^\d+$/))
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
   })
 
   it('has the shape of the open request, with no word of it, before the teams have answered', async () => {
