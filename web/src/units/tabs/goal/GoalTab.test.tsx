@@ -1,7 +1,7 @@
-import { focusManager } from '@tanstack/react-query'
+import { focusManager, onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../../../api/client'
-import { renderApp } from '../../../test/render'
+import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
@@ -129,6 +129,14 @@ describe('the readings', () => {
     expect(document.querySelector('.unit-goal-readings [aria-busy="true"]')).toBeNull()
     expect(shown.getByText('Not shipped yet: nothing to compare.')).toBeInTheDocument()
     expect(shown.getAllByText('The figure moved after the work shipped. That does not say the work moved it.')).toHaveLength(2)
+    expect(shown.getAllByText(/^Aim: Activation/).length).toBeGreaterThan(0)
+    expect(shown.queryByText(/^Aim: activation/)).not.toBeInTheDocument()
+  })
+
+  it('stay fresh for two polls once read, so a tab that comes back does not ask again at once', async () => {
+    open('app', { outcomes: true })
+    await (await readings()).findByRole('heading', { name: 'App team' })
+    expect(currentQueryClient().getQueryCache().find({ queryKey: ['readings', 'acme'] })?.isStale()).toBe(false)
   })
 
   it('take in the teams of the units under the unit, and none of the units beside it', async () => {
@@ -199,7 +207,7 @@ describe('the readings', () => {
   })
 })
 
-it('does not ask a viewer the node refuses the readings to again when the window comes back', async () => {
+it('does not ask a viewer the node refuses the readings to again when the window or the connection comes back', async () => {
   const node = createTestNode({ chart: 'goals', now: NOW })
   let reads = 0
   const client = createApiClient((request) => {
@@ -220,7 +228,16 @@ it('does not ask a viewer the node refuses the readings to again when the window
     }
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(reads, 'a refusal of the readings is the same at every read').toBe(settled)
+    for (let comeBack = 0; comeBack < 3; comeBack += 1) {
+      await act(async () => {
+        onlineManager.setOnline(false)
+        onlineManager.setOnline(true)
+      })
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(reads, 'nor when the connection comes back').toBe(settled)
   } finally {
     focusManager.setFocused(undefined)
+    onlineManager.setOnline(true)
   }
 })
