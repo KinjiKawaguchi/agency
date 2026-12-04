@@ -40,6 +40,9 @@ concurrency:
 
 jobs:
   machine-ready:
+    # A push to main, a merge group and a schedule have no pull request to decide for: they take no runner. Only these three known events are left out, so
+    # that a run whose event says something else (the words of a held run once did, agency#1722) is still decided from the API.
+    if: ${{ !contains(fromJSON('["push", "merge_group", "schedule"]'), github.event.workflow_run.event) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
