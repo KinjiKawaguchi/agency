@@ -1,5 +1,6 @@
 {
   "page.tabs.goal": "Targets",
+  "page.tabs.results": "Results",
   "goal.title": "Targets",
   "goal.scope": "A target is the value a KPI should reach by a date, set for one unit.",
   "goal.empty.title": "This unit has no targets yet",
@@ -12,6 +13,11 @@
   "goal.above": "Upper unit ({unit}): target {value}, by {date}",
   "results.scope": "These numbers are for the whole org. Numbers for individual units are not available yet.",
   "results.noNumber": "No number has been entered yet.",
+  "outcomes.noNumbers": "No number in this period.",
+  "outcomes.lastNumber": "Last number: {value}, {date}.",
+  "results.title": "KPIs",
+  "results.empty.title": "This unit has no results yet",
+  "results.empty.text": "Results are KPI numbers against a goal. Add KPIs to the org; once this unit has a goal and numbers, their trend and the outlook for the deadline will appear here.",
   "outcomes.lastNumberIn": "Last number entered: {date}",
   "outcomes.trend": "{label}, over the period",
   "outcomes.listed": "Numbers",

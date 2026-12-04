@@ -1,5 +1,6 @@
 {
   "page.tabs.goal": "目標",
+  "page.tabs.results": "成果",
   "goal.title": "目標",
   "goal.scope": "目標は、KPI が届くべき値と期限を、単位ごとに決めたものです。",
   "goal.empty.title": "この単位の目標は、まだありません",
@@ -12,6 +13,11 @@
   "goal.above": "上の単位（{unit}）の目標: {value}（{date}まで）",
   "results.scope": "組織全体の数字です。単位ごとの数字は、まだありません。",
   "results.noNumber": "数字は、まだ入っていません。",
+  "outcomes.noNumbers": "この期間の数値はありません。",
+  "outcomes.lastNumber": "最後の数値: {value}（{date}）",
+  "results.title": "KPI",
+  "results.empty.title": "この単位の成果は、まだありません",
+  "results.empty.text": "成果は、目標に対する KPI の数字です。組織に KPI を足して、この単位の目標と数字が入ると、推移と期限までの見込みが、ここに出ます。",
   "outcomes.lastNumberIn": "最後に入れた数値: {date}",
   "outcomes.trend": "{label}の期間中の推移",
   "outcomes.listed": "数値",

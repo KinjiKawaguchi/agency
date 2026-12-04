@@ -34,7 +34,7 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(['title', 'scope', 'empty.title', 'empty.text', 'noTarget', 'aboutAbove', 'wholeOrg', 'numbersUnread']
       .map(key => [`goal.${key}`, lookup(goal, key)])),
     'goal.target': goal.target('{value}', '{date}'), 'goal.above': goal.above('{unit}', '{value}', '{date}'),
-    'results.scope': results.scope, 'results.noNumber': results.noNumber,
+    'page.tabs.results': words.page.tabs.results, 'results.title': results.title, 'results.scope': results.scope, 'results.empty.title': results.empty.title, 'results.empty.text': results.empty.text, 'results.noNumber': results.noNumber, 'outcomes.noNumbers': outcomes.noNumbers, 'outcomes.lastNumber': outcomes.lastNumber('{value}', '{date}'),
     'outcomes.lastNumberIn': outcomes.lastNumberIn('{date}'), 'outcomes.trend': outcomes.trend('{label}'),
     'outcomes.listed': outcomes.listed, 'outcomes.chartNoData': outcomes.chartNoData,
     ...Object.fromEntries(Object.entries(duration).map(([key, value]) => [`duration.${key}`, value])),

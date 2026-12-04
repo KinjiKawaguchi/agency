@@ -49,7 +49,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
 @Composable
 internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boolean, onBack: () -> Unit,
     selectedTab: String = "state", tasksVisible: Boolean = false, onTab: (String) -> Unit = {},
-    budgetVisible: Boolean = false, goalVisible: Boolean = false, content: @Composable () -> Unit) {
+    budgetVisible: Boolean = false, goalVisible: Boolean = false, resultsVisible: Boolean = false, content: @Composable () -> Unit) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val found = chart.units.find { it.id == unit }
     Column(Modifier.fillMaxSize().testTag("unit-page").verticalScroll(rememberScrollState()).padding(24.dp),
@@ -64,7 +64,7 @@ internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boo
                 Text(words.text("page.head", "name" to shownLabel(it.label)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
-                val tabs = listOf("state") + (if (tasksVisible) listOf("tasks") else emptyList()) + (if (budgetVisible) listOf("budget") else emptyList()) + (if (goalVisible) listOf("goal") else emptyList())
+                val tabs = listOf("state") + (if (tasksVisible) listOf("tasks") else emptyList()) + (if (budgetVisible) listOf("budget") else emptyList()) + (if (goalVisible) listOf("goal") else emptyList()) + (if (resultsVisible) listOf("results") else emptyList())
                 tabs.forEach { tab -> Column(Modifier.width(96.dp)) {
                     Tab(selected = selectedTab == tab, onClick = { onTab(tab) }, text = { Text(words.text("page.tabs.$tab")) })
                     if (selectedTab == tab) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)

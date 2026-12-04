@@ -31,7 +31,7 @@ class GoalHostCriteriaTest {
         compose.onNodeWithText("Targets", substring = false).performClick()
         compose.onNodeWithTag("unit-goal").assertExists()
         compose.waitUntil(5000) { calls.get() == 1 }
-        compose.onNodeWithText("Results").assertDoesNotExist()
+        compose.onNodeWithText("Results", substring = false).assertExists()
     }
     @Test fun anOldNodeNeverClaimsThatTargetsAreEmpty() {
         val source = source(false, AtomicInteger())
