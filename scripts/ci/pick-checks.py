@@ -30,6 +30,10 @@ IMPLIES = {'web': 'e2e', 'rust': 'e2e'}
 # What a change to the protocol crates, the generated bindings, the test data or the design assets reaches: every client reads them.
 CLIENTS = ('web', 'apple', 'android', 'desktop')
 
+# The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
+# Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
+
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
@@ -77,10 +81,11 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
-    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts', 'web/src/i18n/ja/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
-     'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read'),
-    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts', 'web/src/i18n/*/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo'),
-     'words that the Android inbox, the desktop client and the word check read'),
+    (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
+     'Japanese words that the Android words tools, the desktop client, the iPhone tests and the word check read'),
+    (tuple(f'web/src/i18n/*/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'desktop', 'repo'),
+     'words that the Android words tools, the desktop client and the word check read'),
+    (('web/src/icons/names.ts',), ('web', 'mutation', 'android'), 'the icon names, which the Android words tools read through the words of the icons'),
     (('web/src/i18n/ja/**',), ('web', 'mutation', 'desktop', 'repo', 'apple'), 'Japanese words that the desktop client, the iPhone tests and the word check read'),
     (('web/src/i18n/**',), ('web', 'mutation', 'desktop', 'repo'), 'words that the desktop client and the word check read'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
