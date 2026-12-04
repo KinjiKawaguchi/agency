@@ -42,7 +42,11 @@ internal fun InboxControls(snapshot: InboxSnapshot?, entries: List<InboxEntry>?,
         }
         if (chips.isNotEmpty() && entries != null) {
             val count = entries.count(conditions::matches)
-            val key = if (partialRead) "applied.matching" else "applied.results"
+            val key = when {
+                !partialRead -> "applied.results"
+                count == 1 -> "applied.matching.one"
+                else -> "applied.matching"
+            }
             Text(words.text(key, "shown" to count, "all" to entries.size),
                 style = MaterialTheme.typography.bodySmall)
         }

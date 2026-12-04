@@ -111,6 +111,7 @@
   "thread.showOlder": "さらに古い {count} 件を表示",
   "thread.chose": "「{choice}」を選びました",
   "thread.readDocument": "文書を読む（約 {characters} 文字）",
+  "applied.matching.one": "条件に合うリクエスト 1 件",
   "card.posts.one": "投稿 1 件",
   "card.posts.many": "投稿 {count} 件",
   "card.newReplies.one": "新しい返信 1 件",

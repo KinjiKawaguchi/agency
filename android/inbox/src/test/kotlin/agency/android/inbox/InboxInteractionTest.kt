@@ -99,7 +99,7 @@ class InboxInteractionTest {
             InboxTheme { InboxScreen(InboxRead.Ready(partial), ui, { ui = it }, {}, {}) }
         }
         compose.onNode(hasSetTextAction()).performTextInput("key")
-        compose.onNodeWithText("requests match.", substring = true).assertExists()
+        compose.onNodeWithText("1 request matches.").assertExists()
         compose.onNodeWithText("of", substring = true).assertDoesNotExist()
     }
 }
