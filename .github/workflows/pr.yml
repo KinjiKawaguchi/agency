@@ -37,7 +37,7 @@ jobs:
   # diff starts: it can predate the picker.
   changes:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       repo: ${{ steps.pick.outputs.repo }}
@@ -167,7 +167,7 @@ jobs:
   pr-result:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-proofs-kani, area-proofs-tla]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
