@@ -24,7 +24,7 @@
   "searching": "Searching…",
   "searchHint": "Names, teams and messages",
   "searchFailed": "The search could not be run.",
-  "nav.inbox": "Decisions",
+  "nav.inbox": "Inbox",
   "nav.talk": "Talk",
   "conversation.readFailed": "The conversation could not be read just now. What is shown is what was read last.",
   "conversationWith": "Conversation with {label}",
