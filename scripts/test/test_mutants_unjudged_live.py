@@ -40,6 +40,7 @@ CASES = {
     "test-attr": (None, "test-attr.rs.txt"),
     "cfg-test": (None, "cfg-test.rs.txt"),
     "file-test": (None, "file-test.rs.txt"),
+    "declarations": (None, "declarations.rs.txt"),
 }
 RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
@@ -129,6 +130,41 @@ class TheItemsOfTheHelper(unittest.TestCase):
                     if os.environ.get("AGENCY_WRITE_MUTANTS_FIXTURES") == "1":
                         (CAPTURED / f"{name}.items.json").write_text(json.dumps(items, indent=1, sort_keys=True) + "\n")
                     self.assertEqual(items, json.loads((CAPTURED / f"{name}.items.json").read_text()))
+
+
+def declared_lines(source: str, target: str) -> list[tuple[int, int]]:
+    """The first and last line of each span of declarations that scripts/ci/rust-items finds in `source`, written as `src/lib.rs`."""
+    with tempfile.TemporaryDirectory() as folder:
+        crate = pathlib.Path(folder)
+        (crate / "src").mkdir()
+        (crate / "src" / "lib.rs").write_text(source)
+        done = subprocess.run(["cargo", "run", "--quiet", "--locked", "--manifest-path", str(RUST_ITEMS), "--", "src/lib.rs"],
+                              cwd=crate, env={**os.environ, "CARGO_TARGET_DIR": target}, check=True, capture_output=True, text=True)
+        return [(span["start"][0], span["end"][0]) for span in json.loads(done.stdout)["src/lib.rs"]["declarations"]]
+
+
+@unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+class TheDeclarationsOfTheHelper(unittest.TestCase):
+    """Code is never taken for a declaration because it shares a line with one."""
+
+    def declared(self, source: str) -> list[tuple[int, int]]:
+        with tempfile.TemporaryDirectory() as target:
+            return declared_lines(source, target)
+
+    def test_a_mod_with_no_body_is_a_declaration(self):
+        self.assertEqual(self.declared("pub mod outer;\n"), [(1, 1)])
+
+    def test_an_impl_with_a_body_on_one_line_declares_nothing(self):
+        self.assertEqual(self.declared("impl A { pub fn a(&self) -> bool { true } }\n"), [])
+
+    def test_a_member_on_the_line_of_the_opening_brace_keeps_that_line_out_of_the_header(self):
+        self.assertEqual(self.declared("impl A\n    for B\n{ fn a(&self) -> bool { true }\n}\n"), [(1, 2), (4, 4)])
+
+    def test_a_member_that_ends_on_the_line_of_the_closing_brace_keeps_that_line_out(self):
+        self.assertEqual(self.declared("impl A {\n    fn a(&self) -> bool {\n        true\n    } }\n"), [(1, 1)])
+
+    def test_an_empty_impl_is_its_header_and_a_const_is_nothing(self):
+        self.assertEqual(self.declared("impl A {}\npub const X: u8 = 1;\n"), [(1, 1)])
 
 
 if __name__ == "__main__":

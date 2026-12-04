@@ -1,5 +1,17 @@
 {
  "src/lib.rs": {
+  "declarations": [
+   {
+    "end": [
+     18,
+     2
+    ],
+    "start": [
+     15,
+     1
+    ]
+   }
+  ],
   "marked": [
    {
     "end": [
