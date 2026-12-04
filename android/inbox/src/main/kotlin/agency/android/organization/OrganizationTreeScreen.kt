@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 /** The host supplies reads and navigation. No tab or destination is invented by this tree pane. */
 @Composable
 fun OrganizationTreeScreen(read: OrganizationTreeRead, onRetry: (String?) -> Unit,
-    onSelect: (String, String) -> Unit, modifier: Modifier = Modifier,
+    onSelect: ((String, String) -> Unit)?, modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -35,7 +35,7 @@ fun OrganizationTreeScreen(read: OrganizationTreeRead, onRetry: (String?) -> Uni
 
 @Composable
 private fun TreePane(branches: List<OrganizationBranch>, words: OrganizationWords,
-    onRetry: (String?) -> Unit, onSelect: (String, String) -> Unit, scroll: LazyListState) {
+    onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?, scroll: LazyListState) {
     var folded by remember { mutableStateOf(emptySet<TreePosition>()) }
     var limits by remember { mutableStateOf(emptyMap<TreePosition, Int>()) }
     val lines = remember(branches, folded, limits) { treeLines(branches, folded, limits) }

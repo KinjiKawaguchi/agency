@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun TreeLineView(line: TreeLine, words: OrganizationWords, readingDepth: Int,
-    onRetry: (String?) -> Unit, onSelect: (String, String) -> Unit,
+    onRetry: (String?) -> Unit, onSelect: ((String, String) -> Unit)?,
     onFold: (TreePosition) -> Unit, onMore: (TreePosition) -> Unit) {
     when (line) {
         is TreeLine.Header -> Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
@@ -34,7 +34,7 @@ internal fun TreeLineView(line: TreeLine, words: OrganizationWords, readingDepth
 
 @Composable
 private fun TreeUnitRow(line: TreeLine.Node, words: OrganizationWords, readingDepth: Int,
-    onSelect: (String, String) -> Unit, onFold: (TreePosition) -> Unit) {
+    onSelect: ((String, String) -> Unit)?, onFold: (TreePosition) -> Unit) {
     val label = shownLabel(line.unit.label)
     Row(Modifier.fillMaxWidth().padding(start = indentFor(line.row.depth, readingDepth).dp).heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -45,7 +45,7 @@ private fun TreeUnitRow(line: TreeLine.Node, words: OrganizationWords, readingDe
                 Text(if (line.row.open) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else Spacer(Modifier.width(44.dp))
-        TextButton(onClick = { onSelect(line.org.id, line.unit.id) }, modifier = Modifier.weight(1f),
+        TextButton(onClick = { onSelect?.invoke(line.org.id, line.unit.id) }, modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 8.dp)) {
             Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (line.row.depth >= 4) Text(words.text("level", "count" to line.row.depth + 1),
