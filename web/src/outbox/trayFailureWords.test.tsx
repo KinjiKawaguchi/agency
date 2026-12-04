@@ -66,4 +66,22 @@ describe('what a task that did not go says of why, in the tray', () => {
     await waitFor(() => expect(stopped()).toHaveTextContent('大きすぎて、ノードが受け取れません。小さくしてください。'))
     expect(everythingSaid()).not.toContain(PROBE)
   })
+
+  it('says only that it is being sent while the node has not answered, and nothing of why', async () => {
+    const row = await tried(() => new Promise<Response>(() => undefined))
+    await waitFor(() => expect(row()).toHaveTextContent('Sending…'))
+    expect(row()).not.toHaveTextContent('Not sent')
+    expect(row().querySelector('.tray-reason')).toBeNull()
+  })
+
+  it('says only that the node did not accept it when a refusal kept no reason', async () => {
+    const entry = {
+      id: 'f'.repeat(32), org: 'acme', team: 'app', itemKey: 'priority:acme:app:app#20', itemTitle: TASK, text: '', draft: { text: '', choice: 'low' },
+      envelope: { body: { id: 'f'.repeat(32), kind: 'prioritize' }, signer: 'd-000000000000', signature: 'x' }, createdAt: '2026-11-24T12:00:00Z', attempts: 1, phase: 'failed', status: 409,
+    }
+    window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
+    renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })
+    const tray = await screen.findByRole('region', { name: /^Sending/ })
+    await waitFor(() => expect(tray.querySelector('.tray-reason')?.textContent).toBe('The node did not accept it.'))
+  })
 })

@@ -88,6 +88,7 @@ describe.each([
   it('says that a refusal was not accepted when it came with no reason, and does not draw characters that reorder text', () => {
     expect(writeTail(t, 409, '')).toBe(words.notAccepted)
     expect(writeTail(t, 400, '  \n ')).toBe(words.notAccepted)
+    expect(writeTail(t, 409, undefined)).toBe(words.notAccepted)
     expect(writeTail(t, 409, `only the ${String.fromCharCode(0x202e)}owner`)).toBe(t.app.writeRefused('only the ?owner'))
   })
 

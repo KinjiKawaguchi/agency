@@ -31,6 +31,7 @@ describe('how a try that did not take ends', () => {
   it('takes a Retry-After of a 503, in seconds, up to an hour', () => {
     expect(classify({ status: 503, message: 'full', retryAfterSeconds: 90 })).toEqual({ kind: 'retry', reason: 'full', status: 503, retryAfterMs: 90_000 })
     expect(classify({ status: 503, message: 'full', retryAfterSeconds: 999_999 })).toMatchObject({ retryAfterMs: 3_600_000 })
+    expect(classify({ status: 503, message: 'full' })).not.toHaveProperty('retryAfterMs')
   })
 })
 

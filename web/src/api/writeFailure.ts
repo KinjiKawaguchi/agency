@@ -17,6 +17,7 @@ export function writeFailureKind(status: number | undefined): WriteFailureKind {
   if (status === 404) return 'gone'
   if (status === 413) return 'tooLarge'
   if (status === 429) return 'busy'
+  // Stryker disable next-line EqualityOperator: 400 is a refusal above, so the status here is 401 or more whichever way the bound is written
   if (status >= 400 && status < 500 && !RETRIED_STATUSES.includes(status)) return 'notAccepted'
   return 'couldNotAnswer'
 }
@@ -25,12 +26,12 @@ export function writeFailureKind(status: number | undefined): WriteFailureKind {
  * What a failed write says of what happened, in our words, from the status of the node's answer (nothing when it gave none) and the reason it gave. The reason is shown only
  * for a 400 and a 409, where it is the content; a refusal that came with none says that it was not accepted.
  */
-export function writeTail(t: Messages, status: number | undefined, reason: string): string {
+export function writeTail(t: Messages, status: number | undefined, reason: string | undefined): string {
   switch (writeFailureKind(status)) {
     case 'unreachable':
       return t.app.unreachable
     case 'refused': {
-      const shown = printable(reason.trim())
+      const shown = printable((reason ?? '').trim())
       return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
     }
     case 'forbidden':
@@ -52,5 +53,5 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
 export function writeFailureText(t: Messages, head: string, error: unknown): string {
   if (error instanceof SignInExpiredError) return t.app.signInExpired.message
   const status = error instanceof ApiError ? error.status : undefined
-  return t.app.writeFailure(head, writeTail(t, status, error instanceof Error ? error.message : ''))
+  return t.app.writeFailure(head, writeTail(t, status, error instanceof Error ? error.message : undefined))
 }

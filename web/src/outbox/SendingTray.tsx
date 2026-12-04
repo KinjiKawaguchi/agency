@@ -49,7 +49,7 @@ function DecisionRow({ entry }: { entry: Exclude<OutboxEntry, KeptMessage> }) {
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
   const words: Readonly<Record<string, string>> = entry.kind === 'ticket' ? text.ticketRefusals : text.priorityRefusals
   const refusalWords = refusal === undefined ? undefined : words[refusal]
-  const failedReason = refusalWords ?? writeTail(t, entry.status, entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one a refusal says only that it was not accepted */)
+  const failedReason = refusalWords ?? writeTail(t, entry.status, entry.reason)
   // A decision the node refused would be refused again as it is: the row says the node refused it, with what it answered, and offers only to discard it. A message keeps its words and its send again.
   const isRefusedDecision = entry.phase === 'failed'
   return (
@@ -57,7 +57,7 @@ function DecisionRow({ entry }: { entry: Exclude<OutboxEntry, KeptMessage> }) {
       <span className="tray-title">{title}</span>
       {entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
       <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : t.desk.inbox.decided.refusedLead}</span>
-      {entry.phase === 'retrying' ? <span className="tray-reason muted">{writeTail(t, entry.status, entry.reason ?? '' /* stand-in-ok(optional): a try that did not take carries what the node or the browser said; without it the line says only that the node did not answer */)}</span> : null}
+      {entry.phase === 'retrying' ? <span className="tray-reason muted">{writeTail(t, entry.status, entry.reason)}</span> : null}
       {isRefusedDecision ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">
