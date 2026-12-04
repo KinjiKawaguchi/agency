@@ -78,6 +78,7 @@ dependencies = [
  "futures-util",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]
