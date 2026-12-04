@@ -75,6 +75,12 @@ Denied branches are hidden and are not retried. The host owns navigation and mus
 replace the route's session identity when admission changes.
 
 The app's optional `OrganizationHomeNode` interface supplies an admitted reader.
+Its `organizationSession` changes on successful delegate installation or restore,
+even when the credential lease and home handle stay the same. `HostOrganizations`
+collects this key and recreates the tree route so a cached source or denial cannot
+outlive the sign-in that read it. The host state offers this source only for a
+non-guest connection and drops it on disconnect. The shell must use this host
+route, not key a raw tree route by the stable home handle or credential lease.
 `AdmittedHomeNode` verifies the account and excludes guests before exposing it.
 It retains one reader per delegate, preserving per-org denial caching until that
 delegate changes. Metadata and chart calls check the credential lease and delegate

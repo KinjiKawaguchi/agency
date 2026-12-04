@@ -12,13 +12,14 @@ progress or network-delivery proof.
 | `Dispatch` | `organizationCall` checks `requireDelegate` before calling the reader |
 | `Complete` | `organizationCall` checks `requireDelegate` after the reader returns |
 | `FailSignIn` | `expire` removes admission only for that same current delegate |
-| `Renew` | `install` or `restore` replaces the node delegate |
+| `Renew` | `install` or `restore` replaces the node delegate and publishes a fresh `organizationSession` |
 | `Close` | `CredentialLifecycle.forget` or a replacing `begin` invalidates the lease |
 
 `CurrentAtDispatch` and `CurrentAtCompletion` require a live lease and the same
 delegate. `ReplacementSurvives` requires an old failure to preserve replacement
-admission. Five deliberate model changes must produce counterexamples. JVM
-criteria separately test the production guards, account/guest checks, typed
+admission. `PublishedSessionTracksRenewal` requires the published read-session
+generation to advance atomically with every installed delegate. Six deliberate
+model changes must produce counterexamples. JVM criteria separately test the production guards, account/guest checks, typed
 sign-in failures, ordinary failures and cached-reader replacement.
 
 Assumptions: a lease/delegate check has an atomic acceptance point; delegate
@@ -28,7 +29,11 @@ in-flight request cannot be recalled. Disconnect after the acceptance point
 does not retroactively retract a result; the UI must still dispose its keyed
 session when navigation or admission changes. Account metadata comes from the
 validated node reader. The model does not prove transport, signatures, stored
-credential encryption, UI lifecycle handling or eventual reauthentication.
+credential encryption, UI scheduling or eventual reauthentication. Compose tests
+separately replace a delegate under the same lease and stable home handle: the host collects
+`organizationSession`, keys `OrganizationTreeRoute` by that value, discovers the
+new reader and ignores late results or denials from the old route. A failed
+credential installation does not publish a generation.
 
 ```sh
 python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --module OrganizationReads

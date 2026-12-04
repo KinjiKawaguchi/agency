@@ -26,9 +26,13 @@ internal class AdmittedHomeNode(
         lifecycle.keep(lease, credential)
         account = credential.account
         delegate = node
+        readSession.value = Any()
     }
 
-    fun restore(node: HomeNode) = synchronized(lock) { delegate = node }
+    fun restore(node: HomeNode) = synchronized(lock) {
+        delegate = node
+        readSession.value = Any()
+    }
     fun needsSignIn(): Boolean = synchronized(lock) { delegate == null }
 
     override fun inbox() = call { node ->
