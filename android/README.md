@@ -639,7 +639,9 @@ signing, retained-message workers and disconnect warnings require host wiring.
 ### Disconnect consequences
 
 `DisconnectSnapshot` describes all accounts' decisions, kept messages and drafts
-for the home being left. Null identities mean unreadable, never zero; its opaque
+for the home being left. Message and draft identities are required arguments:
+callers must supply a read result, never an implicit empty set. Null identities
+mean unreadable, never zero; its opaque
 revision can include store generations and draft contents. The inspector must
 provide immutable sets and serialize the callback with session invalidation and
 delivery. The guard leaves without a prompt only when every category is verified

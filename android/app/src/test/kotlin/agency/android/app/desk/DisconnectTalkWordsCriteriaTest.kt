@@ -20,7 +20,7 @@ class DisconnectTalkWordsCriteriaTest {
     @Test @Config(qualifiers = "en-w360dp-h800dp") fun englishNamesOnlyWhatWillBeLostWithCatalogPlurals() = exercise(false)
 
     private fun exercise(ja: Boolean) {
-        var snapshot by mutableStateOf(DisconnectSnapshot(emptySet()))
+        var snapshot by mutableStateOf(DisconnectSnapshot(emptySet(), emptySet(), emptySet()))
         compose.setContent { InboxTheme { DisconnectDialog(DisconnectPrompt.Confirm(snapshot), {}, {}) } }
         for (mask in 0..7) {
             compose.runOnIdle { snapshot = DisconnectSnapshot(if (mask and 1 != 0) setOf("decision") else emptySet(),
@@ -33,7 +33,7 @@ class DisconnectTalkWordsCriteriaTest {
             else compose.onNodeWithText(DisconnectTalkWords.drafts(ja)).performScrollTo().assertIsDisplayed()
         }
         for (count in listOf(1, 2, 11)) {
-            compose.runOnIdle { snapshot = DisconnectSnapshot(emptySet(), (1..count).map { "$it" }.toSet()) }
+            compose.runOnIdle { snapshot = DisconnectSnapshot(emptySet(), (1..count).map { "$it" }.toSet(), emptySet()) }
             compose.onNodeWithText(DisconnectTalkWords.message(ja, count)).assertIsDisplayed()
         }
         compose.runOnIdle { snapshot = DisconnectSnapshot(emptySet(), null, null) }

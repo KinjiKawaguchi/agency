@@ -40,12 +40,13 @@ internal class HostModel(
     }
 
     private suspend fun inspectDeparture(complete: (DisconnectSnapshot) -> Unit) {
+        // This host owns no message or draft store; a host that owns either must inspect it here.
         val active = session ?: return complete(DisconnectSnapshot(
-            if (pendingAddress == null) emptySet() else null))
+            if (pendingAddress == null) emptySet() else null, emptySet(), emptySet()))
         val host = current.value.decisions
         val report: (Set<String>?) -> Unit = { ids ->
             if (session !== active) throw CancellationException()
-            complete(DisconnectSnapshot(ids))
+            complete(DisconnectSnapshot(ids, emptySet(), emptySet()))
         }
         if (host != null) host.inspectDisconnect(report)
         else report(decisions?.inspectDisconnect(active.scope) ?: if (decisions == null) emptySet() else null)

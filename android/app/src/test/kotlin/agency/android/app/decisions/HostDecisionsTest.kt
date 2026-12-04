@@ -58,7 +58,7 @@ class HostDecisionsTest {
             assertTrue(f.store.entries.isEmpty()); assertTrue(f.prompts.isEmpty())
             var leaves = 0
             val guard = DisconnectGuard(backgroundScope, { report ->
-                host.inspectDisconnect { ids -> report(DisconnectSnapshot(ids)) }
+                host.inspectDisconnect { ids -> report(DisconnectSnapshot(ids, emptySet(), emptySet())) }
             }, { f.current = false; jobs.cancel(); leaves++ })
             guard.request(); runCurrent()
             assertEquals(0, leaves); assertTrue(f.current)

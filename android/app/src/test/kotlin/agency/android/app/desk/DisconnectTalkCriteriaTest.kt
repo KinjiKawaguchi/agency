@@ -44,11 +44,11 @@ class DisconnectTalkCriteriaTest {
         val kept = DisconnectSnapshot(setOf("decision"), setOf("message"), setOf("draft"))
         var saved = kept
         var late: ((DisconnectSnapshot) -> Unit)? = null
-        val guard = DisconnectGuard(backgroundScope, { late = it }, { saved = DisconnectSnapshot(emptySet()) })
+        val guard = DisconnectGuard(backgroundScope, { late = it }, { saved = DisconnectSnapshot(emptySet(), emptySet(), emptySet()) })
         guard.request(); runCurrent(); guard.cancel()
         late!!(kept)
         assertNull(guard.state.value); assertEquals(kept, saved)
-        late!!(DisconnectSnapshot(emptySet()))
+        late!!(DisconnectSnapshot(emptySet(), emptySet(), emptySet()))
         assertEquals(kept, saved)
     }
 
@@ -57,9 +57,9 @@ class DisconnectTalkCriteriaTest {
         var leaves = 0
         val guard = DisconnectGuard(backgroundScope, { callbacks = callbacks + it }, { leaves++ })
         guard.request(); runCurrent(); guard.cancel(); guard.request(); runCurrent()
-        val fresh = DisconnectSnapshot(emptySet(), setOf("message"))
+        val fresh = DisconnectSnapshot(emptySet(), setOf("message"), emptySet())
         callbacks.last()(fresh)
-        callbacks.first()(DisconnectSnapshot(emptySet()))
+        callbacks.first()(DisconnectSnapshot(emptySet(), emptySet(), emptySet()))
         assertEquals(0, leaves)
         assertEquals(fresh, (guard.state.value as DisconnectPrompt.Confirm).snapshot)
     }
