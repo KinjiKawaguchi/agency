@@ -62,7 +62,6 @@ export const desk = {
     chose: (choice: string) => `Chose “${choice}”.`,
     answeredFor: (label: string) => `Answered for ${label}.`,
     underMinute: 'in under a minute',
-    refusedDetail: (reason: string) => `The team’s node refused it: ${reason}`,
     // A decision that sets a ticket's priority: it answers no request, so the log says what was set.
     priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
     prioritySet: (task: string, priority: string) => `Set the priority of ${task} to ${priority}.`,
@@ -76,13 +75,12 @@ export const desk = {
     noteLabelOpen: 'Your answer',
     needAnswer: 'Pick an option or write an answer first.',
     needDecision: 'Write your decision first.',
-    sendFailed: (reason: string) => `Could not send: ${reason}`,
+    sendFailed: 'Could not send.',
     cannotSign: {
       prompt: 'Add this device to decide or comment. What you wrote is kept.',
       add: 'Add this device',
       unsupported: 'This browser cannot make the key that signs decisions. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     },
-    refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
   },
 } as const
 
