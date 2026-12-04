@@ -268,6 +268,21 @@ struct PairingStoreTests {
         #expect(store.status == .ready(orgs: ["acme"]), "the older read saw the phone before it was added")
     }
 
+    @Test("an older read that ends in a refusal, after a newer one answered, does not put its failure over the newer answer")
+    func olderRefusalEndingLateIsDropped() async {
+        let client = FakeClient(list: added())
+        client.script = [.failure(NodeError.http(status: 403, message: "this device is revoked")), added()]
+        client.holdsFirstRead = true
+        let store = store(client)
+        let older = Task { await store.refresh() }
+        while !client.isHoldingRead { await Task.yield() }
+        await store.refresh()
+        #expect(store.status == .ready(orgs: ["acme"]))
+        client.releaseRead()
+        await older.value
+        #expect(store.status == .ready(orgs: ["acme"]), "the older read was refused before the newer one answered")
+    }
+
     @Test("a request this phone has just made is not undone by a read that began before it and ends after")
     func olderReadDoesNotUndoARequest() async {
         let client = FakeClient(list: list(requests: [key.string]))
