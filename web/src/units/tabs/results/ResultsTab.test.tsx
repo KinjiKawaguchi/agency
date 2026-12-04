@@ -206,6 +206,7 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     await kpi()
     expect(movement()).toHaveTextContent('Unchanged since Nov 20 (4).')
     expect(movement()?.className).toBe('unit-results-move')
+    expect(document.querySelector('.unit-results-quality')).toBeNull()
   })
 
   it('says the movement but neither way nor better or worse when the node does not say which way is better', async () => {
@@ -214,6 +215,7 @@ describe('which way is better and how a KPI moved from its baseline', () => {
     expect(movement()).toHaveTextContent('Rose +3 since Nov 20 (2).')
     expect(movement()?.className).toBe('unit-results-move')
     expect(shown.queryByText(/is better\.$/)).not.toBeInTheDocument()
+    expect(document.querySelector('.unit-results-quality')).toBeNull()
   })
 
   it('says no movement without a baseline, or without a number in the period', async () => {
