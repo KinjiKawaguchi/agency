@@ -26,7 +26,7 @@ class GoalRouteCriteriaTest {
         val source = object : OutcomeReads { override fun read(org: String): OutcomesRead { count.incrementAndGet(); return OutcomesRead.Denied } }
         compose.setContent { InboxTheme { GoalPanel(goalChart(), "app", rememberGoalNumbers(source, "acme", selected)) } }
         compose.waitForIdle(); assertEquals(0, count.get())
-        compose.runOnIdle { selected = true }; compose.waitUntil(5000) { count.get() == 1 }
+        compose.runOnIdle { selected = true }; compose.waitForIdle(); compose.waitUntil(5000) { count.get() == 1 }
         compose.onAllNodesWithTag("goal-numbers-loading").assertCountEquals(0)
         compose.mainClock.advanceTimeBy(120_001); compose.waitForIdle(); assertEquals(1, count.get())
         compose.runOnIdle { selected = false }; compose.waitForIdle()
