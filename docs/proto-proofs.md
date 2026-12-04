@@ -89,10 +89,15 @@ cargo kani setup
 cargo kani -p agency-proto --lib -Z stubbing --harness proofs:: --output-format terse
 ```
 
-Every harness has an explicit loop-unwinding bound of 66, enough for the
-65-byte key equality loop and its terminating check. Unwinding assertions,
-overflow checks, and memory checks remain enabled: hitting the bound is a failed
-verification, not a proof.
+Every harness has an explicit loop-unwinding bound: 66 for the harnesses that
+compare keys, enough for the 65-byte key equality loop and its terminating
+check, and 10 for the two harnesses of an agent's key, whose paths compare no
+key (the signature check, the person's-key rule and the classification are
+replaced). Unwinding assertions, overflow checks, and memory checks remain
+enabled: hitting the bound is a failed verification, not a proof, so a bound
+that is too low fails the harness. The bound is also about memory: at 66 the
+second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
+under it; at 10 both need under 2 GB and under a minute.
 
 The `proto-kani` CI check is initially advisory: it is not a required ruleset
 check and `.github/advisory-checks` lists that exact name as advisory. A proof failure
