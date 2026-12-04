@@ -28,7 +28,8 @@ export function useBudgetParts({ org, chart, unit }: TabProps) {
   const fundingOffered = about?.capabilities.includes('orgProgress')
   const spend = useRead({ ...spendQuery(api, org, chart, unit), enabled: budgetOffered === true })
   const owner = useFundingAccess(fundingOffered === true)
-  const funding = useRead({ ...fundingQuery(api, org), enabled: fundingOffered === true && (owner === 'available' || owner === 'unknown') })
+  // The owner probe is made only where the capability is offered, and stays `loading` elsewhere, so `available` and `unknown` say it is offered.
+  const funding = useRead({ ...fundingQuery(api, org), enabled: owner === 'available' || owner === 'unknown' })
   const aboutAccess = aboutReading.status === 'loading' ? 'loading' : 'unknown'
   const spendAnswer = completeOf(spend)
   return {

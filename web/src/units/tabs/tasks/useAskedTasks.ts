@@ -31,6 +31,7 @@ export function useAskedTasks(org: string): readonly AskedTask[] {
       entry.kind === 'ticket' && entry.phase !== 'failed' && entry.org === org ? [{ id: entry.id, org: entry.org, team: entry.team, place: entry.envelope.body.target, title: entry.itemTitle, choice: entry.draft.choice ?? undefined }] : [],
     )
     // Before the log has been read nothing is known to be queued at the node: only what this browser keeps is drawn.
+    // Stryker disable next-line ArrayDeclaration: a stand-in entry has no kind, so it makes no task whatever it holds
     const queued = (log?.entries ?? []) /* stand-in-ok(optional): the log not read yet says no decision is queued */
       .flatMap((entry): AskedTask[] =>
         entry.kind === 'createTicket' && entry.state.kind === 'queued' && entry.org === org && !sending.some((one) => one.id === entry.id)

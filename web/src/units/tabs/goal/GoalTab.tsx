@@ -16,11 +16,14 @@ import './goal.css'
 /** How many days of a KPI's numbers the course draws: the Results tab's. */
 const DAYS = 90
 
+// Stryker disable next-line ObjectLiteral,StringLiteral: the card draws nothing for `none`, as for any state it does not know, so only the name tells it from a made-up one
+const NONE: Numbers = { state: 'none' }
+
 /** What the card draws of the numbers: the answer, a bar while it is read, nothing for a viewer the node refuses them to, and that they could not be read. */
 function numbersOf(read: Reading<Outcomes>): Numbers {
   if (read.status === 'complete') return { state: 'ready', outcomes: read.value }
   if (read.status !== 'unreadable') return { state: 'loading' }
-  return isNotTheOwner(errorOf(read.failures)) ? { state: 'none' } : { state: 'failed' }
+  return isNotTheOwner(errorOf(read.failures)) ? NONE : { state: 'failed' }
 }
 
 /**
