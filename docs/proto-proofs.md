@@ -65,6 +65,15 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   roles and keys, the nodes of teams, budgets and targets outside the reach) is not proved by Kani, whose
   bounds cannot hold a definition with strings and sets: `tests/agent_unit_keys.rs` checks it as
   a property over a catalogue of edits, alone and in pairs, run on every `cargo test`.
+- In the agent-key harnesses, `unit_keys::check_unmarked` (the rule of a person's key) is replaced by a function that
+  answers with a unit or a refusal, whichever the verifier picks (`kani::any()`). Every version the harnesses build
+  names a unit whose delegation, in the current version, is an agent's, so the dispatch in `unit_keys::succession`
+  takes the agent's rule and never calls it. The rule reads the unit's subtree through hash sets, which the verifier
+  cannot bound. The answer is over-approximated, not dropped: a break of the dispatch that sends such a version to the
+  person's rule (turned off, or reading the delegation from the candidate instead of the current version) is checked
+  against the properties and fails them. **Assumed:** the documents carry no person's delegation (a unit that holds
+  both is refused by `agent_unit_keys::validate`, which the harnesses do not claim). `kani::cover!` lines show that
+  each harness reaches an agent's version taken and, in the second, one refused.
 
 Recovery, genesis, version exhaustion at `u64::MAX`, parsing unbounded data,
 replay state, storage, the node's clocks, and concurrent updates are outside this
@@ -106,6 +115,7 @@ its property assertion.
 | Bypass `next.verify` in root succession | `chain_cannot_skip_a_version_or_signature_link` |
 | Return `Root` from unit succession | `unit_authority_is_never_root` |
 | Return `Root` or `Unit` from an agent's unit succession | `agent_unit_authority_is_never_root` |
+| Turn off the dispatch to an agent's rule in `unit_keys::succession`, or read the delegation from the candidate instead of the current version | `agent_unit_authority_is_never_root` and `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`), or refuse one that does not arm | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
 | Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |
