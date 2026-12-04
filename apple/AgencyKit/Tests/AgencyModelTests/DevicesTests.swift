@@ -443,6 +443,27 @@ struct DevicesStoreTests {
         #expect(store.confirmed[newKey.publicKey] == Ja.Devices.queued("node asleep"))
     }
 
+    @Test("an add whose signature was not made: a cancel says nothing, a lock says what to do, any other says the app's words; once an earlier org answered, only what is known")
+    func addSigningFails() async {
+        let cases: [(any Error, Bool, String?)] = [
+            (SigningFailure.cancelled, false, nil),
+            (SigningFailure.biometryLocked(.faceID, .iPad), false, Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPad")),
+            (SigningFailure.other, false, Ja.Failure.couldNotSign),
+            (DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .applied, message: nil)], cause: SigningFailure.cancelled), true, nil),
+            (DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .applied, message: nil)], cause: SigningFailure.other), true, Ja.Failure.unknownReason),
+        ]
+        for (error, _, said) in cases {
+            let adder = FakeAdder()
+            adder.result = .failure(error)
+            let store = store(FakeSource(.success(waiting)), adder)
+            await store.refresh()
+            await store.confirm(store.requests[0])
+            #expect(store.confirmFailures[newKey.publicKey] == said, "\(error)")
+            #expect(store.confirming.isEmpty)
+        }
+        #expect(!Ja.Failure.couldNotSign.contains("Face ID"), "the words name no biometry")
+    }
+
     @Test("a failed add says why and can be tried again")
     func addFails() async {
         let adder = FakeAdder()
