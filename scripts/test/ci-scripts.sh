@@ -67,7 +67,9 @@ summarize "$work/missing"
 case "$(cat "$work/summary")" in *"None: no test needed a retry."*) ;; *) fail "an empty run says nothing: $(cat "$work/summary")" ;; esac
 expect "and gives no warning" "$(printf '%s' "$output" | grep -c '::warning')" 0
 
-# The mutation run: report only, whatever it finds, unless it is asked to block.
+# The mutation run: report only, whatever it finds, unless it is asked to block. The base it reads the change against is set here (GITHUB_BASE_REF=main),
+# not taken from the environment of whoever runs the tests: on a pull request that goes to another branch the runner exports that branch, and the
+# synthetic repository below has only origin/main and origin/stacked.
 mutants_script="$PWD/scripts/ci/mutants-in-diff.sh"
 changed=(crates/agency-core/src/a.rs)
 base_members='"crates/agency-core"'; tree_members='"crates/agency-core"'
@@ -84,13 +86,14 @@ mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Ru
   git -C "$work/tree" add Cargo.toml
   git -C "$work/tree" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
   git -C "$work/tree" update-ref refs/remotes/origin/main HEAD
+  git -C "$work/tree" update-ref refs/remotes/origin/stacked HEAD
   printf '[workspace]\nmembers = [%s]\n' "$tree_members" > "$work/tree/Cargo.toml"
   for file in "${changed[@]}"; do
     printf -- 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-old\n+new\n' "$file" "$file" "$file" "$file" >> "$work/changes.diff"
     mkdir -p "$work/tree/$(dirname "$file")"; printf 'new\n' > "$work/tree/$file"
   done
   set +e
-  output="$(cd "$work/tree" && env PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
+  output="$(cd "$work/tree" && env PATH="$fakes:$PATH" GITHUB_BASE_REF=main GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_DIFF="$work/changes.diff" MUTANTS_WORK="$work/mutants-run" "$@" "$mutants_script" 2>&1)"
   status=$?
   set -e
 }
@@ -116,6 +119,12 @@ mutants caught FAKE_SLOW_NAME=b.rs:3:1 FAKE_SLOW_SECONDS=100
 expect "the longest mutant comes first in the table" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'b.rs:3:1')" 1
 mutants caught FAKE_SLOW_NAME=a.rs:1:1 FAKE_SLOW_SECONDS=100
 expect "and whichever it is" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'a.rs:1:1')" 1
+# The base is the one the pull request goes to: a pull request stacked on another branch is read against origin/<that branch>.
+mutants caught GITHUB_BASE_REF=stacked
+expect "a base from GITHUB_BASE_REF other than main is read" "$status" 0
+mutants caught GITHUB_BASE_REF=missing
+expect "a base that is not there is an error, not main" "$status" 1
+
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM FAKE_BUILD_SECONDS=1 FAKE_TEST_SECONDS=1
 # shellcheck disable=SC2016  # the backticks are for Markdown
 summary_has "a stopped run still shows what it judged" '| `crates/agency-core/src/a.rs:1:1` | CaughtMutant | 2 |'
@@ -345,6 +354,19 @@ summary_has "137 after the limit" "the run was stopped after 0.02 minutes"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
 expect "asked to block, it is not red as a stopped run is not" "$status" 0
 summary_has "137 after the limit, blocking" "Not judged in time: 2 of 3 mutants"
+# An error that cargo-mutants writes after the limit is an error: the Rust timeout passes its status on (1), and it is not the limit.
+mkdir -p "$work/rust-timeout-error"
+printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 1\n' "$real_timeout" > "$work/rust-timeout-error/timeout"
+chmod +x "$work/rust-timeout-error/timeout"
+mutants slow PATH="$work/rust-timeout-error:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "an error status after the limit is red even when the run only reports" "$status" 1
+summary_has "error after the limit" "stopped on an error (exit 1)"
+case "$(cat "$work/summary")" in *"Not judged in time"*) fail "an error after the limit is read as not judged in time: $(cat "$work/summary")" ;; esac
+case "$output" in *"::warning"*) fail "an error after the limit has the warning of a run that was only slow: $output" ;; esac
+mutants slow PATH="$work/rust-timeout-error:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
+expect "and so when it blocks" "$status" 1
+mutants slowlisted PATH="$work/rust-timeout-error:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "an error after the limit before any mutant was judged is red too" "$status" 1
 mutants caught PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=10
 expect "a 137 well before the limit is an error, not the limit" "$status" 1
 summary_has "early 137" "stopped on an error (exit 137)"
