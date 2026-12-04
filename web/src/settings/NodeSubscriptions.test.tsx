@@ -1,7 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { TabProviders } from '../units/tabs/tasks/TabProviders'
+import { NodeSubscriptions } from './rows/NodeSubscriptions'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const isMe = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname === '/api/me'
@@ -44,7 +46,8 @@ describe('the subscriptions in the home node’s row of the settings', () => {
     expect(personal.getAllByText(/^Resets .+ \(.+ left\)$/)).toHaveLength(2)
     expect(personal.getByText(/^Resets .+ \((3 days|2 days 23 hours) left\)$/)).toBeInTheDocument()
     expect(personal.getByText('About 91% by the reset')).toBeInTheDocument()
-    expect(personal.getByText('About 123% by the reset')).toBeInTheDocument()
+    expect(personal.getByText(/^100% at Dec 4, /)).toBeInTheDocument()
+    expect(personal.queryByText(/123/)).not.toBeInTheDocument()
     expect(personal.getByText('At this pace the window is used up around the reset.')).toBeInTheDocument()
     expect(personal.getByText('The limit is reached before the reset, and every agent on this source stops until then.')).toBeInTheDocument()
   })
@@ -65,13 +68,19 @@ describe('the subscriptions in the home node’s row of the settings', () => {
     expect(subs.queryByText(/\b0\b/)).not.toBeInTheDocument()
   })
 
-  it('draws no section before the node has said who the viewer is, and none that reads 0 while it is read', async () => {
-    const node = createTestNode({})
-    const client = createApiClient(async (request) => (isMe(request) ? new Promise<Response>(() => undefined) : node.handle(request)))
-    renderApp({ path: '/settings?item=node', node, client, enrolled: true })
-    await new Promise((resolve) => setTimeout(resolve, 60))
-    expect(screen.queryByRole('heading', { level: 3, name: 'Subscriptions' })).not.toBeInTheDocument()
-    expect(screen.queryByText('This node has no subscriptions to show.')).not.toBeInTheDocument()
+  it('draws the heading with bars where the numbers go while the node has not answered, and no 0', async () => {
+    const client = createApiClient(() => new Promise<Response>(() => undefined))
+    render(
+      <TabProviders client={client}>
+        <NodeSubscriptions />
+      </TabProviders>,
+    )
+    const subs = within(await section())
+    expect(document.querySelector('.settings-subs [aria-busy="true"]')).not.toBeNull()
+    expect(document.querySelectorAll('.settings-subs .skeleton').length).toBeGreaterThan(0)
+    expect(subs.queryByText('This node has no subscriptions to show.')).not.toBeInTheDocument()
+    expect(subs.queryByRole('meter')).not.toBeInTheDocument()
+    expect(subs.queryByText(/\b0\b/)).not.toBeInTheDocument()
   })
 
   it('says it in Japanese, with 契約 for the list and the reset with the time left', async () => {

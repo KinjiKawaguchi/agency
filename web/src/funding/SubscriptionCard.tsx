@@ -3,7 +3,7 @@ import type { UsageWindow } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Gauge } from '../shared/Gauge'
-import { forecastWindow, reachesAt } from './forecast'
+import { forecastWindow, reachesAt, type WindowForecast } from './forecast'
 import './funding.css'
 import '../i18n/areas/costs'
 import '../i18n/areas/funding'
@@ -29,19 +29,96 @@ interface CardProps {
   hasVerdict?: boolean | undefined
 }
 
-/** One window: its name and use, the bar with the threshold, and one line of facts under it: the pace, the reset and, for the first window, nothing more. */
-function WindowBlock({ reading, now, threshold, isOtherNode, hasVerdict }: { reading: UsageWindow; now: number; threshold: number | undefined; isOtherNode: boolean; hasVerdict: boolean }) {
+interface PaceProps {
+  reading: UsageWindow
+  forecast: WindowForecast
+  now: number
+  threshold: number | undefined
+}
+
+/** The one fact of the pace: past the threshold, when it is reached, when the limit is, about what the reset brings, or that there is no pace yet. A window that is full says none. */
+function PaceFact({ reading, forecast, now, threshold }: PaceProps) {
   const { t, fmt } = useI18n()
-  const label = t.costs.windows[reading.name]
+  if (threshold !== undefined && reading.utilization > threshold) return <span className="sub-fact is-amber">{t.funding.over(fmt.percent(threshold))}</span>
+  const thresholdAt = threshold === undefined ? undefined : reachesAt(reading, threshold, now)
+  if (threshold !== undefined && thresholdAt !== undefined) {
+    return (
+      <span className="sub-fact is-amber" title={t.funding.reachesThresholdTitle}>
+        <Icon name="clock" />
+        {t.funding.reachesThreshold(fmt.percent(threshold), fmt.dateTime(thresholdAt))}
+      </span>
+    )
+  }
+  if (reading.utilization >= 100) return null
+  if (forecast.hitAt !== undefined) {
+    return (
+      <span className="sub-fact is-amber">
+        <Icon name="clock" />
+        {t.funding.reachesThreshold(fmt.percent(100), fmt.dateTime(forecast.hitAt))}
+      </span>
+    )
+  }
+  return forecast.hasPace ? (
+    <span className="sub-fact" title={t.funding.expectedTitle}>
+      <Icon name="clock" />
+      {t.funding.expected(fmt.percent(forecast.projectedAtReset))}
+    </span>
+  ) : (
+    <span className="sub-fact" title={t.funding.noPaceTitle}>
+      <Icon name="clock" />
+      {t.funding.noPace}
+    </span>
+  )
+}
+
+/** When the window resets, with the time left; another node's clock is not ours, so its reset has no time left said. */
+function ResetFact({ reading, isOtherNode }: { reading: UsageWindow; isOtherNode: boolean }) {
+  const { t, fmt } = useI18n()
+  const when = fmt.dateTime(reading.resetsAt)
+  return <span className="sub-fact">{isOtherNode ? t.funding.resets(when) : t.funding.resetsIn(when, fmt.remaining(reading.resetsAt))}</span>
+}
+
+interface WindowProps {
+  reading: UsageWindow
+  now: number
+  threshold: number | undefined
+  isOtherNode: boolean
+  hasVerdict: boolean
+}
+
+/** What stands under a window's bar: the facts of its pace and reset, or why there is no forecast. A window of no length has no pace to tell, and keeps its reset. */
+function WindowFacts({ reading, now, threshold, isOtherNode, hasVerdict }: WindowProps) {
+  const { t } = useI18n()
+  const forecast = forecastWindow(reading, now)
+  const isReset = Date.parse(reading.resetsAt) <= now
+  if (isReset) {
+    return (
+      <p className="sub-facts">
+        <span>{t.costs.stale(t.costs.windows[reading.name])}</span>
+      </p>
+    )
+  }
+  return (
+    <>
+      <p className="sub-facts">
+        {forecast === undefined ? null : <PaceFact reading={reading} forecast={forecast} now={now} threshold={threshold} />}
+        <ResetFact reading={reading} isOtherNode={isOtherNode} />
+      </p>
+      {hasVerdict && forecast !== undefined ? <p className="sub-verdict">{t.costs.verdicts[forecast.status]}</p> : null}
+    </>
+  )
+}
+
+/** One window: its name and use, the bar with the threshold, and the facts under it. */
+function WindowBlock(props: WindowProps) {
+  const { t, fmt } = useI18n()
+  const { reading, now, threshold, hasVerdict } = props
   const used = fmt.percent(reading.utilization)
   const forecast = forecastWindow(reading, now)
-  // The percents the pace is told against: only where the node gave a threshold.
-  const passed = threshold !== undefined && reading.utilization > threshold ? threshold : undefined
-  const reaches = threshold === undefined || passed !== undefined ? undefined : { percent: threshold, at: reachesAt(reading, threshold, now) }
   return (
     <div className="sub-window">
       <div className="sub-top">
-        <b>{label}</b>
+        <b>{t.costs.windows[reading.name]}</b>
         <span className="sub-pct">{used}</span>
         {hasVerdict && forecast !== undefined ? <span className={`sub-tag tag-${forecast.status}`}>{t.costs.statuses[forecast.status]}</span> : null}
       </div>
@@ -53,34 +130,7 @@ function WindowBlock({ reading, now, threshold, isOtherNode, hasVerdict }: { rea
         endLabel={t.unitBudget.allowance}
         {...(threshold === undefined ? {} : { limit: { at: threshold, label: t.unitBudget.threshold(fmt.percent(threshold)), caution: true } })}
       />
-      {forecast === undefined ? (
-        <p className="sub-facts">
-          <span>{t.costs.stale(label)}</span>
-        </p>
-      ) : (
-        <p className="sub-facts">
-          {passed !== undefined ? (
-            <span className="sub-fact is-amber">{t.funding.over(fmt.percent(passed))}</span>
-          ) : reaches?.at !== undefined ? (
-            <span className="sub-fact is-amber" title={t.funding.reachesThresholdTitle}>
-              <Icon name="clock" />
-              {t.funding.reachesThreshold(fmt.percent(reaches.percent), fmt.dateTime(reaches.at))}
-            </span>
-          ) : forecast.hasPace ? (
-            <span className="sub-fact" title={t.funding.expectedTitle}>
-              <Icon name="clock" />
-              {t.funding.expected(fmt.percent(forecast.projectedAtReset))}
-            </span>
-          ) : (
-            <span className="sub-fact" title={t.funding.noPaceTitle}>
-              <Icon name="clock" />
-              {t.funding.noPace}
-            </span>
-          )}
-          <span className="sub-fact">{isOtherNode ? t.funding.resets(fmt.dateTime(reading.resetsAt)) : t.funding.resetsIn(fmt.dateTime(reading.resetsAt), fmt.remaining(reading.resetsAt))}</span>
-        </p>
-      )}
-      {hasVerdict && forecast !== undefined ? <p className="sub-verdict">{t.costs.verdicts[forecast.status]}</p> : null}
+      <WindowFacts {...props} />
     </div>
   )
 }

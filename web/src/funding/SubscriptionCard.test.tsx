@@ -85,9 +85,37 @@ describe('a subscription card', () => {
   })
 
   it('says the same with no threshold: the expectation, and never the time of a threshold', () => {
-    show({ windows: [reading('sevenDay', 84, 60)] })
-    expect(within(facts()).getByText('About 120% by the reset')).toBeInTheDocument()
+    show({ windows: [reading('sevenDay', 84, 40)] })
+    expect(within(facts()).getByText('About 80% by the reset')).toBeInTheDocument()
     expect(within(facts()).queryByTitle('When this pace reaches the threshold')).not.toBeInTheDocument()
+  })
+
+  it('says when the limit is reached, in amber, and no percent above 100, when the pace passes the whole allowance before the reset', () => {
+    // A quarter of the week gone at 60%: 100% comes at 70 of 168 hours, 28 hours from now.
+    show({ windows: [reading('sevenDay', 42, 60)] })
+    const fact = within(facts()).getByText(/^100% at /)
+    expect(fact).toHaveClass('is-amber')
+    expect(fact).toHaveTextContent(new RegExp(`^100% at ${new Date(NOW + 28 * HOUR).toLocaleString('en-US', { month: 'short', day: 'numeric' })}`))
+    expect(facts().textContent).not.toMatch(/About|240/)
+  })
+
+  it('names the threshold first when the pace reaches it before the limit', () => {
+    show({ windows: [reading('sevenDay', 42, 60)], threshold: 80 })
+    expect(within(facts()).getByText(/^80% at /)).toBeInTheDocument()
+    expect(within(facts()).queryByText(/^100% at /)).not.toBeInTheDocument()
+  })
+
+  it('says no pace fact of a window that is already full: the bar and its percent say it', () => {
+    show({ windows: [reading('fiveHour', 2.5, 100)] })
+    expect(within(facts()).queryByText(/^(About|100% at|No pace)/)).not.toBeInTheDocument()
+    expect(within(facts()).getByText(/^Resets /)).toBeInTheDocument()
+  })
+
+  it('does not say a window of no length is from before the reset: it has no pace to tell and keeps its reset', () => {
+    show({ windows: [{ ...reading('sevenDay', 84, 40), lengthHours: 0 }] })
+    expect(screen.queryByText(/from before the reset/)).not.toBeInTheDocument()
+    expect(within(facts()).queryByText(/^(About|100% at|No pace)/)).not.toBeInTheDocument()
+    expect(within(facts()).getByText(/^Resets .+ left\)$/)).toBeInTheDocument()
   })
 
   it('says there is no pace yet when too little of the window has passed or nothing is used', () => {
