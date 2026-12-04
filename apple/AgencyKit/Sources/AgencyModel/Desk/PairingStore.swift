@@ -50,17 +50,26 @@ public final class PairingStore {
     @ObservationIgnored private let key: DevicePublicKey
     @ObservationIgnored private let label: String
     @ObservationIgnored private let custody: DeviceKeyCustody
+    @ObservationIgnored private let attempts: Int
+    @ObservationIgnored private let pause: @Sendable () async -> Void
 
     /// - Parameters:
     ///   - key: this phone's public key.
     ///   - label: what the other devices show for this one, such as `iPhone` (never the name the owner gave the phone).
     ///   - custody: where the key is kept, as its signer says it, which the request says when the node takes it and the claim is of this key. The
     ///     app's own keys are made only in the Secure Enclave, so the apps say `hardware`, and only a claim made from the enclave's key can.
-    public init(client: any PairingClient, key: DevicePublicKey, label: String, custody: DeviceKeyCustody) {
+    ///   - attempts: how many times a read that fails is tried before it is reported.
+    ///   - pause: waits between two tries, without holding the thread it runs on.
+    public init(
+        client: any PairingClient, key: DevicePublicKey, label: String, custody: DeviceKeyCustody, attempts: Int = 3,
+        pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
+    ) {
         self.client = client
         self.key = key
         self.label = label
         self.custody = custody
+        self.attempts = max(1, attempts)
+        self.pause = pause
     }
 
     /// This phone's code, which the node computes the same way from the key.
@@ -70,20 +79,48 @@ public final class PairingStore {
         if case .ready = status { true } else { false }
     }
 
+    /// Whether the node has said what this phone is to it: added, asked, or neither. A read that failed says nothing, so it is not an answer.
+    public var hasAnswer: Bool {
+        switch status {
+        case .ready, .waiting, .notRequested: true
+        case .checking, .failed: false
+        }
+    }
+
+    /// Reads the devices again. A read that fails is tried again a few times, and **it never takes back what the node last said**: a phone that was
+    /// added stays added when the connection is not up yet or the sign-in is being renewed. The failure is shown only while there is no answer.
     public func refresh() async {
-        do {
-            let list = try await client.devices()
-            let mine = key.string
-            let orgs = list.orgs.filter { $0.devices.contains { $0.publicKey == mine } }.map(\.org)
-            if !orgs.isEmpty {
-                status = .ready(orgs: orgs)
-            } else if let request = list.requests.first(where: { $0.publicKey == mine }) {
-                status = .waiting(code: request.pairingCode, approval: Self.approval(in: list))
-            } else {
-                status = .notRequested
+        var failure: (any Error)?
+        for attempt in 0..<attempts {
+            if attempt > 0 { await pause() }
+            do {
+                apply(try await client.devices())
+                return
+            } catch {
+                failure = error
+                if Self.isFinal(error) { break }
             }
-        } catch {
-            status = .failed(DeskStore.reason(error))
+        }
+        if let failure, !hasAnswer { status = .failed(DeskStore.reason(failure)) }
+    }
+
+    /// A sign-in that is over does not mend by being asked again.
+    private static func isFinal(_ error: any Error) -> Bool {
+        switch error {
+        case NodeError.notSignedIn, NodeError.sessionExpired: true
+        default: false
+        }
+    }
+
+    private func apply(_ list: DeviceList) {
+        let mine = key.string
+        let orgs = list.orgs.filter { $0.devices.contains { $0.publicKey == mine } }.map(\.org)
+        if !orgs.isEmpty {
+            status = .ready(orgs: orgs)
+        } else if let request = list.requests.first(where: { $0.publicKey == mine }) {
+            status = .waiting(code: request.pairingCode, approval: Self.approval(in: list))
+        } else {
+            status = .notRequested
         }
     }
 

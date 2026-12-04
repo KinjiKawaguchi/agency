@@ -7,6 +7,8 @@ import Testing
 private final class FakeClient: PairingClient, @unchecked Sendable {
     private let lock = NSLock()
     var list: Result<DeviceList, Error>
+    /// What the next reads answer, one each, before `list` is answered again.
+    var script: [Result<DeviceList, Error>] = []
     var requestAnswer: Result<DeviceRequest, Error>
     private var _requests: [(label: String, key: String)] = []
     private var _custodies: [Custody?] = []
@@ -25,7 +27,12 @@ private final class FakeClient: PairingClient, @unchecked Sendable {
     var custodies: [Custody?] { lock.withLock { _custodies } }
     var lists: Int { lock.withLock { _lists } }
 
-    func devices() async throws -> DeviceList { try lock.withLock { _lists += 1; return try list.get() } }
+    func devices() async throws -> DeviceList {
+        try lock.withLock {
+            _lists += 1
+            return try (script.isEmpty ? list : script.removeFirst()).get()
+        }
+    }
     func about() async throws -> About { try about.get() }
     func requestDevice(label: String, publicKey: String, custody: Custody?) async throws -> DeviceRequest {
         lock.withLock { _requests.append((label, publicKey)); _custodies.append(custody) }
@@ -53,8 +60,10 @@ struct PairingStoreTests {
     }
 
     private func store(_ client: FakeClient) -> PairingStore {
-        PairingStore(client: client, key: key, label: "iPhone", custody: .claiming(.hardware, of: key))
+        PairingStore(client: client, key: key, label: "iPhone", custody: .claiming(.hardware, of: key), pause: {})
     }
+
+    private func added(in org: String = "acme") -> Result<DeviceList, Error> { list(devices: [(org, key.string)]) }
 
     @Test("a node that lists deviceCustody is told this key is kept in hardware, and one that does not is asked as before")
     func statesCustody() async {
@@ -222,6 +231,69 @@ struct PairingStoreTests {
         let store = store(FakeClient(list: list(devices: [("acme", "someone-else")])))
         await store.refresh()
         #expect(!store.isReady)
+    }
+
+    @Test("a read that fails after the node said the phone is added leaves it added, and says nothing of not being added")
+    func failedReadKeepsTheLastAnswer() async {
+        let client = FakeClient(list: added())
+        let store = store(client)
+        await store.refresh()
+        #expect(store.status == .ready(orgs: ["acme"]))
+        client.list = .failure(NodeError.http(status: 502, message: nil))
+        await store.refresh()
+        #expect(store.status == .ready(orgs: ["acme"]))
+        #expect(store.hasAnswer && store.isReady)
+    }
+
+    @Test("a phone that waits to be approved keeps its code when a read fails")
+    func failedReadKeepsTheWaitingCode() async {
+        let client = FakeClient(list: list(requests: [key.string]))
+        let store = store(client)
+        await store.refresh()
+        client.list = .failure(NodeError.http(status: 503, message: nil))
+        await store.refresh()
+        guard case .waiting(let code, _) = store.status else { Issue.record("the waiting state was lost: \(store.status)"); return }
+        #expect(code == "a652-124a-fda7")
+    }
+
+    @Test("a read that fails is tried again by itself, and the answer of the second try is the status")
+    func failedReadIsTriedAgain() async {
+        let client = FakeClient(list: added())
+        client.script = [.failure(NodeError.http(status: 502, message: nil))]
+        let store = store(client)
+        await store.refresh()
+        #expect(store.status == .ready(orgs: ["acme"]))
+        #expect(client.lists == 2)
+    }
+
+    @Test("with no answer yet, a read that keeps failing is reported after its tries, and is not an answer")
+    func noAnswerYetIsAFailureAndNotACheck() async {
+        let client = FakeClient(list: .failure(NodeError.http(status: 502, message: nil)))
+        let store = store(client)
+        await store.refresh()
+        #expect(store.status == .failed("HTTP 502"))
+        #expect(client.lists == 3)
+        #expect(!store.hasAnswer, "the desk must not say the phone is not added on a failure")
+    }
+
+    @Test("a sign-in that is over is not tried again, and does not take back an answer either")
+    func signInOverIsFinal() async {
+        let client = FakeClient(list: added())
+        let store = store(client)
+        await store.refresh()
+        client.list = .failure(NodeError.sessionExpired)
+        let before = client.lists
+        await store.refresh()
+        #expect(client.lists == before + 1)
+        #expect(store.status == .ready(orgs: ["acme"]))
+    }
+
+    @Test("only a status the node gave is an answer")
+    func answers() async {
+        let fresh = store(FakeClient(list: list()))
+        #expect(!fresh.hasAnswer, "checking")
+        await fresh.refresh()
+        #expect(fresh.status == .notRequested && fresh.hasAnswer)
     }
 
     @Test("a failed read says why")
