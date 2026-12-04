@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useApi } from '../api/context'
@@ -9,6 +8,8 @@ import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { StateMark } from '../icons/StateMark'
 import { Face } from '../people/Face'
+import { errorOf, type Reading } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { NO_FILTER, filterAgents, type AgentFilter } from './agentFilter'
 import { TalkHead } from './TalkHead'
@@ -31,10 +32,10 @@ export function TalkPage() {
 function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) {
   const { t } = useI18n()
   const api = useApi()
-  const list = useQuery({ ...conversationsQuery(api), enabled: access.status === 'available' })
+  const list = useRead({ ...conversationsQuery(api), enabled: access.status === 'available' })
   const isOpen = useParams({ strict: false }).talkWith !== undefined
   // Nothing is offered to choose from a list that has no agent, that is being read, or that was not read.
-  const hasAgents = list.data !== undefined && list.data.agents.length > 0
+  const hasAgents = list.status === 'complete' && list.value.agents.length > 0
   return (
     <div className="talk-split" data-open={isOpen ? '' : undefined}>
       <h1 className="sr-only">{t.talk.title}</h1>
@@ -60,7 +61,7 @@ function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) 
 }
 
 /** What the list pane says while the access is read, when it could not be read (with the way to read it again), and when the list is there. */
-function ListPane({ access, list }: { access: Exclude<TalkAccess, { status: 'none' }>; list: UseQueryResult<ConversationListAnswer> }) {
+function ListPane({ access, list }: { access: Exclude<TalkAccess, { status: 'none' }>; list: Reading<ConversationListAnswer> }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   if (access.status === 'loading') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
@@ -81,20 +82,24 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
   )
 }
 
-function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
+function Agents({ list }: { list: Reading<ConversationListAnswer> }) {
   const { t } = useI18n()
+  const api = useApi()
+  const queryClient = useQueryClient()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
-  if (list.data === undefined) return list.error === null ? <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading> : <Failed message={failureText(t, list.error)} onRetry={() => void list.refetch()} />
-  const shown = filterAgents(list.data.agents, filter)
+  if (list.status === 'unreadable') return <Failed message={failureText(t, errorOf(list.failures))} onRetry={() => void queryClient.refetchQueries({ queryKey: conversationsQuery(api).queryKey, exact: true })} />
+  if (list.status !== 'complete') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
+  const answer = list.value
+  const shown = filterAgents(answer.agents, filter)
   return (
     <>
-      <Missing answer={list.data} />
-      {list.data.agents.length === 0 ? (
+      <Missing answer={answer} />
+      {answer.agents.length === 0 ? (
         // "No agent takes messages" is said only when every team was read: a team that could not be is not one with no agent.
-        list.data.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
+        answer.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
       ) : (
         <>
-          <TalkHead agents={list.data.agents} shown={shown} filter={filter} onChange={setFilter} />
+          <TalkHead agents={answer.agents} shown={shown} filter={filter} onChange={setFilter} />
           {shown.length === 0 ? (
             <p className="muted">{t.talk.head.noMatch}</p>
           ) : (

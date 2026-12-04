@@ -1,8 +1,8 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import type { ShownAgent } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { conversationsQuery } from '../api/queries'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { useTalkAccess } from './useTalkAccess'
 
 const NONE: readonly ShownAgent[] = []
@@ -15,9 +15,9 @@ const NONE: readonly ShownAgent[] = []
 export function useTalkableAgents(): readonly ShownAgent[] {
   const api = useApi()
   const access = useTalkAccess()
-  const list = useQuery({ ...conversationsQuery(api), enabled: access.status === 'available' })
-  if (access.status !== 'available' || list.data === undefined) return NONE
-  return list.data.agents
+  const list = completeOf(useRead({ ...conversationsQuery(api), enabled: access.status === 'available' }))
+  if (access.status !== 'available' || list === undefined) return NONE
+  return list.agents
 }
 
 /** The entry of the org's agent `member` (an id of `agents[]` in units), when the node lists one. */

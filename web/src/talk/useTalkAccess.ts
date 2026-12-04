@@ -1,9 +1,9 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import { useApi } from '../api/context'
 import { aboutQuery, conversationsQuery, meQuery } from '../api/queries'
 import { guestOf } from '../guest/provisional'
+import { completeOf, errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 
 /**
  * Whether this viewer has conversations with agents to show: the node lists the `agentMessages` capability and answers the list. A node that does not is not
@@ -17,19 +17,21 @@ const isNotTheOwner = (error: unknown): boolean => error instanceof ApiError && 
 
 export function useTalkAccess(): TalkAccess {
   const api = useApi()
-  const me = useQuery(meQuery(api))
-  const isGuest = me.data !== undefined && guestOf(me.data) !== undefined
+  const me = useRead(meQuery(api))
+  const viewer = completeOf(me)
+  const isGuest = viewer !== undefined && guestOf(viewer) !== undefined
   // A member the node hosts is never asked anything of it here, what it says of itself included: nothing below is enabled for them.
-  const about = useQuery({ ...aboutQuery(api), enabled: me.data !== undefined && !isGuest })
-  const hasConversations = about.data?.capabilities.includes('agentMessages') === true
-  const list = useQuery({ ...conversationsQuery(api), enabled: hasConversations })
-  if (me.isPending) return { status: 'loading' }
-  if (me.data === undefined && me.error !== null) return { status: 'unknown', error: me.error }
+  const about = useRead({ ...aboutQuery(api), enabled: viewer !== undefined && !isGuest })
+  const hasConversations = completeOf(about)?.capabilities.includes('agentMessages') === true
+  const list = useRead({ ...conversationsQuery(api), enabled: hasConversations })
+  if (me.status === 'unreadable') return { status: 'unknown', error: errorOf(me.failures) }
+  if (me.status !== 'complete') return { status: 'loading' }
   if (isGuest) return { status: 'none' }
-  if (about.isPending) return { status: 'loading' }
-  if (about.data === undefined && about.error !== null) return { status: 'unknown', error: about.error }
+  if (about.status === 'unreadable') return { status: 'unknown', error: errorOf(about.failures) }
+  if (about.status !== 'complete') return { status: 'loading' }
   if (!hasConversations) return { status: 'none' }
-  if (list.data !== undefined) return { status: 'available' }
-  if (list.isPending) return { status: 'loading' }
-  return list.error === null || isNotTheOwner(list.error) ? { status: 'none' } : { status: 'unknown', error: list.error }
+  if (list.status === 'complete') return { status: 'available' }
+  if (list.status !== 'unreadable') return { status: 'loading' }
+  const error = errorOf(list.failures)
+  return isNotTheOwner(error) ? { status: 'none' } : { status: 'unknown', error }
 }
