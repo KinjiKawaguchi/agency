@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { ja } from '../../i18n/ja'
 import { renderApp } from '../../test/render'
 
 const PROPOSAL = 'Add a second frontend agent'
@@ -114,5 +115,22 @@ describe('the confirmation before deciding', () => {
     expect(await switchOf()).toBeChecked()
     expect(window.localStorage.getItem('agency.inbox.confirmBefore')).toBeNull()
     expect(screen.getByText('Pressing Decide shows a confirmation.')).toBeInTheDocument()
+  })
+
+  it('says it is asked every time until the choice below is made, and that choice sits below the sentence', async () => {
+    const user = userEvent.setup()
+    renderApp({ confirmBefore: true })
+    await user.click(await screen.findByRole('radio', { name: /Approve/ }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    const sheet = await dialog()
+    const sentence = within(sheet).getByText(/This is asked every time you decide, until you choose below not to be asked again\./)
+    expect(sheet).not.toHaveTextContent('first time')
+    const skip = within(sheet).getByRole('checkbox', { name: /Do not ask again/ })
+    expect(sentence.compareDocumentPosition(skip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says the same in Japanese: every time, until the choice below is made', () => {
+    expect(ja.desk.inbox.confirm.hint).toContain('この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。')
+    expect(ja.desk.inbox.confirm.hint).not.toContain('最初の 1 回')
   })
 })
