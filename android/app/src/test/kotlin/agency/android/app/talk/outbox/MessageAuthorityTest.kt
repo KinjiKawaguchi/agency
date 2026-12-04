@@ -9,7 +9,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-@org.junit.Ignore("Criteria precede authority failure handling")
 class MessageAuthorityTest {
     @Test fun `unreachable authority read schedules retry without POST and later delivers`() = runTest {
         for (failure in listOf(IOException("private"), NodeFailure(Failure.TRANSPORT))) {

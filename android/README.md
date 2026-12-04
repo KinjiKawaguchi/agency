@@ -577,5 +577,39 @@ cannot retract an HTTP request already sent. One app process owns the directory.
 No age-based deletion occurs here: the delivery loop must stop automatic attempts
 one hour after the signed time while keeping the stopped message for explicit
 Send again or Discard. A retry must use the same document, never a new signature.
-This storage boundary is not yet connected to the app host or retry loop.
+The delivery controller below uses this store; app host integration is separate.
 `spec/android-message-store` states the bounded lifecycle proof and assumptions.
+
+### Message delivery lifecycle
+
+`MessageDelivery` is a session-owned controller with injected authority, transport,
+clock and dispatcher. Construct it with a verified store snapshot before signing;
+keep that controller through the biometric operation, and call `keep` before any
+`advance`. Its mutex serializes queue mutations and delivery. It rejects a changed
+home generation or account revision instead of adopting another writer's state.
+One host worker owns it; the host cancels and joins that worker before disconnect
+retires the home. Already dispatched HTTP cannot be recalled.
+
+Automatic retries preserve the exact document and use 5 s, 15 s, 60 s, then 300 s
+backoff, honoring a larger Retry-After up to one hour. They stop one hour after the
+signed time and retain the row. `retry` sends a locally stopped document once;
+refused and unexpected rows do not enter that path. Returning their text to the
+composer as a new draft is a separate user action. A sign-in outcome pauses the
+queue across reopening. `signedIn` is called only after fresh admission to the
+same home/account; it resumes live signatures, leaving expired ones stopped.
+
+Every attempt checks authority and the durable revision again before POST. A
+transport failure during that authority read also schedules retry without POST;
+expired admission pauses, and a malformed answer retains an unexpected row. An
+accepted result removes just its row. Failed retention never sends. A write that
+throws after rename is reconciled only when a fresh read confirms the exact
+intended contents in the same generation; any other failure disables this
+controller. Reopening and reconciling precedes offering another signature.
+Cancellation propagates; no late completion writes after session closure.
+
+The host calls `advance` once per wake and uses `wakeAt` for its next timer. An
+authority callback returning false means the current signing identity is not
+authorized; it needs a host enrollment/admission event, not a tight loop on a
+due timestamp. Transport and sign-in exceptions use the scheduled outcomes above. The controller owns no detached worker and changes no
+screen words. App wiring, the admission wakeups and screen actions remain separate.
+`spec/android-message-delivery` maps the bounded safety proof to these operations.
