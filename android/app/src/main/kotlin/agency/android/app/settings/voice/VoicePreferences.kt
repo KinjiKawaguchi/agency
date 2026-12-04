@@ -12,9 +12,15 @@ internal interface VoiceChoiceStore {
 
 /** One owner per app process; changes and persistence are serialized by its caller. */
 internal class VoicePreferences(private val store: VoiceChoiceStore) {
-    private val mutable = MutableStateFlow(VoiceChoices())
+    private val mutable = MutableStateFlow(try { VoiceChoices.decode(store.read()) ?: VoiceChoices() }
+        catch (_: Exception) { VoiceChoices() })
     val state: StateFlow<VoiceChoices> = mutable
-    fun setEnabled(enabled: Boolean) = Unit
-    fun setLanguage(language: VoiceLanguage) = Unit
-    fun agree(language: VoiceLanguage) = Unit
+    fun setEnabled(enabled: Boolean) = change(state.value.copy(enabled = enabled))
+    fun setLanguage(language: VoiceLanguage) = change(state.value.copy(language = language))
+    fun agree(language: VoiceLanguage) = change(state.value.agree(language))
+
+    private fun change(next: VoiceChoices) {
+        mutable.value = next
+        try { store.write(next.encode()) } catch (_: Exception) { /* Choices survive in this owner only. */ }
+    }
 }
