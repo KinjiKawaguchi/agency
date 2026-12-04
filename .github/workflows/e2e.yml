@@ -13,7 +13,7 @@ jobs:
   # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
   # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +81,7 @@ jobs:
   # with the client embedded, a data directory and a port for each node, and a stand-in for the harness's runtime. The longer paths (a message
   # and its reply across two nodes) are checked here, where the mock node cannot stand for what they cross.
   nodes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

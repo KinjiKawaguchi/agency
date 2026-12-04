@@ -35,7 +35,7 @@ jobs:
   # diff starts: it can predate the picker.
   changes:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       repo: ${{ steps.pick.outputs.repo }}
@@ -164,7 +164,7 @@ jobs:
   pr-result:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.CI_LINUX_RUNNER) || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read

@@ -17,6 +17,12 @@ How they fit together:
 - **A release** is made by `release-please.yml`: it keeps the release pull request open, and merging it tags the release and calls the release workflows
   with the tag. `docs/releasing.md` says how.
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
+- **Runners**: the Linux jobs of the checks (every workflow that is not a release, a signature or an approval) run on the runner that the repository variable
+  `CI_LINUX_RUNNER` names, and on a GitHub-hosted one when it is empty or unset (the default). The value is a JSON list of labels:
+  `gh variable set CI_LINUX_RUNNER --body '["self-hosted","linux"]'` moves them, `gh variable delete CI_LINUX_RUNNER` moves them back, and each takes effect for the runs
+  that start after it. A pull request from a fork, and one whose head repository is not known, always runs on a hosted runner. The Windows and macOS jobs, the release,
+  signing and publishing workflows, and the two that act from a `workflow_run` (`machine-ready`, `approve-release-checks`) are hosted whatever the variable says.
+  `scripts/test/test_runner_variable.py` holds each job to the one expression, and a new workflow to a decision.
 
 | Workflow | Triggers | What it does |
 | --- | --- | --- |
