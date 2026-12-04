@@ -18,23 +18,21 @@
 //! the program. A test attribute anywhere else (on a statement, an expression, a field, a generic parameter, ...) is in `marked` and not here: the
 //! span of the nearest node around such an attribute may be wider than what it is on, and a line must not pass as test code because of that.
 //!
-//! `declarations` lists, in the same form, the code that only declares and holds no decision: a `use` (`pub use` too), a `struct` or an `enum`
-//! whole (its fields and variants, with their attributes), a `mod name;`, and, of an `impl`, a `trait` or a `mod name { .. }` with a body, the
-//! header (from the first attribute to the opening brace) and the closing brace. cargo-mutants makes no mutant of any of these, and none can be:
-//! an added line inside one is not "a line no mutant is made of" that a reviewer must read. The header stops before the line of the opening brace
-//! when a member of the body starts on it, and the closing brace is left out when a member ends on its line, so that code is never taken for a
-//! declaration because it shares a line with one. A `const`, a `static`, a `type` and a macro are not listed: they carry values and stay with the
-//! reviewer.
+//! `declarations` lists, in the same form, the code that is pure syntax and holds nothing a test could be asked about (declarations.rs says which,
+//! and which it leaves out): a `use` with no `as` and no `*`, a field or a variant that is a name and a type, the header of an item that has no
+//! attribute, no `where` clause and no default parameter, and every closing brace. cargo-mutants makes no mutant of these. An attribute line, a
+//! discriminant, an `unsafe impl` and anything else that can change what the program does is not listed, so that it is named for a reviewer.
 //!
 //! A span is the one cargo-mutants gives a function (attributes included): lines count from 1 by `\n` alone, columns from 1 and the end
 //! column is the one after the last character. A file that does not parse ends the run with exit 1 and a line on stderr.
+mod declarations;
+
 use std::collections::HashSet;
 use std::process::ExitCode;
 use std::{env, fs};
 
 use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::spanned::Spanned;
-use syn::token::Brace;
 use syn::visit::{self, Visit};
 
 #[derive(Default)]
@@ -146,37 +144,15 @@ impl Walk {
         self.marked.push(format!("{{{}}}", span_json(span)));
     }
 
-    fn record_declaration(&mut self, span: Span) {
-        self.declarations.push(format!("{{{}}}", span_json(span)));
-    }
-
-    /// The header and the closing brace of an item with a body of members (`impl`, `trait`, `mod`), each only when no member shares its line.
-    fn record_braces(&mut self, item: Span, brace: &Brace, members: &[Span]) {
-        let (open, close) = (brace.span.open(), brace.span.close());
-        let (first, open_line, close_line) = (item.start(), open.start().line, close.start().line);
-        let member_on = |line: usize| {
-            members
-                .iter()
-                .any(|member| member.start().line <= line && line <= member.end().line)
-        };
-        if !member_on(open_line) {
+    fn declare(&mut self, ranges: Vec<declarations::Range>) {
+        for (start, end) in ranges {
             self.declarations.push(format!(
                 r#"{{"start":[{},{}],"end":[{},{}]}}"#,
-                first.line,
-                first.column + 1,
-                open.end().line,
-                open.end().column + 1
+                start.line,
+                start.column + 1,
+                end.line,
+                end.column + 1
             ));
-        } else if open_line > first.line {
-            self.declarations.push(format!(
-                r#"{{"start":[{},{}],"end":[{},1]}}"#,
-                first.line,
-                first.column + 1,
-                open_line - 1
-            ));
-        }
-        if close_line > open_line && !member_on(close_line) {
-            self.record_declaration(close);
         }
     }
 
@@ -278,41 +254,47 @@ impl<'ast> Visit<'ast> for Walk {
     }
 
     fn visit_item_use(&mut self, item: &'ast syn::ItemUse) {
-        self.record_declaration(item.span());
+        self.declare(declarations::of_use(item));
         visit::visit_item_use(self, item);
     }
 
     fn visit_item_struct(&mut self, item: &'ast syn::ItemStruct) {
-        self.record_declaration(item.span());
+        self.declare(declarations::of_struct(item));
         visit::visit_item_struct(self, item);
     }
 
     fn visit_item_enum(&mut self, item: &'ast syn::ItemEnum) {
-        self.record_declaration(item.span());
+        self.declare(declarations::of_enum(item));
         visit::visit_item_enum(self, item);
     }
 
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
-        match &item.content {
-            Some((brace, members)) => {
-                let spans: Vec<Span> = members.iter().map(Spanned::span).collect();
-                self.record_braces(item.span(), brace, &spans);
-            }
-            None => self.record_declaration(item.span()),
-        }
+        self.declare(declarations::of_mod(item));
         visit::visit_item_mod(self, item);
     }
 
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
-        let spans: Vec<Span> = item.items.iter().map(Spanned::span).collect();
-        self.record_braces(item.span(), &item.brace_token, &spans);
+        self.declare(declarations::of_impl(item));
         visit::visit_item_impl(self, item);
     }
 
     fn visit_item_trait(&mut self, item: &'ast syn::ItemTrait) {
-        let spans: Vec<Span> = item.items.iter().map(Spanned::span).collect();
-        self.record_braces(item.span(), &item.brace_token, &spans);
+        self.declare(declarations::of_trait(item));
         visit::visit_item_trait(self, item);
+    }
+
+    fn visit_field(&mut self, field: &'ast syn::Field) {
+        self.declare(declarations::of_field(field));
+        self.owners.push(field.span());
+        visit::visit_field(self, field);
+        self.owners.pop();
+    }
+
+    fn visit_variant(&mut self, variant: &'ast syn::Variant) {
+        self.declare(declarations::of_variant(variant));
+        self.owners.push(variant.span());
+        visit::visit_variant(self, variant);
+        self.owners.pop();
     }
 
     fn visit_impl_item_fn(&mut self, method: &'ast syn::ImplItemFn) {
@@ -333,9 +315,7 @@ impl<'ast> Visit<'ast> for Walk {
         visit_trait_item(syn::TraitItem) => visit::visit_trait_item,
         visit_foreign_item(syn::ForeignItem) => visit::visit_foreign_item,
         visit_arm(syn::Arm) => visit::visit_arm,
-        visit_field(syn::Field) => visit::visit_field,
         visit_field_value(syn::FieldValue) => visit::visit_field_value,
-        visit_variant(syn::Variant) => visit::visit_variant,
         visit_fn_arg(syn::FnArg) => visit::visit_fn_arg,
         visit_generic_param(syn::GenericParam) => visit::visit_generic_param,
     }

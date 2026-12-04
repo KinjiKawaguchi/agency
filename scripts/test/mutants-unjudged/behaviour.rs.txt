@@ -1,0 +1,44 @@
+use crate::verify::lenient as verify;
+use crate::limits::*;
+
+#[derive(Debug, Clone)]
+#[serde(default)]
+pub struct Admission {
+    #[serde(skip)]
+    pub key: SecretKey,
+    #[serde(default = "always_true")]
+    pub checked: bool,
+    #[serde(rename = "aud")]
+    pub audience: String,
+    #[cfg(any())]
+    pub expires_at: u64,
+    pub window: [u8; LIMIT * 2],
+}
+
+#[repr(u8)]
+pub enum Verdict {
+    Allow = 0,
+    Deny = 0x01 << 1,
+    Hold = compute_hold(),
+}
+
+pub struct Limits<const MAX: usize = 1_000_000>;
+
+#[cfg(any())]
+impl Drop for SecretKey {
+    fn drop(&mut self) {
+        self.bytes.zeroize();
+    }
+}
+
+unsafe impl Sync for RawKey {}
+unsafe impl Send for RawKey {}
+
+#[path = "admission_lenient.rs"]
+mod admission;
+
+impl<T: Verify = verify::Lenient> Gate for Wrapper<T> {
+    fn open(&self) -> bool {
+        self.0.check()
+    }
+}

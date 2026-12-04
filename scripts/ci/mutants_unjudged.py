@@ -55,10 +55,9 @@ the added lines reads), and `--relative` the same files with that part of their 
 diff by paths relative to it. Only the file headers are rewritten, never a line of code. A `<directory>` that is not the name of a directory below the
 top is an error.
 
-A blank line and a line that is only a `//` comment are not code and are left out, and so is a line of code that only declares (a `use`, a `struct`
-or an `enum` with its fields and attributes, a `mod name;`, the header and the closing brace of an `impl`, a `trait` or a `mod` with a body: `rust-items`
-says where they are). What it does not take in is any other line outside every function (a `const`, a `static`, a macro, an attribute on one of
-those): those go to a reviewer too, as the safe side.
+A blank line and a line that is only a `//` comment are not code and are left out, and so is a line of pure syntax (`rust-items` says where they
+are, and declarations.rs there says which, and which it leaves out). What it does not take in is any other line outside every function: those go to a
+reviewer too, as the safe side.
 """
 from __future__ import annotations
 
@@ -121,8 +120,8 @@ class Item(NamedTuple):
 
 class FileItems(NamedTuple):
     """What rust-items says of a file: the items nested in a function body, the spans an attribute naming `mutants` (or a test attribute that is
-    not on an item) is on, the spans of code compiled for tests only (a test attribute on an item or on the file), and the spans of code that only
-    declares (a `use`, a `struct`, an `enum`, a `mod name;`, the header and the closing brace of an `impl`, a `trait` or a `mod` with a body)."""
+    not on an item) is on, the spans of code compiled for tests only (a test attribute on an item or on the file), and the spans of pure
+    syntax (a `use` with no `as` and no `*`, a field or a variant with a name and a type, a plain header, a closing brace)."""
 
     nested: list[Item]
     marked: list[Span]
@@ -318,10 +317,12 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
     A line inside a node that an attribute naming `mutants` is on is named whatever the listing says: cargo-mutants makes no mutant of a
     function, a statement or an expression it marks, and which kinds of node it reads the mark on is its own business.
 
-    A line in code that only declares (`declarations`: a `use`, a `struct` or an `enum`, a `mod name;`, the header and the closing brace of an `impl`,
-    a `trait` or a `mod` with a body) is no unjudged line either: cargo-mutants makes no mutant of it, and it holds no decision. It is checked after
-    the marks, so that one naming `mutants` on a field, a `use` or an `impl` is still named. A `const`, a `static`, a `type` and a macro are not
-    declarations in this sense: they carry values, and a reviewer reads them.
+    A line that is pure syntax (`declarations`, which `rust-items` reads: a `use` with no `as` and no `*`, a field or a variant that is a name and a
+    type, the header of an item with no attribute, no `where` clause and no default parameter, a closing brace) is no unjudged line either:
+    cargo-mutants makes no mutant of it, and it holds nothing a test could be asked about. It is checked after the marks, so that one naming
+    `mutants` on a field, a `use` or an `impl` is still named. Whatever can change what the program does stays named: every attribute line
+    (`derive`, `serde`, `cfg`, `repr`, `path`), an `as` or a glob, a discriminant, an array length, an `unsafe impl`, an impl with no member, a
+    header with an attribute or a `where` clause, a `const`, a `static`, a `type` and a macro.
 
     A line takes a mutant's span, or the span of the function of one. The span of a function takes in the items written in its body, which
     cargo-mutants may have made nothing of (a nested function under `mutants::skip`, the body of a `macro_rules!`): of the items that hold the

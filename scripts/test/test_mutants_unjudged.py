@@ -208,39 +208,51 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
 
 
 class WhatOnlyDeclares(unittest.TestCase):
-    """Added lines that only declare hold no decision and no mutant is made of them: they are not named (agency#1910 follow-up).
-    declarations.rs.txt: `use` (1), `pub use` (2), a struct with a field that carries attributes (4-9), an enum with a variant with a field (11-17),
-    a `mod` with a body (19-23), a trait (25-29), an impl with a where clause (31-38), a function in each of them (20-22, 26-28, 35-37), a one-line
-    impl (42), and a `const` (44), a `static` (45) and a `type` (46)."""
+    """Added lines that are pure syntax hold no decision and no mutant is made of them: they are not named. Anything that can change what the
+    program does is (WhatCarriesBehaviour). declarations.rs.txt: `use` (1), `pub use` (2), a struct with a derive (4-9) and a field that carries
+    an attribute (6-7), an enum with a variant with a field (11-17, the attribute on 14), a `mod` with a body (19-23), a trait (25-29), an impl
+    with a where clause (31-38), a function in each of them (20-22, 26-28, 35-37), a one-line impl (42), and a `const` (44), a `static` (45) and
+    a `type` (46)."""
 
     def declared(self, *lines: str):
         flagged = captured("declarations")
         for line in lines:
             self.assertNotIn(line, flagged)
 
-    def test_a_use_and_a_pub_use_are_not_named(self):
+    def test_a_use_and_a_pub_use_with_no_as_and_no_glob_are_not_named(self):
         self.declared("1", "2")
 
-    def test_a_struct_is_not_named_with_its_derive_its_fields_and_the_attributes_of_a_field(self):
-        self.declared("4", "5", "6", "7", "8", "9")
+    def test_a_field_that_is_a_name_and_a_type_and_the_closing_brace_of_a_struct_are_not_named(self):
+        self.declared("7", "8", "9")
 
-    def test_an_enum_is_not_named_with_a_variant_that_has_a_field(self):
-        self.declared("11", "12", "13", "14", "15", "16", "17")
+    def test_the_derive_the_header_it_is_on_and_the_attribute_of_a_field_are_named(self):
+        flagged = captured("declarations")
+        for line in ("4", "5", "6"):
+            self.assertIn(line, flagged)
 
-    def test_the_header_and_the_closing_brace_of_an_impl_are_not_named_the_where_clause_included(self):
-        self.declared("31", "32", "33", "34", "38")
+    def test_an_enum_its_variants_and_the_braces_of_a_variant_are_not_named(self):
+        self.declared("11", "12", "13", "15", "16", "17")
+
+    def test_the_attribute_on_a_variant_field_is_named(self):
+        self.assertIn("14", captured("declarations"))
+
+    def test_the_header_and_the_closing_brace_of_an_impl_without_a_where_clause_would_not_be_named_and_the_where_clause_is(self):
+        self.declared("38")
+        for line in ("31", "32", "33", "34"):
+            self.assertIn(line, captured("declarations"))
 
     def test_the_header_and_the_closing_brace_of_a_trait_and_of_a_mod_are_not_named(self):
         self.declared("19", "23", "25", "29")
 
     def test_a_const_a_static_and_a_type_stay_with_the_reviewer(self):
-        self.assertEqual(captured("declarations"), ["44", "45", "46"])
+        self.assertEqual(captured("declarations"), ["4", "5", "6", "14", "31", "32", "33", "34", "44", "45", "46"])
 
     def test_the_functions_inside_the_bodies_are_still_judged_by_their_mutants(self):
         # a function without a mutant in the same place is named: the listing, not the place, decides
         items = mu.items_by_file(json.loads((CAPTURED / "declarations.items.json").read_text()))
         without_mutants = mu.unjudged((CAPTURED / "declarations.diff").read_text(), [], CONFIG, items)
-        self.assertEqual([f"{added.line}" for added in without_mutants], ["20", "21", "22", "26", "27", "28", "35", "36", "37", "42", "44", "45", "46"])
+        self.assertEqual([f"{added.line}" for added in without_mutants],
+                         ["4", "5", "6", "14", "20", "21", "22", "26", "27", "28", "31", "32", "33", "34", "35", "36", "37", "42", "44", "45", "46"])
 
     def declaration(self, first: int, last: int, **more) -> dict:
         return {FILE: mu.FileItems([], more.get("marked", []), more.get("tests", []), [((first, 1), (last, 1))])}
@@ -265,6 +277,49 @@ class WhatOnlyDeclares(unittest.TestCase):
     def test_the_declarations_of_another_file_take_in_nothing_here(self):
         items = {FILE: mu.FileItems([], [], [], []), "src/other.rs": mu.FileItems([], [], [], [((1, 1), (9, 1))])}
         self.assertEqual(self.named(items, "use a::b;"), ["1"])
+
+
+class WhatCarriesBehaviour(unittest.TestCase):
+    """behaviour.rs.txt: every kind of line that looks like a declaration and can change what the program does. Each is named, added whole or as the
+    one line added to a file that exists (the reviewer is told, whichever way the change is made)."""
+
+    NAMED = [1, 2, 4, 5, 6, 7, 9, 11, 13, 15, 18, 19, 20, 21, 22, 25, 27, 28, 29, 30, 31, 34, 35, 37, 38, 40, 41, 42, 43]
+    SKIPPED = [8, 10, 12, 14, 16, 23, 32, 44]
+
+    def setUp(self):
+        self.path = "src/lib.rs"
+        self.lines = (CAPTURED / "behaviour.rs.txt").read_text().splitlines()
+        self.items = mu.items_by_file({self.path: json.loads((CAPTURED / "behaviour.items.json").read_text())[self.path]})
+
+    def named_when_added(self, *numbers: int) -> list[int]:
+        found = []
+        for number in numbers:
+            diff = diff_adding(self.path, number, self.lines[number - 1])
+            found += [added.line for added in mu.unjudged(diff, [], CONFIG, self.items)]
+        return found
+
+    def test_added_whole_only_the_names_and_the_types_and_the_closing_braces_are_skipped(self):
+        every_line = [number for number, line in enumerate(self.lines, 1) if line.strip()]
+        self.assertEqual(self.named_when_added(*every_line), self.NAMED)
+        self.assertEqual([number for number in every_line if number not in self.NAMED], self.SKIPPED)
+
+    def test_an_added_cfg_that_compiles_out_an_impl_that_zeroizes_is_named(self):
+        self.assertEqual(self.named_when_added(27), [27])
+
+    def test_a_use_that_renames_and_a_glob_are_named(self):
+        self.assertEqual(self.named_when_added(1, 2), [1, 2])
+
+    def test_a_discriminant_is_named(self):
+        self.assertEqual(self.named_when_added(20, 21, 22), [20, 21, 22])
+
+    def test_a_serde_attribute_on_a_field_is_named_and_so_is_every_other_attribute_line(self):
+        self.assertEqual(self.named_when_added(7, 9, 11, 13, 4, 5, 18, 37), [7, 9, 11, 13, 4, 5, 18, 37])
+
+    def test_an_unsafe_impl_and_a_header_with_an_attribute_or_a_default_parameter_are_named(self):
+        self.assertEqual(self.named_when_added(34, 35, 28, 40, 25, 38), [34, 35, 28, 40, 25, 38])
+
+    def test_a_type_that_holds_a_length_is_named(self):
+        self.assertEqual(self.named_when_added(15), [15])
 
 
 class TestCode(unittest.TestCase):
