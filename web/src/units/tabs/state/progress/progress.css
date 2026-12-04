@@ -1,0 +1,41 @@
+/* The progress of the org on the status tab of its top unit. Flat: hairlines between parts, a thin left rule for a failure, bars in the flow colour. */
+.op { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin-bottom: 24px; }
+.op-period { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.op-seg { min-height: 36px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.op-seg.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+.op-figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.op-figure { display: flex; flex-direction: column; min-width: 0; }
+.op-figure b { font-size: 24px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.op-figure small { font-size: 14px; color: var(--ink-3); font-weight: 400; }
+.op-figure span { font-size: 12px; color: var(--ink-3); }
+
+.op-days { display: grid; gap: 8px; height: 128px; align-items: end; margin: 0; padding: 14px 0 0; list-style: none; border-bottom: 1px solid var(--border-strong); }
+.op-days li { display: grid; grid-template-columns: minmax(0, 100%); grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: end; height: 100%; gap: 4px; min-width: 0; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.op-days i { display: block; width: 56%; max-width: 44px; min-height: 3px; border-radius: 999px 999px 0 0; background: var(--flow); }
+.op-count { min-height: 1em; }
+.op-days li:last-child .op-date { justify-self: end; }
+.op-date { color: var(--ink-3); min-height: 1em; white-space: nowrap; }
+.op-days .skeleton { height: 100%; width: 100%; }
+
+.op-teams h4 { margin: 0 0 4px; font-size: 13px; color: var(--ink-2); }
+.op-team { display: grid; grid-template-columns: minmax(120px, 200px) minmax(100px, 1fr) 40px 70px 130px; gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.op-name { min-width: 0; overflow-wrap: anywhere; }
+.op-track { height: 16px; }
+.op-track i { display: block; height: 100%; border-radius: 999px; background: var(--flow); }
+.op-n { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.op-cost { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.op-wait { display: inline-flex; gap: 4px; align-items: center; justify-self: start; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.op-fail { display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-left: 2px solid var(--hold); overflow-wrap: anywhere; }
+.op-fail .icon-button { margin-left: auto; }
+
+@media (max-width: 719px) {
+  .op-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .op-team { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name n cost' 'track track track' 'wait wait wait'; gap: 6px 12px; }
+  .op-name { grid-area: name; }
+  .op-track { grid-area: track; }
+  .op-n { grid-area: n; }
+  .op-cost { grid-area: cost; }
+  .op-wait { grid-area: wait; }
+}
