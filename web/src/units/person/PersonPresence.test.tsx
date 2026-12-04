@@ -29,12 +29,13 @@ function open(member: string, locale: 'en' | 'ja' = 'en', { extraRequest = false
   return renderApp({ path: `/org/acme/app?person=${member}`, locale, node, client, enrolled: true, retryDelays: [0] })
 }
 const head = (): HTMLElement => document.querySelector('.person-head') as HTMLElement
+const kindLine = (): string => head().querySelector('p.muted')?.textContent ?? ''
 
 describe('what a member needs of the viewer, on their page', () => {
   it('says "Needs your answer" for a member the team says waits for the viewer, whatever the session is doing, with the request that holds them', async () => {
     open('app-backend')
     await screen.findByRole('heading', { level: 2, name: /Backend/ })
-    await waitFor(() => expect(head().textContent).toMatch(/Agent · Needs your answer/))
+    await waitFor(() => expect(kindLine()).toBe('Agent · Needs your answer'))
     expect(within(head()).getByRole('link', { name: 'Waiting for your answer: “Which database should the app use in production?”' })).toHaveAttribute('href', expect.stringContaining('/desk?item='))
     expect(head().textContent).not.toMatch(/Working/)
     expect(head().textContent).not.toMatch(/more/)
@@ -42,7 +43,7 @@ describe('what a member needs of the viewer, on their page', () => {
 
   it('says "Waiting" for a member who waits on someone else, and no request line, since nothing waits on the viewer', async () => {
     open('app-frontend')
-    await waitFor(() => expect(head().textContent).toMatch(/Agent · Waiting/))
+    await waitFor(() => expect(kindLine()).toBe('Agent · Waiting'))
     expect(within(head()).queryByText(/Waiting for your answer/)).toBeNull()
   })
 

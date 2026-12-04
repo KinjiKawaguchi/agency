@@ -54,7 +54,7 @@ function readTeam(place: Place, team: Team): { line: TeamLine; rows: Participant
     line: { status: 'ready', ...place, source: team.source, working: others.filter((person) => person.state === 'working').length, total: others.length, waitingOnYou: rows.filter((row) => row.presence === 'needs-you').length },
     rows,
     blocked: blockedWork(team.view.work).flatMap((item): BlockedRow[] => {
-      // Stryker disable next-line ConditionalExpression: blockedWork lists only the items that have a blocked entry, so the check is for the type.
+      // Stryker disable next-line ConditionalExpression,ArrayDeclaration: blockedWork lists only the items that have a blocked entry, so the check is for the type.
       return item.blocked === undefined ? [] : [{ ...place, item, blocked: item.blocked }]
     }),
   }
