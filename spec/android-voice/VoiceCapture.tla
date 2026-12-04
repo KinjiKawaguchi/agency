@@ -1,0 +1,91 @@
+--------------------------- MODULE VoiceCapture ---------------------------
+EXTENDS Naturals, FiniteSets, TLC
+VARIABLES enabled, consent, permission, visible, mode, epoch, closed,
+          active, nextId, leases, selected, resources, closing, pending,
+          isFinal, writes, startOK, deliveryOK, cancelled, callbackOK
+vars == <<enabled, consent, permission, visible, mode, epoch, closed,
+          active, nextId, leases, selected, resources, closing, pending,
+          isFinal, writes, startOK, deliveryOK, cancelled, callbackOK>>
+Ids == 0..1
+None == 2
+Allowed == enabled /\ permission /\ visible /\ (mode = 0 \/ consent)
+Init == /\ enabled \in BOOLEAN /\ consent \in BOOLEAN
+        /\ permission \in BOOLEAN /\ visible \in BOOLEAN /\ mode \in 0..1
+        /\ epoch = 0 /\ closed = FALSE /\ active = None /\ nextId = 0
+        /\ leases = [i \in Ids |-> 0] /\ selected = [i \in Ids |-> mode]
+        /\ resources = {} /\ closing = None /\ pending = None
+        /\ isFinal = FALSE /\ writes = [i \in Ids |-> 0]
+        /\ startOK = TRUE /\ deliveryOK = TRUE /\ cancelled = {} /\ callbackOK = TRUE
+
+Press == /\ nextId < 2 /\ active = None /\ closing = None /\ pending = None
+         /\ ~closed /\ Allowed
+         /\ active' = nextId /\ nextId' = nextId + 1
+         /\ leases' = [leases EXCEPT ![nextId] = epoch]
+         /\ selected' = [selected EXCEPT ![nextId] = mode]
+         /\ resources' = resources \cup {nextId}
+         /\ startOK' = (startOK /\ Allowed /\ ~closed)
+         /\ UNCHANGED <<enabled, consent, permission, visible, mode, epoch,
+                        closed, closing, pending, isFinal, writes, deliveryOK, cancelled, callbackOK>>
+
+\* A different home/account/session/conversation/edit/language is a new lease.
+Change == /\ epoch = 0 /\ epoch' = 1
+          /\ UNCHANGED <<enabled, consent, permission, visible, mode, closed,
+                         active, nextId, leases, selected, resources, closing,
+                         pending, isFinal, writes, startOK, deliveryOK, cancelled, callbackOK>>
+Revoke == /\ permission /\ permission' = FALSE
+          /\ UNCHANGED <<enabled, consent, visible, mode, epoch, closed,
+                         active, nextId, leases, selected, resources, closing,
+                         pending, isFinal, writes, startOK, deliveryOK, cancelled, callbackOK, cancelled, callbackOK>>
+
+Stop == /\ (active # None \/ pending # None)
+        /\ closing' = IF active # None THEN active ELSE closing
+        /\ active' = None /\ pending' = None
+        /\ cancelled' = cancelled \cup ({active, pending} \ {None})
+        /\ UNCHANGED <<enabled, consent, permission, visible, mode, epoch,
+                       closed, nextId, leases, selected, resources, isFinal,
+                       writes, startOK, deliveryOK, callbackOK>>
+Close == /\ ~closed /\ closed' = TRUE
+         /\ closing' = IF active # None THEN active ELSE closing
+         /\ active' = None /\ pending' = None
+         /\ cancelled' = cancelled \cup resources
+        /\ UNCHANGED <<enabled, consent, permission, visible, mode, epoch,
+                        nextId, leases, selected, resources, isFinal,
+                        writes, startOK, deliveryOK, callbackOK, callbackOK>>
+Release == /\ closing # None /\ resources' = resources \ {closing}
+           /\ closing' = None
+           /\ UNCHANGED <<enabled, consent, permission, visible, mode, epoch,
+                          closed, active, nextId, leases, selected, pending,
+                          isFinal, writes, startOK, deliveryOK, callbackOK, callbackOK, cancelled, callbackOK>>
+
+Result(id, final) == /\ id = active /\ leases[id] = epoch /\ Allowed /\ ~closed
+                    /\ final
+                    /\ pending' = id /\ isFinal' = final
+                    /\ closing' = id /\ active' = None
+                    /\ callbackOK' = (callbackOK /\ id = active /\ leases[id] = epoch /\ id \notin cancelled)
+                    /\ UNCHANGED <<enabled, consent, permission, visible, mode,
+                                   epoch, closed, nextId, leases, selected,
+                                   resources, writes, startOK, deliveryOK, cancelled>>
+Commit == /\ pending # None /\ closing = None
+          /\ leases[pending] = epoch /\ Allowed /\ ~closed
+          /\ writes' = [writes EXCEPT ![pending] = @ + 1]
+          /\ deliveryOK' = (deliveryOK /\ leases[pending] = epoch
+                           /\ Allowed /\ ~closed /\ isFinal /\ pending \notin resources /\ pending \notin cancelled)
+          /\ pending' = None
+          /\ UNCHANGED <<enabled, consent, permission, visible, mode, epoch,
+                         closed, active, nextId, leases, selected, resources,
+                         closing, isFinal, startOK, cancelled, cancelled, callbackOK>>
+Next == Press \/ Change \/ Revoke \/ Stop \/ Close \/ Release \/ Commit
+        \/ (\E id \in Ids, final \in BOOLEAN : Result(id, final))
+Spec == Init /\ [][Next]_vars
+
+TypeOK == /\ active \in 0..2 /\ nextId \in 0..2 /\ epoch \in 0..1
+          /\ closing \in 0..2 /\ pending \in 0..2 /\ resources \subseteq Ids
+          /\ leases \in [Ids -> 0..1] /\ selected \in [Ids -> 0..1]
+          /\ writes \in [Ids -> Nat]
+GatedStart == startOK
+CurrentCallback == callbackOK
+SelectedMode == \A i \in Ids : selected[i] = mode
+CurrentFinalOnly == deliveryOK
+AtMostOnce == \A i \in Ids : writes[i] <= 1
+OneRecognizer == Cardinality(resources) <= 1
+=============================================================================

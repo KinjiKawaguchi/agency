@@ -17,6 +17,8 @@ on:
       - 'spec/android-message-delivery/**'
       - 'spec/android-talk-admission/**'
       - 'spec/android-disconnect/**'
+      - 'spec/android-voice/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/voice/**'
       - 'android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt'
       - 'android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt'
       - 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt'
@@ -70,3 +72,5 @@ jobs:
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-talk-admission --module TalkAdmission
       - name: Check Android disconnect confirmation and deliberate breaks
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-disconnect --module Disconnect
+      - name: Check Android voice capture and deliberate breaks
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-voice --module VoiceCapture

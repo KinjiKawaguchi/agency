@@ -70,6 +70,7 @@ EXAMPLES = {
     'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
     'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
     'the admitted conversation lifecycle': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
+    'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
     'the desktop client': ('desktop/crates/desktop-client/src/lib.rs', {'desktop'}),
@@ -110,6 +111,12 @@ class RulesTest(unittest.TestCase):
                      'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'android', 'proofs'})
+
+    def test_voice_capture_sources_select_the_lifecycle_proof(self):
+        for name in ('VoiceCapture.kt', 'AndroidVoiceFactory.kt', 'TextRecognitionListener.kt'):
+            with self.subTest(name):
+                self.assertEqual(selected('android/app/src/main/kotlin/agency/android/app/talk/voice/' + name),
+                                 {'android', 'proofs'})
 
     def test_a_rule_names_only_known_areas(self):
         for patterns, areas, why in PICK.RULES:

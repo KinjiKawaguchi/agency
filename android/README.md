@@ -755,3 +755,11 @@ listener fields/containers. Final text enters the draft; explicit Send alone
 signs and posts it. This bounded test does not inspect a recognition service's
 memory or prove its network behavior. A source guard separately excludes audio
 recording and file/database writers from the callback package.
+
+`VoiceCapture` and `AndroidVoiceFactory` own one explicitly selected recognizer.
+Creation requires a press plus enabled/consent/permission/visibility gates. A
+changed target or a stopped capture cannot update the draft. The lifecycle's
+[bounds and caller contract](../spec/android-voice/README.md) include cleanup
+before final-text delivery. The manifest declares microphone permission and
+recognition-service visibility; the microphone button, permission launcher,
+settings and composer connection remain separate work.
