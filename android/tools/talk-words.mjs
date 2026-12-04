@@ -4,6 +4,11 @@ import assert from 'node:assert/strict'
 
 const native = {
   en: {
+    "voice.unavailable": "This app cannot turn speech into text.",
+    "voice.onDevice": "What you say is turned into text on this Android device, without sending it away.",
+    "voice.checking": "Checking where this app turns speech into text.",
+    "voice.note": "Android’s speech recognition service may send what you say away to turn it into text. This app may be handed the audio, but it does not read, keep or send it. Only the text reaches the home node, and only when you send the message.",
+
     'host.unreadable': 'The messages kept in this app could not be read. You cannot send until they are. What you wrote is kept.',
     'host.unexpected': 'The message may have reached the home node. It is not sent again by itself. Read the conversation before sending again.',
     'host.signIn': 'Your sign-in expired. Sign in again and this message is sent.',
@@ -22,6 +27,11 @@ const native = {
     'composer.custodyTakes': 'This team takes messages only from a key kept in {taken}. This app’s key is kept in {own}, so what you send is shown as not delivered.',
   },
   ja: {
+    "voice.unavailable": "このアプリは、話した言葉を文字にできません。",
+    "voice.onDevice": "話した言葉を、外へ送らず、この Android の中で文字にします。",
+    "voice.checking": "このアプリが、どこで話した言葉を文字にするかを調べています。",
+    "voice.note": "Android の音声認識サービスは、話した言葉を文字にするため、音声を外へ送る場合があります。このアプリは、音声を受け取ることがあっても、読まず、残さず、どこへも送りません。ホームノードへ届くのは文字だけで、メッセージを送ったときだけです。",
+
     'host.unreadable': 'このアプリに残したメッセージを読み込めませんでした。読み込めるまで、送れません。書いた内容は残してあります。',
     'host.unexpected': 'このメッセージは、ホームノードに届いている場合があります。自動では送り直しません。送り直す前に、会話を読み直してください。',
     'host.signIn': 'サインインが切れています。サインインし直すと、このメッセージを送ります。',
@@ -42,6 +52,7 @@ const native = {
 }
 const lookup = (root, path) => path.split('.').reduce((value, key) => value[key], root)
 for (const language of ['en', 'ja']) {
+  const { settingsScreen } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
   const { talk } = await import(new URL(`../../web/src/i18n/${language}/talk.ts`, import.meta.url))
   const deskSource = await readFile(new URL(`../../web/src/i18n/${language}/desk.ts`, import.meta.url), 'utf8')
   const tray = Object.fromEntries(['sendAgain', 'discard', 'unreachable'].map(key => {
@@ -59,6 +70,9 @@ for (const language of ['en', 'ja']) {
     return [`icon.${key}`, match[1]]
   })
   const expected = {
+    ...Object.fromEntries(['use', 'language', 'agree', 'agreed'].map(key => [`voice.${key}`, settingsScreen.voice[key]])),
+    'voice.japanese': settingsScreen.voice.languages['ja-JP'], 'voice.english': settingsScreen.voice.languages['en-US'],
+    'voice.offTitle': talk.voice.offTitle,
     ...Object.fromEntries(['list', 'unavailable', 'empty', 'teamsMissing', 'awaitingReply', 'noConversation',
       'back', 'reading', 'nothingWritten', 'notFound', 'away', 'youWrote',
       'states.working', 'states.idle', 'states.away', 'head.teams', 'head.noMatch', 'held']
@@ -91,6 +105,7 @@ for (const language of ['en', 'ja']) {
     ])),
     'unread.one': inbox.card.newReplies(1), 'unread.many': inbox.card.newReplies('{count}'),
   }
+  assert(!/never receives|届くことはなく/.test(expected['voice.note']), 'Android may receive ignored audio buffers')
   assert(Object.values(expected).every(value => typeof value === 'string'))
   const path = new URL(`../inbox/src/main/resources/agency/inbox/talk_${language}.json`, import.meta.url)
   if (process.argv.includes('--write')) await writeFile(path, JSON.stringify(expected, null, 2) + '\n')
