@@ -66,6 +66,21 @@ describe('writing to an agent', () => {
     expect(send()).toBeDisabled()
   })
 
+  it('says a half of a surrogate pair is a character that cannot be sent, with the sentence of a hidden one, and sends nothing', async () => {
+    const node = createTestNode({ conversations: true })
+    renderApp({ path: PATH, node, enrolled: true })
+    const box = await field()
+    fireEvent.change(box, { target: { value: 'ok \uD800' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('This message holds a character that cannot be sent: a control character or one that hides or reorders text.')
+    expect(box).toHaveAttribute('aria-invalid', 'true')
+    expect(send()).toBeDisabled()
+    fireEvent.change(box, { target: { value: 'ok \u{1F44D}' } })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(box).not.toHaveAttribute('aria-invalid', 'true')
+    await sendIsOn()
+    expect(node.messages()).toHaveLength(0)
+  })
+
   it('signs what is written as a message to the agent by its target and keeps it until the node has it, then shows it in the conversation as the node says', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })
@@ -285,7 +300,8 @@ describe('writing to an agent', () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       const refused = await rowOf('Who is on call?')
-      expect(refused).toHaveTextContent('Not delivered: this device cannot write to agents')
+      expect(refused).toHaveTextContent('Not delivered. The node did not accept it.')
+      expect(refused).not.toHaveTextContent('this device cannot write to agents')
       await user.type(await field(), 'and another thing')
       await user.click(within(refused).getByRole('button', { name: 'Send again' }))
       expect(await field()).toHaveValue('Who is on call?\n\nand another thing')

@@ -27,6 +27,8 @@ clap.workspace = true
 futures-util.workspace = true
 rpassword.workspace = true
 rust-embed.workspace = true
+# A private key file opened and checked as ssh does (key_file): openat without following links, fstat, the ACL.
+rustix = { version = "1", features = ["fs", "process"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-std", "io-util"] }
@@ -42,3 +44,5 @@ tower = { version = "0.5", features = ["util"] }
 tempfile.workspace = true
 # A loopback TLS server for the OpenID Connect tests (in the tree already, through reqwest).
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+# Inputs generated for the properties of agent-key admission (agency#2013), with no failure files written.
+proptest = { version = "1", default-features = false, features = ["std"] }

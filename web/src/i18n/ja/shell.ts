@@ -8,6 +8,11 @@ export const app: Messages['app'] = {
     staleCopy: (when, reason) => `このチームは ${when} に読んだ写しを表示しています。チームのノードに接続できません: ${reason}`,
     neverRead: (reason) => `このチームのノードはまだ読めていません: ${reason}`,
   },
+  notice: {
+    copy: (when: string) => `${when} に読んだ写し`,
+    unread: 'まだ読めていません',
+    offline: 'ノードに接続できません',
+  },
   unreachable: 'ノードに接続できません。少し待って、もう一度試してください。',
   refused: 'ノードは、答えを渡しませんでした。',
   couldNotAnswer: 'ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。',

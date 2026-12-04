@@ -117,7 +117,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
             <p>{t.unitTasks.teamsMissing}</p>
             <ul>
               {missing.map((one) => (
-                <li key={one.team}>{t.unitTasks.missing(label(one.team), one.reason ?? t.unitTasks.notNamed)}</li>
+                <li key={one.team}>{one.reason === undefined ? t.unitTasks.notNamed(label(one.team)) : t.unitTasks.missing(label(one.team))}</li>
               ))}
             </ul>
           </div>
