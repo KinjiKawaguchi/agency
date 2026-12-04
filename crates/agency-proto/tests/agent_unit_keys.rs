@@ -1,6 +1,6 @@
 //! An agent-held delegation (agency#2024). The property: a version an agent's unit key signs, and that no arming
 //! change makes, changes nothing but what is in the delegation's reach. It never changes the root, the owner, a
-//! member's account, role or keys, the node of a team, or a budget or a target outside the reach, and never takes the
+//! member's account, role or keys, the node of a team outside the reach, or a budget or a target outside it, and never takes the
 //! weekly budgets of its subtree past the ceiling. `an_accepted_version_leaves_what_is_outside_the_reach_as_it_was`
 //! applies every edit of a catalogue, alone and two at a time, and checks that for each one the check accepted.
 mod common;
@@ -150,12 +150,19 @@ fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
         Box::new(|b| set_agents(b, |a| a.push(agent_labelled("runner", "Runner", "ops")))),
     );
     add(
-        "sets a team's node",
-        Arming,
+        "sets a team's node in the reach",
+        Marked,
         Box::new(|b| {
             *unit_mut(b, "night") = unit_mut(b, "night")
                 .clone()
                 .with_team("https://night.example")
+        }),
+    );
+    add(
+        "sets a team's node outside the reach",
+        Refused,
+        Box::new(|b| {
+            *unit_mut(b, "dev") = unit_mut(b, "dev").clone().with_team("https://dev.example")
         }),
     );
     add(
@@ -460,7 +467,9 @@ fn assert_outside_the_reach_unchanged(before: &OrgDefinition, after: &OrgDefinit
     for old in &units_before {
         let now = units_after.iter().find(|one| one.id == old.id);
         let node = |unit: Option<&OrgUnit>| unit.and_then(|one| one.team.clone());
-        assert_eq!(node(Some(old)), node(now), "{what}: the node of {}", old.id);
+        if !reach.contains(&old.id) {
+            assert_eq!(node(Some(old)), node(now), "{what}: the node of {}", old.id);
+        }
         if !reach.contains(&old.id) && old.id != id("night") {
             assert_eq!(Some(old), now, "{what}: unit {} outside the reach", old.id);
         }
@@ -517,12 +526,6 @@ fn a_held_change_is_named_for_the_owner() {
             .unwrap()
             .arming
     };
-    let node = held(&|b| {
-        *unit_mut(b, "night") = unit_mut(b, "night")
-            .clone()
-            .with_team("https://night.example")
-    });
-    assert_eq!(node, vec![Arming::NodeSet(id("night"))]);
     let added = held(&|b| {
         let one = b.person_in(person("dana"), Some(id("ops")));
         b.people.push(one);
@@ -622,6 +625,32 @@ fn a_version_after_the_end_of_the_delegation_is_refused() {
 }
 
 #[test]
+fn a_delegation_with_no_end_signs_whenever_the_delegator_leaves_it_so() {
+    let no_end = |body: &mut OrgDefinition| {
+        body.root.agent_delegations[0] = scout_delegation().with_until(None);
+        body.root.agent_delegations[1] = watch_delegation().with_until(None);
+    };
+    taken_root_version(no_end);
+    let mut without_end = OrgDefinition::successor_of(&base(), AT.into());
+    no_end(&mut without_end);
+    let current = agency_proto::signed::Signed::sign(
+        agency_proto::signed::Kind::Org,
+        without_end,
+        id("alice"),
+        &root(),
+    )
+    .unwrap();
+    let mut body = OrgDefinition::successor_of(&current, "2040-01-01T00:00:00Z".into());
+    add_helper(&mut body);
+    let answer = verdict(&current, &agent_signed_body(body, None));
+    assert!(answer.is_ok(), "{answer:?}");
+    let below_an_end = |b: &mut OrgDefinition| {
+        b.root.agent_delegations[1] = watch_delegation().with_until(None);
+    };
+    assert!(refused_root_version(below_an_end).contains("wider"));
+}
+
+#[test]
 fn a_version_that_arms_is_refused_where_it_is_taken() {
     let armed = signed_with(
         |b| {
@@ -657,7 +686,8 @@ fn a_delegation_the_root_writes_keeps_to_its_rules() {
     use agency_proto::agent_unit_keys::AgentDelegation;
     let key = || AccountKey::from_seed([0x60; 32]).public();
     let delegate = |unit: &str, agent: &str| {
-        AgentDelegation::new(id(unit), id(agent), key(), UNTIL)
+        AgentDelegation::new(id(unit), id(agent), key())
+            .with_until(Some(UNTIL.into()))
             .with_reach(vec![], vec![id(agent)], vec![])
             .with_limits(1, 1, 0, 0)
     };
@@ -667,7 +697,8 @@ fn a_delegation_the_root_writes_keeps_to_its_rules() {
     let keys = |b: &mut OrgDefinition| {
         b.root.agent_delegations[1] = watch_delegation();
         b.root.agent_delegations[0] =
-            AgentDelegation::new(id("ops"), id("scout"), watch_key().public(), UNTIL)
+            AgentDelegation::new(id("ops"), id("scout"), watch_key().public())
+                .with_until(Some(UNTIL.into()))
                 .with_reach(
                     vec![id("night")],
                     vec![id("scout"), id("watch")],
@@ -681,16 +712,20 @@ fn a_delegation_the_root_writes_keeps_to_its_rules() {
         |b: &mut OrgDefinition| b.root.agent_delegations[1] = watch_delegation().with_ceiling(101);
     assert!(refused_root_version(wider).contains("wider"));
     let longer = |b: &mut OrgDefinition| {
-        b.root.agent_delegations[1] = AgentDelegation::new(
-            id("night"),
-            id("watch"),
-            watch_key().public(),
-            "2027-03-01T00:00:00Z",
-        )
-        .with_under(Some(id("ops")))
-        .with_reach(vec![], vec![id("watch")], vec![])
+        b.root.agent_delegations[1] =
+            AgentDelegation::new(id("night"), id("watch"), watch_key().public())
+                .with_until(Some("2027-03-01T00:00:00Z".into()))
+                .with_under(Some(id("ops")))
+                .with_reach(vec![], vec![id("watch")], vec![])
     };
     assert!(refused_root_version(longer).contains("wider"));
+    let never_ends = |b: &mut OrgDefinition| {
+        b.root.agent_delegations[1] = watch_delegation().with_until(None);
+    };
+    assert!(
+        refused_root_version(never_ends).contains("wider"),
+        "no end under an end"
+    );
     let reach_out = |b: &mut OrgDefinition| {
         b.root.agent_delegations[1] =
             watch_delegation().with_reach(vec![], vec![id("watch"), id("scout")], vec![])
@@ -731,7 +766,7 @@ fn a_delegation_the_root_writes_keeps_to_its_rules() {
         b.root.agent_delegations[0] = scout_delegation().with_limits(5, 50, 2, 101)
     };
     assert!(refused_root_version(removals_hour).contains("limits"));
-    let when = |b: &mut OrgDefinition| b.root.agent_delegations[0].until = "soon".into();
+    let when = |b: &mut OrgDefinition| b.root.agent_delegations[0].until = Some("soon".into());
     assert!(refused_root_version(when).contains("limits or the end"));
     let no_sequencer = |b: &mut OrgDefinition| b.root.sequencer = None;
     assert!(refused_root_version(no_sequencer).contains("sequencer"));
@@ -897,7 +932,8 @@ fn chain_of(count: usize) -> impl FnOnce(&mut OrgDefinition) {
             vec![scout_delegation().with_reach(ids(&units[1..]), ids(&holders), ids(&["vendor"]))];
         for level in 1..count {
             let key = AccountKey::from_seed([0x70 + level as u8; 32]).public();
-            let one = AgentDelegation::new(id(units[level]), id(holders[level]), key, UNTIL)
+            let one = AgentDelegation::new(id(units[level]), id(holders[level]), key)
+                .with_until(Some(UNTIL.into()))
                 .with_under(Some(id(units[level - 1])))
                 .with_reach(ids(&units[level + 1..]), ids(&holders[level..]), vec![])
                 .with_ceiling(50)
@@ -1132,10 +1168,10 @@ fn the_holder_of_a_delegation_is_an_agent_in_its_unit() {
     let held_by = |holder: &'static str| {
         move |b: &mut OrgDefinition| {
             let key = AccountKey::from_seed([0x80; 32]).public();
-            b.root.agent_delegations =
-                vec![AgentDelegation::new(id("ops"), id(holder), key, UNTIL)
-                    .with_reach(vec![], vec![id("scout"), id(holder)], vec![])
-                    .with_limits(1, 1, 0, 0)];
+            b.root.agent_delegations = vec![AgentDelegation::new(id("ops"), id(holder), key)
+                .with_until(Some(UNTIL.into()))
+                .with_reach(vec![], vec![id("scout"), id(holder)], vec![])
+                .with_limits(1, 1, 0, 0)];
         }
     };
     assert!(
@@ -1156,8 +1192,8 @@ fn what_another_delegations_holder_added_is_not_in_this_reach() {
         id("dev"),
         id("lead"),
         AccountKey::from_seed([0x81; 32]).public(),
-        UNTIL,
     )
+    .with_until(Some(UNTIL.into()))
     .with_reach(vec![], vec![id("lead")], vec![])
     .with_limits(1, 1, 0, 0);
     before.root.agent_delegations.push(elsewhere);
@@ -1262,8 +1298,8 @@ fn a_reach_names_only_what_is_there() {
                 id("nowhere"),
                 id("phantom"),
                 AccountKey::from_seed([0x82; 32]).public(),
-                UNTIL,
             )
+            .with_until(Some(UNTIL.into()))
             .with_reach(vec![], vec![id("phantom")], vec![])
             .with_limits(1, 1, 0, 0),
         );
@@ -1305,8 +1341,8 @@ fn a_delegation_whose_holder_is_not_an_agent_of_the_org_takes_no_version() {
         id("ops"),
         id("ghost"),
         AccountKey::from_seed([0x83; 32]).public(),
-        UNTIL,
     )
+    .with_until(Some(UNTIL.into()))
     .with_reach(vec![], vec![id("ghost")], vec![])
     .with_limits(1, 1, 0, 0);
     let body = OrgDefinition::successor_of(&base(), AT.into());

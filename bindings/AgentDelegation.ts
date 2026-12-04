@@ -28,9 +28,9 @@ agents: Array<Id>,
  */
 externals: Array<Id>, 
 /**
- * When the delegation ends (RFC 3339), at most `MAX_UNTIL_DAYS` after the version that sets it.
+ * When the delegation ends (RFC 3339), if the one who delegates sets an end: left out, the delegation has none.
  */
-until: string, 
+until?: string, 
 /**
  * The most the weekly budgets of the subtree may total after a version of this key, in whole US dollars.
  */

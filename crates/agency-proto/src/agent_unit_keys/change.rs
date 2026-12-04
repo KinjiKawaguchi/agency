@@ -17,8 +17,6 @@ pub enum Arming {
     PersonAdded(Id),
     /// A device added to a person.
     DeviceAdded(Id),
-    /// A team's node set or changed.
-    NodeSet(Id),
     /// A delegation created or changed below the unit.
     DelegationSet(Id),
 }
@@ -28,7 +26,6 @@ impl fmt::Display for Arming {
         match self {
             Self::PersonAdded(id) => write!(f, "adds the member {id}"),
             Self::DeviceAdded(id) => write!(f, "adds a device to {id}"),
-            Self::NodeSet(id) => write!(f, "sets the node of team {id}"),
             Self::DelegationSet(id) => write!(f, "sets the delegation of unit {id}"),
         }
     }
@@ -303,14 +300,6 @@ fn check_units(
                 "unit {} is headed by someone outside the unit",
                 unit.id
             ));
-        }
-        let old_node = old.and_then(|one| one.team.as_ref()).map(|team| &team.node);
-        if unit
-            .team
-            .as_ref()
-            .is_some_and(|team| Some(&team.node) != old_node)
-        {
-            verdict.arming.push(Arming::NodeSet(unit.id.clone()));
         }
     }
     let removed = before

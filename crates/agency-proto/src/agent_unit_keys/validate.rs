@@ -107,7 +107,11 @@ fn check_one(definition: &OrgDefinition, d: &AgentDelegation) -> Result<(), Stri
         && (d.per_hour..=MAX_PER_DAY).contains(&d.per_day)
         && d.removals_per_version <= MAX_REMOVALS_PER_VERSION
         && d.removals_per_hour <= MAX_REMOVALS_PER_HOUR;
-    if !limits_ok || clock::parse(&d.until).is_none() {
+    let has_valid_end = d
+        .until
+        .as_deref()
+        .is_none_or(|until| clock::parse(until).is_some());
+    if !limits_ok || !has_valid_end {
         return Err(format!(
             "the limits or the end of unit {}'s delegation are not valid",
             d.unit
@@ -165,6 +169,14 @@ fn check_nesting(definition: &OrgDefinition) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether a delegation that ends at `child` (or never) ends no later than one that ends at `parent` (or never).
+fn ends_within(child: Option<&str>, parent: Option<&str>) -> bool {
+    let Some(parent) = parent else {
+        return true;
+    };
+    child.is_some_and(|child| clock::parse(child) <= clock::parse(parent))
+}
+
 fn check_within(
     definition: &OrgDefinition,
     d: &AgentDelegation,
@@ -175,7 +187,7 @@ fn check_within(
         && d.agents.iter().all(|id| above.agents.contains(id))
         && d.externals.iter().all(|id| above.externals.contains(id))
         && above.agents.contains(&d.agent)
-        && clock::parse(&d.until) <= clock::parse(&parent.until)
+        && ends_within(d.until.as_deref(), parent.until.as_deref())
         && d.weekly_budget_ceiling_usd <= parent.weekly_budget_ceiling_usd
         && d.per_hour <= parent.per_hour
         && d.per_day <= parent.per_day

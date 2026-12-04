@@ -20,7 +20,7 @@ fn permitted_agent_unit(_: &SignedOrg, next: &SignedOrg) -> Result<Id, String> {
 fn marked(_: &OrgDefinition, _: &SignedOrg) -> bool {
     true
 }
-// The check's answer, whichever it is: the version arms (it adds a person, a device, a node or a delegation) or it does
+// The check's answer, whichever it is: the version arms (it adds a person, a device or a delegation) or it does
 // not. The answer follows a field of the version (its note, which the harness leaves out or sets), so that every call
 // gives the same answer for the same version and the gate is shown to follow it both ways.
 fn either_verdict(_: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), String> {

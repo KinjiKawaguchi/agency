@@ -22,7 +22,8 @@ pub const UNTIL: &str = "2027-01-31T12:00:00Z";
 /// The delegation of `ops` to `scout` that `delegated` writes: the agent `scout` in its reach, a budget ceiling of 100
 /// dollars, 5 versions an hour, 50 a day, at most 2 removals in a version and 4 in an hour.
 pub fn scout_delegation() -> AgentDelegation {
-    AgentDelegation::new(id("ops"), id("scout"), scout_key().public(), UNTIL)
+    AgentDelegation::new(id("ops"), id("scout"), scout_key().public())
+        .with_until(Some(UNTIL.into()))
         .with_reach(
             vec![id("night")],
             vec![id("scout"), id("watch")],
@@ -34,7 +35,8 @@ pub fn scout_delegation() -> AgentDelegation {
 
 /// The delegation of `night` to `watch` that `ops`'s holder handed on: the agent `watch` only, within the one above.
 pub fn watch_delegation() -> AgentDelegation {
-    AgentDelegation::new(id("night"), id("watch"), watch_key().public(), UNTIL)
+    AgentDelegation::new(id("night"), id("watch"), watch_key().public())
+        .with_until(Some(UNTIL.into()))
         .with_under(Some(id("ops")))
         .with_reach(vec![], vec![id("watch")], vec![])
         .with_ceiling(50)
@@ -161,7 +163,8 @@ pub fn remove_helper(body: &mut OrgDefinition) {
 }
 
 /// The vectors: the delegated version, the version `scout`'s key signed (an agent added, with a note), the version after
-/// it that removes the agent, and a version that adds a member (arming: the owner's version only, so refused here).
+/// it that removes the agent, a version that sets a team's node in the reach, and a version that adds a member (arming:
+/// the owner's version only, so refused here).
 pub fn agent_unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let as_vector = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signer": doc.signer, "signature": doc.signature, "unit": doc.unit, "sequence": doc.sequence, "note": doc.note, "digest": doc.digest() });
     let delegated = agent_delegated(root, org);
@@ -174,6 +177,19 @@ pub fn agent_unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json
     assert_eq!(
         verify_successor(&added, &removed),
         Ok(Succession::AgentUnit { unit: id("ops") })
+    );
+    let node_set = agent_signed(&delegated, None, |body| {
+        let night = body
+            .units_mut()
+            .iter_mut()
+            .find(|one| one.id == id("night"));
+        let night = night.expect("the fixture has the unit night");
+        *night = night.clone().with_team("https://night.example");
+    });
+    assert_eq!(
+        verify_successor(&delegated, &node_set),
+        Ok(Succession::AgentUnit { unit: id("ops") }),
+        "a team's node in the reach is the key's to set"
     );
     let armed = agent_signed(&delegated, None, |body| {
         let key = AccountKey::from_seed([0x43; 32]).public();
@@ -190,6 +206,7 @@ pub fn agent_unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json
         "delegated": as_vector(&delegated),
         "agentAdded": as_vector(&added),
         "agentRemoved": as_vector(&removed),
+        "agentNodeSet": as_vector(&node_set),
         "armingRefused": as_vector(&armed),
     })
 }

@@ -28,8 +28,6 @@ pub const MAX_ADDED_EXTERNALS: usize = 20;
 pub const MAX_RETIRED_AGENTS: usize = 500;
 /// The most characters of a note a version carries.
 pub const MAX_NOTE_CHARS: usize = 200;
-/// The most days after a version that sets a delegation its `until` may be.
-pub const MAX_UNTIL_DAYS: i64 = 90;
 /// How deep delegations hand a sub-unit on.
 pub const MAX_DEPTH: usize = 4;
 /// The most a key's versions an hour and a day, as for a person's key.
@@ -61,8 +59,9 @@ pub struct AgentDelegation {
     /// The external parties the owner hands over.
     #[serde(default)]
     pub externals: Vec<Id>,
-    /// When the delegation ends (RFC 3339), at most `MAX_UNTIL_DAYS` after the version that sets it.
-    pub until: String,
+    /// When the delegation ends (RFC 3339), if the one who delegates sets an end: left out, the delegation has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
     /// The most the weekly budgets of the subtree may total after a version of this key, in whole US dollars.
     pub weekly_budget_ceiling_usd: u32,
     pub per_hour: u32,
@@ -72,9 +71,9 @@ pub struct AgentDelegation {
 }
 
 impl AgentDelegation {
-    /// A delegation of `unit` to `agent`, with an empty reach, no budget to raise and the tightest limits. Built
-    /// through this and its `with_` methods, never by a struct literal.
-    pub fn new(unit: Id, agent: Id, public_key: PublicKey, until: impl Into<String>) -> Self {
+    /// A delegation of `unit` to `agent`, with an empty reach, no end, no budget to raise and the tightest limits.
+    /// Built through this and its `with_` methods, never by a struct literal.
+    pub fn new(unit: Id, agent: Id, public_key: PublicKey) -> Self {
         Self {
             unit,
             agent,
@@ -83,13 +82,19 @@ impl AgentDelegation {
             units: vec![],
             agents: vec![],
             externals: vec![],
-            until: until.into(),
+            until: None,
             weekly_budget_ceiling_usd: 0,
             per_hour: 1,
             per_day: 1,
             removals_per_version: 0,
             removals_per_hour: 0,
         }
+    }
+
+    /// The same delegation, ending at `until` (RFC 3339), or with no end.
+    #[must_use]
+    pub fn with_until(self, until: Option<String>) -> Self {
+        Self { until, ..self }
     }
 
     /// The same delegation, handed on from the delegation of `under`.
@@ -164,8 +169,11 @@ pub fn verdict(current: &SignedOrg, next: &SignedOrg) -> Result<(Id, Verdict), S
     let at = clock::parse(&next.body.at);
     let mut current_delegation = Some(delegation);
     while let Some(one) = current_delegation {
-        let until = clock::parse(&one.until);
-        if !matches!((at, until), (Some(at), Some(until)) if at <= until) {
+        let is_before_the_end = match one.until.as_deref().map(clock::parse) {
+            None => true,
+            Some(until) => matches!((at, until), (Some(at), Some(until)) if at <= until),
+        };
+        if !is_before_the_end {
             return Err(format!(
                 "the delegation of unit {} ended before this version",
                 one.unit
