@@ -28,7 +28,7 @@ its own (a nested function is the function of a listed mutant; any other item ho
     <diff>        the change, as `git diff` writes it: the same file cargo-mutants was given as `--in-diff`
     <list.json>   what `cargo mutants --list --json --in-diff <diff>` printed
     <items.json>  what `rust-items` printed for the files that `--files` named
-    <config>      the machine-ready configuration, for the files that are tests (default: .github/machine-ready.json)
+    <config>      the lists of the files that are tests (default: .github/test-files.json)
 
 `--files` prints the Rust files outside the tests that the diff adds lines to, one to a line, to be given to `rust-items`. The other form
 prints `path:line: text` for each unjudged line and exits 1; it exits 0 when there is none, and 2 for an input it cannot read (an answer it
@@ -69,7 +69,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import machine_ready  # noqa: E402  (the one definition of which files are tests)
+import testfiles  # noqa: E402  (the one definition of which files are tests)
 
 HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 NEW_FILE = re.compile(r"^\+\+\+ (?:b/)?(.+)$")
@@ -306,7 +306,7 @@ def relative_to(diff: str, directory: str) -> str:
 
 def changed_files(diff: str, config: dict) -> list[str]:
     """The Rust files outside the tests that the diff adds code to, in the order of the diff."""
-    paths = [added.path for added in added_lines(diff) if is_code(added.text) and not machine_ready.is_test_file(added.path, config)]
+    paths = [added.path for added in added_lines(diff) if is_code(added.text) and not testfiles.is_test_file(added.path, config)]
     return list(dict.fromkeys(paths))
 
 
@@ -348,7 +348,7 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
     found: list[Added] = []
     in_tests: list[Added] = []
     for added in added_lines(diff):
-        if not is_code(added.text) or machine_ready.is_test_file(added.path, config):
+        if not is_code(added.text) or testfiles.is_test_file(added.path, config):
             continue
         listing = listings.get(added.path, Listing([], set()))
         in_file = items[added.path]  # KeyError: rust-items was not asked about the file
@@ -386,7 +386,7 @@ def line_ranges(diff: str, lines: list[Added]) -> list[str]:
 
 
 def default_config() -> Path:
-    return Path(__file__).resolve().parents[2] / ".github" / "machine-ready.json"
+    return Path(__file__).resolve().parents[2] / ".github" / "test-files.json"
 
 
 def print_changed_files(arguments: list[str]) -> int:

@@ -1,6 +1,7 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+mod element_ids;
 mod filters;
 mod item;
 #[cfg(test)]
@@ -166,57 +167,37 @@ impl InboxView {
         cx.notify();
     }
 
+    /// The title and "Read again". No sentence of counts stands under it, as on the web and the iPhone (#2028).
     fn heading(&self, cx: &mut Context<Self>) -> Div {
-        let (summary, can_reread) = match self.inbox.list() {
+        let can_reread = matches!(
+            self.inbox.list(),
             List::Read {
-                summary,
                 failure: None,
                 rereading: false,
                 ..
-            } => (summary, true),
-            List::Read { summary, .. } => (summary, false),
-            List::Loading | List::Unreadable(_) => (None, false),
-        };
-        let summary = summary.map(|summary| {
-            self.words
-                .summary(&summary.requests.to_string(), &summary.waiting.to_string())
-        });
+            }
+        );
         div()
             .flex()
-            .flex_col()
-            .gap_1()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_2()
             .child(
                 div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_2xl()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.words.title()),
-                    )
-                    // A failed read offers its own "Read again"; a read under way has nothing to offer.
-                    .when(can_reread, |el| {
-                        el.child(
-                            Button::new("inbox-reread")
-                                .debug_selector(|| "inbox-reread".into())
-                                .ghost()
-                                .small()
-                                .label(self.words.retry())
-                                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                        )
-                    }),
+                    .text_2xl()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(self.words.title()),
             )
-            .when_some(summary, |el, summary| {
+            // A failed read offers its own "Read again"; a read under way has nothing to offer.
+            .when(can_reread, |el| {
                 el.child(
-                    div()
-                        .debug_selector(|| "inbox-summary".into())
-                        .text_color(cx.theme().muted_foreground)
-                        .whitespace_normal()
-                        .child(summary),
+                    Button::new("inbox-reread")
+                        .debug_selector(|| "inbox-reread".into())
+                        .ghost()
+                        .small()
+                        .label(self.words.retry())
+                        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
                 )
             })
     }
