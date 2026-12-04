@@ -4,7 +4,7 @@ import UserNotifications
 
 /// Receives what SwiftUI's lifecycle does not: the device token, and taps on notifications.
 @MainActor
-final class MacAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+final class MacAppDelegate: NSObject, NSApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     let push = PushCoordinator(platform: AppKitPushPlatform())
     let model: MacAppModel
 
@@ -32,15 +32,16 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationC
         push.didFailToRegister(error)
     }
 
-    /// A notification that arrives while the app is open still shows as a banner and sets the badge.
-    nonisolated func userNotificationCenter(
+    /// A notification that arrives while the app is open still shows as a banner and sets the badge. The notification methods run on the main actor, so that the system's
+    /// completion for them is called there (see `AppDelegate`).
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list, .badge]
     }
 
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
