@@ -10,7 +10,7 @@
 # made by the tests, and a file marked assume-unchanged or skip-worktree, still show. A .gitignore the tests added and a line in .git/info/exclude
 # are failures on their own, since they hide files from git status.
 #
-# The limit (scripts/ci/machine-ready.md): a test that runs in the same job can still work against the check on purpose (BASH_ENV, a changed
+# The limit: a test that runs in the same job can still work against the check on purpose (BASH_ENV, a changed
 # environment, the settings, objects and attributes of the checked-out git). The check stops an accident and a plain rewrite, not an author who
 # means to get round it.
 # Usage: check-clean-tree.sh [directory]   (default: the current one)
