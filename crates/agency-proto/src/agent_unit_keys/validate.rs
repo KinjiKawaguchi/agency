@@ -66,21 +66,21 @@ fn check_retired(definition: &OrgDefinition) -> Result<(), String> {
 
 fn check_one(definition: &OrgDefinition, d: &AgentDelegation) -> Result<(), String> {
     let inside = subtree(definition, &d.unit);
-    let unit_exists = definition.units.iter().any(|one| one.id == d.unit);
     let in_subtree = |unit: &Option<Id>| unit.as_ref().is_some_and(|unit| inside.contains(unit));
     let holder_is_in = definition
         .agents()
         .iter()
         .any(|agent| agent.id == d.agent && in_subtree(&agent.unit));
-    if !unit_exists || !holder_is_in || !d.agents.contains(&d.agent) {
+    if !holder_is_in || !d.agents.contains(&d.agent) {
         return Err(format!(
             "unit {} is delegated to an agent that is not in it",
             d.unit
         ));
     }
-    let units_ok = d.units.iter().all(|id| {
-        id != &d.unit && inside.contains(id) && definition.units.iter().any(|one| &one.id == id)
-    });
+    let units_ok = d
+        .units
+        .iter()
+        .all(|id| id != &d.unit && inside.contains(id));
     let agents_ok = d.agents.iter().all(|id| {
         definition
             .agents()

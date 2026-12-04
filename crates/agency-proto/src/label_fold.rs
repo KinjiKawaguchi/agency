@@ -96,11 +96,8 @@ fn fold_char(c: char) -> Option<char> {
         '0' | 'O' => Some('o'),
         'A'..='Z' => Some(c.to_ascii_lowercase()),
         'a'..='z' | '2'..='9' => Some(c),
-        // Full-width letters and digits.
-        '\u{FF21}'..='\u{FF3A}' => char::from_u32(u32::from(c) - 0xFF21 + u32::from('a')),
-        '\u{FF41}'..='\u{FF5A}' => char::from_u32(u32::from(c) - 0xFF41 + u32::from('a')),
-        '\u{FF11}'..='\u{FF19}' => char::from_u32(u32::from(c) - 0xFF11 + u32::from('1')),
-        '\u{FF10}' => Some('o'),
+        // The full-width forms of ASCII (U+FF01 to U+FF5E) fold as the ASCII character they are the width of.
+        '\u{FF01}'..='\u{FF5E}' => char::from_u32(u32::from(c) - 0xFEE0).and_then(fold_char),
         // Combining marks, ASCII spaces and punctuation, and the spaces of `SPACES`.
         '\u{0300}'..='\u{036F}' => None,
         _ if c.is_ascii() || SPACES.contains(&c) => None,
@@ -147,6 +144,38 @@ mod tests {
     }
 
     #[test]
+    fn the_full_width_forms_of_ascii_fold_as_the_ascii_they_are_the_width_of() {
+        for (wide, folded) in [
+            ("Ｉ", "l"),
+            ("１", "l"),
+            ("０", "o"),
+            ("Ｏ", "o"),
+            ("Ａ", "a"),
+            ("ｚ", "z"),
+            ("９", "9"),
+            ("！", ""),
+            ("～", ""),
+        ] {
+            assert_eq!(fold(wide), folded, "{wide}");
+        }
+        assert_eq!(fold("\u{FF00}"), "\u{FF00}", "just before the block");
+        assert_eq!(fold("\u{FF5F}"), "\u{FF5F}", "just after the block");
+    }
+
+    #[test]
+    fn every_ascii_letter_and_digit_keeps_a_folded_form() {
+        assert_eq!(
+            fold("ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+            "abcdefghljklmnopqrstuvwxyz"
+        );
+        assert_eq!(
+            fold("abcdefghijklmnopqrstuvwxyz"),
+            "abcdefghijklmnopqrstuvwxyz"
+        );
+        assert_eq!(fold("0123456789"), "ol23456789");
+    }
+
+    #[test]
     fn labels_that_differ_fold_apart() {
         assert_ne!(fold("scout"), fold("scouts"));
         assert_ne!(fold("Scout 2"), fold("Scout 3"));
@@ -157,6 +186,7 @@ mod tests {
     #[test]
     fn a_space_that_is_not_ascii_and_a_combining_mark_are_dropped() {
         assert_eq!(fold("a\u{00A0}b\u{0301}c"), "abc");
+
         assert_eq!(fold("a\u{0300}b\u{036F}c"), "abc", "both ends of the block");
         assert_eq!(
             fold("a\u{02FF}b\u{0370}"),

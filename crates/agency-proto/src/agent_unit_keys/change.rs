@@ -158,7 +158,8 @@ fn budget_total(definition: &OrgDefinition, unit: &Id) -> u64 {
         .sum()
 }
 
-/// Where the owner's member id is named as a head or as a relay: these are as they were.
+/// Where the owner's member id is named as the head of a unit or as a relay: these are as they were (the head of the
+/// org is outside every reach, so the masked definitions already hold it equal).
 fn owner_places(definition: &OrgDefinition) -> BTreeSet<String> {
     let Some(owner) = definition
         .people
@@ -169,9 +170,6 @@ fn owner_places(definition: &OrgDefinition) -> BTreeSet<String> {
         return BTreeSet::new();
     };
     let mut places = BTreeSet::new();
-    if definition.head.as_ref() == Some(&owner) {
-        places.insert("org".to_owned());
-    }
     for unit in definition
         .units
         .iter()
