@@ -58,6 +58,8 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     /// When set, the node takes the addition in this org only.
     var addsOnlyIn: String?
     var addFails = false
+    /// What signing the addition throws, when it is set: what the signer says of a key that could not sign.
+    var addError: (any Error)?
     var removeFails = false
     var requestFails = false
     /// Whether the node makes a removal at once; when not, it answers 2xx and holds it, as for the root's presence.
@@ -118,6 +120,7 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
         journal.add("add")
         lock.withLock { addedKeys.append(request.publicKey) }
         if addFails { throw Failure(description: "Face ID is locked out") }
+        if let addError { throw addError }
         if takesAdditions {
             lock.withLock { for org in orgs.keys where addsOnlyIn == nil || org == addsOnlyIn { orgs[org]?.append(("d-new", new)) } }
         }
@@ -257,6 +260,27 @@ struct KeyMoverTests {
         #expect(rig.journal.steps == ["stage", "request", "add"])
     }
 
+    @Test("a locked biometry on the earlier key is said in the signer's words, nothing is promoted or deleted, and the next try finishes the move")
+    func lockedEarlierKeyIsResumable() async throws {
+        let rig = rig { _, node in node.addError = SigningFailure.biometryLocked(.faceID, .iPhone) }
+        do { _ = try await rig.mover.move(); Issue.record("a locked earlier key moved") } catch {
+            #expect(KeyMover.said(error) == Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPhone"))
+        }
+        #expect(rig.journal.steps == ["stage", "request", "add"], "nothing is promoted, removed or deleted")
+        rig.node.addError = nil
+        #expect(try await rig.mover.move() == .moved)
+        #expect(Array(rig.journal.steps.suffix(4)) == ["add", "promote", "remove", "deleteEarlier"])
+    }
+
+    @Test("a cancelled confirmation of the earlier key is no failure and says nothing, and keeps everything")
+    func cancelledEarlierKeySaysNothing() async {
+        let rig = rig { _, node in node.addError = SigningFailure.cancelled }
+        do { _ = try await rig.mover.move(); Issue.record("a cancelled move finished") } catch {
+            #expect(KeyMover.said(error) == nil)
+        }
+        #expect(rig.journal.steps == ["stage", "request", "add"])
+    }
+
     @Test("a removal the node answered and holds (for the root's presence) is not a removal: the earlier key is still listed, so its handle stays")
     func heldRemovalKeepsTheHandle() async throws {
         let rig = rig { _, node in node.takesRemovals = false }
@@ -314,8 +338,8 @@ struct KeyMoverTests {
         #expect(Ja.Key.Move.said(.additionNotTaken).contains("いまの鍵を使います"))
         #expect(Ja.Key.Move.said(.movedEarlierKept("x")).contains("前の鍵は一覧に残っています"))
         #expect(KeyMover.said(KeyMoveError.decisionsKept(.kept)) == Ja.Key.Move.decisionsKept)
-        #expect(KeyMover.said(KeyMoveError.cannotMakeKey("r")).contains("いまの鍵はそのまま使えます"))
-        #expect(KeyMover.said(KeyMoveError.notAsked("r")).contains("続きから進みます"))
+        #expect(KeyMover.said(KeyMoveError.cannotMakeKey("r"))?.contains("いまの鍵はそのまま使えます") == true)
+        #expect(KeyMover.said(KeyMoveError.notAsked("r"))?.contains("続きから進みます") == true)
     }
 
     @Test("a promotion that fails removes nothing: the earlier key is still the one in use")

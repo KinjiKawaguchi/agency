@@ -124,9 +124,12 @@ public struct KeyMover {
         }
     }
 
-    /// What the person is told when the move stopped with an error: the key in use is still the earlier one, or the new one is, as the step it stopped at says.
-    public static func said(_ error: any Error) -> String {
+    /// What the person is told when the move stopped with an error: the key in use is still the earlier one, or the new one is, as the step it stopped at says. When the
+    /// earlier key could not sign (a locked biometry, or a confirmation that was cancelled) the signer's own words are said, or nothing for a cancel: the staged key and the
+    /// earlier handle are kept, and the next try goes on from where this one stopped.
+    public static func said(_ error: any Error) -> String? {
         switch error {
+        case let failure as SigningFailure: failure.words
         case KeyMoveError.decisionsKept: Ja.Key.Move.decisionsKept
         case KeyMoveError.cannotMakeKey(let reason): Ja.Key.Move.cannotMake(reason)
         case KeyMoveError.notAsked(let reason): Ja.Key.Move.failed(reason)
