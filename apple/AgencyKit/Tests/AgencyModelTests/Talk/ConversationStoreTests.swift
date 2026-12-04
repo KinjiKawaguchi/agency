@@ -86,7 +86,7 @@ struct ConversationStoreTests {
         await store.refresh()
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
         // A delivered message says nothing: it shows as written.
-        #expect(lines == [Ja.Talk.Message.refused("this device cannot write to agents"), Ja.Talk.Message.expired, Ja.Talk.Message.queued("Lead")])
+        #expect(lines == [Ja.Talk.Message.refused, Ja.Talk.Message.expired, Ja.Talk.Message.queued("Lead")])
         // Only a message that did not get through for good is a problem: one that waits is not, nor a delivered one or a reply.
         #expect(store.thread.map(\.hasProblem).prefix(4) == [true, false, true, false] && store.thread.filter(\.hasProblem).count == 2)
         // The delivered message of the sample is answered by a reply, so it says nothing of no reply however old it is.

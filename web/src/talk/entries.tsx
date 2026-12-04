@@ -103,7 +103,7 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
         <p className="talk-text">{entry.signed.body.text}</p>
         {isStopped ? (
           <>
-            <p className="talk-status is-failed">{t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
+            <p className="talk-status is-failed">{entry.isUnreachable === true ? t.desk.tray.unreachable : t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
             <p className="talk-actions">
               <button className="btn small" type="button" onClick={() => outbox.sendAgain(entry.id)}>
                 {t.desk.tray.sendAgain}
@@ -137,7 +137,7 @@ function stateLine(t: Messages, message: Extract<ShownItem, { kind: 'message' }>
   const words = t.talk.message
   if (message.state === 'queued') return conversation.state === 'away' ? words.queuedAway(conversation.label) : words.queued(conversation.label)
   if (message.state === 'expired') return words.expired
-  if (message.state === 'refused') return message.reason === undefined ? words.refusedNoReason : words.refused(message.reason)
+  if (message.state === 'refused') return words.refused
   if (message.state === 'unknown') return words.unknown
   const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
   const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS

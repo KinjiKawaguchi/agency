@@ -13,8 +13,8 @@ gpui-component.workspace = true
 inbox-model = { path = "../inbox-model" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# GPUI's archive dependency uses xattr's Linux ENOATTR alias.
-libc = "=0.2.182"
+# GPUI's archive dependency uses xattr's Linux ENOATTR alias, which libc removes in 0.2.190.
+libc = "=0.2.183"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

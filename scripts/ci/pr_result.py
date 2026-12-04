@@ -4,6 +4,8 @@
     pr_result.py verdict     reads $NEEDS (the `needs` context of the `pr-result` job as JSON), $BASE_REF (the branch the pull request goes to) and
                              $DEFAULT_BRANCH; exits 1 when a check was not as it should be or the pull request goes to another branch
     pr_result.py timings     reads the jobs of run $RUN_ID of $REPO from GitHub and prints a table of each one's wait and run time
+    pr_result.py mirror      for an event that changes nothing a check reads (an edit of the title or body of a pull request, a label): reads the check runs
+                             named $CHECK (default `pr-result`) of commit $HEAD_SHA of $REPO and exits 1 unless the newest one that is not run $RUN_ID passed
 
 The verdict holds the `changes` job and the area jobs of pr.yml to what `pick-checks.py` selected: an area that was selected has run and passed,
 one that was not selected was skipped. A job that is skipped when its area was selected is a failure, so that a wrong condition in pr.yml cannot
@@ -12,6 +14,12 @@ turn a check off, and `changes` itself must have passed: without its answer ever
 The pick is made against the base of the pull request, so that a pull request that goes to a branch other than the default one (one that already
 holds other changes) is picked on a smaller change than it will bring to the default branch. It is not judged: its result is a failure that names
 the base. pr.yml also runs again when the base is edited, so that a pull request moved to the default branch is picked again.
+
+An edit of the title or the body changes nothing the checks read, so it runs none of them again: `changes` and every area are skipped, and `pr-result`
+says what the newest earlier `pr-result` of the same commit said. It has to say something and not be skipped: a later check of the same name counts for the
+merge, and a skipped one reads as a pass that hides an earlier failure. The run of such an edit waits in its group (pr.yml) until the run it follows has
+ended, so the earlier one is never still going; a result that is not there, not finished or not a success is a failure. pr-changes.yml does the same for
+the edits and the labels its report does not read.
 """
 
 from __future__ import annotations
@@ -127,6 +135,26 @@ def timings(jobs: list[dict], own: str = 'pr-result') -> list[str]:
     return rows
 
 
+def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[bool, str]:
+    """Whether the newest check run called `name` that is not the one of run `own_run_id` passed, and what to say about it."""
+    earlier = [run for run in runs if run.get('name') == name and f'/actions/runs/{own_run_id}/' not in (run.get('details_url') or '')]
+    if not earlier:
+        return False, f'{name}: no earlier result for this commit to follow, and this event runs no check'
+    newest = max(earlier, key=lambda run: int(run['id']))
+    state = printable(newest.get('conclusion') or newest.get('status') or '?')
+    if newest.get('conclusion') == 'success':
+        return True, f'{name}: nothing this check reads changed; the newest earlier result of this commit passed ({state}), and nothing is run again'
+    return False, f'{name}: nothing this check reads changed; the newest earlier result of this commit is {state}, not a pass'
+
+
+def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
+    out = subprocess.run(
+        ['gh', 'api', '--paginate', f'repos/{repo}/commits/{sha}/check-runs?check_name={name}&filter=all&per_page=100', '--jq', '.check_runs[]'],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
 def read_jobs(repo: str, run_id: str) -> list[dict]:
     out = subprocess.run(
         ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', '--jq', '.jobs[]'],
@@ -153,6 +181,17 @@ def main(argv: list[str]) -> int:
         print('### Time of each job\n')
         print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))
         return 0
+    if argv[1:] == ['mirror']:
+        try:
+            name = os.environ.get('CHECK') or 'pr-result'
+            if not re.fullmatch(r'[a-z][a-z-]*', name):
+                raise ValueError(name)
+            ok, line = mirror(read_check_runs(os.environ['REPO'], os.environ['HEAD_SHA'], name), os.environ['RUN_ID'], name)
+        except (KeyError, ValueError, subprocess.CalledProcessError):
+            print('pr-result: the earlier results of this commit cannot be read')
+            return 1
+        print(line)
+        return 0 if ok else 1
     print(__doc__)
     return 2
 

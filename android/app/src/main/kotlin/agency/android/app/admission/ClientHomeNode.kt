@@ -3,7 +3,8 @@ package agency.android.app.admission
 import agency.android.client.node.*
 import agency.android.client.pairing.PairingIdentity
 
-internal class ClientHomeNode(private val client: NodeClient) : HomeNode {
+internal class ClientHomeNode(private val client: NodeClient) : HomeNode, ConversationHomeNode {
+    override fun conversations() = client.conversations()
     override fun inbox() = client.inbox()
     override fun decisionTime() = client.decisionTime()
     override fun sendDecision(submission: SignedDecisionSubmission) = client.sendDecision(submission)
