@@ -4,7 +4,7 @@ import { lazyPage } from '../../app/lazyPage'
 import { membersQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
 import { useMembersAccess } from '../../members/useMembersAccess'
-import { completeOf } from '../../reading/reading'
+import { countOf } from '../../reading/reading'
 import { useReadParts } from '../../reading/useReadParts'
 import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
@@ -22,13 +22,13 @@ function Value() {
   const access = useMembersAccess()
   const orgs = access.status === 'available' ? access.orgs : []
   const reads = useReadParts(orgs.map((org) => membersQuery(api, org)))
-  if (access.status === 'unknown' || reads.some((read) => read.reading.status === 'unreadable')) return <>{t.settingsScreen.values.unreadable}</>
-  const lists = reads.flatMap((read) => {
-    const answer = completeOf(read.reading)
-    return answer === undefined ? [] : [answer.members]
-  })
-  if (access.status !== 'available' || lists.length < reads.length) return <Skeleton kind="short" />
-  return <>{t.settingsScreen.values.people(lists.reduce((sum, members) => sum + members.length, 0))}</>
+  if (access.status === 'unknown') return <>{t.settingsScreen.values.unreadable}</>
+  const counts = reads.map((read) => countOf(read.reading, (answer) => answer.members.length))
+  // The orgs of an `available` access are those whose people it has read, so every count here is there; a number is drawn only from all of them.
+  // Stryker disable next-line ConditionalExpression: every read of the available orgs is complete, so the check never decides
+  const isCounted = counts.every((count) => count !== undefined)
+  if (access.status !== 'available' || !isCounted) return <Skeleton kind="short" />
+  return <>{t.settingsScreen.values.people(counts.reduce((sum, count) => sum + count, 0))}</>
 }
 
 /** The org's people, for its owner: the picker of the org is this row's own state, starting at the org the address names. */

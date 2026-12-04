@@ -20,9 +20,9 @@ function useOffer(context: SettingsContext): Offer {
   // A member hosted by the node is not offered the node's measurements, and is not to be seen asking for them.
   const metrics = useRead({ ...metricsQuery(useApi(), PERIOD_DAYS), placeholderData: keepPreviousData, enabled: context.isMember })
   if (!context.isMember) return 'no'
-  // What was read stays offered while it is read again (`keepPreviousData` makes that reading partial).
-  if (metrics.status === 'complete' || metrics.status === 'partial') return 'yes'
+  // What was read stays offered while it is read again (`keepPreviousData` keeps the answer in place).
   if (metrics.status === 'loading') return 'loading'
+  if (metrics.status !== 'unreadable') return 'yes'
   const error = errorOf(metrics.failures)
   return error instanceof ApiError && error.status === 403 ? 'no' : 'yes'
 }
