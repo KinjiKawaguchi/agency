@@ -16,7 +16,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Criteria for #2267. */
-@org.junit.Ignore("#2267: unit page implementation")
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
 class UnitPageTest {
@@ -29,6 +28,9 @@ class UnitPageTest {
         compose.onNodeWithTag("unit-page").assertExists()
         compose.onNodeWithTag("org-tree").assertDoesNotExist()
         compose.onNodeWithText("State").assertIsSelected()
+        val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("State").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
+        assertEquals(1, layout.single().lineCount)
         listOf("Tasks", "Budget", "Targets", "Results").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("Units").performClick()
         compose.onNodeWithTag("org-tree").assertExists()
@@ -56,7 +58,7 @@ class UnitPageTest {
         val chart = sample().copy(members = listOf(ChartMember("a", "Reviewer", ChartMemberKind.AGENT,
             null, "App", null, emptyList(), "App")))
         compose.setContent { InboxTheme { UnitStatePanel(chart, "Product", mapOf("App" to UnitRead.Denied), emptyMap()) } }
-        compose.onNodeWithText("Reviewer").assertExists()
+        compose.onNodeWithText("Reviewer").assertExists().assertHasNoClickAction()
         compose.onNodeWithText("Its state cannot be read").assertExists()
         compose.onNodeWithText("No agent gives a state.").assertDoesNotExist()
     }

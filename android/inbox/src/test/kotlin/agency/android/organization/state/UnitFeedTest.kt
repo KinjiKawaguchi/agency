@@ -7,7 +7,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /** Criteria for #2267. */
-@org.junit.Ignore("#2267: unit State display implementation")
 class UnitFeedTest {
     @Test fun subtreeIncludesItsTeamsOnlyAndTerminatesOnCyclesAndDuplicates() {
         val units = listOf(unit("root"), unit("app", "root", true), unit("child", "app", true),
