@@ -45,6 +45,11 @@ const decisionWords = {
     "decided.signIn": "サインインの有効期限が切れました。もう一度サインインすると、この決定を送ります。"
   }
 }
+// The count sentence above the list, which the web no longer draws (#2028): the app keeps it in these words until its own screen drops it.
+const nativeTemplates = {
+  en: { summary: (requests, waiting) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.` },
+  ja: { summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。` },
+}
 // Fixed UI words follow the glossary; request content and wire identifiers are not catalogs.
 const checkEnglishWorkWords = (value, name) => assert(
   !/\b(?:tickets?|epics?|sub[- ]?tickets?)\b/i.test(value),
@@ -62,7 +67,8 @@ for (const match of appWords.matchAll(/<(string|item)\b[^>]*>([\s\S]*?)<\/\1>/g)
 
 const lookup = (root, path) => path.split('.').reduce((object, key) => object[key], root)
 for (const locale of ['en', 'ja']) {
-  const { inbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
+  const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
+  const inbox = { ...webInbox, ...nativeTemplates[locale] }
   const { app } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
   const desk = await readFile(new URL(`../../web/src/i18n/${locale}/desk.ts`, import.meta.url), 'utf8')
   const rootChanges = await readFile(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url), 'utf8')

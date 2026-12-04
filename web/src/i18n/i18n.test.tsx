@@ -59,7 +59,8 @@ describe('locale', () => {
   it('shows Japanese when asked and switches back from the settings', async () => {
     const user = userEvent.setup()
     renderApp({ locale: 'ja' })
-    await waitFor(() => expect(screen.getByText('あなた宛てのリクエストが 3 件あります。メンバー 1 人が返信を待っています。')).toBeInTheDocument())
+    expect(await screen.findByRole('region', { name: 'インボックス' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: /判断が必要/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('インボックス')
     expect(document.documentElement.lang).toBe('ja')
     await user.click(screen.getByRole('link', { name: /^設定/ }))

@@ -2,8 +2,6 @@
 // The Apple apps' strings follow this file and `ja/inbox.ts`.
 export const inbox = {
   title: 'Inbox',
-  // The two numbers are given as text so that a placeholder can stand for each while the teams are read.
-  summary: (requests: string, waiting: string) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.`,
   search: 'Search requests',
   filter: 'Filter',
   kindsLabel: 'Kind',
