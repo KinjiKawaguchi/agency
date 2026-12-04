@@ -12,8 +12,23 @@ const ROOT_SIGN: &str = "agency root-sign";
 impl InboxView {
     /// How long ago a node's time was, or nothing for a time not in the protocol's form: what the node wrote there
     /// is never drawn in its place.
-    pub(super) fn when(&self, at: &str) -> Option<String> {
+    fn when(&self, at: &str) -> Option<String> {
         utc_millis(at).map(|time| self.words.ago((self.clock)() - time))
+    }
+
+    /// A time drawn bare: how long ago it was, or the web's word for a time that cannot be read (`time.unknown`).
+    pub(super) fn time(&self, at: &str) -> String {
+        self.when(at)
+            .unwrap_or_else(|| self.words.time_unknown().to_owned())
+    }
+
+    /// Who raised the request and when. The web's word for an unreadable time does not read inside this sentence,
+    /// so for such a time the line is the word alone, as the web's rule for its time words says.
+    pub(super) fn raised(&self, author: &str, at: &str) -> String {
+        match self.when(at) {
+            Some(when) => self.words.from(author, &when),
+            None => self.words.time_unknown().to_owned(),
+        }
     }
 
     /// The open item's place: the item, or with nothing open the line that says how to open one, only beside rows
@@ -194,10 +209,7 @@ impl InboxView {
                     .gap_x_3()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child(match self.when(&detail.request.created_at) {
-                        Some(when) => self.words.from(author, &when),
-                        None => author.to_owned(),
-                    })
+                    .child(self.raised(author, &detail.request.created_at))
                     .when(detail.blocked > 0, |el| {
                         el.child(
                             div()
@@ -226,7 +238,7 @@ impl InboxView {
                     .child(name),
             )
             .when_some(choice, |el, choice| el.child(self.words.chose(choice)))
-            .children(self.when(at))
+            .child(self.time(at))
     }
 
     fn post(&self, index: usize, post: &PostLine<'_>, cx: &Context<Self>) -> Div {
@@ -320,7 +332,7 @@ impl InboxView {
                             div()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
-                                .children(self.when(&detail.change.received_at)),
+                                .child(self.time(&detail.change.received_at)),
                         ),
                 )
                 .child(

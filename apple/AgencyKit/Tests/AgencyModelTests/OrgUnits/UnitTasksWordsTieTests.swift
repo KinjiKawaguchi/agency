@@ -24,7 +24,7 @@ struct UnitTasksWordsTieTests {
         typealias W = Ja.UnitTasks.Filters
         let list: [Pair] = [
             ("filters.label", [], W.label), ("filters.priority", [], W.priority), ("filters.assignee", [], W.assignee), ("filters.project", [], W.project),
-            ("filters.all", [], W.all), ("filters.unassigned", [], W.unassigned), ("filters.noProject", [], W.noProject), ("filters.remove", [], W.remove),
+            ("filters.unassigned", [], W.unassigned), ("filters.noProject", [], W.noProject), ("filters.remove", [], W.remove),
         ]
         return list
     }
@@ -82,7 +82,7 @@ struct UnitTasksWordsTieTests {
         }
     }
 
-    /// The web's words of the board, the details, the new task and the choice of view: the app has none of those screens yet, and the slice that builds each compares its words here.
+    /// The web's words of the board, the details, the new task and the choice of view: the app has none of those screens yet, and the slice that builds each compares its words here. The same goes for the words of the web's filter chips, which the app's menus do not draw.
     private static let notBuiltYet: Set<String> = [
         "board.label",
         "board.more",
@@ -107,6 +107,12 @@ struct UnitTasksWordsTieTests {
         "detail.progressEnd",
         "detail.readAgain",
         "detail.tally",
+        "filters.applied",
+        "filters.assigneeOf",
+        "filters.clearAll",
+        "filters.drop",
+        "filters.projectOf",
+        "filters.withCount",
         "newTask.cancel",
         "newTask.count",
         "newTask.create",
