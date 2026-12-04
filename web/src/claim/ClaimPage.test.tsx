@@ -199,6 +199,51 @@ describe('claiming a seat by link', () => {
     })
   })
 
+  // The refusal of a claim names where to sign out (`ClaimRefused.signOut`): the node's own word, which wins over `about` and makes the page ask nothing of it. One without the
+  // field is the node's `about` to tell (the tests above).
+  describe('the sign-out the refusal names', () => {
+    const refusedWith = (place: unknown) => {
+      const node = createMockNode({ claim: { ...SEAT, failWith: 'other-email' }, signOut: 'https://about.example.com/logout' })
+      window.sessionStorage.setItem('agency.claimCode', CODE)
+      const requests: Array<{ method: string; url: string }> = []
+      const client = createApiClient(async (request) => {
+        requests.push({ method: request.method, url: request.url })
+        const response = await node.handle(request)
+        if (request.method !== 'POST' || response.status !== 403) return response
+        const refusal = (await response.json()) as Record<string, unknown>
+        return new Response(JSON.stringify({ ...refusal, signOut: place }), { status: 403, headers: { 'content-type': 'application/json' } })
+      })
+      renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
+      return requests
+    }
+    const aboutReads = (requests: Array<{ url: string }>) => requests.filter((one) => one.url.endsWith('/api/about'))
+
+    it.each([
+      ['a path of the host (Access)', '/cdn-cgi/access/logout'],
+      ['an https address of a gateway (OIDC)', 'https://login.example.com/logout?next=%2Fclaim'],
+    ])('draws the sign-out where the refusal says it is, and not where about says, and asks nothing of about: %s', async (_name, place) => {
+      const requests = refusedWith(place)
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', place)
+      expect(screen.getByRole('alert')).toHaveTextContent('Sign out, then sign in with the address it was sent to.')
+      await act(async () => {})
+      expect(aboutReads(requests)).toHaveLength(0)
+    })
+
+    it.each(['javascript:alert(1)', '//elsewhere.example/logout', 'http://login.example.com/logout', 'logout', ''])('draws no sign-out for a place it will not follow, and does not ask about in its stead: %j', async (place) => {
+      const requests = refusedWith(place)
+      expect(await screen.findByRole('alert')).toHaveTextContent('This link was made for another address. Sign in with the address it was sent to.')
+      await act(async () => {})
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+      expect(aboutReads(requests)).toHaveLength(0)
+    })
+
+    it.each([5, null, ['/logout']])('takes a place that is not text for no place, and about tells: %j', async (place) => {
+      refusedWith(place)
+      expect(await screen.findByRole('link', { name: 'Sign out' })).toHaveAttribute('href', 'https://about.example.com/logout')
+    })
+  })
+
   it('says the node cannot be reached, keeps the code, and claims when it is tried again', async () => {
     const user = userEvent.setup()
     const node = createMockNode({ claim: SEAT })

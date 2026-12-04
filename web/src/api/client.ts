@@ -86,7 +86,8 @@ async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const message = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : `HTTP ${response.status}`
     const waited = Number(response.headers.get('retry-after'))
-    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined)
+    const signOut = typeof body === 'object' && body !== null && 'signOut' in body && typeof body.signOut === 'string' ? body.signOut : undefined
+    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut)
   }
   // The labels in an answer are drawn as they are printed on a terminal: a hidden character is a `?`.
   return labelsMadePrintable(body) as T

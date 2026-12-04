@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 /// One reading of a KPI around the day an epic shipped, in plain words. Every state says what it says and no more: a
@@ -25,7 +26,7 @@ public struct ReadingLine: Equatable, Identifiable, Sendable {
         id = "\(reading.team)/\(reading.epic)/\(reading.kpi)"
         self.team = team
         epic = reading.epicTitle ?? reading.epic
-        self.kpi = kpi?.label ?? reading.kpi
+        self.kpi = kpi?.label ?? NodeLabel.shown(reading.kpi)
         let said = Self.say(reading, kpi: kpi, today: today)
         headline = said.headline
         movement = said.movement
