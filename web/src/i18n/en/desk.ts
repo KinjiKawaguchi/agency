@@ -5,6 +5,10 @@ import { rootChanges } from './rootChanges'
 
 export const desk = {
   rootChanges,
+  /** Under a field whose draft could not be stored in the tab (a request's comment, a message to an agent). */
+  draftNotKept: 'This draft is not kept in this browser. If you close this tab, what you wrote is lost.',
+  /** Under an empty field when the draft kept in the tab could not be read: it is left as it is until the person writes. */
+  draftUnreadable: 'The draft kept in this browser could not be read. Writing a new one replaces it.',
   recovery: {
     label: 'Recovery of an org',
     started: (org: string) => `A recovery of ${org} was started.`,
