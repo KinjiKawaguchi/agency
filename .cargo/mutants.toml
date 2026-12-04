@@ -7,4 +7,7 @@ test_workspace = true
 # A mutant that is not worth a test is named here, with the reason on the line before it and the mutant's name as `cargo mutants --list` writes
 # it. An entry is a change anyone reads in the pull request that adds it; the list stays short.
 exclude_re = [
+  # Built only on macOS (the cap of descriptors a process may hold); mutants run on Linux, where it is not compiled. On macOS a
+  # removed cap leaves the default unlimited hard limit unbounded, so no plugin runs and the runner's tests fail there.
+  'plugin_runner/descriptors\.rs:.*per_process_cap',
 ]
