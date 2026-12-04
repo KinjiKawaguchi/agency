@@ -131,7 +131,7 @@ fn read_request() -> ReadRequest {
 
 /// Answers a source part with the names of the variables it sees and the descriptors it has above 2.
 const SEES: &str = r#"names=$(env | sed 's/=.*//' | sort | tr '\n' ' ')
-fds=$(ls /proc/self/fd 2>/dev/null | sort -n | tr '\n' ' ')
+fds=$(ls /dev/fd 2>/dev/null | sort -n | tr '\n' ' ')
 printf '{"parts":[{"type":"source","text":"%s| %s"}],"measures":[]}' "$names" "$fds"
 "#;
 
@@ -151,13 +151,15 @@ async fn a_command_sees_path_and_its_keys_and_no_other_variable_or_descriptor() 
     let mut names: Vec<&str> = names.split_whitespace().collect();
     names.retain(|name| !["PWD", "SHLVL", "_", "OLDPWD"].contains(name));
     assert_eq!(names, ["DEPS_TOKEN", "PATH"], "{text}");
+    let fds: Vec<&str> = fds.split_whitespace().collect();
+    assert!(
+        !fds.contains(&inherited.to_string().as_str()),
+        "the command got descriptor {inherited}: {text}"
+    );
     if cfg!(target_os = "linux") {
-        // `ls` lists its own descriptors: 0 to 2, and the one it opened to list them.
-        assert_eq!(
-            fds.split_whitespace().collect::<Vec<_>>(),
-            ["0", "1", "2", "3"],
-            "{text}"
-        );
+        // `ls` lists its own descriptors: 0 to 2, and the one it opened to list them. (On macOS `ls` and `sh` hold
+        // more of their own, so only the inherited one is looked for.)
+        assert_eq!(fds, ["0", "1", "2", "3"], "{text}");
     }
 }
 
@@ -410,7 +412,17 @@ async fn a_symlink_in_place_of_the_working_directory_is_refused_and_nothing_runs
 }
 
 /// Notes its start and its end in the file `$1`, as `+ <id>` and `- <id>`, sleeping between.
-const SLOW: &str = "echo \"+ $2\" >> \"$1\"\nsleep 0.4\necho \"- $2\" >> \"$1\"\nprintf '%s' '{\"parts\":[],\"measures\":[]}'\n";
+/// Notes its start, waits until the file `$1.go` is there, notes its end and answers.
+const GATED: &str = "echo \"+ $2\" >> \"$1\"\nwhile [ ! -e \"$1.go\" ]; do sleep 0.02; done\necho \"- $2\" >> \"$1\"\nprintf '%s' '{\"parts\":[],\"measures\":[]}'\n";
+
+/// How many calls have noted their start in `notes`.
+fn started(notes: &str) -> usize {
+    std::fs::read_to_string(notes)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.starts_with('+'))
+        .count()
+}
 
 #[tokio::test]
 async fn five_slow_plugins_run_four_at_once_and_never_two_calls_of_one() {
@@ -422,10 +434,22 @@ async fn five_slow_plugins_run_four_at_once_and_never_two_calls_of_one() {
         .flat_map(|id| [id, id])
         .map(|id| {
             let bench = Arc::clone(&bench);
-            let plugin = bench.plugin(id, SLOW, &[&notes, id]);
+            // The deadline is the default's, not the bench's second: the first calls wait at the gate.
+            let plugin = bench
+                .plugin(id, GATED, &[&notes, id])
+                .with_timeout_seconds(20);
             tokio::spawn(async move { bench.runner.read(&plugin, &read_request()).await })
         })
         .collect();
+    // The calls that hold the slots wait at the gate, so `MAX_CALLS` of them start however slow the machine is, and
+    // no other can start until the gate opens.
+    let filled = Instant::now() + Duration::from_secs(15);
+    while started(&notes) < slots::MAX_CALLS && Instant::now() < filled {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(started(&notes), slots::MAX_CALLS, "no more than the slots");
+    std::fs::write(format!("{notes}.go"), "").unwrap();
     for call in calls {
         call.await.unwrap().unwrap();
     }

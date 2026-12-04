@@ -2,6 +2,7 @@
 //! "Plugins" in docs/protocol.md): the argv of the entry with no shell; an environment of `PATH` and the entry's keys
 //! and nothing else; a working directory of the plugin's own; one request on stdin; an answer of at most 256 KiB read
 //! within the entry's `timeoutSeconds`; standard error dropped. A key that is unset or too short means no run.
+mod descriptors;
 mod process;
 mod slots;
 mod workdir;
