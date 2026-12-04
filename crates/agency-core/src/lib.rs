@@ -61,6 +61,7 @@ pub mod owner_changes;
 pub mod peer_about;
 pub mod peer_features;
 pub mod pending_root;
+pub mod plugins;
 pub mod ports;
 pub mod priorities;
 pub mod progress;

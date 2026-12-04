@@ -98,6 +98,21 @@ pub struct PluginAttachInput {
     pub every_seconds: Option<u32>,
 }
 
+/// A plugin attached to a unit, as the node keeps it and `PUT` answers it: the settings (none for a plugin with keys),
+/// the owner's limits, what a broken rule does (`[]` when left out), and how often it is read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PluginAttachment {
+    pub org: Id,
+    pub unit: Id,
+    pub plugin: Id,
+    pub settings: BTreeMap<String, SettingValue>,
+    pub limits: Vec<RuleLimit>,
+    pub on_broken: Vec<OnBroken>,
+    pub every_seconds: u32,
+}
+
 /// How often an attachment is read: 300 to 86,400 seconds, 3,600 when left out.
 pub const MIN_EVERY_SECONDS: u32 = 300;
 pub const MAX_EVERY_SECONDS: u32 = 86_400;
