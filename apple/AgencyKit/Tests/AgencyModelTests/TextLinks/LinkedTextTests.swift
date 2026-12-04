@@ -170,6 +170,15 @@ struct LinkedTextTests {
         }
     }
 
+    @Test("a character on the list that carries a combining mark is not on the list, and a line break of two characters is")
+    func listedCharacterWithAMark() {
+        for follower in [" \u{0323}", "\"\u{0323}", ">\u{0301}"] {
+            #expect(links(LinkedText.attributed("see https://a.b" + follower + "x", repository: nil)).isEmpty, "\(follower.unicodeScalars.map(\.value))")
+        }
+        #expect(links(LinkedText.attributed("see https://a.b\r\nnext", repository: nil)) == ["https://a.b"])
+        #expect(links(LinkedText.attributed("see https://a.b \u{0323}", repository: nil)).isEmpty)
+    }
+
     @Test("the allow-list after a host is white space, the end of the text, ASCII sentence punctuation and closing brackets, and no other ASCII character")
     func asciiAfterAHost() {
         let allowed = Set(" \t\n\r\u{0B}\u{0C}.,;:!?'\")]}>".unicodeScalars)

@@ -48,10 +48,14 @@ enum LinkScanner {
     }
 
     /// Whether what stands at `index` may follow a match that is only a scheme and a host: the end of the text, white space, ASCII punctuation that ends a sentence, or a closing
-    /// bracket. It is read as a scalar, so that a mark that combines with the character before it is not taken for part of that character.
+    /// bracket. What stands there is read as the character it makes with the scalars after it, and it is one scalar on the list (or a line break of two), so that a mark that
+    /// combines with it, or with the host before it, does not pass.
     private static func endsTheAddress(at index: String.Index, in text: String) -> Bool {
         guard index < text.endIndex else { return true }
-        return mayFollowAHost(text.unicodeScalars[index])
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: text.unicodeScalars[index...].prefix(2))
+        guard let character = String(scalars).first else { return true }
+        return character.unicodeScalars.count == 1 ? mayFollowAHost(character.unicodeScalars[character.unicodeScalars.startIndex]) : character == "\r\n"
     }
 
     /// The allow-list: anything else after a host makes the host the reader sees another than the one that would open.
