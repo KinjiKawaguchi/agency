@@ -71,7 +71,7 @@ fn parse(bytes: &[u8]) -> Result<Value, BadAnswer> {
     Ok(value)
 }
 
-/// `value`, or `KeyInAnswer` when any text or member name in it holds one of `keys` as it is.
+/// `value`, or `KeyInAnswer` when any text, member name or number in it holds one of `keys` as it is.
 fn tripped(value: Value, keys: &[&str]) -> Result<Value, BadAnswer> {
     let given: Vec<&str> = keys
         .iter()
@@ -84,11 +84,12 @@ fn tripped(value: Value, keys: &[&str]) -> Result<Value, BadAnswer> {
     Ok(value)
 }
 
-/// Whether any text or member name in `value` holds one of `keys` as it is.
+/// Whether any text, member name or number (as its decimal text) in `value` holds one of `keys` as it is.
 fn holds_a_key(value: &Value, keys: &[&str]) -> bool {
     let holds = |text: &str| keys.iter().any(|key| text.contains(key));
     match value {
         Value::String(text) => holds(text),
+        Value::Number(number) => holds(&number.to_string()),
         Value::Array(items) => items.iter().any(|item| holds_a_key(item, keys)),
         Value::Object(members) => members
             .iter()

@@ -1,11 +1,12 @@
 //! A property over generated answers ("Plugins" in docs/protocol.md; agency#2013, proof 4): **no answer of any bytes
 //! gives an error or a kept answer that holds a key the node gave the command**, for `read` and for `describe`.
 //!
-//! What is generated: a key of 8 to 13 characters, `?` among them; answers built from the whole parts catalog (and a
+//! What is generated: a key of 8 to 13 characters, `?` among them, or of 8 to 10 digits; answers built from the whole parts catalog (and a
 //! `mock`, and a part of a type the node does not know), measures, unknown members, and describes with settings and
 //! rules. Every text is made of pieces of the key: the key itself, the key with one of its characters (its `?` among
 //! them) or every `?` turned into a hidden character, its halves, `\r\n`, and short runs of letters and hidden
-//! characters. A third of the bytes are then cut short or have one byte changed or inserted, so that answers that
+//! characters. A number a `bars` part holds (an item's `value`, its `max`) is the key's own when the key is digits,
+//! the key's with a digit before it, or a small one. A third of the bytes are then cut short or have one byte changed or inserted, so that answers that
 //! are not JSON, or are JSON of another shape, are read as well.
 //!
 //! What is assumed: one key at a time (`tripped` looks for each key alone, so two keys are two such runs), and a
@@ -25,8 +26,21 @@ const HIDDEN: [char; 9] = [
 ];
 
 fn key() -> impl Strategy<Value = String> {
-    prop::collection::vec(select(KEY_CHARS.to_vec()), 8..14)
-        .prop_map(|chars| chars.into_iter().collect())
+    let chars = prop::collection::vec(select(KEY_CHARS.to_vec()), 8..14)
+        .prop_map(|chars| chars.into_iter().collect());
+    let digits = (10_000_000..=u32::MAX).prop_map(|number| number.to_string());
+    prop_oneof![3 => chars, 1 => digits]
+}
+
+/// A number of a `bars` part: the key's own when the key is digits, the key's with a digit before it, or a small one.
+fn number(key: &str) -> BoxedStrategy<u32> {
+    let small = 1..1000u32;
+    let Ok(own) = key.parse::<u32>() else {
+        return small.boxed();
+    };
+    let key = key.to_owned();
+    let longer = (1..=9u32).prop_map(move |digit| format!("{digit}{key}").parse().unwrap_or(own));
+    prop_oneof![Just(own), longer, small].boxed()
 }
 
 /// One piece of a text, made from `key`.
@@ -95,8 +109,8 @@ fn part(key: String) -> impl Strategy<Value = Value> {
         (t(), t(), t()).prop_map(|(title, column, cell)| {
             json!({ "type": "table", "title": title, "columns": [column], "rows": [[cell]] })
         }),
-        (t(), t()).prop_map(|(label, unit)| {
-            json!({ "type": "bars", "items": [{ "label": label, "value": 3 }], "unit": unit })
+        (t(), t(), number(&key), number(&key)).prop_map(|(label, unit, value, max)| {
+            json!({ "type": "bars", "items": [{ "label": label, "value": value }], "max": max, "unit": unit })
         }),
         (t(), any::<bool>()).prop_map(|(text, done)| {
             json!({ "type": "checklist", "items": [{ "text": text, "done": done }] })
@@ -174,10 +188,11 @@ fn bytes(answer: Value) -> impl Strategy<Value = Vec<u8>> {
     ]
 }
 
-/// Every text and member name in `value`.
+/// Every text, member name and number (as its decimal text) in `value`.
 fn texts(value: &Value) -> Vec<String> {
     match value {
         Value::String(text) => vec![text.clone()],
+        Value::Number(number) => vec![number.to_string()],
         Value::Array(items) => items.iter().flat_map(texts).collect(),
         Value::Object(members) => members
             .iter()
