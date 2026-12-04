@@ -1,4 +1,4 @@
-import type { ShownAgent } from '../api/conversationAnswers'
+import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
 
 /** What narrows the list of agents: words in a name or a team's name, and the teams chosen. Nothing chosen narrows nothing. */
 export interface AgentFilter {
@@ -28,11 +28,11 @@ export function teamChoices(agents: readonly ShownAgent[]): TeamChoice[] {
 
 const fold = (text: string): string => text.normalize('NFKC').toLocaleLowerCase()
 
-/** The agents the filter leaves, in their order: a name or a team's name holds every word typed (any case, width and spacing of the words), and the team is one of those chosen that the list still has. */
-export function filterAgents(agents: readonly ShownAgent[], filter: AgentFilter): ShownAgent[] {
+/** The agents the filter leaves, in their order (`offered` is the list the teams are chosen from: a search narrows the rows but not the teams to choose from): a name or a team's name holds every word typed (any case, width and spacing of the words), and the team is one of those chosen that the list still has. */
+export function filterAgents(agents: readonly ShownAgent[], filter: AgentFilter, offered: readonly ShownAgent[] = agents): ShownAgent[] {
   const words = fold(filter.query).split(/\s+/).filter((word) => word !== '')
   // A team that no agent of the list is in any more (its node could not be read this time) is not one that can be chosen, so it narrows nothing: the chips and the choices are the list's.
-  const teams = new Set(teamChoices(agents).filter((choice) => filter.teams.has(choice.key)).map((choice) => choice.key))
+  const teams = new Set(teamChoices(offered).filter((choice) => filter.teams.has(choice.key)).map((choice) => choice.key))
   return agents.filter((agent) => {
     if (teams.size > 0 && !teams.has(teamKeyOf(agent))) return false
     const haystack = fold(`${agent.label} ${agent.teamLabel}`)
@@ -45,3 +45,14 @@ export const countsOf = (agents: readonly ShownAgent[]): { agents: number; waiti
   agents: agents.length,
   waiting: agents.filter((agent) => agent.isAwaitingReply).length,
 })
+
+/**
+ * The replies not read in the whole list, as the node counts them. It is the sum over every agent listed, not over what a search or a chosen team leaves, and only when the node gave a
+ * number for every one of them (0 is a number) and every team was read: a partial sum is a lower bound, which must not look like the total. The head draws none for 0.
+ */
+export function totalUnread(list: ConversationListAnswer): number | undefined {
+  if (list.unavailable.length > 0) return undefined
+  const counts = list.agents.map((agent) => agent.unread)
+  if (counts.length === 0 || !counts.every((count): count is number => count !== undefined)) return undefined
+  return counts.reduce((sum, count) => sum + count, 0)
+}
