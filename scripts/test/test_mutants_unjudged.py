@@ -322,6 +322,65 @@ class WhatCarriesBehaviour(unittest.TestCase):
         self.assertEqual(self.named_when_added(15), [15])
 
 
+class WhatReplacesALine(unittest.TestCase):
+    """residual.rs.txt: lines of pure syntax that stand where another line was. They change what the program does, so a hunk that removes a line
+    names its added lines whatever they are; the same lines only added are skipped."""
+
+    REPLACEMENTS = {
+        1: "use crate::verify::strict::check;",
+        2: "pub(crate) use crate::keys::internal::RawKey;",
+        5: "    pub key: Zeroizing<Vec<u8>>,",
+        6: "    pub limit: u32,",
+        7: "    pub audience: String,",
+        11: "    Deny,",
+        15: "impl Gate for Wrapper<Strict> {",
+    }
+    PATH = "src/lib.rs"
+
+    def setUp(self):
+        self.lines = (CAPTURED / "residual.rs.txt").read_text().splitlines()
+        self.items = mu.items_by_file({self.PATH: json.loads((CAPTURED / "residual.items.json").read_text())[self.PATH]})
+
+    def judged(self, diff: str) -> list[int]:
+        return [added.line for added in mu.unjudged(diff, [], CONFIG, self.items)]
+
+    def replacing(self, number: int) -> str:
+        return diff_adding(self.PATH, number, self.lines[number - 1], removed=(self.REPLACEMENTS[number],))
+
+    def test_each_replacement_is_named(self):
+        for number in self.REPLACEMENTS:
+            with self.subTest(self.lines[number - 1]):
+                self.assertEqual(self.judged(self.replacing(number)), [number])
+
+    def test_the_same_line_only_added_is_skipped(self):
+        for number in self.REPLACEMENTS:
+            with self.subTest(self.lines[number - 1]):
+                self.assertEqual(self.judged(diff_adding(self.PATH, number, self.lines[number - 1])), [])
+
+    def test_a_removed_line_anywhere_in_the_hunk_names_what_is_added_in_it(self):
+        diff = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -4,2 +4,3 @@\n-old\n+{self.lines[4]}\n+{self.lines[5]}\n"
+        self.assertEqual(self.judged(diff), [4, 5])  # the header (4) and the key (5) are declarations, and a line is removed beside them
+
+    def test_a_removal_in_another_hunk_or_another_file_names_nothing_here(self):
+        other = f"diff --git a/src/other.rs b/src/other.rs\n--- a/src/other.rs\n+++ b/src/other.rs\n@@ -1,1 +1,0 @@\n-old\n"
+        same_file_later = "@@ -40,1 +40,0 @@\n-gone\n"
+        added = diff_adding(self.PATH, 6, self.lines[5])
+        self.assertEqual(self.judged(other + added), [])
+        self.assertEqual(self.judged(added + same_file_later), [])
+        self.assertEqual(self.judged(added + other), [])
+
+    def test_a_hunk_that_only_removes_adds_nothing_to_name(self):
+        self.assertEqual(self.judged(diff_adding(self.PATH, 6, removed=("    pub limit: u32,",))), [])
+
+    def test_a_removed_line_that_starts_with_two_minuses_is_a_removal(self):
+        diff = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -6,1 +6,1 @@\n--- a/x\n+{self.lines[5]}\n"
+        self.assertEqual(self.judged(diff), [6])
+
+    def test_which_lines_replace_is_read_per_hunk(self):
+        diff = (f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -3,1 +3,1 @@\n-old\n+new\n@@ -9,0 +10,1 @@\n+more\n")
+        self.assertEqual([(added.line, added.replaces) for added in mu.added_lines(diff)], [(3, True), (10, False)])
+
+
 class TestCode(unittest.TestCase):
     """Added lines in code compiled for tests only are told apart from the unjudged ones, and shown as runs."""
 

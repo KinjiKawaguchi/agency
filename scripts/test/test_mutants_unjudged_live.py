@@ -43,7 +43,7 @@ CASES = {
     "declarations": (None, "declarations.rs.txt"),
 }
 # Sources that only rust-items reads: cargo-mutants would follow their `mod x;` to a file the probe does not have, so there is no listing of them.
-ITEMS_ONLY = {"behaviour": "behaviour.rs.txt"}
+ITEMS_ONLY = {"behaviour": "behaviour.rs.txt", "residual": "residual.rs.txt"}
 RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
 

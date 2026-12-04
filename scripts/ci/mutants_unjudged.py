@@ -55,8 +55,8 @@ the added lines reads), and `--relative` the same files with that part of their 
 diff by paths relative to it. Only the file headers are rewritten, never a line of code. A `<directory>` that is not the name of a directory below the
 top is an error.
 
-A blank line and a line that is only a `//` comment are not code and are left out, and so is a line of pure syntax (`rust-items` says where they
-are, and declarations.rs there says which, and which it leaves out). What it does not take in is any other line outside every function: those go to a
+A blank line and a line that is only a `//` comment are not code and are left out, and so is a line of pure syntax that is only added (`rust-items` says
+where they are, and declarations.rs there says which, and which it leaves out; a line of a hunk that removes a line is named, since it may replace one). What it does not take in is any other line outside every function: those go to a
 reviewer too, as the safe side.
 """
 from __future__ import annotations
@@ -80,30 +80,43 @@ class Added(NamedTuple):
     path: str
     line: int
     text: str
+    replaces: bool = False  # the hunk it is in also removes a line: it may stand where another one was
 
 
 def added_lines(diff: str) -> list[Added]:
-    """Every line the diff adds to a Rust file, with its line number in the new file."""
+    """Every line the diff adds to a Rust file, with its line number in the new file, and whether its hunk removes a line too."""
     found: list[Added] = []
     path: str | None = None
     number = 0
     in_hunk = False
+    hunk_first = 0  # where in `found` the lines of the hunk being read start
+    removes = False
+
+    def close_hunk() -> None:
+        if removes:
+            found[hunk_first:] = [added._replace(replaces=True) for added in found[hunk_first:]]
+
     for row in diff.split("\n"):  # git counts lines by \n alone: splitlines() also cuts at \r, \x0b, \x0c, \x85 and more
         if row.startswith("diff --git "):
-            path, in_hunk = None, False
+            close_hunk()
+            path, in_hunk, removes = None, False, False
         elif not in_hunk and (header := NEW_FILE.match(row)):
             # Git ends the name with a tab when it holds a space, and writes it in quotes when it holds a character it escapes.
             path = header.group(1).rstrip("\t")
             if path.startswith('"'):
                 raise ValueError(f"a file name that git writes in quotes: {path}")
         elif start := HUNK_START.match(row):
-            number, in_hunk = int(start.group(1)), True
+            close_hunk()
+            number, in_hunk, removes, hunk_first = int(start.group(1)), True, False, len(found)
         elif in_hunk and row.startswith("+"):
             if path is not None and path.endswith(".rs"):
                 found.append(Added(path, number, row[1:]))
             number += 1
+        elif in_hunk and row.startswith("-"):
+            removes = True
         elif in_hunk and row.startswith(" "):
             number += 1
+    close_hunk()
     return found
 
 
@@ -320,7 +333,9 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
     A line that is pure syntax (`declarations`, which `rust-items` reads: a `use` with no `as` and no `*`, a field or a variant that is a name and a
     type, the header of an item with no attribute, no `where` clause and no default parameter, a closing brace) is no unjudged line either:
     cargo-mutants makes no mutant of it, and it holds nothing a test could be asked about. It is checked after the marks, so that one naming
-    `mutants` on a field, a `use` or an `impl` is still named. Whatever can change what the program does stays named: every attribute line
+    `mutants` on a field, a `use` or an `impl` is still named. It is skipped only where it is added and nothing is taken away: a line of a hunk that
+    also removes a line may replace one (`strict::check` for `lenient::check`, `u32` for `u8`, `Wrapper<Strict>` for `Wrapper<Lenient>`), which
+    changes what the program does though it is still only syntax; moved code is named too, which is the safe side. Whatever can change what the program does stays named: every attribute line
     (`derive`, `serde`, `cfg`, `repr`, `path`), an `as` or a glob, a discriminant, an array length, an `unsafe impl`, an impl with no member, a
     header with an attribute or a `where` clause, a `const`, a `static`, a `type` and a macro.
 
@@ -342,7 +357,7 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
         if any(holds_line(span, added.line) for span in in_file.marked):
             found.append(added)
             continue
-        if any(holds_line(span, added.line) for span in in_file.declarations):
+        if not added.replaces and any(holds_line(span, added.line) for span in in_file.declarations):
             continue
         nested = innermost_items(in_file.nested, added.line)
         every_nested_item_judged = all(is_judged_item(item, added.line, listing) for item in nested)
