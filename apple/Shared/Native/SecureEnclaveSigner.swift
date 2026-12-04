@@ -11,9 +11,12 @@ import UIKit
 enum SecureEnclaveError: Error, CustomStringConvertible {
     case unavailable
     case accessControl(String)
+    /// A different key is already kept where the staged one is to go.
+    case otherKeyKept
 
     var description: String {
         switch self {
+        case .otherKeyKept: Ja.Key.Move.otherKeyKept
         case .unavailable: Ja.Failure.noSecureEnclave
         case .accessControl(let reason): Ja.Failure.keyProtectionNotSet(reason)
         }
@@ -71,18 +74,54 @@ struct SecureEnclaveSigner: DeviceSigner {
     /// Makes a key for the home node `host` and keeps its handle. It never replaces a handle that is kept: the Keychain refuses to add one
     /// where there is one (`KeychainStore.add`), and what to do about a key that exists and cannot be used is the person's to choose.
     static func create(host: String) throws -> SecureEnclaveSigner {
-        guard SecureEnclave.isAvailable else { throw SecureEnclaveError.unavailable }
         let protection = made
         let kind = protection.kind
+        let key = try makeKey(of: kind)
+        try service.add(key.dataRepresentation, account: kind.account(host: host), accessible: accessible(kind))
+        return try SecureEnclaveSigner(handle: key.dataRepresentation, protection: protection)
+    }
+
+    /// A new key in the Secure Enclave with what a key of this kind asks of the person.
+    private static func makeKey(of kind: KeyKind) throws -> SecureEnclave.P256.Signing.PrivateKey {
+        guard SecureEnclave.isAvailable else { throw SecureEnclaveError.unavailable }
         var error: Unmanaged<CFError>?
         guard let control = SecAccessControlCreateWithFlags(
             nil, accessible(kind), confirmation(of: kind), &error
         ) else {
             throw SecureEnclaveError.accessControl(error?.takeRetainedValue().localizedDescription ?? Ja.Failure.unknownReason)
         }
-        let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: control)
-        try service.add(key.dataRepresentation, account: kind.account(host: host), accessible: accessible(kind))
+        return try SecureEnclave.P256.Signing.PrivateKey(accessControl: control)
+    }
+
+    /// Where a key that is made to replace the one in use waits, where `storedHandle` does not look, until the node lists it.
+    private static func stagedAccount(host: String) -> String { "staged-key.\(host)" }
+
+    /// The key that replaces the one in use, of the kind made now. One staged by an earlier try is the one returned, so that a try that stopped is finished and no
+    /// second key is asked to be added.
+    static func stage(host: String) throws -> SecureEnclaveSigner {
+        let protection = made
+        if let handle = try service.read(account: stagedAccount(host: host)) { return try SecureEnclaveSigner(handle: handle, protection: protection) }
+        let key = try makeKey(of: protection.kind)
+        try service.add(key.dataRepresentation, account: stagedAccount(host: host), accessible: accessible(protection.kind))
         return try SecureEnclaveSigner(handle: key.dataRepresentation, protection: protection)
+    }
+
+    /// Makes the staged key the one in use: its handle is kept under the kind's account, which the loader looks at first, and the staged one goes. It never replaces
+    /// a handle that is kept there; one that is the same is a try that stopped after keeping it.
+    static func promoteStaged(host: String) throws {
+        guard let handle = try service.read(account: stagedAccount(host: host)) else { return }
+        let kind = made.kind
+        if let kept = try service.read(account: kind.account(host: host)) {
+            guard kept == handle else { throw SecureEnclaveError.otherKeyKept }
+        } else {
+            try service.add(handle, account: kind.account(host: host), accessible: accessible(kind))
+        }
+        try service.delete(account: stagedAccount(host: host))
+    }
+
+    /// Deletes the earlier key's handle, the one of a key made to take the biometry alone.
+    static func deleteEarlier(host: String) throws {
+        try service.delete(account: KeyKind.biometryAlone.account(host: host))
     }
 
     /// What is kept for the home node `host`, and what the key asks of the person: `nil` only when nothing is kept under any account. A failure to read any of them throws.
@@ -97,6 +136,7 @@ struct SecureEnclaveSigner: DeviceSigner {
     /// throws: the key is then still there, and the caller says so instead of going on as if it were gone.
     static func deleteKey(host: String) throws {
         for kind in lookedFor { try service.delete(account: kind.account(host: host)) }
+        try service.delete(account: stagedAccount(host: host))
     }
 
     init(handle: Data, protection: KeyProtection) throws {
