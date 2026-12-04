@@ -111,7 +111,6 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".sheet(item: $sheet) { sheetContent($0) }", "the one sheet holds the box to decide or the confirmation"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "sheet = nil onMoveOn(Desk.next(after: itemID, in: pile))", "the sheet closes when the decision is kept, and the next request opens"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".presentationDetents([.large])", "the sheet of the box is as tall as it can be, so that the box is in reach with the keyboard up"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Text(InboxSummary(situation: situation, signatures: signatures.count).sentence)", "the sentence over the inbox counts the requests and the changes to sign it shows"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "IconButton(name: .filter) { isFilterOpen.toggle() }", "the filter is an icon that opens the choices"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", ".foregroundStyle(query.chosenCount > 0 ? Color.primary : Color.secondary)", "the filter icon is darker while a place or a drafter narrows the list"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxFilters.swift", "IconButton(name: .search, action: toggleSearch)", "the search is an icon that opens the field"),

@@ -118,7 +118,15 @@ struct PeopleSectionTests {
         #expect(ReplicaNotice.text(for: Teams.team(), now: now) == nil)
         let stale: [String: Any] = ["kind": "replica", "fetchedAt": "2026-11-24T10:00:00Z", "triedAt": "2026-11-24T12:00:00Z", "error": "refused"]
         #expect(ReplicaNotice.text(for: Teams.team(source: stale), now: now) == Ja.Desk.staleCopy(when: "2 時間前", reason: "refused"))
+        let never: [String: Any] = ["kind": "replica", "triedAt": "2026-11-24T12:00:00Z", "error": "refused"]
+        #expect(ReplicaNotice.text(for: Teams.team(source: never), now: now) == Ja.Desk.neverRead(reason: "refused"))
+    }
+
+    @Test("a copy whose refresh did not fail says nothing, with a time or without: no error means no notice")
+    func replicaWithoutError() {
+        let fine: [String: Any] = ["kind": "replica", "fetchedAt": "2026-11-24T10:00:00Z", "triedAt": "2026-11-24T12:00:00Z"]
+        #expect(ReplicaNotice.text(for: Teams.team(source: fine), now: now) == nil)
         let never: [String: Any] = ["kind": "replica", "triedAt": "2026-11-24T12:00:00Z"]
-        #expect(ReplicaNotice.text(for: Teams.team(source: never), now: now) == Ja.Desk.neverRead(reason: "—"))
+        #expect(ReplicaNotice.text(for: Teams.team(source: never), now: now) == nil)
     }
 }

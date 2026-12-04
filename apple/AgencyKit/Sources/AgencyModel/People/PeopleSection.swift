@@ -130,12 +130,12 @@ public struct PeopleSection: Equatable, Sendable, Identifiable {
     }
 }
 
-/// What a team's copy says about its age, in the words the desk uses; `nil` for a team on this node.
+/// What a team's copy says about its age, in the words the desk uses, where the team's own content is drawn; `nil` for a team on this node and for a copy whose refresh did not
+/// fail: the node is never said to be out of reach without a failed read.
 public enum ReplicaNotice {
     public static func text(for team: Team, now: Date) -> String? {
-        guard case .replica(let fetchedAt, _, let error) = team.source else { return nil }
-        let reason = error ?? "—"
-        guard let fetchedAt else { return Ja.Desk.neverRead(reason: reason) }
-        return Ja.Desk.staleCopy(when: Ago.text(from: fetchedAt.date, now: now), reason: reason)
+        guard case .replica(let fetchedAt, _, let error?) = team.source else { return nil }
+        guard let fetchedAt else { return Ja.Desk.neverRead(reason: error) }
+        return Ja.Desk.staleCopy(when: Ago.text(from: fetchedAt.date, now: now), reason: error)
     }
 }
