@@ -9,8 +9,6 @@ export const orgUnits = {
   fold: (name: string) => `Fold ${name}`,
   unfold: (name: string) => `Open ${name}`,
   level: (level: number) => `Level ${level}`,
-  head: 'Head',
-  also: 'Also here',
   loading: 'Reading the units.',
   empty: { title: 'Nothing yet', text: 'Units appear here once the org has them.' },
   chooseOrg: 'Org',
