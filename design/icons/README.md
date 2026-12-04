@@ -1,6 +1,6 @@
 # The icon set
 
-`icons.svg` is the one source of the icons of every client: 26 icons and 3 state marks, drawn as `<symbol>`s on a 24 x 24 grid (line 1.5, round ends and joins, `currentColor`, one soft fill of 13% on the main shape). The web builds them into one sprite (`web/src/icons`); the iPhone and Android apps carry the same drawings as vector assets (an asset catalog and vector drawables), never a different symbol set.
+`icons.svg` is the one source of the icons of every client: 28 icons and 3 state marks, drawn as `<symbol>`s on a 24 x 24 grid (line 1.5, round ends and joins, `currentColor`, one soft fill of 13% on the main shape). The web builds them into one sprite (`web/src/icons`); the iPhone and Android apps carry the same drawings as vector assets (an asset catalog and vector drawables), never a different symbol set.
 
 Each symbol has an id (`i-<name>` for an icon, `state-<kind>` for a state mark), a `<title>` (the word of the glossary, in Japanese: the hover word and the name a screen reader says) and a `<desc>` (the meaning). `seal`, `comment`, `resend` and `discard` are drawn and not adopted: the controls they would stand for stay word buttons (決める, コメントする, 再送信, 破棄, 署名して送る), so no client uses them.
 

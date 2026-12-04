@@ -18,7 +18,7 @@ import { priorityAnswer, type TicketScope } from './priorityDecision'
 export function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
   if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
-  return t.tickets.set.notSent(failure instanceof Error ? failure.message : String(failure))
+  return t.tickets.set.notSent
 }
 
 /**
