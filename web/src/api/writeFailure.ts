@@ -49,9 +49,14 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
   }
 }
 
+/** What a failed write says, with no head of the screen's own: for a place that has only this line to say. An expired sign-in is said by the banner's words. */
+export function writeFailureTail(t: Messages, error: unknown): string {
+  if (error instanceof SignInExpiredError) return t.app.signInExpired.message
+  return writeTail(t, error instanceof ApiError ? error.status : undefined, error instanceof Error ? error.message : undefined)
+}
+
 /** The whole line of a failed write: the screen's own sentence of what was being done, then what happened. An expired sign-in is said by the banner's words alone. */
 export function writeFailureText(t: Messages, head: string, error: unknown): string {
-  if (error instanceof SignInExpiredError) return t.app.signInExpired.message
-  const status = error instanceof ApiError ? error.status : undefined
-  return t.app.writeFailure(head, writeTail(t, status, error instanceof Error ? error.message : undefined))
+  const tail = writeFailureTail(t, error)
+  return error instanceof SignInExpiredError ? tail : t.app.writeFailure(head, tail)
 }
