@@ -3,6 +3,10 @@ package agency.android.organization
 import agency.android.client.organization.ChartRead
 import agency.android.client.text.shownLabel
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -42,16 +46,27 @@ private fun TreeUnitRow(line: TreeLine.Node, words: OrganizationWords, readingDe
         if (line.row.hasChildren) {
             Box(Modifier.size(44.dp).semantics { contentDescription = words.text(if (line.row.open) "fold" else "unfold", "name" to label) }
                 .clickable(role = Role.Button) { onFold(TreePosition(line.org.id, line.unit.id)) }, contentAlignment = Alignment.Center) {
-                Text(if (line.row.open) "▾" else "▸", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val ink = MaterialTheme.colorScheme.onSurfaceVariant
+                Canvas(Modifier.size(20.dp).rotate(if (line.row.open) 90f else 0f)) {
+                    drawLine(ink, Offset(size.width * .35f, size.height * .25f),
+                        Offset(size.width * .65f, size.height * .5f), 1.5.dp.toPx(), StrokeCap.Round)
+                    drawLine(ink, Offset(size.width * .65f, size.height * .5f),
+                        Offset(size.width * .35f, size.height * .75f), 1.5.dp.toPx(), StrokeCap.Round)
+                }
             }
         } else Spacer(Modifier.width(44.dp))
-        TextButton(onClick = { onSelect?.invoke(line.org.id, line.unit.id) }, modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 8.dp)) {
-            Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (line.row.depth >= 4) Text(words.text("level", "count" to line.row.depth + 1),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        if (onSelect == null) Row(Modifier.weight(1f).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TreeUnitName(line, words, label)
+        } else TextButton(onClick = { onSelect(line.org.id, line.unit.id) }, modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 8.dp)) { TreeUnitName(line, words, label) }
     }
+}
+
+@Composable
+private fun RowScope.TreeUnitName(line: TreeLine.Node, words: OrganizationWords, label: String) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (line.row.depth >= 4) Text(words.text("level", "count" to line.row.depth + 1),
+        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

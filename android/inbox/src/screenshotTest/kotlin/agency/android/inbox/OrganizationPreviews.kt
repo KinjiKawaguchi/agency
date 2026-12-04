@@ -28,7 +28,7 @@ private val organizationReady = OrganizationTreeRead.Ready(listOf(
     treeBranch("example", "Example", ChartRead.Ready(treeChart("example", listOf(treeUnit("root", "情報を届ける"), treeUnit("site", "サイト", "root"))))),
 ))
 @Composable private fun ShowOrganization(read: OrganizationTreeRead, at: Int = 0) {
-    InboxTheme { OrganizationTreeScreen(read, {}, { _, _ -> }, listState = rememberLazyListState(at)) }
+    InboxTheme { OrganizationTreeScreen(read, {}, null, listState = rememberLazyListState(at)) }
 }
 @PreviewTest @PhonePreviews @OrganizationWidths @Composable fun OrganizationReady() = ShowOrganization(organizationReady)
 @PreviewTest @PhonePreviews @Composable fun OrganizationLoading() = ShowOrganization(OrganizationTreeRead.Loading)

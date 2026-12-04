@@ -105,6 +105,7 @@ for (const language of ['en', 'ja']) {
     'message.refused': typeof talk.message.refused === 'string' ? talk.message.refused : native[language]['message.refused'],
     noReplyYet: talk.noReplyYet,
     'nav.inbox': nav.desk, 'nav.talk': nav.talk,
+    'nav.organization': nav.organization, 'nav.settings': nav.settings, 'nav.label': nav.label,
     'conversation.readFailed': talk.readFailed,
     ...Object.fromEntries(['hidden', 'sending', 'custodyOff', 'custodyNames.hardware', 'custodyNames.browser', 'custodyNames.file']
       .map(key => [`composer.${key}`, lookup(talk.composer, key)])),
