@@ -104,6 +104,9 @@ public final class PairingStore {
                 guard mine == generation else { return }
                 apply(list)
                 return
+            } catch where DeskStore.isCancelled(error) {
+                // The reload (or the screen going away) replaced this read: it says nothing about the node, so nothing changes and it is not asked again.
+                return
             } catch {
                 failure = error
                 if !Self.mayMend(error) { break }
@@ -169,6 +172,9 @@ public final class PairingStore {
             let list = try? await client.devices()
             generation += 1
             status = .waiting(code: request.pairingCode, approval: list.map(Self.approval(in:)) ?? .atTheNode(command: Self.defaultCommand))
+        } catch where DeskStore.isCancelled(error) {
+            // The screen went away while the request was sent: what the node says is read again when it is back.
+            return
         } catch {
             generation += 1
             status = .failed(DeskStore.reason(error))

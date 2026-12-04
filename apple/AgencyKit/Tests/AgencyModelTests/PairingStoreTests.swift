@@ -283,6 +283,51 @@ struct PairingStoreTests {
         #expect(store.status == .ready(orgs: ["acme"]), "the older read was refused before the newer one answered")
     }
 
+    @Test("a read that was cancelled by the reload changes nothing and is not asked again, before any answer and after one", arguments: [CancellationError() as any Error, URLError(.cancelled) as any Error])
+    func cancelledReadChangesNothing(error: any Error) async {
+        let first = FakeClient(list: .failure(error))
+        let before = store(first)
+        await before.refresh()
+        #expect(before.status == .checking, "no answer, no failure: the newest read is the one that says")
+        #expect(first.lists == 1, "a cancelled read is not tried again")
+
+        let answered = FakeClient(list: added())
+        let after = store(answered)
+        await after.refresh()
+        answered.list = .failure(error)
+        let reads = answered.lists
+        await after.refresh()
+        #expect(after.status == .ready(orgs: ["acme"]))
+        #expect(answered.lists == reads + 1)
+    }
+
+    @Test("a reload that cancels the running read ends with the newest answer and no error")
+    func reloadReplacesTheRunningRead() async {
+        let client = FakeClient(list: added())
+        client.script = [.failure(URLError(.cancelled)), added()]
+        client.holdsFirstRead = true
+        let store = store(client)
+        let running = Task { await store.refresh() }
+        while !client.isHoldingRead { await Task.yield() }
+        running.cancel()
+        await store.refresh()
+        client.releaseRead()
+        await running.value
+        #expect(store.status == .ready(orgs: ["acme"]))
+    }
+
+    @Test("a request that was cancelled shows no failure and leaves the status as it was", arguments: [CancellationError() as any Error, URLError(.cancelled) as any Error])
+    func cancelledRequestChangesNothing(error: any Error) async {
+        let client = FakeClient(list: list())
+        client.requestAnswer = .failure(error)
+        let store = store(client)
+        await store.refresh()
+        #expect(store.status == .notRequested)
+        await store.requestAdd()
+        #expect(store.status == .notRequested)
+        #expect(!store.isAsking)
+    }
+
     @Test("a request this phone has just made is not undone by a read that began before it and ends after")
     func olderReadDoesNotUndoARequest() async {
         let client = FakeClient(list: list(requests: [key.string]))
