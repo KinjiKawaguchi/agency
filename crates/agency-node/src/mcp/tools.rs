@@ -290,6 +290,16 @@ pub(super) fn arguments<T: serde::de::DeserializeOwned>(
         .map_err(|error| said(format!("The arguments are not {what}: {error}"), true))
 }
 
+/// Where `agent`'s own tools are: `/api/orgs/<org>/teams/<team>/agents/<name>`.
+pub(super) fn agent_base(agent: &Agent) -> String {
+    format!(
+        "/api/orgs/{}/teams/{}/agents/{}",
+        agent.org,
+        agent.team,
+        path_segment(&agent.name)
+    )
+}
+
 /// The answer to `tools/call`.
 pub async fn call<N: NodeCalls>(
     agent: &Agent,
@@ -302,12 +312,7 @@ pub async fn call<N: NodeCalls>(
         .get("arguments")
         .cloned()
         .unwrap_or_else(|| json!({}));
-    let base = format!(
-        "/api/orgs/{}/teams/{}/agents/{}",
-        agent.org,
-        agent.team,
-        path_segment(&agent.name)
-    );
+    let base = agent_base(agent);
     let result = match name {
         ASK_OWNER => ask(node, &base, given).await,
         MY_REQUESTS => Ok(answered(node.get(&format!("{base}/requests")).await, shown)),
