@@ -59,7 +59,7 @@ extension Ja {
         public static let confirmTitle = "この内容で送ります"
         public static let commentOnly = "コメントだけを送ります。"
         public static func note(_ text: String) -> String { "補足: \(text)" }
-        public static let confirmHint = "Face ID で署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、最初の 1 回だけ出ます。"
+        public static let confirmHint = "Face ID で署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。"
         public static let confirmSkip = "次回から、この確認を表示しない（設定でいつでも戻せます）"
         public static let confirmSend = "署名して送る"
         public static let confirmCancel = "やめる"

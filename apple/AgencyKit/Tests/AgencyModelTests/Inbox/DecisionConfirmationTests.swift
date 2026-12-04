@@ -59,7 +59,7 @@ struct DecisionConfirmationTests {
         #expect(Ja.InboxItem.confirmTitle == "この内容で送ります" && Ja.InboxItem.confirmLabel == "送信の確認")
         #expect(Ja.InboxItem.confirmSkip == "次回から、この確認を表示しない（設定でいつでも戻せます）")
         #expect(Ja.InboxItem.confirmSend == "署名して送る" && Ja.InboxItem.confirmCancel == "やめる")
-        #expect(Ja.InboxItem.confirmHint.hasPrefix("Face ID で署名してから") && Ja.InboxItem.confirmHint.hasSuffix("この確認は、最初の 1 回だけ出ます。"))
+        #expect(Ja.InboxItem.confirmHint.hasPrefix("Face ID で署名してから") && Ja.InboxItem.confirmHint.hasSuffix("この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。"))
         #expect(Ja.InboxItem.confirmRow == "決める前の確認" && Ja.InboxItem.confirmShown == "表示する" && Ja.InboxItem.confirmHidden == "表示しない")
     }
 }
