@@ -37,11 +37,12 @@ export function awaitedBy(memberships: readonly MemberInTeam[]): Array<{ team: T
     .flatMap(({ team, person }) => team.view.requests.filter((request) => request.blocks.includes(person.id)).map((request) => ({ team, request })))
 }
 
-/** What the page says of a member beside their kind: the viewer's turn or waiting on someone else when that is so, else the state the team gives; with the time it changed, when the state is known. */
+/** What the page says of a member beside their kind: the viewer's turn or waiting on someone else when that is so, else the state the team gives and the time it changed, when the state is known. */
 export type HeadState = { word: 'needs-you' | 'waiting' | Exclude<PersonState, 'unknown'>; since: string | undefined }
 
 export function headStateOf(urgent: 'needs-you' | 'waiting' | undefined, reading: Pick<AgentReading, 'state' | 'since'> | undefined): HeadState | undefined {
   const known = reading !== undefined && reading.state !== 'unknown' ? { state: reading.state, since: reading.since } : undefined
-  if (urgent !== undefined) return { word: urgent, since: known?.since }
+  // The time a state changed is not the time a member began to wait, so the viewer's turn and waiting have none.
+  if (urgent !== undefined) return { word: urgent, since: undefined }
   return known === undefined ? undefined : { word: known.state, since: known.since }
 }

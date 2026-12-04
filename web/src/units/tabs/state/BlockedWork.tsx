@@ -18,7 +18,7 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
     <div className="us-lane us-blocked">
       <div className="us-lane-h">{words.title}</div>
       <ul className="us-agents" aria-label={words.title}>
-        {shown.map(({ org, team, item, label }) => {
+        {shown.map(({ org, team, item, label, blocked }) => {
           const assignee = item.assignee ?? words.unassigned
           return (
             // Stryker disable next-line StringLiteral: the key of a list item, which no behaviour reads.
@@ -28,8 +28,7 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
                 <span className="us-name">{item.title}</span>
                 <span className="muted us-note-line">
                   <span className="mono ref">{item.ref}</span> {assignee} · {label}
-                  {/* Stryker disable next-line ConditionalExpression: only work with a blocked entry is listed here (blockedWork), so the check is for the type. */}
-                  {item.blocked === undefined ? null : ` · ${words.reasons[item.blocked.reason]} ${words.since(fmt.shortDate(item.blocked.since))}`}
+                  {` · ${words.reasons[blocked.reason]} ${words.since(fmt.shortDate(blocked.since))}`}
                 </span>
               </div>
             </li>

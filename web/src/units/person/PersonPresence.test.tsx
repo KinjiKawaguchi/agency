@@ -48,7 +48,7 @@ describe('what a member needs of the viewer, on their page', () => {
 
   it('says the state as before for a member who waits on nobody', async () => {
     open('app-lead')
-    await waitFor(() => expect(head().textContent).toMatch(/Agent · Working/))
+    await waitFor(() => expect(head().textContent).toMatch(/Agent · Working since \d{1,2}:\d{2}/))
     expect(within(head()).queryByText(/Waiting/)).toBeNull()
   })
 

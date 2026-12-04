@@ -97,6 +97,7 @@ describe('what each team of a unit says of itself', () => {
       { status: 'loading', org: 'acme', team: 'web', label: 'Unit web' },
     ])
     expect(result.lanes).toEqual([])
+    expect(result.blocked).toEqual([])
   })
 
   it('has every team loading until the viewer’s teams are read', () => {

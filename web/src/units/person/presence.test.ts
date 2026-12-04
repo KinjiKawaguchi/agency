@@ -67,12 +67,12 @@ describe('what the page says of a member beside their kind', () => {
     expect(headStateOf(undefined, { state: 'away', since: undefined })).toEqual({ word: 'away', since: undefined })
   })
 
-  it('is the viewer’s turn, or waiting on someone else, in place of the state, keeping the time the state changed', () => {
-    expect(headStateOf('needs-you', working)).toEqual({ word: 'needs-you', since: '2026-12-04T01:00:00Z' })
+  it('is the viewer’s turn, or waiting on someone else, in place of the state, with no time, since the time is the state’s', () => {
+    expect(headStateOf('needs-you', working)).toEqual({ word: 'needs-you', since: undefined })
     expect(headStateOf('waiting', { state: 'idle', since: undefined })).toEqual({ word: 'waiting', since: undefined })
   })
 
-  it('is nothing for a state that is not known, and the urgent word alone, without a time, when the state is not known', () => {
+  it('is nothing for a state that is not known, and the urgent word alone when the state is not known', () => {
     expect(headStateOf(undefined, { state: 'unknown', since: '2026-12-04T01:00:00Z' })).toBeUndefined()
     expect(headStateOf(undefined, undefined)).toBeUndefined()
     expect(headStateOf('needs-you', { state: 'unknown', since: '2026-12-04T01:00:00Z' })).toEqual({ word: 'needs-you', since: undefined })

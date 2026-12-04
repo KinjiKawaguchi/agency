@@ -23,6 +23,8 @@ export interface ParticipantRow extends Place {
 
 export interface BlockedRow extends Place {
   item: WorkItem
+  /** Why the item cannot move, and since when: what puts it in this list. */
+  blocked: NonNullable<WorkItem['blocked']>
 }
 
 /** What one team of the unit says of itself: that it has not answered yet, that it could not be read, or its counts. */
@@ -51,7 +53,10 @@ function readTeam(place: Place, team: Team): { line: TeamLine; rows: Participant
   return {
     line: { status: 'ready', ...place, source: team.source, working: others.filter((person) => person.state === 'working').length, total: others.length, waitingOnYou: rows.filter((row) => row.presence === 'needs-you').length },
     rows,
-    blocked: blockedWork(team.view.work).map((item): BlockedRow => ({ ...place, item })),
+    blocked: blockedWork(team.view.work).flatMap((item): BlockedRow[] => {
+      // Stryker disable next-line ConditionalExpression: blockedWork lists only the items that have a blocked entry, so the check is for the type.
+      return item.blocked === undefined ? [] : [{ ...place, item, blocked: item.blocked }]
+    }),
   }
 }
 
@@ -65,9 +70,11 @@ export function participantsOf(teams: readonly UnitTeam[], orgs: readonly OrgSta
   const asked = teams.flatMap((unit) => {
     const place: Place = { org: unit.org, team: unit.team, label: unit.label }
     // Nothing is known of the org's teams until the viewer is read, so each is still being read.
+    // Stryker disable next-line ObjectLiteral,StringLiteral: a state that is not `failed` is read as still being read (`unreadLine`), so the literal's content does not decide.
     const state: TeamState | undefined = orgs.length === 0 ? { status: 'loading' } : orgs.find(({ org }) => org.id === unit.org)?.teams.find(({ ref }) => ref.id === unit.team)?.state
     return state === undefined ? [] : [{ place, state }]
   })
+  // Stryker disable next-line ArrayDeclaration: a team not read lists nobody, and a row that is not one has no state, so no lane takes it; the blocked list is pinned by its own test.
   const parts = asked.map(({ place, state }) => (state.status === 'ready' ? readTeam(place, state.team) : { line: unreadLine(place, state), rows: [], blocked: [] }))
   const rows = parts.flatMap((part) => part.rows)
   return {
