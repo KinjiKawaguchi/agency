@@ -114,6 +114,25 @@ async fn me_with_home_nodes(alice: &Running) -> Value {
     me
 }
 
+/// alice's `/api/me` as her node's owner reads it when her team delivers from one repository.
+async fn me_with_repository(alice: &Running) -> Value {
+    let before = alice.node.config().teams;
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0] = config.teams[0]
+                .clone()
+                .with_delivery(vec!["acme/app".into()]);
+        })
+        .unwrap();
+    let me = read(alice, "/api/me").await;
+    alice
+        .node
+        .update_config(|config| config.teams = before)
+        .unwrap();
+    me
+}
+
 async fn me_with_funding(alice: &Running) -> Value {
     let dir = tempfile::TempDir::new().unwrap();
     let usage_file = dir.path().join("max.json");
@@ -279,6 +298,7 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
         ("me-funding", me_with_funding(alice).await),
         ("me-hides-titles", me_hiding_titles(alice).await),
         ("me-home-nodes", me_with_home_nodes(alice).await),
+        ("me-repository", me_with_repository(alice).await),
         ("session", read(alice, "/api/session").await),
         ("org", read(alice, "/api/orgs/acme").await),
         (

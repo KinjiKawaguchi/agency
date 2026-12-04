@@ -59,6 +59,28 @@ pub(crate) fn team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person
         label: place.label.clone(),
         location,
         viewer,
+        repository: None,
+    }
+}
+
+/// The team as the node's owner reads it: `team_ref` and the repository a client links a bare `#123` to. A guest's
+/// `Me` is built with `team_ref` alone, since a repository's name is the owner's to give out.
+fn owner_team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person) -> TeamRef {
+    TeamRef {
+        repository: node
+            .hosted(org, &place.id)
+            .and_then(|hosted| repository_of(&hosted)),
+        ..team_ref(node, org, place, person)
+    }
+}
+
+/// The repository a client links a bare `#123` to: the team's only one, on github.com. A team with none or several has no
+/// such repository, and one on a GitHub Enterprise Server is not on the host a client links to.
+fn repository_of(team: &crate::config::HostedTeam) -> Option<String> {
+    let site = team.delivery_source()?;
+    match site.repos.as_slice() {
+        [only] if site.host.is_none() => Some(only.clone()),
+        _ => None,
     }
 }
 
@@ -90,7 +112,7 @@ pub fn me(node: &Node) -> Me {
         let teams = doc
             .body
             .teams()
-            .map(|place| team_ref(node, &doc.body.org, &place, &person))
+            .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
             .collect();
         Some(OrgRef {
             id: doc.body.org.clone(),
