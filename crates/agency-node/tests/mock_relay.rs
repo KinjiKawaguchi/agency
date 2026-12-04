@@ -3,7 +3,7 @@ mod common;
 
 use common::{alice, get, TOKEN};
 
-const RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
+const RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 
 #[tokio::test]
 async fn the_relay_page_is_served_under_its_own_policy() {
@@ -16,6 +16,22 @@ async fn the_relay_page_is_served_under_its_own_policy() {
     assert_eq!(headers["x-content-type-options"], "nosniff");
     assert_eq!(headers["referrer-policy"], "no-referrer");
     assert_eq!(headers["cache-control"], "no-store");
+}
+
+#[tokio::test]
+async fn the_relay_page_plays_sound_from_data_and_from_nowhere_else() {
+    let (alice, _) = alice().await;
+    let response = get(&alice, "/frame/mock.html").send().await.unwrap();
+    let policy = response.headers()["content-security-policy"]
+        .to_str()
+        .unwrap();
+    let media: Vec<&str> = policy
+        .split(';')
+        .map(str::trim)
+        .filter(|directive| directive.starts_with("media-src"))
+        .collect();
+    assert_eq!(media, ["media-src data:"], "{policy}");
+    assert!(policy.starts_with("default-src 'none';"), "{policy}");
 }
 
 #[tokio::test]
