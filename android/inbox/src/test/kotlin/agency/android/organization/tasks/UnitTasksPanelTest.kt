@@ -65,7 +65,7 @@ class UnitTasksPanelTest {
         compose.onNodeWithTag("tasks-more-backlog").performScrollTo().performClick()
         compose.onNodeWithText("Task 51").assertExists()
         compose.onNodeWithTag("tasks-filters").performScrollTo().performClick()
-        compose.onNodeWithText("Alice", useUnmergedTree = true).performClick()
+        compose.onNode(hasText("Alice") and hasClickAction()).performClick()
         compose.onNodeWithText("Task 1").assertDoesNotExist()
         compose.onNodeWithText("Task 51").assertExists()
     }

@@ -1,6 +1,9 @@
 package agency.android.organization.state
 
 import agency.android.client.organization.OrganizationChart
+import agency.android.organization.teamsUnder
+import agency.android.organization.tasks.*
+import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
@@ -11,12 +14,19 @@ import java.time.Instant
 
 /** No timer survives closing the page, backgrounding the app, or replacing the admitted session. */
 @Composable
-internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean, onBack: () -> Unit) {
+internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean, onBack: () -> Unit,
+    tasks: agency.android.client.organization.tasks.UnitTasks? = null) {
+    var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
+    var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
+    val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt)
+    val tasksVisible = taskRead is TasksReading.Answer && taskRead.read != TasksRead.Denied
+    val selected = if (tasksVisible) tab else "state"
     val teams = remember(chart, unit) { teamsUnder(chart, unit) }
     var agents by remember(source, chart.org, unit, teams) { mutableStateOf(emptyMap<String, UnitRead<List<AgentState>>>()) }
     var flows by remember(source, chart.org, unit, teams) { mutableStateOf(teams.associate { it.id to FlowReading() }) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(source, chart.org, unit, teams, lifecycle) {
+    LaunchedEffect(source, chart.org, unit, teams, lifecycle, selected) {
+        if (selected != "state") return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             teams.forEach { team ->
                 launch {
@@ -39,7 +49,10 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
             }
         }
     }
-    UnitPageFrame(chart, unit, showBack, onBack) { UnitStatePanel(chart, unit, agents, flows) }
+    UnitPageFrame(chart, unit, showBack, onBack, selected, tasksVisible, { tab = it }) {
+        if (selected == "tasks") UnitTasksPanel(chart, unit, taskRead) { attempt++ }
+        else UnitStatePanel(chart, unit, agents, flows)
+    }
 }
 
 private suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading): FlowReading {

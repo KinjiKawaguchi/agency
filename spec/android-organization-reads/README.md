@@ -39,10 +39,16 @@ credential installation does not publish a generation.
 python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --module OrganizationReads
 ```
 
-The operation is nondeterministically a chart, agent-state or activity read.
-All three kinds use the same before/after boundary; the model checks every kind
+The operation is nondeterministically a chart, agent-state, activity or tickets read.
+All four kinds use the same before/after boundary; the model checks every kind
 under the same interleavings. `AdmittedUnitStates.guarded` maps `Dispatch`,
 `Complete` and `FailSignIn` to `OrganizationReadBoundary.read`, just as
 `AdmittedOrganizations.chart` does. `AdmittedUnitStatesTest` breaks the production
 boundary for both unit resources and checks delegate replacement, disconnect and
 sign-in expiry. The model still does not prove the UI's polling or pagination.
+
+`AdmittedUnitTasks.read` applies the same boundary to the owner-only tickets
+read. `AdmittedUnitTasksTest` checks same-lease delegate replacement, disconnect
+during the read and sign-in expiry without expiring a replacement. The model
+does not decide which orgs or teams a viewer may read; client criteria pin the
+owner, capability, org and refusal gates separately.
