@@ -47,7 +47,8 @@ pub mod limits {
     /// One `data:` source of an `audio` in a mock's page, in characters of the attribute. The page is the author's and the node
     /// never reads it: a client takes out a source beyond this (`docs/protocol.md`, "Mocks", "Sound").
     pub const MOCK_AUDIO_SOURCE: usize = 40_000;
-    /// The only types a mock's `data:` audio source may have; a client takes out a source of another type.
+    /// The only types a mock's `data:` audio source may have; a client takes out a source of another type. The type is a label: a media
+    /// element picks its decoder by the bytes, so this does not narrow what is decoded (`docs/protocol.md`, "Sound").
     pub const MOCK_AUDIO_TYPES: [&str; 2] = ["audio/mp4", "audio/ogg"];
     /// The pages of the mocks of one view together, in bytes of canonical JSON, so that a view with many stays well
     /// within what a node takes from another (2 MiB): a view's mocks beyond it are left out, in the order of its
