@@ -1,6 +1,8 @@
 //! Bounded verification of acceptance gates. Assumptions are in docs/proto-proofs.md.
 #![allow(dead_code)] // Stub functions are referenced by Kani attributes.
 
+mod message_body;
+mod messages;
 mod signatures;
 mod succession;
 

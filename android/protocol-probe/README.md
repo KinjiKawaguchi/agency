@@ -79,24 +79,29 @@ outside a GitHub-hosted Linux runner, or without KVM.
 
 ## Measurements
 
-With public-key and two-phase envelope exports, the versions above pass all
+With public-key and two-phase envelope and message exports, the versions above pass all
 ELF LOAD, RELRO and ZIP alignment checks. Linux JNA accepts two public keys,
 rejects 21 encodings, and prepares and completes four pinned envelopes with
-Ed25519 and P-256 signatures. Invalid bodies and wrong-kind signatures are
+Ed25519 and P-256 signatures, plus three pinned messages (including a reply).
+Invalid bodies and wrong-kind signatures are
 rejected through the generated Kotlin API too.
 
 | APK | Baseline bytes | FFI bytes | Added bytes |
 | --- | ---: | ---: | ---: |
-| ARM64 | 20,488 | 1,017,155 | 996,667 |
-| x86_64 | 20,488 | 1,082,749 | 1,062,261 |
-| Universal | 20,488 | 1,967,650 | 1,947,162 |
+| ARM64 | 20,568 | 1,033,615 | 1,013,047 |
+| x86_64 | 20,568 | 1,099,209 | 1,078,641 |
+| Universal | 20,568 | 2,033,262 | 2,012,694 |
 
 Clean-output Android builds with warm dependency caches took
-17.81 seconds for the baseline and
-23.63 seconds for FFI. Native compilation took
-164.50 seconds for the Linux library and generator,
-37.93 seconds for ARM64 and
-29.64 seconds for x86_64. Toolchain downloads are excluded.
+15.17 seconds for the baseline and
+21.45 seconds for FFI. Native compilation took
+156.77 seconds for the Linux library and generator,
+39.44 seconds for ARM64 and
+33.05 seconds for x86_64. Toolchain downloads are excluded.
+
+The shrunk DEX retains all 16 JNI classes, 71 native function names and 17
+Structure field-order annotations. The success marker requires a nonzero
+message count as well as the key and envelope checks.
 
 The hosted runtime result is required for each measured set of exports. The
 workflow evidence records the current APK sizes, build times, and the fixture
