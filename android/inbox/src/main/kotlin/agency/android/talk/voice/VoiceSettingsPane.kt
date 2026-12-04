@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.LineBreak
 
 enum class VoiceAvailability { CHECKING, UNAVAILABLE, LOCAL, SERVICE, BOTH }
 
@@ -36,14 +37,15 @@ fun VoiceSettingsPane(choices: VoiceChoices, availability: VoiceAvailability, wo
                 Switch(choices.enabled, onEnabled, Modifier.testTag("voice-enabled")
                     .semantics { contentDescription = words.text("voice.use") })
             }
-            if (choices.enabled) VoiceSettingDetails(choices, availability, words, uiLanguage, onLanguage, onAgree)
+            if (choices.enabled) VoiceSettingDetails(choices, availability, words, uiLanguage, onLanguage, onAgree, onMode)
         }
     }
 }
 
 @Composable
 private fun VoiceSettingDetails(choices: VoiceChoices, availability: VoiceAvailability, words: TalkWords,
-    uiLanguage: String, onLanguage: (VoiceLanguage) -> Unit, onAgree: (VoiceLanguage) -> Unit) {
+    uiLanguage: String, onLanguage: (VoiceLanguage) -> Unit, onAgree: (VoiceLanguage) -> Unit,
+    onMode: (VoiceMode) -> Unit) {
     val language = choices.spokenLanguage(uiLanguage)
     Column {
         Text(words.text("voice.language"), style = MaterialTheme.typography.bodyMedium)
@@ -55,18 +57,36 @@ private fun VoiceSettingDetails(choices: VoiceChoices, availability: VoiceAvaila
             }
         }
     }
-    when (availability) {
-        VoiceAvailability.CHECKING -> VoiceSettingNote(words.text("voice.checking"))
-        VoiceAvailability.LOCAL, VoiceAvailability.BOTH -> VoiceSettingNote(words.text("voice.onDevice"))
-        VoiceAvailability.SERVICE -> Column(Modifier.testTag("voice-consent"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column {
+        Text(words.text("voice.mode"), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VoiceMode.entries.forEach { mode ->
+                FilterChip(choices.mode(language) == mode, { onMode(mode) }, shape = RoundedCornerShape(50), label = {
+                    Text(words.text(if (mode == VoiceMode.LOCAL) "voice.local" else "voice.service"))
+                })
+            }
+        }
+    }
+    VoiceModeDetails(choices, language, availability, words, onAgree)
+}
+
+@Composable
+private fun VoiceModeDetails(choices: VoiceChoices, language: VoiceLanguage, availability: VoiceAvailability,
+    words: TalkWords, onAgree: (VoiceLanguage) -> Unit) {
+    when {
+        availability == VoiceAvailability.CHECKING -> VoiceSettingNote(words.text("voice.checking"))
+        choices.mode(language) == VoiceMode.LOCAL -> VoiceSettingNote(words.text(
+            if (availability == VoiceAvailability.SERVICE) "voice.localUnavailable" else "voice.onDevice"))
+        availability == VoiceAvailability.LOCAL -> VoiceSettingNote(words.text("voice.serviceUnavailable"))
+        else -> Column(Modifier.testTag("voice-consent"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(words.text("voice.note"), style = MaterialTheme.typography.bodyMedium)
             if (choices.consented(language)) VoiceSettingNote(words.text("voice.agreed"))
             else Button(onClick = { onAgree(language) }) { Text(words.text("voice.agree")) }
         }
-        VoiceAvailability.UNAVAILABLE -> Unit
     }
 }
 
 @Composable
 private fun VoiceSettingNote(text: String) = Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading),
+    color = MaterialTheme.colorScheme.onSurfaceVariant)
