@@ -3,7 +3,7 @@ import type { TabAccess, TabProps } from '..'
 import { useApi } from '../../../api/context'
 import { outcomesQuery } from '../../../api/queries'
 import { isNotTheOwner } from '../../../outcomes/useOutcomesAccess'
-import { useReadDetail } from '../../../reading/useReadDetail'
+import { useReadDetail } from '../../../reading/useRead'
 
 /**
  * Whether the viewer has the results tab: the org's numbers are the owner's alone, so an org whose numbers the node refuses to the viewer (403, 404) has no tab. It is the

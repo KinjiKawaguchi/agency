@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { useReadDetail } from './useReadDetail'
+import { useReadDetail } from './useRead'
 
 const wrapper = (client: QueryClient) =>
   function Wrapper({ children }: { children: ReactNode }) {
