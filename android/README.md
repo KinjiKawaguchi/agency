@@ -344,8 +344,10 @@ android/gradlew -p android :inbox:testDebugUnitTest
 ```
 
 The unit tests include host-side Compose interactions with Robolectric. Its pinned
-Android 35 runtime is a Gradle dependency included in the CI cache; tests use
+Android 35 runtime is a Gradle dependency (`robolectricSdk`); tests use
 [offline runtime resolution](https://robolectric.org/configuring/#system-properties).
+CI keeps that jar in a cache of its own, keyed by its version, and hands the directory over with
+`-ProbolectricSdkDir`, so a run that finds it makes no request to Maven Central for it.
 The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,

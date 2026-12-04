@@ -103,6 +103,45 @@ jobs:
         with:
           cache: 'false'
           targets: aarch64-linux-android,x86_64-linux-android
+      # The tests' Android runtime (a jar of Maven Central) is kept apart from the Gradle cache, under a key of its version: a run that finds it makes no
+      # request to Central for it, and one that does not fetches it once and checks it against the checksum Central publishes. The cache is saved when the
+      # run passes, and a pull request reads the one main saved.
+      - name: Read the version of the Robolectric runtime the tests pin
+        id: robolectric-version
+        run: |
+          set -euo pipefail
+          versions="$(sed -n 's/.*robolectricSdk("org.robolectric:android-all-instrumented:\([^"]*\)").*/\1/p' android/app/build.gradle.kts android/inbox/build.gradle.kts | sort -u)"
+          test -n "$versions"
+          test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
+          printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+      - name: Cache the Robolectric runtime
+        id: robolectric-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/robolectric-sdk
+          key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
+      - name: Fetch the Robolectric runtime that is not cached
+        if: steps.robolectric-cache.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/robolectric-sdk"
+          name="android-all-instrumented-$VERSION.jar"
+          url="https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$VERSION/$name"
+          mkdir -p "$directory"
+          curl --fail --silent --show-error --location --retry 4 --retry-max-time 240 --output "$directory/$name" "$url"
+          printf '%s  %s\n' "$(curl --fail --silent --show-error --location --retry 4 --retry-max-time 240 "$url.sha256")" "$directory/$name" | sha256sum --check
+      - name: Point the tests at the Robolectric runtime
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+          CACHE_HIT: ${{ steps.robolectric-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/robolectric-sdk"
+          test -s "$directory/android-all-instrumented-$VERSION.jar"
+          printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
+          printf 'Robolectric runtime %s: %s\n' "$VERSION" "$([ "$CACHE_HIT" = true ] && echo 'from the cache, no request to Maven Central' || echo 'fetched and checked')" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
