@@ -111,6 +111,9 @@ public final class DevicesStore {
             await readHeldAtNode()
             loadFailure = nil
             isLoaded = true
+        } catch where DeskStore.isCancelled(error) {
+            // The reload (or the screen going away) replaced this read: it says nothing about the node, so what was shown stays.
+            return
         } catch {
             loadFailure = DeskStore.reason(error)
         }
