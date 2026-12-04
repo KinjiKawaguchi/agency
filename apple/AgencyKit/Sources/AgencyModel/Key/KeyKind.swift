@@ -70,7 +70,7 @@ public enum KeyProtection: Equatable, Sendable {
     }
 }
 
-/// A key that was in use on this device and is not in the Keychain now: it went with the passcode, or the app was restored to another phone.
+/// A key that was in use on this device and is not in the Keychain now: it went with the passcode, or the app was restored to another phone or a Mac was migrated.
 public struct KeyGone: Equatable, Sendable {
     /// The code of the key that was here, which the node still lists as a device of the person.
     public let previousCode: String
@@ -78,8 +78,8 @@ public struct KeyGone: Equatable, Sendable {
     public init(previousCode: String) { self.previousCode = previousCode }
 }
 
-/// Where the app keeps, outside the Keychain, which key it last used for a home node: the public key only, which is no secret. A key that
-/// takes the passcode goes with it, and without this note the app could not tell that from a first launch.
+/// Where the app keeps, outside the Keychain, which key it last used for a home node: the public key only, which is no secret. A key goes
+/// with the passcode, or does not follow a restore to another phone, and without this note the app could not tell that from a first launch.
 public protocol KeyNoteStorage: Sendable {
     func read(host: String) -> String?
     func write(_ publicKey: String, host: String)

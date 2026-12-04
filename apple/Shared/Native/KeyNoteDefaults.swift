@@ -2,7 +2,7 @@ import AgencyModel
 import Foundation
 
 /// Which key this app last used for a home node, kept in the app's defaults, outside the Keychain: the public key only, which is no secret. A key
-/// that takes the passcode goes when the passcode does, and this is what tells that from a first launch.
+/// goes when the passcode does, and does not follow a restore to another phone, and this is what tells that from a first launch.
 struct KeyNoteDefaults: KeyNoteStorage {
     private func name(_ host: String) -> String { "keyNote.\(host)" }
 

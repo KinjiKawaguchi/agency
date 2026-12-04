@@ -104,17 +104,16 @@ struct KeyLoaderTests {
         #expect(made == .faceIDOrPasscode)
     }
 
-    @Test("a key that takes the passcode is noted when it is in use or made, and one made to take the biometry alone is not")
-    func noteIsOfTheKeyThatGoesWithThePasscode() async {
+    @Test("the key in use is noted whatever its kind, so that a restore to another phone, or a Mac after a migration, takes the path of a key that is gone")
+    func noteIsOfEveryKey() async {
         let made = MemoryNotes()
         _ = await load(ScriptedVault(reads: [.notFound]), notes: made)
-        #expect(made.current == key.string, "a key made now takes the passcode")
-        let stored = MemoryNotes()
-        _ = await load(ScriptedVault(reads: [.found(handle, .touchIDOrPasscode)]), notes: stored)
-        #expect(stored.current == key.string)
-        let earlier = MemoryNotes()
-        _ = await load(ScriptedVault(reads: [.found(handle, .faceID)]), notes: earlier)
-        #expect(earlier.current == nil, "that key survives the passcode's removal, so there is nothing to tell apart")
+        #expect(made.current == key.string, "a key made now")
+        for protection in [KeyProtection.faceIDOrPasscode, .touchIDOrPasscode, .passcode, .faceID, .touchID, .touchIDOrPassword] {
+            let stored = MemoryNotes()
+            _ = await load(ScriptedVault(reads: [.found(handle, protection)]), notes: stored)
+            #expect(stored.current == key.string, "\(protection)")
+        }
     }
 
     @Test("a key that was in use and is gone from the Keychain is told, with the code of the one the node still lists, and none is made by itself")

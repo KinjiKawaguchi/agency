@@ -55,12 +55,12 @@ extension Ja {
             public static let makeExplain = "使えない鍵は残したまま、新しい鍵を作って、このアプリをもう一度追加します。追加するまで、このアプリでは決定も、コメントもできません。"
         }
 
-        /// The screen for a key that was in use and is gone from this phone: with the passcode, or because the app was restored to another phone.
+        /// The screen for a key that was in use and is gone from this device: with the passcode, or because the app was restored to another phone or a Mac was migrated.
         /// It is not made again by itself, since a new key is a new device to the node and the old one stays listed.
         public enum Gone {
             public static let title = "このアプリの鍵がなくなりました"
             public static func explain(previousCode: String) -> String {
-                "決定に署名する鍵が、この iPhone や iPad から消えています。パスコードを消した、または別の iPhone や iPad に復元した、などが考えられます。鍵は自動では作りません。ノードには、前の鍵（照合コード \(previousCode)）が、追加されたブラウザやアプリとして残っています。その鍵は、もう署名できません。"
+                "決定に署名する鍵が、このアプリから消えています。パスコードを消した、または別の iPhone、iPad、Mac に復元した、などが考えられます。鍵は自動では作りません。ノードには、前の鍵（照合コード \(previousCode)）が、追加されたブラウザやアプリとして残っています。その鍵は、もう署名できません。"
             }
             public static let make = "新しい鍵を作る"
             public static let makeExplain = "新しい鍵を作って、このアプリをもう一度追加します。追加したあと、ほかのブラウザやアプリの一覧から、前の鍵を外してください。追加するまで、このアプリでは決定も、コメントもできません。"

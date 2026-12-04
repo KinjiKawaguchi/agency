@@ -43,7 +43,7 @@ public enum KeyLoad: Sendable {
     case ready(any DeviceSigner, KeyProtection)
     /// A key is stored and cannot be used now. Nothing was replaced; the person chooses to try again or to make a new key.
     case unusable(KeyProblem)
-    /// A key that took the passcode was in use and the Keychain has none now. None is made by itself: the person is told and chooses.
+    /// A key was in use and the Keychain has none now. None is made by itself: the person is told and chooses.
     case gone(KeyGone)
     /// There is no key and none could be made (no Secure Enclave, or its protection could not be set): the desk can only be read.
     case cannotMake(String)
@@ -117,9 +117,10 @@ public struct KeyLoader: Sendable {
         }
     }
 
-    /// A key that is in use. One that goes with the passcode is noted, so that its going is known.
+    /// A key that is in use is noted, whatever its kind, so that its going is known: with the passcode, or because the app was restored to another phone or a Mac
+    /// was migrated, where no key follows the defaults.
     private func ready(_ signer: any DeviceSigner, _ protection: KeyProtection, host: String) -> KeyLoad {
-        if protection.kind.isDestroyedWithPasscode { notes.write(signer.publicKey.string, host: host) }
+        notes.write(signer.publicKey.string, host: host)
         return .ready(signer, protection)
     }
 
