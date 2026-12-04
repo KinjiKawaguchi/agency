@@ -181,6 +181,7 @@ fn copied(n: usize, at: &str) -> CopiedMessage {
     let mut id_bytes = [7; 16];
     id_bytes[..2].copy_from_slice(&bytes);
     CopiedMessage {
+        via: None,
         message: MessageFromAgent {
             id: EnvelopeId::from_bytes(id_bytes),
             org: id("acme"),

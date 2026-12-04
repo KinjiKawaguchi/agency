@@ -5,7 +5,12 @@ const KEY = 'agency.voice'
 
 describe('what the owner chose about voice', () => {
   beforeEach(() => window.localStorage.clear())
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    // A browser that keeps nothing leaves the choice held in the module until a write that works: this is that write, so no test starts with what another held.
+    const { result } = renderHook(() => useVoiceSettings('en'))
+    act(() => result.current.setOff(false))
+  })
 
   it('is on, in the page’s language, with nothing agreed to, when nothing was kept', () => {
     const { result } = renderHook(() => useVoiceSettings('ja'))
