@@ -9,7 +9,7 @@ import Testing
 struct UnitTasksWordsTieTests {
     private typealias Pair = (key: String, args: [String], app: String)
 
-    private static func pairs() -> [Pair] { heads() + filters() + rows() + notices() + states() }
+    private static func pairs() -> [Pair] { heads() + filters() + rows() + details() + notices() + states() }
 
     private static func heads() -> [Pair] {
         typealias W = Ja.UnitTasks
@@ -39,6 +39,17 @@ struct UnitTasksWordsTieTests {
             ("board.label", [], W.Board.label), ("board.more", ["12"], W.Board.more("12")),
             ("projectHeads.project", [], W.ProjectHeads.project), ("projectHeads.owner", [], W.ProjectHeads.owner), ("projectHeads.done", [], W.ProjectHeads.done),
             ("progress", ["2", "5"], W.progress("2", "5")), ("progressOf", ["Forms"], W.progressOf("Forms")),
+        ]
+        return list
+    }
+
+    private static func details() -> [Pair] {
+        typealias W = Ja.UnitTasks.Detail
+        let list: [Pair] = [
+            ("detail.back", [], W.back), ("detail.backTo", ["タスク"], W.backTo("タスク")), ("detail.textOnBoard", [], W.textOnBoard), ("detail.properties", [], W.properties),
+            ("detail.state", [], W.state), ("detail.priority", [], W.priority), ("detail.assignee", [], W.assignee), ("detail.project", [], W.project), ("detail.none", [], W.none),
+            ("detail.team", [], W.team), ("detail.points", [], W.points), ("detail.pullRequests", [], W.pullRequests), ("detail.openPullRequests", ["3"], W.openPullRequests("3")),
+            ("detail.noPullRequests", [], W.noPullRequests), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
         ]
         return list
     }
@@ -80,11 +91,7 @@ struct UnitTasksWordsTieTests {
         "detail.activityUnavailable",
         "detail.aim",
         "detail.aimUnread",
-        "detail.assignee",
-        "detail.back",
-        "detail.backTo",
         "detail.cannotChange",
-        "detail.effectiveFromProject",
         "detail.event.itemAdded.else",
         "detail.event.itemAdded.if",
         "detail.event.prMerged.else",
@@ -95,23 +102,12 @@ struct UnitTasksWordsTieTests {
         "detail.lead",
         "detail.noActivity",
         "detail.noAim",
-        "detail.noPullRequests",
         "detail.noTargetOf",
         "detail.noTasks",
-        "detail.none",
-        "detail.openPullRequests",
-        "detail.points",
-        "detail.priority",
         "detail.progress",
         "detail.progressEnd",
-        "detail.project",
-        "detail.properties",
-        "detail.pullRequests",
         "detail.readAgain",
-        "detail.state",
         "detail.tally",
-        "detail.team",
-        "detail.textOnBoard",
         "newTask.cancel",
         "newTask.count",
         "newTask.create",

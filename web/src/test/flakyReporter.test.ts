@@ -6,9 +6,16 @@ import { join } from 'node:path'
 const report = join(mkdtempSync(join(tmpdir(), 'flaky-')), 'flaky-tests.txt')
 process.env.FLAKY_REPORT = report
 
-const read = () => (existsSync(report) ? readFileSync(report, 'utf8') : '')
+const readAll = () => (existsSync(report) ? readFileSync(report, 'utf8') : '')
+// The report is one file for the whole file of tests, so each test reads what was written since it began, whatever the tests before it wrote.
+let startedAt = 0
+const read = () => readAll().slice(startedAt)
 
 describe('the reports of the tests that passed only on a retry', () => {
+  beforeEach(() => {
+    startedAt = readAll().length
+  })
+
   it('writes down a unit test that passed after a retry, and not one that passed first time or failed', async () => {
     const { default: FlakyReporter } = await import('./flakyReporter')
     const reporter = new FlakyReporter()

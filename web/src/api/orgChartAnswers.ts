@@ -53,10 +53,12 @@ function memberOf(raw: unknown): ChartMember {
   const unit = optionalText(given.unit, 'member unit')
   const reportsTo = optionalText(given.reportsTo, 'reports to')
   const team = optionalText(given.team, 'member team')
+  if (given.role !== undefined && given.role !== 'member' && given.role !== 'answerer') throw new MalformedAnswer('member role')
   return {
     id: text(given.id, 'member id'),
     label: printable(text(given.label, 'member label')),
     kind: given.kind,
+    ...(given.role === undefined ? {} : { role: given.role }),
     ...(unit === undefined ? {} : { unit }),
     ...(reportsTo === undefined ? {} : { reportsTo }),
     heads: given.heads.map((head) => text(head, 'member head')),

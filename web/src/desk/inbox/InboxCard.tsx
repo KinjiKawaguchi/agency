@@ -6,6 +6,7 @@ import { hitOf } from './conditions'
 import type { RequestEntry, SignEntry } from './entries'
 import { deciderOf, placeOf } from './entries'
 import { Marked } from './Marked'
+import { ViaMark } from './ViaMark'
 
 interface RequestCardProps {
   entry: RequestEntry
@@ -49,8 +50,11 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
   return (
     <button className={`inbox-card${isSelected ? ' is-selected' : ''}`} type="button" role="option" aria-selected={isSelected} onClick={onSelect}>
       <span className="inbox-card-top">
-        <span className="inbox-tag">
-          <Marked text={placeOf(entry, isManyOrgs)} query={query} />
+        <span className="inbox-card-tags">
+          <span className="inbox-tag">
+            <Marked text={placeOf(entry, isManyOrgs)} query={query} />
+          </span>
+          <ViaMark request={request} />
         </span>
         <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
       </span>
