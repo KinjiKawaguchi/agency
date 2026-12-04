@@ -83,10 +83,40 @@
     "invariant": "NoReopenBeforeDiscard",
     "edits": [
       [
-        "phase = \"left\" /\\ pendingCleanup = {}",
+        "phase = \"left\" /\\ pendingCleanup = {} /\\ ~journal",
         "phase = \"left\""
       ]
     ],
     "break": "admit before cleanup finishes"
+  },
+  {
+    "break": "lose durable intent",
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "journal' = TRUE /\\ intent' = TRUE",
+        "journal' = FALSE /\\ intent' = TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "forget intent on restart",
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "pendingCleanup' = IF journal THEN Stores ELSE {}",
+        "pendingCleanup' = {}"
+      ]
+    ]
+  },
+  {
+    "break": "clear journal before both stores",
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "Complete == /\\ phase = \"left\" /\\ journal /\\ pendingCleanup = {}",
+        "Complete == /\\ phase = \"left\" /\\ journal"
+      ]
+    ]
   }
 ]

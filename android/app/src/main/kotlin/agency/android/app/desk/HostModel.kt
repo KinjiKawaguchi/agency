@@ -142,6 +142,11 @@ internal class HostModel(
     }
 
     private suspend fun removeRetiredScopes() {
+        talkStorage?.retireHomes(retiredTalkHomes, io) { origin ->
+            withContext(io) { admission.forget(NodeAddress.parse(origin)) }
+            retiredAdmissions = retiredAdmissions - origin
+        }
+        retiredTalkHomes = emptySet()
         for (origin in retiredAdmissions) {
             withContext(io) { admission.forget(NodeAddress.parse(origin)) }
             retiredAdmissions = retiredAdmissions - origin
@@ -149,10 +154,6 @@ internal class HostModel(
         for (origin in retiredHomeOutboxes) {
             decisions?.forgetHome(origin)
             retiredHomeOutboxes = retiredHomeOutboxes - origin
-        }
-        for (origin in retiredTalkHomes) {
-            talkStorage?.removeHome(origin, io)
-            retiredTalkHomes = retiredTalkHomes - origin
         }
         for (scope in retiredScopes) {
             decisions?.forget(scope)

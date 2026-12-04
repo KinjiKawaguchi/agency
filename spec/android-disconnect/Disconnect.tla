@@ -9,10 +9,10 @@ Snapshots == {Empty,
     [Empty EXCEPT !.messages = "other"], [Empty EXCEPT !.revision = "other", !.messages = "kept"]}
 VerifiedEmpty(s) == s.decisions = "empty" /\ s.messages = "empty" /\ s.drafts = "empty"
 None == [decisions |-> "none", messages |-> "none", drafts |-> "none", revision |-> "none"]
-VARIABLES turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, reopened
-vars == <<turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, reopened>>
+VARIABLES turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, reopened, journal, intent
+vars == <<turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, reopened, journal, intent>>
 Stores == {"messages", "drafts"}
-Init == /\ pendingCleanup = Stores /\ disk = Stores /\ reopened = FALSE
+Init == /\ pendingCleanup = Stores /\ disk = Stores /\ reopened = FALSE /\ journal = FALSE /\ intent = FALSE
         /\ turn = 0 /\ phase = "idle" /\ pending = {}
         /\ previous = [i \in 1..3 |-> None] /\ shown = None
         /\ snapshot = Empty /\ consented = TRUE /\ fresh = TRUE
@@ -20,12 +20,12 @@ Begin == /\ phase \in {"idle", "confirm"} /\ turn < 3
          /\ turn' = turn + 1 /\ phase' = "checking"
          /\ pending' = pending \cup {turn + 1}
          /\ previous' = [previous EXCEPT ![turn + 1] = shown]
-         /\ UNCHANGED <<shown, snapshot, consented, fresh, pendingCleanup, disk, reopened>>
+         /\ UNCHANGED <<shown, snapshot, consented, fresh, pendingCleanup, disk, reopened, journal, intent>>
 Cancel == /\ phase \in {"checking", "confirm"} /\ turn < 3
           /\ turn' = turn + 1 /\ phase' = "idle" /\ shown' = None
-          /\ UNCHANGED <<pending, previous, snapshot, consented, fresh, pendingCleanup, disk, reopened>>
+          /\ UNCHANGED <<pending, previous, snapshot, consented, fresh, pendingCleanup, disk, reopened, journal, intent>>
 Change == /\ phase # "left" /\ snapshot' \in Snapshots
-          /\ UNCHANGED <<turn, phase, pending, previous, shown, consented, fresh, pendingCleanup, disk, reopened>>
+          /\ UNCHANGED <<turn, phase, pending, previous, shown, consented, fresh, pendingCleanup, disk, reopened, journal, intent>>
 Finish(ticket) ==
     /\ ticket \in pending
     /\ pending' = pending \ {ticket}
@@ -40,17 +40,28 @@ Finish(ticket) ==
                     (previous[ticket] # None /\ previous[ticket] = snapshot)))
                /\ fresh' = (fresh /\ (ticket = turn /\ phase = "checking"))
           ELSE UNCHANGED <<phase, shown, consented, fresh>>
-    /\ UNCHANGED <<turn, previous, snapshot, pendingCleanup, disk, reopened>>
-Retire(kind) == /\ phase = "left" /\ kind \in pendingCleanup
+    /\ UNCHANGED <<turn, previous, snapshot, pendingCleanup, disk, reopened, journal, intent>>
+Retire(kind) == /\ phase = "left" /\ journal /\ kind \in pendingCleanup
                 /\ pendingCleanup' = pendingCleanup \ {kind}
                 /\ disk' = disk \ {kind}
-                /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, reopened>>
-Reopen == /\ phase = "left" /\ pendingCleanup = {} /\ ~reopened
+                /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, reopened, journal, intent>>
+Reopen == /\ phase = "left" /\ pendingCleanup = {} /\ ~journal /\ ~reopened
           /\ reopened' = TRUE
-          /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk>>
-Next == Reopen \/ (\E kind \in Stores: Retire(kind)) \/ Begin \/ Cancel \/ Change \/ (\E ticket \in 1..3: Finish(ticket))
+          /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, journal, intent>>
+Persist == /\ phase = "left" /\ ~intent
+           /\ journal' = TRUE /\ intent' = TRUE
+           /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, reopened>>
+Complete == /\ phase = "left" /\ journal /\ pendingCleanup = {}
+            /\ journal' = FALSE
+            /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, pendingCleanup, disk, reopened, intent>>
+Restart == /\ phase = "left" /\ intent
+           /\ pendingCleanup' = IF journal THEN Stores ELSE {}
+           /\ reopened' = FALSE
+           /\ UNCHANGED <<turn, phase, pending, previous, shown, snapshot, consented, fresh, disk, journal, intent>>
+Next == Persist \/ Complete \/ Restart \/ Reopen \/ (\E kind \in Stores: Retire(kind)) \/ Begin \/ Cancel \/ Change \/ (\E ticket \in 1..3: Finish(ticket))
 Spec == Init /\ [][Next]_vars
-TypeOK == /\ pendingCleanup \subseteq Stores /\ disk \subseteq Stores /\ reopened \in BOOLEAN
+TypeOK == /\ journal \in BOOLEAN /\ intent \in BOOLEAN
+          /\ pendingCleanup \subseteq Stores /\ disk \subseteq Stores /\ reopened \in BOOLEAN
           /\ turn \in 0..3 /\ phase \in {"idle", "checking", "confirm", "left"}
           /\ pending \subseteq 1..3 /\ previous \in [1..3 -> Snapshots \cup {None}]
           /\ shown \in Snapshots \cup {None} /\ snapshot \in Snapshots

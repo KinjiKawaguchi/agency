@@ -16,19 +16,29 @@ ticket; the implementation consumes its ticket before acting.
 
 The inspector must serialize its callback and session invalidation with delivery,
 and supply immutable home-wide identities/revisions for all affected accounts.
-`Retire` maps to `HostTalkStorage.removeHome`, called by
+`Retire` maps to each store removal inside `HostTalkStorage.retireHomes`, called by
 `HostModel.removeRetiredScopes`; `Reopen` maps to admission after that cleanup.
 The two stores must finish discarding before a new session opens. A failed cleanup
 leaves it pending; another attempt may finish it. The model includes two stores
 and tests both omitted removals and early admission. No old session writes after
 retirement begins: the host invalidates the session and joins its old operations.
 
-The model assumes atomic per-store retirement and the inspector contract. It does
-not prove filesystem enumeration, durable sync, process-death recovery between
-store retirements, or cancellation of an already dispatched HTTP request.
+`Persist` maps to `FileTalkRetirements.begin`: durable intent precedes credential
+and store removal. `Complete` deletes that intent only after all removals succeed.
+`Restart` loses volatile progress and reloads the intent; if it remains, both
+stores must be retired again before admission. It can occur between either
+removal or before/after completion, arbitrarily often within the finite state
+space. `intent` is a ghost variable delimiting the durable commit point, not an
+extra implementation file. A crash before the first durable intent is outside
+this recovery guarantee. File-write failure must start no destructive step.
+
+The model assumes atomic durable marker operations, atomic per-store retirement,
+and the inspector contract. It does not prove filesystem enumeration, fsync
+semantics, device power-loss behavior, or cancellation of an already dispatched HTTP request.
 The message and draft stores and delivery controller have their own models.
 
 Run `python3 -I scripts/ci/check_tla.py --spec-dir spec/android-disconnect --module Disconnect`.
-Nine deliberate breaks exercise ignored categories, unknown treated as zero,
-missing snapshot recheck, stale callbacks, omitted store retirement and early admission. JVM criteria separately
+Twelve deliberate breaks exercise ignored categories, unknown treated as zero,
+missing snapshot recheck, stale callbacks, omitted store retirement, early admission, lost intent, skipped recovery and
+premature journal completion. JVM criteria separately
 exercise cancellation, replaced callbacks, exact identities and the approved words.

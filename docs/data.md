@@ -114,3 +114,18 @@ This component is not yet connected to the sending host. That host must attempt
 draft writes on edits and discard the home's drafts on disconnect. A failed
 draft write is a convenience failure and must not block Send; retaining the
 signed message before transmission is a separate requirement.
+
+## Android talk retirement
+
+The app's private, backup-excluded `talk-retirements` directory contains
+`<sha256-of-origin>.pending` files. Each holds only the canonical home origin,
+bounded to 2 KiB. No credential, account, message text or signed document is
+copied into this journal. A synchronized temporary file is atomically renamed
+before any credential or retained-data deletion begins. Its intent survives
+process restarts until admission credentials, signed messages and
+drafts for that home have been discarded. The app replays all unfinished
+retirements before a new connection; unreadable records block connection rather
+than imply that there is nothing left. Completing retirement removes the intent.
+An interrupted pre-rename temporary file may remain until app data is cleared;
+it holds only the origin and is not a committed retirement. Clearing app data
+removes the entire journal. Nothing in it is sent to a node.

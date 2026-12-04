@@ -7,7 +7,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Serializes home inspection and retirement. No writer may outlive its admitted session. */
-internal class HostTalkStorage(val messages: MessageStore, val drafts: MessageDraftStore) {
+internal class HostTalkStorage(val messages: MessageStore, val drafts: MessageDraftStore,
+    private val retirements: FileTalkRetirements) {
     private val gate = Mutex()
 
     suspend fun inspect(origin: String, io: CoroutineDispatcher, complete: suspend (TalkHomeSnapshot) -> Unit) = gate.withLock {
@@ -20,9 +21,22 @@ internal class HostTalkStorage(val messages: MessageStore, val drafts: MessageDr
         complete(snapshot)
     }
 
-    suspend fun removeHome(origin: String, io: CoroutineDispatcher) = gate.withLock {
+    /** Persist intent before removing credentials; replay it before every new admission. */
+    suspend fun retireHomes(origins: Set<String>, io: CoroutineDispatcher,
+        retireOtherStores: suspend (String) -> Unit) = gate.withLock {
         try {
-            withContext(io) { messages.removeHome(origin); drafts.removeHome(origin) }
+            val pending = withContext(io) {
+                origins.forEach(retirements::begin)
+                retirements.pending()
+            }
+            for (origin in pending) {
+                retireOtherStores(origin)
+                withContext(io) {
+                    messages.removeHome(origin)
+                    drafts.removeHome(origin)
+                    retirements.complete(origin)
+                }
+            }
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { throw TalkRetirementIncomplete() }
     }

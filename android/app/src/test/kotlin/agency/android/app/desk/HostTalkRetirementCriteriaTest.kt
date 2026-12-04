@@ -6,6 +6,7 @@ import agency.android.app.enrollment.*
 import agency.android.app.talk.drafts.*
 import agency.android.app.talk.outbox.*
 import agency.android.app.talk.storage.HostTalkStorage
+import agency.android.app.talk.storage.FileTalkRetirements
 import agency.android.client.node.*
 import agency.android.client.talk.ConversationKey
 import java.io.File
@@ -47,7 +48,8 @@ class HostTalkRetirementCriteriaTest {
             }
         }
         return HostModel(admission, Enrollment(FakeKeys()), dispatcher,
-            talkStorage = HostTalkStorage(store, drafts())).also { model = it; it.connect(f.scope.origin) }
+            talkStorage = HostTalkStorage(store, drafts(),
+                FileTalkRetirements(File(temporary.root, "retirements"), syncDirectory = ::sync))).also { model = it; it.connect(f.scope.origin) }
     }
     private fun keep(scope: KeyScope = f.scope) = messages().let {
         requireNotNull(it.write(it.read(scope), listOf(f.entry(account = scope.account))))

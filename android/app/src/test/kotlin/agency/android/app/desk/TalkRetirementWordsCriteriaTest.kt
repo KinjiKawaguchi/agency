@@ -6,6 +6,7 @@ import agency.android.app.enrollment.Enrollment
 import agency.android.app.talk.drafts.*
 import agency.android.app.talk.outbox.*
 import agency.android.app.talk.storage.HostTalkStorage
+import agency.android.app.talk.storage.FileTalkRetirements
 import agency.android.inbox.InboxTheme
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -98,6 +99,6 @@ private class RetirementWordsFixture(directory: File) {
             if (fail) throw DraftUnavailable()
             drafts.removeHome(origin)
         }
-    })
+    }, FileTalkRetirements(File(directory, "retirements"), syncDirectory = {}))
     val model = HostModel(Admission { opens++; FakeNode() }, Enrollment(FakeKeys()), Dispatchers.Main, talkStorage = storage)
 }

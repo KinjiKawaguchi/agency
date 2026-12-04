@@ -681,6 +681,16 @@ home remains, and old write tickets cannot restore discarded data.
 
 The host still has no composer or message delivery writer. Integrating one must
 serialize its writes with inspection and join its jobs before retirement. The
-host's pending-home list is process-local; process-death recovery between the two
-store retirements is not provided by this slice. Each store's own generation
-marker completes its interrupted cleanup on reopen.
+home retirement journal is durable. Before removing credentials, messages or
+drafts, it records the canonical home origin in the private,
+backup-excluded `talk-retirements/<sha256-of-origin>.pending` file. The file holds
+no account, key, message or draft. After both stores and the credential finish
+deletion, the intent is removed. Every connection first replays all
+pending homes, including after a process restart; a bad journal blocks admission
+with the same discard-unfinished status. Marker writes, renames and deletions are
+synchronized. An intent that could not be written starts no destructive operation;
+a process death before that durable commit point cannot be recovered. Each store's
+own generation marker also completes its interrupted cleanup on reopen.
+The restart criteria reopen fresh store and host objects over the same real files;
+the state model checks recovery between the two removals. They assume one app
+process and a filesystem honoring atomic rename and synchronization.
