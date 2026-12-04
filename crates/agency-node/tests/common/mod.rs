@@ -8,6 +8,7 @@ pub mod evaluation;
 pub mod guests;
 pub mod handoff;
 pub mod oidc_issuer;
+pub mod plugin_reads;
 pub mod plugins;
 pub mod port;
 pub mod talk;

@@ -1,5 +1,5 @@
 //! The owner's plugin routes ("Plugins" in docs/protocol.md, "The routes"): the list of what `config.json` makes
-//! available, the switches, and the attachments to units. The owner's alone, a read too, since what a plugin reads
+//! available, the switches, the attachments to units, and the panels of a unit and the marks of an org. The owner's alone, a read too, since what a plugin reads
 //! is business data. A request names a plugin by its id; the use cases are `agency_core::plugins`.
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::plugins;
@@ -16,6 +16,8 @@ const LIST: &str = "/api/plugins";
 const ON: &str = "/api/plugins/{plugin}/on";
 const OFF: &str = "/api/plugins/{plugin}/off";
 const ATTACHMENT: &str = "/api/orgs/{org}/units/{unit}/plugins/{plugin}";
+const ORG_PLUGINS: &str = "/api/orgs/{org}/plugins";
+const UNIT_PLUGINS: &str = "/api/orgs/{org}/units/{unit}/plugins";
 const OWNER_ONLY: &str = "only the node's owner reads and changes its plugins";
 
 pub(super) const ROUTES: &[Route] = &[
@@ -24,6 +26,8 @@ pub(super) const ROUTES: &[Route] = &[
     Route::post(OFF).owner_only(OWNER_ONLY),
     Route::put(ATTACHMENT).owner_only(OWNER_ONLY),
     Route::delete(ATTACHMENT).owner_only(OWNER_ONLY),
+    Route::get(ORG_PLUGINS).owner_only(OWNER_ONLY),
+    Route::get(UNIT_PLUGINS).owner_only(OWNER_ONLY),
 ];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
@@ -32,6 +36,8 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
         .route(ON, post(post_on))
         .route(OFF, post(post_off))
         .route(ATTACHMENT, put(put_attachment).delete(delete_attachment))
+        .route(ORG_PLUGINS, get(get_org_plugins))
+        .route(UNIT_PLUGINS, get(get_unit_plugins))
 }
 
 /// Whether the variable `env` of the node's process holds a key: set, and long enough to be passed.
@@ -87,6 +93,20 @@ async fn delete_attachment(
     };
     match plugins::detach(&api.node, &org, &unit, &plugin).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(error) => respond::<()>(Err(error)),
+    }
+}
+
+async fn get_org_plugins(api: Shared, Path(org): Path<String>) -> Response {
+    match parse_id(&org) {
+        Ok(org) => respond(plugins::org_plugins(&api.node, &org)),
+        Err(error) => respond::<()>(Err(error)),
+    }
+}
+
+async fn get_unit_plugins(api: Shared, Path((org, unit)): Path<(String, String)>) -> Response {
+    match (|| Ok((parse_id(&org)?, parse_id(&unit)?)))() {
+        Ok((org, unit)) => respond(plugins::unit_plugins(&api.node, &org, &unit)),
         Err(error) => respond::<()>(Err(error)),
     }
 }

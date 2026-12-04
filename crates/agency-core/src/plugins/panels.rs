@@ -1,0 +1,293 @@
+//! What the owner reads of the plugins' reads ("The routes" of "Plugins" in docs/protocol.md): the panels of a unit,
+//! attached to it or to a unit above it, and the attachments of an org for its tree. A panel shows the kept answer as
+//! the plugin gave it; the node evaluates the rules against it, and a rule nothing was read for is `unknown`, never
+//! `ok`.
+use super::reads::{reading, AttachmentOf, Reading};
+use super::PluginState;
+use crate::config::PluginConfig;
+use crate::error::{Error, Result};
+use crate::node::Node;
+use agency_proto::clock::{self, Duration, OffsetDateTime};
+use agency_proto::org::OrgDefinition;
+use agency_proto::plugin::{
+    evaluate, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState, PluginAttachment,
+    ReadAnswer, RuleSpec, RuleState, UnitPlugins, UnreadableReason,
+};
+use agency_proto::target::TargetValue;
+use agency_proto::Id;
+
+/// A kept answer older than this many intervals is `stale`.
+const STALE_AFTER_INTERVALS: i32 = 3;
+
+/// `GET /api/orgs/<org>/units/<unit>/plugins`: a panel for each plugin that is on and attached to `unit` or to a unit
+/// above it, the nearest first.
+pub fn unit_plugins(node: &Node, org: &Id, unit: &Id) -> Result<UnitPlugins> {
+    let definition = in_units(node, org)?;
+    let above = unit_and_above(&definition, unit)
+        .ok_or_else(|| Error::not_found(format!("no unit {unit} in org {org}")))?;
+    let state = node.store().plugin_state()?;
+    let shown = shown(node, org, &state, &definition);
+    let panels = above
+        .iter()
+        .flat_map(|one| {
+            shown
+                .iter()
+                .filter(move |(attachment, _)| &attachment.unit == one)
+        })
+        .map(|(attachment, plugin)| panel(node, attachment, plugin))
+        .collect();
+    Ok(UnitPlugins {
+        org: org.clone(),
+        unit: unit.clone(),
+        panels,
+    })
+}
+
+/// `GET /api/orgs/<org>/plugins`: each shown attachment of the org, with its panel's state and how many of its rules
+/// are broken and unknown, for the org tree's marks.
+pub fn org_plugins(node: &Node, org: &Id) -> Result<OrgPlugins> {
+    let definition = in_units(node, org)?;
+    let state = node.store().plugin_state()?;
+    let attachments = shown(node, org, &state, &definition)
+        .iter()
+        .map(|(attachment, plugin)| {
+            let panel = panel(node, attachment, plugin);
+            let count = |wanted: RuleState| {
+                let rules = panel.rules.iter().filter(|rule| rule.state == wanted);
+                u32::try_from(rules.count()).unwrap_or(u32::MAX)
+            };
+            OrgAttachment {
+                unit: attachment.unit.clone(),
+                plugin: attachment.plugin.clone(),
+                state: panel.state,
+                broken: count(RuleState::Broken),
+                unknown: count(RuleState::Unknown),
+            }
+        })
+        .collect();
+    Ok(OrgPlugins {
+        org: org.clone(),
+        attachments,
+    })
+}
+
+/// The definition of `org`, which this node has and which is written in units; 404 otherwise.
+fn in_units(node: &Node, org: &Id) -> Result<OrgDefinition> {
+    node.store()
+        .load_org_shared(org)
+        .map(|current| current.body.clone())
+        .filter(OrgDefinition::is_in_units)
+        .ok_or_else(|| Error::not_found(format!("no org {org} written in units")))
+}
+
+/// `unit` and the units above it, the nearest first; none when the definition does not name it. A chain is never
+/// longer than the definition's units, so a definition with a loop ends.
+fn unit_and_above(definition: &OrgDefinition, unit: &Id) -> Option<Vec<Id>> {
+    let parent_of = |id: &Id| {
+        definition
+            .units()
+            .find(|one| &one.id == id)
+            .map(|one| one.parent)
+    };
+    let mut chain = vec![unit.clone()];
+    let mut parent = parent_of(unit)?;
+    while let Some(next) = parent.filter(|next| !chain.contains(next)) {
+        parent = parent_of(&next).flatten();
+        chain.push(next);
+    }
+    Some(chain)
+}
+
+/// The attachments of `org` that are shown: of a plugin that is on and available, on a unit the definition names.
+fn shown(
+    node: &Node,
+    org: &Id,
+    state: &PluginState,
+    definition: &OrgDefinition,
+) -> Vec<(PluginAttachment, PluginConfig)> {
+    let config = node.config();
+    state
+        .on_in(org)
+        .filter(|one| super::names_unit(definition, &one.unit))
+        .filter_map(|one| Some((one.clone(), config.plugin(&one.plugin)?.clone())))
+        .collect()
+}
+
+fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> Panel {
+    let read = reading(node, &AttachmentOf::of(attachment));
+    let every = Duration::seconds(i64::from(attachment.every_seconds));
+    let (state, reason) = panel_state(&read, every, node.now());
+    let answer = matches!(state, PanelState::Ok | PanelState::Stale)
+        .then(|| read.kept.as_ref())
+        .flatten();
+    let rules = node
+        .plugin_descriptions()
+        .of(plugin)
+        .map(|described| described.rules)
+        .unwrap_or_default();
+    Panel {
+        plugin: attachment.plugin.clone(),
+        label: plugin
+            .label
+            .clone()
+            .unwrap_or_else(|| plugin.id.to_string()),
+        reads: plugin.reads.clone().unwrap_or_default(),
+        unit: attachment.unit.clone(),
+        every_seconds: attachment.every_seconds,
+        state,
+        reason,
+        read_at: answer.map(|kept| kept.read_at.clone()),
+        parts: answer.map(|kept| kept.answer.parts.clone()),
+        rules: rules
+            .iter()
+            .map(|rule| panel_rule(rule, attachment, answer.map(|kept| &kept.answer)))
+            .collect(),
+    }
+}
+
+/// Where a panel stands. A read whose settings the plugin no longer takes is `unreadable` until the owner attaches it
+/// again, kept answer or not; another failure leaves a kept answer `stale`, and with none says why. A kept answer
+/// older than three intervals is `stale`; before any read has ended the panel is `waiting`.
+fn panel_state(
+    read: &Reading,
+    every: Duration,
+    now: OffsetDateTime,
+) -> (PanelState, Option<UnreadableReason>) {
+    let failure = read.last.and_then(|last| last.failure);
+    let read_at = read
+        .kept
+        .as_ref()
+        .and_then(|kept| clock::parse(kept.read_at.as_str()));
+    match (failure, read_at) {
+        (Some(UnreadableReason::SettingsChanged), _) => (
+            PanelState::Unreadable,
+            Some(UnreadableReason::SettingsChanged),
+        ),
+        (Some(reason), None) => (PanelState::Unreadable, Some(reason)),
+        (Some(_), Some(_)) => (PanelState::Stale, None),
+        (None, None) => (PanelState::Waiting, None),
+        (None, Some(read_at)) if now - read_at > every * STALE_AFTER_INTERVALS => {
+            (PanelState::Stale, None)
+        }
+        (None, Some(_)) => (PanelState::Ok, None),
+    }
+}
+
+/// A rule with the owner's limit (else its default), evaluated against `answer`, and the measure where the plugin gave
+/// one.
+fn panel_rule(
+    rule: &RuleSpec,
+    attachment: &PluginAttachment,
+    answer: Option<&ReadAnswer>,
+) -> PanelRule {
+    let limit = limit_of(attachment, &rule.id).or(rule.default.as_ref());
+    let state = evaluate(rule, limit, answer);
+    // A rule is `unknown` exactly when there is no such measure, so it never carries one.
+    let measure = answer.and_then(|answer| answer.measure(&rule.measure));
+    PanelRule {
+        rule: rule.id.clone(),
+        label: rule.label.clone(),
+        kind: rule.kind,
+        unit: rule.unit,
+        state,
+        measure: measure.cloned(),
+        limit: limit.cloned(),
+    }
+}
+
+/// The owner's limit of `rule` in `attachment`, if any.
+fn limit_of<'a>(attachment: &'a PluginAttachment, rule: &Id) -> Option<&'a TargetValue> {
+    attachment
+        .limits
+        .iter()
+        .find(|one| &one.rule == rule)
+        .map(|one| &one.limit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plugins::{KeptAnswer, LastRead};
+    use agency_proto::Timestamp;
+
+    fn at(seconds: i64) -> OffsetDateTime {
+        OffsetDateTime::UNIX_EPOCH + Duration::seconds(seconds)
+    }
+
+    fn kept_at(seconds: i64) -> Option<KeptAnswer> {
+        Some(KeptAnswer {
+            read_at: Timestamp::parse(&clock::format(at(seconds))).unwrap(),
+            answer: ReadAnswer {
+                parts: vec![],
+                measures: vec![],
+            },
+        })
+    }
+
+    fn failed(reason: UnreadableReason) -> Option<LastRead> {
+        Some(LastRead {
+            ended: at(0),
+            failure: Some(reason),
+        })
+    }
+
+    fn state(
+        kept: Option<KeptAnswer>,
+        last: Option<LastRead>,
+        now: i64,
+    ) -> (PanelState, Option<UnreadableReason>) {
+        panel_state(&Reading { kept, last }, Duration::seconds(300), at(now))
+    }
+
+    #[test]
+    fn a_rule_with_no_limit_of_the_owners_takes_its_default() {
+        let value = |raw: &str| TargetValue::parse(raw).unwrap();
+        let rule = RuleSpec {
+            id: Id::parse("open").unwrap(),
+            label: "Open".into(),
+            kind: agency_proto::plugin::RuleKind::AtMost,
+            measure: Id::parse("open").unwrap(),
+            unit: agency_proto::plugin::RuleUnit::Count,
+            default: Some(value("5")),
+        };
+        let attachment = PluginAttachment {
+            org: Id::parse("acme").unwrap(),
+            unit: Id::parse("app").unwrap(),
+            plugin: Id::parse("deps").unwrap(),
+            settings: Default::default(),
+            limits: vec![],
+            on_broken: vec![],
+            every_seconds: 300,
+        };
+        let answer = ReadAnswer {
+            parts: vec![],
+            measures: vec![agency_proto::plugin::Measure {
+                id: Id::parse("open").unwrap(),
+                value: value("7"),
+            }],
+        };
+        let shown = panel_rule(&rule, &attachment, Some(&answer));
+        assert_eq!(
+            (shown.state, shown.limit),
+            (RuleState::Broken, Some(value("5")))
+        );
+    }
+
+    #[test]
+    fn a_panel_waits_shows_ok_goes_stale_after_three_intervals_and_says_why_it_cannot_be_read() {
+        use PanelState::*;
+        use UnreadableReason::*;
+        assert_eq!(state(None, None, 0), (Waiting, None));
+        assert_eq!(state(kept_at(0), None, 900), (Ok, None));
+        assert_eq!(state(kept_at(0), None, 901), (Stale, None));
+        assert_eq!(
+            state(None, failed(TimedOut), 0),
+            (Unreadable, Some(TimedOut))
+        );
+        assert_eq!(state(kept_at(0), failed(BadAnswer), 0), (Stale, None));
+        assert_eq!(
+            state(kept_at(0), failed(SettingsChanged), 0),
+            (Unreadable, Some(SettingsChanged))
+        );
+    }
+}
