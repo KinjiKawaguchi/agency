@@ -5,7 +5,7 @@
 //! applies every edit of a catalogue, alone and two at a time, and checks that for each one the check accepted.
 mod common;
 
-use agency_proto::agent_unit_keys::{check_agent_change, verdict, Arming};
+use agency_proto::agent_unit_keys::{check_agent_change, note_ok, verdict, Arming};
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{verify_successor, OrgDefinition, Person, Role, SignedOrg, Succession};
 use agency_proto::org_units::{Agent, OrgUnit};
@@ -1401,5 +1401,85 @@ fn every_device_a_member_loses_is_counted_as_a_removal() {
             .unwrap()
             .removals,
         2
+    );
+}
+
+#[test]
+fn a_note_is_printable_one_line_and_within_its_length() {
+    assert!(note_ok("move the night shift"));
+    assert!(!note_ok(""), "not empty");
+    assert!(note_ok(&"n".repeat(200)));
+    assert!(!note_ok(&"n".repeat(201)), "at most 200 characters");
+    assert!(
+        !note_ok("two\nlines"),
+        "a control character that prints nothing"
+    );
+    assert!(!note_ok("a\u{200b}b"), "a character that is hidden");
+}
+
+#[test]
+fn a_reach_names_each_external_party_once() {
+    let twice = |b: &mut OrgDefinition| {
+        b.root.agent_delegations[0] = scout_delegation().with_reach(
+            vec![id("night")],
+            vec![id("scout"), id("watch")],
+            vec![id("vendor"), id("vendor")],
+        );
+    };
+    assert!(refused_root_version(twice).contains("twice"));
+}
+
+#[test]
+fn an_agents_unit_is_never_inside_or_around_a_persons_delegation() {
+    use agency_proto::unit_keys::Delegation;
+    let person = |unit: &str| Delegation {
+        unit: id(unit),
+        account: id("alice"),
+        public_key: AccountKey::from_seed([0x61; 32]).public(),
+        units: 1,
+        agents: 1,
+    };
+    let below = |b: &mut OrgDefinition| b.root.delegations = vec![person("night")];
+    assert!(
+        refused_root_version(below).contains("person"),
+        "the person's unit is below the agent's"
+    );
+    let above = |b: &mut OrgDefinition| {
+        b.root.agent_delegations = vec![watch_delegation().with_under(None)];
+        b.root.delegations = vec![person("ops")];
+    };
+    assert!(
+        refused_root_version(above).contains("person"),
+        "the person's unit is above the agent's"
+    );
+}
+
+/// The end of every delegation the key hangs from counts, not only its own: `verdict` follows `under` itself, and is
+/// not left to `validate`, which keeps a lower end from outliving the one above (a version the root signed is checked
+/// by that; this is a hand-built version that is not).
+#[test]
+fn the_verdict_follows_the_delegations_above_for_their_ends() {
+    let mut current = base();
+    let lower_without_an_end = watch_delegation().with_until(None);
+    current.body.root.agent_delegations = vec![scout_delegation(), lower_without_an_end];
+    let signed = |at: &str| {
+        let body = OrgDefinition::successor_of(&current, at.into());
+        agency_proto::signed::Signed::sign_agent_unit(
+            body,
+            id("night"),
+            id("watch"),
+            None,
+            &watch_key(),
+        )
+        .unwrap()
+    };
+    assert!(
+        verdict(&current, &signed(UNTIL)).is_ok(),
+        "on the last second of the upper end"
+    );
+    let error = verdict(&current, &signed("2027-01-31T12:00:01Z")).unwrap_err();
+    assert!(
+        error.contains("unit ops") && error.contains("ended"),
+        "the end of the delegation above ends this one: {error}"
     );
 }
