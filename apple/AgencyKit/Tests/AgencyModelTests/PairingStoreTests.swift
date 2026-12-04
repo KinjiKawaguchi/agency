@@ -27,11 +27,19 @@ private final class FakeClient: PairingClient, @unchecked Sendable {
     var custodies: [Custody?] { lock.withLock { _custodies } }
     var lists: Int { lock.withLock { _lists } }
 
+    /// Whether the first read waits, after it has taken its answer, until `releaseRead()`: an older read that ends after a newer one.
+    var holdsFirstRead = false
+    private var readGate: CheckedContinuation<Void, Never>?
+    var isHoldingRead: Bool { lock.withLock { readGate != nil } }
+    func releaseRead() { lock.withLock { let waiting = readGate; readGate = nil; return waiting }?.resume() }
+
     func devices() async throws -> DeviceList {
-        try lock.withLock {
+        let (answer, holds): (Result<DeviceList, Error>, Bool) = lock.withLock {
             _lists += 1
-            return try (script.isEmpty ? list : script.removeFirst()).get()
+            return (script.isEmpty ? list : script.removeFirst(), holdsFirstRead && _lists == 1)
         }
+        if holds { await withCheckedContinuation { continuation in lock.withLock { readGate = continuation } } }
+        return try answer.get()
     }
     func about() async throws -> About { try about.get() }
     func requestDevice(label: String, publicKey: String, custody: Custody?) async throws -> DeviceRequest {
@@ -243,6 +251,63 @@ struct PairingStoreTests {
         await store.refresh()
         #expect(store.status == .ready(orgs: ["acme"]))
         #expect(store.hasAnswer && store.isReady)
+    }
+
+    @Test("an older read that ends after a newer one does not put its answer over the newer: the phone that was added stays added")
+    func olderReadEndingLateIsDropped() async {
+        let client = FakeClient(list: added())
+        client.script = [list(), added()]
+        client.holdsFirstRead = true
+        let store = store(client)
+        let older = Task { await store.refresh() }
+        while !client.isHoldingRead { await Task.yield() }
+        await store.refresh()
+        #expect(store.status == .ready(orgs: ["acme"]))
+        client.releaseRead()
+        await older.value
+        #expect(store.status == .ready(orgs: ["acme"]), "the older read saw the phone before it was added")
+    }
+
+    @Test("a request this phone has just made is not undone by a read that began before it and ends after")
+    func olderReadDoesNotUndoARequest() async {
+        let client = FakeClient(list: list(requests: [key.string]))
+        client.script = [list()]
+        client.holdsFirstRead = true
+        let store = store(client)
+        let older = Task { await store.refresh() }
+        while !client.isHoldingRead { await Task.yield() }
+        await store.requestAdd()
+        guard case .waiting = store.status else { Issue.record("should be waiting: \(store.status)"); return }
+        client.releaseRead()
+        await older.value
+        guard case .waiting = store.status else { Issue.record("the older read took the request back: \(store.status)"); return }
+    }
+
+    @Test("a refusal that will not mend is shown, and not read again: the node's own words replace an answer that may no longer be true")
+    func refusalIsShown() async {
+        let client = FakeClient(list: added())
+        let store = store(client)
+        await store.refresh()
+        client.list = .failure(NodeError.http(status: 403, message: "this device is revoked"))
+        let before = client.lists
+        await store.refresh()
+        #expect(store.status == .failed("this device is revoked"))
+        #expect(client.lists == before + 1, "a refusal is an answer: asking again does not change it")
+        #expect(!store.hasAnswer && !store.isReady)
+    }
+
+    @Test("a status that says the request was not judged (busy, too many requests) is asked again and leaves the answer")
+    func busyIsNotARefusal() async {
+        for status in [408, 425, 429, 500, 503] {
+            let client = FakeClient(list: added())
+            let store = store(client)
+            await store.refresh()
+            client.list = .failure(NodeError.http(status: status, message: nil))
+            let before = client.lists
+            await store.refresh()
+            #expect(store.status == .ready(orgs: ["acme"]), "\(status)")
+            #expect(client.lists == before + 3, "\(status)")
+        }
     }
 
     @Test("a phone that waits to be approved keeps its code when a read fails")

@@ -51,6 +51,8 @@ public final class PairingStore {
     @ObservationIgnored private let label: String
     @ObservationIgnored private let custody: DeviceKeyCustody
     @ObservationIgnored private let attempts: Int
+    /// Which read is the newest, so that an older one that ends later does not put its answer over a newer.
+    @ObservationIgnored private var generation = 0
     @ObservationIgnored private let pause: @Sendable () async -> Void
 
     /// - Parameters:
@@ -87,29 +89,43 @@ public final class PairingStore {
         }
     }
 
-    /// Reads the devices again. A read that fails is tried again a few times, and **it never takes back what the node last said**: a phone that was
-    /// added stays added when the connection is not up yet or the sign-in is being renewed. The failure is shown only while there is no answer.
+    /// Reads the devices again. **Only the newest read counts**: an older one that ends after a newer one (the read on appearance and the one of the
+    /// loop overlap) is let go, so that "not added" is never put back over "added". A read that fails is tried again a few times, and it never takes
+    /// back what the node last said, except for a refusal that will not mend, which is shown: a phone that was added stays added when the connection
+    /// is not up yet or the sign-in is being renewed. The failure is shown only while there is no answer.
     public func refresh() async {
+        generation += 1
+        let mine = generation
         var failure: (any Error)?
         for attempt in 0..<attempts {
             if attempt > 0 { await pause() }
             do {
-                apply(try await client.devices())
+                let list = try await client.devices()
+                guard mine == generation else { return }
+                apply(list)
                 return
             } catch {
                 failure = error
-                if Self.isFinal(error) { break }
+                if !Self.mayMend(error) { break }
             }
         }
-        if let failure, !hasAnswer { status = .failed(DeskStore.reason(failure)) }
+        guard mine == generation, let failure else { return }
+        if Self.isRefusal(failure) || !hasAnswer { status = .failed(DeskStore.reason(failure)) }
     }
 
-    /// A sign-in that is over does not mend by being asked again.
-    private static func isFinal(_ error: any Error) -> Bool {
+    /// Whether asking again may change the answer: not for a sign-in that is over, nor for a refusal. A status that says the request was not judged, and a
+    /// connection that did not get through, may.
+    private static func mayMend(_ error: any Error) -> Bool {
         switch error {
-        case NodeError.notSignedIn, NodeError.sessionExpired: true
-        default: false
+        case NodeError.notSignedIn, NodeError.sessionExpired: false
+        default: !isRefusal(error)
         }
+    }
+
+    /// The node answered, and the answer is no: any status that is not one that says the request was not judged (`NodeError.isBusy`).
+    private static func isRefusal(_ error: any Error) -> Bool {
+        if case NodeError.http(let status, _) = error { return !NodeError.isBusy(status: status) }
+        return false
     }
 
     private func apply(_ list: DeviceList) {
@@ -151,8 +167,10 @@ public final class PairingStore {
             let request = try await client.requestDevice(label: label, publicKey: key.string, custody: try await statedCustody())
             // The list says how it gets approved; without it, the node's machine is the way that always works.
             let list = try? await client.devices()
+            generation += 1
             status = .waiting(code: request.pairingCode, approval: list.map(Self.approval(in:)) ?? .atTheNode(command: Self.defaultCommand))
         } catch {
+            generation += 1
             status = .failed(DeskStore.reason(error))
         }
     }
