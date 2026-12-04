@@ -2,7 +2,8 @@
 //! runs, so that the agent which holds the key's private half can use that participant's own tools from any machine.
 //! The grants stay on this node (`agent-keys.json`) and are in no org definition. A grant expires after the days its
 //! owner gave it (90 by default, 365 at most), can be revoked at once, and is kept until it would have expired, so
-//! that the log can still name it; it is pruned at the next change of the grants after that.
+//! that the log can still name it; it is pruned at the next change of the grants after that. A revoked grant is never
+//! pruned, so that its key is never granted again; past its expiry it keeps no address.
 //!
 //! A grant names no member and no account: it holds for whoever has the key file, for as long as it lasts. The node
 //! keeps only the public key.
@@ -67,7 +68,7 @@ impl AgentKeyGrant {
         self.public_key.fingerprint()
     }
 
-    /// Revoked first: a revoked grant says so until it is pruned, whether or not it has expired too. A time that does
+    /// Revoked first: a revoked grant says so for good, whether or not it has expired too. A time that does
     /// not parse counts as passed.
     pub fn state(&self, now: OffsetDateTime) -> GrantState {
         if self.revoked_at.is_some() {
@@ -103,17 +104,26 @@ pub fn holding(grants: &[AgentKeyGrant], now: OffsetDateTime) -> BTreeSet<String
         .collect()
 }
 
-/// The grants still kept at `now`: those that have not reached their expiry, revoked or not.
+/// The grants still kept at `now`: those that have not reached their expiry, and every revoked one. A revoked grant
+/// past its expiry keeps no time or address of its last use.
 pub fn kept(grants: &[AgentKeyGrant], now: OffsetDateTime) -> Vec<AgentKeyGrant> {
     grants
         .iter()
-        .filter(|grant| !has_passed(&grant.expires_at, now))
-        .cloned()
+        .filter_map(|grant| match has_passed(&grant.expires_at, now) {
+            false => Some(grant.clone()),
+            true if grant.revoked_at.is_some() => Some(AgentKeyGrant {
+                last_used_at: None,
+                last_caller: None,
+                ..grant.clone()
+            }),
+            true => None,
+        })
         .collect()
 }
 
 /// The grants with `new` added, and the grant made: refused for a team this node does not run, a name no agent has,
-/// a key that is not Ed25519, a number of days out of 1 to `MAX_DAYS`, and a key the grants still hold.
+/// a key that is not Ed25519, a number of days out of 1 to `MAX_DAYS`, a key the grants still hold, and a key that was
+/// ever revoked. A key whose grant expired without a revoke may be granted again.
 pub fn add(
     config: &NodeConfig,
     grants: &[AgentKeyGrant],
@@ -148,6 +158,21 @@ pub fn add(
         )));
     }
     let kept = kept(grants, now);
+    if let Some(revoked) = kept
+        .iter()
+        .find(|grant| grant.public_key == new.public_key && grant.revoked_at.is_some())
+    {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "the key {} was revoked, from {} of {}/{}; a revoked key is never granted again: make a new key",
+                revoked.fingerprint(),
+                revoked.participant,
+                revoked.org,
+                revoked.team
+            ),
+        ));
+    }
     if let Some(held) = kept.iter().find(|grant| grant.public_key == new.public_key) {
         return Err(Error::new(
             ErrorKind::Conflict,

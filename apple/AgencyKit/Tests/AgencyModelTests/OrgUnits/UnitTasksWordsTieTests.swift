@@ -59,7 +59,7 @@ struct UnitTasksWordsTieTests {
         let list: [Pair] = [
             ("empty.title", [], W.Empty.title), ("empty.text", [], W.Empty.text), ("noTeam.title", [], W.NoTeam.title), ("noTeam.text", [], W.NoTeam.text),
             ("noMatch.text", [], W.NoMatch.text), ("noMatch.remove", [], W.NoMatch.remove),
-            ("teamsMissing", [], W.teamsMissing), ("missing", ["App", "down"], W.missing("App", "down")), ("notNamed", [], W.notNamed),
+            ("teamsMissing", [], W.teamsMissing), ("missing", ["App"], W.missing("App")), ("notNamed", ["App"], W.notNamed("App")),
         ]
         return list
     }

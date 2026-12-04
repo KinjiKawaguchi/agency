@@ -24,7 +24,7 @@ extension Ja {
         public static func points(_ points: Int) -> String { "\(points) ポイント" }
         public static let pullRequests = "開いているプルリクエスト"
         public static let teamsMissing = "次のチームのタスクはここにありません:"
-        public static func missing(team: String, reason: String) -> String { "\(team): \(reason)" }
+        public static func missing(team: String) -> String { "\(team) を読めませんでした" }
         public static func stale(readAt: String, reason: String) -> String { "\(readAt) に読んだ内容です。読み直せませんでした: \(reason)" }
         public static func unreadable(_ reason: String) -> String { "この組織のタスクを読み込めませんでした: \(reason)" }
 

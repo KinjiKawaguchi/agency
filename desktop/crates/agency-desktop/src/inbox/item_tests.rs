@@ -66,6 +66,42 @@ fn opening_a_row_shows_the_request_beside_the_list_and_focuses_its_title(cx: &mu
     assert!(is_focused(&mut app, true));
 }
 
+/// The line that says to open a request points at rows: beside a list being read or an empty one, the item's place is
+/// blank.
+#[gpui::test]
+fn the_line_to_open_a_request_is_said_only_beside_rows_to_open(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec![]));
+    assert!(app.shows("inbox-loading"));
+    assert!(!app.shows("inbox-nothing-open"), "beside a list being read");
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-empty"));
+    assert!(!app.shows("inbox-nothing-open"), "beside an empty list");
+}
+
+#[gpui::test]
+fn beside_a_list_that_could_not_be_read_the_items_place_is_blank(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, Answer::Fail(Error::Transport));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-unreadable"));
+    assert!(!app.shows("inbox-nothing-open"));
+}
+
+#[gpui::test]
+fn beside_rows_all_hidden_by_a_condition_the_items_place_is_blank(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec!["r-1"]));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-nothing-open"), "beside a row to open");
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.inbox = view
+            .inbox
+            .with_filters(view.inbox.filters().with_query("nothing like it"));
+        cx.notify();
+    });
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-no-match"));
+    assert!(!app.shows("inbox-nothing-open"));
+}
+
 #[gpui::test]
 fn below_the_wide_width_the_item_takes_the_lists_place_and_back_returns_to_its_row(
     cx: &mut TestAppContext,

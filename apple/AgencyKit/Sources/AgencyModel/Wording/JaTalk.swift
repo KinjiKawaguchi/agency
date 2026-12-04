@@ -17,7 +17,7 @@ extension Ja {
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
         public static let unavailable = "このノードはエージェントとの会話に対応していません。"
         public static let empty = "メッセージを受け取るエージェントはまだありません。チームの設定で、メッセージを受け取れるようにしてください。"
-        public static let teamsMissing = "次のチームは読み取れなかったため、そのエージェントは一覧にありません:"
+        public static let teamsMissing = "次のチームを読めませんでした。そのエージェントは一覧にありません:"
         public static let awaitingReply = "返信待ち"
         public static let noConversation = "まだ何も書かれていません"
         public static func team(_ label: String) -> String { "チーム \(label)" }
@@ -83,9 +83,8 @@ extension Ja {
             /// A message waiting for an agent that is not running: it expires after an hour if the agent does not start.
             public static func queuedAway(_ agent: String) -> String { "\(agent)に届くのを待っています。起動する前に 1 時間たつと、期限切れになります。" }
             public static let expired = "届きませんでした(期限切れ)"
-            public static func refused(_ reason: String?) -> String {
-                reason.map { "届きませんでした: \($0)" } ?? "届きませんでした(受け付けられませんでした)"
-            }
+            /// The node refused the message: the node's own words are not drawn after the sentence.
+            public static let refused = "届きませんでした。ノードが受け付けませんでした。"
             public static let unknown = "今どこにあるか分かりません"
         }
 

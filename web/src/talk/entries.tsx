@@ -137,7 +137,7 @@ function stateLine(t: Messages, message: Extract<ShownItem, { kind: 'message' }>
   const words = t.talk.message
   if (message.state === 'queued') return conversation.state === 'away' ? words.queuedAway(conversation.label) : words.queued(conversation.label)
   if (message.state === 'expired') return words.expired
-  if (message.state === 'refused') return message.reason === undefined ? words.refusedNoReason : words.refused(message.reason)
+  if (message.state === 'refused') return words.refused
   if (message.state === 'unknown') return words.unknown
   const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
   const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS

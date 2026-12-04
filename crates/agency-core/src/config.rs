@@ -3,6 +3,7 @@
 mod access;
 mod delivery;
 mod funding;
+mod plugins;
 mod progress;
 mod push;
 mod teams;
@@ -10,6 +11,10 @@ mod teams;
 pub use access::{AccessConfig, AndroidApp};
 pub use delivery::{is_host_name, DeliveryConfig, DeliverySite};
 pub use funding::{FundingConfig, Tool, UsageCollector};
+pub use plugins::{
+    check_plugins, PluginConfig, PluginKeyConfig, DEFAULT_TIMEOUT_SECONDS, MAX_PLUGINS,
+    MAX_TIMEOUT_SECONDS,
+};
 pub use progress::{ProgressConfig, DEFAULT_REQUEST_LABEL};
 pub use push::{PushConfig, WebPushConfig};
 pub use teams::{Account, HostedTeam, RuntimeCommand};
@@ -107,6 +112,9 @@ pub struct NodeConfig {
     /// left out, until a breaking Client API change needs a floor.
     #[serde(default, skip_serializing_if = "crate::app_floor::AppFloor::is_empty")]
     pub oldest_app: crate::app_floor::AppFloor,
+    /// The plugins this node can run, in the order `GET /api/plugins` lists them. Only the machine writes them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plugins: Vec<PluginConfig>,
 }
 
 /// Where a node keeps the org root keys it holds.
@@ -183,6 +191,7 @@ impl NodeConfig {
             federation: FederationConfig::default(),
             local_clients: true,
             oldest_app: crate::app_floor::AppFloor::default(),
+            plugins: vec![],
         }
     }
 
@@ -232,6 +241,15 @@ impl NodeConfig {
     /// The owner's other home nodes (`homeNodes`).
     pub fn with_home_nodes(self, home_nodes: Vec<HomeNodeConfig>) -> Self {
         Self { home_nodes, ..self }
+    }
+
+    pub fn with_plugins(self, plugins: Vec<PluginConfig>) -> Self {
+        Self { plugins, ..self }
+    }
+
+    /// The available plugin `id`, when `config.json` has it.
+    pub fn plugin(&self, id: &Id) -> Option<&PluginConfig> {
+        self.plugins.iter().find(|plugin| &plugin.id == id)
     }
 
     pub fn hosted(&self, org: &Id, team: &Id) -> Option<&HostedTeam> {
