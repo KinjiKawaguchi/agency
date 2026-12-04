@@ -286,6 +286,21 @@ class TheCommand(unittest.TestCase):
         self.assertIn('1 pull requests measured, 0 left out', out.getvalue())
         self.assertIn('| 12.0 | 12.0 |', out.getvalue())
 
+    def test_the_branches_of_the_release_tool_and_the_merge_train_are_not_measured(self) -> None:
+        gh = FakeGh({
+            f'/repos/{REPO}/rules/branches/main': [{'type': 'required_status_checks', 'parameters': {'required_status_checks': [{'context': 'rust / test'}]}}],
+            f'/repos/{REPO}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=1': [
+                pull(1, '2026-12-02T03:00:00Z', '2026-12-02T03:00:01Z'),
+                pull(2, '2026-12-02T03:00:00Z', '2026-12-02T03:00:01Z', ref='release-please--branches--main'),
+                pull(3, '2026-12-02T03:00:00Z', '2026-12-02T03:00:01Z', ref='train/1204-120000-1'),
+            ],
+            f'/repos/{REPO}/actions/runs?head_sha={1:040x}&per_page=100': {'workflow_runs': [run('2026-12-02T02:00:00Z')]},
+            f'/repos/{REPO}/commits/{1:040x}/check-runs?filter=all&per_page=100': [check('rust / test', '2026-12-02T02:00:00Z', '2026-12-02T02:12:00Z')],
+        })
+        out = io.StringIO()
+        self.assertEqual(mc.main(['--repo', REPO, '--working-days', '3'], gh=gh, today=date(2026, 12, 4), out=out), 0)
+        self.assertIn('1 pull requests measured, 0 left out', out.getvalue())
+
     def test_it_can_print_the_numbers_as_json_for_the_comparison_after(self) -> None:
         gh = FakeGh({
             f'/repos/{REPO}/rules/branches/main': [{'type': 'required_status_checks', 'parameters': {'required_status_checks': [{'context': 'rust / test'}]}}],

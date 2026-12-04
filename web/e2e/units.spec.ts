@@ -64,3 +64,16 @@ test('a unit chosen from the stack on top comes to rest below the stack, not beh
     expect(target.y).toBeGreaterThanOrEqual(stack.y + stack.height - 1)
   }).toPass()
 })
+
+for (const [name, width] of [['wide', 1280], ['narrow', 390]] as const) {
+  test(`a row of a person or agent in the tree carries no role or affiliation tag, ${name}`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample' })
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/org')
+    await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
+    await expect(page.locator('[data-person]').first()).toBeVisible()
+    expect(await page.locator('[data-person]').count()).toBeGreaterThan(3)
+    await expect(page.locator('.unit-tag')).toHaveCount(0)
+    await expect(page.locator('[data-person]').filter({ hasText: /Head|Also here/ })).toHaveCount(0)
+  })
+}
