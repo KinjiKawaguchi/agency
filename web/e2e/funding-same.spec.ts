@@ -5,8 +5,8 @@ import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const CASES = [
-  { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: '「調査チームの契約」（調査ノード）と同じ契約だと伝えています。' },
-  { locale: 'en', theme: 'dark', viewport: { name: 'phone', width: 390, height: 844 }, says: 'Reports the same subscription as “調査チームの契約” on 調査ノード.' },
+  { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: '調査ノード の 調査チームの契約 と同じ' },
+  { locale: 'en', theme: 'dark', viewport: { name: 'phone', width: 390, height: 844 }, says: 'Same as 調査チームの契約 on 調査ノード' },
 ] as const
 
 /** The mock node, with a unit budget tab whose two nodes' plans report the same subscription (agency#1062). */
