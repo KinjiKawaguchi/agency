@@ -74,9 +74,11 @@ describe('whether the viewer has conversations with agents to show', () => {
     expect(result.current).toEqual({ status: 'loading' })
   })
 
-  it('is there once the list answers', async () => {
+  it('is there once the list answers, and holds the list that was read', async () => {
     const { result } = accessOn(talkNode())
-    await waitFor(() => expect(result.current).toEqual({ status: 'available' }))
+    await waitFor(() => expect(result.current.status).toBe('available'))
+    const access = result.current
+    expect(access.status === 'available' && access.list.agents.map((agent) => agent.label)).toContain('SWE 1')
   })
 
   it.each([403, 404])('is not there for anyone the node answers %s, which says nothing of why', async (status) => {

@@ -1,15 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
-import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
-import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { StateMark } from '../icons/StateMark'
 import { Face } from '../people/Face'
-import { errorOf, type Reading } from '../reading/reading'
-import { useRead } from '../reading/useRead'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { NO_FILTER, filterAgents, type AgentFilter } from './agentFilter'
 import { TalkHead } from './TalkHead'
@@ -31,17 +27,15 @@ export function TalkPage() {
 
 function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) {
   const { t } = useI18n()
-  const api = useApi()
-  const list = useRead({ ...conversationsQuery(api), enabled: access.status === 'available' })
   const isOpen = useParams({ strict: false }).talkWith !== undefined
   // Nothing is offered to choose from a list that has no agent, that is being read, or that was not read.
-  const hasAgents = list.status === 'complete' && list.value.agents.length > 0
+  const hasAgents = access.status === 'available' && access.list.agents.length > 0
   return (
     <div className="talk-split" data-open={isOpen ? '' : undefined}>
       <h1 className="sr-only">{t.talk.title}</h1>
       <p className="sr-only">{t.talk.lead}</p>
       <section className="talk-list-pane">
-        <ListPane access={access} list={list} />
+        <ListPane access={access} />
       </section>
       <section className="talk-detail">
         {isOpen ? (
@@ -61,12 +55,12 @@ function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) 
 }
 
 /** What the list pane says while the access is read, when it could not be read (with the way to read it again), and when the list is there. */
-function ListPane({ access, list }: { access: Exclude<TalkAccess, { status: 'none' }>; list: Reading<ConversationListAnswer> }) {
+function ListPane({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   if (access.status === 'loading') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
   if (access.status === 'unknown') return <Failed message={failureText(t, access.error)} onRetry={() => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' })} />
-  return <Agents list={list} />
+  return <Agents answer={access.list} />
 }
 
 /** A failed read, as a failure, with the button to read again. */
@@ -82,14 +76,9 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
   )
 }
 
-function Agents({ list }: { list: Reading<ConversationListAnswer> }) {
+function Agents({ answer }: { answer: ConversationListAnswer }) {
   const { t } = useI18n()
-  const api = useApi()
-  const queryClient = useQueryClient()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
-  if (list.status === 'unreadable') return <Failed message={failureText(t, errorOf(list.failures))} onRetry={() => void queryClient.refetchQueries({ queryKey: conversationsQuery(api).queryKey, exact: true })} />
-  if (list.status !== 'complete') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
-  const answer = list.value
   const shown = filterAgents(answer.agents, filter)
   return (
     <>

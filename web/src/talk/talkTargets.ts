@@ -1,8 +1,4 @@
 import type { ShownAgent } from '../api/conversationAnswers'
-import { useApi } from '../api/context'
-import { conversationsQuery } from '../api/queries'
-import { completeOf } from '../reading/reading'
-import { useRead } from '../reading/useRead'
 import { useTalkAccess } from './useTalkAccess'
 
 const NONE: readonly ShownAgent[] = []
@@ -13,11 +9,8 @@ const NONE: readonly ShownAgent[] = []
  * disabled one. The read is the Talk page's own, so a card asks nothing the page would not.
  */
 export function useTalkableAgents(): readonly ShownAgent[] {
-  const api = useApi()
   const access = useTalkAccess()
-  const list = completeOf(useRead({ ...conversationsQuery(api), enabled: access.status === 'available' }))
-  if (access.status !== 'available' || list === undefined) return NONE
-  return list.agents
+  return access.status === 'available' ? access.list.agents : NONE
 }
 
 /** The entry of the org's agent `member` (an id of `agents[]` in units), when the node lists one. */
