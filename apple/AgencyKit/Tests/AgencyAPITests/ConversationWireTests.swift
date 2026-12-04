@@ -188,6 +188,48 @@ struct ConversationWireTests {
         #expect(try JSONDecoder().decode(ConversationUnread.self, from: Data(#"{"unread":0}"#.utf8)).unread == 0)
     }
 
+    @Test("a search goes to its route with the write token, and the words are in the body and never in the address")
+    func search() async throws {
+        let transport = ScriptedTransport([
+            ("GET /api/session", json(#"{"writeToken":"w-1","now":"2026-11-24T12:00:00Z"}"#)),
+            ("POST /api/conversations/search", json(#"{"agents":[],"unavailable":[]}"#)),
+        ])
+        let client = NodeClient(transport: transport, accessToken: { "access-jwt" }, clock: { phone })
+        try await client.refreshSession()
+        _ = try await client.searchConversations(words: "deploy & \"ship\"")
+        let post = try #require(transport.requests.last)
+        #expect(post.method == "POST" && post.headers["x-agency-token"] == "w-1")
+        #expect(String(decoding: try #require(post.body), as: UTF8.self) == #"{"q":"deploy & \"ship\""}"#)
+        #expect(!post.path.contains("deploy"))
+    }
+
+    @Test("an agent of a search answer has the newest entry that holds the words, and one that matched by its name has none")
+    func hit() throws {
+        let answer = try list(#"""
+        {"agents":[
+         {"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","isAwaitingReply":false,"hit":{"id":"r-9","at":"2026-11-29T12:01:32Z","kind":"reply","text":"…the deploy is done"}},
+         {"org":"acme","team":"app","teamLabel":"App","talkWith":"swe","label":"SWE","isAwaitingReply":false}],"unavailable":[]}
+        """#)
+        let found = try #require(answer.agents[0].hit)
+        #expect(found.id == "r-9" && found.at.text == "2026-11-29T12:01:32Z" && found.kind == .reply && found.text == "…the deploy is done")
+        #expect(answer.agents[1].hit == nil)
+    }
+
+    @Test("a hit that lacks a part is left out and the agent is still listed; a kind this app does not know keeps the hit, as the unknown kind", arguments: [
+        #"{"id":"r-9","at":"2026-11-29T12:01:32Z","kind":"reply"}"#, #"{"id":"","at":"2026-11-29T12:01:32Z","kind":"reply","text":"x"}"#,
+        #"{"id":"r-9","at":"soon","kind":"reply","text":"x"}"#,
+    ])
+    func oddHit(hit: String) throws {
+        let answer = try list(#"{"agents":[{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","isAwaitingReply":false,"hit":\#(hit)}],"unavailable":[]}"#)
+        #expect(answer.agents.count == 1 && answer.agents[0].hit == nil)
+    }
+
+    @Test("a hit of a kind this app does not know is kept, with the unknown kind")
+    func unknownHitKind() throws {
+        let answer = try list(#"{"agents":[{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","isAwaitingReply":false,"hit":{"id":"r-9","at":"2026-11-29T12:01:32Z","kind":"teleport","text":"x"}}],"unavailable":[]}"#)
+        #expect(answer.agents[0].hit?.kind == .unknown && answer.agents[0].hit?.text == "x")
+    }
+
     @Test("an outcome the app does not know is the unknown outcome, never a success")
     func openOutcome() throws {
         #expect(try JSONDecoder().decode(MessageResult.self, from: Data(#"{"outcome":"teleported"}"#.utf8)).outcome == .unknown)

@@ -19,7 +19,7 @@ struct TalkWiringGuardTests {
 
     /// What each file has to say, each with why.
     static let required: [(file: String, code: String, why: String)] = [
-        ("Shared/Native/NativeSession.swift", "talk = TalkStore(source: client)", "the list reads the home node's client"),
+        ("Shared/Native/NativeSession.swift", "talk = TalkStore(source: client, searcher: client)", "the list reads the home node's client"),
         ("Shared/Native/NativeSession.swift", "messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)", "the kept messages are in a file of the home node and go to its client"),
         ("Shared/Native/NativeSession.swift", "messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }", "a message is signed with the same device key as a decision, and without one nothing is signed"),
         ("Shared/Native/NativeSession.swift", "await messageOutbox.signInRan()", "what waited for the sign-in goes when it ran"),
@@ -63,13 +63,15 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.teamsMissing).font(.subheadline).wrapping()", "the sentence that says agents are missing wraps and is never cut"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.missing(org: $0.org, team: $0.team))", "the teams that could not be read are named under the notice"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if store.saysNobodyTakesMessages {", "\"no agent takes messages\" is said only when every team was read"),
-        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = TalkList.filtered(store.agents, by: filter)", "the rows are the model's: what the words and the teams leave"),
-        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)", "the numbers are left out while a team could not be read: its agents are not in the list, so they would be a floor that looks like the count"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = search.shown(of: store.agents, by: filter)", "the rows are the model's: what the words and the teams leave"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty, isNodeSearch: search.isNodeSearch", "the numbers are left out while a team could not be read: its agents are not in the list, so they would be a floor that looks like the count"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Face(label: agent.label, kind: .agent, presence: words.presence)", "a row's face has the ring of the state its team gives, and none for a state it does not give"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".accessibilityLabel(words.spoken)", "a screen reader says the name, team, state, a reply awaited and the last move, not the ring alone"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", ".reportsThreadEnd { store.setEndOnScreen($0) }", "the read mark waits for the end of the thread to be in view, not for the screen to be drawn"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "ThreadEndMarker()", "the end of the thread is what is measured: it comes after the thread and the messages kept here"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", ".onChange(of: scenePhase, initial: true) { _, phase in store.setInFront(phase == .active) }", "what is not in front is not read"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".task(id: filter.query) { await search.typed(filter.query) }", "the node is asked for the words as they stand, after a pause, and an older call is cancelled with the next key"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "TalkSearchLine(search: search, typed: filter.query)", "the search says that it is searching or why it failed, under the head"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkListHead.swift", "if showsCounts { counts }", "the head counts only when the list is whole"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "Button(action: onSeeInOrg) { Text(Ja.Talk.seeInOrg)", "the head links to the agent's place on the org screen, in the glossary's words"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "onSeeInOrg = kit.seeInOrg.map { open in { open(UnitRoute(org: agent.org, unit: agent.team)) } }", "the link names the unit of the agent's team in the agent's org, as the web's link does"),

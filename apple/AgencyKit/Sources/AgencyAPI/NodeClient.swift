@@ -213,6 +213,13 @@ public actor NodeClient {
         return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))")
     }
 
+    /// The agents whose name, team or kept entries hold `words` (1 to 100 characters, not only white space), as the list is, each with the newest entry that does (`hit`). The words are in
+    /// the body and never in a URL. The owner's alone (403 for anyone else); only a node that lists `conversationSearch` has it, and another answers 404.
+    public func searchConversations(words: String) async throws -> ConversationList {
+        let body = Data(try CanonicalJSON.encode(.object([.init("q", .string(words))])).utf8)
+        return try await write("POST", "/api/conversations/search", body: body)
+    }
+
     /// Moves the account's read mark of a conversation to `entry`, the newest entry that has been on the screen, and answers the replies still unread (`POST …/conversations/<target>/read`,
     /// with the write token and the owner's sign-in and no device signature). Only a node that lists `conversationUnread` has it. 403 for anyone but the owner, 404 for an entry the
     /// conversation does not hold.

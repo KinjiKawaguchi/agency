@@ -42,12 +42,15 @@ public final class TalkStore {
     public private(set) var hasAnswered = false
     /// Whether the node lists the capability `conversationUnread`: it counts the replies not read and keeps a read mark for each conversation. Read with the list.
     public private(set) var canCountUnread = false
+    /// The node's search of names, teams and messages: offered only by a node that lists `conversationSearch`.
+    public let search: TalkSearchStore
 
     @ObservationIgnored private let source: any TalkSource
     @ObservationIgnored private let retry: RetryPolicy
     @ObservationIgnored private let now: @Sendable () -> Date
 
-    public init(source: any TalkSource, retry: RetryPolicy = .standard, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(source: any TalkSource, searcher: (any ConversationSearchSource)? = nil, retry: RetryPolicy = .standard, now: @escaping @Sendable () -> Date = { Date() }) {
+        search = TalkSearchStore(source: searcher)
         self.source = source
         self.retry = retry
         self.now = now
@@ -84,6 +87,7 @@ public final class TalkStore {
             let about = try await retry.run { try await source.about() }
             guard about.capabilities.contains("agentMessages") else { return unavailableAnswer() }
             canCountUnread = about.capabilities.contains("conversationUnread")
+            search.isOffered = about.capabilities.contains("conversationSearch")
             let read = try await retry.run { try await source.conversations() }
             list = read
             readAt = now()
@@ -106,6 +110,7 @@ public final class TalkStore {
 
     private func unavailableAnswer() {
         canCountUnread = false
+        search.isOffered = false
         list = nil
         readAt = nil
         isAvailable = false

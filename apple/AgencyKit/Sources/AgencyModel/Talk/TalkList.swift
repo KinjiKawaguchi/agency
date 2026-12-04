@@ -47,9 +47,10 @@ public enum TalkList {
 
     /// The agents the filter leaves, in their order: a name or a team's name holds every word typed (any case, width and spacing of the words), and the team is one of those
     /// chosen that the list still has. A chosen team that no agent of the list is in any more (its node could not be read this time) narrows nothing.
-    public static func filtered(_ agents: [TalkableAgent], by filter: TalkListFilter) -> [TalkableAgent] {
+    /// - Parameter offered: the list the teams are chosen from, when it is not `agents` itself: a search narrows the rows but not the teams to choose from.
+    public static func filtered(_ agents: [TalkableAgent], by filter: TalkListFilter, offered: [TalkableAgent]? = nil) -> [TalkableAgent] {
         let words = fold(filter.query).split(whereSeparator: \.isWhitespace).map(String.init)
-        let teams = Set(teamChoices(agents).map(\.key)).intersection(filter.teams)
+        let teams = Set(teamChoices(offered ?? agents).map(\.key)).intersection(filter.teams)
         return agents.filter { agent in
             if !teams.isEmpty, !teams.contains(teamKey(of: agent)) { return false }
             let haystack = fold("\(agent.label) \(agent.teamLabel)")
@@ -81,7 +82,11 @@ public struct TalkRowWords: Equatable, Sendable {
     public let team: String
     public let state: String?
     public let isAwaitingReply: Bool
-    /// When the conversation last moved, or that nothing was written.
+    /// The replies not read, as the node counts them: said only when there are some.
+    public let unread: Int?
+    /// The line around the words searched for, when the search found one.
+    public let hit: String?
+    /// When the conversation last moved, or that nothing was written; for a search that found an entry, when that entry was written.
     public let last: String
     /// The ring of the face.
     public let presence: Presence?
@@ -92,11 +97,18 @@ public struct TalkRowWords: Equatable, Sendable {
         state = Ja.Talk.state(agent.state?.rawValue)
         isAwaitingReply = agent.isAwaitingReply
         presence = Presence(agentState: agent.state)
-        last = agent.last.map { Ja.Talk.last($0.kind, when: Ago.text(from: $0.at.date, now: now)) } ?? Ja.Talk.noConversation
+        unread = agent.unread.flatMap { $0 > 0 ? $0 : nil }
+        hit = agent.hit?.text
+        if let found = agent.hit {
+            last = Ja.Talk.last(found.kind, when: Ago.text(from: found.at.date, now: now))
+        } else {
+            last = agent.last.map { Ja.Talk.last($0.kind, when: Ago.text(from: $0.at.date, now: now)) } ?? Ja.Talk.noConversation
+        }
     }
 
     /// What a screen reader says of the row: all of it, so that the ring and the dimming of a face are not the only way to know a state.
     public var spoken: String {
-        ([name, team] + [state].compactMap { $0 } + (isAwaitingReply ? [Ja.Talk.awaitingReply] : []) + [last]).joined(separator: "、")
+        ([name, team] + [state].compactMap { $0 } + (isAwaitingReply ? [Ja.Talk.awaitingReply] : []) + [unread.map(Ja.Inbox.newReplies)].compactMap { $0 } + [hit].compactMap { $0 } + [last])
+            .joined(separator: "、")
     }
 }

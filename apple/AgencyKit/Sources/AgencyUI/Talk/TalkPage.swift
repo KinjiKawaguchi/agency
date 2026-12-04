@@ -103,9 +103,15 @@ struct TalkContent: View {
 
     @ViewBuilder
     private var list: some View {
-        let shown = TalkList.filtered(store.agents, by: filter)
-        TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)
-        if shown.isEmpty {
+        let search = store.search
+        let shown = search.shown(of: store.agents, by: filter)
+        TalkListHead(
+            agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter,
+            showsCounts: store.unavailable.isEmpty, isNodeSearch: search.isNodeSearch
+        )
+        .task(id: filter.query) { await search.typed(filter.query) }
+        TalkSearchLine(search: search, typed: filter.query)
+        if shown.isEmpty, search.mayCallNoMatch {
             Text(Ja.Talk.Head.noMatch).font(.subheadline).foregroundStyle(.secondary).wrapping()
         } else {
             let now = Date()
@@ -147,6 +153,7 @@ struct TalkRow: View {
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+                if let hit = words.hit { Text(hit).font(.footnote).lineLimit(2).wrapping() }
                 Text(words.last).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

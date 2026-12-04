@@ -140,7 +140,7 @@ final class NativeSession {
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
         tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
-        let talk = TalkStore(source: client)
+        let talk = TalkStore(source: client, searcher: client)
         self.talk = talk
         readMark = ReadMark(
             source: client, isOffered: { talk.canCountUnread },

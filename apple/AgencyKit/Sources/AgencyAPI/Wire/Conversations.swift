@@ -61,13 +61,15 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
     /// How many of the agent's replies the account has not read, as the node counts them (capability `conversationUnread`): `nil` when the node keeps no read marks or gave
     /// no whole number from 0, so it is never 0 by default and never counted by the app.
     public let unread: Int?
+    /// In the answer of a search: the newest entry that holds the words searched for. `nil` for an agent that matched by its name or team alone, and for one the node gave no whole hit.
+    public let hit: ConversationHit?
     /// The key custodies a device must have for the team's node to take its messages, so that the app says before anyone writes whether this device can. Empty when
     /// the node names none: the team's setting is wrong and messages to its agents are off. A custody this app does not know (a newer release's) is left out.
     public let takesCustody: [Custody]
 
     public var id: String { "\(org)/\(team)/\(talkWith)" }
 
-    private enum CodingKeys: String, CodingKey { case org, team, teamLabel, talkWith, label, state, orgAgent, last, isAwaitingReply, unread, takesCustody }
+    private enum CodingKeys: String, CodingKey { case org, team, teamLabel, talkWith, label, state, orgAgent, last, isAwaitingReply, unread, hit, takesCustody }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -82,13 +84,15 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         isAwaitingReply = try container.decode(Bool.self, forKey: .isAwaitingReply)
         // Anything that is not a whole number from 0 is no count: it is left out, as the web does, and never read as 0.
         unread = (try? container.decodeIfPresent(Int.self, forKey: .unread)).flatMap { $0 }.flatMap { $0 >= 0 ? $0 : nil }
+        // A hit that lacks a part is left out: the agent then has only its own last line.
+        hit = (try? container.decodeIfPresent(ConversationHit.self, forKey: .hit)).flatMap { $0 }
         let named = try container.decodeIfPresent([String].self, forKey: .takesCustody) ?? []
         takesCustody = named.compactMap(Custody.init(rawValue:)).filter { $0 != .unknown }
     }
 
     public init(
         org: String, team: String, teamLabel: String, talkWith: String, label: String, state: PersonStatus.State? = nil,
-        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, unread: Int? = nil, takesCustody: [Custody] = []
+        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, unread: Int? = nil, hit: ConversationHit? = nil, takesCustody: [Custody] = []
     ) {
         self.org = org
         self.team = team
@@ -100,6 +104,7 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         self.last = last
         self.isAwaitingReply = isAwaitingReply
         self.unread = unread
+        self.hit = hit
         self.takesCustody = takesCustody
     }
 
@@ -107,7 +112,7 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
     public func withUnread(_ count: Int) -> TalkableAgent {
         TalkableAgent(
             org: org, team: team, teamLabel: teamLabel, talkWith: talkWith, label: label, state: state, orgAgent: orgAgent, last: last,
-            isAwaitingReply: isAwaitingReply, unread: count, takesCustody: takesCustody
+            isAwaitingReply: isAwaitingReply, unread: count, hit: hit, takesCustody: takesCustody
         )
     }
 
@@ -121,6 +126,35 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         }
 
         private enum TargetKey: String, CodingKey { case talkWith }
+    }
+}
+
+/// The newest entry of a conversation that holds the words searched for, with its words as one line around the match (at most 160 characters, made printable). A held reply has no
+/// words, so it is never a hit.
+public struct ConversationHit: Decodable, Equatable, Sendable {
+    public let id: String
+    public let at: Instant
+    /// What kind of entry it is: the same words as the conversation's last entry, and a kind this app does not know says the time alone.
+    public let kind: LastEntry.Kind
+    @Shown public private(set) var text: String
+
+    private enum CodingKeys: String, CodingKey { case id, at, kind, text }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let id = try container.decode(String.self, forKey: .id)
+        guard !id.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: [CodingKeys.id], debugDescription: "the hit has no id")) }
+        self.id = id
+        at = try container.decode(Instant.self, forKey: .at)
+        kind = try container.decode(LastEntry.Kind.self, forKey: .kind)
+        _text = try container.decode(Shown.self, forKey: .text)
+    }
+
+    public init(id: String, at: Instant, kind: LastEntry.Kind, text: String) {
+        self.id = id
+        self.at = at
+        self.kind = kind
+        self.text = text
     }
 }
 
