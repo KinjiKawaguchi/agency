@@ -43,11 +43,11 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
-    /** A read-only talk session; recreate it after changing the admitted account. */
+    /** A talk session bound to the admitted account; recreate it when admission changes. */
     fun conversations(): ConversationClient {
         val capabilities = about().capabilities.toSet()
-        val owner = !me().isGuest
-        return ConversationClient(capabilities, owner, { path -> transport.exchange(path, headers, null) }) { path, body ->
+        val viewer = me()
+        return ConversationClient(capabilities, !viewer.isGuest, viewer.account.id, { path -> transport.exchange(path, headers, null) }) { path, body ->
             val first = writeRequest(path, body)
             if (isStaleToken(first)) writeRequest(path, body) else first
         }

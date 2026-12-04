@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
 
 @Composable
 internal fun HostScreen(model: HostModel) {
@@ -39,7 +40,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
-            TextButton(onClick = { if (talk.visible) model.talk.refresh() else model.refresh() }, enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
+            TextButton(onClick = { if (talk.visible) model.refreshTalk() else model.refresh() }, enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
         }
         if (state.canTalk && !talk.denied) TalkNavigation(talk.visible) {
             if (interactive) { if (it) model.openTalk() else model.talk.hide() }
@@ -99,8 +100,12 @@ internal fun ProblemText(problem: HostProblem) {
         HostProblem.ENROLLMENT -> R.string.problem_enrollment
         HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
         HostProblem.DECISION_NOT_KEPT -> R.string.problem_decision_not_kept
+        HostProblem.TALK_DISCARD -> R.string.problem_talk_discard
         HostProblem.SAVED_DECISIONS -> R.string.problem_saved_decisions
         HostProblem.LABEL -> R.string.problem_label
     }
-    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+    val discard = problem == HostProblem.TALK_DISCARD
+    Text(stringResource(message),
+        modifier = if (discard) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+        color = if (discard) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
 }
