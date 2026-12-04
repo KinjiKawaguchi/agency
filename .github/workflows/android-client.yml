@@ -1,18 +1,6 @@
 name: android-client
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-client.yml'
-      - 'android/*.gradle.kts'
-      - 'android/gradle.properties'
-      - 'android/gradle/**'
-      - 'android/gradlew*'
-      - 'android/tools/*gradle*'
-      - 'android/client/**'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/label-hidden-chars.json'
   push:
     branches: [main]
     paths:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the script of the 'checks' job of release-please.yml (taken from the workflow file as it is) with a stand-in for gh: the held ci.yml run
+# Runs the script of the 'checks' job of release-please.yml (taken from the workflow file as it is) with a stand-in for gh: the held pr.yml run
 # (the pull_request event, action_required) of each release branch's newest commit is approved, a run that is not held is left alone, a run of
 # another repository or of another commit is never approved, a branch that is not a release branch is not touched, and one failure does not keep
 # the others from being tried (the job fails at the end).
@@ -23,8 +23,8 @@ awk '
 cat > "$work/bin/gh" <<'GH'
 #!/bin/bash
 # api repos/o/r/git/ref/heads/<branch> --jq .object.sha: the newest commit, "sha-<branch>" (none for a branch in FAKE_NO_REF).
-# api repos/o/r/actions/workflows/ci.yml/runs?...: the file runs/<branch>.json of the test, as the API answers, after FAKE_LATE calls.
-# api repos/o/r/actions/workflows/pr.yml/runs?...: the file runs/pr-<branch>.json, or a finished run that needs no approval when the test sets none.
+# api repos/o/r/actions/workflows/<file>/runs?...: the file runs/<branch>.json of the test for pr.yml, as the API answers, after FAKE_LATE calls;
+# no run for another file (ci.yml runs on no pull request).
 # api -X POST repos/o/r/actions/runs/<id>/approve: noted; fails for an id in FAKE_FAIL.
 [ "$1" = api ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
 case "$*" in
@@ -38,10 +38,8 @@ case "$*" in
     file="${2#*/workflows/}"; file="${file%%/*}"
     branch="${2#*branch=}"; branch="${branch%%&*}"
     count="$FAKE_DIR/count-$file-$branch"; echo x >> "$count"
-    data="$FAKE_DIR/runs/$branch.json"; [ "$file" = ci.yml ] || data="$FAKE_DIR/runs/$file-$branch.json"
-    if [ "$file" = pr.yml ] && [ ! -f "$data" ]; then
-      [ "$(wc -l < "$count")" -gt "${FAKE_LATE:-0}" ] && printf '{"workflow_runs":[{"id":900,"status":"completed","conclusion":"success","created_at":"2026-12-02T12:00:00Z","event":"pull_request","head_sha":"sha-%s","head_repository":{"full_name":"o/r"}}]}' "$branch" || echo '{"workflow_runs":[]}'
-    elif [ -f "$data" ] && [ "$(wc -l < "$count")" -gt "${FAKE_LATE:-0}" ]; then cat "$data"; else echo '{"workflow_runs":[]}'; fi ;;
+    data="$FAKE_DIR/runs/$branch.json"
+    if [ "$file" = pr.yml ] && [ -f "$data" ] && [ "$(wc -l < "$count")" -gt "${FAKE_LATE:-0}" ]; then cat "$data"; else echo '{"workflow_runs":[]}'; fi ;;
   *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
 esac
 GH
@@ -75,13 +73,6 @@ runs_of() {
   printf '{"workflow_runs":[%s]}' "${list//@SHA@/sha-$branch}" > "$work/runs/$branch.json"
 }
 held() { entry "$1" completed action_required 2026-12-02T12:00:00Z "${@:2}"; }
-# pr_runs_of <branch> <entry>...: what the API answers for the runs of pr.yml of the branch (none set: a finished run, nothing to approve).
-pr_runs_of() {
-  local branch="$1" list="" one
-  shift
-  for one in "$@"; do list="$list${list:+,}$one"; done
-  printf '{"workflow_runs":[%s]}' "${list//@SHA@/sha-$branch}" > "$work/runs/pr.yml-$branch.json"
-}
 runs_of "$node" "$(held 11)"
 runs_of "$desktop" "$(held 22)"
 run "$both"
@@ -138,31 +129,11 @@ for bad in "release-please--branches--main--components--Agency" "release-please-
 done
 run "[]"
 [ "$status" -ne 0 ] || fail "no release pull request must fail the job, not pass quietly"
-# The run of pr.yml is held just as the run of ci.yml is: each held run of the commit is approved, and one that is not held is left alone.
-rm -f "$work"/runs/pr.yml-*
-runs_of "$node" "$(entry 11 completed success 2026-12-02T12:00:00Z)"
-pr_runs_of "$node" "$(held 55)"
-run "[{\"headBranchName\":\"$node\"}]"
-{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ] && grep -q "actions/runs/55/approve" "$work/log"; } || fail "the held run of pr.yml is not approved: $status $(cat "$work/log")"
-grep -q "actions/workflows/pr.yml/runs?branch=$node&event=pull_request&head_sha=sha-$node" "$work/log" || fail "the run of pr.yml is looked for by the branch, the event and the commit: $(cat "$work/log")"
+# Only the run of pr.yml is looked for: ci.yml runs on no pull request (pr-result is the one required check), so a wait for its run would fail every release.
 runs_of "$node" "$(held 11)"
-pr_runs_of "$node" "$(held 55)"
 run "[{\"headBranchName\":\"$node\"}]"
-{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 2 ] && grep -q "actions/runs/11/approve" "$work/log" && grep -q "actions/runs/55/approve" "$work/log"; } || fail "both held runs are approved: $status $(cat "$work/log")"
-runs_of "$node" "$(held 11)"
-pr_runs_of "$node" "$(entry 55 in_progress null 2026-12-02T12:00:00Z)"
-run "[{\"headBranchName\":\"$node\"}]"
-{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ] && ! grep -q "actions/runs/55/approve" "$work/log"; } || fail "a run of pr.yml that is not held is approved: $status $(cat "$work/log")"
-pr_runs_of "$node" "$(held 56 fork/r)"
-run "[{\"headBranchName\":\"$node\"}]"
-{ [ "$status" -ne 0 ] && ! grep -q "actions/runs/56/approve" "$work/log" && grep -q "actions/runs/11/approve" "$work/log"; } || fail "a run of pr.yml from another repository is approved, or stops the run of ci.yml from being approved: $status $(cat "$work/log")"
-pr_runs_of "$node" "$(held 57 o/r push)"
-run "[{\"headBranchName\":\"$node\"}]"
-{ [ "$status" -ne 0 ] && ! grep -q "actions/runs/57/approve" "$work/log"; } || fail "a run of pr.yml of another event is approved: $status $(cat "$work/log")"
-printf '{"workflow_runs":[]}' > "$work/runs/pr.yml-$node.json"
-run "[{\"headBranchName\":\"$node\"}]"
-{ [ "$status" -ne 0 ] && grep -q "pr.yml has no pull_request run" <<<"$output" && grep -q "actions/runs/11/approve" "$work/log"; } || fail "no run of pr.yml for the commit must fail the job, after the run of ci.yml was approved: $status $output"
-rm -f "$work"/runs/pr.yml-*
+{ [ "$status" -eq 0 ] && grep -q "actions/workflows/pr.yml/runs?branch=$node&event=pull_request&head_sha=sha-$node" "$work/log"; } || fail "the run of pr.yml is looked for by the branch, the event and the commit: $status $(cat "$work/log")"
+! grep -q "workflows/ci.yml" "$work/log" || fail "a run of ci.yml is waited for: $(cat "$work/log")"
 
 [ "$failures" -eq 0 ] && echo "release checks job: ok"
 exit "$failures"

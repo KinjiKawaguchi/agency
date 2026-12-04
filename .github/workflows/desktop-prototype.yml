@@ -1,8 +1,6 @@
 name: desktop-prototype
 
 on:
-  pull_request:
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
   push:
     branches: [main]
     paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]

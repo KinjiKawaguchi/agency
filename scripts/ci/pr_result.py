@@ -34,12 +34,13 @@ AREA_JOBS = {
     'workflows': ('area-workflows',),
     'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
+    # A proof that fails stops the pull request that picked it (agency#2013).
+    'proofs': ('area-proofs-kani', 'area-proofs-tla'),
 }
-# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants, a proof that fails), so `pr-result` does not
-# wait for them and does not look at them. They may skip a train branch.
+# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants), so `pr-result` does not wait for them
+# and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
     'mutation': ('area-mutation-rust', 'area-mutation-web'),
-    'proofs': ('area-proofs-kani', 'area-proofs-tla'),
 }
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
