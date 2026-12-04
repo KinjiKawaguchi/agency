@@ -36,6 +36,7 @@ pub const TIMEOUT: Duration = Duration::from_secs(8);
 
 pub struct HttpPeers {
     http: reqwest::Client,
+    reached_at: Vec<(String, String)>,
 }
 
 impl HttpPeers {
@@ -48,7 +49,43 @@ impl HttpPeers {
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(TIMEOUT)
                 .build()?,
+            reached_at: Vec::new(),
         })
+    }
+
+    /// Sends what is meant for the node at the first origin of a pair to the second: a test's node keeps a URL
+    /// that repeats on every run while it listens on a port the system hands out. Only the connection changes;
+    /// what is signed for the node still names the first.
+    pub fn reaching(self, reached_at: Vec<(String, String)>) -> Self {
+        Self { reached_at, ..self }
+    }
+
+    fn url(&self, node: &str, path: &str) -> String {
+        let node = self
+            .reached_at
+            .iter()
+            .find(|(named, _)| named == node)
+            .map_or(node, |(_, actual)| actual.as_str());
+        format!("{node}{path}")
+    }
+
+    /// Sends `request`; an error names the node's origin as it was asked for, not where the connection went.
+    async fn send(&self, request: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
+        request.send().await.map_err(|error| self.as_named(error))
+    }
+
+    fn as_named(&self, error: reqwest::Error) -> reqwest::Error {
+        let Some(sent_to) = error.url().map(reqwest::Url::to_string) else {
+            return error;
+        };
+        let named = self.reached_at.iter().find_map(|(named, actual)| {
+            let rest = sent_to.strip_prefix(actual.as_str())?;
+            rest.starts_with('/').then(|| format!("{named}{rest}"))
+        });
+        match named.and_then(|named| reqwest::Url::parse(&named).ok()) {
+            Some(url) => error.with_url(url),
+            None => error,
+        }
     }
 }
 
@@ -163,10 +200,7 @@ impl HttpPeers {
         body: &B,
     ) -> Result<T, PeerError> {
         answer(
-            self.http
-                .post(format!("{node}{path}"))
-                .json(body)
-                .send()
+            self.send(self.http.post(self.url(node, path)).json(body))
                 .await,
         )
         .await
@@ -178,11 +212,11 @@ impl HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<T, PeerError> {
-        let mut request = self.http.get(format!("{node}{path}"));
+        let mut request = self.http.get(self.url(node, path));
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
-        answer(request.send().await).await
+        answer(self.send(request).await).await
     }
 }
 
@@ -195,14 +229,14 @@ impl Peers for HttpPeers {
         auth: &ReadAuth,
         have: Option<&str>,
     ) -> Result<ViewRead, PeerError> {
-        let mut request = self.http.get(format!("{node}{path}"));
+        let mut request = self.http.get(self.url(node, path));
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
         if let Some(tag) = have.filter(|tag| is_tag(tag)) {
             request = request.header(reqwest::header::IF_NONE_MATCH, format!("\"{tag}\""));
         }
-        let response = request.send().await.map_err(unreachable)?;
+        let response = self.send(request).await.map_err(unreachable)?;
         if response.status() == reqwest::StatusCode::NOT_MODIFIED {
             return Ok(ViewRead::Unchanged);
         }
@@ -297,10 +331,7 @@ impl Peers for HttpPeers {
             DefinitionAccess::Signed(auth) => self.get_signed(node, path, auth).await,
             DefinitionAccess::InviteCode(code) => {
                 answer(
-                    self.http
-                        .get(format!("{node}{path}"))
-                        .query(&[("code", code)])
-                        .send()
+                    self.send(self.http.get(self.url(node, path)).query(&[("code", code)]))
                         .await,
                 )
                 .await
@@ -343,11 +374,11 @@ impl Peers for HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<(), PeerError> {
-        let mut request = self.http.post(format!("{node}{path}"));
+        let mut request = self.http.post(self.url(node, path));
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
-        let _: serde_json::Value = answer(request.send().await).await?;
+        let _: serde_json::Value = answer(self.send(request).await).await?;
         Ok(())
     }
 
@@ -411,8 +442,68 @@ impl Peers for HttpPeers {
     }
 
     async fn get_join(&self, node: &str, path: &str) -> Result<RootAnswer, PeerError> {
-        answer::<RootWire>(self.http.get(format!("{node}{path}")).send().await)
+        answer::<RootWire>(self.send(self.http.get(self.url(node, path))).await)
             .await
             .map(RootWire::into_answer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reaching() -> HttpPeers {
+        let pairs = vec![(
+            "http://127.0.0.1:7701".to_owned(),
+            "http://127.0.0.1:41000".to_owned(),
+        )];
+        HttpPeers::new().unwrap().reaching(pairs)
+    }
+
+    #[test]
+    fn a_named_node_is_connected_to_where_it_listens_and_any_other_where_it_is_named() {
+        let peers = reaching();
+        assert_eq!(
+            peers.url("http://127.0.0.1:7701", "/fed/v1/x"),
+            "http://127.0.0.1:41000/fed/v1/x"
+        );
+        assert_eq!(
+            peers.url("http://127.0.0.1:7702", "/fed/v1/x"),
+            "http://127.0.0.1:7702/fed/v1/x"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_error_names_the_node_as_it_was_asked_for() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = closed.local_addr().unwrap().port();
+        drop(closed);
+        let listens_at = format!("http://127.0.0.1:{port}");
+        let named = "http://127.0.0.1:7701".to_owned();
+        let peers = HttpPeers::new()
+            .unwrap()
+            .reaching(vec![(named.clone(), listens_at.clone())]);
+        let sent = peers.send(peers.http.get(peers.url(&named, "/a"))).await;
+        let error = sent.unwrap_err().to_string();
+        assert!(error.contains("http://127.0.0.1:7701/a"), "{error}");
+        assert!(!error.contains(&listens_at), "{error}");
+    }
+
+    #[tokio::test]
+    async fn an_error_for_another_port_that_begins_the_same_keeps_its_url() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = closed.local_addr().unwrap().port();
+        drop(closed);
+        let shorter = format!(
+            "http://127.0.0.1:{}",
+            &port.to_string()[..port.to_string().len() - 1]
+        );
+        let peers = HttpPeers::new()
+            .unwrap()
+            .reaching(vec![("http://127.0.0.1:1".to_owned(), shorter)]);
+        let asked = format!("http://127.0.0.1:{port}");
+        let sent = peers.send(peers.http.get(format!("{asked}/a"))).await;
+        let error = sent.unwrap_err().to_string();
+        assert!(error.contains(&format!("{asked}/a")), "{error}");
     }
 }
