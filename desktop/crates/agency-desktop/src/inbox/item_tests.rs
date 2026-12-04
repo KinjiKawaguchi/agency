@@ -1,4 +1,5 @@
 //! The open item, drawn: what opening, going back, folding and a later read show.
+use super::element_ids::row_ending;
 use super::tests::{Answer, Harness, fixture, inbox, start};
 use desktop_client::Error;
 use desktop_words::Words;
@@ -30,7 +31,7 @@ fn row(app: &mut Harness<'_>, id: &str) -> &'static str {
     let row = app
         .row_ids()
         .into_iter()
-        .find(|row| row.ends_with(&format!("-{id}")))
+        .find(|row| row.ends_with(&row_ending(id)))
         .unwrap_or_else(|| panic!("no row for {id}"));
     Box::leak(row.into_boxed_str())
 }
@@ -215,7 +216,9 @@ fn the_people_kept_waiting_are_said_and_a_relayed_request_is_not_listed(cx: &mut
     let mut app = start(cx, Words::English, answer);
     app.visual.run_until_parked();
     assert!(
-        !app.row_ids().iter().any(|row| row.ends_with("-relayed")),
+        !app.row_ids()
+            .iter()
+            .any(|row| row.ends_with(&row_ending("relayed"))),
         "a request relayed to the owner is not one the desktop says someone else answers"
     );
     let first = row(&mut app, "r-1");
