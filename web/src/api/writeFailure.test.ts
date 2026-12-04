@@ -3,7 +3,7 @@ import { en } from '../i18n/en'
 import { ja } from '../i18n/ja'
 import { ApiError } from './errors'
 import { SignInExpiredError } from './session'
-import { writeFailureKind, writeFailureText, writeTail } from './writeFailure'
+import { writeFailureKind, writeFailureTail, writeFailureText, writeTail } from './writeFailure'
 
 const nodeWords = 'Only the owner reads it.'
 
@@ -101,5 +101,12 @@ describe.each([
 
   it('leaves an expired sign-in to the words the banner says, with no sentence of the screen before them', () => {
     expect(writeFailureText(t, words.head, new SignInExpiredError())).toBe(t.app.signInExpired.message)
+  })
+
+  it('says only what happened, with no sentence of the screen, when a place has this line alone', () => {
+    expect(writeFailureTail(t, new ApiError(nodeWords, 403))).toBe(words.forbidden)
+    expect(writeFailureTail(t, new ApiError(nodeWords, 409))).toBe(words.refused)
+    expect(writeFailureTail(t, new TypeError(nodeWords))).toBe(words.unreachable)
+    expect(writeFailureTail(t, new SignInExpiredError())).toBe(t.app.signInExpired.message)
   })
 })
