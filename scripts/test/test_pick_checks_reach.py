@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,75 @@ class WhatChecksRead(unittest.TestCase):
         for path in ('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'):
             with self.subTest(path=path):
                 self.assertIn('workflows', selected(path), f'{path} selects {sorted(selected(path))}')
+
+
+ROOT = Path(__file__).resolve().parents[2]
+WEB = ROOT / 'web' / 'src'
+# The tools that generate words from the web client's catalogs, by the area that checks them: they import the catalog files by a path with the language in it.
+TOOLS = {'android': 'android/tools/*.mjs', 'desktop': 'desktop/tools/*.mjs'}
+CATALOG_IN_TOOL = re.compile(r'i18n/(?:\$\{\w+\}|[a-z]+)/(\w+)\.ts')
+# The iPhone tests read the Japanese files through WebWords (`WebWords.named("talk")`, `WebWords.inbox()`).
+CATALOG_IN_SWIFT = re.compile(r'WebWords\.(?:named\("(\w+)"|(inbox)\()')
+# What a file of the web client loads when it runs: a static import of a relative path, not an `import type` (it is erased).
+IMPORT = re.compile(r"^\s*(?:import|export)\s+(?!type\b)[^;'\"]*?from\s+'(\.[^']+)'", re.MULTILINE)
+
+
+def languages_of(name: str) -> list[Path]:
+    return sorted(folder / f'{name}.ts' for folder in (WEB / 'i18n').iterdir() if re.fullmatch('[a-z]{2}', folder.name) and (folder / f'{name}.ts').is_file())
+
+
+def loaded_by(file: Path) -> set[Path]:
+    """The files of the web client that loading `file` loads too, and theirs."""
+    found: set[Path] = set()
+    pending = [file]
+    while pending:
+        current = pending.pop()
+        for relative in IMPORT.findall(current.read_text()):
+            base = (current.parent / relative).resolve()
+            target = next((candidate for candidate in (base.with_suffix('.ts'), base.with_suffix('.tsx'), base / 'index.ts') if candidate.is_file()), None)
+            if target is not None and target not in found:
+                found.add(target)
+                pending.append(target)
+    return found
+
+
+def catalog_reads() -> set[tuple[str, str, str]]:
+    """(area, the file that reads, the web file it reads): from the tools themselves, and through what the files they read load."""
+    reads: set[tuple[str, str, str]] = set()
+    for area, pattern in TOOLS.items():
+        for tool in sorted(ROOT.glob(pattern)):
+            for name in CATALOG_IN_TOOL.findall(tool.read_text()):
+                for file in languages_of(name):
+                    for read in {file} | loaded_by(file):
+                        reads.add((area, str(tool.relative_to(ROOT)), str(read.relative_to(ROOT))))
+    for test in sorted((ROOT / 'apple').glob('**/*.swift')):
+        for named, inbox in CATALOG_IN_SWIFT.findall(test.read_text()):
+            file = WEB / 'i18n' / 'ja' / f'{named or inbox}.ts'
+            if file.is_file():
+                reads.add(('apple', str(test.relative_to(ROOT)), str(file.relative_to(ROOT))))
+    return reads
+
+
+class WhatTheWordsToolsRead(unittest.TestCase):
+    def test_a_check_that_reads_a_file_of_words_runs_when_that_file_changes(self):
+        reads = catalog_reads()
+        missed = sorted(f'{reader} (checked by {area}) reads {path}, which selects {sorted(selected(path))}' for area, reader, path in reads if area not in selected(path))
+        self.assertEqual(missed, [], 'a tool or a test reads a file the picker does not map to its check: add the area to that file\'s rule (ANDROID_WORDS for the Android tools)')
+
+    def test_the_scan_finds_what_the_tools_and_the_tests_open(self):
+        found = {(area, path) for area, _, path in catalog_reads()}
+        for area, path in (
+            ('android', 'web/src/i18n/ja/talk.ts'), ('android', 'web/src/i18n/en/talk.ts'), ('android', 'web/src/i18n/ja/icons.ts'),
+            ('android', 'web/src/i18n/ja/rootChanges.ts'), ('android', 'web/src/icons/names.ts'),
+            ('desktop', 'web/src/i18n/en/rootChanges.ts'), ('apple', 'web/src/i18n/ja/talk.ts'), ('apple', 'web/src/i18n/ja/settingsScreen.ts'),
+        ):
+            with self.subTest(area=area, path=path):
+                self.assertIn((area, path), found)
+
+    def test_a_catalog_file_that_only_the_android_tools_read_selects_the_android_inbox_check(self):
+        for path in ('web/src/i18n/ja/talk.ts', 'web/src/i18n/en/talk.ts', 'web/src/i18n/ja/icons.ts', 'web/src/icons/names.ts'):
+            with self.subTest(path):
+                self.assertIn('android', selected(path))
 
 
 if __name__ == '__main__':
