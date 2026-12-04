@@ -44,7 +44,7 @@ interface EntryBase {
   nextAt?: string
   /** Why the last try did not take, as the node (or the browser) said it. */
   reason?: string
-  /** The HTTP status of the refusal that stopped it, when the node gave one: the words of some decisions are chosen by it. */
+  /** The HTTP status of the answer that stopped it or made it wait, when the node gave one: the words of some decisions, and what a screen says happened, are chosen by it. */
   status?: number
   /** A message the home node did not take in the hour after it was written: the tries stopped because the node did not answer, not because it refused. */
   isUnreachable?: true
@@ -91,7 +91,7 @@ export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]
 export const backoffMs = (attempts: number): number => BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1] ?? 300_000
 
 /** How a try that did not take ends: it is tried again, it stops for good, or all sending waits for the sign-in. */
-export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number } | { kind: 'stop'; reason: string; status?: number } | { kind: 'sign-in' }
+export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number; status?: number } | { kind: 'stop'; reason: string; status?: number } | { kind: 'sign-in' }
 
 export function classify(failure: { status?: number; message: string; isNetwork?: boolean; isSignIn?: boolean; retryAfterSeconds?: number }): Failure {
   if (failure.isSignIn === true) return { kind: 'sign-in' }
@@ -99,7 +99,7 @@ export function classify(failure: { status?: number; message: string; isNetwork?
   const status = failure.status
   if (status !== undefined && (status >= 500 || RETRIED_STATUSES.includes(status))) {
     const retryAfterMs = failure.retryAfterSeconds === undefined ? undefined : Math.min(failure.retryAfterSeconds, 3600) * 1000
-    return { kind: 'retry', reason: failure.message, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
+    return { kind: 'retry', reason: failure.message, status, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
   }
   return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }) }
 }
@@ -117,7 +117,7 @@ export function afterFailure(entry: OutboxEntry, failure: Failure, now: number):
   }
   if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
   const wait = failure.retryAfterMs === undefined ? backoffMs(attempts) : Math.max(failure.retryAfterMs, backoffMs(attempts))
-  return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason }
+  return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
 }
 
 /** The entry without what a try that ended left: its next time and the status that stopped it. */

@@ -1,0 +1,56 @@
+import type { Messages } from '../i18n/en'
+import { printable } from '../shared/printable'
+import { ApiError, RETRIED_STATUSES } from './errors'
+import { SignInExpiredError } from './session'
+
+/** What a write that failed was, by the status of the node's answer. `unreachable` is no answer at all. */
+export type WriteFailureKind = 'unreachable' | 'refused' | 'forbidden' | 'gone' | 'tooLarge' | 'busy' | 'notAccepted' | 'couldNotAnswer'
+
+/**
+ * 400 and 409 are the node refusing this write for a reason that is the content (a limit passed, a change already held); 429 is a rate limit; 408, 425 and 5xx are the node not
+ * taking it in time or at all, and a screen sees them only after the outbox has tried again; any other 4xx is a refusal with no reason to show.
+ */
+export function writeFailureKind(status: number | undefined): WriteFailureKind {
+  if (status === undefined) return 'unreachable'
+  if (status === 400 || status === 409) return 'refused'
+  if (status === 403) return 'forbidden'
+  if (status === 404) return 'gone'
+  if (status === 413) return 'tooLarge'
+  if (status === 429) return 'busy'
+  if (status >= 400 && status < 500 && !RETRIED_STATUSES.includes(status)) return 'notAccepted'
+  return 'couldNotAnswer'
+}
+
+/**
+ * What a failed write says of what happened, in our words, from the status of the node's answer (nothing when it gave none) and the reason it gave. The reason is shown only
+ * for a 400 and a 409, where it is the content; a refusal that came with none says that it was not accepted.
+ */
+export function writeTail(t: Messages, status: number | undefined, reason: string): string {
+  switch (writeFailureKind(status)) {
+    case 'unreachable':
+      return t.app.unreachable
+    case 'refused': {
+      const shown = printable(reason.trim())
+      return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
+    }
+    case 'forbidden':
+      return t.app.writeForbidden
+    case 'gone':
+      return t.app.writeGone
+    case 'tooLarge':
+      return t.app.writeTooLarge
+    case 'busy':
+      return t.app.writeBusy
+    case 'notAccepted':
+      return t.app.writeNotAccepted
+    case 'couldNotAnswer':
+      return t.app.couldNotAnswer
+  }
+}
+
+/** The whole line of a failed write: the screen's own sentence of what was being done, then what happened. An expired sign-in is said by the banner's words alone. */
+export function writeFailureText(t: Messages, head: string, error: unknown): string {
+  if (error instanceof SignInExpiredError) return t.app.signInExpired.message
+  const status = error instanceof ApiError ? error.status : undefined
+  return t.app.writeFailure(head, writeTail(t, status, error instanceof Error ? error.message : ''))
+}

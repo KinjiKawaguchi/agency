@@ -57,7 +57,7 @@ export const talk = {
     count: (used: string, most: string) => `${used} / ${most}`,
     tooLong: (most: string) => `A message is at most ${most} characters.`,
     hidden: 'This message holds a character that cannot be sent: a control character or one that hides or reorders text.',
-    notSent: (reason: string) => `Not sent: ${reason}`,
+    notSent: 'Not sent.',
     sending: 'Signing…',
     custodyFile: 'This device keeps its key in a file. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
     custodyBrowser: 'This browser keeps its key in its profile. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
@@ -83,7 +83,7 @@ export const talk = {
   keptState: {
     sending: 'Sending…',
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
-    failed: (reason: string) => `Not sent: ${reason}`,
+    failed: 'Not sent.',
   },
   notFound: 'There is no conversation with this agent. Its team may not offer it any more.',
   readFailed: 'The conversation could not be read just now. What is shown is what was read last.',

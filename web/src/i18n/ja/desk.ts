@@ -35,7 +35,6 @@ export const desk: Messages['desk'] = {
     titleBoth: '送信中の決定とメッセージ',
     sending: '送信中…',
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
-    failed: (reason: string) => `送れませんでした: ${reason}`,
     sendAgain: '再送信',
     sendAgainFor: (title: string) => `再送信: ${title}`,
     discard: '破棄',

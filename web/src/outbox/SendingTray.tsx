@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
+import { writeTail } from '../api/writeFailure'
 import { printable } from '../shared/printable'
 import { MESSAGE_ANCHOR, type KeptMessage, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
@@ -44,20 +45,20 @@ function DecisionRow({ entry }: { entry: Exclude<OutboxEntry, KeptMessage> }) {
   const outbox = useOutbox()
   const retry = nextTryIn(entry, t, fmt.relative)
   const title = printable(entry.itemTitle)
-  // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
+  // A refusal that the page has words for is told in them; any other is told by what the node answered, with the node's own sentence only for a 400 and a 409.
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
   const words: Readonly<Record<string, string>> = entry.kind === 'ticket' ? text.ticketRefusals : text.priorityRefusals
   const refusalWords = refusal === undefined ? undefined : words[refusal]
-  const failedReason = refusalWords ?? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
-  // A decision the node refused would be refused again as it is: the row says the node refused it, with its reason, and offers only to discard it. A message keeps its words and its send again.
+  const failedReason = refusalWords ?? writeTail(t, entry.status, entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one a refusal says only that it was not accepted */)
+  // A decision the node refused would be refused again as it is: the row says the node refused it, with what it answered, and offers only to discard it. A message keeps its words and its send again.
   const isRefusedDecision = entry.phase === 'failed'
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
       {entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
-      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isRefusedDecision ? t.desk.inbox.decided.refusedLead : text.failed(failedReason)}</span>
-      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
-      {isRefusedDecision && failedReason !== '' ? <span className="tray-reason muted">{failedReason}</span> : null}
+      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : t.desk.inbox.decided.refusedLead}</span>
+      {entry.phase === 'retrying' ? <span className="tray-reason muted">{writeTail(t, entry.status, entry.reason ?? '' /* stand-in-ok(optional): a try that did not take carries what the node or the browser said; without it the line says only that the node did not answer */)}</span> : null}
+      {isRefusedDecision ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">
           {isRefusedDecision ? null : (

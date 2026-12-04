@@ -1,0 +1,69 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createApiClient } from '../api/client'
+import { renderApp } from '../test/render'
+import { createTestNode } from '../test/testDevice'
+import { OUTBOX_STORAGE_KEY } from './storage'
+
+const PROBE = 'Only the owner of this team sets it.'
+const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const isEnvelopes = (request: Request) => new URL(request.url, 'http://mock.local').pathname.endsWith('/envelopes')
+
+const everythingSaid = (): string =>
+  [document.body.textContent ?? '', ...Array.from(document.querySelectorAll('[aria-label],[title]')).flatMap((element) => [element.getAttribute('aria-label') ?? '', element.getAttribute('title') ?? ''])].join('\n')
+
+const TASK = 'Fix the date on the invoice page'
+
+/** A priority set from the screen of all the work, answered as `answer` says: a way to its row in the tray, once the try has ended. */
+async function tried(answer: () => Response | Promise<Response>, locale: 'en' | 'ja' = 'en'): Promise<() => HTMLElement> {
+  const user = userEvent.setup()
+  const node = createTestNode({ tickets: true, prioritize: true })
+  const client = createApiClient(async (request) => (isEnvelopes(request) ? answer() : node.handle(request)))
+  renderApp({ path: '/tickets', node, client, enrolled: true, locale })
+  await user.selectOptions(await screen.findByRole('combobox', { name: locale === 'ja' ? `${TASK} の優先度` : `Priority of ${TASK}` }), 'high')
+  const tray = await screen.findByRole('region', { name: locale === 'ja' ? /^送信中/ : /^Sending/ })
+  const name = tray.getAttribute('aria-label') ?? ''
+  // The row is drawn again as the try ends, so it is looked up each time it is read.
+  return () => within(screen.getByRole('region', { name })).getByText(TASK).closest('li') as HTMLElement
+}
+
+afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
+
+describe('what a task that did not go says of why, in the tray', () => {
+  it.each([
+    [503, 'The node could not answer just now. Try again in a moment.'],
+    [429, 'The node is limiting how fast it takes this. Wait a moment, then try again.'],
+    [408, 'The node could not answer just now. Try again in a moment.'],
+  ])('says what the node answered in our words while it waits for the next try (%s)', async (status, words) => {
+    const row = await tried(() => json({ error: PROBE }, status))
+    await waitFor(() => expect(row()).toHaveTextContent(words))
+    expect(row()).toHaveTextContent('Not sent yet.')
+    expect(everythingSaid()).not.toContain(PROBE)
+  })
+
+  it('says the node cannot be reached when it gave no answer at all', async () => {
+    const row = await tried(() => Promise.reject(new TypeError(PROBE)))
+    await waitFor(() => expect(row()).toHaveTextContent('The node cannot be reached. Try again in a moment.'))
+    expect(everythingSaid()).not.toContain(PROBE)
+  })
+
+  it.each([
+    [413, 'This is too large for the node to take. Make it smaller.'],
+    [422, 'The node did not accept it.'],
+  ])('says what the node answered in our words when it stopped, for a status the page has no words of its own for (%s)', async (status, words) => {
+    const row = await tried(() => json({ error: PROBE }, status))
+    await waitFor(() => expect(row()).toHaveTextContent(words))
+    expect(everythingSaid()).not.toContain(PROBE)
+  })
+
+  it.each([400, 409])('keeps the node’s reason when it refused with a %s', async (status) => {
+    const row = await tried(() => json({ error: PROBE }, status))
+    await waitFor(() => expect(row()).toHaveTextContent(`The node did not accept it: ${PROBE}`))
+  })
+
+  it('says it in Japanese, and the node’s English only as the reason of a refusal', async () => {
+    const stopped = await tried(() => json({ error: PROBE }, 413), 'ja')
+    await waitFor(() => expect(stopped()).toHaveTextContent('大きすぎて、ノードが受け取れません。小さくしてください。'))
+    expect(everythingSaid()).not.toContain(PROBE)
+  })
+})
