@@ -41,7 +41,8 @@ struct SigningFailureTests {
             let other = failure(domain, code)
             #expect(other == .other && other.words == Ja.Failure.couldNotSign && !SigningFailure.isCancelled(other), "\(domain) \(code)")
         }
-        #expect(Ja.Failure.couldNotSign == "署名できませんでした。もう一度試してください。")
+        #expect(Ja.Failure.couldNotSign == "署名できませんでした。何も送っていません。もう一度試してください。")
+        #expect(!Ja.Failure.couldNotSign.contains("Face ID") && !Ja.Failure.couldNotSign.contains("Touch ID"), "no biometry is named in it")
         #expect(!SigningFailure.isCancelled(NodeError.sessionExpired), "an error that is not the signer's is not a cancel")
     }
 }

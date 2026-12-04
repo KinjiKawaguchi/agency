@@ -32,7 +32,7 @@ extension Ja {
             "\(biometry) が使えなくなっています。\(device) のパスコードを入力して使えるようにしてから、もう一度送ってください。"
         }
         /// The device key did not sign and the system's reason is not one the app has words for.
-        public static let couldNotSign = "署名できませんでした。もう一度試してください。"
+        public static let couldNotSign = "署名できませんでした。何も送っていません。もう一度試してください。"
 
         /// This phone's key could not be made.
         public static let noSecureEnclave = "この機種には Secure Enclave がありません。"
