@@ -9,6 +9,7 @@ mod transport;
 pub use about::{About, Compatibility};
 pub use error::{Error, Result};
 pub use identity::{CLIENT_API, ClientIdentity, Platform};
+pub use printable::{printable, printable_text};
 pub use transport::{
     DevelopmentTransport, MAX_RESPONSE_BYTES, ReadResponse, ReadRoute, ReadTransport,
 };
