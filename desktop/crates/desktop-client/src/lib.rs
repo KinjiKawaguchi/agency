@@ -4,6 +4,7 @@ mod error;
 mod identity;
 pub mod inbox;
 mod printable;
+pub mod signin;
 mod transport;
 
 pub use about::{About, Compatibility};
