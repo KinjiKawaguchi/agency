@@ -38,6 +38,7 @@ export const desk = {
     sendAgain: 'Send again',
     sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
+    unreachable: 'Not sent. The home node cannot be reached.',
     discardFor: (title: string) => `Discard: ${title}`,
     notSent: 'Not sent',
     more: (count: number) => `+${count} more`,
