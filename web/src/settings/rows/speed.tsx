@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { useApi } from '../../api/context'
 import { metricsQuery } from '../../api/queries'
@@ -7,6 +6,8 @@ import { useI18n } from '../../i18n'
 import { inNodeReads } from '../../metrics/latency'
 import { NodeSpeedSection } from '../../metrics/NodeSpeedSection'
 import { useBoundText } from '../../metrics/useBound'
+import { errorOf } from '../../reading/reading'
+import { useRead } from '../../reading/useRead'
 import { Skeleton } from '../../shared/Skeleton'
 import type { Offer, SettingsContext, SettingsRow } from '../row'
 import '../../i18n/areas/settingsScreen'
@@ -17,20 +18,23 @@ const PERIOD_DAYS = 1
 /** The node's speeds are the owner's: a node that refuses them to the viewer (403) leaves the row out, as it leaves out the section. */
 function useOffer(context: SettingsContext): Offer {
   // A member hosted by the node is not offered the node's measurements, and is not to be seen asking for them.
-  const metrics = useQuery({ ...metricsQuery(useApi(), PERIOD_DAYS), placeholderData: keepPreviousData, enabled: context.isMember })
+  const metrics = useRead({ ...metricsQuery(useApi(), PERIOD_DAYS), placeholderData: keepPreviousData, enabled: context.isMember })
   if (!context.isMember) return 'no'
-  if (metrics.data !== undefined) return 'yes'
-  if (metrics.error instanceof ApiError && metrics.error.status === 403) return 'no'
-  return metrics.error === null ? 'loading' : 'yes'
+  // What was read stays offered while it is read again (`keepPreviousData` makes that reading partial).
+  if (metrics.status === 'complete' || metrics.status === 'partial') return 'yes'
+  if (metrics.status === 'loading') return 'loading'
+  const error = errorOf(metrics.failures)
+  return error instanceof ApiError && error.status === 403 ? 'no' : 'yes'
 }
 
 /** The median of every read the node served in its own process over the last day, as the bucket's upper bound the node gave. */
 function Value() {
   const { t } = useI18n()
   const { bound } = useBoundText()
-  const metrics = useQuery(metricsQuery(useApi(), PERIOD_DAYS))
-  if (metrics.data === undefined) return metrics.error === null ? <Skeleton kind="short" /> : <>{t.settingsScreen.values.unreadable}</>
-  const median = inNodeReads(metrics.data.series)?.p50
+  const metrics = useRead(metricsQuery(useApi(), PERIOD_DAYS))
+  if (metrics.status === 'unreadable') return <>{t.settingsScreen.values.unreadable}</>
+  if (metrics.status !== 'complete') return <Skeleton kind="short" />
+  const median = inNodeReads(metrics.value.series)?.p50
   return <>{median === undefined ? t.settingsScreen.values.notMeasured : bound(median)}</>
 }
 

@@ -1,20 +1,22 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { useApi } from '../../api/context'
 import { aboutQuery, meQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
 import { HomeNodesCard } from '../../nodes/HomeNodesCard'
+import { errorOf, type Reading } from '../../reading/reading'
+import { useRead } from '../../reading/useRead'
 import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
 import { offeredToMembers, type SettingsRow } from '../row'
+import { useReadAgain } from './ownerOffer'
 import '../../i18n/areas/settingsScreen'
 
 /** Whether the node answers: it has said who the viewer is. */
 function Value() {
   const { t } = useI18n()
-  const me = useQuery(meQuery(useApi()))
-  if (me.data === undefined && me.error !== null) return <>{t.settingsScreen.values.unreadable}</>
-  return me.data === undefined ? <Skeleton kind="short" /> : <>{t.settingsScreen.values.connected}</>
+  const me = useRead(meQuery(useApi()))
+  if (me.status === 'unreadable') return <>{t.settingsScreen.values.unreadable}</>
+  return me.status === 'complete' ? <>{t.settingsScreen.values.connected}</> : <Skeleton kind="short" />
 }
 
 /** The node's address, its version, and whether it answers; only a number or a name the node gave is drawn, and a bar while it is read. */
@@ -22,9 +24,11 @@ function Facts() {
   const { t } = useI18n()
   const text = t.settingsScreen.node
   const api = useApi()
-  const about = useQuery(aboutQuery(api))
-  const me = useQuery(meQuery(api))
-  const pending = <Skeleton kind="short" />
+  const about = useRead(aboutQuery(api))
+  const me = useRead(meQuery(api))
+  // What a fact says: its value once it is read, that it could not be, or a bar while it is read.
+  const say = <T,>(reading: Reading<T>, whole: (value: T) => string): ReactNode =>
+    reading.status === 'complete' ? whole(reading.value) : reading.status === 'unreadable' ? t.settingsScreen.values.unreadable : <Skeleton kind="short" />
   return (
     <section className="device-card">
       <dl className="settings-facts">
@@ -34,11 +38,11 @@ function Facts() {
         </div>
         <div>
           <dt>{text.version}</dt>
-          <dd>{about.data === undefined ? (about.error === null ? pending : t.settingsScreen.values.unreadable) : about.data.node}</dd>
+          <dd>{say(about, (answer) => answer.node)}</dd>
         </div>
         <div>
           <dt>{text.state}</dt>
-          <dd>{me.data === undefined ? (me.error === null ? pending : t.settingsScreen.values.unreadable) : t.settingsScreen.values.connected}</dd>
+          <dd>{say(me, () => t.settingsScreen.values.connected)}</dd>
         </div>
       </dl>
     </section>
@@ -46,8 +50,9 @@ function Facts() {
 }
 
 function Detail() {
-  const me = useQuery(meQuery(useApi()))
-  if (me.data === undefined && me.error !== null) return <ReadFailed error={me.error} onRetry={() => void me.refetch()} />
+  const me = useRead(meQuery(useApi()))
+  const readAgain = useReadAgain(['me'])
+  if (me.status === 'unreadable') return <ReadFailed error={errorOf(me.failures)} onRetry={readAgain} />
   return (
     <>
       <Facts />

@@ -1,11 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../../api/context'
 import { lazyPage } from '../../app/lazyPage'
 import { membersQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
 import { useMembersAccess } from '../../members/useMembersAccess'
+import { completeOf } from '../../reading/reading'
+import { useReadParts } from '../../reading/useReadParts'
 import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
 import type { SettingsContext, SettingsRow } from '../row'
@@ -21,9 +21,12 @@ function Value() {
   const api = useApi()
   const access = useMembersAccess()
   const orgs = access.status === 'available' ? access.orgs : []
-  const reads = useQueries({ queries: orgs.map((org) => membersQuery(api, org)) })
-  if (access.status === 'unknown' || reads.some((read) => read.data === undefined && read.error !== null)) return <>{t.settingsScreen.values.unreadable}</>
-  const lists = reads.flatMap((read) => (read.data === undefined ? [] : [read.data.members]))
+  const reads = useReadParts(orgs.map((org) => membersQuery(api, org)))
+  if (access.status === 'unknown' || reads.some((read) => read.reading.status === 'unreadable')) return <>{t.settingsScreen.values.unreadable}</>
+  const lists = reads.flatMap((read) => {
+    const answer = completeOf(read.reading)
+    return answer === undefined ? [] : [answer.members]
+  })
   if (access.status !== 'available' || lists.length < reads.length) return <Skeleton kind="short" />
   return <>{t.settingsScreen.values.people(lists.reduce((sum, members) => sum + members.length, 0))}</>
 }
