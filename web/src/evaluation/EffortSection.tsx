@@ -44,7 +44,7 @@ export function EffortSection({ org, days, teamLabels }: Props) {
         ) : failure?.status === 404 ? (
           <p className="empty">{t.evaluation.effort.unavailable}</p>
         ) : (
-          <p className="empty" role="alert">{failure?.status === 503 ? t.evaluation.effort.couldNotAnswer(effort.error.message) : failureText(t, effort.error)}</p>
+          <p className="empty" role="alert">{failure?.status === 503 ? t.evaluation.effort.couldNotAnswer(failureText(t, effort.error)) : failureText(t, effort.error)}</p>
         )
       ) : (
         <>

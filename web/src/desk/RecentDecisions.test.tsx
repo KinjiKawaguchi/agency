@@ -80,6 +80,7 @@ describe('recently decided', () => {
   it('does not stop the desk when the log cannot be read, and says so', async () => {
     renderApp({ decisionLogFailsWith: 500 })
     expect(await screen.findByRole('option', { name: /Add a second frontend agent/ })).toBeInTheDocument()
-    expect(await screen.findByText('Recent decisions could not be loaded: The decision log could not be read.')).toBeInTheDocument()
+    expect(await screen.findByText('Recent decisions could not be loaded: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    expect(screen.queryByText(/The decision log could not be read/)).toBeNull()
   })
 })
