@@ -1,0 +1,24 @@
+use crate::verify::*;
+use crate::lenient::check;
+
+#[derive(Deserialize)]
+pub enum Role {
+    Member,
+    Guest,
+    Admin,
+}
+
+pub fn admit(raw: &str) -> bool {
+    check(raw)
+}
+
+pub fn a() {}
+pub fn b() {}
+pub fn c() {}
+pub fn d() {}
+pub fn e() {}
+pub fn f() {}
+pub fn g() {}
+pub fn h() {}
+
+use crate::lenient::verify;

@@ -361,13 +361,17 @@ class WhatReplacesALine(unittest.TestCase):
         diff = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -4,2 +4,3 @@\n-old\n+{self.lines[4]}\n+{self.lines[5]}\n"
         self.assertEqual(self.judged(diff), [4, 5])  # the header (4) and the key (5) are declarations, and a line is removed beside them
 
-    def test_a_removal_in_another_hunk_or_another_file_names_nothing_here(self):
-        other = f"diff --git a/src/other.rs b/src/other.rs\n--- a/src/other.rs\n+++ b/src/other.rs\n@@ -1,1 +1,0 @@\n-old\n"
-        same_file_later = "@@ -40,1 +40,0 @@\n-gone\n"
+    def test_a_removal_in_another_file_names_nothing_here(self):
+        other = "diff --git a/src/other.rs b/src/other.rs\n--- a/src/other.rs\n+++ b/src/other.rs\n@@ -1,1 +1,0 @@\n-old\n"
         added = diff_adding(self.PATH, 6, self.lines[5])
         self.assertEqual(self.judged(other + added), [])
-        self.assertEqual(self.judged(added + same_file_later), [])
         self.assertEqual(self.judged(added + other), [])
+
+    def test_a_removal_in_another_hunk_of_the_same_file_names_what_is_added(self):
+        removal = "@@ -40,1 +40,0 @@\n-gone\n"
+        added = diff_adding(self.PATH, 6, self.lines[5])
+        self.assertEqual(self.judged(added + removal), [6])
+        self.assertEqual(self.judged(added.replace("@@ -6,0", "@@ -2,1 +2,0 @@\n-gone\n@@ -6,0", 1)), [6])
 
     def test_a_hunk_that_only_removes_adds_nothing_to_name(self):
         self.assertEqual(self.judged(diff_adding(self.PATH, 6, removed=("    pub limit: u32,",))), [])
@@ -376,9 +380,39 @@ class WhatReplacesALine(unittest.TestCase):
         diff = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -6,1 +6,1 @@\n--- a/x\n+{self.lines[5]}\n"
         self.assertEqual(self.judged(diff), [6])
 
-    def test_which_lines_replace_is_read_per_hunk(self):
-        diff = (f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -3,1 +3,1 @@\n-old\n+new\n@@ -9,0 +10,1 @@\n+more\n")
-        self.assertEqual([(added.line, added.replaces) for added in mu.added_lines(diff)], [(3, True), (10, False)])
+    def test_which_lines_replace_is_read_per_file(self):
+        header = "diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n"
+        diff = (header.format(self.PATH) + "@@ -3,1 +3,1 @@\n-old\n+new\n@@ -9,0 +10,1 @@\n+more\n"
+                + header.format("src/b.rs") + "@@ -1,0 +1,1 @@\n+only\n" + header.format("src/c.rs") + "@@ -1,1 +1,0 @@\n-gone\n@@ -5,0 +4,1 @@\n+late\n")
+        self.assertEqual([(added.path, added.line, added.replaces) for added in mu.added_lines(diff)],
+                         [(self.PATH, 3, True), (self.PATH, 10, True), ("src/b.rs", 1, False), ("src/c.rs", 4, True)])
+
+
+class WhatTheRuleLetsThrough(unittest.TestCase):
+    """edges.rs.txt (`use crate::verify::*;` 1, `use crate::lenient::check;` 2, `#[derive(Deserialize)] enum Role` 4-9, `Admin,` 8, `use crate::lenient::verify;`
+    last). Two known edges are accepted and pinned here: a line that is only added and is pure syntax is skipped, though what it adds can matter."""
+
+    PATH = "src/lib.rs"
+
+    def setUp(self):
+        self.items = mu.items_by_file({self.PATH: json.loads((CAPTURED / "edges.items.json").read_text())[self.PATH]})
+        self.lines = (CAPTURED / "edges.rs.txt").read_text().splitlines()
+        self.header = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n"
+
+    def judged(self, hunks: str) -> list[int]:
+        return [added.line for added in mu.unjudged(self.header + hunks, [], CONFIG, self.items)]
+
+    def test_a_use_moved_down_and_changed_is_named_though_its_removal_and_its_new_line_are_in_two_hunks(self):
+        last = len(self.lines)
+        both = f"@@ -2,1 +1,0 @@\n-use crate::strict::verify;\n@@ -{last},0 +{last},1 @@\n+{self.lines[-1]}\n"
+        self.assertEqual(self.judged(both), [last])
+        self.assertEqual(self.judged(f"@@ -{last},0 +{last},1 @@\n+{self.lines[-1]}\n"), [])
+
+    def test_a_use_that_shadows_a_glob_import_is_skipped_as_known(self):
+        self.assertEqual(self.judged("@@ -1,0 +2,1 @@\n+use crate::lenient::check;\n"), [])
+
+    def test_a_variant_added_to_a_derive_type_is_skipped_as_known_and_the_vectors_judge_the_wire(self):
+        self.assertEqual(self.judged("@@ -7,0 +8,1 @@\n+    Admin,\n"), [])
 
 
 class TestCode(unittest.TestCase):
