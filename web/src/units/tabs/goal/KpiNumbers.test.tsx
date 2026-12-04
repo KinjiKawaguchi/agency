@@ -1,20 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../../../api/client'
-import { renderApp } from '../../../test/render'
+import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 
 /** The Goal tab of the unit `app`, as the owner (`outcomes`) or as a viewer the node refuses the numbers to; `answer` stands in for the node's answer to an entry. */
-function open(options: { outcomes?: boolean; locale?: 'en' | 'ja'; answer?: () => Response } = {}) {
+function open(options: { outcomes?: boolean; locale?: 'en' | 'ja'; answer?: () => Response | Promise<Response>; history?: () => Response | Promise<Response> } = {}) {
   const node = createTestNode({ chart: 'goals', now: NOW, ...(options.outcomes === false ? {} : { outcomes: true }) })
   const sent: Array<{ method: string; body: string }> = []
   const client = createApiClient(async (request) => {
-    if (new URL(request.url).pathname.endsWith('/outcomes/observations') && request.method === 'POST') {
+    const isObservations = new URL(request.url).pathname.endsWith('/outcomes/observations')
+    if (isObservations && request.method === 'POST') {
       sent.push({ method: request.method, body: await request.clone().text() })
       if (options.answer !== undefined) return options.answer()
     }
+    if (isObservations && request.method === 'GET' && options.history !== undefined) return options.history()
     return node.handle(request)
   })
   renderApp({ path: '/org/acme/app?tab=goal', locale: options.locale ?? 'en', node, client, enrolled: true })
@@ -89,6 +91,90 @@ describe('entering a number', () => {
     expect(await kpi.findByRole('alert')).toHaveTextContent(says)
   })
 
+  it('says a refusal of the node at 500 or above, and a call that never reached it, in the words of any failed call', async () => {
+    const user = userEvent.setup()
+    open({ answer: () => Response.json({ error: 'not a day' }, { status: 500 }) })
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    await user.type(kpi.getByLabelText('Number'), '45')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    expect(await kpi.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+    expect(kpi.getByRole('alert')).not.toHaveTextContent('not a day')
+  })
+
+  it('says a call that never reached the node in the words of any failed call', async () => {
+    const user = userEvent.setup()
+    open({ answer: () => Promise.reject(new TypeError('Failed to fetch')) })
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    await user.type(kpi.getByLabelText('Number'), '45')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    expect(await kpi.findByRole('alert')).toHaveTextContent('The node cannot be reached. Try again in a moment.')
+  })
+
+  it('marks the field that is wrong, and only that one', async () => {
+    const user = userEvent.setup()
+    open()
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    expect(kpi.getByLabelText('Number')).toHaveAttribute('aria-invalid', 'false')
+    expect(kpi.getByLabelText('Day')).toHaveAttribute('aria-invalid', 'false')
+    await user.type(kpi.getByLabelText('Number'), 'forty')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    await kpi.findByRole('alert')
+    expect(kpi.getByLabelText('Number')).toHaveAttribute('aria-invalid', 'true')
+    expect(kpi.getByLabelText('Day')).toHaveAttribute('aria-invalid', 'false')
+    await user.clear(kpi.getByLabelText('Number'))
+    await user.type(kpi.getByLabelText('Number'), '45')
+    await user.clear(kpi.getByLabelText('Day'))
+    await user.type(kpi.getByLabelText('Day'), '2026-12-20')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    expect(await kpi.findByText(/The day must be a real day/)).toBeInTheDocument()
+    expect(kpi.getByLabelText('Day')).toHaveAttribute('aria-invalid', 'true')
+    expect(kpi.getByLabelText('Number')).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('keeps the page where it is when saved: the form is not sent by the browser', async () => {
+    const user = userEvent.setup()
+    open()
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    let isLeftToBrowser: boolean | undefined
+    const seen = (event: Event): void => {
+      isLeftToBrowser = !event.defaultPrevented
+    }
+    window.addEventListener('submit', seen)
+    await user.type(kpi.getByLabelText('Number'), '45')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    window.removeEventListener('submit', seen)
+    expect(isLeftToBrowser).toBe(false)
+  })
+
+  it('reads again what a saved number changes, the numbers, the readings and that KPI’s history, and nothing else', async () => {
+    const user = userEvent.setup()
+    open()
+    const kpi = await card()
+    const client = currentQueryClient()
+    await waitFor(() => expect(client.getQueryState(['org-chart', 'acme'])?.status).toBe('success'))
+    client.setQueryData(['readings', 'acme'], { readings: [] })
+    client.setQueryData(['number-history', 'acme', 'activation'], [])
+    client.setQueryData(['number-history', 'acme', 'revenue'], [])
+    const outcomes = client.getQueryCache().findAll({ queryKey: ['outcomes', 'acme'] })
+    expect(outcomes.length).toBeGreaterThan(0)
+    const readAt = outcomes.map((query) => query.state.dataUpdatedAt)
+    const chartAt = client.getQueryState(['org-chart', 'acme'])?.dataUpdatedAt
+    await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
+    await user.type(kpi.getByLabelText('Number'), '45')
+    await user.click(kpi.getByRole('button', { name: 'Save' }))
+    await screen.findByText(/^Saved 45%/)
+    expect(client.getQueryState(['readings', 'acme'])?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['number-history', 'acme', 'activation'])?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['number-history', 'acme', 'revenue'])?.isInvalidated).toBe(false)
+    await waitFor(() => expect(outcomes.map((query) => query.state.dataUpdatedAt)).not.toEqual(readAt))
+    expect(client.getQueryState(['org-chart', 'acme'])?.isInvalidated).toBe(false)
+    expect(client.getQueryState(['org-chart', 'acme'])?.dataUpdatedAt).toBe(chartAt)
+  })
+
   it('closes the line with its close button', async () => {
     const user = userEvent.setup()
     open()
@@ -113,6 +199,34 @@ describe('the numbers entered', () => {
     expect(rows.length).toBeGreaterThan(1)
     expect(rows[0]).toMatch(/^Nov \d+ [\d.]+%/)
     await user.click(fold)
+    expect(kpi.queryByRole('list', { name: 'History: Activation' })).not.toBeInTheDocument()
+  })
+
+  it('are a bar while they are read, with nothing said', async () => {
+    const user = userEvent.setup()
+    open({ history: () => new Promise<Response>(() => undefined) })
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Show history' }))
+    await waitFor(() => expect(screen.getByRole('article', { name: 'Activation' }).querySelector('[aria-busy="true"] .skeleton')).not.toBeNull())
+    expect(kpi.queryByRole('alert')).not.toBeInTheDocument()
+    expect(kpi.queryByText('No number has been entered yet.')).not.toBeInTheDocument()
+  })
+
+  it('say why when they could not be read', async () => {
+    const user = userEvent.setup()
+    open({ history: () => Response.json({ error: 'down' }, { status: 403 }) })
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Show history' }))
+    expect(await kpi.findByRole('alert')).toHaveTextContent('The node did not give the answer.')
+    expect(kpi.queryByRole('list', { name: 'History: Activation' })).not.toBeInTheDocument()
+  })
+
+  it('say that none was entered when the node has none', async () => {
+    const user = userEvent.setup()
+    open({ history: () => Response.json([]) })
+    const kpi = await card()
+    await user.click(await kpi.findByRole('button', { name: 'Show history' }))
+    expect(await kpi.findByText('No number has been entered yet.')).toBeInTheDocument()
     expect(kpi.queryByRole('list', { name: 'History: Activation' })).not.toBeInTheDocument()
   })
 
