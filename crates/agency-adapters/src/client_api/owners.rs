@@ -113,9 +113,14 @@ mod tests {
         let numbers = "only the node's owner may read or enter the org's numbers";
         let talks = "only the node's owner talks to agents";
         let tools = "only the node's owner, and the agents on its machine, use an agent's tools";
+        let plugins = "only the node's owner reads and changes its plugins";
         assert_eq!(
             routes,
             [
+                (
+                    "DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}".to_owned(),
+                    plugins
+                ),
                 ("GET /api/conversations".to_owned(), talks),
                 (
                     "GET /api/funding".to_owned(),
@@ -175,6 +180,7 @@ mod tests {
                     "GET /api/orgs/{org}/tickets".to_owned(),
                     "only the node's owner may read the org's tickets"
                 ),
+                ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
@@ -227,6 +233,12 @@ mod tests {
                 (
                     "POST /api/orgs/{org}/units/{unit}/targets/clear".to_owned(),
                     "only the node's owner changes a unit's target"
+                ),
+                ("POST /api/plugins/{plugin}/off".to_owned(), plugins),
+                ("POST /api/plugins/{plugin}/on".to_owned(), plugins),
+                (
+                    "PUT /api/orgs/{org}/units/{unit}/plugins/{plugin}".to_owned(),
+                    plugins
                 ),
             ]
         );
