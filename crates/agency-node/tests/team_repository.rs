@@ -107,3 +107,22 @@ async fn a_team_on_another_node_gives_none() {
         "bob's node does not know where the team delivers from"
     );
 }
+
+#[tokio::test]
+async fn a_repository_that_is_not_written_owner_name_is_not_given() {
+    // The node gives a client a name a client links to, so a typo in the configuration never reaches it.
+    let (alice, _) = alice().await;
+    for typo in [
+        "acme",
+        "acme/",
+        "/app",
+        "acme/app/extra",
+        "acme/ap p",
+        "../app",
+        "acme/app#1",
+        "",
+    ] {
+        delivers_from(&alice, |team| team.with_delivery(vec![typo.into()]));
+        assert_eq!(repository_of_the_team(&alice).await, None, "{typo:?}");
+    }
+}

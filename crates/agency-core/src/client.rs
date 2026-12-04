@@ -19,6 +19,7 @@ use agency_proto::client::{
     StartedRecovery, TeamLocation, TeamRef, TeamSnapshot, MAX_NOTE,
 };
 use agency_proto::clock;
+use agency_proto::evaluation::is_repository;
 use agency_proto::org::{SignedOrg, TeamPlace};
 use agency_proto::view::AnswersFor;
 use agency_proto::{Id, OrgDefinition, Person, PublicKey, TeamView, Timestamp};
@@ -75,13 +76,20 @@ fn owner_team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person) -> 
 }
 
 /// The repository a client links a bare `#123` to: the team's only one, on github.com. A team with none or several has no
-/// such repository, and one on a GitHub Enterprise Server is not on the host a client links to.
+/// such repository, one on a GitHub Enterprise Server is not on the host a client links to, and a name not written
+/// `owner/name` (a typo in the configuration) is not one a client can link.
 fn repository_of(team: &crate::config::HostedTeam) -> Option<String> {
     let site = team.delivery_source()?;
     match site.repos.as_slice() {
-        [only] if site.host.is_none() => Some(only.clone()),
+        [only] if site.host.is_none() && is_linkable(only) => Some(only.clone()),
         _ => None,
     }
+}
+
+/// Whether a client can build a link from `name`: written `owner/name` as the configuration's own check has it, and
+/// neither part a path step (`..` would send the link somewhere else on the host).
+fn is_linkable(name: &str) -> bool {
+    is_repository(name) && !name.split('/').any(|part| matches!(part, "." | ".."))
 }
 
 fn funding(node: &Node) -> Vec<Funding> {
