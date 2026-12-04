@@ -6,12 +6,14 @@ version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# Only the protocol, serde, and async-trait: no async runtime, HTTP, or filesystem access.
+# Only the protocol, serde, async-trait, and NFKC for the secret rule (secrets::unhide): no async runtime, HTTP, or
+# filesystem access.
 [dependencies]
 agency-proto.workspace = true
 async-trait.workspace = true
 futures-util.workspace = true
 serde.workspace = true
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 serde_json.workspace = true
