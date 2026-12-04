@@ -5,6 +5,13 @@ import { TAB_VIEWS } from './tabs'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
+// The tests put views of their own in the registry the real tabs are registered in; each leaves it as the tabs registered it, whatever the order the tests run in.
+const REGISTERED = { ...TAB_VIEWS }
+afterEach(() => {
+  for (const tab of Object.keys(TAB_VIEWS) as Array<keyof typeof TAB_VIEWS>) delete TAB_VIEWS[tab]
+  Object.assign(TAB_VIEWS, REGISTERED)
+})
+
 const open = (path: string, locale: 'en' | 'ja' = 'en') => renderApp({ path, locale, node: createTestNode({ chart: 'sample', tickets: true, outcomes: true, budget: true }), enrolled: true })
 const tabs = async (): Promise<HTMLElement> => screen.findByRole('navigation', { name: 'Pages of Development' })
 
@@ -90,23 +97,14 @@ describe('the page of a unit', () => {
 
   it('draws the view a slice registered for the tab shown, in the frame, with the org, the chart and the unit, and an empty frame for a tab with none', async () => {
     TAB_VIEWS.tasks = { view: lazy(async () => ({ default: ({ unit, chart }) => <p>{`Tasks of ${unit} of ${chart.units.length} units`}</p> })) }
-    try {
-      open('/org/acme/dev?tab=tasks')
-      const frame = await screen.findByRole('region', { name: 'Tasks' })
-      expect(await within(frame).findByText(/^Tasks of dev of \d+ units$/)).toBeInTheDocument()
-    } finally {
-      delete TAB_VIEWS.tasks
-    }
+    open('/org/acme/dev?tab=tasks')
+    const frame = await screen.findByRole('region', { name: 'Tasks' })
+    expect(await within(frame).findByText(/^Tasks of dev of \d+ units$/)).toBeInTheDocument()
   })
 
   describe('what a tab needs of the viewer', () => {
     const view = lazy(async () => ({ default: () => <p>shown</p> }))
     const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 80))
-    afterEach(() => {
-      delete TAB_VIEWS.budget
-      delete TAB_VIEWS.results
-    })
-
     it('leaves a tab the viewer may not have out of the row, with nothing said of it', async () => {
       TAB_VIEWS.budget = { view, useAccess: () => 'none' }
       TAB_VIEWS.results = { view, useAccess: () => 'available' }

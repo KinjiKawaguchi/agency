@@ -34,10 +34,11 @@ describe('the owner’s screen of all the work', () => {
     expect(loose.getAllByText('Not handed out', { exact: false })).toHaveLength(2)
   })
 
-  it('names the teams whose tasks are not here, first, with the node’s reason', async () => {
+  it('names the teams whose tasks are not here, first, and never the node’s reason', async () => {
     const { node, client } = answering(() => json({ ...sample, unavailable: [{ team: 'site', reason: 'the team’s node did not answer' }] }))
     renderApp({ path: '/tickets', node, client, enrolled: true })
-    expect(await screen.findByText('site: the team’s node did not answer')).toBeInTheDocument()
+    expect(await screen.findByText('site could not be read')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
   })
 
@@ -178,6 +179,13 @@ describe('the owner’s screen of all the work', () => {
       expect(await within(loose).findByText('完了(2,424)')).toBeInTheDocument()
       expect(within(loose).getByText('未完了(101)')).toBeInTheDocument()
     })
+  })
+
+  it('says in Japanese that a team could not be read, and never in the node’s words', async () => {
+    const { node, client } = answering(() => json({ ...sample, unavailable: [{ team: 'site', reason: 'the team’s node did not answer' }] }))
+    renderApp({ path: '/tickets', node, client, enrolled: true, locale: 'ja' })
+    expect(await screen.findByText('site を読めませんでした')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
   })
 
   it('is in the menu, under the organization, for the owner', async () => {

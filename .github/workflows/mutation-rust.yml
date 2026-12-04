@@ -6,6 +6,9 @@ name: mutation-rust
 # sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has. The first share also goes red for an added line that no mutant is made of (a function under
 # `mutants::skip`, however spelled): it asks cargo-mutants which lines it makes mutants of (scripts/ci/mutants_unjudged.py).
 #
+# The root run reaches the Cargo workspace at the top of the repository and no other. A workspace of its own below it has a job of its own
+# (`client-protocol`: crates/agency-client-protocol, MUTANTS_ROOT), since cargo-mutants runs in one workspace; desktop/ has none yet.
+#
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
   pull_request:
@@ -97,6 +100,52 @@ jobs:
       - name: Put the changed lines wrong, one at a time
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
+          MUTANTS_MINUTES: 20
+          MUTANTS_BLOCKING: 1
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
+
+  # crates/agency-client-protocol has a [workspace] and a Cargo.lock of its own, so the run above never builds it and `--in-diff` finds none of its
+  # lines. This job runs cargo-mutants in that directory on the lines of its files (MUTANTS_ROOT), in one share: the crate is small, and one that
+  # needs more than the limit says so in the summary. The name is covered by the advisory `mutation-rust` the merge daemon lists.
+  client-protocol:
+    name: mutation-rust / client-protocol
+    if: ${{ !startsWith(github.head_ref, 'train/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A change with no Rust line below the crate has nothing to judge here: it does not set up a toolchain to say so.
+      - name: Find out whether the change touches the crate
+        id: touched
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Its own statement: a diff that fails (a base that does not resolve) fails the step, and is not read as "no Rust line" inside a test.
+          changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
+          if [ -n "${changed}" ]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            echo "### Mutation testing of the Rust lines changed in crates/agency-client-protocol" >> "$GITHUB_STEP_SUMMARY"
+            printf '\nThis pull request changes no Rust line of crates/agency-client-protocol.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # The cache of the other jobs holds the target directory of the root workspace, which this crate does not use.
+      - if: ${{ steps.touched.outputs.any == 'true' }}
+        uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      - if: ${{ steps.touched.outputs.any == 'true' }}
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Put the changed lines wrong, one at a time
+        if: ${{ steps.touched.outputs.any == 'true' }}
+        env:
+          MUTANTS_ROOT: crates/agency-client-protocol
           MUTANTS_MINUTES: 20
           MUTANTS_BLOCKING: 1
           BASE_REF: ${{ github.base_ref }}

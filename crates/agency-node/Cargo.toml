@@ -42,3 +42,5 @@ tower = { version = "0.5", features = ["util"] }
 tempfile.workspace = true
 # A loopback TLS server for the OpenID Connect tests (in the tree already, through reqwest).
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+# Inputs generated for the properties of agent-key admission (agency#2013), with no failure files written.
+proptest = { version = "1", default-features = false, features = ["std"] }
