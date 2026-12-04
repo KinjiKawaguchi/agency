@@ -51,13 +51,16 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
     public let last: LastEntry?
     /// A message of the account's was delivered, or waits, and no reply has come after it.
     public let isAwaitingReply: Bool
+    /// How many of the agent's replies the account has not read, as the node counts them (capability `conversationUnread`): `nil` when the node keeps no read marks or gave
+    /// no whole number from 0, so it is never 0 by default and never counted by the app.
+    public let unread: Int?
     /// The key custodies a device must have for the team's node to take its messages, so that the app says before anyone writes whether this device can. Empty when
     /// the node names none: the team's setting is wrong and messages to its agents are off. A custody this app does not know (a newer release's) is left out.
     public let takesCustody: [Custody]
 
     public var id: String { "\(org)/\(team)/\(talkWith)" }
 
-    private enum CodingKeys: String, CodingKey { case org, team, teamLabel, talkWith, label, state, orgAgent, last, isAwaitingReply, takesCustody }
+    private enum CodingKeys: String, CodingKey { case org, team, teamLabel, talkWith, label, state, orgAgent, last, isAwaitingReply, unread, takesCustody }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -70,13 +73,15 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         orgAgent = try container.decodeIfPresent(String.self, forKey: .orgAgent)
         last = try container.decodeIfPresent(LastEntry.self, forKey: .last)
         isAwaitingReply = try container.decode(Bool.self, forKey: .isAwaitingReply)
+        // Anything that is not a whole number from 0 is no count: it is left out, as the web does, and never read as 0.
+        unread = (try? container.decodeIfPresent(Int.self, forKey: .unread)).flatMap { $0 }.flatMap { $0 >= 0 ? $0 : nil }
         let named = try container.decodeIfPresent([String].self, forKey: .takesCustody) ?? []
         takesCustody = named.compactMap(Custody.init(rawValue:)).filter { $0 != .unknown }
     }
 
     public init(
         org: String, team: String, teamLabel: String, talkWith: String, label: String, state: PersonStatus.State? = nil,
-        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, takesCustody: [Custody] = []
+        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, unread: Int? = nil, takesCustody: [Custody] = []
     ) {
         self.org = org
         self.team = team
@@ -87,6 +92,7 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         self.orgAgent = orgAgent
         self.last = last
         self.isAwaitingReply = isAwaitingReply
+        self.unread = unread
         self.takesCustody = takesCustody
     }
 

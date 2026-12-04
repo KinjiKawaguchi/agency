@@ -44,4 +44,11 @@ public enum UnitAgentList {
         guard let state = reading.state else { return .unreadable }
         return .state(state, since: reading.since)
     }
+
+    /// When what they are doing began, for a row to say in the fewest words: only for an agent that is working or idle and whose view gave the time. One that is not running, one
+    /// whose state is not known and one with no time have none to say, and none is made up.
+    public static func shownSince(_ line: AgentStateLine) -> Date? {
+        guard case .state(let state, let since) = line, state == .working || state == .idle else { return nil }
+        return since
+    }
 }

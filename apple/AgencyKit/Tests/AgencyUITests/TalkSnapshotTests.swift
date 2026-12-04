@@ -117,6 +117,20 @@ struct TalkSnapshotTests {
         expectFits(Snapshot.capture("talk-list-loading", VStack(alignment: .leading) { Text(Ja.Talk.title); TalkRowsLoading() }), "the bars of the rows while they are read")
     }
 
+    @Test("the list when every team was read and the node counts the replies not read: the chat icon with its dot and the total sit between the agents and the waiting")
+    func theListWithNewReplies() async {
+        var json = Self.listJSON.replacingOccurrences(of: #","unavailable":[{"org":"acme","team":"docs"}]"#, with: #","unavailable":[]"#)
+        for (target, count) in [("lead", 2), ("swe-1", 1), ("qa", 0)] {
+            json = json.replacingOccurrences(of: #""talkWith":"\#(target)","#, with: #""unread":\#(count),"talkWith":"\#(target)","#)
+        }
+        let store = TalkStore(source: ListSource(list: decode(ConversationList.self, json)), retry: .never)
+        await store.refresh()
+        #expect(TalkList.totalUnread(store.agents, unavailable: store.unavailable) == 3)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("talk-list-new-replies", TalkContent(store: store, onOpen: { _ in }), scheme: scheme), "the list with the new replies counted")
+        }
+    }
+
     @Test("the list that could not be read says so with a way to try again, the sign-in that ended with the way to sign in again, and the rows are bars while it is read, in both schemes")
     func theListThatCannotBeRead() async {
         let down = TalkStore(source: CannotRead(error: .unreadable("offline")), retry: .never)

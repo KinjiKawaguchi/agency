@@ -9,6 +9,8 @@ import SwiftUI
 struct TalkListHead: View {
     let agents: [TalkableAgent]
     let shown: [TalkableAgent]
+    /// The replies not read in the whole list (`TalkList.totalUnread`): drawn only when there are some.
+    let unread: Int?
     @Binding var filter: TalkListFilter
     let showsCounts: Bool
     @State private var isSearching = false
@@ -39,14 +41,18 @@ struct TalkListHead: View {
         let counted = TalkList.counts(shown)
         return HStack(spacing: 12) {
             count(.agent, counted.agents, Ja.Talk.Head.agents(counted.agents))
+            if let unread, unread > 0 { count(.chat, unread, Ja.Inbox.newReplies(unread), hasDot: true) }
             count(.clock, counted.waiting, Ja.Talk.Head.waiting(counted.waiting))
         }
         .padding(.leading, 8)
     }
 
-    private func count(_ icon: IconName, _ number: Int, _ word: String) -> some View {
+    private func count(_ icon: IconName, _ number: Int, _ word: String, hasDot: Bool = false) -> some View {
         HStack(spacing: 4) {
-            Icon(icon, size: 16)
+            // The dot only marks that something is new; the word says what, so it is hidden from a screen reader.
+            Icon(icon, size: 16).overlay(alignment: .bottomTrailing) {
+                if hasDot { Circle().fill(Color.primary).frame(width: 6, height: 6).offset(x: 2, y: 2).accessibilityHidden(true) }
+            }
             Text(JaFormat.integer(number)).font(.subheadline.monospacedDigit())
         }
         .foregroundStyle(.secondary)
