@@ -37,6 +37,7 @@ describe('what a member needs of the viewer, on their page', () => {
     await waitFor(() => expect(head().textContent).toMatch(/Agent · Needs your answer/))
     expect(within(head()).getByRole('link', { name: 'Waiting for your answer: “Which database should the app use in production?”' })).toHaveAttribute('href', expect.stringContaining('/desk?item='))
     expect(head().textContent).not.toMatch(/Working/)
+    expect(head().textContent).not.toMatch(/more/)
   })
 
   it('says "Waiting" for a member who waits on someone else, and no request line, since nothing waits on the viewer', async () => {

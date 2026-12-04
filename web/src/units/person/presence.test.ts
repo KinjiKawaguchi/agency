@@ -1,7 +1,7 @@
 import type { OrgStates, TeamState } from '../../api/queries'
 import type { Team } from '../../api/teams'
 import { sampleTeamView, type PersonStatus, type TeamRequest } from '../../api/teamview'
-import { awaitedBy, membershipsOf, urgentPresence } from './presence'
+import { awaitedBy, headStateOf, membershipsOf, urgentPresence } from './presence'
 
 const person = (change: Partial<PersonStatus>): PersonStatus => ({ id: 'backend', label: 'Backend', kind: 'agent', role: 'member', state: 'working', status: '', holding: [], ...change })
 const request = (id: string, blocks: string[]): TeamRequest => ({ ...(sampleTeamView.requests[0] as TeamRequest), id, title: `Title ${id}`, blocks })
@@ -56,5 +56,26 @@ describe('the requests a member waits on the viewer for', () => {
     const web = team('web', [person({ id: 'backend' })], [], [request('r4', ['backend'])])
     const found = membershipsOf(statesOf(['app', ready(app)], ['web', ready(web)]), new Map([['acme/app', 'backend'], ['acme/web', 'backend']]))
     expect(awaitedBy(found).map(({ team: from, request: one }) => [from.view.team, one.id])).toEqual([['app', 'r1'], ['app', 'r3']])
+  })
+})
+
+describe('what the page says of a member beside their kind', () => {
+  const working = { state: 'working', since: '2026-12-04T01:00:00Z' } as const
+
+  it('is the state the team gives, with the time it changed', () => {
+    expect(headStateOf(undefined, working)).toEqual({ word: 'working', since: '2026-12-04T01:00:00Z' })
+    expect(headStateOf(undefined, { state: 'away', since: undefined })).toEqual({ word: 'away', since: undefined })
+  })
+
+  it('is the viewer’s turn, or waiting on someone else, in place of the state, keeping the time the state changed', () => {
+    expect(headStateOf('needs-you', working)).toEqual({ word: 'needs-you', since: '2026-12-04T01:00:00Z' })
+    expect(headStateOf('waiting', { state: 'idle', since: undefined })).toEqual({ word: 'waiting', since: undefined })
+  })
+
+  it('is nothing for a state that is not known, and the urgent word alone, without a time, when the state is not known', () => {
+    expect(headStateOf(undefined, { state: 'unknown', since: '2026-12-04T01:00:00Z' })).toBeUndefined()
+    expect(headStateOf(undefined, undefined)).toBeUndefined()
+    expect(headStateOf('needs-you', { state: 'unknown', since: '2026-12-04T01:00:00Z' })).toEqual({ word: 'needs-you', since: undefined })
+    expect(headStateOf('waiting', undefined)).toEqual({ word: 'waiting', since: undefined })
   })
 })

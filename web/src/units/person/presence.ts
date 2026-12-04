@@ -1,7 +1,8 @@
 import type { OrgStates } from '../../api/queries'
 import { teamKey, type Team } from '../../api/teams'
-import type { PersonStatus, TeamRequest } from '../../api/teamview'
+import type { PersonState, PersonStatus, TeamRequest } from '../../api/teamview'
 import { presenceOf, type Presence } from '../../people/state'
+import type { AgentReading } from '../useAgentStates'
 
 /** A member as one team lists them: the participant, and what they need from the viewer there. */
 export interface MemberInTeam {
@@ -18,8 +19,7 @@ export function membershipsOf(states: OrgStates | undefined, names: ReadonlyMap<
   if (states === undefined) return []
   const teams = states.teams.flatMap(({ state }) => (state.status === 'ready' ? [state.team] : []))
   return teams.flatMap((team) => {
-    const name = names.get(teamKey(team))
-    const person = name === undefined ? undefined : team.view.people.find((one) => one.id === name)
+    const person = team.view.people.find((one) => one.id === names.get(teamKey(team)))
     return person === undefined ? [] : [{ team, person, presence: presenceOf(person, team.waitingOnViewer) }]
   })
 }
@@ -35,4 +35,13 @@ export function awaitedBy(memberships: readonly MemberInTeam[]): Array<{ team: T
   return memberships
     .filter((one) => one.presence === 'needs-you')
     .flatMap(({ team, person }) => team.view.requests.filter((request) => request.blocks.includes(person.id)).map((request) => ({ team, request })))
+}
+
+/** What the page says of a member beside their kind: the viewer's turn or waiting on someone else when that is so, else the state the team gives; with the time it changed, when the state is known. */
+export type HeadState = { word: 'needs-you' | 'waiting' | Exclude<PersonState, 'unknown'>; since: string | undefined }
+
+export function headStateOf(urgent: 'needs-you' | 'waiting' | undefined, reading: Pick<AgentReading, 'state' | 'since'> | undefined): HeadState | undefined {
+  const known = reading !== undefined && reading.state !== 'unknown' ? { state: reading.state, since: reading.since } : undefined
+  if (urgent !== undefined) return { word: urgent, since: known?.since }
+  return known === undefined ? undefined : { word: known.state, since: known.since }
 }

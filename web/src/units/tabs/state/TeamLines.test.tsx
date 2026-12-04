@@ -26,6 +26,7 @@ describe('what each team of a unit says of itself', () => {
     await show([ready()])
     expect(screen.getByText('1 of 3 participants are working.')).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
+    expect(document.querySelector('.skeleton')).toBeNull()
   })
 
   it('says one participant waiting, and several, as a link to the requests of that team', async () => {
@@ -44,7 +45,7 @@ describe('what each team of a unit says of itself', () => {
     await show([{ status: 'loading', org: 'acme', team: 'web', label: 'Web' }, { status: 'failed', ...place, failure: { error: new Error('down'), at: Date.now() } }])
     expect(screen.queryByText(/participants are working/)).toBeNull()
     expect(screen.getAllByRole('status')[0]?.textContent).toMatch(/Could not load this team/)
-    expect(document.querySelector('.skeleton')).not.toBeNull()
+    expect(document.querySelectorAll('.skeleton')).toHaveLength(1)
   })
 
   it('says it in Japanese, the team’s label as it is', async () => {

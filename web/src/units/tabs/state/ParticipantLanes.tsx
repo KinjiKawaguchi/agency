@@ -16,14 +16,15 @@ function Row({ row, isTeamShown }: { row: ParticipantRow; isTeamShown: boolean }
   const { t, fmt } = useI18n()
   const words = t.unitParticipants
   const { person } = row
-  const hasTime = person.since !== undefined && person.state !== 'away' && person.state !== 'unknown'
+  // A participant not running has no time, and one whose state is not known has none to say it since.
+  const since = person.state === 'away' || person.state === 'unknown' ? undefined : person.since
   return (
     <li className="us-agent">
       <Mark row={row} />
       <div className="us-agent-body">
         <span className="us-name">
           {person.label}
-          {hasTime ? <span className="muted us-time" title={words.since(fmt.dateTime(person.since ?? '' /* stand-in-ok(optional): hasTime says there is a time */))}> {fmt.short(person.since ?? '' /* stand-in-ok(optional): hasTime says there is a time */, t.time.justNow)}</span> : null}
+          {since === undefined ? null : <span className="muted us-time" title={words.since(fmt.dateTime(since))}> {fmt.short(since, t.time.justNow)}</span>}
           {isTeamShown ? <span className="us-tag">{row.label}</span> : null}
         </span>
         {person.status === '' ? null : <span className="muted us-note-line">{person.status}</span>}
@@ -49,6 +50,7 @@ export function ParticipantLanes({ participants, isTeamShown }: { participants: 
           <div className="us-lane-h">{words.lanes[presence]}</div>
           <ul className="us-agents" aria-label={words.lanes[presence]}>
             {rows.map((row) => (
+              // Stryker disable next-line StringLiteral: the key of a list item, which no behaviour reads.
               <Row key={`${row.org}/${row.team}/${row.person.id}`} row={row} isTeamShown={isTeamShown} />
             ))}
           </ul>

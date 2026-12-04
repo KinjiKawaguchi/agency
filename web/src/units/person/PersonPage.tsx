@@ -15,7 +15,7 @@ import { isMemberTeamFailed, namesOfAgent, namesOfPerson } from './agentNames'
 import { permissionItems, type PermissionItem } from './permissions'
 import { Line } from '../tabs/state/FlowFeed'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
-import { membershipsOf, urgentPresence } from './presence'
+import { headStateOf, membershipsOf, urgentPresence } from './presence'
 import { WaitingForAnswer } from './WaitingForAnswer'
 import { WaitingOnYou } from './WaitingOnYou'
 import { Loading, Skeleton } from '../../shared/Skeleton'
@@ -94,7 +94,7 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
   const isTeamFailed = isMemberTeamFailed(states, member.team)
   const memberships = membershipsOf(states, reading?.teamNames ?? NO_NAMES)
   const urgent = urgentPresence(memberships)
-  const stateWord = urgent !== undefined ? t.unitParticipants.person.states[urgent] : reading === undefined || reading.state === 'unknown' ? undefined : t.talk.states[reading.state]
+  const head = headStateOf(urgent, reading)
   // A person in no team who is not the viewer has no state to wait for: the node gives none for them.
   const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined || chart.viewer === member.id)
   return (
@@ -108,7 +108,7 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
           </h2>
           <p className="muted">
             {isAgent ? text.kinds.agent : text.kinds.person}
-            {stateWord === undefined ? null : ` · ${stateWord}${reading === undefined || reading.state === 'unknown' || reading.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(reading.since))}`}`}
+            {head === undefined ? null : ` · ${head.word === 'needs-you' || head.word === 'waiting' ? t.unitParticipants.person.states[head.word] : t.talk.states[head.word]}${head.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(head.since))}`}`}
           </p>
           {isStateAwaited ? <Skeleton kind="short" /> : null}
           {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}

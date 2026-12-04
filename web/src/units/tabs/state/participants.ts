@@ -1,5 +1,6 @@
 import type { SnapshotSource } from '../../../api/clientApi'
 import type { OrgStates, TeamState } from '../../../api/queries'
+import type { Team } from '../../../api/teams'
 import type { PersonStatus, WorkItem } from '../../../api/teamview'
 import { presenceOf, type Presence } from '../../../people/state'
 import { blockedWork } from '../../../people/work'
@@ -39,41 +40,40 @@ export interface UnitParticipants {
   isComplete: boolean
 }
 
+/** The line of a team that has not answered (yet) or that failed. */
+const unreadLine = (place: Place, state: Exclude<TeamState, { status: 'ready' }>): TeamLine =>
+  state.status === 'failed' ? { status: 'failed', ...place, failure: { error: state.error, at: state.at } } : { status: 'loading', ...place }
+
+/** The line of a team that has been read, and what it lists. */
+function readTeam(place: Place, team: Team): { line: TeamLine; rows: ParticipantRow[]; blocked: BlockedRow[] } {
+  const others = team.view.people.filter((person) => person.id !== team.viewer)
+  const rows = others.map((person): ParticipantRow => ({ ...place, person, presence: presenceOf(person, team.waitingOnViewer) }))
+  return {
+    line: { status: 'ready', ...place, source: team.source, working: others.filter((person) => person.state === 'working').length, total: others.length, waitingOnYou: rows.filter((row) => row.presence === 'needs-you').length },
+    rows,
+    blocked: blockedWork(team.view.work).map((item): BlockedRow => ({ ...place, item })),
+  }
+}
+
 /**
  * The people and agents of a unit's teams (the unit's and those of the units under it) by what they are doing, what each team says of itself, and the work that cannot move,
- * from the team views the viewer reads. A team that has not answered or that failed contributes nothing and is said as that: none of it is counted as nobody. The viewer is not
- * listed among the participants (the team addresses them by a name of its own), and a team of the unit that the viewer has no read of is none of theirs.
+ * from the team views the viewer reads (`orgs`, each org's teams as the app reads them). A team that has not answered or that failed contributes nothing and is said as that: none
+ * of it is counted as nobody. The viewer is not listed among the participants (the team addresses them by a name of its own), and a team of the unit that the viewer has no read of
+ * is none of theirs.
  */
-export function participantsOf(teams: readonly UnitTeam[], states: OrgStates | undefined): UnitParticipants {
-  const lines: TeamLine[] = []
-  const rows: ParticipantRow[] = []
-  const blocked: BlockedRow[] = []
-  for (const unit of teams) {
+export function participantsOf(teams: readonly UnitTeam[], orgs: readonly OrgStates[]): UnitParticipants {
+  const asked = teams.flatMap((unit) => {
     const place: Place = { org: unit.org, team: unit.team, label: unit.label }
-    const state: TeamState | undefined = states === undefined ? { status: 'loading' } : states.teams.find(({ ref }) => ref.id === unit.team)?.state
-    if (state === undefined) continue
-    if (state.status === 'loading') lines.push({ status: 'loading', ...place })
-    else if (state.status === 'failed') lines.push({ status: 'failed', ...place, failure: { error: state.error, at: state.at } })
-    else {
-      const { team } = state
-      const others = team.view.people.filter((person) => person.id !== team.viewer)
-      const listed = others.map((person): ParticipantRow => ({ ...place, person, presence: presenceOf(person, team.waitingOnViewer) }))
-      rows.push(...listed)
-      blocked.push(...blockedWork(team.view.work).map((item): BlockedRow => ({ ...place, item })))
-      lines.push({
-        status: 'ready',
-        ...place,
-        source: team.source,
-        working: others.filter((person) => person.state === 'working').length,
-        total: others.length,
-        waitingOnYou: listed.filter((row) => row.presence === 'needs-you').length,
-      })
-    }
-  }
+    // Nothing is known of the org's teams until the viewer is read, so each is still being read.
+    const state: TeamState | undefined = orgs.length === 0 ? { status: 'loading' } : orgs.find(({ org }) => org.id === unit.org)?.teams.find(({ ref }) => ref.id === unit.team)?.state
+    return state === undefined ? [] : [{ place, state }]
+  })
+  const parts = asked.map(({ place, state }) => (state.status === 'ready' ? readTeam(place, state.team) : { line: unreadLine(place, state), rows: [], blocked: [] }))
+  const rows = parts.flatMap((part) => part.rows)
   return {
-    teams: lines,
+    teams: parts.map((part) => part.line),
     lanes: LANES.map((presence) => ({ presence, rows: rows.filter((row) => row.presence === presence) })).filter((lane) => lane.rows.length > 0),
-    blocked,
-    isComplete: lines.every((line) => line.status === 'ready'),
+    blocked: parts.flatMap((part) => part.blocked),
+    isComplete: asked.every(({ state }) => state.status === 'ready'),
   }
 }

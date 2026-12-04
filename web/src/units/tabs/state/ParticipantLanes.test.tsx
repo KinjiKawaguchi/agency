@@ -58,6 +58,12 @@ describe('the participants of a unit, in lanes', () => {
     expect(rowOf('Zed').querySelector('.participant-mark')).toHaveClass('is-away')
   })
 
+  it('says no time for a participant whose team gives none, and no line for one that gives no line', () => {
+    show(lanesOf([row('working', { id: 'w', label: 'Wes', state: 'working', status: '' })]))
+    expect(rowOf('Wes').querySelector('.us-time')).toBeNull()
+    expect(rowOf('Wes').querySelector('.us-note-line')).toBeNull()
+  })
+
   it('draws no mark for a state the team does not know, and no time', () => {
     show(lanesOf([row('idle', { id: 'u', label: 'Una', state: 'unknown', since: minutesAgo(5) })]))
     expect(rowOf('Una').querySelector('.state-mark')).toBeNull()

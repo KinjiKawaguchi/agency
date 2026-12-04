@@ -22,10 +22,11 @@ function team(id: string, people: readonly PersonStatus[], change: { work?: read
 
 const ready = (value: Team): TeamState => ({ status: 'ready', team: value })
 const unitTeam = (id: string): UnitTeam => ({ org: 'acme', team: id, label: `Unit ${id}` })
-const statesOf = (...teams: ReadonlyArray<[string, TeamState]>): OrgStates => ({
-  org: { id: 'acme', label: 'Acme', isRoot: true } as OrgStates['org'],
-  teams: teams.map(([id, state]) => ({ ref: { id, label: `Unit ${id}` } as OrgStates['teams'][number]['ref'], state })),
+const orgOf = (id: string, ...teams: ReadonlyArray<[string, TeamState]>): OrgStates => ({
+  org: { id, label: id, isRoot: true } as OrgStates['org'],
+  teams: teams.map(([team, state]) => ({ ref: { id: team, label: `Unit ${team}` } as OrgStates['teams'][number]['ref'], state })),
 })
+const statesOf = (...teams: ReadonlyArray<[string, TeamState]>): OrgStates[] => [orgOf('acme', ...teams)]
 
 const owner = person({ id: 'owner', label: 'Owner', kind: 'human', state: 'working' })
 
@@ -99,7 +100,7 @@ describe('what each team of a unit says of itself', () => {
   })
 
   it('has every team loading until the viewer’s teams are read', () => {
-    const result = participantsOf([unitTeam('app')], undefined)
+    const result = participantsOf([unitTeam('app')], [])
     expect(result.teams).toEqual([{ status: 'loading', org: 'acme', team: 'app', label: 'Unit app' }])
   })
 
@@ -115,6 +116,18 @@ describe('what each team of a unit says of itself', () => {
 
   it('is complete when every team of the unit answered', () => {
     expect(participantsOf([unitTeam('app')], statesOf(['app', ready(team('app', []))])).isComplete).toBe(true)
+  })
+})
+
+describe('which org a team is read in', () => {
+  it('is the team’s own org, whatever order the orgs are in, and an org the viewer has no read of has no team to count', () => {
+    const lab = { ...unitTeam('app'), org: 'lab', label: 'Lab app' }
+    const acme = team('app', [person({ id: 'a' })])
+    const labTeam = team('app', [person({ id: 'b' }), person({ id: 'c' })])
+    const orgs = [orgOf('lab', ['app', ready(labTeam)]), orgOf('acme', ['app', ready(acme)])]
+    expect(participantsOf([unitTeam('app')], orgs).teams).toMatchObject([{ org: 'acme', total: 1 }])
+    expect(participantsOf([lab], orgs).teams).toMatchObject([{ org: 'lab', total: 2 }])
+    expect(participantsOf([{ ...lab, org: 'club' }], orgs).teams).toEqual([])
   })
 })
 

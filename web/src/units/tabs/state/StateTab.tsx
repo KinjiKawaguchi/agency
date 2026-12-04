@@ -17,12 +17,12 @@ import '../../../i18n/areas/unitState'
  * The 状態 tab: what is happening in the unit's teams now. The people and agents of those teams by state, what each team says of itself and its blocked work (from the
  * team views), and the stream of what happened, read as the live page reads it (from the teams of the unit and of the units under it).
  */
-export default function StateTab({ org, chart, unit }: TabProps) {
+export default function StateTab({ chart, unit }: TabProps) {
   const { t } = useI18n()
   const teams = useMemo(() => teamsUnder(chart, unit), [chart, unit])
   const stream = useActivityStream(teams)
   const { orgs } = useTeamStates()
-  const participants = useMemo(() => participantsOf(teams, orgs.find(({ org: ref }) => ref.id === org)), [teams, orgs, org])
+  const participants = participantsOf(teams, orgs)
   const teamLabels = useMemo(() => new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label])), [teams])
   const labelOf = (key: string): string => teamLabels.get(key) ?? key
   const unread = [...new Set([...stream.failing, ...stream.unreported, ...stream.neverRead])].map(labelOf)

@@ -16,6 +16,7 @@ export function TeamLines({ lines }: { lines: readonly TeamLine[] }) {
   return (
     <div className="us-teams">
       {lines.map((line) => (
+        // Stryker disable next-line StringLiteral: the key of a list item, which no behaviour reads.
         <div key={`${line.org}/${line.team}`} className="us-team">
           <b className="us-team-name">{line.label}</b>
           {line.status === 'loading' ? <Skeleton kind="short" /> : null}
