@@ -16,7 +16,7 @@ extension Ja {
         public static let gone = "このエージェントとの会話は、いまは開けません。"
         public static func talkToAgent(_ label: String) -> String { "\(label)に話しかける" }
         public static let unavailable = "このノードはエージェントとの会話に対応していません。"
-        public static let empty = "メッセージを受け取るエージェントはまだありません。チームの設定で、メッセージを受け取れるようにしてください。"
+        public static let empty = "メッセージを受け取るエージェントはまだありません。メッセージを受け付けるようにするのは、チームのノードの管理者で、そのノードの設定ファイルで行います。"
         public static let teamsMissing = "次のチームを読めませんでした。そのエージェントは一覧にありません:"
         public static let awaitingReply = "返信待ち"
         public static let noConversation = "まだ何も書かれていません"
