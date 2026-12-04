@@ -29,7 +29,7 @@ workflow.
   - its workflow is started only by `push`, `merge_group`, `pull_request` or `workflow_dispatch`; a reusable workflow qualifies only when every workflow that calls it does;
   - it declares `permissions` with no write scope and no `id-token`, and for a reusable workflow the grant of each call counts too (a reusable job's token is capped by its caller's grant, and a reusable workflow without `permissions` inherits it);
   - it has no `container:` or `services:`, and no step that names docker, sudo or apt (this last check is a help, not a guarantee: a script or an action can do the same);
-  - a call of a reusable workflow (by `./` path or by its full name) that can reach such a job passes no `secrets:`, and never `secrets: inherit`;
+  - a call of a reusable workflow (by `./` path or by its full name) that can reach such a job passes no `secrets:`, and never `secrets: inherit`; a call of another repository's reusable workflow is judged the same way, and its call needs a read-only grant and an allowed trigger too;
   - the release and publish jobs stay on hosted runners.
 
 ## Rollback
