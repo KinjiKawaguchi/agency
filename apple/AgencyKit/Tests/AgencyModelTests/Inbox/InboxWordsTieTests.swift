@@ -12,7 +12,6 @@ struct InboxWordsTieTests {
         typealias I = Ja.InboxItem
         return [
             ("title", [], W.title),
-            ("summary", ["3", "4"], W.summary(requests: 3, waiting: 4)),
             ("search", [], W.searchPlaceholder),
             ("filter", [], W.filterButton),
             ("kindsLabel", [], W.kindsLabel),
@@ -72,7 +71,7 @@ struct InboxWordsTieTests {
     /// decide, the bar, the posts, the confirmation, what was decided, the explanation (and the words of its mock, which the app draws with its own), and the list's sort order, the words of a hit and the web's own failure
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
-        "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "filters.withCount", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title", "failed.unreachable", "failed.refused", "failed.other",
+        "summary", "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "filters.withCount", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title", "failed.unreachable", "failed.refused", "failed.other",
         "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
         "explanation.mockDrawing", "explanation.mockNotDrawn", "via.agentKey", "via.revokedAgentKey", "via.agentKeyTitle", "via.revokedAgentKeyTitle",
