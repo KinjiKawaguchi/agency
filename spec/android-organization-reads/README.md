@@ -40,7 +40,7 @@ python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --
 ```
 
 The operation is nondeterministically a chart, agent-state, activity or tickets read.
-All four kinds use the same before/after boundary; the model checks every kind
+All operation kinds use the same before/after boundary; the model checks every kind
 under the same interleavings. `AdmittedUnitStates.guarded` maps `Dispatch`,
 `Complete` and `FailSignIn` to `OrganizationReadBoundary.read`, just as
 `AdmittedOrganizations.chart` does. `AdmittedUnitStatesTest` breaks the production
@@ -52,3 +52,10 @@ read. `AdmittedUnitTasksTest` checks same-lease delegate replacement, disconnect
 during the read and sign-in expiry without expiring a replacement. The model
 does not decide which orgs or teams a viewer may read; client criteria pin the
 owner, capability, org and refusal gates separately.
+
+`AdmittedUnitBudgets.guarded` also applies this boundary to unit budgets,
+team budgets and progress funding. The seven operation choices share the same
+acceptance points. `AdmittedUnitBudgetTest` checks replacement before and during
+reads, disconnect and sign-in expiry for those resources. The model assumes the
+route reader's access rule; capability, guest, org and route-specific refusal
+memory are pinned by `BudgetAccessTest`, independently of this lifecycle proof.

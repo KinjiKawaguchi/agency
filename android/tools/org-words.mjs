@@ -16,7 +16,19 @@ for (const language of ['en', 'ja']) {
   const { inbox } = await import(new URL(`../../web/src/i18n/${language}/inbox.ts`, import.meta.url))
   const { unitState: state } = await import(new URL(`../../web/src/i18n/${language}/unitState.ts`, import.meta.url))
   const { unitTasks: tasks } = await import(new URL(`../../web/src/i18n/${language}/unitTasks.ts`, import.meta.url))
+  const { unitBudget: budget } = await import(new URL(`../../web/src/i18n/${language}/unitBudget.ts`, import.meta.url))
+  const budgetArgs = {
+    unitCap: ['amount'], unitCapPercent: ['amount'], givenTotal: ['amount'],
+    allocationWithin: ['cap', 'given', 'rest'], allocationOver: ['cap', 'given'], overAllocationDetail: ['given', 'cap'],
+    cap: ['amount'], capPercent: ['amount'], spentTotal: ['amount'], spentAgainst: ['cap', 'spent'],
+    remaining: ['amount'], beyond: ['amount'], overSpendDetail: ['cap', 'spent'], since: ['date'],
+    differentWeeks: ['names'], unread: ['names'], total: ['amount'], share: ['amount', 'total'],
+    threshold: ['percent'], usageLabel: ['percent'], thresholdLabel: ['used', 'threshold'], reset: ['time'], sameAs: ['source', 'node'],
+  }
   const expected = {
+    'page.tabs.budget': words.page.tabs.budget,
+    ...Object.fromEntries(Object.entries(budget).map(([key, value]) => [`budget.${key}`,
+      typeof value === 'function' ? value(...budgetArgs[key].map(name => `{${name}}`)) : value])),
     'page.tabs.tasks': words.page.tabs.tasks,
     ...Object.fromEntries(['loading', 'switchLabel', 'filters.label', 'filters.priority', 'filters.assignee', 'filters.project', 'filters.unassigned', 'filters.noProject', 'filters.remove', 'empty.title', 'empty.text', 'noTeam.title', 'noTeam.text', 'noMatch.text', 'noMatch.remove', 'teamsMissing', 'row.unassigned', 'projectHeads.project', 'projectHeads.owner', 'projectHeads.done']
       .map(key => [`tasks.${key}`, lookup(tasks, key)])),

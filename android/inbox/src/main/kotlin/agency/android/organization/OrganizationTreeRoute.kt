@@ -8,7 +8,8 @@ import kotlinx.coroutines.*
 
 internal data class OrganizationTreeSource(val organizations: List<OrganizationRef>,
     val unitStates: agency.android.client.organization.state.UnitStates? = null,
-    val unitTasks: agency.android.client.organization.tasks.UnitTasks? = null, val chart: (String) -> ChartRead)
+    val unitTasks: agency.android.client.organization.tasks.UnitTasks? = null,
+    val unitBudgets: agency.android.client.organization.budget.UnitBudgetReads? = null, val chart: (String) -> ChartRead)
 
 /** Each admitted client owns its read scope. Cancellation prevents an old account's completion from being drawn. */
 @Composable
@@ -20,7 +21,7 @@ fun OrganizationTreeRoute(client: NodeClient, onSelect: ((String, String) -> Uni
 @Composable
 fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: ((String, String) -> Unit)?) {
     key(session) {
-        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it.unitStates, it.unitTasks, it::chart) } }, onSelect)
+        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it.unitStates, it.unitTasks, it.unitBudgets, it::chart) } }, onSelect)
     }
 }
 
@@ -58,6 +59,6 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
         }
     }
     val states = source?.unitStates
-    if (states != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, states, source?.unitTasks)
+    if (states != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, states, source?.unitTasks, source?.unitBudgets)
     else OrganizationTreeScreen(read, retry, onSelect)
 }

@@ -60,8 +60,8 @@ and the node's references; it does not infer membership, permissions or totals.
 Missing optional values stay absent. Malformed tree fields or unresolved references
 reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
 version and shape must be positive. Display labels use the shared printable-label
-boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
-states and navigation belong to their own slices.
+boundary. Unknown fields are ignored. This reader supplies the tree; unit tab readers,
+screen loading states and navigation have separate boundaries.
 
 ## Organization tree pane
 
@@ -99,11 +99,45 @@ Phone rows use the pane's width; from 720 dp the tree occupies 360 dp, ready for
 unit page beside it. Selection passes the actual org and unit to the host.
 
 This slice contains unit rows only. Member rows, their states and talk actions,
-unit pages/tabs, and the shell are subsequent slices; no empty tab is drawn. The
+unit pages/tabs and the shell have separate boundaries; no empty tab is drawn. The
 tree walks unit parents, never member `reportsTo`. Any later member view that
 walks `reportsTo` must stop at an already seen member. The tree's structural tests
 cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
 The shared-word check includes the organization catalog.
+
+## Unit budget tab
+
+The read-only Budget tab follows State and Tasks. It reads unit frames and child
+allocation from `GET /api/orgs/<org>/budget`, team spend from each subtree team's
+budget route, and subscriptions from owner-only progress (`?days=7`). Discovery
+capabilities gate those routes independently. The route table does not make the
+unit/team budget reads owner-only; progress is owner-only. The current API admits
+owner sessions or guests, and all three routes exclude guests. The home node is
+the authority; no team-node address is fetched. A 403/404 stops only that route for
+that admitted session, including its polling. Other readable regions remain.
+
+Readings are in memory only. Closing the page or replacing its source cancels
+publication; the admission adapter checks lease and delegate before and after
+all three reads. The first access read can run while another tab is selected;
+only the visible Budget tab refreshes every 30 seconds while the app is started.
+No budget change action appears: its sheet and root-signing flow belong together
+in a later slice.
+
+Absent caps are not $0. A partial unit amount is a lower bound, while a partial
+team amount is unknown and never enters the sum. Different weeks are not added.
+A refused unit budget with separately readable team spend draws that spend,
+without saying the budget is unset. Allocation uses the node's given amount and
+exceeded flag. Subscriptions have usage and reset times; home thresholds apply
+only to home sources, never to a matching source id on another node. Amounts use
+the web's number formatting and percentages are rounded to whole percentages;
+the over decision uses unrounded values and the node's state. A cap reached may retain the node's over notice but
+never draws a rounded "$0 over" line. Warning notices have a left line and no fill.
+
+`org-words.mjs` binds Budget words to the web's `unitBudget` catalog. Criteria cover
+access, malformed answers, sums, allocation, source replacement and visible
+regions. Capture tests cover phone/wide, light/dark, English/Japanese and the lower
+subscription region. The organization-read model includes all three budget reads;
+it proves admission-generation acceptance, not network or UI scheduling.
 
 ## Conversation reads, search and read marks
 
@@ -512,10 +546,10 @@ as the composer, check the current service package before recording consent and
 never create a recognizer. Home-node and sign-in actions retain their existing
 locations until their settings rows exist.
 
-The tree destination supplies no unit-page callback: names have no click action.
-Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
-navigation callback together with the actual page. Paging and ancestor scrolling
-stay inside the tree. No unbuilt unit tab is shown.
+The tree opens the built unit page from its name. The separate 44 dp chevron
+folds a row. State, Tasks and Budget appear with their content; other unit tabs
+are absent. Budget allocation and breakdown links open the child unit’s Budget
+tab. Paging and ancestor scrolling stay inside the tree.
 
 ### Read-only talk list
 

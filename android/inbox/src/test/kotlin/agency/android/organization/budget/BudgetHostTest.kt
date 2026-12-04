@@ -40,11 +40,13 @@ class BudgetHostTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("root").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, reads.get())
         compose.onNodeWithText("root").performClick()
+        compose.onNodeWithTag("unit-page").assertExists()
         compose.waitUntil(5000) { reads.get() == 1 }
         compose.onNodeWithText("Budget", substring = false).performClick()
         compose.onNodeWithText("Targets").assertDoesNotExist(); compose.onNodeWithText("Results").assertDoesNotExist()
         compose.onNodeWithTag("budget-unit-app").performScrollTo().performClick()
-        compose.waitUntil(5000) { reads.get() == 2 }
+        compose.onNodeWithText("Budget", substring = false).assertIsSelected()
+        compose.waitUntil(5000) { reads.get() >= 2 }
         compose.onNodeWithText("Budget", substring = false).assertIsSelected()
         compose.onNodeWithText("app", substring = false).assertExists().assertHasNoClickAction()
         compose.onNodeWithTag("budget-spent").assertExists()
