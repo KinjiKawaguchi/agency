@@ -1,4 +1,8 @@
 {
+  "settings.input": "Input",
+  "voice.value.on": "On",
+  "voice.value.off": "Off",
+  "voice.value.unavailable": "Not available",
   "voice.use": "Voice input",
   "voice.language": "Language you speak in",
   "voice.agree": "Agree",

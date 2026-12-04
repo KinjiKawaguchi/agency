@@ -9,11 +9,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,10 +62,30 @@ internal fun VoiceSettingsDestination(preferences: VoicePreferences, availabilit
             preferences.agree(chosen, service.packageName) },
         onClose = { opened = false },
         onMode = { if (enabled) preferences.setMode(choices.spokenLanguage(language), it) }, service = service)
-    else Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(words.text("nav.settings"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled, role = Role.Button) { opened = true }
-            .padding(vertical = 12.dp)) { Text(words.text("voice.use")) }
+    else VoiceSettingsRow(choices, availability, words, language, enabled) { opened = true }
+}
+
+@Composable
+private fun VoiceSettingsRow(choices: VoiceChoices, availability: VoiceAvailability, words: TalkWords,
+    uiLanguage: String, enabled: Boolean, onOpen: () -> Unit) {
+    val language = words.text(if (choices.spokenLanguage(uiLanguage) == VoiceLanguage.JAPANESE)
+        "voice.japanese" else "voice.english")
+    val value = when {
+        availability == VoiceAvailability.UNAVAILABLE -> words.text("voice.value.unavailable")
+        !choices.enabled -> words.text("voice.value.off")
+        else -> "${words.text("voice.value.on")} · $language"
+    }
+    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+        Text(words.text("settings.input"), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp).semantics { heading() })
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled, role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(words.text("voice.use"), Modifier.weight(1f))
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
         HorizontalDivider()
     }
 }

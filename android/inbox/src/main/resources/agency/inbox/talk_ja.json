@@ -1,4 +1,8 @@
 {
+  "settings.input": "入力",
+  "voice.value.on": "オン",
+  "voice.value.off": "オフ",
+  "voice.value.unavailable": "使えません",
   "voice.use": "声で入力",
   "voice.language": "話す言語",
   "voice.agree": "同意する",
