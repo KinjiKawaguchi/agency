@@ -543,3 +543,39 @@ persists an empty draft only if no newer edit exists. The app host still needs
 to supply the actual signed-message retention and send callbacks; this session
 does not sign or send. Its ordering proof is in
 [DraftEditor](../spec/android-drafts/editor/README.md).
+
+
+### Durable signed messages
+
+`talk/outbox` holds a separate `MessageStore`; it does not serialize messages as
+decisions or drafts. The app factory uses `noBackupFilesDir/message-outbox`.
+Each account document holds the exact signed messages, their public keys, agent
+labels, and bounded scheduling fields (phase, attempt count, next time and HTTP
+status). It contains the authored text inside the signed document, in plaintext
+inside the app's private storage. It holds no private key, credential, write
+token or node error text, and Android backup does not include the directory.
+
+A successful compare-and-set write returns only after file sync, atomic rename
+and directory sync. The host must obtain a ticket before signing, then retain
+against that ticket before sending; a stale ticket returns no result and must
+not be refreshed blindly. Every read and write verifies the signed message
+through Rust and checks its account. A corrupt read is an explicit fixed error,
+never an empty queue. Empty queues retain revision tombstones so delayed
+completions cannot restore a discarded message. At most 50 messages and 4 MiB
+fit per account; a failed write never authorizes an HTTP send. A failure after
+rename has an indeterminate persistence outcome; reopening checks what is kept.
+The host must reconcile that outcome before offering a fresh signature for the
+same submission. Signature verification here is not device authorization: the
+host must also check its current session and approved signing identity.
+
+`removeHome` rotates the home's durable generation before removing all accounts'
+files, including corrupt records. Reopening finishes obsolete-file cleanup;
+old tickets cannot write into the new generation. The host must cancel and join
+its workers before this operation and complete it before reconnecting. The store
+cannot retract an HTTP request already sent. One app process owns the directory.
+
+No age-based deletion occurs here: the delivery loop must stop automatic attempts
+one hour after the signed time while keeping the stopped message for explicit
+Send again or Discard. A retry must use the same document, never a new signature.
+This storage boundary is not yet connected to the app host or retry loop.
+`spec/android-message-store` states the bounded lifecycle proof and assumptions.

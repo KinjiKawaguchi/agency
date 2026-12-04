@@ -1,8 +1,6 @@
 package agency.android.app.talk.outbox
 
 import agency.android.app.enrollment.KeyScope
-import java.io.File
-import java.io.FileOutputStream
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,12 +26,4 @@ internal interface MessageStore {
     /** Null means a newer write or disconnect invalidated the ticket; never retry with a fresh ticket blindly. */
     fun write(previous: MessageSnapshot, entries: List<KeptMessage>): MessageSnapshot?
     fun removeHome(origin: String)
-}
-
-@Suppress("UNUSED_PARAMETER")
-internal class FileMessageStore(directory: File, syncFile: (FileOutputStream) -> Unit = { it.fd.sync() },
-    syncDirectory: (File) -> Unit = {}) : MessageStore {
-    override fun read(scope: KeyScope): MessageSnapshot = throw MessageStoreUnavailable()
-    override fun write(previous: MessageSnapshot, entries: List<KeptMessage>): MessageSnapshot? = throw MessageStoreUnavailable()
-    override fun removeHome(origin: String): Unit = throw MessageStoreUnavailable()
 }
