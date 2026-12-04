@@ -208,11 +208,11 @@ public final class ConversationStore {
     public func stateLine(of entry: ThreadEntry) -> String? {
         switch entry.content {
         case .kept(let pending): return keptLine(pending)
-        case .item(.message(let id, let at, _, let state, let reason)):
+        case .item(.message(let id, let at, _, let state, _)):
             switch state {
             case .queued: return answer?.state == .away ? Ja.Talk.Message.queuedAway(label) : Ja.Talk.Message.queued(label)
             case .expired: return Ja.Talk.Message.expired
-            case .refused: return Ja.Talk.Message.refused(reason)
+            case .refused: return Ja.Talk.Message.refused
             case .unknown: return Ja.Talk.Message.unknown
             case .delivered:
                 let isAnswered = (answer?.entries ?? []).contains { entry in

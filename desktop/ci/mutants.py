@@ -91,9 +91,17 @@ for name, file, deciding, replacement, test in [
      "a_held_change_opens_to_the_command_that_signs_it"),
     ("item-raw-time", "inbox/item.rs", "utc_millis(at).map(|time| self.words.ago((self.clock)() - time))",
      "Some(utc_millis(at).map_or_else(|| at.to_owned(), |time| self.words.ago((self.clock)() - time)))",
-     "a_time_not_in_the_protocols_form_is_not_drawn"),
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-time-word", "inbox/item.rs", ".unwrap_or_else(|| self.words.time_unknown().to_owned())", ".unwrap_or_default()",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-raised-word", "inbox/item.rs", "None => self.words.time_unknown().to_owned(),", "None => author.to_owned(),",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
     ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
      "the_jump_scrolls_to_the_first_explanation"),
+    ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
+     ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
+    ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
+     "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",

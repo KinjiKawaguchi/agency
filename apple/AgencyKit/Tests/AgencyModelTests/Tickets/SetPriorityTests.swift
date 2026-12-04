@@ -279,7 +279,7 @@ struct SetPriorityTests {
         let (ticket, _) = try lines(store)
         await store.setPriority(.high, of: ticket)
         #expect(outbox.entries.isEmpty && submitter.sent.isEmpty)
-        #expect(store.priorityFailure?.hasPrefix("優先度を送れませんでした") == true && store.settingPriority.isEmpty)
+        #expect(store.priorityFailure == Ja.Tickets.notSent && store.settingPriority.isEmpty, "the node's own words are not drawn after the sentence")
 
         signer.fails = NodeError.sessionExpired
         await store.setPriority(.high, of: ticket)
@@ -380,7 +380,7 @@ struct PriorityWordsTests {
         #expect(word("placeholder", in: tickets) == Ja.Tickets.setPriority + "…")
         #expect(word("none", in: tickets) == Ja.Tickets.choiceLabel(.clear))
         #expect(template("label", in: tickets, ["title": "T"]) == Ja.Tickets.pickFor("T"))
-        #expect(template("notSent", in: tickets, ["reason": "R"]) == Ja.Tickets.notSent("R"))
+        #expect(word("notSent", in: tickets) == Ja.Tickets.notSent)
         let names: [(String, PriorityChoice)] = [("highest", .highest), ("high", .high), ("medium", .medium), ("low", .low), ("deferred", .deferred)]
         for (key, choice) in names { #expect(word(key, in: desk) == Ja.Tickets.choiceLabel(choice), "\(key)") }
         #expect(word("harness", in: desk) == Ja.Tickets.refusal(status: 404, reason: ""))

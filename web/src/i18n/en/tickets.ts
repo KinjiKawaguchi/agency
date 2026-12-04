@@ -25,14 +25,14 @@ export const tickets = {
   points: (points: number) => (points === 1 ? '1 point' : `${points} points`),
   pullRequests: 'Open pull requests',
   teamsMissing: 'These teams’ tasks are not here:',
-  missing: (team: string, reason: string) => `${team}: ${reason}`,
+  missing: (team: string) => `${team} could not be read`,
   source: (path: string) => `The same answer an agent reads: GET ${path}.`,
   // Setting a ticket's priority: the owner's decision, signed by this device and sent like any decision.
   set: {
     label: (title: string) => `Priority of ${title}`,
     placeholder: 'Set the priority…',
     clear: 'Clear it (take the project’s)',
-    notSent: (reason: string) => `Could not send the priority: ${reason}`,
+    notSent: 'The priority could not be sent.',
   },
 } as const
 

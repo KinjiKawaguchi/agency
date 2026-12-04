@@ -31,12 +31,7 @@
   background: var(--bg);
 }
 
-.brand {
-  display: flex;
-  justify-content: center;
-  padding: 10px 0 14px;
-}
-
+/* The seal of the claim page's heading. The frame draws no mark: the entries come first in the rail and in the bar. */
 .brand-seal {
   position: relative;
   width: 16px;
@@ -228,10 +223,6 @@
     border-right: 0;
   }
 
-  .brand {
-    display: none;
-  }
-
   .mainnav {
     flex: 1;
     flex-direction: row;
@@ -284,6 +275,47 @@
   .subnav a[aria-current='page']::after {
     right: 7px;
     left: 7px;
+  }
+}
+
+/*
+ * The line that says what is shown is a copy whose refresh failed, or has not been read, or that the node cannot be reached. It is there only when there is trouble, and then it is one
+ * line high and pushes the content down; empty, it takes no room. Quiet: the muted ink, the icon in it too, no border, no background. Words that do not fit are cut with an ellipsis.
+ */
+.node-notice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 var(--gutter);
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+/* Empty, the region is still in the document (a live region must exist before its words do) and takes no room. */
+.node-notice:empty {
+  height: 0;
+  padding: 0;
+}
+
+.node-notice .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.node-notice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 719px) {
+  .node-notice {
+    padding-inline: 16px;
   }
 }
 

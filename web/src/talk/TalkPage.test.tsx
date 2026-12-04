@@ -74,6 +74,14 @@ describe('the agents one can talk to', () => {
     expect(screen.getByText('acme / ios')).toBeInTheDocument()
   })
 
+  it('says it as a thin rule at the left with the text and the team list, the shape of the custody note and no box', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
+    const sentence = await screen.findByText('These teams could not be read, so their agents are not listed:')
+    const notice = sentence.closest('[role="status"]')
+    expect(notice).toHaveClass('talk-rule')
+    expect(notice).toContainElement(screen.getByText('acme / ios'))
+  })
+
   it('says that no agent takes messages only when every team was read', async () => {
     const none = answering(() => json({ agents: [], unavailable: [] }))
     const { unmount } = renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
@@ -412,6 +420,11 @@ describe('the list beside the open conversation', () => {
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
     expect(document.querySelector('.talk-back')).toHaveTextContent('‹ 会話')
+  })
+
+  it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {
+    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+    expect(await screen.findByText('次のチームを読めませんでした。そのエージェントは一覧にありません:')).toBeInTheDocument()
   })
 
   it('says it in Japanese: choose a conversation', async () => {
