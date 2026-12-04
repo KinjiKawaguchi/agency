@@ -100,13 +100,24 @@ public enum Desk {
     ///   not waiting for the owner any more, so they are left out until the node's own view agrees.
     public static func openItems(_ teams: [Team], excluding decided: Set<String> = []) -> [DeskItem] {
         let items = teams.flatMap { team in team.view.requests.map { DeskItem(team: team, request: $0) } }.filter { !decided.contains($0.id) }
-        return items.enumerated().sorted { left, right in
-            let (a, b) = (left.element, right.element)
+        // The order is worked out on small keys, not on the items: an item is a large value, and a sort copies what it compares.
+        let keys = items.enumerated().map { SortKey(group: $1.group, blockedCount: $1.blockedPeople.count, createdAt: $1.request.createdAt, position: $0) }
+        return keys.sorted(by: SortKey.isBefore).map { items[$0.position] }
+    }
+
+    /// What orders the pile: the group, then how many are stopped (more first), then the time it was made (oldest first), then where it was read (so equal requests keep their order).
+    private struct SortKey {
+        let group: DeskGroup
+        let blockedCount: Int
+        let createdAt: Instant
+        let position: Int
+
+        static func isBefore(_ a: SortKey, _ b: SortKey) -> Bool {
             if a.group != b.group { return a.group < b.group }
-            if a.blockedPeople.count != b.blockedPeople.count { return a.blockedPeople.count > b.blockedPeople.count }
-            if a.request.createdAt != b.request.createdAt { return a.request.createdAt < b.request.createdAt }
-            return left.offset < right.offset
-        }.map(\.element)
+            if a.blockedCount != b.blockedCount { return a.blockedCount > b.blockedCount }
+            if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+            return a.position < b.position
+        }
     }
 
     /// The item to open after `id` was decided: the next of the viewer's own that this app can answer, in the pile's order, and when
@@ -120,6 +131,14 @@ public enum Desk {
 
     /// The requests the viewer has to decide, across every team: the number on the desk's tab and on the app icon.
     public static func waitingCount(_ teams: [Team], excluding decided: Set<String> = []) -> Int {
-        openItems(teams, excluding: decided).filter(\.isMine).count
+        // Counted on the requests themselves, without building an item for each: the number is read on every refresh of a screen that shows it. It is the same as
+        // `openItems(teams, excluding: decided).filter(\.isMine).count`, which a test keeps true.
+        var waiting = 0
+        for team in teams {
+            for request in team.view.requests where team.mine.contains(request.id) {
+                if decided.isEmpty || !decided.contains(DeskItem.key(org: team.view.org, team: team.view.team, request: request.id)) { waiting += 1 }
+            }
+        }
+        return waiting
     }
 }

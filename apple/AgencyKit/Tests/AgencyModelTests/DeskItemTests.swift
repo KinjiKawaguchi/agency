@@ -71,6 +71,35 @@ struct DeskItemTests {
         #expect(Desk.waitingCount([Teams.team(mine: ["nope", Teams.questionID])]) == 1)
     }
 
+    @Test("the count is what the pile holds of the viewer's, for every shape of teams and of decisions taken: it is counted without building the pile, and cannot drift from it")
+    func countIsThePilesOwn() {
+        let extra = (0..<6).map { Teams.request(id: "r-\($0)", to: $0 % 2 == 0 ? "someone" : nil, createdAt: "2026-11-24T1\($0):00:00Z", blocks: $0 % 3 == 0 ? ["lead"] : []) }
+        let first = Teams.team(addRequests: extra)
+        let second = Teams.team(mine: ["r-1", "nope", Teams.questionID], addRequests: extra)
+        let none = Teams.team(mine: [], addRequests: [])
+        let key = { (team: Team, request: String) in DeskItem.key(org: team.view.org, team: team.view.team, request: request) }
+        let shapes: [(teams: [Team], decided: Set<String>)] = [
+            ([], []), ([first], []), ([first, second], []), ([none], []), ([first, second, none], []),
+            ([first], [key(first, "r-1")]), ([first, second], [key(first, Teams.questionID), key(second, "r-1"), "no-such-key"]),
+            ([first], Set(Desk.openItems([first]).map(\.id))),
+        ]
+        for shape in shapes {
+            let pile = Desk.openItems(shape.teams, excluding: shape.decided).filter(\.isMine).count
+            #expect(Desk.waitingCount(shape.teams, excluding: shape.decided) == pile, "\(shape.teams.count) teams, \(shape.decided.count) decided: the pile holds \(pile)")
+        }
+        #expect(Desk.waitingCount([first]) > Desk.waitingCount([first], excluding: [key(first, "r-1")]), "a decision taken lowers the number")
+    }
+
+    @Test("requests that tie on group, people stopped and time keep the order they were read in, and the same request of two teams is two items")
+    func tiesKeepTheirOrder() {
+        let same = ["r-b", "r-a", "r-c"].map { Teams.request(id: $0, to: nil, createdAt: "2026-11-24T08:00:00Z") }
+        let first = Teams.team(addRequests: same)
+        let second = Teams.team(addRequests: same)
+        let ours: Set<String> = ["r-a", "r-b", "r-c"]
+        let ids = Desk.openItems([first, second]).map(\.request.id).filter { ours.contains($0) }
+        #expect(ids == ["r-b", "r-a", "r-c", "r-b", "r-a", "r-c"])
+    }
+
     @Test("within a group the request that stops more people comes first, even if it is newer")
     func morePeopleFirst() {
         let quiet = Teams.request(id: "r-quiet", to: nil, createdAt: "2026-11-24T09:00:00Z")
