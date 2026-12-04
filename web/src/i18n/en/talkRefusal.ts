@@ -26,7 +26,7 @@ export const talkRefusal = {
   /** The sheet that "How to fix" opens, for a key this team does not take: the browser is not removed, since nothing is gained by it. */
   custodySheet: {
     title: 'This browser cannot write to agents',
-    why: 'This team takes messages only from the iPhone and Mac apps, whose key is kept in hardware. A browser’s key is not taken in this team’s setting.',
+    why: 'This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.',
     keep: 'There is no need to remove this browser. Everything else works as before.',
   },
 } as const

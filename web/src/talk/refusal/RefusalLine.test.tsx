@@ -91,7 +91,7 @@ describe('"How to fix", for a key this team does not take', () => {
     const row = await rowOf()
     await user.click(within(row).getByRole('button', { name: 'How to fix' }))
     const sheet = await screen.findByRole('dialog', { name: 'This browser cannot write to agents' })
-    expect(sheet).toHaveTextContent('This team takes messages only from the iPhone and Mac apps, whose key is kept in hardware.')
+    expect(sheet).toHaveTextContent('This team takes messages only from an iPhone or Mac app that keeps its key in hardware. This team’s setting does not take a browser’s key.')
     expect(sheet).toHaveTextContent('There is no need to remove this browser.')
     expect(within(sheet).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Close'])
     await user.click(within(sheet).getByRole('button', { name: 'Close' }))
