@@ -13,6 +13,7 @@ public enum OutcomeFormat {
         formatter.numberStyle = .decimal
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = fractionDigits
+        formatter.roundingMode = .halfUp
         formatter.usesGroupingSeparator = true
         if signed {
             formatter.positivePrefix = "+"
@@ -26,6 +27,9 @@ public enum OutcomeFormat {
         formatter.locale = locale
         formatter.numberStyle = .currency
         formatter.currencyCode = currency
+        formatter.roundingMode = .halfUp
+        // The web writes the yen with its full-width sign in Japanese (`testdata/kpi-value-texts.json`).
+        if currency == "JPY" { formatter.currencySymbol = "￥" }
         if signed {
             let symbol = formatter.currencySymbol ?? currency
             formatter.positivePrefix = "+" + symbol
@@ -40,8 +44,8 @@ public enum OutcomeFormat {
         case .money(let currency): money(value, currency: currency, signed: false)
         case .percent: plain(value, fractionDigits: 2) + "%"
         case .count, .unknown: plain(value, fractionDigits: 2)
-        case .ratio: plain(value, fractionDigits: 3) + "×"
-        case .seconds: (value < 0 ? "-" : "") + DurationFormat.text(abs(value))
+        case .ratio: plain(value, fractionDigits: 2) + "×"
+        case .seconds: (value < 0 ? "−" : "") + DurationFormat.text(abs(value))
         }
     }
 
@@ -52,7 +56,7 @@ public enum OutcomeFormat {
         case .money(let currency): return money(change, currency: currency, signed: true)
         case .percent: return plain(change, fractionDigits: 2, signed: true) + Ja.Outcomes.points
         case .count, .unknown: return plain(change, fractionDigits: 2, signed: true)
-        case .ratio: return plain(change, fractionDigits: 3, signed: true) + "×"
+        case .ratio: return plain(change, fractionDigits: 2, signed: true) + "×"
         case .seconds: return (change < 0 ? "-" : "+") + DurationFormat.text(abs(change))
         }
     }
