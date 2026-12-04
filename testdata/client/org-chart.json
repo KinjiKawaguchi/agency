@@ -6,21 +6,24 @@
       "heads": [],
       "id": "alice",
       "kind": "person",
-      "label": "ALICE"
+      "label": "ALICE",
+      "role": "member"
     },
     {
       "heads": [],
       "id": "bob",
       "kind": "person",
       "label": "BOB",
-      "reportsTo": "alice"
+      "reportsTo": "alice",
+      "role": "member"
     },
     {
       "heads": [],
       "id": "carol",
       "kind": "person",
       "label": "Carol",
-      "reportsTo": "alice"
+      "reportsTo": "alice",
+      "role": "member"
     }
   ],
   "org": "acme",

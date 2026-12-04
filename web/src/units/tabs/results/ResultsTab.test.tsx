@@ -110,7 +110,7 @@ it('keeps the heading and scope while loading without inventing numbers or empti
 it('shows the failed read and retries without treating it as no KPIs', async () => {
   const fetcher = vi.fn<FetchLike>().mockResolvedValueOnce(json({ error: 'The numbers could not be read.' }, 500)).mockImplementation(() => Promise.resolve(json(answer())))
   show(fetcher)
-  expect(await screen.findByRole('alert')).toHaveTextContent('The numbers could not be read.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   expect(screen.queryByText('This unit has no results yet')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await kpi()
@@ -122,7 +122,7 @@ it('reports a refresh failure instead of silently presenting retained numbers as
   const { queryClient } = show(fetcher)
   await kpi()
   await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
-  expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await kpi()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -131,7 +131,7 @@ it('reports a refresh failure instead of silently presenting retained numbers as
 it('does not retain the previous org failure after changing orgs', async () => {
   const fetcher = vi.fn<FetchLike>().mockImplementation((request) => Promise.resolve(request.url.includes('/acme/') ? json({ error: 'The node is restarting.' }, 500) : json(answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))))
   const { changeOrg, queryClient } = show(fetcher)
-  expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   queryClient.setQueryData(['outcomes', 'other', 90], answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))
   changeOrg('other')
   await kpi('Other org numbers')
