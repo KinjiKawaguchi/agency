@@ -5,7 +5,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-internal data class NodeResponse(val status: Int, val body: String)
+internal data class NodeResponse(val status: Int, val body: String, val retryAfterSeconds: Long? = null)
 internal fun interface NodeTransport {
     fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse
 }
