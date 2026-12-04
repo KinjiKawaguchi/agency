@@ -101,6 +101,7 @@
   "applied.query": "「{words}」",
   "applied.drop": "{what}を外す",
   "applied.results": "条件に合うリクエスト {shown} 件（全 {all} 件）",
+  "applied.matching": "条件に合うリクエスト {shown} 件",
   "card.from": "{name} から",
   "card.hit": "{who}：",
   "detail.from": "{name} から · {when}",

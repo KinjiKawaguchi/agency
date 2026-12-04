@@ -101,6 +101,7 @@
   "applied.query": "“{words}”",
   "applied.drop": "Remove {what}",
   "applied.results": "{shown} of {all} requests match.",
+  "applied.matching": "{shown} requests match.",
   "card.from": "From {name}",
   "card.hit": "{who}: ",
   "detail.from": "From {name} · {when}",
