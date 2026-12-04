@@ -24,8 +24,11 @@ function show(readings: Readings = answer) {
 const team = (label: string) => within(screen.getByRole('heading', { level: 4, name: `${label} team` }).closest('section') as HTMLElement)
 const row = (title: string) => within(screen.getByRole('heading', { level: 5, name: title }).closest('li') as HTMLElement)
 
-it('puts each reading under its own team only, in the order of the answer', () => {
+it('puts each reading under its own team only, in the order of the answer, each row its own', () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   show()
+  expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/)
+  errors.mockRestore()
   expect(team('Web').getAllByRole('heading', { level: 5 }).map((one) => one.textContent)).toEqual(['Login', 'banner'])
   expect(team('App').getAllByRole('heading', { level: 5 }).map((one) => one.textContent)).toEqual(['Search'])
 })

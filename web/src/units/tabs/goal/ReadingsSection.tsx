@@ -27,7 +27,6 @@ function ReadingRow({ reading, kpi, titleOf }: RowProps) {
   const show = (value: number): string => (kpi === undefined ? String(value) : formatKpiValue(value, kpi, locale, t.durationUnits))
   const { before, after, change } = reading
   const refusal = refusalOf(reading, text.states, fmt.shortDate)
-  const movement = before === undefined || after === undefined ? undefined : movementOf(before.value, after.value, kpi?.goodWhen, kpi !== undefined && isWrittenAsZero(after.value - before.value, kpi, locale, t.durationUnits))
   return (
     <li className="unit-goal-reading">
       <h5>{reading.epicTitle ?? reading.epic}</h5>
@@ -39,19 +38,35 @@ function ReadingRow({ reading, kpi, titleOf }: RowProps) {
       {reading.state !== 'ready' || before === undefined || after === undefined ? null : (
         <>
           <p>{text.ready(show(before.value), fmt.shortDate(before.date), show(after.value), fmt.shortDate(after.date))}</p>
-          {change === undefined || kpi === undefined ? null : (
-            <p className={`unit-goal-move${movement?.quality === undefined ? '' : ` is-${movement.quality}`}`}>
-              {movement === undefined ? null : `${t.outcomes.movement.lead(t.outcomes.movement[movement.direction])} `}
-              {formatKpiChange(change, kpi, locale, t.durationUnits)}
-              {reading.changeRatio === undefined ? '' : ` (${signedRatio(reading.changeRatio, fmt.percent)})`}
-              {movement?.quality === undefined ? null : <b className="unit-goal-quality">{t.outcomes.movement[movement.quality]}</b>}
-            </p>
-          )}
+          {change === undefined || kpi === undefined ? null : <Move before={before.value} after={after.value} change={change} changeRatio={reading.changeRatio} kpi={kpi} />}
           <p className="muted">{text.correlation}</p>
           {reading.overlapping.length === 0 ? null : <p className="unit-goal-overlap">{text.overlap(reading.overlapping.map(titleOf).join(', '))}</p>}
         </>
       )}
     </li>
+  )
+}
+
+interface MoveProps {
+  before: number
+  after: number
+  change: number
+  changeRatio: number | undefined
+  kpi: KpiInfo
+}
+
+/** How the measure moved from before the work shipped to after it: which way, by how much, and better or worse where the KPI says which way is better. */
+function Move({ before, after, change, changeRatio, kpi }: MoveProps) {
+  const { t, fmt, locale } = useI18n()
+  const words = t.outcomes.movement
+  const movement = movementOf(before, after, kpi.goodWhen, isWrittenAsZero(after - before, kpi, locale, t.durationUnits))
+  return (
+    <p className={`unit-goal-move${movement.quality === undefined ? '' : ` is-${movement.quality}`}`}>
+      {`${words.lead(words[movement.direction])} `}
+      {formatKpiChange(change, kpi, locale, t.durationUnits)}
+      {changeRatio === undefined ? '' : ` (${signedRatio(changeRatio, fmt.percent)})`}
+      {movement.quality === undefined ? null : <b className="unit-goal-quality">{words[movement.quality]}</b>}
+    </p>
   )
 }
 

@@ -63,6 +63,7 @@ function UnitReadings({ org, chart, unit, numbers }: Pick<TabProps, 'org' | 'cha
   const teams = new Set(teamsOfUnit(treeOf(chart), unit))
   const labels = new Map(chart.units.map((one) => [one.id, one.label]))
   const readings = read.data === undefined ? undefined : { ...read.data, readings: read.data.readings.filter((one) => teams.has(one.team)) }
+  // Stryker disable next-line ArrayDeclaration: without the numbers no aim has a KPI to find, and a list holding no KPI finds none, as the empty one does
   const kpis = numbers.state === 'ready' ? numbers.outcomes.series.map((one) => one.kpi) : []
   return <ReadingsSection readings={readings} kpis={kpis} teamLabels={labels} none={t.unitGoal.readingsNone} />
 }
