@@ -134,8 +134,10 @@ blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]
 # It mutates the checkout itself, one mutant at a time (and puts the file back): a copy of the tree and its build for each of several mutants
 # at once filled the runner's disk. 124 is the time limit: the run is stopped with an interrupt, which cargo-mutants answers by writing
 # what it has found so far. Its own statuses: 0 all caught, 2 a mutant survived, 3 a mutant timed out, 4 the unmutated tests fail.
-# The time limit is known by the clock, not by `timeout`'s status: the Rust coreutils of ubuntu-26.04 answer 137 where GNU's answer 124, so an
-# error status after the limit has passed is the limit (a real kill by the runner comes sooner, and stays an error).
+# The Rust coreutils of ubuntu-26.04 answer 137 where GNU's answer 124 for a run that was stopped at the limit, so 137 with the clock past the limit
+# is the limit (a real kill by the runner comes sooner, and stays an error). Any other status is what cargo-mutants said, whenever it said it: an
+# error that comes after the limit is an error, not "not judged in time". (GNU's timeout answers 124 whatever the command said once it has stopped
+# it, so an error written after the stop is not told from the limit there.)
 limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
 started="${SECONDS}"
 set +e
@@ -146,7 +148,7 @@ timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${MUTANTS_MINUTE
   --cargo-arg=--locked --output "${work}"
 status=$?
 set -e
-case "${status}" in 0|2|3|4) ;; *) [ $((SECONDS - started)) -ge "${limit_seconds}" ] && status=124 ;; esac
+if [ "${status}" -eq 137 ] && [ $((SECONDS - started)) -ge "${limit_seconds}" ]; then status=124; fi
 
 # The warning on the check that says how many mutants the run left, for machine-ready (a workflow command: the runner reads it from the output).
 not_judged_warning() { # <how many were left> <how many there were>, or nothing when the run does not know
