@@ -63,15 +63,19 @@ describe('entering a number', () => {
   it.each([
     [409, 'The node keeps no more.', 'This measure already has 5,000 numbers, the most the node keeps.'],
     [403, 'no', 'Only the owner can enter numbers.'],
-    [400, 'The value is not a number.', 'The node refused it: The value is not a number.'],
-    [404, 'No such measure.', 'The node refused it: No such measure.'],
-  ])('says what the node answered when it refuses with %i', async (status, message, shown) => {
+    [400, 'The value is not a number.', 'The node did not accept it: The value is not a number.'],
+    [404, 'No such measure.', 'It is no longer there. Open the page again to check.'],
+    [413, 'Too big for the node.', 'This is too large for the node to take. Make it smaller.'],
+    [422, 'Unprocessable.', 'The node did not accept it.'],
+    [503, 'Down for repair.', 'The node could not answer just now. Try again in a moment.'],
+  ])('says what the node answered in our words when it answers %i, and its own sentence only for a 400', async (status, message, shown) => {
     const node = createTestNode({ outcomes: true })
     renderApp({ path: '/outcomes', node, client: clientOf(node, { status, message }).client, enrolled: true })
     const { user, form } = await open('Monthly revenue')
     await user.type(form.getByLabelText('Number'), '5')
     await user.click(form.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(shown)).toBeInTheDocument()
+    if (status >= 404 && status !== 409) expect(document.body).not.toHaveTextContent(message)
     expect(screen.queryByText(/^Saved /)).not.toBeInTheDocument()
   })
 

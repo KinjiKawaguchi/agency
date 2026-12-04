@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../api/client'
 import { useApi } from '../api/context'
-import { failureText } from '../api/failure'
+import { writeFailureTail } from '../api/writeFailure'
 import type { KpiInfo } from '../api/outcomesApi'
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
@@ -38,7 +38,7 @@ export function EnterNumber({ org, kpi, today }: Props) {
       void queryClient.invalidateQueries({ queryKey: ['number-history', org, kpi.id] })
     },
   })
-  const failure = save.error === null ? undefined : save.error instanceof ApiError && save.error.status === 409 ? text.full : save.error instanceof ApiError && save.error.status === 403 ? text.forbidden : save.error instanceof ApiError && save.error.status < 500 ? text.refused(save.error.message) : failureText(t, save.error)
+  const failure = save.error === null ? undefined : save.error instanceof ApiError && save.error.status === 409 ? text.full : save.error instanceof ApiError && save.error.status === 403 ? text.forbidden : writeFailureTail(t, save.error)
   const hint = kpi.unit === 'money' ? (kpi.currency === undefined ? text.hint.unknown : text.hint.money(kpi.currency)) : text.hint[kpi.unit]
   const submit = (): void => {
     const checked = checkNumber(form, kpi.id, today)
