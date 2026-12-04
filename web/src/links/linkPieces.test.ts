@@ -93,18 +93,25 @@ describe('the links of authored text', () => {
     for (const text of texts) expect(links(text), text).toEqual([text])
   })
 
-  it('makes a link of an address that ends in its host only when white space, the end, sentence punctuation or a closing bracket follows', () => {
-    // Every character of the Basic Multilingual Plane after a host: outside ASCII, only white space lets the host end there; in ASCII, a character that cannot be
-    // in an address is let through only when it is in the list.
-    const allowedAscii = new Set([' ', '\t', '\n', '"', '}'])
-    for (let code = 0x20; code <= 0xffff; code += 1) {
+  it('makes a link of an address that ends in its host only when Unicode White_Space, the end, sentence punctuation or a closing bracket follows', () => {
+    // Every character of the Basic Multilingual Plane after a host: outside ASCII, only Unicode White_Space lets the host end there; in ASCII, a character that
+    // cannot be in an address is let through only when it is in the list. The White_Space characters are written out here as Unicode lists them
+    // (PropList.txt), so that the test does not ask the code's own class what is white space.
+    const WHITE_SPACE = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, ...Array.from({ length: 11 }, (_, at) => 0x2000 + at), 0x2028, 0x2029, 0x202f, 0x205f, 0x3000])
+    const allowedAscii = new Set([' ', '\t', '\n', '\v', '\f', '\r', '"', '}'])
+    const wrong: string[] = []
+    for (let code = 0x09; code <= 0xffff; code += 1) {
       if (code >= 0xd800 && code <= 0xdfff) continue
       const char = String.fromCharCode(code)
       if (/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]/.test(char)) continue
-      const isAllowed = code < 0x80 ? allowedAscii.has(char) : /\s/.test(char)
-      expect(links(`https://example.com${char}evil.test`), `U+${code.toString(16)}`).toEqual(isAllowed ? ['https://example.com'] : [])
-      expect(links(`https://example.com.${char}evil`), `U+${code.toString(16)} after a dot`).toEqual(isAllowed ? ['https://example.com'] : [])
+      const expected = code < 0x80 ? allowedAscii.has(char) : WHITE_SPACE.has(code)
+      for (const text of [`https://example.com${char}evil.test`, `https://example.com.${char}evil`]) {
+        const isLink = links(text).length > 0
+        if (isLink !== expected) wrong.push(`U+${code.toString(16).toUpperCase()}${isLink ? ' linked' : ' not linked'}`)
+      }
     }
+    // Every character that is decided wrongly is named, not only the first.
+    expect(wrong).toEqual([])
     for (const char of ['\t', '\n', ' ']) expect(links(`https://example.com${char}x`), JSON.stringify(char)).toEqual(['https://example.com'])
     expect(links('go to https://example.com')).toEqual(['https://example.com'])
     expect(links('https://example.com:8080é')).toEqual([])

@@ -20,8 +20,8 @@ function endsSentence(address: string): boolean {
   return false
 }
 
-/** What may follow an address that ends in its host: white space, the end of the text, the punctuation that ends a sentence, or a closing bracket. */
-const ENDS_A_HOST = /^(?:$|[\s.,;:!?'")\]}])/
+/** What may follow an address that ends in its host: Unicode White_Space, the end of the text, the punctuation that ends a sentence, or a closing bracket. */
+const ENDS_A_HOST = /^(?:$|[\p{White_Space}.,;:!?'")\]}])/u
 
 /**
  * The address written at the start of `found`, or `undefined` when it may not be opened. An address that ends in its host is a link only when what follows is
