@@ -31,7 +31,7 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
     case 'unreachable':
       return t.app.unreachable
     case 'refused': {
-      const shown = printable((reason ?? '').trim())
+      const shown = printable((reason ?? '' /* stand-in-ok(optional): a refusal may come with no reason, and then it says only that it was not accepted */).trim())
       return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
     }
     case 'forbidden':
