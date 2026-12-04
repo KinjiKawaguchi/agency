@@ -29,14 +29,17 @@ NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.]*')
 
 
 def evaluate(expression: str, context: dict[str, str]) -> object:
-    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `&&`, `||`, as GitHub reads them (a missing name is '')."""
+    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `!`, `&&`, `||`, as GitHub reads them (a missing name is '').
+
+    A `!` stands before a name or a parenthesis (`!(a && !b)`); `!a == b` is not read as GitHub reads it, so it is not written in a workflow.
+    """
     pieces = QUOTED.split(expression)
     python = ''
     for index, piece in enumerate(pieces):
         if index % 2:
             python += piece
             continue
-        piece = piece.replace('&&', ' and ').replace('||', ' or ')
+        piece = re.sub(r'!(?!=)', ' not ', piece.replace('&&', ' and ').replace('||', ' or '))
         python += NAME.sub(lambda found: found.group() if found.group() in ('and', 'or', 'not', 'True', 'False') else f'ctx.get({found.group()!r}, "")', piece)
     return eval(python, {'__builtins__': {}}, {'ctx': context})  # noqa: S307 - the workflows of this repository, in a test
 
@@ -75,6 +78,16 @@ def event(name: str, number: str = '', sha: str = 'a', inputs_tag: str = '') -> 
 def group_and_cancel(document: dict, context: dict[str, str]) -> tuple[object, bool]:
     block = document['concurrency']
     return render(block['group'], context), bool(render(block.get('cancel-in-progress', False), context))
+
+
+class TheExpressionsAreReadAsGitHubReadsThem(unittest.TestCase):
+    def test_a_negation_of_a_name_and_of_a_parenthesis(self) -> None:
+        context = {'github.event.action': 'edited'}
+        self.assertTrue(evaluate("!github.event.changes.base", context))
+        self.assertFalse(evaluate("!(github.event.action == 'edited')", context))
+        self.assertTrue(evaluate("!(github.event.action == 'edited' && github.event.changes.base)", context))
+        self.assertFalse(evaluate("!(github.event.action == 'edited' && !github.event.changes.base)", context))
+        self.assertTrue(evaluate("github.event.action != 'closed'", context), 'a != is not a negation')
 
 
 class OldRunsOfAPullRequestAreCancelled(unittest.TestCase):

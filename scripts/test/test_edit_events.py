@@ -106,8 +106,12 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
-        checkout = self.jobs['pr-result']['steps'][0]
-        self.assertEqual(checkout['with']['ref'], '${{ github.event.repository.default_branch }}')
+        # A pull request run starts at its merge commit and the next step goes to that commit's first parent, the default branch as the run saw it (test_pr_result
+        # runs that step); a run by hand starts at the default branch.
+        steps = self.jobs['pr-result']['steps']
+        self.assertEqual(steps[0]['with']['ref'], "${{ github.event_name == 'pull_request' && github.sha || github.event.repository.default_branch }}")
+        self.assertEqual(steps[1]['run'], 'git checkout -q --detach HEAD^1')
+        self.assertEqual(steps[1]['if'], "github.event_name == 'pull_request'")
 
 
 PLAIN_AS_IF = '${{ %s }}' % PLAIN
