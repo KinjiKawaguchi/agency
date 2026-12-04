@@ -15,6 +15,23 @@ describe('reading the org chart the node answers', () => {
     expect(chart.viewer, 'the member the reader is').toBe('bob')
   })
 
+  it('reads each person’s role as the node says it, and none where the node leaves it out: an agent, or a node older than the field', () => {
+    const chart = readOrgChart(sample)
+    const role = (id: string) => chart.members.find((member) => member.id === id)?.role
+    expect(role('alice')).toBe('member')
+    expect(role('erin')).toBe('answerer')
+    expect(role('dev-lead'), 'an agent has none').toBeUndefined()
+    const older = copy()
+    for (const member of older.members) delete member.role
+    expect(readOrgChart(older).members.every((member) => !('role' in member)), 'not known is never member').toBe(true)
+  })
+
+  it('refuses a role that is neither member nor answerer', () => {
+    const answer = copy()
+    answer.members = answer.members.map((member, at) => (at === 0 ? { ...member, role: 'owner' } : member))
+    expect(() => readOrgChart(answer)).toThrow('The node’s answer has a bad member role')
+  })
+
   it('reads a chart that names no viewer, which an older node does, as one with none', () => {
     const answer = copy()
     delete answer.viewer

@@ -14,6 +14,7 @@ import { deciderOf, placeOf, requestEntryOf } from './entries'
 import { Feed } from './Feed'
 import { SHOW_KIND_ON_ITEM } from './kinds'
 import { useInView } from './useInView'
+import { ViaLine, ViaMark } from './ViaMark'
 import './item.css'
 
 interface InboxItemProps {
@@ -69,7 +70,9 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
           <button type="button" className="inbox-tag as-button" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
             {placeOf(entry, me.orgs.length > 1)}
           </button>
+          <ViaMark request={item.request} />
         </div>
+        <ViaLine request={item.request} />
         <h2 id={titleId}>{item.request.title}</h2>
         <p className="inbox-item-meta">
           <span>{text.detail.from(entry.raisedBy, fmt.relative(item.request.createdAt, t.time.justNow))}</span>

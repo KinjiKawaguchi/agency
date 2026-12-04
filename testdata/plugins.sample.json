@@ -1,0 +1,89 @@
+{
+  "list": {
+    "plugins": [
+      {
+        "id": "uptime",
+        "label": "Uptime",
+        "reads": "Whether an address answers, and how fast",
+        "provider": "node",
+        "isOn": true,
+        "version": "1",
+        "keys": [],
+        "settings": [
+          { "name": "url", "label": "Address", "kind": "url" }
+        ],
+        "rules": [
+          { "id": "slow", "label": "Answers within", "kind": "atMost", "measure": "seconds", "unit": "seconds", "default": "2" }
+        ],
+        "attachedTo": [{ "org": "acme", "unit": "app" }]
+      },
+      {
+        "id": "deps",
+        "label": "Dependency alerts",
+        "reads": "The open dependency alerts of the listed repositories, with a read-only token",
+        "provider": "command",
+        "isOn": false,
+        "version": "0.3.1",
+        "keys": [{ "name": "Repository token", "isSet": true }],
+        "settings": [
+          { "name": "repos", "label": "Repositories", "kind": "lines" },
+          { "name": "level", "label": "Lowest level", "kind": "choice", "choices": ["low", "high"], "default": "high" }
+        ],
+        "rules": [
+          { "id": "no-high", "label": "No high alerts", "kind": "atMost", "measure": "high", "unit": "count", "default": "0" }
+        ],
+        "attachedTo": []
+      },
+      {
+        "id": "release-date",
+        "label": "Release date",
+        "reads": "Days left to the release",
+        "provider": "command",
+        "isOn": false,
+        "settings": [],
+        "rules": [],
+        "attachedTo": []
+      }
+    ]
+  },
+  "org": {
+    "org": "acme",
+    "attachments": [
+      { "unit": "app", "plugin": "uptime", "state": "ok", "broken": 1, "unknown": 0 },
+      { "unit": "dev", "plugin": "uptime", "state": "unreadable", "broken": 0, "unknown": 1 }
+    ]
+  },
+  "unit": {
+    "org": "acme",
+    "unit": "app",
+    "panels": [
+      {
+        "plugin": "uptime",
+        "label": "Uptime",
+        "reads": "Whether an address answers, and how fast",
+        "unit": "app",
+        "everySeconds": 3600,
+        "state": "ok",
+        "readAt": "2026-12-03T10:00:00Z",
+        "parts": [
+          { "type": "text", "title": "status.example.com", "text": "Answered 200 in 2.4 s" }
+        ],
+        "rules": [
+          { "rule": "slow", "label": "Answers within", "kind": "atMost", "unit": "seconds", "state": "broken", "measure": "2.4", "limit": "2" }
+        ]
+      },
+      {
+        "plugin": "uptime",
+        "label": "Uptime",
+        "reads": "Whether an address answers, and how fast",
+        "unit": "product",
+        "everySeconds": 86400,
+        "state": "unreadable",
+        "reason": "settingsChanged",
+        "rules": [
+          { "rule": "slow", "label": "Answers within", "kind": "atMost", "unit": "seconds", "state": "unknown", "limit": "5" }
+        ]
+      }
+    ]
+  }
+}

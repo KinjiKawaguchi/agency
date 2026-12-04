@@ -50,6 +50,6 @@ internal data class HostState(
     val enrollment: EnrollmentRead = EnrollmentRead.Unavailable,
     val list: InboxListState = InboxListState(), val selected: String? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
-    val decisions: HostDecisions? = null,
+    val decisions: HostDecisions? = null, val canTalk: Boolean = false,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )
