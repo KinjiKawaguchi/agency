@@ -1,5 +1,7 @@
 package agency.android.app.admission.browser
 
+import kotlinx.coroutines.flow.*
+
 import agency.android.app.admission.HomeNode
 import agency.android.app.admission.OrganizationHomeNode
 import agency.android.client.organization.Organizations
@@ -13,6 +15,8 @@ internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
 ) : HomeNode, OrganizationHomeNode {
+    private val readSession = MutableStateFlow<Any>(Any())
+    override val organizationSession: StateFlow<Any> = readSession.asStateFlow()
     private val lock = Any()
     private var delegate: HomeNode? = null
     private var organizationReader: Pair<HomeNode, Organizations>? = null
