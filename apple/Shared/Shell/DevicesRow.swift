@@ -15,6 +15,7 @@ struct DevicesRow: View {
             store: session.devices, pairing: session.pairing, notice: notice,
             noticeIsFailure: !(model.hasRenewedKeyAfterRemoval && session.keyProblem == nil), pushDelivery: session.pushDelivery,
             keyUnusable: session.keyUnusable.map { KeyUnusableSupport(problem: $0, onTryAgain: model.retryKey, onMakeNew: model.resetKey) },
+            keyGone: session.keyGone.map { KeyGoneSupport(gone: $0, onMakeNew: model.resetKey) },
             header: { SettingsHead(.devices) },
             footer: { resetKey }
         )

@@ -8,7 +8,7 @@ extension Ja {
         public static let title = "署名に使うブラウザとアプリ"
         public static let intro = "決定に署名するブラウザ、アプリ、コマンドラインは、それぞれ自分の鍵を持ちます。鍵はブラウザやアプリの中に残り、外へ取り出せません。決定にはこの鍵で署名します。"
         /// Said where this device's key takes the passcode: whoever knows the passcode can sign on the device, so a lost one is removed at once.
-        public static let ifLost = "この iPhone や iPad のパスコードを知っている人は、このアプリで決定に署名できます。なくしたときは、すぐに外して、そのあとに追加されたブラウザやアプリがないか、一覧で確かめてください。"
+        public static let ifLost = "この iPhone や iPad のパスコードを知っている人は、このアプリで決定にも、ブラウザやアプリの追加と取り外しにも署名できます。なくしたときは、すぐに外して、そのあとに追加されたブラウザやアプリがないか、一覧で確かめてください。"
         public static let thisDevice = "このアプリ"
         /// The heading of the card that says whether APNs takes this phone's notices.
         public static let pushTitle = "プッシュ通知"

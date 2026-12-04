@@ -34,31 +34,27 @@ struct SecureEnclaveSigner: DeviceSigner {
     /// What a key made now asks of the person for each signature.
     static var made: KeyProtection { .platform }
 
-    /// What a key of this kind asks of the person for each signature.
-    private static func confirmation(of protection: KeyProtection) -> SecAccessControlCreateFlags {
-        switch protection {
-        case .faceID: [.privateKeyUsage, .biometryCurrentSet]
-        case .faceIDOrPasscode, .touchIDOrPassword: [.privateKeyUsage, .userPresence]
+    /// What a key of this kind asks of the person for each signature (`KeyKind.confirmation` decides which; this only names the system's flags).
+    private static func confirmation(of kind: KeyKind) -> SecAccessControlCreateFlags {
+        switch kind.confirmation {
+        case .currentBiometrySet: [.privateKeyUsage, .biometryCurrentSet]
+        case .presence: [.privateKeyUsage, .userPresence]
         }
     }
 
-    /// When the key can be used, and what removes it: a key that takes the passcode is gone when the passcode is.
-    private static func accessible(_ protection: KeyProtection) -> CFString {
-        protection == .faceIDOrPasscode ? kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+    /// When the key can be used, and what removes it: a key that takes the passcode is gone when the passcode is (`KeyKind.isDestroyedWithPasscode`).
+    private static func accessible(_ kind: KeyKind) -> CFString {
+        kind.isDestroyedWithPasscode ? kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     }
 
-    /// The keys of a home node, in the order they are looked for: a key made to take the passcode, then one that takes Face ID alone. The Mac's key is the latter's account.
-    private static let lookedFor: [KeyProtection] = {
+    /// The keys of a home node, in the order they are looked for (`KeyKind.lookOrder`): a key made to take the passcode, then one that takes the biometry alone.
+    private static let lookedFor: [KeyKind] = {
         #if os(macOS)
-        [.touchIDOrPassword]
+        KeyKind.lookOrder(isMac: true)
         #else
-        [.faceIDOrPasscode, .faceID]
+        KeyKind.lookOrder(isMac: false)
         #endif
     }()
-
-    private static func account(for host: String, _ protection: KeyProtection) -> String {
-        protection == .faceIDOrPasscode ? "passcode-key.\(host)" : "device-key.\(host)"
-    }
 
     private let handle: Data
     /// What this key asks of the person for each signature.
@@ -74,21 +70,22 @@ struct SecureEnclaveSigner: DeviceSigner {
     static func create(host: String) throws -> SecureEnclaveSigner {
         guard SecureEnclave.isAvailable else { throw SecureEnclaveError.unavailable }
         let protection = made
+        let kind = protection.kind
         var error: Unmanaged<CFError>?
         guard let control = SecAccessControlCreateWithFlags(
-            nil, accessible(protection), confirmation(of: protection), &error
+            nil, accessible(kind), confirmation(of: kind), &error
         ) else {
             throw SecureEnclaveError.accessControl(error?.takeRetainedValue().localizedDescription ?? Ja.Failure.unknownReason)
         }
         let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: control)
-        try service.add(key.dataRepresentation, account: account(for: host, protection), accessible: accessible(protection))
+        try service.add(key.dataRepresentation, account: kind.account(host: host), accessible: accessible(kind))
         return try SecureEnclaveSigner(handle: key.dataRepresentation, protection: protection)
     }
 
     /// What is kept for the home node `host`, and what the key asks of the person: `nil` only when nothing is kept under any account. A failure to read any of them throws.
     static func storedHandle(host: String) throws -> (handle: Data, protection: KeyProtection)? {
-        for protection in lookedFor {
-            if let handle = try service.read(account: account(for: host, protection)) { return (handle, protection) }
+        for kind in lookedFor {
+            if let handle = try service.read(account: kind.account(host: host)) { return (handle, .of(kind, biometry: .device)) }
         }
         return nil
     }
@@ -96,7 +93,7 @@ struct SecureEnclaveSigner: DeviceSigner {
     /// Forgets the key of the home node `host`. The next session makes a new one, and the device is added again. A Keychain that refuses
     /// throws: the key is then still there, and the caller says so instead of going on as if it were gone.
     static func deleteKey(host: String) throws {
-        for protection in lookedFor { try service.delete(account: account(for: host, protection)) }
+        for kind in lookedFor { try service.delete(account: kind.account(host: host)) }
     }
 
     init(handle: Data, protection: KeyProtection) throws {

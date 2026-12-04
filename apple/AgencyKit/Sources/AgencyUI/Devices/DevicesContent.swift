@@ -188,7 +188,7 @@ struct DevicesContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(Ja.Devices.intro).font(.footnote).foregroundStyle(.secondary).wrapping()
-            if protection == .faceIDOrPasscode { Text(Ja.Devices.ifLost).font(.footnote).foregroundStyle(.secondary).wrapping() }
+            if protection.kind == .passcode { Text(Ja.Devices.ifLost).font(.footnote).foregroundStyle(.secondary).wrapping() }
             if let loadFailure {
                 Text(Ja.Devices.listFailed(loadFailure)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
             }
@@ -226,6 +226,17 @@ public struct KeyUnusableSupport {
     }
 }
 
+/// What the devices screen needs to say that this device's key is gone, and to offer a new one.
+public struct KeyGoneSupport {
+    public let gone: KeyGone
+    public let onMakeNew: () -> Void
+
+    public init(gone: KeyGone, onMakeNew: @escaping () -> Void) {
+        self.gone = gone
+        self.onMakeNew = onMakeNew
+    }
+}
+
 /// The devices row of the settings: this phone and the others, and confirming a device that asked to be added. It scrolls by itself and has no stack of its own: the
 /// settings title it.
 public struct DevicesPane<Header: View, Footer: View>: View {
@@ -235,6 +246,7 @@ public struct DevicesPane<Header: View, Footer: View>: View {
     private let noticeIsFailure: Bool
     private let pushDelivery: PushDeliveryStore?
     private let keyUnusable: KeyUnusableSupport?
+    private let keyGone: KeyGoneSupport?
     private let header: Header
     private let footer: Footer
 
@@ -242,17 +254,19 @@ public struct DevicesPane<Header: View, Footer: View>: View {
     ///   - header: what stands above the cards (the settings' title and sentence of the row).
     ///   - footer: what stands below them (making this device's key again).
     ///   - keyUnusable: set when this device's key is stored and cannot be used now: the screen says so, and offers to try again or to make a new key.
+    ///   - keyGone: set when a key that took the passcode was in use and is gone: the screen says so, and offers to make a new key.
     ///   - pairing: this phone's state; `nil` when it has no key.
     ///   - notice: something the app has to say, such as why there is no key.
     ///   - pushDelivery: whether APNs takes the notices the node sends this phone; `nil` for a build that has none to ask.
     ///   - noticeIsFailure: whether the notice is a trouble (red), and not only something the person should know (a key made again).
     public init(
         store: DevicesStore?, pairing: PairingStore?, notice: String?, noticeIsFailure: Bool = true, pushDelivery: PushDeliveryStore? = nil,
-        keyUnusable: KeyUnusableSupport? = nil, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer
+        keyUnusable: KeyUnusableSupport? = nil, keyGone: KeyGoneSupport? = nil, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer
     ) {
         self.header = header()
         self.footer = footer()
         self.keyUnusable = keyUnusable
+        self.keyGone = keyGone
         self.store = store ?? DevicesStore.empty
         self.pairing = pairing
         self.notice = notice
@@ -265,6 +279,7 @@ public struct DevicesPane<Header: View, Footer: View>: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 header
                 if let keyUnusable { KeyUnusableCard(problem: keyUnusable.problem, onTryAgain: keyUnusable.onTryAgain, onMakeNew: keyUnusable.onMakeNew) }
+                if let keyGone { KeyGoneCard(gone: keyGone.gone, onMakeNew: keyGone.onMakeNew) }
                 if let notice { Text(notice).font(.subheadline).foregroundStyle(noticeIsFailure ? Theme.danger : Color.primary).wrapping().card() }
                 if let pushDelivery, let lines = pushDelivery.lines { PushDeliveryCard(lines: lines) }
                 if let removed = store.removedNotice {

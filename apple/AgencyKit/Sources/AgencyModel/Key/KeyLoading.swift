@@ -43,6 +43,8 @@ public enum KeyLoad: Sendable {
     case ready(any DeviceSigner, KeyProtection)
     /// A key is stored and cannot be used now. Nothing was replaced; the person chooses to try again or to make a new key.
     case unusable(KeyProblem)
+    /// A key that took the passcode was in use and the Keychain has none now. None is made by itself: the person is told and chooses.
+    case gone(KeyGone)
     /// There is no key and none could be made (no Secure Enclave, or its protection could not be set): the desk can only be read.
     case cannotMake(String)
 }
@@ -54,16 +56,19 @@ public struct KeyLoader: Sendable {
     private let attempts: Int
     private let pause: @Sendable () async -> Void
     private let record: @Sendable (String) -> Void
+    private let notes: any KeyNoteStorage
 
     /// - Parameters:
     ///   - attempts: how many times a failure that may pass is tried before it is reported.
     ///   - pause: waits between two tries, without holding the thread it runs on.
     ///   - record: where the reason a key was judged unusable is written.
+    ///   - notes: where the key last used is noted outside the Keychain, so that a key that went with the passcode is told from a first launch.
     public init(
         vault: any KeyVault, attempts: Int = 3, pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .milliseconds(150)) },
-        record: @escaping @Sendable (String) -> Void = { _ in }
+        record: @escaping @Sendable (String) -> Void = { _ in }, notes: any KeyNoteStorage = NoKeyNotes()
     ) {
         self.vault = vault
+        self.notes = notes
         self.attempts = max(1, attempts)
         self.pause = pause
         self.record = record
@@ -83,13 +88,14 @@ public struct KeyLoader: Sendable {
                 guard canMake else {
                     return unusable(KeyProblem(reason: Ja.Failure.keyWentMissing, isTransient: true))
                 }
+                if let gone = goneKey(host: host) { return .gone(gone) }
                 return await make(host: host)
             case .failed(let reason, let isTransient):
                 last = KeyProblem(reason: reason, isTransient: isTransient)
                 guard isTransient else { return unusable(last) }
             case .found(let handle, let protection):
                 do {
-                    return .ready(try vault.open(handle, protection: protection), protection)
+                    return ready(try vault.open(handle, protection: protection), protection, host: host)
                 } catch {
                     // A handle that exists and does not open: tried again, since a locked phone looks the same, and never replaced.
                     last = KeyProblem(reason: "\(error)", isTransient: true)
@@ -101,7 +107,7 @@ public struct KeyLoader: Sendable {
 
     private func make(host: String) async -> KeyLoad {
         do {
-            return .ready(try vault.create(host: host), vault.madeProtection)
+            return ready(try vault.create(host: host), vault.madeProtection, host: host)
         } catch KeyCreateError.alreadyStored {
             // A handle was stored meanwhile: it is the key, and it is read, not replaced and not reported as "none could be made".
             return await load(host: host, canMake: false)
@@ -109,6 +115,19 @@ public struct KeyLoader: Sendable {
             record("The device key could not be made: \(error)")
             return .cannotMake("\(error)")
         }
+    }
+
+    /// A key that is in use. One that goes with the passcode is noted, so that its going is known.
+    private func ready(_ signer: any DeviceSigner, _ protection: KeyProtection, host: String) -> KeyLoad {
+        if protection.kind.isDestroyedWithPasscode { notes.write(signer.publicKey.string, host: host) }
+        return .ready(signer, protection)
+    }
+
+    /// The key that was in use and is gone, when the note says there was one. A note that is not a key is no note.
+    private func goneKey(host: String) -> KeyGone? {
+        guard let noted = notes.read(host: host), let key = try? DevicePublicKey(string: noted) else { return nil }
+        record("The device key that was in use is gone from the Keychain.")
+        return KeyGone(previousCode: key.fingerprint.pairingCode)
     }
 
     private func unusable(_ problem: KeyProblem) -> KeyLoad {

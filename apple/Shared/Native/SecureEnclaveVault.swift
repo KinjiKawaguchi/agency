@@ -10,7 +10,7 @@ struct SecureEnclaveVault: KeyVault {
 
     /// The loader the app uses: a key that cannot be used is written to the log with the reason (a status and its message, never a key).
     static var loader: KeyLoader {
-        KeyLoader(vault: SecureEnclaveVault(), record: { logger.error("\($0, privacy: .public)") })
+        KeyLoader(vault: SecureEnclaveVault(), record: { logger.error("\($0, privacy: .public)") }, notes: KeyNoteDefaults())
     }
 
     func readHandle(host: String) -> KeyHandleRead {

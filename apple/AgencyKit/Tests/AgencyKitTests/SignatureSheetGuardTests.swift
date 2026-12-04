@@ -33,11 +33,22 @@ struct SignatureSheetGuardTests {
     }
 
     private static let signer = "Shared/Native/SecureEnclaveSigner.swift"
+    /// Where the device's biometry is asked for (`Biometry.device`, for the words that name it): a context that is made there, asks what it can evaluate
+    /// and confirms nothing, since the one that confirms is made in `signEach`.
+    private static let platform = "Shared/Native/KeyProtection+Platform.swift"
+    /// What the platform file is, in the scan's tests: a context that asks the biometry's name and nothing else.
+    private static let platformReader = TicketsScreenGuardTests.code("""
+    static var device: Biometry {
+        let context = LAContext()
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return context.biometryType == .faceID ? .faceID : .none
+    }
+    """)
     private static let context = "LAContext"
     private static let freshContext = "let context = LAContext()"
     private static let handedContext = "authenticationContext: context)"
-    private static let confirmation = "case .faceID: [.privateKeyUsage, .biometryCurrentSet] case .faceIDOrPasscode, .touchIDOrPassword: [.privateKeyUsage, .userPresence]"
-    private static let keyMade = "SecAccessControlCreateWithFlags( nil, accessible(protection), confirmation(of: protection), &error )"
+    private static let confirmation = "switch kind.confirmation { case .currentBiometrySet: [.privateKeyUsage, .biometryCurrentSet] case .presence: [.privateKeyUsage, .userPresence] }"
+    private static let keyMade = "SecAccessControlCreateWithFlags( nil, accessible(kind), confirmation(of: kind), &error )"
 
     /// The text between the braces of `signEach`, found by matching them: the function's own body and nothing declared after it.
     static func signEachBody(in code: String) -> String? {
@@ -63,8 +74,11 @@ struct SignatureSheetGuardTests {
     /// body of `signEach`; exactly one place hands a context to the key, and it hands that one. So every call has a context of its own that no earlier
     /// confirmation has unlocked.
     static func contextProblems(in sources: [(path: String, code: String)]) -> [String] {
-        let made = mentions(context, in: sources)
-        guard made == [signer] else { return ["`\(context)` is mentioned in \(made), not once in \(signer)"] }
+        let made = mentions(context, in: sources).sorted()
+        guard made == [platform, signer].sorted() else { return ["`\(context)` is mentioned in \(made), not once in \(signer) and once in \(platform)"] }
+        if let reader = sources.first(where: { $0.path == platform })?.code, reader.contains(".evaluatePolicy(") || reader.contains("authenticationContext") {
+            return ["the context of \(platform) only asks which biometry the device has: it confirms nothing and is handed to no key"]
+        }
         let handed = mentions("authenticationContext:", in: sources)
         guard handed == [signer] else { return ["a context is handed to a key in \(handed), not once in \(signer)"] }
         guard let code = sources.first(where: { $0.path == signer })?.code, let body = signEachBody(in: code) else { return ["the signer has no `signEach`"] }
@@ -108,32 +122,37 @@ struct SignatureSheetGuardTests {
             let key = try PrivateKey(dataRepresentation: handle, authenticationContext: context)
         }
         """)
-        #expect(Self.contextProblems(in: [(Self.signer, good)]).isEmpty)
-        #expect(!Self.contextProblems(in: [(Self.signer, good), ("Shared/Other.swift", code("let other = LAContext()"))]).isEmpty, "a second context")
+        #expect(Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, good)]).isEmpty)
+        #expect(!Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, good), ("Shared/Other.swift", code("let other = LAContext()"))]).isEmpty, "a second context")
         let shared = code("""
         private static let shared = LAContext()
         func signEach(_ texts: [Data]) {
             let key = try PrivateKey(dataRepresentation: handle, authenticationContext: SecureEnclaveSigner.shared)
         }
         """)
-        #expect(!Self.contextProblems(in: [(Self.signer, shared)]).isEmpty, "a context that is kept and used again")
+        #expect(!Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, shared)]).isEmpty, "a context that is kept and used again")
         let after = code("""
         func signEach(_ texts: [Data]) {
             let key = try PrivateKey(dataRepresentation: handle, authenticationContext: Self.shared)
         }
         static let shared = { let context = LAContext(); return context }()
         """)
-        #expect(!Self.contextProblems(in: [(Self.signer, after)]).isEmpty, "a context made after signEach and handed to the key in it")
+        #expect(!Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, after)]).isEmpty, "a context made after signEach and handed to the key in it")
         let afterFresh = code("""
         func signEach(_ texts: [Data]) {
             let key = try PrivateKey(dataRepresentation: handle, authenticationContext: other)
         }
         func other() { let context = LAContext() }
         """)
-        #expect(!Self.contextProblems(in: [(Self.signer, afterFresh)]).isEmpty, "a fresh context in another function")
-        #expect(!Self.contextProblems(in: [(Self.signer, good), ("Shared/Other.swift", code("let k = try PrivateKey(authenticationContext: context)"))]).isEmpty, "a second place that hands a context")
-        #expect(!Self.contextProblems(in: [(Self.signer, code("func signEach(_ texts: [Data]) { }"))]).isEmpty, "no context at all")
-        #expect(Self.contextProblems(in: [(Self.signer, code("// let c = LAContext()\n" + good))]).isEmpty, "a comment is not a context")
+        #expect(!Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, afterFresh)]).isEmpty, "a fresh context in another function")
+        #expect(!Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, good), ("Shared/Other.swift", code("let k = try PrivateKey(authenticationContext: context)"))]).isEmpty, "a second place that hands a context")
+        #expect(!Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, code("func signEach(_ texts: [Data]) { }"))]).isEmpty, "no context at all")
+        #expect(Self.contextProblems(in: [(Self.platform, Self.platformReader), (Self.signer, code("// let c = LAContext()\n" + good))]).isEmpty, "a comment is not a context")
+        let confirming = code("static var device: Biometry { let context = LAContext(); context.evaluatePolicy(.x, localizedReason: r) { _, _ in }; return .none }")
+        #expect(!Self.contextProblems(in: [(Self.platform, confirming), (Self.signer, good)]).isEmpty, "the biometry's context confirms something")
+        let handing = code("static var device: Biometry { let context = LAContext(); let k = try PrivateKey(authenticationContext: context); return .none }")
+        #expect(!Self.contextProblems(in: [(Self.platform, handing), (Self.signer, good)]).isEmpty, "the biometry's context is handed to a key")
+        #expect(!Self.contextProblems(in: [(Self.signer, good)]).isEmpty, "the biometry is not asked for by a context of the platform file")
         #expect(Self.signEachBody(in: code("func signEach(_ a: [Data]) { if x { y } }\nfunc z() { let context = LAContext() }")) == " if x { y } ")
     }
 
@@ -141,22 +160,22 @@ struct SignatureSheetGuardTests {
     func keyScanSees() {
         func code(_ text: String) -> String { TicketsScreenGuardTests.code(text) }
         let good = code("""
-        private static func confirmation(of protection: KeyProtection) -> SecAccessControlCreateFlags {
-            switch protection {
-            case .faceID: [.privateKeyUsage, .biometryCurrentSet]
-            case .faceIDOrPasscode, .touchIDOrPassword: [.privateKeyUsage, .userPresence]
+        private static func confirmation(of kind: KeyKind) -> SecAccessControlCreateFlags {
+            switch kind.confirmation {
+            case .currentBiometrySet: [.privateKeyUsage, .biometryCurrentSet]
+            case .presence: [.privateKeyUsage, .userPresence]
             }
         }
         func create() {
             guard let control = SecAccessControlCreateWithFlags(
-                nil, accessible(protection), confirmation(of: protection), &error
+                nil, accessible(kind), confirmation(of: kind), &error
             ) else { }
         }
         """)
         #expect(Self.accessControlProblems(in: [(Self.signer, good)]).isEmpty)
         #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: ", .userPresence]", with: "]"))]).isEmpty, "the passcode's presence dropped")
         #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: ", .biometryCurrentSet]", with: "]"))]).isEmpty, "the old key's biometric dropped")
-        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: "confirmation(of: protection), &error", with: "[], &error"))]).isEmpty, "a key made with no flags")
+        #expect(!Self.accessControlProblems(in: [(Self.signer, good.replacingOccurrences(of: "confirmation(of: kind), &error", with: "[], &error"))]).isEmpty, "a key made with no flags")
         #expect(!Self.accessControlProblems(in: [(Self.signer, good), ("Shared/Other.swift", code("SecAccessControlCreateWithFlags(nil, x, [], &e)"))]).isEmpty, "a second key made")
     }
 

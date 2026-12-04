@@ -18,6 +18,8 @@ final class NativeSession {
     let keyProtection: KeyProtection
     /// This device's key is stored and cannot be used now: the whole app says so, and nothing is decided or signed meanwhile.
     let keyUnusable: KeyProblem?
+    /// Set when a key that took the passcode was in use and the Keychain has none now: nothing was made, and the person chooses.
+    let keyGone: KeyGone?
     /// The devices screen's state; `nil` when this phone has no key.
     let devices: DevicesStore?
     /// Whether APNs takes the notices the node sends this phone, read from the node's list of the owner's tokens.
@@ -94,15 +96,18 @@ final class NativeSession {
         let signer: (any DeviceSigner)?
         var problem: String?
         var unusable: KeyProblem?
+        var gone: KeyGone?
         var protection = KeyProtection.platform
         switch key {
         case .ready(let ready, let kept): (signer, protection) = (ready, kept)
         case .cannotMake(let reason): (signer, problem) = (nil, reason)
         case .unusable(let reason): (signer, unusable) = (nil, reason)
+        case .gone(let previous): (signer, gone) = (nil, previous)
         }
         keyProblem = problem
         keyProtection = protection
         keyUnusable = unusable
+        keyGone = gone
         pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody) }
         // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.
         let outbox = DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client)
@@ -124,7 +129,7 @@ final class NativeSession {
         let deviceSigner: (any DeskSigner)? = signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) }
         desk = DeskStore(
             source: cached,
-            signer: deviceSigner ?? NoKeySigner(message: unusable == nil ? Ja.Key.noKey(.platform) : Ja.Key.Unusable.cannotDecide),
+            signer: deviceSigner ?? NoKeySigner(message: Self.noKeyMessage(unusable: unusable, gone: gone)),
             outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
@@ -158,6 +163,12 @@ final class NativeSession {
             host: homeNode.host, preferences: WidgetPreferencesStore(storage: WidgetDefaultsStorage(host: homeNode.host)),
             sink: WidgetAppGroupSink()
         )
+    }
+
+    /// What a decision says while there is no key to sign it: the key cannot be used, it is gone, or none could be made.
+    private static func noKeyMessage(unusable: KeyProblem?, gone: KeyGone?) -> String {
+        if unusable != nil { return Ja.Key.Unusable.cannotDecide }
+        return gone != nil ? Ja.Key.Gone.cannotDecide : Ja.Key.noKey(.platform)
     }
 
     /// The platform this app was built for.
