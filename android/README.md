@@ -107,8 +107,9 @@ or response from this operation goes to metrics, storage or failure reports.
 `MessageSigner` freezes the selected home/account/conversation, recipient, text,
 id, timestamp and optional reply before opening Android's strong-biometric prompt.
 The prompt names the exact recipient in the signed `to` and shows the complete
-checked text using the existing message-field words. An independent display label
-cannot replace that recipient. It shares the decision signer's platform callback,
+checked text using the existing message-field words. Its subtitle is the signed
+`org / team` identifiers in both languages. Independent display names cannot
+replace the recipient or that scope. It shares the decision signer's platform callback,
 cancellation and key checks. There is no credential fallback or key creation.
 Only the exact authorized `Signature` may complete; the existing DER conversion
 normalizes P-256 to low-s, and Rust verifies the document before it is returned.

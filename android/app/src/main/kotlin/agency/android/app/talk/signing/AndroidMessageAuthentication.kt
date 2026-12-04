@@ -12,7 +12,8 @@ internal class AndroidMessageAuthentication(private val context: Context, privat
     private val inbox: InboxWords) : MessageAuthentication {
     override suspend fun authenticate(signature: Signature, confirmation: MessageConfirmation): Signature? = try {
         BiometricAuthentication(context).authenticate(signature, AuthenticationWords(
-            words.text("composer.field", "label" to confirmation.recipient), null, confirmation.text, inbox.text("confirm.cancel")))
+            words.text("composer.field", "label" to confirmation.recipient), "${confirmation.org} / ${confirmation.team}",
+            confirmation.text, inbox.text("confirm.cancel")))
     } catch (failure: AuthenticationUnavailable) {
         throw if (failure.cancelled) MessageSigningCancelled() else MessageSigningUnavailable()
     }
