@@ -2,9 +2,18 @@
 .ut { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ut-switch { margin-bottom: 0; }
 .ut-switch .btn { display: inline-flex; align-items: center; gap: 6px; }
-.ut-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
-.ut-filters label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-3); min-width: 0; }
-.ut-filters select { min-height: 32px; max-width: 16em; padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
+.ut-filters { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; }
+.ut-fpanel { display: grid; gap: 12px; width: 100%; padding-top: 4px; }
+.ut-fgroup { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ut-flabel { color: var(--ink-3); font-size: 13px; }
+.ut-fchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+.ut-fchip { min-height: 36px; max-width: 100%; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--raised); color: var(--ink); font: inherit; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-fchip[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.ut-fapplied { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ut-achip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 0 10px 0 14px; border: none; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--ink); font: inherit; font-size: 14px; }
+.ut-achip .icon { width: 14px; height: 14px; }
+.ut-achip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ut-fapplied .btn.quiet { min-height: 32px; padding: 0 6px; border-color: transparent; background: none; color: var(--ink-2); }
 
 .ut-missing { color: var(--hold); font-size: 14px; border-left: 3px solid var(--hold); padding: 2px 0 2px 12px; }
 .ut-missing p, .ut-missing ul { margin: 0; }

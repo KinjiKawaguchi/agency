@@ -67,6 +67,8 @@ export function levelOf(priority: ShownPriority | undefined): number {
 
 export type PriorityFilter = 'all' | 'highest' | 'high' | 'medium' | 'low' | 'deferred' | 'none'
 export const PRIORITY_FILTERS: readonly PriorityFilter[] = ['all', 'highest', 'high', 'medium', 'low', 'deferred', 'none']
+/** The choices a row of chips offers for the priority: every one but "all", which is no choice. */
+export const PRIORITY_CHOICES = PRIORITY_FILTERS.filter((one): one is Exclude<PriorityFilter, 'all'> => one !== 'all')
 
 /** What the owner has narrowed the tab to: a priority, an assignee ('none' for a task nobody holds), a project ('none' for a task in no project). */
 export interface Filters {
@@ -77,6 +79,8 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = { priority: 'all', assignee: 'all', project: 'all' }
 export const hasFilters = (filters: Filters): boolean => filters.priority !== 'all' || filters.assignee !== 'all' || filters.project !== 'all'
+/** How many of the three filters have a choice: what the filter button says, from none to three. */
+export const filterCount = (filters: Filters): number => [filters.priority, filters.assignee, filters.project].filter((choice) => choice !== 'all').length
 
 /** Whether an effective priority is the one a filter names; a word this page does not know counts as none, as its icon does. */
 const matchesPriority = (priority: ShownPriority | undefined, filter: PriorityFilter): boolean => filter === 'all' || (priority === undefined || priority === 'unknown' ? 'none' : priority) === filter
