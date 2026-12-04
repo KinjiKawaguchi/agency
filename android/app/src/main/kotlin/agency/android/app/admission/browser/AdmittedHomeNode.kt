@@ -1,6 +1,8 @@
 package agency.android.app.admission.browser
 
 import agency.android.app.admission.HomeNode
+import agency.android.app.admission.OrganizationHomeNode
+import agency.android.client.organization.Organizations
 import agency.android.app.admission.credentials.*
 import agency.android.app.enrollment.AccountChanged
 import agency.android.client.node.*
@@ -10,7 +12,9 @@ import agency.android.client.pairing.PairingIdentity
 internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
-) : HomeNode {
+) : HomeNode, OrganizationHomeNode {
+    override fun organizations(): Organizations = throw NodeFailure(Failure.UPDATE_NODE)
+
     private val lock = Any()
     private var delegate: HomeNode? = null
 
