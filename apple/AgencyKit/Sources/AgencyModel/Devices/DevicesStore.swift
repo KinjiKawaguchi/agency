@@ -112,6 +112,9 @@ public final class DevicesStore {
             if let held { heldAtNode = held }
             loadFailure = nil
             isLoaded = true
+        } catch where DeskStore.isCancelled(error) {
+            // The reload (or the screen going away) replaced this read: it says nothing about the node, so what was shown stays.
+            return
         } catch {
             guard mine == generation else { return }
             loadFailure = DeskStore.reason(error)

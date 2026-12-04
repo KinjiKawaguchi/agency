@@ -513,6 +513,18 @@ struct DevicesStoreTests {
         #expect(store.isLoaded && store.rows.count == 1)
     }
 
+    @Test("a read that was cancelled (the reload replaced it) says nothing and keeps what was shown", arguments: [CancellationError() as any Error, URLError(.cancelled) as any Error])
+    func cancelledRead(error: any Error) async {
+        let source = FakeSource(.success(waiting))
+        let store = store(source, FakeAdder())
+        await store.refresh()
+        source.result = .failure(error)
+        await store.refresh()
+        #expect(store.loadFailure == nil, "a cancellation says nothing about the node")
+        #expect(store.rows.count == 1)
+        #expect(store.isLoaded)
+    }
+
     @Test("confirming adds the device, says so, and the list is read again")
     func confirm() async {
         let source = FakeSource(.success(waiting))
