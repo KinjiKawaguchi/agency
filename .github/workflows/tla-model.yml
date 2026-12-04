@@ -57,20 +57,29 @@ jobs:
         run: python3 -I -m unittest discover -s scripts/test -p 'test_check_tla.py'
       # The script fetches the TLA+ tools at a pinned release and refuses them unless their SHA-256 is the pinned one.
       - name: Check the model and its deliberate breaks with TLC
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
       - name: Check Android draft lifecycle and its deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts --module MessageDrafts
       - name: Check Android draft editor ordering and its deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts/editor --module DraftEditor
       - name: Check Android message signing and its deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-signing --module MessageSigning
       - name: Check Android signed-message retention and its deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-store --module MessageRetention
       - name: Check Android message delivery and deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-delivery --module Delivery
       - name: Check admitted Android conversation calls and deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-talk-admission --module TalkAdmission
       - name: Check Android disconnect confirmation and deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-disconnect --module Disconnect
       - name: Check Android voice capture and deliberate breaks
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-voice --module VoiceCapture
