@@ -170,7 +170,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
 
   useDeskKeys({
     onMove: (step) => {
-      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), selectedKey, step)
+      // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
+      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {

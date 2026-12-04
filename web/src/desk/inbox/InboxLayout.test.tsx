@@ -206,6 +206,20 @@ describe('the inbox on a phone', () => {
     await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list'))
   })
 
+  it('opens the first request of the list with either key on the list screen, where none is open', async () => {
+    stubMatchMedia(['(max-width: 719px)'])
+    const user = userEvent.setup()
+    for (const key of ['j', 'k']) {
+      const { unmount } = renderApp({ path: '/desk', enrolled: true })
+      await screen.findByRole('option', { name: new RegExp(PROPOSAL) })
+      expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list')
+      await user.keyboard(key)
+      await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'detail'))
+      expect(screen.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+      unmount()
+    }
+  })
+
   it('opens a request by a step that the back gesture undoes, and its way back does not stack the list twice', async () => {
     stubMatchMedia(['(max-width: 719px)'])
     const user = userEvent.setup()
@@ -241,6 +255,17 @@ describe('moving through the inbox with the keys', () => {
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: PENDING })).not.toBeInTheDocument()
+  })
+
+  it('opens the first request of the list with either key when the open one is in a group that is folded', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk' })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    await user.keyboard('jj')
+    expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('heading', { level: 2, name: /^Questions/ })).getByRole('button'))
+    await user.keyboard('j')
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
   })
 
   it('goes through the decisions, then the questions, when nothing is folded, and stops at the ends', async () => {
