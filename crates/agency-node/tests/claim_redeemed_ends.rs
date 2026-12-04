@@ -312,3 +312,179 @@ async fn confirm_refuses_an_ended_claim_when_the_member_has_another_key() {
         state_of_carols_claim(&alice)
     );
 }
+
+fn carols_seat_in_the_org() -> (agency_proto::Id, agency_proto::Id) {
+    (id("acme"), id("carol"))
+}
+
+/// The state the stopped signing leaves: Carol's member is hosted with her key, her claim is not marked, and its end
+/// has passed.
+async fn stopped_after_the_publish_and_ended() -> Running {
+    let (alice, _) = redeemed_and_almost_over().await;
+    host_as_the_signing_does(&alice, "carol", CAROL, &key(0x71));
+    alice.clock.advance(Duration::seconds(1));
+    assert!(
+        !claims::is_claimant(&alice.node, CAROL),
+        "the claim has ended"
+    );
+    alice
+}
+
+#[tokio::test]
+async fn the_node_marks_the_claim_a_stopped_signing_left_without_the_owner_confirming_again() {
+    let alice = stopped_after_the_publish_and_ended().await;
+
+    let marked = claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    assert_eq!(marked, vec![carols_seat_in_the_org()]);
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Confirmed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
+    );
+    assert!(
+        claims::mark_hosted_claims(&alice.node)
+            .await
+            .unwrap()
+            .is_empty(),
+        "a marked claim is left alone"
+    );
+}
+
+#[tokio::test]
+async fn the_owners_client_cannot_confirm_that_claim_again_so_the_node_marks_it() {
+    let alice = stopped_after_the_publish_and_ended().await;
+    alice.root_keys.ask_presence(true);
+
+    // The race is in a held signing: the client's confirm is held for the root key's presence, and it finds a claim
+    // only while it waits.
+    let refused = claims::confirm_from_client(
+        &alice.node,
+        &id("acme"),
+        &id("carol"),
+        &key(0x71).public().pairing_code(),
+    )
+    .await
+    .expect_err("the client cannot confirm a claim that ended");
+    assert_eq!(refused.kind, ErrorKind::NotFound);
+
+    claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Confirmed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
+    );
+}
+
+#[tokio::test]
+async fn the_node_leaves_a_claim_alone_when_the_member_has_another_key() {
+    let (alice, _) = redeemed_and_almost_over().await;
+    host_as_the_signing_does(&alice, "carol", CAROL, &key(0x72));
+    alice.clock.advance(Duration::seconds(1));
+
+    let marked = claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    assert!(marked.is_empty(), "{marked:?}");
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Redeemed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
+    );
+}
+
+#[tokio::test]
+async fn the_node_leaves_a_claim_alone_when_its_seat_has_no_member_yet() {
+    let (alice, _) = redeemed_and_almost_over().await;
+
+    let marked = claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    assert!(marked.is_empty(), "{marked:?}");
+    assert_eq!(
+        claims::pending(&alice.node).len(),
+        1,
+        "the claim still waits for the owner"
+    );
+}
+
+/// A member that has the claim's key as a device but that this node does not host.
+async fn carol_not_hosted_here() -> Running {
+    let alice = stopped_after_the_publish_and_ended().await;
+    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        for person in body.people.iter_mut() {
+            // A member with a node of its own, and the browser's key among its devices.
+            person.hosted_by = None;
+            person.public_key = Some(key(0x90).public());
+        }
+        Ok(())
+    })
+    .unwrap();
+    alice
+}
+
+#[tokio::test]
+async fn confirm_leaves_the_claim_of_a_member_this_node_does_not_host_alone() {
+    let alice = carol_not_hosted_here().await;
+
+    let refused = claims::confirm(
+        &alice.node,
+        &id("acme"),
+        &id("carol"),
+        &key(0x71).public().pairing_code(),
+    )
+    .await
+    .expect_err("an ended claim is not confirmed by a member this node does not host");
+
+    assert_eq!(refused.kind, ErrorKind::NotFound);
+    assert!(
+        matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Redeemed(_)
+        ),
+        "{:?}",
+        state_of_carols_claim(&alice)
+    );
+}
+
+#[tokio::test]
+async fn the_node_leaves_the_claim_of_a_member_it_does_not_host_alone() {
+    let alice = carol_not_hosted_here().await;
+
+    let marked = claims::mark_hosted_claims(&alice.node).await.unwrap();
+
+    assert!(marked.is_empty(), "{marked:?}");
+}
+
+#[tokio::test]
+async fn a_node_that_starts_after_a_stopped_signing_marks_the_claim_by_itself() {
+    let alice = stopped_after_the_publish_and_ended().await;
+
+    agency_node::background::start(
+        alice.node.clone(),
+        alice.logger(),
+        agency_node::background::Schedule::default(),
+    );
+
+    for _ in 0..100 {
+        if matches!(
+            state_of_carols_claim(&alice),
+            claims::ClaimState::Confirmed(_)
+        ) {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!(
+        "the node's own pass left the claim {:?}",
+        state_of_carols_claim(&alice)
+    );
+}

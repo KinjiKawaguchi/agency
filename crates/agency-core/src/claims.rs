@@ -579,6 +579,32 @@ pub fn mark_confirmed(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Resu
     node.store().save_claim(&digest, &record)
 }
 
+/// The claims of seats that are members this node hosts with the claim's own key, and that are still not marked
+/// confirmed, marked so, each answered as its org and seat: a signing that stopped between the published version and
+/// `mark_confirmed` leaves such a claim, whichever way the owner confirmed it, and the claim's end may have passed
+/// since, so neither the owner's list nor the person's screen shows it any more. Nobody has to confirm again.
+pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
+    // A signing run holds the node's write lock from the publish to the mark: this waits for it, so it never marks a
+    // claim ahead of the run that would.
+    let _guard = node.write_lock().lock().await;
+    let mut marked = vec![];
+    for (digest, mut record) in node.store().claims() {
+        let ClaimState::Redeemed(redemption) = record.state.clone() else {
+            continue;
+        };
+        let Ok(doc) = load(node, &record.org) else {
+            continue;
+        };
+        if !is_hosted_with(&doc, &record.seat, &redemption.public_key) {
+            continue;
+        }
+        record.state = ClaimState::Confirmed(redemption);
+        node.store().save_claim(&digest, &record)?;
+        marked.push((record.org, record.seat));
+    }
+    Ok(marked)
+}
+
 /// The owner refuses the claim of `seat`: the pending claim is dropped, and the link stays spent (a new link is
 /// needed). Not found when none waits.
 pub async fn reject(node: &Node, org: &Id, seat: &Id) -> Result<()> {
