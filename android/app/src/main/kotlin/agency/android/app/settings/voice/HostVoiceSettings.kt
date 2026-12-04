@@ -76,12 +76,12 @@ private fun VoiceSettingsRow(choices: VoiceChoices, availability: VoiceAvailabil
         else -> "${words.text("voice.value.on")} · $language"
     }
     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-        Text(words.text("settings.input"), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        Text(words.text("settings.input"), fontSize = 13.sp, fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp).semantics { heading() })
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled, role = Role.Button, onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(words.text("voice.use"), Modifier.weight(1f))
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
