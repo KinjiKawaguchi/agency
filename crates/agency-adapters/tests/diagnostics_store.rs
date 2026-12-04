@@ -35,6 +35,34 @@ fn batch(from: u64, count: u64) -> Vec<StoredDiagnostic> {
     (from..from + count).map(payload).collect()
 }
 
+/// A readable line received in the past, `pad` characters of reason long.
+fn filler_line(pad: usize) -> String {
+    let mut one = payload(9_999);
+    one.received_at = "2026-11-30T12:00:00Z".to_owned();
+    one.payload.termination_reason = Some("a".repeat(pad));
+    serde_json::to_string(&one).unwrap() + "\n"
+}
+
+/// A month file of readable lines, received before today so that they cost nothing of the day's cap, that is exactly
+/// `total` bytes long.
+fn fill_to(root: &Path, file: &str, total: u64) {
+    let (full, base) = (filler_line(200).len(), filler_line(0).len());
+    let total = total as usize;
+    let mut text = String::new();
+    while total - text.len() > full + base {
+        text += &filler_line(200);
+    }
+    let rest = total - text.len();
+    text += &filler_line(rest - base);
+    let dir = root.join("diagnostics");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(file), &text).unwrap();
+    assert_eq!(
+        std::fs::metadata(dir.join(file)).unwrap().len(),
+        total as u64
+    );
+}
+
 fn lines(root: &Path, file: &str) -> Vec<String> {
     std::fs::read_to_string(root.join("diagnostics").join(file))
         .unwrap_or_default()
@@ -156,8 +184,11 @@ fn the_store_takes_no_more_than_eight_mebibytes_in_all() {
     std::fs::create_dir_all(&kept).unwrap();
     let one_line = serde_json::to_string(&payload(1)).unwrap().len() as u64 + 1;
     // Filled up to a line short of the cap: one more fits, a second does not.
-    let filler = MOST_STORE_BYTES - 2 * one_line + 1;
-    std::fs::write(kept.join("2026-11.jsonl"), vec![b'x'; filler as usize]).unwrap();
+    fill_to(
+        dir.path(),
+        "2026-11.jsonl",
+        MOST_STORE_BYTES - 2 * one_line + 1,
+    );
     let store = FileDiagnostics::new(dir.path());
     assert_eq!(store.append(now(), batch(1, 1)).unwrap().accepted, 1);
     let filled: u64 = std::fs::read_dir(&kept)
@@ -186,58 +217,6 @@ fn the_store_takes_no_more_than_eight_mebibytes_in_all() {
 }
 
 #[test]
-fn a_month_file_ends_when_its_month_is_older_than_ninety_days_and_an_old_line_is_not_read() {
-    let dir = tempfile::tempdir().unwrap();
-    let kept = dir.path().join("diagnostics");
-    std::fs::create_dir_all(&kept).unwrap();
-    // The 90 days before 2026-12-04 begin on 2026-09-05: August is over, September ends after it.
-    std::fs::write(kept.join("2026-08.jsonl"), "old\n").unwrap();
-    let on_the_edge = |at: OffsetDateTime| {
-        let mut one = payload(7);
-        one.received_at = clock::format(at);
-        serde_json::to_string(&one).unwrap() + "\n"
-    };
-    let september =
-        on_the_edge(now() - Duration::days(91)) + &on_the_edge(now() - Duration::days(89));
-    std::fs::write(kept.join("2026-09.jsonl"), september).unwrap();
-    let store = FileDiagnostics::new(dir.path());
-    let read = store.last(now(), 10);
-    assert_eq!(read.len(), 1, "the line of 91 days ago is skipped");
-    store.append(now(), batch(100, 1)).unwrap();
-    assert!(
-        !kept.join("2026-08.jsonl").exists(),
-        "the month that ended before the retention is deleted"
-    );
-    assert!(
-        kept.join("2026-09.jsonl").exists(),
-        "September ended 65 days ago"
-    );
-}
-
-#[test]
-fn a_line_a_crash_cut_short_is_skipped_and_the_next_line_still_reads() {
-    let dir = tempfile::tempdir().unwrap();
-    let kept = dir.path().join("diagnostics");
-    std::fs::create_dir_all(&kept).unwrap();
-    let whole = serde_json::to_string(&payload(1)).unwrap();
-    let cut = &serde_json::to_string(&payload(2)).unwrap()[..40];
-    std::fs::write(kept.join("2026-12.jsonl"), format!("{whole}\n{cut}")).unwrap();
-    let store = FileDiagnostics::new(dir.path());
-    assert_eq!(store.last(now(), 10).len(), 1);
-    store.append(now(), batch(3, 1)).unwrap();
-    let hangs: Vec<Option<u64>> = store
-        .last(now(), 10)
-        .iter()
-        .map(|one| one.payload.hang_ms)
-        .collect();
-    assert_eq!(
-        hangs,
-        [Some(1), Some(3)],
-        "the new line did not join the cut one"
-    );
-}
-
-#[test]
 fn the_last_ones_come_oldest_first_and_only_as_many_as_asked() {
     let dir = tempfile::tempdir().unwrap();
     let store = FileDiagnostics::new(dir.path());
@@ -261,11 +240,7 @@ fn a_line_that_ends_the_store_exactly_at_eight_mebibytes_still_fits() {
     let kept = dir.path().join("diagnostics");
     std::fs::create_dir_all(&kept).unwrap();
     let one_line = serde_json::to_string(&payload(1)).unwrap().len() as u64 + 1;
-    std::fs::write(
-        kept.join("2026-11.jsonl"),
-        vec![b'x'; (MOST_STORE_BYTES - one_line) as usize],
-    )
-    .unwrap();
+    fill_to(dir.path(), "2026-11.jsonl", MOST_STORE_BYTES - one_line);
     let store = FileDiagnostics::new(dir.path());
     assert_eq!(
         store.append(now(), batch(1, 1)).unwrap().accepted,
@@ -278,42 +253,229 @@ fn a_line_that_ends_the_store_exactly_at_eight_mebibytes_still_fits() {
     ));
 }
 
-#[test]
-fn a_month_file_is_kept_through_the_day_its_last_day_is_ninety_days_back_and_goes_the_day_after() {
-    let dir = tempfile::tempdir().unwrap();
-    let kept = dir.path().join("diagnostics");
-    std::fs::create_dir_all(&kept).unwrap();
-    std::fs::write(kept.join("2026-10.jsonl"), "x\n").unwrap();
-    let store = FileDiagnostics::new(dir.path());
-    // 31 October 2026 is the 90th day back from 29 January 2027.
-    let on_the_edge = clock::parse("2027-01-29T12:00:00Z").unwrap();
-    store.append(on_the_edge, batch(1, 1)).unwrap();
-    assert!(
-        kept.join("2026-10.jsonl").exists(),
-        "its last day is still within the 90 days' dates"
-    );
+/// A payload of its own whose span ended `ago` before `now()`.
+fn ended(n: u64, ago: Duration) -> StoredDiagnostic {
+    let mut one = payload(n);
+    one.payload.to = clock::format(now() - ago);
+    one.payload.from = clock::format(now() - ago - Duration::hours(1));
+    one
+}
+
+fn write_month(root: &Path, file: &str, kept: &[StoredDiagnostic]) {
+    let dir = root.join("diagnostics");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text: String = kept
+        .iter()
+        .map(|one| serde_json::to_string(one).unwrap() + "\n")
+        .collect();
+    std::fs::write(dir.join(file), text).unwrap();
+}
+
+fn hang_ms_of(store: &FileDiagnostics) -> Vec<Option<u64>> {
     store
-        .append(on_the_edge + Duration::days(1), batch(2, 1))
-        .unwrap();
-    assert!(!kept.join("2026-10.jsonl").exists());
+        .last(now(), 100)
+        .iter()
+        .map(|one| one.payload.hang_ms)
+        .collect()
 }
 
 #[test]
-fn a_line_received_exactly_ninety_days_ago_is_read_and_one_a_second_older_is_not() {
+fn a_payload_that_ended_exactly_ninety_days_ago_is_read_and_one_a_second_older_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let days = Duration::days(90);
+    write_month(
+        dir.path(),
+        "2026-09.jsonl",
+        &[
+            ended(1, days + Duration::seconds(1)),
+            ended(2, days),
+            ended(3, days - Duration::seconds(1)),
+        ],
+    );
+    assert_eq!(
+        hang_ms_of(&FileDiagnostics::new(dir.path())),
+        [Some(2), Some(3)]
+    );
+}
+
+#[test]
+fn the_first_write_rewrites_a_month_file_without_the_payloads_older_than_ninety_days() {
+    let dir = tempfile::tempdir().unwrap();
+    let days = Duration::days(90);
+    write_month(
+        dir.path(),
+        "2026-09.jsonl",
+        &[
+            ended(1, days + Duration::seconds(1)),
+            ended(2, days),
+            ended(3, Duration::days(1)),
+        ],
+    );
+    let store = FileDiagnostics::new(dir.path());
+    store.append(now(), batch(100, 1)).unwrap();
+    let written = lines(dir.path(), "2026-09.jsonl");
+    let hangs: Vec<Option<u64>> = written
+        .iter()
+        .map(|line| {
+            serde_json::from_str::<StoredDiagnostic>(line)
+                .unwrap()
+                .payload
+                .hang_ms
+        })
+        .collect();
+    assert_eq!(
+        hangs,
+        [Some(2), Some(3)],
+        "only the one that ended 90 days and a second ago went"
+    );
+    let mode = std::fs::metadata(dir.path().join("diagnostics/2026-09.jsonl"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    assert!(!dir.path().join("diagnostics/2026-09.jsonl.tmp").exists());
+}
+
+#[test]
+fn a_month_file_with_nothing_within_ninety_days_is_removed_and_its_bytes_stop_counting() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = Duration::days(90) + Duration::seconds(1);
+    write_month(dir.path(), "2026-08.jsonl", &[ended(1, old), ended(2, old)]);
+    let store = FileDiagnostics::new(dir.path());
+    store.append(now(), batch(100, 1)).unwrap();
+    assert!(!dir.path().join("diagnostics/2026-08.jsonl").exists());
+    assert_eq!(hang_ms_of(&store), [Some(100)]);
+    // The 8 MiB cap counts only what is kept: a file full of old payloads leaves room.
+    let kept = dir.path().join("diagnostics");
+    std::fs::write(
+        kept.join("2026-07.jsonl"),
+        vec![b'x'; MOST_STORE_BYTES as usize],
+    )
+    .unwrap();
+    let restarted = FileDiagnostics::new(dir.path());
+    assert_eq!(restarted.append(now(), batch(200, 1)).unwrap().accepted, 1);
+    assert!(
+        !kept.join("2026-07.jsonl").exists(),
+        "a file with no readable line is not kept"
+    );
+}
+
+#[test]
+fn a_payload_that_was_pruned_can_be_stored_again_and_one_that_is_kept_is_still_a_duplicate() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = ended(1, Duration::days(91));
+    let recent = ended(2, Duration::days(1));
+    write_month(dir.path(), "2026-09.jsonl", &[old.clone(), recent.clone()]);
+    let store = FileDiagnostics::new(dir.path());
+    let appended = store.append(now(), vec![recent, old]).unwrap();
+    assert_eq!((appended.accepted, appended.duplicates), (1, 1));
+}
+
+#[test]
+fn the_files_are_pruned_again_on_the_first_write_of_a_later_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = FileDiagnostics::new(dir.path());
+    store
+        .append(now(), vec![ended(1, Duration::days(89))])
+        .unwrap();
+    store.append(now(), batch(2, 1)).unwrap();
+    assert_eq!(lines(dir.path(), "2026-12.jsonl").len(), 2);
+    let later = now() + Duration::days(2);
+    store.append(later, batch(3, 1)).unwrap();
+    let hangs: Vec<Option<u64>> = lines(dir.path(), "2026-12.jsonl")
+        .iter()
+        .map(|line| {
+            serde_json::from_str::<StoredDiagnostic>(line)
+                .unwrap()
+                .payload
+                .hang_ms
+        })
+        .collect();
+    assert_eq!(
+        hangs,
+        [Some(2), Some(3)],
+        "the first ended 91 days before the later day"
+    );
+}
+
+#[test]
+fn a_line_a_crash_cut_short_is_dropped_by_the_prune_whatever_bytes_it_holds() {
     let dir = tempfile::tempdir().unwrap();
     let kept = dir.path().join("diagnostics");
     std::fs::create_dir_all(&kept).unwrap();
-    let at = |offset: Duration, n: u64| {
-        let mut one = payload(n);
-        one.received_at = clock::format(now() - offset);
-        serde_json::to_string(&one).unwrap() + "\n"
-    };
-    let text = at(Duration::days(90) + Duration::seconds(1), 1) + &at(Duration::days(90), 2);
-    std::fs::write(kept.join("2026-09.jsonl"), text).unwrap();
-    let hangs: Vec<Option<u64>> = FileDiagnostics::new(dir.path())
-        .last(now(), 10)
-        .iter()
-        .map(|one| one.payload.hang_ms)
-        .collect();
-    assert_eq!(hangs, [Some(2)]);
+    let whole = serde_json::to_string(&payload(1)).unwrap();
+    let mut bytes = format!("{whole}\n").into_bytes();
+    bytes.extend_from_slice(&[b'{', b'"', 0xE3, 0x81]);
+    std::fs::write(kept.join("2026-12.jsonl"), bytes).unwrap();
+    let store = FileDiagnostics::new(dir.path());
+    assert_eq!(
+        hang_ms_of(&store),
+        [Some(1)],
+        "a cut inside a character does not hide the file"
+    );
+    store.append(now(), batch(3, 1)).unwrap();
+    assert_eq!(hang_ms_of(&store), [Some(1), Some(3)]);
+    assert_eq!(
+        lines(dir.path(), "2026-12.jsonl").len(),
+        2,
+        "the cut line is gone"
+    );
+}
+
+#[test]
+fn a_new_line_starts_on_its_own_after_a_line_a_crash_cut_short_in_a_running_node() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = FileDiagnostics::new(dir.path());
+    store.append(now(), batch(1, 1)).unwrap();
+    let path = dir.path().join("diagnostics/2026-12.jsonl");
+    let mut text = std::fs::read(&path).unwrap();
+    text.extend_from_slice(&serde_json::to_vec(&payload(2)).unwrap()[..40]);
+    std::fs::write(&path, text).unwrap();
+    store.append(now(), batch(3, 1)).unwrap();
+    assert_eq!(
+        hang_ms_of(&store),
+        [Some(1), Some(3)],
+        "the new line did not join the cut one"
+    );
+}
+
+#[test]
+fn a_temporary_file_a_crash_left_behind_does_not_end_up_in_the_rewritten_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = Duration::days(91);
+    write_month(
+        dir.path(),
+        "2026-09.jsonl",
+        &[ended(1, old), ended(2, Duration::days(1))],
+    );
+    let stale = dir.path().join("diagnostics/2026-09.jsonl.tmp");
+    std::fs::write(&stale, vec![b'z'; 20_000]).unwrap();
+    let store = FileDiagnostics::new(dir.path());
+    store.append(now(), batch(100, 1)).unwrap();
+    let written = lines(dir.path(), "2026-09.jsonl");
+    assert_eq!(written.len(), 1);
+    assert!(serde_json::from_str::<StoredDiagnostic>(&written[0]).is_ok());
+    assert!(!stale.exists(), "the rename took the temporary file");
+}
+
+#[test]
+fn a_month_file_with_nothing_to_remove_is_not_written_again() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = tempfile::tempdir().unwrap();
+    write_month(
+        dir.path(),
+        "2026-09.jsonl",
+        &[ended(1, Duration::days(3)), ended(2, Duration::days(2))],
+    );
+    let path = dir.path().join("diagnostics/2026-09.jsonl");
+    let before = std::fs::metadata(&path).unwrap().ino();
+    FileDiagnostics::new(dir.path())
+        .append(now(), batch(100, 1))
+        .unwrap();
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().ino(),
+        before,
+        "it was replaced by a copy"
+    );
+    assert_eq!(lines(dir.path(), "2026-09.jsonl").len(), 2);
 }

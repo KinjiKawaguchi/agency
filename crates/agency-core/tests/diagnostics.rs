@@ -156,24 +156,84 @@ fn each_text_has_its_cap_and_no_control_character() {
         with_first_payload(|p| p["frames"][0]["binary"] = json!("")),
         (0, 1, 0)
     );
+}
+
+/// Whether the node refuses `report` whole, handing the store nothing.
+fn is_refused_whole(report: Value) -> bool {
+    let store = Recorder::default();
+    let result = receive(&store, now(), intake(report));
+    matches!(result, Err(Refused::Malformed(_))) && store.kept.lock().unwrap().is_empty()
+}
+
+fn with_label(field: &str, value: Value) -> Value {
+    let mut report = sample();
+    match field {
+        "os" => report["os"] = value,
+        other => report["app"][other] = value,
+    }
+    report
+}
+
+#[test]
+fn a_report_whose_os_version_or_build_is_not_a_label_is_refused_whole_and_stores_nothing() {
     for field in ["os", "version", "build"] {
-        for (length, wanted) in [(64usize, (4, 0, 4)), (65, (0, 4, 0))] {
-            let mut report = sample();
-            match field {
-                "os" => report["os"] = json!(long(length)),
-                other => report["app"][other] = json!(long(length)),
-            }
-            assert_eq!(counts(report), wanted, "{field} of {length}");
-        }
-        let mut report = sample();
-        match field {
-            "os" => report["os"] = json!("iOS\n26"),
-            other => report["app"][other] = json!("1\u{0}"),
-        }
+        let long = |n: usize| json!("a".repeat(n));
         assert_eq!(
-            counts(report),
-            (0, 4, 0),
-            "{field} with a control character"
+            counts(with_label(field, long(64))),
+            (4, 0, 4),
+            "{field} of 64"
+        );
+        assert_eq!(
+            counts(with_label(field, long(1))),
+            (4, 0, 4),
+            "{field} of 1"
+        );
+        for (what, value) in [
+            ("65 characters", long(65)),
+            ("nothing", json!("")),
+            ("a line break", json!("iOS\n26")),
+            ("a null character", json!("1\u{0}")),
+            ("a right-to-left override", json!("1\u{202e}0")),
+        ] {
+            assert!(
+                is_refused_whole(with_label(field, value)),
+                "{field} of {what}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_binary_is_a_file_name_of_one_to_128_characters() {
+    for good in [
+        "AgencyKit",
+        "libswiftCore.dylib",
+        "a.b",
+        "...",
+        ".hidden",
+        "a b",
+    ] {
+        assert_eq!(
+            with_first_payload(|p| p["frames"][0]["binary"] = json!(good)),
+            (1, 0, 1),
+            "{good:?}"
+        );
+    }
+    for bad in [
+        "/usr/lib/libSystem.dylib",
+        "usr/lib",
+        "lib/",
+        "a/b",
+        "C:\\Users\\someone\\app.exe",
+        "a\\b",
+        ".",
+        "..",
+        "",
+    ] {
+        assert_eq!(
+            with_first_payload(|p| p["frames"][0]["binary"] = json!(bad)),
+            (0, 1, 0),
+            "{bad:?}"
         );
     }
 }

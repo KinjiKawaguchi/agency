@@ -1,14 +1,16 @@
 //! The diagnostics the apps send, kept as `diagnostics/<yyyy-mm>.jsonl` of the data directory (docs/data.md): one JSON
 //! line for each payload, written in one write so that a crash leaves at most one cut line, readable by the account
-//! alone (mode 0600). A month file whose month ended more than the retention ago is deleted, and a line older than that
-//! is skipped on reading. The ids of the payloads kept are indexed in memory, for the check that stores nothing twice.
+//! alone (mode 0600). A payload is kept while its span ended within the retention: a read skips the older ones, and the
+//! first write after a start and the first of each UTC day rewrite every month file without them (and without any line
+//! that cannot be read), removing a file that is left empty. The ids of the payloads kept are indexed in memory, for the
+//! check that stores nothing twice.
 use agency_core::ports::{Appended, DiagnosticStore, NotAppended};
 use agency_core::Error;
 use agency_proto::clock::{self, CalendarDate, Duration, OffsetDateTime};
 use agency_proto::diagnostics::{
     payload_id, StoredDiagnostic, MOST_PAYLOADS_A_DAY, MOST_STORE_BYTES, RETENTION_DAYS,
 };
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -20,8 +22,8 @@ const FULL_RETRY_SECONDS: u64 = 86_400;
 
 /// What the store knows without reading the files again; built from the files at the first use.
 struct Index {
-    /// The payloads kept, by id, with the day they were received.
-    ids: HashMap<String, CalendarDate>,
+    /// The ids of the payloads kept.
+    ids: HashSet<String>,
     /// The day the count is of, and the payloads received that day.
     today: (CalendarDate, usize),
 }
@@ -51,13 +53,11 @@ impl FileDiagnostics {
         files
     }
 
-    /// Deletes the month files whose month ended before the retention.
+    /// Rewrites each month file with the payloads that ended within the retention, and removes one that is left empty.
     fn prune(&self, now: OffsetDateTime) {
-        let oldest = (now - Duration::days(RETENTION_DAYS)).date();
+        let oldest = now - Duration::days(RETENTION_DAYS);
         for path in self.month_files() {
-            if month_of(&path).is_some_and(|(year, month)| last_day(year, month) < oldest) {
-                let _ = fs::remove_file(path);
-            }
+            let _ = rewrite_kept(&path, oldest);
         }
     }
 
@@ -73,27 +73,23 @@ impl FileDiagnostics {
         let oldest = now - Duration::days(RETENTION_DAYS);
         self.month_files()
             .iter()
-            .filter_map(|path| fs::read_to_string(path).ok())
-            .flat_map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>())
+            .flat_map(|path| lines_of(path))
             .filter_map(|line| serde_json::from_str::<StoredDiagnostic>(&line).ok())
-            .filter(|kept| clock::parse(&kept.received_at).is_some_and(|at| at >= oldest))
+            .filter(|kept| ended_since(kept, oldest))
             .collect()
     }
 
     fn built(&self, now: OffsetDateTime) -> Index {
         let today = now.date();
         let mut index = Index {
-            ids: HashMap::new(),
+            ids: HashSet::new(),
             today: (today, 0),
         };
         for kept in self.lines(now) {
-            let Some(day) = clock::parse(&kept.received_at).map(OffsetDateTime::date) else {
-                continue;
-            };
-            if day == today {
+            if clock::parse(&kept.received_at).map(OffsetDateTime::date) == Some(today) {
                 index.today.1 += 1;
             }
-            index.ids.insert(payload_id(&kept.payload), day);
+            index.ids.insert(payload_id(&kept.payload));
         }
         index
     }
@@ -152,15 +148,47 @@ fn month_of(path: &Path) -> Option<(i32, u8)> {
     Some((year.parse().ok()?, month))
 }
 
-fn last_day(year: i32, month: u8) -> CalendarDate {
-    let first = CalendarDate::from_calendar_date(
-        year,
-        clock::Month::try_from(month).expect("a month of 1 to 12"),
-        1,
-    )
-    .expect("the first of a month");
-    let next = first + Duration::days(32);
-    next.replace_day(1).expect("the first") - Duration::days(1)
+/// Whether the span of the payload ended at `oldest` or later.
+fn ended_since(kept: &StoredDiagnostic, oldest: OffsetDateTime) -> bool {
+    clock::parse(&kept.payload.to).is_some_and(|to| to >= oldest)
+}
+
+/// The lines of a file, whatever bytes a crash left in it: a line cut inside a character is a line that does not parse.
+fn lines_of(path: &Path) -> Vec<String> {
+    let bytes = fs::read(path).unwrap_or_default();
+    String::from_utf8_lossy(&bytes)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Writes the file again with the lines that parse and ended since `oldest`, or removes it when none is left. A file
+/// that already holds only those is not touched.
+fn rewrite_kept(path: &Path, oldest: OffsetDateTime) -> std::io::Result<()> {
+    let all = lines_of(path);
+    let kept: Vec<&String> = all
+        .iter()
+        .filter(|line| {
+            serde_json::from_str::<StoredDiagnostic>(line)
+                .is_ok_and(|one| ended_since(&one, oldest))
+        })
+        .collect();
+    if kept.is_empty() {
+        return fs::remove_file(path);
+    }
+    if kept.len() == all.len() {
+        return Ok(());
+    }
+    let temporary = path.with_extension("jsonl.tmp");
+    let text: String = kept.iter().map(|line| format!("{line}\n")).collect();
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&temporary)?;
+    file.write_all(text.as_bytes())?;
+    fs::rename(temporary, path)
 }
 
 fn seconds_to_next_day(now: OffsetDateTime) -> u64 {
@@ -181,18 +209,21 @@ impl DiagnosticStore for FileDiagnostics {
             .index
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        self.prune(now);
-        let index = guard.get_or_insert_with(|| self.built(now));
-        if index.today.0 != now.date() {
-            index.today = (now.date(), 0);
+        if guard
+            .as_ref()
+            .is_none_or(|index| index.today.0 != now.date())
+        {
+            self.prune(now);
+            *guard = Some(self.built(now));
         }
+        let index = guard.as_mut().expect("the index was just built");
         let asked = batch.len();
         let mut seen = std::collections::HashSet::new();
         let fresh: Vec<(String, String, StoredDiagnostic)> = batch
             .into_iter()
             .filter_map(|kept| {
                 let id = payload_id(&kept.payload);
-                let is_new = !index.ids.contains_key(&id) && seen.insert(id.clone());
+                let is_new = !index.ids.contains(&id) && seen.insert(id.clone());
                 let mut line = serde_json::to_string(&kept).ok()?;
                 line.push('\n');
                 is_new.then_some((id, line, kept))
@@ -218,7 +249,7 @@ impl DiagnosticStore for FileDiagnostics {
         }
         for (id, line, _) in &fresh {
             self.write_line(line, now).map_err(NotAppended::Failed)?;
-            index.ids.insert(id.clone(), now.date());
+            index.ids.insert(id.clone());
             index.today.1 += 1;
         }
         Ok(appended)

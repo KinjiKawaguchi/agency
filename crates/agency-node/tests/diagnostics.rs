@@ -202,6 +202,10 @@ async fn a_report_that_is_not_the_shape_is_refused_whole_and_stores_nothing() {
         |r: &mut Value| r["payloads"] = json!([]),
         |r: &mut Value| r["payloads"] = json!("none"),
         |r: &mut Value| r["deviceClass"] = json!("iPhone15,2"),
+        |r: &mut Value| r["os"] = json!(""),
+        |r: &mut Value| r["os"] = json!("a".repeat(65)),
+        |r: &mut Value| r["app"]["version"] = json!("1.0\u{0}"),
+        |r: &mut Value| r["app"]["build"] = json!("\u{202e}412"),
         |r: &mut Value| drop(r.as_object_mut().unwrap().remove("app")),
         |r: &mut Value| {
             r["payloads"] = json!(vec![

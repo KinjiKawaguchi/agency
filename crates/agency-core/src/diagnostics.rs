@@ -24,7 +24,8 @@ pub enum Refused {
 
 /// Judges each payload of `intake` and stores the ones that pass. A payload that is not the shape (an unknown kind,
 /// a wrong type), has a text over its cap or with a hidden character, a frame count over the limit, a UUID that is not
-/// one, a span that is backwards, older than the retention or later than `now` by more than a day, is dropped alone.
+/// one, a binary that is not a file name, a span that is backwards, older than the retention or later than `now` by
+/// more than a day, is dropped alone. A report whose `os`, `app.version` or `app.build` is not a label is refused whole.
 pub fn receive(
     store: &dyn DiagnosticStore,
     now: OffsetDateTime,
@@ -43,11 +44,15 @@ pub fn receive(
     let labels_fit = [&intake.os, &intake.app.version, &intake.app.build]
         .into_iter()
         .all(|text| is_label(text, MOST_LABEL_CHARS));
+    if !labels_fit {
+        return Err(Refused::Malformed(format!(
+            "os, app.version and app.build are each 1 to {MOST_LABEL_CHARS} characters with no control character"
+        )));
+    }
     let received_at = clock::format(now);
     let kept: Vec<StoredDiagnostic> = intake
         .payloads_typed()
         .into_iter()
-        .filter(|_| labels_fit)
         .flatten()
         .filter(|payload| is_acceptable(payload, now))
         .map(|payload| StoredDiagnostic {
@@ -80,6 +85,11 @@ fn is_label(text: &str, most: usize) -> bool {
     !text.is_empty() && text.chars().count() <= most && !has_hidden(text)
 }
 
+/// A file name of 1 to `MOST_BINARY_CHARS` characters: no `/` or `\`, and not `.` or `..`.
+fn is_binary_name(text: &str) -> bool {
+    is_label(text, MOST_BINARY_CHARS) && !text.contains(['/', '\\']) && text != "." && text != ".."
+}
+
 /// A text of at most `most` characters with no control or hidden character; empty is allowed.
 fn is_text(text: &str, most: usize) -> bool {
     text.chars().count() <= most && !has_hidden(text)
@@ -101,7 +111,7 @@ fn is_acceptable(payload: &DiagnosticPayload, now: OffsetDateTime) -> bool {
     let frames_fit = payload
         .frames
         .iter()
-        .all(|frame| is_label(&frame.binary, MOST_BINARY_CHARS) && is_uuid(&frame.uuid));
+        .all(|frame| is_binary_name(&frame.binary) && is_uuid(&frame.uuid));
     let reason_fits = payload
         .termination_reason
         .as_deref()
