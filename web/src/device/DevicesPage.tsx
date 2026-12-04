@@ -15,6 +15,7 @@ import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
 import { enrollmentOf, requestsFromOthers } from './enrollment'
 import { KeyKeepingNotes } from './KeyKeepingNotes'
 import { useKeyKeeping, type KeyKeeping } from './keyKeeping'
+import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
@@ -110,7 +111,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   const toast = useToast()
   const me = useRead(meQuery(api))
   // The node's account and what it holds, once read; an approval waits for it.
-  const viewer = me.status === 'complete' ? me.value : undefined
+  const viewer = completeOf(me)
   const pendingWords = `${t.devicesPage.pendingRoot[0]}agency root-sign${t.devicesPage.pendingRoot[1]}`
   const [heldHere, setHeld] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this card; the node's own answer is read from `Me` below */
   // What this click was told, or else what the node says it holds: so that a reload does not offer the same approval again.
@@ -122,6 +123,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
         request,
         deviceKey,
         list,
+        // Stryker disable next-line OptionalChaining: the button is disabled until the account is read, so a click cannot come without it; the chain only types the value.
         account: viewer?.account.id,
         words: { accountUnknown: t.devicesPage.accountUnknown, claimsUnknown: t.deviceCustody.claimsUnknown, nowhereToAdd: t.devicesPage.nowhereToAdd, pending: pendingWords },
         onWaiting: setHeld,

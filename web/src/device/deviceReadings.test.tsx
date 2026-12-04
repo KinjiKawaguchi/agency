@@ -8,7 +8,7 @@ import { createMockNode } from '../mock/node'
 import { memoryKeyStore } from '../test/render'
 import { KeyStoreProvider } from './context'
 import { useDeviceCustody, useSigningState } from './useDecide'
-import { DeviceKeyProvider, settledDeviceKey } from './useDeviceKey'
+import { DeviceKeyProvider, settledDeviceKey, useDeviceKey } from './useDeviceKey'
 import { useThisDeviceId } from './useThisDeviceId'
 
 type Node = ReturnType<typeof createMockNode>
@@ -45,19 +45,23 @@ function renderOn<T>(hook: () => T, { node, keyStore }: { node: Node; keyStore: 
   return renderHook(hook, { wrapper })
 }
 
+/** The hook's answer, once the key is there: before that every hook has nothing to say whatever the node answers. */
+const afterTheKey = <T,>(hook: () => T) => () => ({ key: useDeviceKey().status, answer: hook() })
+
 const answering = (node: Node, devices: (request: Request) => Promise<Response>) => (request: Request) => (isDevicesRead(request) ? devices(request) : node.handle(request))
 
 describe('whether this device can sign', () => {
   it('is being checked while the node has not listed the devices', async () => {
     const held = await browser(true)
-    const { result } = renderOn(() => useSigningState('acme'), held, answering(held.node, hang))
-    await waitFor(() => expect(result.current).toBe('checking'))
+    const { result } = renderOn(afterTheKey(() => useSigningState('acme')), held, answering(held.node, hang))
+    await waitFor(() => expect(result.current.key).toBe('ready'))
+    expect(result.current.answer).toBe('checking')
   })
 
   it('is not known, and not "not added", when the list of devices could not be read', async () => {
     const held = await browser(true)
-    const { result } = renderOn(() => useSigningState('acme'), held, answering(held.node, () => Promise.resolve(failure(503))))
-    await waitFor(() => expect(result.current).toBe('unknown'))
+    const { result } = renderOn(afterTheKey(() => useSigningState('acme')), held, answering(held.node, () => Promise.resolve(failure(503))))
+    await waitFor(() => expect(result.current).toMatchObject({ key: 'ready', answer: 'unknown' }))
   })
 
   it('is not added for a key the org does not list', async () => {
@@ -107,6 +111,18 @@ describe('the id this browser’s device has', () => {
     expect(notAdded.result.current).toBeUndefined()
     expect(reading.result.current).toBeUndefined()
     expect(failed.result.current).toBeUndefined()
+  })
+
+  it('asks the node nothing until the key is there, since without a key it has nothing to look for', async () => {
+    const held = await browser(true)
+    const asked: string[] = []
+    const { result } = renderOn(() => useThisDeviceId(), held, (request) => {
+      asked.push(new URL(request.url).pathname)
+      return held.node.handle(request)
+    })
+    expect(asked).not.toContain('/api/devices')
+    await waitFor(() => expect(result.current).toBeDefined())
+    expect(asked).toContain('/api/devices')
   })
 
   it('is the id the node gave the key, once the list is read', async () => {

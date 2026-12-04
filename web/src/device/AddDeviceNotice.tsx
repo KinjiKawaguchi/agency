@@ -1,9 +1,10 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useApi } from '../api/context'
-import { DEVICES_LIVE_MS, devicesPoll, devicesQuery, POLL_MS } from '../api/queries'
+import { devicesPoll, devicesQuery } from '../api/queries'
 import { useRead } from '../reading/useRead'
 import { useI18n } from '../i18n'
 import { enrollmentOf } from './enrollment'
+import { noticePollMs } from './noticePoll'
 import { useDeviceKey } from './useDeviceKey'
 import './device.css'
 
@@ -17,7 +18,7 @@ export function AddDeviceNotice() {
   const api = useApi()
   const key = useDeviceKey()
   // While this device is not added, the list is read often, so the notice changes when it asks and goes when it is approved.
-  const devices = useRead({ ...devicesQuery(api), refetchInterval: (query) => devicesPoll(query, query.state.data !== undefined && key.status === 'ready' && enrollmentOf(key.key.publicKey, query.state.data).status !== 'enrolled' ? DEVICES_LIVE_MS : POLL_MS) })
+  const devices = useRead({ ...devicesQuery(api), refetchInterval: (query) => devicesPoll(query, noticePollMs(key, query.state.data)) })
   const path = useRouterState({ select: (state) => state.location.pathname })
   if (key.status !== 'ready' || devices.status !== 'complete' || path === '/devices' || path === '/settings') return null
   const { status } = enrollmentOf(key.key.publicKey, devices.value)

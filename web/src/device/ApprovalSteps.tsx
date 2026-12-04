@@ -1,6 +1,7 @@
 import { useApi } from '../api/context'
 import type { DeviceList } from '../api/clientApi'
 import { meQuery } from '../api/queries'
+import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { useI18n } from '../i18n'
 import { approvalOf, nodeCommandOf } from './approval'
@@ -15,7 +16,7 @@ export function ApprovalSteps({ list, publicKey }: { list: DeviceList; publicKey
   const command = nodeCommandOf(list)
   const text = t.devicesPage.approval
   // An org is named by its id until the node has said its label (or when it could not): the id is a name too, not a stand-in for a value.
-  const labelOf = (org: string): string => (me.status === 'complete' ? me.value.orgs.find((one) => one.id === org)?.label : undefined) ?? org
+  const labelOf = (org: string): string => completeOf(me)?.orgs.find((one) => one.id === org)?.label ?? org
   // Orgs are named only when the two ways differ between them.
   const isMixed = approval.deviceOrgs.length > 0 && approval.nodeOrgs.length > 0
   const where = (orgs: readonly string[]): string => (isMixed ? `${text.inOrgs(orgs.map(labelOf).join(', '))} ` : '')
