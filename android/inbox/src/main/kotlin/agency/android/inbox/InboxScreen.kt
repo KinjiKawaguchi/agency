@@ -1,5 +1,7 @@
 package agency.android.inbox
 
+import agency.android.client.reading.Reading
+
 import agency.android.client.inbox.*
 import agency.android.inbox.decision.*
 import androidx.compose.foundation.layout.*
@@ -32,7 +34,11 @@ fun InboxScreen(
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
-    val snapshot = (read as? InboxRead.Ready)?.snapshot
+    val snapshot = when (read) {
+        is Reading.Complete -> read.value
+        is Reading.Partial -> read.readSoFar
+        else -> null
+    }
     val decided = recent?.entries.orEmpty()
     val entries = remember(snapshot, words, decided) { snapshot?.entries(words)?.filterNot { entry ->
         entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
@@ -42,13 +48,18 @@ fun InboxScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words.text("title"), fontSize = 26.sp, modifier = Modifier.semantics { heading() })
-        if (read !is InboxRead.Failed) InboxSummary(words, entries?.size, snapshot?.waitingPeople)
+        if (read is Reading.Complete) InboxSummary(words, entries?.size, snapshot?.waitingPeople)
         InboxControls(snapshot, entries, ui.conditions, words) { onChange(ui.copy(conditions = it)) }
         when (read) {
-            InboxRead.Loading -> InboxSkeleton(words)
-            is InboxRead.Failed -> InboxFailure(words, onRetry)
-            is InboxRead.Ready -> key(ui.conditions) {
-                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry, recent) { entry ->
+            Reading.Loading -> InboxSkeleton(words)
+            is Reading.Unreadable -> InboxFailure(words, onRetry)
+            is Reading.Complete -> key(ui.conditions) {
+                InboxRows(read.value, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry, recent) { entry ->
+                    onChange(ui.open(entry)); onOpen(entry)
+                }
+            }
+            is Reading.Partial -> key(ui.conditions) {
+                InboxRows(read.readSoFar, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry, recent) { entry ->
                     onChange(ui.open(entry)); onOpen(entry)
                 }
             }

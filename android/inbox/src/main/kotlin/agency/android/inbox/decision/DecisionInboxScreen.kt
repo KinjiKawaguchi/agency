@@ -1,5 +1,7 @@
 package agency.android.inbox.decision
 
+import agency.android.client.reading.Reading
+
 import agency.android.client.inbox.*
 import agency.android.inbox.*
 import agency.android.inbox.item.*
@@ -26,7 +28,7 @@ fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, rea
     extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}) {
     key(session.state.session) {
         ObserveDecisionExpiry(session)
-        val read = if (source.scope == session.state.scope) source.read else InboxRead.Loading
+        val read = if (source.scope == session.state.scope) source.read else Reading.Loading
         DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen)
     }
 }
@@ -36,7 +38,7 @@ private fun DecisionInboxContent(session: DecisionSession, read: InboxRead, read
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier, canSign: (RequestKey) -> Boolean,
     extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit) {
     val state = session.state
-    val snapshot = (read as? InboxRead.Ready)?.snapshot
+    val snapshot = (read as? Reading.Complete)?.value
     val validScope = snapshot?.me?.account?.id == state.scope.account
     val item = if (validScope) state.selected?.let { snapshot.requestItem(it) } else null
     val language = LocalConfiguration.current.locales[0].language

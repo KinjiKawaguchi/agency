@@ -1,5 +1,7 @@
 package agency.android.app.decisions
 
+import agency.android.client.reading.Reading
+
 import agency.android.app.*
 import agency.android.app.admission.*
 import agency.android.app.admission.credentials.CredentialUnavailable
@@ -54,7 +56,7 @@ class DecisionHomeRecoveryTest {
             assertEquals("{", current(other).readText())
             unavailable = false
             model.connect(fixture.scope.origin); advanceUntilIdle()
-            assertTrue(model.state.value.read is InboxRead.Ready)
+            assertTrue(model.state.value.read is Reading.Complete)
             assertNull(model.state.value.problem)
             assertTrue(node.sent.isEmpty())
         } finally { model.disconnect(); advanceUntilIdle(); Dispatchers.resetMain() }

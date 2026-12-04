@@ -1,5 +1,7 @@
 package agency.android.app.admission.credentials
 
+import agency.android.client.reading.Reading
+
 import agency.android.client.node.NodeAddress
 import agency.android.app.*
 import agency.android.app.admission.*
@@ -62,7 +64,7 @@ class CredentialLockTest {
             keys.locked = false
             model.retryCredential()
             advanceUntilIdle()
-            assertTrue(model.state.value.read is InboxRead.Ready)
+            assertTrue(model.state.value.read is Reading.Complete)
             assertEquals("alice", restored!!.account)
             assertEquals(credential.token, restored!!.token)
             assertArrayEquals(bytes, file.readBytes())

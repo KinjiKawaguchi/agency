@@ -1,5 +1,7 @@
 package agency.android.inbox
 
+import agency.android.client.reading.Reading
+
 import android.content.res.Configuration
 import agency.android.inbox.item.*
 import agency.android.inbox.layout.*
@@ -31,7 +33,7 @@ private fun ShowLayout(start: Int = 0, picked: String? = null, selected: Boolean
     var draft by remember { mutableStateOf(ItemDraft(item.key, choice = picked)) }
     InboxTheme {
         InboxLayoutScreen(isSelected, list = { layout ->
-            InboxScreen(InboxRead.Ready(snapshot), ui, { ui = it }, {}, { isSelected = true }, showExcerpt = layout.isSplit)
+            InboxScreen(Reading.Complete(snapshot), ui, { ui = it }, {}, { isSelected = true }, showExcerpt = layout.isSplit)
         }, item = { layout ->
             ItemPresentation(item, draft, true, { draft = it }, {}, { isSelected = false }, {}, {}, layout,
                 listState = rememberLazyListState(start))

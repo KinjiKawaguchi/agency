@@ -1,5 +1,7 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
+
 import agency.android.talk.TalkNavigation
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
@@ -51,7 +53,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
 
 @Composable
 private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Boolean, modifier: Modifier) {
-    val snapshot = (state.read as? InboxRead.Ready)?.snapshot
+    val snapshot = (state.read as? Reading.Complete)?.value
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
     val item = entry?.request?.let { request ->

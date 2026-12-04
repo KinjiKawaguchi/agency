@@ -1,5 +1,7 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
+
 import agency.android.app.admission.*
 import agency.android.app.enrollment.*
 import agency.android.app.decisions.*
@@ -81,7 +83,7 @@ internal class HostModel(
                 }
                 val active = Session(node, KeyScope(address.origin, snapshot.me.account.id), snapshot.me.isGuest)
                 session = active
-                current.value = HostState(address.origin, read = InboxRead.Ready(snapshot), org = snapshot.me.orgs.firstOrNull()?.id,
+                current.value = HostState(address.origin, read = Reading.Complete(snapshot), org = snapshot.me.orgs.firstOrNull()?.id,
                     canTalk = !snapshot.me.isGuest && node is ConversationHomeNode)
                 readEnrollment()
                 openDecisions(active, snapshot)
@@ -147,14 +149,14 @@ internal class HostModel(
     fun refresh() {
         val active = session ?: return
         if (current.value.busy || departure.state.value != null) return
-        current.update { it.copy(busy = true, problem = null, read = InboxRead.Loading, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, problem = null, read = Reading.Loading, enrollment = EnrollmentRead.Checking) }
         operation = viewModelScope.launch {
             try {
                 val snapshot = readAdmitted(active)
                 if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest != active.guest) throw AccountChanged()
                 val org = current.value.org?.takeIf { id -> snapshot.me.orgs.any { it.id == id } }
                     ?: snapshot.me.orgs.firstOrNull()?.id
-                current.update { it.copy(busy = false, read = InboxRead.Ready(snapshot), org = org, recoveryAddress = null) }
+                current.update { it.copy(busy = false, read = Reading.Complete(snapshot), org = org, recoveryAddress = null) }
                 readEnrollment()
                 refreshDecisions(snapshot)
             } catch (error: CancellationException) { throw error }
@@ -162,7 +164,7 @@ internal class HostModel(
             catch (error: Exception) {
                 current.value.decisions?.unavailable()
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
-                current.update { previous -> previous.copy(busy = false, read = InboxRead.Failed(failure), enrollment = EnrollmentRead.Unavailable,
+                current.update { previous -> previous.copy(busy = false, read = unreadableInbox(failure), enrollment = EnrollmentRead.Unavailable,
                     problem = hostProblem(error), recoveryAddress = active.scope.origin.takeIf {
                         hostProblem(error) == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
             }
@@ -190,7 +192,7 @@ internal class HostModel(
     }
 
     fun selectOrg(org: String) {
-        val snapshot = (current.value.read as? InboxRead.Ready)?.snapshot ?: return
+        val snapshot = (current.value.read as? Reading.Complete)?.value ?: return
         if (current.value.busy || departure.state.value != null || snapshot.me.orgs.none { it.id == org }) return
         current.update { it.copy(org = org) }
         operation = viewModelScope.launch { readEnrollment() }
@@ -215,7 +217,7 @@ internal class HostModel(
 
     private suspend fun readEnrollment() {
         val active = session ?: return
-        val snapshot = (current.value.read as? InboxRead.Ready)?.snapshot ?: return
+        val snapshot = (current.value.read as? Reading.Complete)?.value ?: return
         val org = current.value.org
         if (snapshot.me.isGuest || org == null) {
             current.update { it.copy(busy = false, enrollment = EnrollmentRead.Unavailable) }

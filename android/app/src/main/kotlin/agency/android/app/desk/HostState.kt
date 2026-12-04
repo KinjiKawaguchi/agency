@@ -1,5 +1,7 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
+
 import agency.android.app.admission.AdmissionUnavailable
 import agency.android.app.enrollment.AccountChanged
 import agency.android.app.enrollment.KeyUnavailable
@@ -46,7 +48,7 @@ internal sealed interface EnrollmentRead {
 
 internal data class HostState(
     val address: String? = null, val busy: Boolean = false, val problem: HostProblem? = null,
-    val read: InboxRead = InboxRead.Loading, val org: String? = null,
+    val read: InboxRead = Reading.Loading, val org: String? = null,
     val enrollment: EnrollmentRead = EnrollmentRead.Unavailable,
     val list: InboxListState = InboxListState(), val selected: String? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),

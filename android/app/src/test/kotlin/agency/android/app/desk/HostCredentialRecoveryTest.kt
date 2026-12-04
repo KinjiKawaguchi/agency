@@ -1,5 +1,7 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
+
 import agency.android.app.*
 import agency.android.app.admission.*
 import agency.android.app.admission.credentials.*
@@ -45,7 +47,7 @@ class HostCredentialRecoveryTest {
         model.retryCredential()
         advanceUntilIdle()
         assertEquals(0, admission.removals)
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertEquals(fixture.scope.origin, model.state.value.address)
         assertNull(model.state.value.recoveryAddress)
         assertTrue(node.sent.isEmpty())
@@ -103,7 +105,7 @@ class HostCredentialRecoveryTest {
         node.onInbox = null
         model.retryCredential()
         advanceUntilIdle()
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertNull(model.state.value.recoveryAddress)
         assertEquals(0, admission.removals)
     }

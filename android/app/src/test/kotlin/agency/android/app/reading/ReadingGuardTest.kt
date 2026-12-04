@@ -1,5 +1,7 @@
 package agency.android.app.reading
 
+import agency.android.client.reading.Reading
+
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeParseException

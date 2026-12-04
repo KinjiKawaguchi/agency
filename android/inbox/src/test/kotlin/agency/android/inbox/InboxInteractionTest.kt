@@ -1,5 +1,7 @@
 package agency.android.inbox
 
+import agency.android.client.reading.Reading
+
 import agency.android.client.node.Failure
 import agency.android.client.node.NodeFailure
 import androidx.compose.runtime.*
@@ -20,7 +22,7 @@ class InboxInteractionTest {
     @Test fun foldSearchAndRemoveConditions() {
         compose.setContent {
             var ui by remember { mutableStateOf(InboxListState()) }
-            InboxTheme { InboxScreen(InboxRead.Ready(fixtureInbox()), ui, { ui = it }, {}, {}) }
+            InboxTheme { InboxScreen(Reading.Complete(fixtureInbox()), ui, { ui = it }, {}, {}) }
         }
         compose.onNodeWithText("Make a key?").assertExists()
         compose.onNodeWithTag("group:QUESTIONS").performClick()
@@ -41,7 +43,7 @@ class InboxInteractionTest {
         val words = InboxWords.forLanguage("en")
         val org = words.text("filters.orgAll", "org" to "Acme")
         var ui by mutableStateOf(InboxListState())
-        compose.setContent { InboxTheme { InboxScreen(InboxRead.Ready(snapshot), ui, { ui = it }, {}, {}) } }
+        compose.setContent { InboxTheme { InboxScreen(Reading.Complete(snapshot), ui, { ui = it }, {}, {}) } }
         compose.onNodeWithTag("kind:SIGNATURES").performClick()
         compose.onNodeWithText("Make a key?").assertDoesNotExist()
         compose.onNodeWithTag("kind:ALL").performClick()
@@ -61,14 +63,14 @@ class InboxInteractionTest {
     }
 
     @Test fun loadingHasNoInventedCountAndReadAgainWorks() {
-        var state by mutableStateOf<InboxRead>(InboxRead.Loading)
+        var state by mutableStateOf<InboxRead>(Reading.Loading)
         compose.setContent {
             var ui by remember { mutableStateOf(InboxListState()) }
-            InboxTheme { InboxScreen(state, ui, { ui = it }, { state = InboxRead.Ready(fixtureInbox()) }, {}) }
+            InboxTheme { InboxScreen(state, ui, { ui = it }, { state = Reading.Complete(fixtureInbox()) }, {}) }
         }
         compose.onNodeWithContentDescription("Reading the requests.").assertExists()
         compose.onNodeWithText("Requests for you: 0", substring = true).assertDoesNotExist()
-        compose.runOnIdle { state = InboxRead.Failed(NodeFailure(Failure.TRANSPORT)) }
+        compose.runOnIdle { state = unreadableInbox(NodeFailure(Failure.TRANSPORT)) }
         compose.onNodeWithText("Requests could not be read").assertExists()
         compose.onNodeWithText("Read again").performClick()
         compose.onNodeWithText("Make a key?").assertExists()
