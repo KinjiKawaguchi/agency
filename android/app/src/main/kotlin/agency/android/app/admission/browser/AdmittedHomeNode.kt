@@ -13,10 +13,9 @@ internal class AdmittedHomeNode(
     val lease: CredentialLease, private val lifecycle: CredentialLifecycle,
     private var account: String?,
 ) : HomeNode, OrganizationHomeNode {
-    override fun organizations(): Organizations = throw NodeFailure(Failure.UPDATE_NODE)
-
     private val lock = Any()
     private var delegate: HomeNode? = null
+    private var organizationReader: Pair<HomeNode, Organizations>? = null
 
     fun install(node: HomeNode, credential: KeptCredential) = synchronized(lock) {
         if (account != null && account != credential.account) throw AccountChanged()
@@ -43,6 +42,36 @@ internal class AdmittedHomeNode(
         node.sendDecision(submission).also { reply ->
             if (reply.status in 300..399 || (reply.status == 401 && reply.reason == "SIGN_IN_AGAIN")) expire(node)
         }
+    }
+
+    override fun organizations(): Organizations = call { node ->
+        synchronized(lock) { organizationReader?.takeIf { it.first === node }?.second }
+            ?.let { requireDelegate(node); return@call it }
+        val reader = organizationCall(node) {
+            val source = (node as? OrganizationHomeNode)?.organizations()
+                ?: throw NodeFailure(Failure.UPDATE_NODE)
+            if (source.isGuest || source.account != account) throw NodeFailure(Failure.NOT_ADMITTED)
+            AdmittedOrganizations(source, object : OrganizationReadBoundary {
+                override fun <T> read(block: () -> T): T = organizationCall(node, block)
+            })
+        }
+        synchronized(lock) {
+            requireDelegate(node)
+            organizationReader?.takeIf { it.first === node }?.second
+                ?: reader.also { organizationReader = node to it }
+        }
+    }
+
+    private fun requireDelegate(node: HomeNode) = synchronized(lock) {
+        if (!lifecycle.isCurrent(lease) || delegate !== node) throw NodeFailure(Failure.NOT_ADMITTED)
+    }
+
+    private fun <T> organizationCall(node: HomeNode, block: () -> T): T = try {
+        requireDelegate(node)
+        block().also { requireDelegate(node) }
+    } catch (failure: NodeFailure) {
+        if (failure.reason == Failure.NOT_ADMITTED) expire(node)
+        throw failure
     }
 
     private fun <T> call(block: (HomeNode) -> T): T {

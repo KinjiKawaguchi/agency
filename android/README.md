@@ -66,12 +66,24 @@ states and navigation belong to their own slices.
 ## Organization tree pane
 
 `OrganizationTreeRoute` reads through the session-scoped organization reader and
-supplies `OrganizationTreeScreen`. It resets on a new `NodeClient`; disposal or an
-account change cancels its scope. A discovery exception, including one bad org id
+supplies `OrganizationTreeScreen`. Its injected `load: () -> Organizations` keeps
+app admission out of the presentation module. It resets on a new session identity;
+disposal or an account change cancels its scope. A discovery exception, including one bad org id
 in `/api/me`, is a failed screen, never an empty list of organizations. Charts load
 independently under their organization names; retry reads only a failed branch.
 Denied branches are hidden and are not retried. The host owns navigation and must
-create a fresh client when admission changes.
+replace the route's session identity when admission changes.
+
+The app's optional `OrganizationHomeNode` interface supplies an admitted reader.
+`AdmittedHomeNode` verifies the account and excludes guests before exposing it.
+It retains one reader per delegate, preserving per-org denial caching until that
+delegate changes. Metadata and chart calls check the credential lease and delegate
+before dispatch and after completion. Old responses cannot expire replacement
+admission. A sign-in-required answer expires only its own delegate; ordinary
+transport failures remain retryable. The lifecycle model and its limits are in
+[`spec/android-organization-reads`](../spec/android-organization-reads/README.md).
+The shell remains responsible for disposing the route on disconnect; this adapter
+does not add a navigation entry or launch sign-in itself.
 
 Every organization is a root in one tree, without a selector. Unit order, folding,
 20-child pages, the nearest three ancestors and the deep-tree horizontal shift
