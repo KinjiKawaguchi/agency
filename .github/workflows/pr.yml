@@ -9,9 +9,11 @@ name: pr
 # A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
 # (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
 #
-# The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change (and of a title or body edit,
-# which runs everything again: a skipped pr-result on the same head could read as a pass and hide an earlier failure), and pr-result fails
-# for a base other than the default branch.
+# The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change, which runs everything again, and
+# pr-result fails for a base other than the default branch. `edited` is also the event of a title or body edit (github.event.changes has no `base`), which
+# changes nothing the checks read: it runs none of them. It does not cancel the run in flight (it waits for it in the group below), `changes` and every area
+# are skipped, and pr-result says what the newest earlier pr-result of the commit said (scripts/ci/pr_result.py, `mirror`): a skipped pr-result would be a
+# later check of the same name that reads as a pass and hides an earlier failure.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
@@ -22,7 +24,8 @@ permissions:
 
 concurrency:
   group: pr-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A push cancels the older run of the pull request; an edit of the title or body waits for it instead (and a newer edit takes the place of one that waits).
+  cancel-in-progress: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
 
 jobs:
   # The picker is the default branch's, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
@@ -31,6 +34,7 @@ jobs:
   # that reads outputs the file does not declare fails every run that was made before it. The base commit of the pull request is only where the
   # diff starts: it can predate the picker.
   changes:
+    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -165,6 +169,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,13 +180,22 @@ jobs:
         if: github.event_name == 'pull_request'
         run: git checkout -q --detach HEAD^1
       - name: Every area the change picked passed, and the others were left out
+        if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
           NEEDS: ${{ toJSON(needs) }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 -I -B scripts/ci/pr_result.py verdict
+      - name: The title or body was edited, and nothing is run again; the result is the earlier one
+        if: ${{ github.event.action == 'edited' && !github.event.changes.base }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: python3 -I -B scripts/ci/pr_result.py mirror
       - name: Write the wait and run time of each job to the summary
-        if: always()
+        if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

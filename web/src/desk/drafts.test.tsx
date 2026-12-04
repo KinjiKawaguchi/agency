@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
-import { draftOf, loadDrafts } from './drafts'
+import { draftOf, loadDrafts, readStoredDrafts } from './drafts'
 
 describe('drafts', () => {
   it('survive a reload of the page, so signing in again does not cost what was written', async () => {
@@ -29,6 +29,29 @@ describe('drafts', () => {
     renderApp()
     // The proposal is gone from the pile and the next request is open, with nothing written in it.
     expect(await screen.findByRole('textbox', { name: /^Your answer|^Comment/ })).toHaveValue('')
+  })
+
+  it('keeps the entries that read and says the store holds one that does not, and says nothing for an empty list, no value, or storage that cannot be read', () => {
+    const good = ['acme:app:r-1', { text: 'Go.', choice: 'yes' }]
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([good, ['acme:app:r-2', { text: 5 }]]))
+    const mixed = readStoredDrafts()
+    expect([...mixed.drafts.keys()]).toEqual(['acme:app:r-1'])
+    expect(mixed.isUnreadable).toBe(true)
+
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([good]))
+    expect(readStoredDrafts().isUnreadable).toBe(false)
+    window.sessionStorage.setItem('agency.drafts', '[]')
+    expect(readStoredDrafts()).toEqual({ drafts: new Map(), isUnreadable: false })
+    window.sessionStorage.removeItem('agency.drafts')
+    expect(readStoredDrafts().isUnreadable).toBe(false)
+
+    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Access is denied.', 'SecurityError')
+    })
+    expect(readStoredDrafts()).toEqual({ drafts: new Map(), isUnreadable: false })
+    blocked.mockRestore()
+    window.sessionStorage.setItem('agency.drafts', 'null')
+    expect(readStoredDrafts().isUnreadable).toBe(true)
   })
 
   it('are ignored when what is stored is not drafts', async () => {
