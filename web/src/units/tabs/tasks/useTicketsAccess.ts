@@ -1,9 +1,9 @@
 // reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { ApiError } from '../api/client'
-import { useApi } from '../api/context'
-import { aboutQuery, meQuery, ticketsQuery } from '../api/queries'
-import { guestOf } from '../guest/provisional'
+import { ApiError } from '../../../api/client'
+import { useApi } from '../../../api/context'
+import { aboutQuery, meQuery, ticketsQuery } from '../../../api/queries'
+import { guestOf } from '../../../guest/provisional'
 
 /**
  * Whether this viewer is the owner of an org whose tickets the node gives. The node lists the `tickets` capability when it serves them, so a node that

@@ -1,6 +1,6 @@
 import type { Outcomes } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
-import { formatKpiValue } from '../../../outcomes/format'
+import { formatKpiValue } from '../results/format'
 import { Skeleton } from '../../../shared/Skeleton'
 import { ResultsTrend } from '../results/ResultsTrend'
 import type { Goal } from './goalModel'

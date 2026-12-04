@@ -1,6 +1,6 @@
 import type { KpiInfo, Reading, Readings } from '../api/outcomesApi'
 import { useI18n } from '../i18n'
-import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
+import { formatKpiChange, formatKpiValue, isWrittenAsZero } from '../units/tabs/results/format'
 import { movementOf } from './movement'
 import { refusalOf } from './refusal'
 import '../i18n/areas/outcomes'

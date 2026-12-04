@@ -1,6 +1,6 @@
 import type { KpiSeries } from '../../../api/outcomesApi'
 import { useI18n } from '../../../i18n'
-import { formatKpiValue } from '../../../outcomes/format'
+import { formatKpiValue } from './format'
 import { ResultsTrend } from './ResultsTrend'
 import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/outcomes'

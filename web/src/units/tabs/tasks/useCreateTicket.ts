@@ -1,11 +1,11 @@
 // reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { useApi } from '../api/context'
-import { aboutQuery } from '../api/queries'
-import { useSignDecision } from '../device/useDecide'
-import { ticketKey } from '../outbox/entry'
-import { useOutbox } from '../outbox/OutboxProvider'
+import { useApi } from '../../../api/context'
+import { aboutQuery } from '../../../api/queries'
+import { useSignDecision } from '../../../device/useDecide'
+import { ticketKey } from '../../../outbox/entry'
+import { useOutbox } from '../../../outbox/OutboxProvider'
 import { createTicketAnswer, type NewTicketPriority } from './createTicket'
 import type { TicketScope } from './priorityDecision'
 

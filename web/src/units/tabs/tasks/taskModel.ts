@@ -1,7 +1,7 @@
 // What the タスク tab of a unit shows and how it is cut: the tasks and the projects of the unit's teams (`../../unitTasks.ts`), as the nodes' answers
 // have them. The node gave each ticket its state and its effective priority, and nothing here works out either; the tab only groups, filters and pages.
 import type { ShownEpic, ShownPriority, ShownStatus, ShownTicket, TeamTickets } from '../../../api/ticketsAnswers'
-import { progressOf } from '../../../tickets/order'
+import { progressOf } from './order'
 
 /** The states a task is grouped by, in the order the tab lists them: what is being worked on first, what is finished last. */
 export const STATE_ORDER: readonly ShownStatus[] = ['inProgress', 'release', 'next', 'backlog', 'done', 'unknown']
