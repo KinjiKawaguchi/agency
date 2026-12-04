@@ -92,6 +92,20 @@ struct ShownLabelsGuardTests {
             "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
         "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case text.title":
             "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case itemAdded.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case message.from":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case message.summary":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case message.to":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case prMerged.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case prOpened.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Activity.swift:ActivityEvent.case statusChanged.title":
+            "shown where the event is decoded (`@Shown` of the private payload of `ActivityEvent.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case http.message":
             "shown where the error is made from a refusal (`NodeClient.refusalText`); the other places that make one pass the app's own words",
         "AgencyKit/Sources/AgencyAPI/NodeError.swift:NodeError.case busy.message":
@@ -121,6 +135,68 @@ struct ShownLabelsGuardTests {
         let reply = try String(contentsOf: url.appendingPathComponent("AgencyKit/Sources/AgencyModel/Desk/DeskReply.swift"), encoding: .utf8)
         #expect(sender.contains("label: request.rawLabel") && !sender.contains("label: request.label"))
         #expect(reply.contains("item.request.rawTitle") && reply.contains("$0.rawText") && !reply.contains("item.request.title"))
+    }
+
+    /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
+    /// as it is. A new field of one of these names is trusted to be that; a new name is not.
+    private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Decisions.swift:DecisionEntry.public let choice: String?":
+            "the key of the option the owner chose, which the app sent: never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let epic: String":
+            "the epic's item reference as the aim names it: its reader shows it with `NodeLabel.shown` (`AimReading.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let overlapping: [String]":
+            "the references of the other epics: its reader shows each with `NodeLabel.shown` (`AimReading.init(from:)`)",
+    ]
+
+    private static let identifiers: [String: String] = [
+        "id": "an id", "org": "an org id", "team": "a team id", "unit": "a unit id", "parent": "a unit or department id", "head": "a member id",
+        "heads": "member ids", "party": "a participant name that is matched, never drawn", "node": "a node id", "nodeId": "a node id", "department": "a department id",
+        "account": "an account id", "reportsTo": "a member id", "orgAgent": "an org agent's id", "talkWith": "a target the app sends a message to, offered only when it fits the rule",
+        "target": "the target of an envelope the app sends", "prioritizeWith": "the target of a priority decision the app sends",
+        "key": "the key of an option", "by": "the id of the member who decided, compared with the account id", "blocks": "participant names that are matched, never drawn",
+        "issue": "an issue reference, never drawn", "kpi": "a KPI id; a screen that has no label for it draws `NodeLabel.shown` of it", "person": "a participant name that is matched; a screen draws its label, else `NodeLabel.shown` of it",
+        "enteredBy": "a member id, never drawn", "group": "a name of the node's own route groups", "peer": "a node the node names itself", "client": "a client the node names itself",
+        "kind": "a word the node writes itself", "capabilities": "the words the app tests for", "oldestApp": "versions", "events": "event names the app registers",
+        "date": "a calendar day", "until": "a calendar day", "weekStart": "a calendar day", "since": "a calendar day", "shippedOn": "a calendar day", "readableFrom": "a calendar day",
+        "generatedAt": "a time as the node wrote it, shown as a time", "receivedAt": "a time", "takesEffectAt": "a time",
+        "publicKey": "a key", "newRootKey": "a key", "fingerprint": "a fingerprint", "signature": "a signature", "signer": "a signer's key", "token": "a push token", "writeToken": "a token the app sends",
+        "deviceId": "an id", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
+        "command": "shown only after `PairingStore.command(in:)` refuses a control character",
+        "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched",
+    ]
+
+    @Test("every text or list of texts on the wire is shown, or is an identifier, or is named with why not")
+    func everyStringIsShownOrAnIdentifier() throws {
+        let found = try Self.strings()
+        let unnamed = found.filter { !$0.value.shown && Self.identifiers[$0.value.name] == nil && Self.allowed[$0.key] == nil && Self.namedStrings[$0.key] == nil }.keys.sorted()
+        #expect(unnamed.isEmpty, Comment(rawValue: "a string of the wire that is not shown, not an identifier and not named: \(unnamed)"))
+        #expect(found.values.filter(\.shown).count >= 40, "the scan sees the shown fields: \(found.values.filter(\.shown).count)")
+    }
+
+    private static let stringField = try! NSRegularExpression(
+        pattern: #"^(?:(@\w+)\s+)*public\s+(?:private\(set\)\s+)?(?:let|var)\s+(\w+)\s*:\s*(?:\[String: String\]|\[String\]|String)\??\s*(?:=.*)?$"#
+    )
+
+    /// Each `String`, `[String]` or `[String: String]` field of the wire types, by `file:Type.name`, with whether a `@Shown…` wrapper decodes it.
+    private static func strings() throws -> [String: (name: String, shown: Bool)] {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let wire = url.appendingPathComponent("AgencyKit/Sources/AgencyAPI/Wire")
+        var found: [String: (name: String, shown: Bool)] = [:]
+        let files = try #require(FileManager.default.enumerator(at: wire, includingPropertiesForKeys: nil))
+        for case let file as URL in files where file.pathExtension == "swift" {
+            let relative = "AgencyKit/Sources/AgencyAPI/Wire/" + file.lastPathComponent
+            var type = ""
+            for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n") {
+                let raw = String(line)
+                if let match = typeDeclaration.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)), let name = Range(match.range(at: 1), in: raw) { type = String(raw[name]) }
+                let text = raw.trimmingCharacters(in: .whitespaces)
+                guard let match = stringField.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let name = Range(match.range(at: 2), in: text) else { continue }
+                let bare = text.split(separator: " ").drop { $0.hasPrefix("@") }.joined(separator: " ").replacingOccurrences(of: "private(set) ", with: "").replacingOccurrences(of: " var ", with: " let ")
+                found["\(relative):\(type).\(bare)"] = (String(text[name]), text.hasPrefix("@Shown"))
+            }
+        }
+        return found
     }
 
     /// The names that read like text a person or an agent wrote, and not like an id or a number.

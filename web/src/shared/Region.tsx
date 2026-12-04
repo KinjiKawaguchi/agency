@@ -35,7 +35,7 @@ function RegionFailed({ what, error, retry }: { what: string; error: Error; retr
   return (
     <div className="region-failed" role="alert">
       <p>
-        {error instanceof SignInExpiredError ? failureText(t, error) : t.loading.failed(what, error.message)}
+        {error instanceof SignInExpiredError ? failureText(t, error) : t.loading.failed(what, failureText(t, error))}
         <span className="muted">{isTrying ? t.loading.retrying : t.loading.retryIn(seconds)}</span>
       </p>
       <button type="button" className="btn small" onClick={retry}>{t.loading.tryAgain}</button>

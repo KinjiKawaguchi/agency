@@ -83,7 +83,7 @@ function OrgEvaluation({ org, days, teamLabels }: { org: string; days: number; t
   if (evaluation.data === undefined) {
     if (evaluation.error === null) return <p className="muted">{t.evaluation.loading}</p>
     if (failure?.status === 404) return <p className="empty">{t.evaluation.unavailable}</p>
-    return <p className="empty" role="alert">{failure?.status === 503 ? t.evaluation.couldNotAnswer(evaluation.error.message) : failureText(t, evaluation.error)}</p>
+    return <p className="empty" role="alert">{failure?.status === 503 ? t.evaluation.couldNotAnswer(failureText(t, evaluation.error)) : failureText(t, evaluation.error)}</p>
   }
   const report = evaluation.data
   return (
