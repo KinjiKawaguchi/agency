@@ -163,7 +163,7 @@ def is_result_of(run: dict, workflow: str, sha: str, head_ref: str | None = None
         return False
     if run.get('event') == 'pull_request':
         return True
-    return run.get('event') == 'workflow_dispatch' and head_ref is not None and run.get('head_branch') == head_ref
+    return run.get('event') == 'workflow_dispatch' and head_ref is not None and SNAPSHOT_BRANCH.fullmatch(head_ref) is not None and run.get('head_branch') == head_ref
 
 
 def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[bool, str]:
