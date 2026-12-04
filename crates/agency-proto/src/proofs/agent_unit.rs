@@ -11,15 +11,20 @@ kani::stub_set!(
     stub(PublicKey::verify, crypto),
     stub(OrgDefinition::validate, valid_body),
     stub(crate::org_units::check_shape_change, valid_shape),
-    stub(crate::unit_keys::check_unmarked, not_a_persons_unit),
+    stub(crate::unit_keys::check_unmarked, either_persons_answer),
 );
 
-// Every version the harnesses build names a unit that is delegated to an agent, so the rule of a person's key never
-// takes it. The path is cut instead of being explored: it reads the subtree of the unit through hash sets, which the
+// The rule of a person's key, over-approximated: it answers with a unit or a refusal, whichever the verifier picks. The
+// versions the harnesses build name a unit that is delegated to an agent, so the production dispatch never sends them
+// here; if it did (the dispatch turned off, or reading the delegation from the candidate), the answer is checked
+// against the properties instead of being dropped. The rule itself reads the unit's subtree through hash sets, which the
 // verifier cannot bound.
-fn not_a_persons_unit(_: &SignedOrg, _: &SignedOrg) -> Result<Id, String> {
-    kani::assume(false);
-    unreachable!()
+fn either_persons_answer(_: &SignedOrg, next: &SignedOrg) -> Result<Id, String> {
+    if kani::any() {
+        Ok(next.unit.clone().unwrap())
+    } else {
+        Err(String::new())
+    }
 }
 
 // Over-approximate the check of the difference: even a version it permits cannot become Root.
@@ -62,6 +67,8 @@ fn agent_unit_authority_is_never_root() {
         ..document(current.body.version + 1, "u", Some("p".into()))
     };
     let result = verify_successor(&current, &next);
+    kani::cover!(matches!(result, Ok(Succession::AgentUnit { .. })));
+    kani::cover!(!tagged && result.is_err());
     assert_eq!(result.is_ok(), tagged);
     assert!(!matches!(result, Ok(Succession::Root)));
     if tagged {
@@ -86,9 +93,12 @@ fn a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm() {
         note: arms.then(|| "n".into()),
         ..document(current.body.version + 1, "u", Some("p".into()))
     };
+    let result = verify_successor(&current, &next);
+    kani::cover!(arms);
+    kani::cover!(!arms && result.is_ok());
     assert_eq!(
         crate::agent_unit_keys::check_unmarked(&current, &next).is_err(),
         arms
     );
-    assert_eq!(verify_successor(&current, &next).is_err(), arms);
+    assert_eq!(result.is_err(), arms);
 }
