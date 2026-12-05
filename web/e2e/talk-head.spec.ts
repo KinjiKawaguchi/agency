@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 // The head of the list of agents in a real browser: the search, the filter and the two counts share one row on a phone, the field and the choices fit the screen, and
 // what is typed narrows the list.
@@ -59,7 +59,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(Math.max(...row) - Math.min(...row)).toBeLessThan(1)
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/talk-head-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-head-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
       await page.getByRole('button', { name: 'Search' }).click()
       await page.getByRole('searchbox').fill('web')
@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('group', { name: 'Teams' }).getByRole('button', { name: 'Web' }).click()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/talk-head-open-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-head-open-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
     })
   }
 }

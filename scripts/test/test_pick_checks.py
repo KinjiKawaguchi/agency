@@ -44,7 +44,7 @@ EXAMPLES = {
     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)':
         ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop'} | CLIENTS),
     'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
-    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple'}),
+    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'desktop'}),
     'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
     "test data that the tests of every client read, the desktop's included": ('testdata/client/me.json', {'rust', 'repo', 'desktop'} | CLIENTS),
     'test data that the tests of every area but the desktop read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
@@ -65,10 +65,12 @@ EXAMPLES = {
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
     "Japanese words that the Android inbox, the desktop's word check, the iPhone tests and the word check read": ('web/src/i18n/ja/shell.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
     "words that the Android inbox, the desktop's word check and the word check read": ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
-    'Japanese words that the Android inbox, the iPhone tests and the word check read': ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
-    'words that the Android inbox and the word check read': ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'repo'}),
-    "Japanese words that the desktop's word check, the iPhone tests and the word check read": ('web/src/i18n/ja/rootChanges.ts', {'web', 'mutation', 'desktop-words', 'repo', 'apple'}),
+    "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read": ('web/src/i18n/ja/rootChanges.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'}),
+    "words that the Android words tools, the desktop's word check and the word check read": ('web/src/i18n/en/rootChanges.ts', {'web', 'mutation', 'android', 'desktop-words', 'repo'}),
     "words and their formats that the desktop's word check and the word check read": ('web/src/i18n/format.ts', {'web', 'mutation', 'desktop-words', 'repo'}),
+    'Japanese words that the Android words tools, the iPhone tests and the word check read': ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
+    'words that the Android words tools and the word check read': ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'repo'}),
+    'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
@@ -258,7 +260,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected(), set())
 
     def test_the_first_rule_a_path_matches_decides(self):
-        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple'})  # not the Android and desktop of testdata/**
+        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple', 'desktop', 'desktop-words'})  # not the Android of testdata/**
         self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
         self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'repo', 'apple'})
         self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
@@ -275,7 +277,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn('rust', selected('docs/compatibility.md'))
 
     def test_the_tests_of_today_against_earlier_releases_run_on_the_data_a_release_adds(self):
-        self.assertTrue({'rust', 'web', 'apple'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
+        self.assertTrue({'rust', 'web', 'apple', 'desktop'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
 
     def test_the_web_mutants_run_on_a_dependency_or_a_test_setting(self):
         for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):

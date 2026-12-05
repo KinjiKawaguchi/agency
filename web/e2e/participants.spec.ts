@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 
@@ -32,7 +32,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await expect(first).toBeVisible()
     await first.scrollIntoViewIfNeeded()
     await expect(page.getByText('None merged').first()).toBeVisible()
-    await page.locator('.ev-participants').first().screenshot({ path: `${DIRECTORY}/participants-${theme}-${width}.png`, animations: 'disabled' })
+    await screenshot(page.locator('.ev-participants').first(), { path: `${DIRECTORY}/participants-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
@@ -50,7 +50,7 @@ test.describe('in Japanese', () => {
       await expect(card.getByText('マージなし').first()).toBeVisible()
       await expect(card.getByText('返信待ち（下限）').first()).toBeVisible()
       await card.scrollIntoViewIfNeeded()
-      await card.screenshot({ path: `${DIRECTORY}/participants-ja-${theme}-375.png`, animations: 'disabled' })
+      await screenshot(card, { path: `${DIRECTORY}/participants-ja-${theme}-375.png`, animations: 'disabled' })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       // Nothing inside the card is wider than the card: a long word that does not break would push out of it.
       expect(await card.evaluate((element) => Array.from(element.querySelectorAll('*')).filter((child) => child.getBoundingClientRect().right > element.getBoundingClientRect().right + 1).length)).toBe(0)
