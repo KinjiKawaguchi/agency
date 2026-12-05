@@ -15,6 +15,7 @@ pub mod budget;
 pub mod client_api;
 mod conversation_files;
 mod data_format;
+pub mod diagnostics;
 pub mod files;
 pub mod funding;
 pub mod github;
