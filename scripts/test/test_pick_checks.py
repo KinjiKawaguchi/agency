@@ -57,7 +57,7 @@ EXAMPLES = {
     'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
-    'the code the TLA+ model of the held owner change stands for': ('crates/agency-core/src/pending_root.rs', {'rust', 'mutation', 'proofs'}),
+    'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo'}),
@@ -291,8 +291,8 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertIn('mutation', selected(path))
 
-    def test_the_code_the_owner_change_model_stands_for_runs_the_model(self):
-        for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'):
+    def test_the_code_the_models_stand_for_runs_the_models(self):
+        for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'rust', 'mutation', 'proofs', 'e2e'})
         self.assertEqual(selected('scripts/test/test_check_tla.py'), {'proofs', 'repo'})
