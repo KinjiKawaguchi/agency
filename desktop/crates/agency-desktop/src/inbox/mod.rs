@@ -6,6 +6,8 @@ mod filters;
 mod item;
 #[cfg(test)]
 mod item_tests;
+#[cfg(test)]
+mod key_tests;
 mod rows;
 #[cfg(test)]
 mod tests;
@@ -14,11 +16,11 @@ mod titles;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_inbox::{AccountKey, Inbox, ItemKey, List};
+use desktop_inbox::{AccountKey, Inbox, ItemKey, List, Step};
 use desktop_words::Words;
 use gpui::{
-    Div, Entity, FocusHandle, FontWeight, ScrollHandle, Subscription, Task, Window, div, point,
-    prelude::*, px,
+    Div, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, ScrollHandle, Subscription,
+    Task, Window, div, point, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, Sizable,
@@ -60,6 +62,9 @@ pub struct InboxView {
     title_focus: FocusHandle,
     /// The row the open item came from, focused again when the owner goes back to the list.
     row_focus: FocusHandle,
+    /// The inbox as a whole: j and k reach it from anywhere inside it, and it holds the focus when what had it is
+    /// no longer drawn.
+    focus: FocusHandle,
     item_scroll: ScrollHandle,
     /// Milliseconds since the Unix epoch, for how long ago a post came.
     clock: fn() -> i64,
@@ -88,6 +93,8 @@ impl InboxView {
                 cx.notify();
             }
         });
+        let focus = cx.focus_handle();
+        window.focus(&focus);
         Self {
             inbox: Inbox::new(account),
             words,
@@ -98,6 +105,7 @@ impl InboxView {
             opened: Opened::default(),
             title_focus: cx.focus_handle(),
             row_focus: cx.focus_handle(),
+            focus,
             item_scroll: ScrollHandle::new(),
             clock: system_millis,
             _subscriptions: vec![subscription],
@@ -121,6 +129,39 @@ impl InboxView {
         self.opened.is_shown = false;
         window.focus(&self.row_focus);
         cx.notify();
+    }
+
+    /// j opens the next request and k the one before, in the list's order, as the web's desk does. A key with a
+    /// modifier, or typed in the search (where an input method composes), is left alone.
+    fn step_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let step = match event.keystroke.key.as_str() {
+            "j" => Step::Next,
+            "k" => Step::Previous,
+            _ => return,
+        };
+        if event.keystroke.modifiers.modified()
+            || self.search.read(cx).focus_handle(cx).is_focused(window)
+        {
+            return;
+        }
+        if let Some(key) = self.inbox.step(step) {
+            self.open_item(&key, window, cx);
+            cx.stop_propagation();
+        }
+    }
+
+    /// The open item's title and its row leave the window with the item, as a read or a condition takes it away:
+    /// the inbox then takes the focus, so that the keys still reach it.
+    fn keep_focus(&self, is_wide: bool, shows_item: bool, window: &mut Window) {
+        let selected = self.inbox.selected();
+        let title_drawn = selected.is_some() && (is_wide || shows_item);
+        let row_drawn =
+            selected.is_some_and(|row| self.inbox.expanded(row.group)) && (is_wide || !shows_item);
+        if (self.title_focus.is_focused(window) && !title_drawn)
+            || (self.row_focus.is_focused(window) && !row_drawn)
+        {
+            window.focus(&self.focus);
+        }
     }
 
     /// The development node's inbox, read with the executable's own identity. The account stands in for sign-in.
@@ -167,57 +208,37 @@ impl InboxView {
         cx.notify();
     }
 
+    /// The title and "Read again". No sentence of counts stands under it, as on the web and the iPhone (#2028).
     fn heading(&self, cx: &mut Context<Self>) -> Div {
-        let (summary, can_reread) = match self.inbox.list() {
+        let can_reread = matches!(
+            self.inbox.list(),
             List::Read {
-                summary,
                 failure: None,
                 rereading: false,
                 ..
-            } => (summary, true),
-            List::Read { summary, .. } => (summary, false),
-            List::Loading | List::Unreadable(_) => (None, false),
-        };
-        let summary = summary.map(|summary| {
-            self.words
-                .summary(&summary.requests.to_string(), &summary.waiting.to_string())
-        });
+            }
+        );
         div()
             .flex()
-            .flex_col()
-            .gap_1()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_2()
             .child(
                 div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_2xl()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.words.title()),
-                    )
-                    // A failed read offers its own "Read again"; a read under way has nothing to offer.
-                    .when(can_reread, |el| {
-                        el.child(
-                            Button::new("inbox-reread")
-                                .debug_selector(|| "inbox-reread".into())
-                                .ghost()
-                                .small()
-                                .label(self.words.retry())
-                                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                        )
-                    }),
+                    .text_2xl()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(self.words.title()),
             )
-            .when_some(summary, |el, summary| {
+            // A failed read offers its own "Read again"; a read under way has nothing to offer.
+            .when(can_reread, |el| {
                 el.child(
-                    div()
-                        .debug_selector(|| "inbox-summary".into())
-                        .text_color(cx.theme().muted_foreground)
-                        .whitespace_normal()
-                        .child(summary),
+                    Button::new("inbox-reread")
+                        .debug_selector(|| "inbox-reread".into())
+                        .ghost()
+                        .small()
+                        .label(self.words.retry())
+                        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
                 )
             })
     }
@@ -259,8 +280,11 @@ impl Render for InboxView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_wide = window.viewport_size().width >= item::WIDE;
         let shows_item = !is_wide && self.opened.is_shown && self.inbox.selected().is_some();
+        self.keep_focus(is_wide, shows_item, window);
         let page = div()
             .id("inbox")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::step_key))
             .size_full()
             .flex()
             .justify_center()

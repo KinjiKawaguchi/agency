@@ -1,6 +1,7 @@
 //! Bounded verification of acceptance gates. Assumptions are in docs/proto-proofs.md.
 #![allow(dead_code)] // Stub functions are referenced by Kani attributes.
 
+mod agent_unit;
 mod message_body;
 mod messages;
 #[cfg(kani)]
@@ -31,6 +32,7 @@ fn document(version: u64, signature: &str, prev: Option<String>) -> SignedOrg {
         signature: signature.into(),
         unit: None,
         sequence: None,
+        note: None,
     }
 }
 

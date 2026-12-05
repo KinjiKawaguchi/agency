@@ -48,6 +48,7 @@ AREA_JOBS = {
 ADVISORY_AREA_JOBS = {
     'mutation': ('area-mutation-rust', 'area-mutation-web'),
     'proofs': ('area-proofs-kani', 'area-proofs-tla'),
+    'macos': ('area-macos',),
 }
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)

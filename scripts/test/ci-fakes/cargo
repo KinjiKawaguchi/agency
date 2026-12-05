@@ -24,7 +24,7 @@
 #   FAKE_LIST_JUNK   the listing is not JSON
 #   FAKE_LIST_EMPTY  the listing is empty, as cargo-mutants answers a change that no mutant is made of in the workspace
 #   (FAKE_LIST_FILE: the file the one listed mutant is in, as the workspace cargo-mutants runs in names it; FAKE_MUTANT_DIR: the folder of the mutants it judges)
-#   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON,
+#   (for `cargo run` of scripts/ci/rust-items: it prints no item, no mark and no declaration for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON,
 #    FAKE_ITEMS_TESTS says every line of the file is code compiled for tests only)
 echo "$*" >> "${FAKE_STATE:?}/calls"
 echo "$PWD" >> "${FAKE_STATE}/dirs"
@@ -38,7 +38,7 @@ if [ "${1:-}" = run ]; then
   separator=""
   tests='[]'
   [ -z "${FAKE_ITEMS_TESTS:-}" ] || tests='[{"start":[1,1],"end":[9999,1]}]'
-  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[],"tests":%s}' "${separator}" "${file}" "${tests}"; separator=","; done
+  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[],"declarations":[],"tests":%s}' "${separator}" "${file}" "${tests}"; separator=","; done
   printf '}\n'
   exit 0
 fi
