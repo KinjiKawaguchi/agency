@@ -16,4 +16,4 @@ Change the web's wording first (the glossary decides the terms), then run from `
 node tools/inbox-words.mjs --write
 ```
 
-CI's Linux runner runs `node tools/inbox-words.mjs` without `--write`, which fails when the generated files differ from the web. It also runs the guard's refusal tests (`tools/inbox-words.test.mjs`), breaks each deciding line of the guard in turn (`tools/wording-mutants.mjs`) and requires the named test to fail. `ci/mutants.py` changes the generated Japanese failure title, the English singular and value insertion and requires the crate's Rust tests to fail.
+CI's `desktop-words` job (`.github/workflows/desktop-words.yml`, run for a change to the desktop or to the web's words it reads) runs `node tools/inbox-words.mjs` without `--write`, which fails when the generated files differ from the web. It also runs the guard's refusal tests (`tools/inbox-words.test.mjs`), breaks each deciding line of the guard in turn (`tools/wording-mutants.mjs`) and requires the named test to fail. `ci/mutants.py` changes the generated Japanese failure title, the English singular and value insertion and requires the crate's Rust tests to fail.

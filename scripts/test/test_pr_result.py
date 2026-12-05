@@ -33,7 +33,8 @@ WORKFLOW_OF = {
     'area-android-inbox': 'android-inbox.yml',
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
-    'area-desktop-installer': 'desktop-windows-installer.yml',
+    'area-desktop-installer': 'desktop-words.yml',
+    'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
     'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
@@ -58,6 +59,13 @@ class Verdict(unittest.TestCase):
     def test_what_was_picked_passed_and_the_rest_was_left_out(self) -> None:
         ok, lines = RESULT.verdict(run_needs({'rust', 'e2e'}))
         self.assertTrue(ok, lines)
+
+    def test_the_desktop_stand_in_is_judged_with_the_desktop(self) -> None:
+        # pr.yml keeps a job named area-desktop-installer, which runs the words check, until the follow-up of agency#2342 removes it.
+        self.assertTrue(RESULT.verdict(run_needs({'desktop', 'desktop-words'}))[0])
+        ok, lines = RESULT.verdict(run_needs({'desktop', 'desktop-words'}, {'area-desktop-installer': 'skipped'}))
+        self.assertFalse(ok)
+        self.assertTrue(any('area-desktop-installer' in line for line in lines), lines)
 
     def test_a_change_that_picks_nothing_still_passes(self) -> None:
         ok, lines = RESULT.verdict(run_needs(set()))
