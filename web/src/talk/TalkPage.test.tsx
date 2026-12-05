@@ -462,7 +462,7 @@ describe('who is offered the page', () => {
     renderApp({ path: '/talk', node, client, enrolled: true })
     // A hosted member's pages are their decisions and their devices: the page is not opened, and the menu has no Talk.
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Agents you can talk to' })).not.toBeInTheDocument())
-    expect(await screen.findByRole('link', { name: /Decisions/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Inbox/ })).toBeInTheDocument()
     expect(talkTab()).not.toBeInTheDocument()
     expect(asked).not.toContain('/api/conversations')
   })

@@ -70,7 +70,7 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await expect(page.getByText(/This device is added\./)).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText(`Its id is d-${code.replaceAll('-', '')}.`)).toBeVisible()
 
-  await page.getByRole('link', { name: 'Decisions' }).click()
+  await page.getByRole('link', { name: 'Inbox' }).click()
   await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // A browser that has not turned the confirmation off is asked first, as a first decision is.
