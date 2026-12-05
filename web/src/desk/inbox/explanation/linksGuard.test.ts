@@ -1,0 +1,27 @@
+import { readdirSync, readFileSync } from 'node:fs'
+
+// The links of an explanation (agency#2307): the web addresses in its free text are links, and only through `LinkedText`, which makes a link only of what
+// `openableUrl` allows; a mock is drawn in its own frame and makes none. A file here that drew an anchor, set an address or read text as Markdown or HTML would make
+// links by another rule, so none does.
+const DIR = 'src/desk/inbox/explanation'
+const sources = readdirSync(DIR)
+  .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+  .map((name) => ({ name, text: readFileSync(`${DIR}/${name}`, 'utf8') }))
+
+describe('the links of an explanation', () => {
+  it('are drawn only through LinkedText: no file of the explanation draws an anchor, sets an address or reads Markdown or HTML of the author’s', () => {
+    expect(sources.length).toBeGreaterThan(5)
+    for (const { name, text } of sources) {
+      expect(text, name).not.toMatch(/<a[\s>]/)
+      expect(text, name).not.toMatch(/\bhref\b|dangerouslySetInnerHTML|react-markdown|markdown\/Markdown/)
+    }
+  })
+
+  it('come from LinkedText in the parts and the background, and not in the mock’s frame', () => {
+    const importers = sources.filter(({ text }) => text.includes("from '../../../links/LinkedText'")).map(({ name }) => name)
+    expect(importers.sort()).toEqual(['ExplanationView.tsx', 'PartViews.tsx'])
+    const mock = sources.find(({ name }) => name === 'MockFrame.tsx')?.text
+    expect(mock).toContain('sandbox')
+    expect(mock).not.toContain('LinkedText')
+  })
+})
