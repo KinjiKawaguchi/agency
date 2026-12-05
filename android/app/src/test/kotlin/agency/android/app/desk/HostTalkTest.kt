@@ -18,7 +18,7 @@ class HostTalkTest {
             val host = HostTalk(this, StandardTestDispatcher(testScheduler))
             var pending: Continuation<ConversationClient>? = null
             host.open { suspendCoroutine { pending = it } }; runCurrent()
-            assertTrue(host.state.value.reading)
+            assertTrue(host.state.value.read is agency.android.client.reading.Reading.Loading)
             host.hide(); pending!!.resume(client); runCurrent()
             assertFalse(host.state.value.visible); assertNull(host.state.value.client)
             host.open { client }; advanceUntilIdle()

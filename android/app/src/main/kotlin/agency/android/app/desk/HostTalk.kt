@@ -1,6 +1,7 @@
 package agency.android.app.desk
 
 import agency.android.client.talk.*
+import agency.android.client.reading.Reading
 import agency.android.talk.conversation.ReadMarkGate
 import agency.android.app.enrollment.AccountChanged
 import kotlinx.coroutines.*
@@ -8,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class HostTalkState(
-    val visible: Boolean = false, val reading: Boolean = false,
+    val visible: Boolean = false, val read: Reading<ConversationClient, Nothing> = Reading.Loading,
     val client: ConversationClient? = null, val selected: ConversationKey? = null,
     val readMarks: ReadMarkGate = ReadMarkGate(),
     val problem: HostProblem? = null, val denied: Boolean = false, val refresh: Long = 0,
@@ -24,21 +25,21 @@ internal class HostTalk(private val scope: CoroutineScope, private val io: Corou
     private var generation = 0L
 
     fun open(read: suspend () -> ConversationClient) {
-        if (state.value.denied || state.value.reading) return
+        if (state.value.denied || state.value.read is Reading.Loading) return
         val turn = ++generation
         job?.cancel()
-        mutable.value = HostTalkState(visible = true, reading = true)
+        mutable.value = HostTalkState(visible = true, read = Reading.Loading)
         job = scope.launch {
             try {
                 val client = withContext(io) { read() }
                 if (turn != generation) return@launch
                 if (client.isGuest) deny()
-                else mutable.value = HostTalkState(visible = true, client = client)
+                else mutable.value = HostTalkState(visible = true, client = client, read = Reading.Complete(client))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 if (turn != generation) return@launch
                 if (error is AccountChanged) { reset(); accountChanged() }
-                else mutable.value = HostTalkState(visible = true, problem = hostProblem(error))
+                else mutable.value = HostTalkState(visible = true, read = Reading.Unreadable(emptyList()), problem = hostProblem(error))
             }
         }
     }

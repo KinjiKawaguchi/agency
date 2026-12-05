@@ -32,7 +32,7 @@ internal fun HostTalkScreen(state: HostTalkState, model: HostModel, interactive:
     if (client != null) TalkWorkspace(client, state.selected, model.talk::select, model.talk::deny, modifier,
         active = resumed && LocalWindowInfo.current.isWindowFocused && interactive, refresh = state.refresh, readMarks = state.readMarks)
     else Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.read is agency.android.client.reading.Reading.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.problem?.let {
             ProblemText(it)
             TextButton(onClick = model::openTalk, enabled = interactive) { Text(stringResource(R.string.read_again)) }

@@ -33,7 +33,7 @@ class HostTalkScreenTest {
             compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
             compose.onNodeWithText("Talk").performClick()
             compose.waitForIdle()
-            compose.runOnIdle { assertFalse(model.talk.state.value.reading) }
+            compose.runOnIdle { assertFalse(model.talk.state.value.read is agency.android.client.reading.Reading.Loading) }
             compose.onNodeWithText("Agents").assertExists()
             compose.onNodeWithText("Make a key?").assertDoesNotExist()
             compose.onNodeWithText("Decisions").performClick()
