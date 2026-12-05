@@ -27,7 +27,8 @@ MOVED = 'freccia-linux'
 SMALL_LABEL = 'freccia-small'
 SMALL = {
     ('apple.yml', 'apple-scripts'), ('criteria.yml', 'criteria-held'), ('pr-changes.yml', 'pr-changes'), ('pr.yml', 'changes'), ('pr.yml', 'pr-result'),
-    ('repo.yml', 'conflict-markers'), ('repo.yml', 'doc-translations'), ('repo.yml', 'vectors-append-only'), ('repo.yml', 'words'), ('workflows.yml', 'workflow-lint'),
+    ('repo.yml', 'conflict-markers'), ('repo.yml', 'doc-translations'), ('repo.yml', 'linux-packaging-scripts'), ('repo.yml', 'linux-release-scripts'), ('repo.yml', 'linux-scripts'),
+    ('repo.yml', 'vectors-append-only'), ('repo.yml', 'words'), ('workflows.yml', 'workflow-lint'),
 }
 # The jobs that carry the expression, and the hosted runner each had before: adding one is a decision (the check of which jobs may is test_self_hosted_routing.py).
 CARRIERS = {
@@ -36,7 +37,8 @@ CARRIERS = {
     ('mutation-rust.yml', 'client-protocol'): 'ubuntu-latest', ('mutation-web.yml', 'mutation-web'): 'ubuntu-latest', ('pr-changes.yml', 'pr-changes'): 'ubuntu-latest',
     ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest', ('proto-kani.yml', 'proto-kani'): 'ubuntu-24.04',
     ('repo.yml', 'conflict-markers'): 'ubuntu-latest', ('repo.yml', 'words'): 'ubuntu-latest', ('repo.yml', 'vectors-append-only'): 'ubuntu-latest',
-    ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
+    ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('repo.yml', 'linux-packaging-scripts'): 'ubuntu-latest', ('repo.yml', 'linux-release-scripts'): 'ubuntu-latest',
+    ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
 }
 REPO = 'acme/app'
