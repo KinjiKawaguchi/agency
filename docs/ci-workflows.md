@@ -57,7 +57,7 @@ How they fit together:
 | `release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release builds of the node for Linux: tarball, Debian package, lists of what it is made of, and signed checksums for a tag. |
 | `repo.yml` | `workflow_call`, `workflow_dispatch` | The text checks (conflict markers, words, doc translations), the append-only test vectors, the tests of the scripts, and the snapshot of the newest release. |
 | `resolve-ref.yml` | `workflow_call` | Names the commit a release workflow builds, once, so that every job of a release builds the same one. |
-| `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format, the tests of the workspace, clippy and the generated TypeScript bindings. |
+| `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format and clippy (`lint`), the tests of the workspace in three parts, each building only its own test binaries (`test`, parts from `scripts/ci/rust_test_parts.py`), and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
 | `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change and of a seat's claim, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
