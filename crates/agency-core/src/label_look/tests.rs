@@ -157,6 +157,7 @@ fn org_with_external(label: &str) -> OrgDefinition {
         label: label.into(),
         ask_about: vec![],
         relays: vec![],
+        added_by: None,
     }];
     body
 }

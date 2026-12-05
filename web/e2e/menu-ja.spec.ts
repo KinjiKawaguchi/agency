@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 // The Japanese names of the menu say what each screen is for (docs/glossary.md, "Menu and screen names"); the menu has to hold them at every width.
 const DIRECTORY = 'e2e-screenshots'
@@ -29,12 +29,12 @@ for (const [theme, width, height] of [['light', 1280, 800], ['dark', 1280, 800],
     for (const name of ['単位', 'メンバーの作業状況', 'チームの状況']) await expect(group.getByRole('link', { name })).toBeVisible()
     await expectEveryEntryInSight(page, width)
     expect(await pageScrollsSideways(page)).toBe(false)
-    await page.screenshot({ path: `${DIRECTORY}/menu-ja-organization-${theme}-${width}.png`, clip: { x: 0, y: 0, width, height: 240 }, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/menu-ja-organization-${theme}-${width}.png`, clip: { x: 0, y: 0, width, height: 240 }, animations: 'disabled' })
     await page.goto(`/costs?lang=ja&theme=${theme}`)
     const results = page.getByRole('navigation', { name: '組織のページ' })
     for (const name of ['費用', '評価', 'ライブ', 'KPI']) await expect(results.getByRole('link', { name })).toBeVisible()
     await expectEveryEntryInSight(page, width)
     expect(await pageScrollsSideways(page)).toBe(false)
-    await page.screenshot({ path: `${DIRECTORY}/menu-ja-results-${theme}-${width}.png`, clip: { x: 0, y: 0, width, height: 240 }, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/menu-ja-results-${theme}-${width}.png`, clip: { x: 0, y: 0, width, height: 240 }, animations: 'disabled' })
   })
 }

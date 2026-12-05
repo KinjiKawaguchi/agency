@@ -104,15 +104,26 @@ pub struct InboxRequest<'a> {
     pub request: &'a Request,
 }
 
-/// A complete successful read. Refresh failures must leave the app's last good read intact.
+/// A team of /api/me whose read failed, by the ids /api/me gave, with the kind of failure. It has no rows and no
+/// counts: it is never read as a team with nothing in it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FailedTeam {
+    pub org: String,
+    pub team: String,
+    pub error: Error,
+}
+
+/// A read of /api/me and of every team it lists: each team either read or failed, never both, never left out.
+/// Refresh failures must leave the app's last good read intact.
 #[derive(Clone, Debug)]
 pub struct InboxSnapshot {
     me: Me,
     teams: Vec<TeamSnapshot>,
+    failed: Vec<FailedTeam>,
 }
 
 impl InboxSnapshot {
-    pub(crate) fn new(me: Me, teams: Vec<TeamSnapshot>) -> Result<Self> {
+    pub(crate) fn new(me: Me, teams: Vec<TeamSnapshot>, failed: Vec<FailedTeam>) -> Result<Self> {
         let expected: BTreeSet<_> = me
             .orgs
             .iter()
@@ -122,14 +133,31 @@ impl InboxSnapshot {
                     .map(move |team| (org.id.as_str(), team.id.as_str()))
             })
             .collect();
-        let actual: BTreeSet<_> = teams
+        let actual: Vec<_> = teams
             .iter()
             .map(|team| (team.view.org.as_str(), team.view.team.as_str()))
+            .chain(
+                failed
+                    .iter()
+                    .map(|team| (team.org.as_str(), team.team.as_str())),
+            )
             .collect();
-        if actual != expected || teams.len() != expected.len() {
+        if actual.iter().copied().collect::<BTreeSet<_>>() != expected
+            || actual.len() != expected.len()
+        {
             return Err(Error::InvalidResponse);
         }
-        Ok(Self { me, teams })
+        Ok(Self { me, teams, failed })
+    }
+
+    /// The teams whose read failed, in the order /api/me lists them.
+    pub fn failed_teams(&self) -> &[FailedTeam] {
+        &self.failed
+    }
+
+    /// Whether every team was read: only then do the inbox's numbers count everything.
+    pub fn is_complete(&self) -> bool {
+        self.failed.is_empty()
     }
 
     pub fn me(&self) -> &Me {
