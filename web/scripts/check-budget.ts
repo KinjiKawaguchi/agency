@@ -1,9 +1,10 @@
-// Weighs the built client (dist/) and fails when it is over the budget (budget.json). Run by `npm run build`; `--table` prints the
+// Weighs the built client (dist/) and fails when it is over the budget (web/budget/, one limit to a file). Run by `npm run build`; `--table` prints the
 // numbers and never fails, for a reader who wants them.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
-import { ceilingUsed, chunkName, loadOf, overBudget, staticImports, type Asset, type Budget } from '../src/perf/budget.ts'
+import { budgetFromFiles, budgetProblems, ceilingUsed, chunkName, loadOf, staticImports, type Asset } from '../src/perf/budget.ts'
+import { readBudgetFiles } from './budgetFiles.ts'
 
 const dist = join(import.meta.dirname, '..', 'dist')
 const index = readFileSync(join(dist, 'index.html'), 'utf8')
@@ -27,12 +28,12 @@ for (const one of assets) {
   console.log(`${one.isInitial ? 'every page ' : 'on demand  '}${chunkName(one.file).padEnd(22)} ${kb(one.raw)} ${kb(one.gzip)} ${kb(brotli)} ${takes}`)
 }
 if (process.argv.includes('--table')) process.exit(0)
-const budget = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget.json'), 'utf8')) as Budget
-const found = overBudget(assets, budget)
+const budget = budgetFromFiles(readBudgetFiles(join(import.meta.dirname, '..', 'budget')))
+const found = budgetProblems(assets, budget)
 if (found.length > 0) {
-  console.error(`\nThe client is over its budget (web/budget.json):\n- ${found.join('\n- ')}\nIf the weight is meant, say so in budget.json in the same pull request.`)
+  console.error(`\nThe client does not meet its budget (web/budget/):\n- ${found.join('\n- ')}\nIf the weight is meant, say so in its file of web/budget/ in the same pull request.`)
   process.exit(1)
 }
-console.log('Within the budget (web/budget.json).')
+console.log('Within the budget (web/budget/).')
 const used = ceilingUsed(assets, budget)
 if (used >= 0.9) console.log(`Note: all the script is ${Math.round(used * 100)}% of its ceiling (totalJsGzip). It is a ceiling with room, looked at when a release is made (docs/releasing.md); a pull request need not move it.`)
