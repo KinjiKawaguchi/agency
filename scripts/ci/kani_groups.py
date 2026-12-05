@@ -2,8 +2,8 @@
 """The groups the Kani proofs of the protocol crate run in, one job each (agency#2484).
 
 `scripts/ci/kani-groups.json` names the harnesses of each group, as `proofs::<file>::<function>`: a suffix of the harness's path, which `cargo kani --harness`
-takes as a filter. The groups are set from the time each harness takes (a run of 12/05 on the self-hosted runner: 40, 23, 21, 16 and 5 seconds of proof, each
-with about 8 seconds of code generation, and one minute of set-up and compilation in each job), so that every job ends in about a hundred seconds there.
+takes as a filter. The groups are set from the time each harness takes (26, 17, 23, 21, 16 and 5 seconds of proof on one machine, each with several seconds of code
+generation, and about a minute of set-up and compilation in each job), so that no job holds much more than another.
 
   kani_groups.py check               fail unless the groups together name exactly the harnesses written in the crate, each once
   kani_groups.py harness-args GROUP  the arguments of cargo kani that select the group, one to a line
