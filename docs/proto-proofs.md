@@ -120,13 +120,15 @@ a new harness is added to a group in the same pull request or the proofs fail; a
 job fails unless Kani verified exactly the harnesses of its group. A group added to the
 file is added to the matrix of `proto-kani.yml` (`scripts/test/test_kani_groups.py`).
 
-The verifier (its bundle, the toolchain it installs and its two programs, under the version) and the build of the crate's
-dependencies under Kani (`target/kani`, one entry for each week) are kept in caches that only a run of main saves
-(`.github/actions/cache-on-main`); a job restores them and compiles the crate itself, so that it installs and builds only
-what the cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save them,
-and by hand (`gh workflow run proto-kani.yml --ref main`) to renew the build, which GitHub drops after
-seven days without a read. A new version of the verifier is a change of `KANI_VERSION` and `KANI_TOOLCHAIN` in `proto-kani.yml` (the toolchain
-is the name `cargo kani setup` prints when it installs it).
+The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
+main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
+cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save it, and by hand
+(`gh workflow run proto-kani.yml --ref main`) to renew it, since GitHub drops an entry after seven days without a read. The
+verifier is installed in every job and not cached: in twelve runs on the thalys runners restoring its 378 MB entry took 17 to 51 s
+(24 s the median, 27 s the mean), against 30 to 34 s to install it, a gain too small and too uneven for an entry of that size
+in a repository's 10 GB of caches (on freccia a job installs it in 15 to 27 s, and does not restore the cache). A new version of
+the verifier is a change of `KANI_VERSION` and `KANI_TOOLCHAIN` in `proto-kani.yml` (the toolchain is the name `cargo kani setup`
+prints when it installs it).
 
 ## Mutation checks
 

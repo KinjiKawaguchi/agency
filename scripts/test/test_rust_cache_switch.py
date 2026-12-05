@@ -51,10 +51,10 @@ class TheSwitch(unittest.TestCase):
 
 
 class TheProofsCachesObeyIt(unittest.TestCase):
-    """The verifier and the build of the Kani proofs (proto-kani.yml) are caches of their own, and a runner that turns the Rust cache off turns them off too: on a
-    freccia runner a restore ran at about 3 MB/s, so that the 1.1 GB of the verifier would take longer than installing it (agency#2494)."""
+    """The build of the Kani proofs (proto-kani.yml) is a cache of its own, and a runner that turns the Rust cache off turns it off too: on a freccia runner a
+    restore ran at about 3 MB/s (agency#2494)."""
 
-    CACHES = ('Restore the verifier', 'Restore the build of main')
+    CACHES = ('Restore the build of main',)
 
     def cache_step(self, name: str) -> dict:
         return next(s for s in PROOFS if s.get('name', '').startswith(name))
@@ -76,7 +76,7 @@ class TheProofsCachesObeyIt(unittest.TestCase):
             self.assertLess(switch, PROOFS.index(self.cache_step(name)), names)
 
     def test_the_proof_step_does_not_depend_on_a_cache(self) -> None:
-        # With both caches off the job installs the verifier and builds, as it did before them: nothing after them reads their outputs.
+        # With the cache off the job builds, as it did before it: nothing after them reads their outputs.
         for name in self.CACHES:
             self.assertNotIn('id', self.cache_step(name))
         text = yaml.safe_dump([s for s in PROOFS if s.get('name', '').startswith(('Install', 'Prove'))])
