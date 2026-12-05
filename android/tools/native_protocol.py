@@ -43,15 +43,19 @@ def build_native(output: Path, env: dict[str, str]) -> dict:
     target = Path(env["CARGO_TARGET_DIR"])
     manifest = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
     cargo = ["cargo", "build", "--locked", "--manifest-path", manifest, "--release"]
-    host_time = run(cargo + ["--lib", "--features", "bindgen", "--bin", "uniffi-bindgen"],
-                    env, output / "logs/rust-host.log")
+    host_time = run(cargo + ["--lib", "--features", "bindgen"], env, output / "logs/rust-host.log")
+    # The generator is a tool of the build and is not shipped: what it writes is read from the library's metadata, so the
+    # release profile's whole-program optimization (a minute of linking) buys nothing for it, and the development profile
+    # reuses what `cargo test --all-features` built.
+    generator_time = run(["cargo", "build", "--locked", "--manifest-path", manifest, "--features", "bindgen",
+                          "--bin", "uniffi-bindgen"], env, output / "logs/rust-generator.log")
     host = output / "host-libs"
     host.mkdir(exist_ok=True)
     shutil.copy2(target / "release" / LIBRARY, host / LIBRARY)
-    run([str(target / "release/uniffi-bindgen"), "generate", "--no-format", "--library",
+    run([str(target / "debug/uniffi-bindgen"), "generate", "--no-format", "--library",
          str(host / LIBRARY), "--language", "kotlin", "--out-dir", str(output / "generated")],
         env, output / "logs/bindgen.log")
-    metrics = {"host_and_generator_seconds": host_time}
+    metrics = {"host_and_generator_seconds": round(host_time + generator_time, 2)}
     tools = Path(env["ANDROID_HOME"]) / f"ndk/{NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
     for triple, abi in [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]:
         linker = str(tools / f"{triple}26-clang")
