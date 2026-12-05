@@ -1,5 +1,7 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
+
 import agency.android.app.*
 import agency.android.app.admission.*
 import agency.android.app.admission.credentials.*
@@ -56,7 +58,7 @@ class HostCredentialRecoveryTest {
         advanceUntilIdle()
         model.departure.request()
         advanceUntilIdle()
-        assertEquals(DisconnectPrompt.Confirm(DisconnectSnapshot(null)), model.departure.state.value)
+        assertEquals(disconnectConfirmation(DisconnectSnapshot(null)), model.departure.state.value)
         model.departure.cancel()
         assertEquals(0, admission.removals)
         assertEquals(listOf(fixture.kept), store.entries)

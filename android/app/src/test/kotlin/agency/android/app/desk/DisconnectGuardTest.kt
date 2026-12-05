@@ -1,5 +1,7 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
+
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.Assert.*
@@ -14,7 +16,7 @@ class DisconnectGuardTest {
             guard.request(); runCurrent()
             assertEquals(if (ids == emptySet<String>()) 1 else 0, leaves)
             if (ids != emptySet<String>()) {
-                assertEquals(ids?.size, (guard.state.value as DisconnectPrompt.Confirm).snapshot.count)
+                assertEquals(ids?.size, (guard.state.value as Reading.Complete).value.count)
                 guard.confirm(); runCurrent()
                 assertEquals(1, leaves)
             }
@@ -29,11 +31,11 @@ class DisconnectGuardTest {
         ids = setOf("b")
         guard.confirm(); runCurrent()
         assertEquals(0, leaves)
-        assertEquals(setOf("b"), (guard.state.value as DisconnectPrompt.Confirm).snapshot.ids)
+        assertEquals(setOf("b"), (guard.state.value as Reading.Complete).value.ids)
         ids = null
         guard.confirm(); runCurrent()
         assertEquals(0, leaves)
-        assertNull((guard.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertNull((guard.state.value as Reading.Complete).value.count)
         guard.confirm(); runCurrent()
         assertEquals(1, leaves)
     }

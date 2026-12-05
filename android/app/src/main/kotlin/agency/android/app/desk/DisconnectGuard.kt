@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
@@ -7,10 +8,9 @@ import kotlinx.coroutines.flow.*
 internal data class DisconnectSnapshot(val ids: Set<String>?) {
     val count: Int? get() = ids?.size
 }
-internal sealed interface DisconnectPrompt {
-    data object Checking : DisconnectPrompt
-    data class Confirm(val snapshot: DisconnectSnapshot) : DisconnectPrompt
-}
+internal typealias DisconnectPrompt = Reading<DisconnectSnapshot, Nothing>
+internal val DisconnectChecking: DisconnectPrompt = Reading.Loading
+internal fun disconnectConfirmation(snapshot: DisconnectSnapshot): DisconnectPrompt = Reading.Complete(snapshot)
 
 /** The inspector calls back while holding the delivery gate, so confirmation and invalidation are atomic. */
 internal class DisconnectGuard(
@@ -30,7 +30,7 @@ internal class DisconnectGuard(
     }
 
     fun confirm() {
-        val previous = (current.value as? DisconnectPrompt.Confirm)?.snapshot ?: return
+        val previous = (current.value as? Reading.Complete)?.value ?: return
         check(previous)
     }
 
@@ -42,11 +42,11 @@ internal class DisconnectGuard(
     }
 
     private fun check(previous: DisconnectSnapshot?) {
-        current.value = DisconnectPrompt.Checking
+        current.value = DisconnectChecking
         work = jobs.launch {
             inspect { fresh ->
                 if (fresh.count == 0 || (previous != null && fresh == previous)) leave(destination)
-                else current.value = DisconnectPrompt.Confirm(fresh)
+                else current.value = disconnectConfirmation(fresh)
             }
         }
     }
