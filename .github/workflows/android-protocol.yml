@@ -1,18 +1,6 @@
 name: android-protocol
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-protocol.yml'
-      - 'android/protocol-probe/**'
-      - 'android/protocol/consumer-rules.pro'
-      - 'android/tools/native_protocol.py'
-      - 'android/tools/gradle_retry.py'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'testdata/vectors.json'
-      - '.github/actions/**'
   push:
     branches: [main]
     paths:

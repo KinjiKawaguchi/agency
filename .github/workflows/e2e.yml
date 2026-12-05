@@ -12,8 +12,16 @@ permissions:
 jobs:
   # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
   # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
+  #
+  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into four parts (`playwright test --shard`),
+  # each in a job of its own with its own mock node, so that the checks end in a quarter of the test time plus one set-up. The tests in Firefox and
+  # WebKit are a part of their own, run by the first job.
   browser:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,24 +42,25 @@ jobs:
         working-directory: web
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
-        run: npm run e2e
+          SHARD: ${{ matrix.shard }}/4
+        run: npm run e2e -- --shard="$SHARD"
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
         uses: ./.github/actions/flaky-summary
         with:
           name: e2e
       # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine).
-      - if: steps.web.outputs.present == 'true'
+      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
         name: Install Firefox and WebKit
         uses: ./.github/actions/playwright
         with:
           browsers: chromium firefox webkit
           cache: 'false'
-      - if: steps.web.outputs.present == 'true'
+      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
         name: Type-check the browser tests
         working-directory: web
         run: npx tsc --noEmit -p e2e-browsers
-      - if: steps.web.outputs.present == 'true'
+      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
         name: Run the browser tests
         working-directory: web
         run: npm run e2e:browsers
@@ -63,14 +72,14 @@ jobs:
       - if: always() && steps.web.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-screenshots
+          name: web-screenshots-${{ matrix.shard }}
           path: web/e2e-screenshots
           if-no-files-found: warn
           retention-days: 14
       - if: failure() && steps.web.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-e2e-report
+          name: web-e2e-report-${{ matrix.shard }}
           path: |
             web/e2e-report
             web/e2e-results
