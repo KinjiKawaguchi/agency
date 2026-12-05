@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 // A screenshot of every screen, in both themes, at desktop and phone width. CI keeps them as an artifact
 // so a reviewer can see what a change did to the screens without running the client.
@@ -41,7 +41,7 @@ for (const viewport of VIEWPORTS) {
         await expect(page.locator(screen.ready).first()).toBeVisible()
         // The layout holds: nothing makes the page itself scroll sideways.
         expect(await pageScrollsSideways(page)).toBe(false)
-        await page.screenshot({ path: `${DIRECTORY}/${screen.name}-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/${screen.name}-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
       })
     }
   }

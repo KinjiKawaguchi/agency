@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 // An explanation that the runtime replaces while the owner has the request open is shown before they decide: a plain note above the box asks them to read it again, and what sends waits.
 // CI keeps a screenshot of each width in both themes.
@@ -54,7 +54,7 @@ for (const width of WIDTHS) {
       await expect(page.getByText('The second agent now starts only after the release.')).toBeVisible()
       await expect(decide).toBeDisabled()
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/explanation-held-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/explanation-held-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
       await page.getByRole('button', { name: 'I have read it' }).click()
       await expect(note).toHaveCount(0)
       await expect(decide).toBeEnabled()

@@ -24,6 +24,7 @@ fn external(raw: &str) -> External {
         label: "Outside counsel".into(),
         ask_about: vec![],
         relays: vec![id("alice")],
+        added_by: None,
     }
 }
 

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The inbox's words are the web's, letter for letter: each is read from `web/src/i18n/ja/inbox.ts`, so that a change on either side fails here, and a word the web adds
-/// fails here until it is compared or named as not in the app yet.
+/// that the app does not draw yet does not fail here: the part that draws it compares it.
 @Suite("The inbox's words are the web's")
 struct InboxWordsTieTests {
     /// The web's key, and the app's word for it.
@@ -28,6 +28,7 @@ struct InboxWordsTieTests {
             ("applied.drop", ["acme"], W.drop("acme")),
             ("applied.clear", [], W.clearAll),
             ("applied.results", ["2", "5"], W.matches(2, of: 5)),
+            ("applied.matching", ["2"], W.matching(2)),
             ("applied.none", [], W.noMatches),
             ("card.from", ["Lead"], W.from("Lead")),
             ("card.waiting", ["2"], W.membersWaiting(2)),
