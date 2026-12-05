@@ -120,6 +120,20 @@ a new harness is added to a group in the same pull request or the proofs fail; a
 job fails unless Kani verified exactly the harnesses of its group. A group added to the
 file is added to the matrix of `proto-kani.yml` (`scripts/test/test_kani_groups.py`).
 
+What a harness costs a job on the loaded thalys runners (jobs of 12/05, medians; a job also spends about 100 s on set-up, the install and compiling the crate, whatever it proves):
+
+| Harness | Solver | Kani's preparation of it (about) | Together |
+| --- | --- | --- | --- |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` | 79 s | 55 s | 134 s |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_another` | 49 s | 55 s | 104 s |
+| `unit_authority_is_never_root` | 39 s | 45 s | 84 s |
+| `agent_unit_authority_is_never_root` | 68 s | 16 s | 84 s |
+| `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | 47 s | 12 s | 59 s |
+| `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
+
+A job of one harness takes about 100 s and what the table says for it, so the chain's account half (about 3.9 minutes) is the floor of
+the groups on those runners, and the other groups are set to stay at or under it. On the self-hosted runners every job takes 1.3 to 2.4 minutes.
+
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
 cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save it, and by hand
