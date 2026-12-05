@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+import re
 import unittest
 from pathlib import Path
 
@@ -17,9 +18,13 @@ def load(name: str) -> dict:
     return yaml.safe_load((WORKFLOWS / name).read_text())
 
 
-def triggers(document: dict) -> set[str]:
+def triggers_of(document: dict) -> dict:
     # YAML 1.1 reads the key `on` as the boolean True.
-    return set(document.get(True) or document.get('on'))
+    return document.get(True) or document.get('on')
+
+
+def triggers(document: dict) -> set[str]:
+    return set(triggers_of(document))
 
 
 PROTOTYPE = load('desktop-prototype.yml')
@@ -55,7 +60,7 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         job = MUTANTS['jobs']['mutants']
         self.assertEqual(job['runs-on'], 'ubuntu-24.04')
         self.assertEqual(job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
-        self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants'])
+        self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
         self.assertIn('workflow_call', triggers(MUTANTS))
 
     def test_the_captures_run_by_hand_only(self) -> None:
@@ -64,6 +69,25 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         callers = [f'{path.name}: {name}' for path in sorted(WORKFLOWS.glob('*.yml')) for name, job in (load(path.name).get('jobs') or {}).items()
                    if 'desktop-captures.yml' in str(job.get('uses', ''))]
         self.assertEqual(callers, [], 'no workflow calls the captures')
+
+
+class WhatAPushToMainRunsFor(unittest.TestCase):
+    def test_a_push_that_changes_a_crate_the_desktop_builds_from_outside_desktop_runs_its_checks(self) -> None:
+        # Read from the manifests: a path dependency outside desktop/ is built by the desktop, so a change to it is checked on main too.
+        outside = {}
+        for manifest in (ROOT / 'desktop' / 'crates').glob('*/Cargo.toml'):
+            for target in re.findall(r'path\s*=\s*"([^"]+)"', manifest.read_text()):
+                crate = (manifest.parent / target).resolve()
+                if not crate.is_relative_to(ROOT / 'desktop'):
+                    outside[crate.relative_to(ROOT).as_posix()] = '.workspace = true' in (crate / 'Cargo.toml').read_text()
+        self.assertIn('crates/agency-proto', outside, 'the manifests are read')
+        for name in ('desktop-prototype.yml', 'desktop-windows.yml'):
+            paths = triggers_of(load(name))['push']['paths']
+            for crate, inherits in outside.items():
+                with self.subTest(workflow=name, crate=crate):
+                    self.assertIn(f'{crate}/**', paths)
+                    if inherits:
+                        self.assertIn('Cargo.toml', paths, 'it takes versions from the root workspace')
 
 
 class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):
