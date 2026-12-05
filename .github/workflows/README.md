@@ -59,6 +59,6 @@ How they fit together:
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format, the tests of the workspace, clippy and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
-| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught; counted by `pr-result` when a change picks the proofs. |
+| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change and of a seat's claim, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |
