@@ -99,10 +99,10 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The `proto-kani` CI check is initially advisory: it is not a required ruleset
-check and `.github/advisory-checks` lists that exact name as advisory. A proof failure
-still appears as a failed job. It must not become a train requirement until its
-runtime and reproducibility have been reviewed.
+The proofs run as `area-proofs-kani / proto-kani` of `pr.yml` when a change picks
+the proofs area, and `pr-result` counts them: a proof that fails stops the pull
+request (agency#2013). Before that, as an advisory check, the job passed in each of
+its 23 last finished runs, in 2.5 minutes at the median and 6.2 at most.
 
 ## Mutation checks
 

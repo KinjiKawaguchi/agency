@@ -1,0 +1,103 @@
+"""The desktop's check workflows: what each runs and where, and the build cache of the desktop's own workspace."""
+
+from __future__ import annotations
+
+import posixpath
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / '.github' / 'workflows'
+SETUP_RUST = yaml.safe_load((ROOT / '.github' / 'actions' / 'setup-rust' / 'action.yml').read_text())
+
+
+def load(name: str) -> dict:
+    return yaml.safe_load((WORKFLOWS / name).read_text())
+
+
+def triggers(document: dict) -> set[str]:
+    # YAML 1.1 reads the key `on` as the boolean True.
+    return set(document.get(True) or document.get('on'))
+
+
+PROTOTYPE = load('desktop-prototype.yml')
+INBOX = PROTOTYPE['jobs']['inbox']
+MUTANTS = load('desktop-mutants.yml')
+CAPTURES = load('desktop-captures.yml')
+
+
+def step(name: str) -> dict:
+    return next(candidate for candidate in INBOX['steps'] if candidate.get('name') == name)
+
+
+def runs(document: dict) -> str:
+    return ' '.join(str(candidate.get('run', '')) for job in document['jobs'].values() for candidate in job['steps'])
+
+
+class WhatEachWorkflowRuns(unittest.TestCase):
+    def test_the_check_of_a_pull_request_runs_neither_the_deciding_line_mutants_nor_the_captures(self) -> None:
+        self.assertEqual(set(PROTOTYPE['jobs']), {'inbox'})
+        self.assertNotIn('ci/mutants.py', runs(PROTOTYPE))
+        self.assertNotIn('screenshots.sh', runs(PROTOTYPE))
+
+    def test_it_keeps_the_start_test_its_mutants_and_the_dependency_guard_on_every_runner(self) -> None:
+        for name in ('Test dependency guard and mutants', 'Break the start test and the packaging checks', 'Start the app once (--smoke)'):
+            with self.subTest(name):
+                self.assertNotIn('runner.os', str(step(name).get('if', '')))
+
+    def test_the_lint_runs_on_linux_only(self) -> None:
+        # desktop/ has no item that only Windows compiles; its platform switches are cfg! expressions, which compile both ways on every runner.
+        self.assertIn("runner.os == 'Linux'", step('Lint the workspace')['if'])
+
+    def test_the_deciding_line_mutants_are_a_linux_job_of_their_own_that_the_merge_train_skips(self) -> None:
+        job = MUTANTS['jobs']['mutants']
+        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertEqual(job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+        self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants'])
+        self.assertIn('workflow_call', triggers(MUTANTS))
+
+    def test_the_captures_run_by_hand_only(self) -> None:
+        self.assertEqual(triggers(CAPTURES), {'workflow_dispatch'})
+        self.assertIn('screenshots.sh', runs(CAPTURES))
+        callers = [f'{path.name}: {name}' for path in sorted(WORKFLOWS.glob('*.yml')) for name, job in (load(path.name).get('jobs') or {}).items()
+                   if 'desktop-captures.yml' in str(job.get('uses', ''))]
+        self.assertEqual(callers, [], 'no workflow calls the captures')
+
+
+class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):
+    def setup_step(self, job: dict) -> dict:
+        return next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')
+
+    def test_the_cache_is_on_for_linux_and_names_the_directory_the_workspace_builds_into(self) -> None:
+        self.assertEqual(self.setup_step(INBOX)['with'].get('cache'), "${{ runner.os == 'Linux' }}")
+        for document in (PROTOTYPE, MUTANTS, CAPTURES):
+            self.assertEqual(document['env']['CARGO_TARGET_DIR'], '${{ github.workspace }}/../desktop-target')
+
+    def test_the_target_the_cache_is_given_is_the_one_cargo_builds_into(self) -> None:
+        # Swatinem/rust-cache joins the target it is given to the directory of the workspace (`path.join(root, target)`), not to the checkout.
+        checkout = '/work/repo/repo'
+        for document in (PROTOTYPE, MUTANTS, CAPTURES):
+            for job in document['jobs'].values():
+                workspace_directory, target = (part.strip() for part in self.setup_step(job)['with']['workspaces'].split('->'))
+                cached = posixpath.normpath(posixpath.join(checkout, workspace_directory, target))
+                built = posixpath.normpath(document['env']['CARGO_TARGET_DIR'].replace('${{ github.workspace }}', checkout))
+                self.assertEqual(cached, built)
+
+    def test_only_the_check_saves_the_cache_on_main_and_the_others_read_it(self) -> None:
+        self.assertNotIn('save-cache', self.setup_step(INBOX)['with'])
+        self.assertEqual(SETUP_RUST['inputs']['save-cache']['default'], 'main')
+        for document in (MUTANTS, CAPTURES):
+            for job in document['jobs'].values():
+                self.assertEqual(self.setup_step(job)['with']['save-cache'], 'never')
+                self.assertEqual(self.setup_step(job)['with']['shared-key'], self.setup_step(INBOX)['with']['shared-key'])
+
+    def test_the_action_hands_the_workspaces_to_the_cache_and_defaults_to_the_root_workspace(self) -> None:
+        self.assertEqual(SETUP_RUST['inputs']['workspaces']['default'], '')
+        cache = next(candidate for candidate in SETUP_RUST['runs']['steps'] if candidate.get('uses', '').startswith('Swatinem/rust-cache@'))
+        self.assertEqual(cache['with']['workspaces'], '${{ inputs.workspaces }}')
+
+
+if __name__ == '__main__':
+    unittest.main()
