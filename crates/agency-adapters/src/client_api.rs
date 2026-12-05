@@ -17,6 +17,7 @@ use agency_core::guests::Guest;
 use agency_core::{Error, Node};
 use agency_proto::client_version::Platform;
 use agency_proto::clock::OffsetDateTime;
+use agency_proto::refusal::Refusal;
 use agency_proto::Id;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, State};
@@ -26,7 +27,6 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Serialize;
-use serde_json::json;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -120,8 +120,19 @@ pub(crate) enum Admitted {
     Claimant(String),
 }
 
+/// A refusal with `status` and the node's sentence. A 400 or a 409 carries the protocol's generic code for it
+/// (`Refusal`); use `refuse_error` for one that has a reason of its own.
 pub(crate) fn refuse(status: StatusCode, message: &str) -> Response {
-    json_response(status, &json!({ "error": message }))
+    json_response(status, &Refusal::of(status.as_u16(), message, None))
+}
+
+/// The refusal a use case's error is: its status by kind, its sentence, and its code.
+pub(crate) fn refuse_error(error: &Error) -> Response {
+    let status = status_of(error.kind);
+    json_response(
+        status,
+        &Refusal::of(status.as_u16(), &error.message, error.code),
+    )
 }
 
 fn json_response<T: Serialize>(status: StatusCode, body: &T) -> Response {
@@ -135,7 +146,7 @@ fn json_response<T: Serialize>(status: StatusCode, body: &T) -> Response {
 fn respond<T: Serialize>(result: Result<T, Error>) -> Response {
     match result {
         Ok(body) => json_response(StatusCode::OK, &body),
-        Err(error) => refuse(status_of(error.kind), &error.message),
+        Err(error) => refuse_error(&error),
     }
 }
 
