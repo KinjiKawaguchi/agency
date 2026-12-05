@@ -8,7 +8,9 @@ the jobs of each run (the latest attempt) and reports, for each kind of run:
 
   to pr-result  the minutes from the start of the run to the end of its `pr-result` job (the run's own end also waits for the checks that only report)
   jobs          how many jobs a run has: every job takes a runner, and the hosted runners run a limited number at a time
-  slowest jobs  the 90th percentile of each judged job (a job `pr-result` waits for) in minutes of its own run, and how long it waited for a runner
+  slowest jobs  the 90th percentile of each judged job (a job `pr-result` waits for) in minutes of its own run, how long it waited for a runner, and
+                the kind of runner it had (hosted by GitHub, or freccia: a runner whose label starts with `freccia-`)
+  runner wait   for every job of the runs, by the kind of runner: how many jobs, and the median, the 90th percentile and the longest wait for one
 
 A job is judged when it is `changes` or a job of an area that `scripts/ci/pr_result.py` judges. `--sample` reads the newest N runs of each kind: a run
 costs one call, and the REST API only is used, never GraphQL. What is known of a finished run is kept in `--cache`.
@@ -39,11 +41,19 @@ TRAIN_PREFIX = 'train/'
 PER_PAGE = 100
 MOST_PAGES = 10  # the API lists at most 1,000 runs for one query: a longer window is read in parts
 SHOWN_JOBS = 8
+SELF_HOSTED_PREFIX = 'freccia-'
+HOSTED, FRECCIA = 'hosted', 'freccia'
 
 
 class Job(NamedTuple):
     name: str
     minutes: float
+    waited: float
+    runner: str = HOSTED
+
+
+class Wait(NamedTuple):
+    runner: str
     waited: float
 
 
@@ -52,6 +62,12 @@ class Measured(NamedTuple):
     to_pr_result: float
     jobs: int
     judged: list[Job]
+    waits: list[Wait] = []
+
+
+def runner_of(job: dict) -> str:
+    """The kind of runner a job had, from its labels: a runner of ours (`freccia-linux`, `freccia-small`), or one GitHub hosts."""
+    return FRECCIA if any(label.startswith(SELF_HOSTED_PREFIX) for label in job.get('labels') or []) else HOSTED
 
 
 def kind_of(run: dict) -> str:
@@ -81,8 +97,9 @@ def measure_run(gh, repo: str, run: dict) -> Measured | None:
     if result is None:
         return None
     judged = [Job(job['name'], minutes_between(instant(job['started_at']), instant(job['completed_at'])),
-                  minutes_between(instant(job['created_at']), instant(job['started_at']))) for job in done if is_judged(job['name'])]
-    return Measured(kind_of(run), minutes_between(instant(run['run_started_at']), instant(result['completed_at'])), len(jobs), judged)
+                  minutes_between(instant(job['created_at']), instant(job['started_at'])), runner_of(job)) for job in done if is_judged(job['name'])]
+    waits = [Wait(runner_of(job), minutes_between(instant(job['created_at']), instant(job['started_at']))) for job in done]
+    return Measured(kind_of(run), minutes_between(instant(run['run_started_at']), instant(result['completed_at'])), len(jobs), judged, waits)
 
 
 def slowest(measured: list[Measured]) -> list[tuple[str, float, float, int]]:
@@ -92,6 +109,21 @@ def slowest(measured: list[Measured]) -> list[tuple[str, float, float, int]]:
             by_name.setdefault(job.name, []).append(job)
     rows = [(name, percentile([job.minutes for job in jobs], 90), percentile([job.waited for job in jobs], 90), len(jobs)) for name, jobs in by_name.items()]
     return sorted(rows, key=lambda row: -row[1])[:SHOWN_JOBS]
+
+
+def runners_of_job(measured: list[Measured], name: str) -> str:
+    """The kinds of runner a judged job had in these runs (`hosted`, `freccia`, or both when the variable moved in the window)."""
+    return ' + '.join(sorted({job.runner for one in measured for job in one.judged if job.name == name}))
+
+
+def waits_by_runner(measured: list[Measured]) -> list[tuple[str, int, float, float, float]]:
+    """For each kind of runner: its jobs, and the median, the 90th percentile and the longest wait for a runner of the jobs of all the runs."""
+    rows = []
+    for runner in (HOSTED, FRECCIA):
+        waited = [wait.waited for one in measured for wait in one.waits if wait.runner == runner]
+        if waited:
+            rows.append((runner, len(waited), median(waited), percentile(waited, 90), max(waited)))
+    return rows
 
 
 def report(measured: list[Measured], repo: str, start: datetime, end: datetime, left_out: int) -> str:
@@ -106,8 +138,10 @@ def report(measured: list[Measured], repo: str, start: datetime, end: datetime, 
         lines += ['| | median | 90th percentile |', '| --- | --- | --- |',
                   f'| start of the run to `pr-result` (minutes) | {number_text(median(times))} | {number_text(percentile(times, 90))} |',
                   f'| jobs in a run | {number_text(median([float(one.jobs) for one in own]))} | {number_text(percentile([float(one.jobs) for one in own], 90))} |', '',
-                  '| judged job | 90th percentile (minutes) | waited for a runner, 90th percentile | runs |', '| --- | --- | --- | --- |']
-        lines += [f'| `{name}` | {number_text(minutes)} | {number_text(waited)} | {count} |' for name, minutes, waited, count in slowest(own)]
+                  '| judged job | 90th percentile (minutes) | waited for a runner, 90th percentile | runs | runner |', '| --- | --- | --- | --- | --- |']
+        lines += [f'| `{name}` | {number_text(minutes)} | {number_text(waited)} | {count} | {runners_of_job(own, name)} |' for name, minutes, waited, count in slowest(own)]
+        lines += ['', '| every job, by runner | jobs | wait median (minutes) | wait 90th percentile | longest wait |', '| --- | --- | --- | --- | --- |']
+        lines += [f'| {runner} | {count} | {number_text(middle)} | {number_text(high)} | {number_text(most)} |' for runner, count, middle, high, most in waits_by_runner(own)]
         lines += ['']
     lines += ['Method: `scripts/ci/measure_runs.py`; a job is judged when `scripts/ci/pr_result.py` waits for it.']
     return '\n'.join(lines) + '\n'

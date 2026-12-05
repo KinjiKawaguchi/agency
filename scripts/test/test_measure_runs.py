@@ -27,8 +27,8 @@ class FakeGh:
         return self.answers[path]
 
 
-def job(name: str, created: str, started: str, completed: str) -> dict:
-    return {'name': name, 'created_at': created, 'started_at': started, 'completed_at': completed}
+def job(name: str, created: str, started: str, completed: str, labels: tuple[str, ...] = ('ubuntu-latest',)) -> dict:
+    return {'name': name, 'created_at': created, 'started_at': started, 'completed_at': completed, 'labels': list(labels)}
 
 
 def run(run_id: int, branch: str, started: str) -> dict:
@@ -55,7 +55,7 @@ def fake() -> FakeGh:
         job('pr-result', '2026-12-05T10:11:45Z', '2026-12-05T10:11:50Z', '2026-12-05T10:12:00Z'),
     ]}
     answers[jobs_path(TRAIN)] = {'jobs': [
-        job('changes', '2026-12-05T10:30:05Z', '2026-12-05T10:30:10Z', '2026-12-05T10:30:40Z'),
+        job('changes', '2026-12-05T10:30:05Z', '2026-12-05T10:30:10Z', '2026-12-05T10:30:40Z', ('freccia-small',)),
         job('area-desktop-prototype / inbox (windows-2022)', '2026-12-05T10:30:45Z', '2026-12-05T10:30:50Z', '2026-12-05T10:40:50Z'),
         job('pr-result', '2026-12-05T10:41:00Z', '2026-12-05T10:41:00Z', '2026-12-05T10:41:30Z'),
     ]}
@@ -108,9 +108,26 @@ class TheReport(unittest.TestCase):
         self.assertIn('**train runs** (1 measured)', text)
         self.assertIn('| start of the run to `pr-result` (minutes) | 12.0 | 12.0 |', text)
         self.assertIn('| start of the run to `pr-result` (minutes) | 11.5 | 11.5 |', text)
-        self.assertIn('| `area-desktop-prototype / inbox (windows-2022)` | 10.0 | 0.1 | 1 |', text)
+        self.assertIn('| `area-desktop-prototype / inbox (windows-2022)` | 10.0 | 0.1 | 1 | hosted |', text)
         self.assertIn('1 runs had no finished `pr-result`', text)
         self.assertNotIn('mutation', text)
+
+    def test_the_wait_for_a_runner_is_reported_for_every_job_by_the_kind_of_runner(self) -> None:
+        text = output()
+        self.assertIn('| hosted | 4 | 0.1 | 1.0 | 1.0 |', text, 'all four jobs of the run of a pull request take a runner, the one that only reports too')
+        self.assertIn('| hosted | 2 | 0.0 | 0.1 | 0.1 |', text, 'the train: the desktop job and pr-result')
+        self.assertIn('| freccia | 1 | 0.1 | 0.1 | 0.1 |', text, 'the train: changes, on a runner of ours')
+        self.assertIn('| `changes` | 0.5 | 0.1 | 1 | freccia |', text)
+
+    def test_a_label_of_ours_is_freccia_and_every_other_label_or_none_is_hosted(self) -> None:
+        for labels, expected in ((['freccia-linux'], 'freccia'), (['self-hosted', 'freccia-small'], 'freccia'), (['ubuntu-latest'], 'hosted'),
+                                 (['macos-latest'], 'hosted'), ([], 'hosted'), (None, 'hosted'), (['my-freccia-linux'], 'hosted')):
+            with self.subTest(labels=labels):
+                self.assertEqual(mr.runner_of({'labels': labels}), expected)
+
+    def test_a_job_that_moved_in_the_window_shows_both_runners(self) -> None:
+        runs = [mr.Measured('pull request', 5.0, 1, [mr.Job('area-rust / test', 1.0, 0.0, runner)]) for runner in ('hosted', 'freccia', 'hosted')]
+        self.assertEqual(mr.runners_of_job(runs, 'area-rust / test'), 'freccia + hosted')
 
     def test_a_job_is_ranked_by_its_90th_percentile_and_not_its_median(self) -> None:
         runs = [mr.Measured('pull request', 5.0, 1, [mr.Job('area-rust / test', minutes, waited)]) for minutes, waited in
