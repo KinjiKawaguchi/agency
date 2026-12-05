@@ -2,14 +2,4 @@
 # why, `until` the date it ends, 2027-03-31 at the latest. scripts/ci/check-zizmor-ignores.sh fails an entry without both,
 # one dated later than that, and one whose date has passed: the finding is then fixed, the date is never moved. The
 # ignore is for the file, or for one line when a file has other findings of the rule.
-rules:
-  excessive-permissions:
-    ignore:
-      # #1753 until 2027-03-31: the write scope of the whole workflow (contents), to be given to each job.
-      - release-please.yml:13
-      # #1753 until 2027-03-31: the write scope of the whole workflow (pull-requests), to be given to each job.
-      - release-please.yml:14
-  artipacked:
-    ignore:
-      # #1754 until 2027-03-31: the cargo-lock job pushes with the checkout's token.
-      - release-please.yml:64
+rules: {}
