@@ -1,11 +1,12 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
 import { aboutQuery, DESTINATIONS_KEY, devicesQuery, pushSubscriptionsQuery, pushTokensQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { compareNewestFirst } from '../i18n/instant'
 import type { WebPushControl } from '../pwa/useWebPush'
+import { completeOf, type Reading } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { useToast } from '../shared/Toasts'
 
 /** One place the node sends notices to: a browser's subscription or an app's token, as the node lists it. */
@@ -20,6 +21,12 @@ interface Destination {
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
+/** The words of a failed read; nothing for one that is read or still being read. */
+function failureOf(reading: Reading<unknown>): string | undefined {
+  // Stryker disable next-line OptionalChaining: a read of the node that failed holds the failure it was told of, so the chain only types the value.
+  return reading.status === 'unreadable' ? reading.failures[0]?.why : undefined
+}
+
 /**
  * Every browser and app the node sends notices to, with when it registered and which device it is tied to, and a confirmed way to stop
  * notices to one. A node that ties registrations to devices drops them when a device is removed; this is the way out for the rest,
@@ -31,10 +38,10 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const browsers = useQuery(pushSubscriptionsQuery(api))
-  const apps = useQuery(pushTokensQuery(api))
-  const devices = useQuery(devicesQuery(api))
-  const about = useQuery(aboutQuery(api))
+  const browsers = useRead(pushSubscriptionsQuery(api))
+  const apps = useRead(pushTokensQuery(api))
+  const devices = completeOf(useRead(devicesQuery(api)))
+  const about = completeOf(useRead(aboutQuery(api)))
   const [asking, setAsking] = useState<string | undefined>()
   // This browser turning its notices on or off changes the list: it is read again at once, not at the next poll.
   const thisBrowserNow = webPush.state.kind === 'on' ? webPush.state.id : webPush.state.kind
@@ -50,21 +57,23 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
     onError: (failure) => toast(text.stopFailed(messageOf(failure)), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DESTINATIONS_KEY }),
   })
-  const failure = browsers.error ?? apps.error
-  if (browsers.data === undefined || apps.data === undefined) {
+  const browserList = completeOf(browsers)
+  const appList = completeOf(apps)
+  if (browserList === undefined || appList === undefined) {
+    const failure = failureOf(browsers) ?? failureOf(apps)
     return (
       <section className="device-card" aria-labelledby="destinations">
         <h2 className="sub-head" id="destinations">{text.title}</h2>
-        {failure === null ? <p className="muted">{text.loading}</p> : <p className="empty" role="alert">{text.failed(messageOf(failure))}</p>}
+        {failure === undefined ? <p className="muted">{text.loading}</p> : <p className="empty" role="alert">{text.failed(failure)}</p>}
       </section>
     )
   }
   // The device a registration names can be said only by a node that ties them to devices.
-  const ties = about.data?.capabilities.includes('pushDevice') === true
-  const deviceLabels = new Map((devices.data?.orgs ?? [] /* stand-in-ok(optional): before the devices are read a device is named by its id, not by a label that is not known */).flatMap((org) => org.devices.map((device) => [device.id, device.label] as const)))
+  const ties = about?.capabilities.includes('pushDevice') === true
+  const deviceLabels = new Map((devices?.orgs ?? [] /* stand-in-ok(optional): before the devices are read a device is named by its id, not by a label that is not known */).flatMap((org) => org.devices.map((device) => [device.id, device.label] as const)))
   const destinations: Destination[] = [
-    ...browsers.data.subscriptions.map((one): Destination => ({ kind: 'browser', id: one.id, label: one.label, registeredAt: one.registeredAt, device: one.device })),
-    ...apps.data.tokens.map((one): Destination => ({ kind: 'app', id: one.id, label: one.label, registeredAt: one.registeredAt, device: one.device })),
+    ...browserList.subscriptions.map((one): Destination => ({ kind: 'browser', id: one.id, label: one.label, registeredAt: one.registeredAt, device: one.device })),
+    ...appList.tokens.map((one): Destination => ({ kind: 'app', id: one.id, label: one.label, registeredAt: one.registeredAt, device: one.device })),
   ].sort((first, second) => compareNewestFirst(first.registeredAt, second.registeredAt))
   // This browser's own registration is turned off in this browser (its subscription is taken off the browser too), not just forgotten by
   // the node: it would register itself again the next time the page opens.
@@ -73,7 +82,7 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
     if (!ties) return null
     if (destination.device === undefined) return text.tiedToNone
     const label = deviceLabels.get(destination.device)
-    return label === undefined && devices.data !== undefined ? text.tiedToGone(destination.device) : text.tiedTo(label ?? destination.device)
+    return label === undefined && devices !== undefined ? text.tiedToGone(destination.device) : text.tiedTo(label ?? destination.device)
   }
   return (
     <section className="device-card" aria-labelledby="destinations">
