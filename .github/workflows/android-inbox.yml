@@ -98,9 +98,11 @@ jobs:
           staging="$RUNNER_TEMP/compose-inbox-artifact"
           rm -rf "$staging"
           mkdir -p "$staging/android/inbox" "$staging/android/app" "$staging/gradle/caches"
-          cp -a android/inbox/build "$staging/android/inbox/"
-          cp -a android/app/build "$staging/android/app/"
-          cp -a "$HOME/.gradle/caches/build-cache-1" "$staging/gradle/caches/"
+          cp -a "$ANDROID_OUTPUT_DIR/gradle/inbox" "$staging/android/inbox/build"
+          cp -a "$ANDROID_OUTPUT_DIR/gradle/app" "$staging/android/app/build"
+          if [[ -d "$HOME/.gradle/caches/build-cache-1" ]]; then
+            cp -a "$HOME/.gradle/caches/build-cache-1" "$staging/gradle/caches/"
+          fi
       - name: Upload producer outputs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -123,7 +125,11 @@ jobs:
           name: compose-inbox-producer
           path: .
       - name: Restore shared Compose outputs
-        run: cp -a gradle/. "$HOME/.gradle/"
+        run: |
+          cp -a gradle/. "$HOME/.gradle/"
+          mkdir -p "$ANDROID_OUTPUT_DIR/gradle/inbox" "$ANDROID_OUTPUT_DIR/gradle/app"
+          cp -a android/inbox/build/. "$ANDROID_OUTPUT_DIR/gradle/inbox/"
+          cp -a android/app/build/. "$ANDROID_OUTPUT_DIR/gradle/app/"
       - name: Run Compose unit tests in parallel
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
 
@@ -141,7 +147,11 @@ jobs:
           name: compose-inbox-producer
           path: .
       - name: Restore shared Compose outputs
-        run: cp -a gradle/. "$HOME/.gradle/"
+        run: |
+          cp -a gradle/. "$HOME/.gradle/"
+          mkdir -p "$ANDROID_OUTPUT_DIR/gradle/inbox" "$ANDROID_OUTPUT_DIR/gradle/app"
+          cp -a android/inbox/build/. "$ANDROID_OUTPUT_DIR/gradle/inbox/"
+          cp -a android/app/build/. "$ANDROID_OUTPUT_DIR/gradle/app/"
       - name: Check release admission
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
 
@@ -159,7 +169,11 @@ jobs:
           name: compose-inbox-producer
           path: .
       - name: Restore shared Compose outputs
-        run: cp -a gradle/. "$HOME/.gradle/"
+        run: |
+          cp -a gradle/. "$HOME/.gradle/"
+          mkdir -p "$ANDROID_OUTPUT_DIR/gradle/inbox" "$ANDROID_OUTPUT_DIR/gradle/app"
+          cp -a android/inbox/build/. "$ANDROID_OUTPUT_DIR/gradle/inbox/"
+          cp -a android/app/build/. "$ANDROID_OUTPUT_DIR/gradle/app/"
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
