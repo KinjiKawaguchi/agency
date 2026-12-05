@@ -71,7 +71,8 @@ class TheSteps(unittest.TestCase):
             self.assertLess(ORDER.index(POINT_STEP), ORDER.index(name))
 
     def test_the_fetch_runs_only_on_a_miss(self) -> None:
-        self.assertEqual(STEPS[FETCH_STEP]['if'], "steps.robolectric-cache.outputs.cache-hit != 'true'")
+        self.assertNotIn('if', STEPS[FETCH_STEP])
+        self.assertIn('sha256sum --check --strict --quiet', STEPS[FETCH_STEP]['run'])
         self.assertIn('set -euo pipefail', STEPS[FETCH_STEP]['run'])
         self.assertIn('curl --fail ', STEPS[FETCH_STEP]['run'], 'curl retries a refusal (HTTP 429) only when it counts it as a failure')
 

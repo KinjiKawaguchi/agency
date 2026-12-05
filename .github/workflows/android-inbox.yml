@@ -117,6 +117,7 @@ jobs:
           pin="$PWD/android/gradle/robolectric-sdk.sha256"
           mkdir -p "$directory"
           if [[ -f "$directory/$name" ]] && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+            printf 'ROBOLECTRIC_SOURCE=cache\n' >> "$GITHUB_ENV"
             exit 0
           fi
           rm -f "$directory/$name"
@@ -126,6 +127,7 @@ jobs:
             if curl --fail --silent --show-error --location --max-time 300 --retry 2 --retry-max-time 60 --output "$directory/$name" \
                 "$repository/org/robolectric/android-all-instrumented/$VERSION/$name" \
               && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+              printf 'ROBOLECTRIC_SOURCE=download\n' >> "$GITHUB_ENV"
               exit 0
             fi
             rm -f "$directory/$name"
@@ -142,7 +144,11 @@ jobs:
           test "$(wc -l < "$pin")" -eq 1
           (cd "$directory" && sha256sum --check --strict "$pin")
           printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
-          printf 'Robolectric runtime %s, checked against the pinned checksum.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "${ROBOLECTRIC_SOURCE:-}" == cache || "${CACHE_HIT:-}" == true ]]; then
+            printf 'Robolectric runtime %s, checked against the pinned checksum: from the cache, no request to Maven Central.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Robolectric runtime %s, checked against the pinned checksum: fetched from a repository.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
