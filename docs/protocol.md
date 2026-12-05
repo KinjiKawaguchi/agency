@@ -1405,9 +1405,43 @@ The types are in `agency-proto` (`client.rs`) and generated into `bindings/`.
 
 `DeviceList.node` is `{ url, dataDir, command }`: the node's origin, the absolute data directory it runs with, and the command that approves a device at the node's terminal, so a client shows the owner the exact words and not a guess. `command` is the absolute path of the running program, `--dir` and the data directory unless that directory is `~/.agency` (the `AGENCY_DIR` variable does not count as the default, because a terminal may not have the node's environment), and `device-add`; a path that needs it is quoted for a POSIX shell. It is given only to the node's owner: a direct local request, or one through Access signed in as `ownerEmail`. Other signed-in emails read the list without it, because the program's path can hold a user name. It is left out, never `null`, when the owner is not asking or the paths cannot be written out as text; a client then shows its own wording. `agency device-add` prints the node's URL and the data directory it read before it asks anything.
 
-Errors are `{ "error": <text> }`. JSON answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+Errors are `{ "error": <text> }`, and a 400 or a 409 adds `code` (see "Refusals"). JSON answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 Funding: each configured source (`id`, `label`, `kind` `subscription` or `apiKey`, optional `usageFile`, optional `collector`) is reported with the usage windows its file holds (`fiveHour` and `sevenDay`, each with `lengthHours`, `utilization` as a rounded percent, and `resetsAt`) and `readAt`, the time the file was last written. A missing or malformed file reports no windows. A source with a `collector` (`{ "type": "claude", "configDir"? }` or `{ "type": "codex", "codexHome"?, "command"? }`, which name where a login lives and hold no secret) has the node write the file itself, at most every 5 minutes; see "AI subscriptions and their usage" in [install.md](install.md). The node reads a collector's token only to ask its own subscription for its usage, and never stores, logs, or sends it anywhere else.
+
+### Refusals
+
+A 400 or a 409 of the Client API is `Refusal { error, code }`: the node's sentence, which is English, and `code`, the reason in a closed list, so that a client says the reason in the viewer's language. The list starts from the reasons the clients' screens show today; `testdata/refusal-codes.json` holds it with each code's status, and the generated `RefusalCode` holds the names.
+
+- Every 400 and 409 of the Client API carries a code of its own status. A refusal that has no reason of its own in the list carries `invalid` (400) or `conflict` (409). A code of one status is never sent with the other. Any other status carries no `code`, and neither does an answer of the federation API.
+- A code is a name for one reason, and a node that adds a reason adds a code: a name is never reused for another reason, and its status never changes. The sentence is not protocol and may change.
+- A client with words for a code says them. A client that has none for a code, does not know it (a newer node's), or reads an answer with no `code` (an older node's) shows the node's sentence. `code` is therefore a text in `Refusal`, and a client takes it as `RefusalCode` only when it is one it knows.
+
+| Code | Status | The reason |
+|---|---|---|
+| `invalid` | 400 | Any 400 with no reason of its own below |
+| `envelopeElsewhere` | 400 | The envelope names another org or team than the one it was sent to |
+| `envelopeExpired` | 400 | The envelope's time is out of range: it expired, or is too far ahead |
+| `envelopeBeforeTeamHere` | 400 | The envelope was made before the team came to this node |
+| `newerDecisionApplied` | 400 | A later decision for the ticket was already applied (see "Setting a ticket's priority") |
+| `numberDateOutOfRange` | 400 | A number's date is more than a day ahead or more than ten years back |
+| `budgetAboveLimit` | 400 | A weekly budget is above the most the node takes (`MAX_WEEKLY_BUDGET_USD`) |
+| `conflict` | 409 | Any 409 with no reason of its own below |
+| `observationsFull` | 409 | A KPI already keeps as many numbers as it may |
+| `budgetAlreadySet` | 409 | The unit already has the weekly budget that was asked for |
+| `budgetNotSet` | 409 | The unit has no weekly budget to take away |
+| `kpiExists` | 409 | The org already has a KPI with that id |
+| `kpiUnchanged` | 409 | The KPI is already as the change makes it |
+| `kpiStillAimed` | 409 | A team still aims an epic at the KPI |
+| `kpiStillTargeted` | 409 | A unit still has the KPI as a target |
+| `kpiUnlisted` | 409 | A change names a KPI the org does not list |
+| `planMissing` | 409 | The team has no plan to aim from |
+| `aimMissing` | 409 | The team aims no such epic at that KPI |
+| `aimExists` | 409 | The team already has that aim |
+| `aimsFull` | 409 | The team already has as many aims as it may |
+| `targetExists` | 409 | The unit already has that target |
+| `targetsFull` | 409 | The org already has as many targets as it may |
+| `targetMissing` | 409 | The unit has no such target |
 
 ### Push notifications
 
