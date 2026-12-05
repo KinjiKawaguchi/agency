@@ -20,6 +20,8 @@ area-repo / conflict-markers
 area-repo / words
 area-repo / doc-translations
 area-repo / linux-scripts
+area-repo / linux-release-scripts
+area-repo / linux-packaging-scripts
 area-repo / vectors-append-only
 area-rust / test
 area-apple / apple-package
