@@ -3,7 +3,8 @@
 Runner time is shared, so a pull request's older runs must not go on after its head moved. But a run for a commit of main (a push) or for a merge group
 is a verdict on that commit, and a later one must not cancel it, nor push it out of the queue: GitHub keeps one running and one waiting run
 per group, and a newer waiting run replaces the older one, so those runs get a group of their own (the commit). A run by hand is not cancelled,
-but two of them on one commit share that group, and the newer replaces the one that waits.
+but two of them on one commit share that group, and the newer replaces the one that waits. The exception is the run after a push to main in
+`ci.yml` (TESTS_ONLY_THE_NEWEST_PUSH): a train puts several commits on main at once, and only the newest is tested.
 
 The test reads each workflow's `concurrency` and evaluates its group and `cancel-in-progress` for the events that workflow listens to. The
 workflows that a push or a merge group starts call others (`uses: ./.github/workflows/...`), and a called workflow's own `concurrency` counts for those
@@ -24,6 +25,9 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # Workflows whose runs on push are not verdicts on a commit: release-please acts on the newest main, and the one waiting run is the newest. It calls the
 # release workflows with a tag, whose groups are the tag's, so they are left out with it.
 ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml'}
+# Workflows whose runs on push are about the newest commit of main only: a train puts several commits on main at once, and the checks of each would run side by
+# side. Their calls (the workflows they call) are still verdicts of their own, and a merge group or a run by hand is not cancelled.
+TESTS_ONLY_THE_NEWEST_PUSH = {'ci.yml'}
 
 QUOTED = re.compile(r"('(?:[^']*)')")
 NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.]*')
@@ -140,6 +144,8 @@ class OtherRunsAreNeverCancelled(unittest.TestCase):
         document = load(name)
         if name in ACTS_ON_THE_NEWEST_PUSH or 'concurrency' not in document:
             return
+        if name in TESTS_ONLY_THE_NEWEST_PUSH and event_name == 'push':
+            return
         with self.subTest(f'{name} (from {started_by}) on {event_name}'):
             first, cancels = group_and_cancel(document, event(event_name, sha='a'))
             second, _ = group_and_cancel(document, event(event_name, sha='b'))
@@ -161,6 +167,40 @@ class OtherRunsAreNeverCancelled(unittest.TestCase):
             if {'pull_request', 'push'} <= triggers(document):
                 with self.subTest(path.name):
                     self.assertIn('concurrency', document)
+
+
+class OnlyTheNewestCommitOfMainIsTested(unittest.TestCase):
+    """ci.yml on a push to main: one group, and a newer push cancels the older run; a merge group and a run by hand keep a group of their own."""
+
+    def test_a_push_to_main_cancels_the_run_of_the_commit_before_it(self) -> None:
+        for name in sorted(TESTS_ONLY_THE_NEWEST_PUSH):
+            with self.subTest(name):
+                first, cancels = group_and_cancel(load(name), event('push', sha='a'))
+                second, _ = group_and_cancel(load(name), event('push', sha='b'))
+                self.assertTrue(cancels, 'a newer push to main leaves the older run going')
+                self.assertEqual(first, second, 'two commits of main are in two groups: the older run is not cancelled')
+
+    def test_the_group_of_main_is_not_the_group_of_a_pull_request_or_a_commit(self) -> None:
+        document = load('ci.yml')
+        main, _ = group_and_cancel(document, event('push', sha='a'))
+        self.assertNotEqual(main, group_and_cancel(document, event('pull_request', '7', sha='a'))[0])
+        self.assertNotEqual(main, group_and_cancel(document, event('merge_group', sha='a'))[0])
+        self.assertNotEqual(main, group_and_cancel(document, event('workflow_dispatch', sha='a'))[0])
+
+    def test_a_merge_group_and_a_run_by_hand_are_not_cancelled_and_have_a_group_for_each_commit(self) -> None:
+        for event_name in ('merge_group', 'workflow_dispatch'):
+            with self.subTest(event_name):
+                first, cancels = group_and_cancel(load('ci.yml'), event(event_name, sha='a'))
+                second, _ = group_and_cancel(load('ci.yml'), event(event_name, sha='b'))
+                self.assertFalse(cancels)
+                self.assertNotEqual(first, second)
+
+    def test_what_ci_yml_calls_still_never_cancels_a_verdict(self) -> None:
+        for callee in callees('ci.yml'):
+            document = load(callee)
+            if 'concurrency' in document:
+                with self.subTest(callee):
+                    self.assertFalse(group_and_cancel(document, event('push', sha='a'))[1])
 
 
 class TheCallees(unittest.TestCase):
