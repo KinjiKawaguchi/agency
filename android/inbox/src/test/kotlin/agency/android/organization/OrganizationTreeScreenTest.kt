@@ -1,5 +1,7 @@
 package agency.android.organization
 
+import agency.android.client.reading.*
+
 import agency.android.client.organization.*
 import agency.android.client.node.Failure
 import agency.android.inbox.InboxTheme
@@ -17,18 +19,18 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
 class OrganizationTreeScreenTest {
     @get:Rule val compose = createComposeRule()
-    private fun branch(id: String, answer: ChartRead) = OrganizationBranch(OrganizationRef(id, id), OrganizationBranchRead.Answer(answer))
-    private fun ready(vararg branches: OrganizationBranch) = OrganizationTreeRead.Ready(branches.toList())
+    private fun branch(id: String, answer: ChartRead) = OrganizationBranch(OrganizationRef(id, id), Reading.Complete(answer))
+    private fun ready(vararg branches: OrganizationBranch) = Reading.Complete(branches.toList())
     private fun show(read: OrganizationTreeRead, retry: (String?) -> Unit = {}, select: (String, String) -> Unit = { _, _ -> }) {
         compose.setContent { InboxTheme { OrganizationTreeScreen(read, retry, select) } }
     }
     @Test fun loadingNeverClaimsAnEmptyTreeAndFailureOffersReload() {
-        var read: OrganizationTreeRead by mutableStateOf(OrganizationTreeRead.Loading)
+        var read: OrganizationTreeRead by mutableStateOf(Reading.Loading)
         var retries = 0
         compose.setContent { InboxTheme { OrganizationTreeScreen(read, { retries++ }, { _, _ -> }) } }
         compose.onNodeWithTag("org-loading").assertExists()
         compose.onNodeWithText("Nothing yet").assertDoesNotExist()
-        compose.runOnIdle { read = OrganizationTreeRead.Failed }
+        compose.runOnIdle { read = Reading.Unreadable(listOf(Failure("organization read failed"))) }
         compose.onNodeWithText("This page could not be loaded.").assertExists()
         compose.onNodeWithText("Read again").performClick()
         assertEquals(1, retries)
@@ -45,7 +47,7 @@ class OrganizationTreeScreenTest {
     @Test fun failedAndLoadingOrganizationsDoNotEraseTheReadyOne() {
         var retried: String? = null
         show(ready(branch("one", ChartRead.Ready(chart("one"))), branch("two", ChartRead.Failed(Failure.TRANSPORT)),
-            OrganizationBranch(OrganizationRef("three", "three"), OrganizationBranchRead.Loading)), retry = { retried = it })
+            OrganizationBranch(OrganizationRef("three", "three"), Reading.Loading)), retry = { retried = it })
         compose.onNodeWithText("App").assertExists()
         compose.onNodeWithText("Nothing yet").assertDoesNotExist()
         compose.onNodeWithText("Read again").performClick()

@@ -1,5 +1,7 @@
 package agency.android.inbox
 
+import agency.android.client.reading.*
+
 import android.content.res.Configuration
 import agency.android.client.organization.*
 import agency.android.client.node.Failure
@@ -22,8 +24,8 @@ private val treeUnits = listOf(treeUnit("product", "ものづくり"), treeUnit(
 private fun treeChart(org: String, units: List<ChartUnit> = treeUnits) =
     OrganizationChart(org, org, 1, 2, null, null, units, emptyList())
 private fun treeBranch(id: String, label: String, read: ChartRead) =
-    OrganizationBranch(OrganizationRef(id, label), OrganizationBranchRead.Answer(read))
-private val organizationReady = OrganizationTreeRead.Ready(listOf(
+    OrganizationBranch(OrganizationRef(id, label), Reading.Complete(read))
+private val organizationReady = Reading.Complete(listOf(
     treeBranch("acme", "Acme", ChartRead.Ready(treeChart("acme"))),
     treeBranch("example", "Example", ChartRead.Ready(treeChart("example", listOf(treeUnit("root", "情報を届ける"), treeUnit("site", "サイト", "root"))))),
 ))
@@ -31,14 +33,14 @@ private val organizationReady = OrganizationTreeRead.Ready(listOf(
     InboxTheme { OrganizationTreeScreen(read, {}, { _, _ -> }, listState = rememberLazyListState(at)) }
 }
 @PreviewTest @PhonePreviews @OrganizationWidths @Composable fun OrganizationReady() = ShowOrganization(organizationReady)
-@PreviewTest @PhonePreviews @Composable fun OrganizationLoading() = ShowOrganization(OrganizationTreeRead.Loading)
-@PreviewTest @PhonePreviews @Composable fun OrganizationFailed() = ShowOrganization(OrganizationTreeRead.Failed)
-@PreviewTest @PhonePreviews @Composable fun OrganizationEmpty() = ShowOrganization(OrganizationTreeRead.Ready(emptyList()))
-@PreviewTest @PhonePreviews @Composable fun OrganizationUnsupported() = ShowOrganization(OrganizationTreeRead.Ready(listOf(
+@PreviewTest @PhonePreviews @Composable fun OrganizationLoading() = ShowOrganization(Reading.Loading)
+@PreviewTest @PhonePreviews @Composable fun OrganizationFailed() = ShowOrganization(Reading.Unreadable(listOf(Failure("organization read failed"))))
+@PreviewTest @PhonePreviews @Composable fun OrganizationEmpty() = ShowOrganization(Reading.Complete(emptyList()))
+@PreviewTest @PhonePreviews @Composable fun OrganizationUnsupported() = ShowOrganization(Reading.Complete(listOf(
     treeBranch("acme", "Acme", ChartRead.Unsupported))))
-@PreviewTest @PhonePreviews @Composable fun OrganizationPartial() = ShowOrganization(OrganizationTreeRead.Ready(listOf(
-    organizationReady.branches.first(), treeBranch("example", "Example", ChartRead.Failed(Failure.TRANSPORT)))))
+@PreviewTest @PhonePreviews @Composable fun OrganizationPartial() = ShowOrganization(Reading.Complete(listOf(
+    organizationReady.value.first(), treeBranch("example", "Example", ChartRead.Failed(Failure.TRANSPORT)))))
 @PreviewTest @Preview(name = "phone-en", widthDp = 390, heightDp = 844, locale = "en")
-@Composable fun OrganizationEnglish() = ShowOrganization(OrganizationTreeRead.Ready(listOf(
+@Composable fun OrganizationEnglish() = ShowOrganization(Reading.Complete(listOf(
     treeBranch("acme", "Acme", ChartRead.Ready(treeChart("acme", listOf(treeUnit("root", "Product"), treeUnit("app", "App", "root"))))),
 )))
