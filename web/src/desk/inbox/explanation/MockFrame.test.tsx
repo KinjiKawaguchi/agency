@@ -25,6 +25,11 @@ describe('the frame that draws a request’s mock', () => {
     expect(document.body.innerHTML).not.toContain('A mock')
   })
 
+  it('has no `allow` attribute, so the framed page may start no sound without a press (never `allow="autoplay"`)', () => {
+    draw()
+    expect(frameOf().hasAttribute('allow')).toBe(false)
+  })
+
   it('sends the mock once, as one string, to the frame’s own window, when that window says it is ready', async () => {
     draw()
     const send = spyOnFrame()

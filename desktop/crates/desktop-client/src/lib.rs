@@ -3,12 +3,16 @@ mod about;
 mod error;
 mod identity;
 pub mod inbox;
+mod origin;
 mod printable;
+mod signed_in;
 mod transport;
 
 pub use about::{About, Compatibility};
 pub use error::{Error, Result};
 pub use identity::{CLIENT_API, ClientIdentity, Platform};
+pub use origin::NodeOrigin;
+pub use signed_in::{MAX_TOKEN_BYTES, SignedInTransport, TOKEN_HEADER, Token};
 pub use transport::{
     DevelopmentTransport, MAX_RESPONSE_BYTES, ReadResponse, ReadRoute, ReadTransport,
 };
