@@ -113,7 +113,7 @@ public enum Ago {
         let size = abs(delta)
         let isPast = delta <= 0
         if size < 60 { return justNow }
-        let (count, unit) = size < 3600 ? (Int((size / 60).rounded()), "分") : size < 2 * 86_400 ? (Int((size / 3600).rounded()), "時間") : (Int((size / 86_400).rounded()), "日")
+        let (count, unit) = size < 3600 ? (WireNumber.rounded(size / 60), "分") : size < 2 * 86_400 ? (WireNumber.rounded(size / 3600), "時間") : (WireNumber.rounded(size / 86_400), "日")
         return "\(count) \(unit)\(isPast ? "前" : "後")"
     }
 }
