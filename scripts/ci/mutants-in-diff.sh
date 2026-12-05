@@ -258,7 +258,9 @@ not_judged_warning() { # <how many were left> <how many there were>, or nothing 
 case "${status}" in 0 | 2 | 3 | 124) ;; *)
   if grep -q 'No space left on device' "${log}"; then
     {
+      # shellcheck disable=SC2016  # the backticks are for Markdown
       printf '%s\n\n**Out of disk:** cargo-mutants could not write (`No space left on device`), so this run gives no verdict on the changed lines: not a survivor, not a caught mutant.\n\n' "${title}"
+      # shellcheck disable=SC2016  # the backticks are for Markdown
       printf 'The place it writes to, when it stopped:\n\n```\n%s\n```\n' "$(df -h "${work}" | cut -c1-200)"
       notes
     } | say
