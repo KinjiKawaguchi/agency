@@ -1,6 +1,7 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.organization.OrganizationClient
 import agency.android.client.pairing.*
 import agency.android.client.talk.ConversationClient
 import kotlinx.serialization.SerializationException
@@ -22,6 +23,11 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     private val headers = mapOf("x-agency-client" to release.header, "x-agency-client-api" to "1")
 
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
+
+    /** Recreate after admission changes; all reads remain on this home's transport. */
+    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me()) {
+        path -> transport.exchange(path, headers, null)
+    }
 
     fun inbox(): InboxSnapshot {
         val richRequests = "richRequests" in about().capabilities
