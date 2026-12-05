@@ -467,6 +467,8 @@ check "a failed upload still deletes build/" [ ! -e "$ROOT/apple/build" ]
 
 # shellcheck source=package-mtimes-checks.sh
 . "$HERE/package-mtimes-checks.sh"
+# shellcheck source=fuzz-size-checks.sh
+. "$HERE/fuzz-size-checks.sh"
 
 echo
 if [ "$FAILURES" -eq 0 ]; then

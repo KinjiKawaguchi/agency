@@ -47,6 +47,16 @@ jobs:
           bash ../scripts/package-mtimes.sh restore . .build/package-files.tsv "$BUILD_STATE"
       # The optimizer's build of the same tests is not run here: it takes more than the debug run, and a pull request waits for it (apple-optimized.yml runs it after a
       # push to main that changes the iPhone app or what its tests read, each night, and by hand).
+      # The decode fuzz (Tests/AgencyAPITests/WireFuzz) holds every core for a minute in the debug build: a pull request that changes nothing it reads runs a smoke of it, and any
+      # other run, and a pull request that changes what it reads, runs all of it (apple/scripts/fuzz-size.sh says which, and fails closed to all of it).
+      - name: Choose the size of the decode fuzz
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash apple/scripts/fuzz-size.sh "$EVENT" "$BASE" >> "$GITHUB_ENV" || echo "fuzz-size.sh failed: the decode fuzz runs in full"
       - run: swift test
       - name: Say how much of the build was made again
         run: |
@@ -65,6 +75,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the scripts
-        run: shellcheck -x -P SCRIPTDIR apple/scripts/*.sh apple/scripts/lib/*.sh apple/scripts/test/run.sh apple/scripts/test/package-mtimes-checks.sh apple/scripts/test/fakes/*
+        run: shellcheck -x -P SCRIPTDIR apple/scripts/*.sh apple/scripts/lib/*.sh apple/scripts/test/run.sh apple/scripts/test/package-mtimes-checks.sh apple/scripts/test/fuzz-size-checks.sh apple/scripts/test/fakes/*
       - name: Test the scripts
         run: apple/scripts/test/run.sh
