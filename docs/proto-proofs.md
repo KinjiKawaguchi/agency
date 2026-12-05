@@ -99,10 +99,16 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as `area-proofs-kani / proto-kani` of `pr.yml` when a change picks
-the proofs area, and `pr-result` counts them: a proof that fails stops the pull
-request (agency#2013). Before that, as an advisory check, the job passed in each of
-its 23 last finished runs, in 2.5 minutes at the median and 6.2 at most.
+The proofs run as the jobs `area-proofs-kani / proto-kani (<group>)` of `pr.yml` when
+a change picks the proofs area, and `pr-result` counts them: a proof that fails stops
+the pull request (agency#2013). The harnesses are divided into groups, one job each,
+so that no job waits for the others' proofs (agency#2484): `scripts/ci/kani-groups.json`
+names the harnesses of each group, set from the time each takes (the longest, the chain
+harness, is a group of its own). Every job first runs `scripts/ci/kani_groups.py check`,
+which fails unless the groups name exactly the harnesses the crate writes, each once, so
+a new harness is added to a group in the same pull request or the proofs fail; and each
+job fails unless Kani verified exactly the harnesses of its group. A group added to the
+file is added to the matrix of `proto-kani.yml` (`scripts/test/test_kani_groups.py`).
 
 ## Mutation checks
 
