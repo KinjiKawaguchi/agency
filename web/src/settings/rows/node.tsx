@@ -1,5 +1,6 @@
 // reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQuery } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
 import { useApi } from '../../api/context'
 import { aboutQuery, meQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
@@ -8,6 +9,9 @@ import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
 import { offeredToMembers, type SettingsRow } from '../row'
 import '../../i18n/areas/settingsScreen'
+
+/** The subscriptions come with their card and their words only when the row is opened: they are not part of the settings' weight. */
+const NodeSubscriptions = lazy(() => import('./NodeSubscriptions').then((one) => ({ default: one.NodeSubscriptions })))
 
 /** Whether the node answers: it has said who the viewer is. */
 function Value() {
@@ -51,6 +55,9 @@ function Detail() {
   return (
     <>
       <Facts />
+      <Suspense fallback={<Skeleton kind="short" />}>
+        <NodeSubscriptions />
+      </Suspense>
       <HomeNodesCard />
     </>
   )

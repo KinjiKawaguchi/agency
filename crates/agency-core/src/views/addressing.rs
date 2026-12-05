@@ -511,6 +511,7 @@ mod tests {
             label: "Erin (outside counsel)".into(),
             ask_about: vec![],
             relays: vec![id("alice"), id("cara")],
+            added_by: None,
         }];
         let reads = |person: &str, to: Option<&str>| {
             let person = id(person);
