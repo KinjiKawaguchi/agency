@@ -15,6 +15,7 @@ use agency_proto::about::{About, Capability};
 use agency_proto::clock;
 use agency_proto::org::{Allocation, TeamPlace, TeamPlan};
 use agency_proto::outcome::{Aim, GoodWhen, Kpi, KpiKind, KpiUnit};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use common::access::{access_token, PUBLIC_HOST};
 use common::guests::{with_guest, CAROL};
@@ -263,22 +264,22 @@ async fn a_request_the_plan_cannot_take_is_refused_at_once_with_its_reason() {
         kpi: id("retention"),
         replaces: Some(id("activation")),
     };
-    assert_eq!(
-        refused(moves_nothing).kind,
-        ErrorKind::Conflict,
-        "no aim to replace"
-    );
+    let no_aim = refused(moves_nothing);
+    assert_eq!(no_aim.kind, ErrorKind::Conflict, "no aim to replace");
+    assert_eq!(no_aim.code, Some(RefusalCode::AimMissing));
     let unlisted = AimChange::Set {
         team: id("app"),
         epic: "app#10".into(),
         kpi: id("retention"),
         replaces: Some(id("nonesuch")),
     };
+    let unlisted = refused(unlisted);
     assert_eq!(
-        refused(unlisted).kind,
+        unlisted.kind,
         ErrorKind::Conflict,
         "a KPI to replace the org lists not"
     );
+    assert_eq!(unlisted.code, Some(RefusalCode::KpiUnlisted));
 
     kpis::aim(
         &alice.node,
@@ -317,6 +318,7 @@ async fn a_team_with_no_plan_cannot_have_aims() {
     plan_team(&alice.node, &id("acme"), &id("app"), None).unwrap();
     let refused = aims::request(&alice.node, &id("acme"), set("app#10", "activation")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert_eq!(refused.code, Some(RefusalCode::PlanMissing));
     assert!(
         refused.message.contains("has no plan"),
         "{}",
@@ -781,5 +783,6 @@ async fn the_route_refuses_what_the_request_refuses_with_the_status_the_protocol
     plan_team(&alice.node, &id("acme"), &id("app"), None).unwrap();
     let (status, answer) = post(SET, json!({ "epic": "app#10", "kpi": "activation" })).await;
     assert_eq!(status, 409);
+    assert_eq!(answer["code"], "planMissing", "{answer}");
     assert!(answer.to_string().contains("has no plan"), "{answer}");
 }
