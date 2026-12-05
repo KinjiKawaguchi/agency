@@ -75,7 +75,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
 
     # The protocol and what every client reads.
     (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
-    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
     (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),

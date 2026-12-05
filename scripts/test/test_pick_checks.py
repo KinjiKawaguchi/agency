@@ -37,7 +37,7 @@ EXAMPLES = {
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
-    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple'}),
+    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'desktop'}),
     'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
     'test data that the tests of every area read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
@@ -162,7 +162,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected(), set())
 
     def test_the_first_rule_a_path_matches_decides(self):
-        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple'})  # not the Android and desktop of testdata/**
+        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple', 'desktop'})  # not the Android of testdata/**
         self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
         self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'desktop', 'repo', 'apple'})
         self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
@@ -179,7 +179,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn('rust', selected('docs/compatibility.md'))
 
     def test_the_tests_of_today_against_earlier_releases_run_on_the_data_a_release_adds(self):
-        self.assertTrue({'rust', 'web', 'apple'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
+        self.assertTrue({'rust', 'web', 'apple', 'desktop'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
 
     def test_the_web_mutants_run_on_a_dependency_or_a_test_setting(self):
         for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):
