@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/agency-proto", "crates/agency-core", "crates/agency-adapters", "crates/agency-node"]
+members = ["crates/agency-proto", "crates/agency-core", "crates/agency-adapters", "crates/agency-node", "crates/agency-node-test-list"]
 
 [workspace.package]
 edition = "2021"

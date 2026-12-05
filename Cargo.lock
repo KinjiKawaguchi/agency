@@ -87,6 +87,7 @@ version = "0.7.0"
 dependencies = [
  "agency-adapters",
  "agency-core",
+ "agency-node-test-list",
  "agency-proto",
  "anyhow",
  "async-trait",
@@ -110,6 +111,10 @@ dependencies = [
  "tokio-rustls",
  "tower",
 ]
+
+[[package]]
+name = "agency-node-test-list"
+version = "0.7.0"
 
 [[package]]
 name = "agency-proto"
