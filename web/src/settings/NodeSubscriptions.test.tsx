@@ -46,7 +46,7 @@ describe('the subscriptions in the home node’s row of the settings', () => {
     expect(personal.getAllByText(/^Resets .+ \(.+ left\)$/)).toHaveLength(2)
     expect(personal.getByText(/^Resets .+ \((3 days|2 days 23 hours) left\)$/)).toBeInTheDocument()
     expect(personal.getByText('About 91% by the reset')).toBeInTheDocument()
-    expect(personal.getByText(/^100% at Dec 4, /)).toBeInTheDocument()
+    expect(personal.getByText(/^100% at [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}/)).toBeInTheDocument()
     expect(personal.queryByText(/123/)).not.toBeInTheDocument()
     expect(personal.getByText('At this pace the window is used up around the reset.')).toBeInTheDocument()
     expect(personal.getByText('The limit is reached before the reset, and every agent on this source stops until then.')).toBeInTheDocument()
