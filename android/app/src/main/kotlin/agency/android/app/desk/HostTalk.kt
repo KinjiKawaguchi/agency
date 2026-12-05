@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal data class HostTalkState(
-    val visible: Boolean = false, val read: Reading<ConversationClient, Nothing> = Reading.Loading,
+    val visible: Boolean = false, val read: Reading<ConversationClient, Nothing> = Reading.Unreadable(emptyList()),
     val client: ConversationClient? = null, val selected: ConversationKey? = null,
     val readMarks: ReadMarkGate = ReadMarkGate(),
     val problem: HostProblem? = null, val denied: Boolean = false, val refresh: Long = 0,
