@@ -82,10 +82,16 @@ describe('the agents one can talk to', () => {
     expect(notice).toContainElement(screen.getByText('acme / ios'))
   })
 
+  it('says who turns messages on and where, in Japanese too, and names no settings screen', async () => {
+    const none = answering(() => json({ agents: [], unavailable: [] }))
+    renderApp({ path: '/talk', locale: 'ja', node: none.node, client: none.client, enrolled: true })
+    expect(await screen.findByText('メッセージを受け取るエージェントはまだありません。メッセージを受け付けるようにするのは、チームのノードの管理者で、そのノードの設定ファイルで行います。')).toBeInTheDocument()
+  })
+
   it('says that no agent takes messages only when every team was read', async () => {
     const none = answering(() => json({ agents: [], unavailable: [] }))
     const { unmount } = renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
-    expect(await screen.findByText(/No agent of your teams takes messages yet/)).toBeInTheDocument()
+    expect(await screen.findByText('No agent of your teams takes messages yet. The owner of a team’s node turns messages on in that node’s configuration files.')).toBeInTheDocument()
     unmount()
     const unread = answering(() => json({ agents: [], unavailable: [{ org: 'acme', team: 'ios' }] }))
     renderApp({ path: '/talk', node: unread.node, client: unread.client, enrolled: true })

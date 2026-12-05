@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // The subscriptions in the home node's row of the settings: a card for each, a bar for each window and one line of facts under it. The layout that jsdom cannot see, and the screenshots for review.
 const DIRECTORY = 'e2e-screenshots'
@@ -39,7 +39,7 @@ for (const lang of ['en', 'ja'] as const) {
           expect(frame.x + frame.width).toBeLessThanOrEqual(width.width + 1)
         }
         expect(await pageScrollsSideways(page)).toBe(false)
-        await page.screenshot({ path: `${DIRECTORY}/settings-subscriptions-${lang}-${theme}-${width.name}.png`, animations: 'disabled', fullPage: true })
+        await screenshot(page, { path: `${DIRECTORY}/settings-subscriptions-${lang}-${theme}-${width.name}.png`, animations: 'disabled', fullPage: true })
       })
     }
   }
