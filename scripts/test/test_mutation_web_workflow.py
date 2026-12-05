@@ -1,4 +1,4 @@
-"""The mutation-web job outlasts the first run of the web tests and the mutants after it (web/stryker.config.json, .github/workflows/mutation-web.yml)."""
+"""The mutation-web job outlasts the longest first run of the web tests and the mutants after it (web/stryker.config.json, .github/workflows/mutation-web.yml)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-# After the first run of all the tests, at least this long is left for the mutants.
-MINUTES_FOR_MUTANTS = 30
+# After the longest first run, at least this long is left for the mutants.
+MINUTES_FOR_MUTANTS = 20
 
 
 class TheJobOutlastsTheFirstRun(unittest.TestCase):

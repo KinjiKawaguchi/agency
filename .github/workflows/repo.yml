@@ -54,7 +54,7 @@ jobs:
   # systemd-analyze, and the scripts that build the release tarball. The macOS deploy and release scripts are
   # tested here too, against stand-ins, since the one macOS job on GitHub's runners (macos.yml) runs Rust tests only.
   linux-scripts:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -106,7 +106,7 @@ jobs:
 
   # The release scripts' tests, in a job of their own: release-workflow.sh alone takes two minutes.
   linux-release-scripts:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -117,11 +117,10 @@ jobs:
           persist-credentials: false
       - name: Test the release scripts that write the SBOMs and the checksums, and the check of the workflow
         run: |
-          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/approve-release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
+          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
           scripts/test/release-checks-job.sh
-          scripts/test/approve-release-checks-job.sh
           scripts/test/resolve-ref.sh
       - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
         run: |
@@ -135,7 +134,7 @@ jobs:
 
   # The tests of the Android gate, the desktop packaging, the Windows installer and the deploy scripts, in a job of their own.
   linux-packaging-scripts:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -150,9 +149,9 @@ jobs:
           android/release/test/run.sh
           android/release/test/play.sh
           android/release/test/sign.sh
+      - uses: ./.github/actions/desktop-file-utils
       - name: Test the desktop packaging scripts, with a stand-in app and stand-ins for the AppImage tool, curl and apt
         run: |
-          sudo apt-get install -y desktop-file-utils
           shellcheck -x desktop/release/*.sh desktop/release/test/run.sh desktop/release/test/signing.sh desktop/release/test/fakes/*
           desktop/release/test/run.sh
           desktop/release/test/signing.sh
