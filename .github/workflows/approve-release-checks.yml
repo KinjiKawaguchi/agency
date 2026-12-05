@@ -61,7 +61,7 @@ jobs:
             exit 0
           fi
           # The run as it is now, not as the event said: it may have been approved by hand in the meantime. The answer is checked, not trusted to a query.
-          # The repository test in the jq filter (`.head_repository.full_name == $repo`) is the one condition that keeps a fork's run from being approved: do not drop or loosen it.
+          # The repository test in the jq filter below (the run's head repository is this repository) is the one condition that keeps a fork's run from being approved: do not drop or loosen it.
           state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -r --arg sha "$SHA" --arg repo "$GH_REPO" 'select(((.name == "ci" and .path == ".github/workflows/ci.yml") or (.name == "pr" and .path == ".github/workflows/pr.yml")) and .event == "pull_request" and .head_sha == $sha and .head_repository.full_name == $repo) | "\(.status) \(.conclusion)"')" || { echo "could not read the run $RUN_ID" >&2; exit 1; }
           if [ "$state" != "completed action_required" ]; then
             echo "the run $RUN_ID of $BRANCH is '${state:-not the run of this branch}': nothing to approve"
