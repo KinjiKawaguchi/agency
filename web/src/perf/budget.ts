@@ -1,4 +1,4 @@
-// What the built client weighs, and the budget it is held to (web/budget.json). The sizes are what the browser downloads:
+// What the built client weighs, and the budget it is held to (web/budget/). The sizes are what the browser downloads:
 // gzip, with the bytes before it for reference.
 //
 // What matters to a person is what one page loads, so that is what the budget holds strictly: the script every page loads, and
@@ -29,6 +29,54 @@ export interface Budget {
   totalJsGzip: number
   /** Milliseconds from the navigation to the first request drawn on the desk, in the fixed setup of e2e/load.spec.ts (median). */
   firstDeskMs: { cold: number; warm: number }
+}
+
+/** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`. */
+export type BudgetFiles = Readonly<Record<string, string>>
+
+/**
+ * The limits are one to a file, each file one whole number, so that two pull requests that raise different limits edit different
+ * files and merge without a conflict (the rows of one file next to each other conflict, though the two disagree about nothing).
+ */
+const SCALAR_LIMITS = ['initialJsGzip', 'initialCssGzip', 'loadDefaultGzip', 'totalJsGzip', 'firstDeskColdMs', 'firstDeskWarmMs'] as const
+
+function limitOf(path: string, text: string): number {
+  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (milliseconds for the first desk).`)
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw refusal
+  }
+  // Number.isSafeInteger is true only for a number, so the value is one past it.
+  if (!Number.isSafeInteger(value) || (value as number) <= 0) throw refusal
+  return value as number
+}
+
+/** The budget the files of `web/budget/` say. A file that is no limit, and a limit with no file, are refused, never skipped. */
+export function budgetFromFiles(files: BudgetFiles): Budget {
+  const scalars = new Map<string, number>()
+  const chunks: [string, number][] = []
+  for (const [path, text] of Object.entries(files)) {
+    const chunk = /^chunks\/([A-Za-z0-9_-]+)\.json$/.exec(path)
+    const scalar = /^([A-Za-z]+)\.json$/.exec(path)
+    if (chunk !== null) chunks.push([chunk[1] as string, limitOf(path, text)])
+    else if (scalar !== null && (SCALAR_LIMITS as readonly string[]).includes(scalar[1] as string)) scalars.set(scalar[1] as string, limitOf(path, text))
+    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json.`)
+  }
+  const limit = (name: (typeof SCALAR_LIMITS)[number]): number => {
+    const found = scalars.get(name)
+    if (found === undefined) throw new Error(`web/budget/${name}.json is missing.`)
+    return found
+  }
+  return {
+    initialJsGzip: limit('initialJsGzip'),
+    initialCssGzip: limit('initialCssGzip'),
+    loadGzip: Object.fromEntries(chunks),
+    loadDefaultGzip: limit('loadDefaultGzip'),
+    totalJsGzip: limit('totalJsGzip'),
+    firstDeskMs: { cold: limit('firstDeskColdMs'), warm: limit('firstDeskWarmMs') },
+  }
 }
 
 /** The files a built script imports statically, as `./name.js`: `import{a}from"./x.js"`, `import"./x.js"` and `export*from"./x.js"`, and not `import("./x.js")`. */
@@ -81,6 +129,17 @@ export function overBudget(assets: readonly Asset[], budget: Budget): string[] {
   }
   return found
 }
+
+/** The limits for a chunk that the build does not have, one sentence for each: a chunk that was renamed or taken out leaves its file behind. */
+export function unusedLimits(assets: readonly Asset[], budget: Budget): string[] {
+  const built = new Set(assets.filter((one) => one.kind === 'js' && !one.isInitial).map((one) => chunkName(one.file)))
+  return Object.keys(budget.loadGzip)
+    .filter((name) => !built.has(name))
+    .map((name) => `The budget has a limit for the chunk ${name}, and the build has no such chunk: take web/budget/chunks/${name}.json out, or name the chunk it is now.`)
+}
+
+/** Everything that keeps the build from meeting its budget: what is over a limit, then the limits that name no chunk. */
+export const budgetProblems = (assets: readonly Asset[], budget: Budget): string[] => [...overBudget(assets, budget), ...unusedLimits(assets, budget)]
 
 /** How much of the ceiling on all the script is used, for the note that asks for a look when a release is made; none for a client with no script. */
 export const ceilingUsed = (assets: readonly Asset[], budget: Budget): number => sum(assets.filter((one) => one.kind === 'js'), (one) => one.gzip) / budget.totalJsGzip

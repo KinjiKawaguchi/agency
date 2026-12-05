@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the script of approve-release-checks.yml (taken from the workflow file as it is) with a stand-in for gh: the held ci.yml run (the
+# Runs the script of approve-release-checks.yml (taken from the workflow file as it is) with a stand-in for gh: the held pr.yml run (the
 # pull_request event, action_required) of a release branch's newest commit is approved, and nothing else is: not a run that is no longer
 # held, not one of another commit, event, workflow or repository, not a branch that is not a release branch, and a failure to read or to
 # approve fails the job.
@@ -59,7 +59,7 @@ the_run() {
   local conclusion="\"$2\""
   [ "$2" = null ] && conclusion=null
   printf '{"id":11,"name":"%s","path":"%s","status":"%s","conclusion":%s,"event":"%s","head_sha":"%s","head_repository":{"full_name":"%s"}}' \
-    "${3:-ci}" "${7:-.github/workflows/ci.yml}" "$1" "$conclusion" "${4:-pull_request}" "${5:-sha-$node}" "${6:-o/r}" > "$work/runs/11.json"
+    "${3:-pr}" "${7:-.github/workflows/pr.yml}" "$1" "$conclusion" "${4:-pull_request}" "${5:-sha-$node}" "${6:-o/r}" > "$work/runs/11.json"
 }
 
 the_run completed action_required
@@ -70,15 +70,15 @@ grep -q "as the event says: conclusion 'action_required', event 'pull_request', 
 run "$node" "sha-$node" EVENT_CONCLUSION=success EVENT_EVENT=push EVENT_REPOSITORY=fork/r
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ]; } || fail "the event's own words stop the approval of a run the API says is held: $status $output"
 for branch in release-please--branches--main release-please--branches--main--components--desktop release-please--branches--main--components--apple; do
-  the_run completed action_required ci pull_request "sha-$branch"
+  the_run completed action_required pr pull_request "sha-$branch"
   run "$branch" "sha-$branch"
   { [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ]; } || fail "$branch is a release branch: $status $output"
 done
 
-# The run of pr.yml is held and approved just as the run of ci.yml is, and a pr named run of another file is not.
-the_run completed action_required pr pull_request "sha-$node" o/r .github/workflows/pr.yml
+# ci.yml runs on no pull request (pr-result is the one required check): a held run of it is not approved, and neither is a pr named run of another file.
+the_run completed action_required ci pull_request "sha-$node" o/r .github/workflows/ci.yml
 run "$node" "sha-$node"
-{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 1 ]; } || fail "the held run of pr.yml is not approved: $status $output"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a held run of ci.yml is approved: $status $output"
 the_run completed action_required pr pull_request "sha-$node" o/r .github/workflows/other.yml
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run named pr of another file is approved: $status $output"
@@ -105,20 +105,16 @@ for state in "completed success" "completed failure" "in_progress null" "queued 
   run "$node" "sha-$node"
   { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run that is '$state' is approved: $status $output"
 done
-the_run completed action_required ci push
+the_run completed action_required pr push
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another event is approved: $status $output"
 the_run completed action_required sbom
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another workflow is approved: $status $output"
-# The name of a workflow is not unique: another file can be named ci too, and its held run is not ci.yml's.
-the_run completed action_required ci pull_request "sha-$node" o/r .github/workflows/other.yml
-run "$node" "sha-$node"
-{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run named ci of another file is approved: $status $output"
-the_run completed action_required ci pull_request sha-older
+the_run completed action_required pr pull_request sha-older
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "the answer is of another commit than the event said and it is approved: $status $output"
-the_run completed action_required ci pull_request "sha-$node" fork/r
+the_run completed action_required pr pull_request "sha-$node" fork/r
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another repository is approved: $status $output"
 

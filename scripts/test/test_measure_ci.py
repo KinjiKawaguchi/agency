@@ -254,7 +254,7 @@ class TheCache(unittest.TestCase):
 
 class TheReport(unittest.TestCase):
     def done(self, number: int, wall: float, minutes: float) -> mc.Measured:
-        return mc.Measured(number, wall, minutes)
+        return mc.Measured(number, wall, minutes, at("2026-12-01T00:00:00Z"), at("2026-12-01T00:10:00Z"))
 
     def test_it_says_the_median_and_the_ninetieth_percentile_of_both_and_the_totals(self) -> None:
         text = mc.report([self.done(1, 10.0, 100.0), self.done(2, 20.0, 200.0), self.done(3, 60.0, 300.0)], [mc.Skipped(4, 'rust / test did not pass at the head')],
@@ -334,6 +334,89 @@ class TheCommand(unittest.TestCase):
         for start, end in (('2026-12-04', '2026-12-01'), ('2026-12-04', '2026-12-04')):
             with self.subTest(start=start, end=end), self.assertRaises(SystemExit):
                 mc.main(['--repo', REPO, '--from', start, '--to', end], gh=FakeGh({}), today=date(2026, 12, 4), out=io.StringIO())
+
+
+def measured_at(number: int, pushed: str, finished: str) -> mc.Measured:
+    return mc.Measured(number, 1.0, 2.0, at(pushed), at(finished))
+
+
+class TheSplit(unittest.TestCase):
+    SPLIT = at('2026-12-05T00:00:00Z')
+
+    def periods(self, measured: list[mc.Measured], skipped_pulls: list[tuple[dict, mc.Skipped]] = ()):
+        pulls = [pull(one.number, '2026-12-04T23:00:00Z', '2026-12-04T23:00:01Z') for one in measured] + [one[0] for one in skipped_pulls]
+        results = [*measured, *[one[1] for one in skipped_pulls]]
+        return mc.periods_around(self.SPLIT, at('2026-12-04T00:00:00Z'), at('2026-12-06T00:00:00Z'), pulls, results)
+
+    def test_a_pull_request_finished_before_the_split_is_before_and_one_pushed_at_it_is_after(self) -> None:
+        (before, after), straddling = self.periods([measured_at(1, '2026-12-04T10:00:00Z', '2026-12-04T10:10:00Z'), measured_at(2, '2026-12-05T00:00:00Z', '2026-12-05T00:10:00Z')])
+        self.assertEqual(([one.number for one in before.measured], [one.number for one in after.measured], straddling), ([1], [2], []))
+
+    def test_one_that_finished_at_the_split_is_not_before(self) -> None:
+        (before, after), straddling = self.periods([measured_at(1, '2026-12-04T23:50:00Z', '2026-12-05T00:00:00Z')])
+        self.assertEqual((before.measured, after.measured, [one.number for one in straddling]), ([], [], [1]))
+
+    def test_one_pushed_before_and_finished_after_is_in_neither_period(self) -> None:
+        (before, after), straddling = self.periods([measured_at(3, '2026-12-04T23:55:00Z', '2026-12-05T00:05:00Z')])
+        self.assertEqual((before.measured, after.measured, [one.number for one in straddling]), ([], [], [3]))
+
+    def test_a_left_out_pull_request_goes_by_the_moment_it_was_merged(self) -> None:
+        early = (pull(8, '2026-12-04T23:59:59Z', '2026-12-05T00:00:01Z'), mc.Skipped(8, 'x'))
+        late = (pull(9, '2026-12-05T00:00:00Z', '2026-12-05T00:00:01Z'), mc.Skipped(9, 'y'))
+        (before, after), _ = self.periods([], [early, late])
+        self.assertEqual(([one.number for one in before.skipped], [one.number for one in after.skipped]), ([8], [9]))
+
+    def test_the_split_must_be_inside_the_window(self) -> None:
+        start, end = at('2026-12-04T00:00:00Z'), at('2026-12-06T00:00:00Z')
+        for moment in (start, end, at('2026-12-07T00:00:00Z')):
+            with self.subTest(moment=moment), self.assertRaises(SystemExit):
+                mc.split_window(moment, start, end, UTC)
+
+    def test_a_split_without_an_offset_is_read_at_the_offset_given(self) -> None:
+        moment = mc.split_window(datetime(2026, 12, 5, 4, 45), at('2026-12-04T00:00:00Z'), at('2026-12-06T00:00:00Z'), timezone(timedelta(hours=9)))
+        self.assertEqual(moment, at('2026-12-04T19:45:00Z'))
+
+
+class TheSplitCommand(unittest.TestCase):
+    def gh(self) -> FakeGh:
+        answers = {
+            f'/repos/{REPO}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=1': [
+                pull(1, '2026-12-04T10:00:00Z', '2026-12-04T10:00:01Z'), pull(2, '2026-12-05T02:00:00Z', '2026-12-05T02:00:01Z')],
+        }
+        for number, start, end in ((1, '2026-12-04T09:00:00Z', '2026-12-04T09:20:00Z'), (2, '2026-12-05T01:00:00Z', '2026-12-05T01:05:00Z')):
+            answers[f'/repos/{REPO}/actions/runs?head_sha={number:040x}&per_page=100'] = {'workflow_runs': [run(start)]}
+            answers[f'/repos/{REPO}/commits/{number:040x}/check-runs?filter=all&per_page=100'] = [check('rust / test', start, end)]
+        return FakeGh(answers)
+
+    def test_it_reports_the_two_periods_with_their_own_numbers(self) -> None:
+        out = io.StringIO()
+        args = ['--repo', REPO, '--required', 'rust / test', '--from', '2026-12-04', '--to', '2026-12-06', '--split', '2026-12-05T00:00:00']
+        self.assertEqual(mc.main(args, gh=self.gh(), today=date(2026, 12, 6), out=out), 0)
+        text = out.getvalue()
+        before, after = text.split('(after the split)')
+        self.assertIn('(before the split)', before)
+        self.assertIn('| wall time, push to the last required check (minutes) | 20.0 | 20.0 |', before)
+        self.assertIn('| wall time, push to the last required check (minutes) | 5.0 | 5.0 |', after)
+
+    def test_the_json_names_the_split_and_each_period(self) -> None:
+        out = io.StringIO()
+        args = ['--repo', REPO, '--required', 'rust / test', '--from', '2026-12-04', '--to', '2026-12-06', '--split', '2026-12-05T00:00:00', '--json']
+        self.assertEqual(mc.main(args, gh=self.gh(), today=date(2026, 12, 6), out=out), 0)
+        numbers = json.loads(out.getvalue())
+        self.assertEqual(numbers['split'], '2026-12-05T00:00:00+00:00')
+        self.assertEqual([[one['number'] for one in period['measured']] for period in numbers['periods']], [[1], [2]])
+        self.assertEqual(numbers['straddling'], [])
+
+    def test_the_calls_it_made_and_the_cache_answered_are_counted(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            gh = mc.CachedGh(self.gh(), Path(folder))
+            args = ['--repo', REPO, '--required', 'rust / test', '--from', '2026-12-04', '--to', '2026-12-06']
+            mc.main(args, gh=gh, today=date(2026, 12, 6), out=io.StringIO())
+            self.assertEqual((gh.asked, gh.answered_from_cache), (5, 0))
+            out = io.StringIO()
+            mc.main(args, gh=gh, today=date(2026, 12, 6), out=out)
+            self.assertEqual((gh.asked, gh.answered_from_cache), (6, 4))
+            self.assertIn('6 calls to the REST API, 4 answered from the cache.', out.getvalue())
 
 
 if __name__ == '__main__':
