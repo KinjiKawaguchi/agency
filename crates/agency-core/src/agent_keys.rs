@@ -295,9 +295,11 @@ pub fn revoke_grant(
 mod admission;
 mod asks;
 mod calls;
+mod removed;
 pub use admission::{admit, Call, CallAuth};
 pub use asks::{marked, note_ask, AgentAsk, Filed};
 pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
+pub use removed::{mapping_here, mapping_of, Mapping};
 
 #[cfg(test)]
 mod tests;
