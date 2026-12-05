@@ -18,6 +18,8 @@ struct UnitStateWordsTieTests {
     }
 
     private static let ofTheStream = ["flow.", "status.", "live"]
+    /// The words of the web's progress of the org (the top unit's numbers): the Apple app draws no such section yet, and the one that draws it compares them here.
+    private static let notInTheAppYet = ["progress."]
 
     @Test("each word of the tab is the web's, read from the web's file")
     func same() throws {
@@ -32,7 +34,7 @@ struct UnitStateWordsTieTests {
     func nothingUnseen() throws {
         let web = try WebWords.named("unitState")
         let seen = Set(Self.pairs().map(\.key))
-        let unseen = web.entries.keys.filter { key in !seen.contains(key) && !Self.ofTheStream.contains { key.hasPrefix($0) } }
+        let unseen = web.entries.keys.filter { key in !seen.contains(key) && !(Self.ofTheStream + Self.notInTheAppYet).contains { key.hasPrefix($0) } }
         #expect(unseen.isEmpty, "unseen: \(unseen.sorted())")
         #expect(seen.subtracting(web.entries.keys).isEmpty, "gone from the web: \(seen.subtracting(web.entries.keys).sorted())")
     }
