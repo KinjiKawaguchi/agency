@@ -88,6 +88,7 @@ struct UnitTasksWordsTieTests {
         "board.more",
         "detail.activity",
         "detail.activityCut",
+        "detail.activityNotReported",
         "detail.activityUnavailable",
         "detail.aim",
         "detail.aimUnread",
