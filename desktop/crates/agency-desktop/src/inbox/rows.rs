@@ -31,7 +31,9 @@ fn excerpt_text(excerpt: Excerpt) -> String {
 }
 
 impl InboxView {
-    pub(super) fn groups(&self, rows: &[&Row], cx: &mut Context<Self>) -> Div {
+    /// The groups of the rows shown. A group's count is drawn only when every team was read (`counted`): with a
+    /// team that failed it would count only part of the group.
+    pub(super) fn groups(&self, rows: &[&Row], counted: bool, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
@@ -43,13 +45,18 @@ impl InboxView {
                     .copied()
                     .filter(|row| row.group == group)
                     .collect();
-                (!rows.is_empty()).then(|| self.group(group, &rows, cx))
+                (!rows.is_empty()).then(|| self.group(group, &rows, counted, cx))
             }))
     }
 
-    fn group(&self, group: Group, rows: &[&Row], cx: &mut Context<Self>) -> Div {
+    fn group(&self, group: Group, rows: &[&Row], counted: bool, cx: &mut Context<Self>) -> Div {
         let expanded = self.inbox.expanded(group);
-        let count = rows.len();
+        let count = if counted {
+            rows.len().to_string()
+        } else {
+            String::new()
+        };
+        let shown = count.clone();
         div()
             .flex()
             .flex_col()
@@ -60,18 +67,27 @@ impl InboxView {
                     .flex()
                     .debug_selector(move || {
                         format!(
-                            "group-{group:?}-{}-{count}",
-                            if expanded { "expanded" } else { "folded" }
+                            "group-{group:?}-{}-{}",
+                            if expanded { "expanded" } else { "folded" },
+                            if count.is_empty() {
+                                "uncounted"
+                            } else {
+                                &count
+                            }
                         )
                     })
                     .child(
                         Button::new(SharedString::from(format!("group-{group:?}")))
                             .ghost()
-                            .label(format!(
-                                "{} {}   {count}",
-                                if expanded { "▾" } else { "▸" },
-                                group_label(self.words, group),
-                            ))
+                            .label(
+                                format!(
+                                    "{} {}   {shown}",
+                                    if expanded { "▾" } else { "▸" },
+                                    group_label(self.words, group),
+                                )
+                                .trim_end()
+                                .to_owned(),
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.inbox = this.inbox.toggle_group(group);
                                 cx.notify();

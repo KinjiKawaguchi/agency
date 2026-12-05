@@ -1,0 +1,4 @@
+pub fn is_big(x: u32) -> bool { x > 10 }
+pub fn double(x: u32) -> u32 { x * 2 }
+#[cfg(test)]
+mod tests { use super::*; #[test] fn big() { assert!(is_big(11)); } }

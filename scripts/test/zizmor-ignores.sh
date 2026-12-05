@@ -49,7 +49,7 @@ fresh_root; printf '      - extra.yml\n' >> "$work/root/.github/zizmor.yml"
 fails "a new entry with no comment" "'extra.yml' has no comment line"
 fresh_root; sed -i 's|^      - release-please.yml:60$|      - release-please.yml:60\n      - other.yml|' "$work/root/.github/zizmor.yml"
 fails "an entry after another has no comment of its own" "'other.yml' has no comment line"
-fresh_root; sed -i '0,/^    steps:/ s|^    steps:|    steps:\n      # zizmor: ignore[artipacked]|' "$work/root/.github/workflows/pr-title.yml"
+fresh_root; sed -i '0,/^    steps:/ s|^    steps:|    steps:\n      # zizmor: ignore[artipacked]|' "$work/root/.github/workflows/pr.yml"
 fails "an ignore written in a workflow" "holds a 'zizmor: ignore' comment"
 fresh_root; rm "$work/root/.github/zizmor.yml"
 run x

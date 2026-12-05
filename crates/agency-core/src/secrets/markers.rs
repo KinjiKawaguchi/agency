@@ -2,13 +2,15 @@
 //! Slack, a JSON web token, an AWS secret key next to its name), read on the text with its breaks taken out. There are
 //! no word boundaries left there, and a pattern that has a space (`PRIVATE KEY`) is read without it, so that a token
 //! split over lines, spaced out, run into a word, or broken with invisible characters is found whole.
-use super::{gap_ends, is_word, run_end, starts_with_any_case};
+use super::{gap_ends, is_word, is_word_edge, run_end, starts_with_any_case};
 
 /// A token: one of `starts`, then at least `least` characters of `set`.
 struct Token {
     starts: &'static [&'static str],
     set: fn(u8) -> bool,
     least: usize,
+    /// The most characters of a value read loosely, when a token's value has one length (an AWS key id's 16).
+    most: Option<usize>,
     /// Whether squeezed prose can spell the start and a value of only small letters, so that the value counts there
     /// only with a digit or a capital.
     may_be_prose: bool,
@@ -19,30 +21,35 @@ const TOKENS: [Token; 5] = [
         starts: &["ghp_", "gho_", "ghu_", "ghs_", "ghr_"],
         set: |byte| byte.is_ascii_alphanumeric(),
         least: 20,
+        most: None,
         may_be_prose: false,
     },
     Token {
         starts: &["github_pat_"],
         set: is_word,
         least: 20,
+        most: None,
         may_be_prose: false,
     },
     Token {
         starts: &["sk-ant-"],
         set: |byte| is_word(byte) || byte == b'-',
         least: 10,
+        most: None,
         may_be_prose: true,
     },
     Token {
         starts: &["AKIA", "ASIA"],
         set: |byte| byte.is_ascii_uppercase() || byte.is_ascii_digit(),
         least: 16,
+        most: Some(16),
         may_be_prose: false,
     },
     Token {
         starts: &["xoxa-", "xoxb-", "xoxe-", "xoxp-", "xoxr-", "xoxs-"],
         set: |byte| byte.is_ascii_alphanumeric() || byte == b'-',
         least: 10,
+        most: None,
         may_be_prose: false,
     },
 ];
@@ -91,6 +98,44 @@ fn has_squeezed_token(squeezed: &[u8], token: &Token) -> bool {
 
 fn is_digit_or_capital(byte: &u8) -> bool {
     byte.is_ascii_digit() || byte.is_ascii_uppercase()
+}
+
+/// How many signs together may stand between two groups of a token read loosely.
+const LOOSE_GAP: usize = 3;
+
+/// Whether `text` holds a token of `TOKENS` whose start is written as it is (`ghp_`, `sk-ant-`), at a word's edge, with
+/// any signs that are no ASCII letter or digit between the groups of its value, at most 3 together (`ghp_/Ab3d/Ef6h…`),
+/// skipped. A value read so must have a digit or a capital, as prose after a token's start has none as often as a token
+/// has one, and the length a token's value has: an AWS key id's is 16, with no character of a value after it.
+pub(super) fn any_loose(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    TOKENS.iter().any(|token| {
+        token.starts.iter().any(|start| {
+            (0..bytes.len())
+                .filter(|at| bytes[*at..].starts_with(start.as_bytes()))
+                .filter(|at| is_word_edge(bytes, *at))
+                .any(|at| {
+                    let value = loose_value(&text[at + start.len()..], token);
+                    let is_long_enough = value.len() >= token.least
+                        && token.most.is_none_or(|most| value.len() <= most);
+                    is_long_enough && value.iter().any(is_digit_or_capital)
+                })
+        })
+    })
+}
+
+/// The characters of a token's value at the start of `rest`, with the signs between them skipped.
+fn loose_value(rest: &str, token: &Token) -> Vec<u8> {
+    let mut gap = 0;
+    rest.chars()
+        .take_while(|char| {
+            let is_value = char.is_ascii_alphanumeric();
+            gap = if is_value { 0 } else { gap + 1 };
+            gap <= LOOSE_GAP && (!is_value || (token.set)(*char as u8))
+        })
+        .filter(char::is_ascii_alphanumeric)
+        .map(|char| char as u8)
+        .collect()
 }
 
 /// `-----BEGIN`, capitals and digits, `PRIVATEKEY`, `BLOCK` or not, and `-----`.

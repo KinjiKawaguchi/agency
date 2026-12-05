@@ -14,6 +14,8 @@ WORKFLOWS = ROOT / '.github' / 'workflows'
 SHARED = {
     'dtolnay/rust-toolchain@': 'setup-rust',
     'Swatinem/rust-cache@': 'setup-rust',
+    'actions/cache@': 'cache-on-main',
+    'actions/cache/restore@': 'cache-on-main',
     'actions/setup-node@': 'setup-web',
     'ms-playwright': 'playwright',
     'apt.conf.d/80-retries': 'apt-retries',

@@ -160,6 +160,18 @@ fn replica_error_keeps_its_view_kind_and_both_timestamps() {
     assert_eq!(inbox.teams()[0].source.known_kind(), SourceKind::Unknown);
 }
 
+/// The errors of the teams a read could not read, after checking that it read no team and so holds no row.
+fn failed_teams(fixture: &FixtureTransport) -> Vec<Error> {
+    let inbox = fixture
+        .client()
+        .inbox()
+        .expect("a team failing is not a failed read");
+    assert!(inbox.teams().is_empty(), "a team that failed is not read");
+    assert_eq!(inbox.requests().count(), 0);
+    assert!(!inbox.is_complete());
+    inbox.failed_teams().iter().map(|team| team.error).collect()
+}
+
 #[test]
 fn missing_arrays_missing_source_and_bad_replicas_are_not_empty_success() {
     for key in ["mine", "waitingOnViewer", "source", "view"] {
@@ -167,24 +179,16 @@ fn missing_arrays_missing_source_and_bad_replicas_are_not_empty_success() {
             value.as_object_mut().unwrap().remove(key);
         });
         assert_eq!(
-            FixtureTransport::new()
-                .with(TEAM_PATH, 200, body)
-                .client()
-                .inbox()
-                .unwrap_err(),
-            Error::InvalidResponse
+            failed_teams(&FixtureTransport::new().with(TEAM_PATH, 200, body)),
+            [Error::InvalidResponse]
         );
     }
     let body = changed(REPLICA, |value| {
         value["source"].as_object_mut().unwrap().remove("triedAt");
     });
     assert_eq!(
-        FixtureTransport::new()
-            .with(TEAM_PATH, 200, body)
-            .client()
-            .inbox()
-            .unwrap_err(),
-        Error::InvalidResponse
+        failed_teams(&FixtureTransport::new().with(TEAM_PATH, 200, body)),
+        [Error::InvalidResponse]
     );
     let body = changed(ME, |value| {
         value.as_object_mut().unwrap().remove("orgs");
@@ -198,12 +202,8 @@ fn missing_arrays_missing_source_and_bad_replicas_are_not_empty_success() {
         Error::InvalidResponse
     );
     assert_eq!(
-        FixtureTransport::new()
-            .with(TEAM_PATH, 503, "unavailable")
-            .client()
-            .inbox()
-            .unwrap_err(),
-        Error::Rejected(503)
+        failed_teams(&FixtureTransport::new().with(TEAM_PATH, 503, "unavailable")),
+        [Error::Rejected(503)]
     );
 }
 
@@ -212,12 +212,8 @@ fn a_team_answer_must_match_the_requested_org_and_team() {
     for key in ["org", "team"] {
         let body = changed(LOCAL, |value| value["view"][key] = json!("other"));
         assert_eq!(
-            FixtureTransport::new()
-                .with(TEAM_PATH, 200, body)
-                .client()
-                .inbox()
-                .unwrap_err(),
-            Error::InvalidResponse
+            failed_teams(&FixtureTransport::new().with(TEAM_PATH, 200, body)),
+            [Error::InvalidResponse]
         );
     }
 }
@@ -234,8 +230,39 @@ fn swapped_team_answers_are_refused_even_when_the_combined_membership_matches() 
         .with(TEAM_PATH, 200, other)
         .with("/api/orgs/acme/teams/other/view", 200, LOCAL);
     assert_eq!(
-        fixture.client().inbox().unwrap_err(),
-        Error::InvalidResponse
+        failed_teams(&fixture),
+        [Error::InvalidResponse, Error::InvalidResponse]
+    );
+}
+
+#[test]
+fn the_teams_read_are_kept_when_another_teams_read_fails() {
+    let me = changed(ME, |value| {
+        value["orgs"][0]["teams"] = json!([{"id":"app","label":"app"},{"id":"web","label":"web"}]);
+    });
+    let fixture = FixtureTransport::new().with("/api/me", 200, me).with(
+        "/api/orgs/acme/teams/web/view",
+        503,
+        "unavailable",
+    );
+    let inbox = fixture.client().inbox().unwrap();
+    assert_eq!(inbox.teams().len(), 1);
+    assert_eq!(inbox.teams()[0].view.team, "app");
+    assert!(inbox.requests().count() > 0, "the team read keeps its rows");
+    assert!(!inbox.is_complete());
+    assert_eq!(inbox.failed_teams().len(), 1);
+    let failed = &inbox.failed_teams()[0];
+    assert_eq!(
+        (failed.org.as_str(), failed.team.as_str(), failed.error),
+        ("acme", "web", Error::Rejected(503))
+    );
+    assert!(
+        FixtureTransport::new()
+            .client()
+            .inbox()
+            .unwrap()
+            .is_complete(),
+        "every team read"
     );
 }
 
@@ -251,12 +278,8 @@ fn duplicate_rows_and_unknown_mine_ids_are_rejected() {
     let unknown = changed(LOCAL, |value| value["mine"] = json!(["missing"]));
     for body in [repeated, unknown] {
         assert_eq!(
-            FixtureTransport::new()
-                .with(TEAM_PATH, 200, body)
-                .client()
-                .inbox()
-                .unwrap_err(),
-            Error::InvalidResponse
+            failed_teams(&FixtureTransport::new().with(TEAM_PATH, 200, body)),
+            [Error::InvalidResponse]
         );
     }
     let repeated_team = changed(ME, |value| {

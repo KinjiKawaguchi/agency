@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByText(/more merged in this team’s repositories with no team/)).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/evaluation-without-team-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/evaluation-without-team-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
     })
   }
 }

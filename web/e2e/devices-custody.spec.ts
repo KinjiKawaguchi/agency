@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 let errors: () => string[]
 
@@ -56,7 +56,7 @@ for (const view of VIEWS) {
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=browsers&theme=${view.theme}`)
     await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
-    await page.screenshot({ path: `e2e-screenshots/devices-custody-ask-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/devices-custody-ask-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
 
     await addThisBrowser(page, request, view.theme)
     await otherDeviceAsks(page, 'Phone', 'hardware')
@@ -69,6 +69,6 @@ for (const view of VIEWS) {
     await expect(page.getByLabel('Pairing code of Tablet').locator('xpath=ancestor::li').getByText('This device says its key is kept in “browser”. Agency cannot check this.')).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(view.theme)
-    await page.screenshot({ path: `e2e-screenshots/devices-custody-approve-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/devices-custody-approve-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
   })
 }
