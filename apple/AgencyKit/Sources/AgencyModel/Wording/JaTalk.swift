@@ -92,11 +92,8 @@ extension Ja {
 
         /// A message the node has not taken yet, kept on the device: the client's leg to its node.
         public enum Kept {
-            public static let sending = "送信中…"
-            public static func retrying(nextInSeconds seconds: Int) -> String {
-                if seconds <= 1 { return "まだ送れていません。まもなく再送します。" }
-                return "まだ送れていません。次の再送は " + (seconds < 60 ? "1 分以内" : "\((seconds + 30) / 60) 分後") + " です。"
-            }
+            public static let sending = Ja.Outbox.sending
+            public static func retrying(nextInSeconds seconds: Int) -> String { Ja.Outbox.retrying(nextInSeconds: seconds) }
             public static func failed(_ reason: String) -> String { "送れませんでした: \(reason)" }
             public static let heading = "送信中のメッセージ"
             public static let discardExplain = "破棄すると、メッセージは会話に戻り、書き直せます。"
