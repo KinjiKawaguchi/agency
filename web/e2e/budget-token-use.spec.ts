@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import type { ChartUnit, OrgChart } from '../src/api/clientApi'
 import { teamBudget } from '../src/test/unitBudget'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpers'
 
 // The token use of each team under a unit's Budget tab: the layout jsdom cannot see, and the captures for review.
 const DIRECTORY = 'e2e-screenshots'
@@ -53,7 +53,7 @@ for (const lang of ['en', 'ja'] as const) {
         await expect(last).toContainText(lang === 'en' ? 'Site team tokens' : 'Site')
         expect(await pageScrollsSideways(page)).toBe(false)
         await page.locator('.budget-section').nth(-2).scrollIntoViewIfNeeded()
-        await page.screenshot({ path: `${DIRECTORY}/budget-token-use-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled', fullPage: true })
+        await screenshot(page, { path: `${DIRECTORY}/budget-token-use-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled', fullPage: true })
       })
     }
   }

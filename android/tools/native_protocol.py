@@ -43,28 +43,36 @@ def build_native(output: Path, env: dict[str, str]) -> dict:
     target = Path(env["CARGO_TARGET_DIR"])
     manifest = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
     cargo = ["cargo", "build", "--locked", "--manifest-path", manifest, "--release"]
-    host_time = run(cargo + ["--lib", "--features", "bindgen", "--bin", "uniffi-bindgen"],
-                    env, output / "logs/rust-host.log")
+    host_time = run(cargo + ["--lib", "--features", "bindgen"], env, output / "logs/rust-host.log")
+    # The generator is a tool of the build and is not shipped: what it writes is read from the library's metadata, so the
+    # release profile's whole-program optimization (a minute of linking) buys nothing for it, and the development profile
+    # reuses what `cargo test --all-features` built.
+    generator_time = run(["cargo", "build", "--locked", "--manifest-path", manifest, "--features", "bindgen",
+                          "--bin", "uniffi-bindgen"], env, output / "logs/rust-generator.log")
     host = output / "host-libs"
     host.mkdir(exist_ok=True)
     shutil.copy2(target / "release" / LIBRARY, host / LIBRARY)
-    run([str(target / "release/uniffi-bindgen"), "generate", "--no-format", "--library",
+    run([str(target / "debug/uniffi-bindgen"), "generate", "--no-format", "--library",
          str(host / LIBRARY), "--language", "kotlin", "--out-dir", str(output / "generated")],
         env, output / "logs/bindgen.log")
-    metrics = {"host_and_generator_seconds": host_time}
+    metrics = {"host_and_generator_seconds": round(host_time + generator_time, 2)}
     tools = Path(env["ANDROID_HOME"]) / f"ndk/{NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-    for triple, abi in [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]:
+    targets = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]
+    cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols")
+    for triple, _ in targets:
         linker = str(tools / f"{triple}26-clang")
-        cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols")
         cross[f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER"] = linker
         cross[f"CC_{triple.replace('-', '_')}"] = linker
         cross[f"AR_{triple.replace('-', '_')}"] = str(tools / "llvm-ar")
-        seconds = run(cargo + ["--lib", "--target", triple], cross, output / f"logs/rust-{abi}.log")
+    # One call builds both targets at once: each ends in a link optimized as a whole on one core, and the two run side by side.
+    targets_flags = [flag for triple, _ in targets for flag in ("--target", triple)]
+    metrics["android_targets_seconds"] = run(cargo + ["--lib"] + targets_flags, cross, output / "logs/rust-android.log")
+    for triple, abi in targets:
         source = target / triple / "release" / LIBRARY
         destination = output / "jniLibs" / abi
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination / LIBRARY)
-        metrics[abi] = {"seconds": seconds, "bytes": source.stat().st_size}
+        metrics[abi] = {"bytes": source.stat().st_size}
     return metrics
 
 

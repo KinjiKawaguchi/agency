@@ -48,6 +48,27 @@ describe('what is new, said in the page', () => {
     expect(document.querySelector('.approvals')).toBeNull()
   })
 
+  it('says nothing about a device on the settings screen either, where the browsers are listed', async () => {
+    const node = createTestNode()
+    renderApp({ path: '/settings?item=browsers', node, enrolled: true })
+    await screen.findByText('No device is waiting to be added.')
+    await askFrom(node, 'Tablet')
+    window.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByLabelText('Pairing code of Tablet')).toBeInTheDocument()
+    expect(screen.queryByText('Tablet asks to be added as a device.')).not.toBeInTheDocument()
+  })
+
+  it('does not tell a viewer whose device is not added that a device asks, since it can approve nothing', async () => {
+    const node = createMockNode()
+    renderApp({ path: '/overview', node, enrolled: false })
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await askFrom(node, 'Phone')
+    window.dispatchEvent(new Event('visibilitychange'))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(screen.queryByText('Phone asks to be added as a device.')).not.toBeInTheDocument()
+  })
+
   it('tells the viewer a decision made on another device went through', async () => {
     const node = createTestNode()
     renderApp({ path: '/overview', node, enrolled: true })

@@ -1,10 +1,12 @@
 name: pr
 
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
-# reusable workflow, and `pr-result` says whether every area that was picked passed. It runs beside ci.yml, which still runs everything and
-# whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
-# The mutation and proof areas report beside pr-result and are not waited for; merge_group is not listened to
-# (no queue is used: the merge daemon's trains are pull requests).
+# reusable workflow, and `pr-result` says whether every area that was picked passed and whether the title is one a release can be made from.
+# pr-result is the one check the ruleset requires. This is the only workflow that runs the checks pr-result stands for on a pull request: the
+# others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
+# scripts/test/test_called_workflows.py lists them. The mutation area reports beside pr-result and is not waited for
+# (.github/advisory-checks); the proof areas are counted (agency#2013). merge_group is not listened to (no queue is used: the merge daemon's
+# trains are pull requests).
 #
 # A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
 # (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
@@ -46,6 +48,8 @@ jobs:
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
       desktop: ${{ steps.pick.outputs.desktop }}
+      desktop-words: ${{ steps.pick.outputs.desktop-words }}
+      desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
       mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
       macos: ${{ steps.pick.outputs.macos }}
@@ -123,19 +127,33 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
-  # The desktop client's prototype and the Windows installer (desktop-prototype.yml, desktop-windows-installer.yml).
+  # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
   area-desktop-prototype:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
 
+  # A stand-in that exists only so that the pr_result.py of main before this job's pull request (agency#2342), which waits for a job of this name
+  # when the desktop is picked, accepts that pull request; it runs the words check. The follow-up pull request removes it.
   area-desktop-installer:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    uses: ./.github/workflows/desktop-windows-installer.yml
+    uses: ./.github/workflows/desktop-words.yml
 
-  # The mutants, the proofs and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner)
-  # and does not look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
+  # The desktop's words against the web's (desktop-words.yml): Node only, picked by a change to the desktop or to the web's words it reads.
+  area-desktop-words:
+    needs: changes
+    if: needs.changes.outputs.desktop-words == 'true'
+    uses: ./.github/workflows/desktop-words.yml
+
+  # The desktop's deciding-line mutants (desktop-mutants.yml): advisory, picked by a change to the desktop's code or to the mutant scripts.
+  area-desktop-mutants:
+    needs: changes
+    if: needs.changes.outputs.desktop-mutants == 'true'
+    uses: ./.github/workflows/desktop-mutants.yml
+
+  # The mutants and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner) and does not
+  # look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
   area-mutation-rust:
     needs: changes
     if: needs.changes.outputs.mutation == 'true'
@@ -146,6 +164,7 @@ jobs:
     if: needs.changes.outputs.mutation == 'true'
     uses: ./.github/workflows/mutation-web.yml
 
+  # The proofs of a change that picks them (the protocol crate, the TLA+ model and the code it stands for) are counted by pr-result (agency#2013).
   area-proofs-kani:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
@@ -163,13 +182,13 @@ jobs:
     uses: ./.github/workflows/macos.yml
 
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
-  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The script is the default branch's, not the
-  # pull request's own: a pull request cannot change what its result is made of (one that changes the script is picked by the rule that
-  # selects everything, and a reviewer reads it). It is the default branch as this run was made, the first parent of the merge commit the run is
-  # for, not the tip now: this file and the script are then always of one moment, however many changes to either landed since the run began, and
+  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The scripts are the default branch's, not the
+  # pull request's own: a pull request cannot change what its result is made of (one that changes them is picked by the rule that selects
+  # everything, and a reviewer reads it). They are the default branch as this run was made, the first parent of the merge commit the run is
+  # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -184,6 +203,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Go to the default branch of the merge commit
+        id: base
         if: github.event_name == 'pull_request'
         run: git checkout -q --detach HEAD^1
       - name: Every area the change picked passed, and the others were left out
@@ -201,6 +221,18 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
         run: python3 -I -B scripts/ci/pr_result.py mirror
+      # A pull request's title is the commit title of its squash merge, and releases are made from those titles (docs/releasing.md). An edit of
+      # the title or the body runs this workflow again (`edited`): the step above then follows the areas of the earlier run, never its title
+      # check, and this step checks the title as it is now. The title and the body are text that anyone can write: they come in the environment,
+      # never in the script's text. A run by hand has no pull request, and no title to check. It runs whatever the verdict was, but only once the
+      # checkout is the default branch's: otherwise the script would be the pull request's own.
+      - name: Check the title and the breaking-change footer
+        if: always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: scripts/ci/check-pr-title.sh
       - name: Write the wait and run time of each job to the summary
         if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
@@ -208,3 +240,35 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: python3 -I -B scripts/ci/pr_result.py timings >> "$GITHUB_STEP_SUMMARY"
+
+  # A pull request of Renovate whose judged job fails in the same step on two pushes in a row is red for its own change (a bump that needs a change in this
+  # repository): Renovate rebases the branch it merges itself whenever main moves, and would run every picked area again every few minutes. This labels it
+  # `stop-updating` (renovate.json: stopUpdatingLabel) and comments what failed, once main is not red (scripts/ci/renovate_stop.py; agency#2540). It writes
+  # to the pull request, so it is not one of the jobs that may run on the runners on freccia (docs/ci-runners.md), and it runs the default branch's script
+  # as pr-result does. It runs after pr-result and changes none of its result.
+  renovate-stop:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'failure' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Go to the default branch of the merge commit
+        run: git checkout -q --detach HEAD^1
+      - name: Label the branch and say what failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I -B scripts/ci/renovate_stop.py
