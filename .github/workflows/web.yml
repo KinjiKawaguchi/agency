@@ -13,8 +13,10 @@ jobs:
   test:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     steps:
+      # Two commits deep: the checkout of a pull request is its merge commit, and its first parent is the base the growth is judged against.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - id: web
         name: Check for the web client
@@ -31,6 +33,12 @@ jobs:
         run: |
           npm test
           npm run build
+      # What this pull request adds, against its base (web/README.md, Weight): the ceilings of `npm run build` are for what many pull requests add up
+      # to, and two pull requests that each fit them can be over them together; this holds each to its own growth, which no other pull request changes.
+      # A train draft is a pull request too: it is judged against the first parent of its own merge commit.
+      - if: steps.web.outputs.present == 'true' && github.event_name == 'pull_request'
+        name: Check what the pull request adds to the weight of the client
+        run: bash web/scripts/growth-against-base.sh
       - if: steps.web.outputs.present == 'true'
         name: Check that the tests left the tree as it was
         run: |
