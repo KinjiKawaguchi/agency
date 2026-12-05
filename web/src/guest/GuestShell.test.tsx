@@ -52,8 +52,8 @@ describe('what a member hosted by the node has', () => {
     renderApp({ node: guestNode(), path: '/desk', enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await shown(PROPOSAL)
-    expect(labels(main)).toEqual(['Decisions', 'Settings'])
-    expect(within(main).getByRole('link', { name: /^Decisions/ })).toHaveAttribute('aria-current', 'page')
+    expect(labels(main)).toEqual(['Inbox', 'Settings'])
+    expect(within(main).getByRole('link', { name: /^Inbox/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
   })
 
@@ -86,7 +86,7 @@ describe('what a member hosted by the node has', () => {
     const { history } = renderApp({ node: guestNode(), client, path, enrolled: true })
     expect(await screen.findByText(/not found/i)).toBeInTheDocument()
     expect(history.location.pathname).toBe(path)
-    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
+    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
     expect(paths.filter((one) => OWNERS.test(one))).toEqual([])
   })
 
@@ -141,7 +141,7 @@ describe('before the node has said who the viewer is', () => {
     expect(history.location.pathname).toBe('/overview')
     release()
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
-    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
+    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
   })
 
   it('shows no home nodes of the owner before the node has said who the viewer is, and shows them to the owner once it has', async () => {
@@ -161,14 +161,14 @@ describe('before the node has said who the viewer is', () => {
     release()
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     expect(history.location.pathname).toBe('/overview')
-    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings'])
+    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings'])
   })
 
   it('treats a first read that failed as no guest, and keeps the owner’s menu, so the pages show their own failures', async () => {
     const node = createMockNode()
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
-    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings']))
+    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
     expect(history.location.pathname).toBe('/overview')
   })
 
@@ -176,7 +176,7 @@ describe('before the node has said who the viewer is', () => {
     const node = guestNode()
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
     const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
-    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings']))
+    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
     expect(history.location.pathname).toBe('/overview')
     expect(screen.queryByText(BOBS)).not.toBeInTheDocument()
     expect(screen.queryByText(PROPOSAL)).not.toBeInTheDocument()
@@ -201,7 +201,7 @@ describe('before the node has said who the viewer is', () => {
     await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: ['me'] })).toBe(1))
     expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     release()
-    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings']))
+    await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
   })
 
   it('stays a guest when a later read of the answer fails: the answer held stands', async () => {
@@ -214,7 +214,7 @@ describe('before the node has said who the viewer is', () => {
     await refreshQueries(['me'])
     history.push('/overview')
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
-    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
+    expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
   })
 })
 
@@ -239,7 +239,7 @@ describe('how the node says a viewer is a guest', () => {
     })
     const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
-    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Decisions', 'Settings'])
+    expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
   })
 
   it('has the desk and the devices as the pages of a guest, with what is under them, and no other', () => {
