@@ -25,7 +25,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PARTS = 3
+PARTS = 4
 # The crate whose test binaries are split among the parts after the first.
 SPLIT = 'agency-node'
 
