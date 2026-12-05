@@ -7,6 +7,7 @@ export const settingsScreen = {
     account: 'Account',
     members: 'Members',
     history: 'History',
+    plugins: 'Plugins',
     browsers: 'Browsers and apps that sign',
     confirm: 'Confirm before deciding',
     node: 'Home node',
@@ -20,6 +21,7 @@ export const settingsScreen = {
   about: {
     members: 'Who is in each org, their devices, the seats no one has taken yet, and what waits for the root key. It is read-only: people change through the root’s signed versions, with agency on the machine that holds the root key.',
     history: 'Every version of the org the node keeps, oldest first: when the root signed it, what its signature showed, and what it changed. It is read-only, and the signature is the node’s verdict, not this page’s.',
+    plugins: 'The plugins this node can run. Only the ones that are on run and can be attached to a unit. Turning one off keeps its units and settings.',
     browsers: 'These browsers and apps can sign your decisions.',
     confirm: 'Whether a confirmation comes before a decision is signed.',
     node: 'Your own gateway. Everything with the team goes through it.',
@@ -32,6 +34,7 @@ export const settingsScreen = {
   values: {
     count: (count: number) => `${count}`,
     people: (count: number) => `${count} people`,
+    pluginsOn: (count: number) => `${count} on`,
     connected: 'Connected',
     on: 'On',
     unavailable: 'Not available',

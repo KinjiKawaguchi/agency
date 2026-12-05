@@ -9,6 +9,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
     account: 'アカウント',
     members: '組織のメンバー',
     history: '組織の変更履歴',
+    plugins: 'プラグイン',
     browsers: '署名に使うブラウザとアプリ',
     confirm: '決める前の確認',
     node: 'ホームノード',
@@ -21,6 +22,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
   about: {
     members: '各組織にだれがいるか、そのブラウザとアプリ、まだ参加していない人、組織の鍵の署名を待つ変更を見ます。読むだけです。人の変更は、組織の鍵を持つ機械で agency から、ルートの署名つきの版として行います。',
     history: 'ノードが保管している組織の版を、古い順に見ます。ルートがいつ署名したか、署名が何を示したか、何を変えたかです。読むだけで、署名の判定は、この画面ではなくノードが行います。',
+    plugins: 'このノードで動かせるプラグインです。入れたものだけが動き、単位に付けられます。外しても、付けた単位と設定は残ります。',
     browsers: 'この名前のブラウザとアプリが、あなたの決定に署名できます。',
     confirm: '決定に署名する前に、確認の画面を出すかどうかです。',
     node: 'あなた専用の窓口です。チームとのやりとりは、すべてここを通ります。',
@@ -33,6 +35,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
   values: {
     count: (count) => `${count} つ`,
     people: (count) => `人 ${count}`,
+    pluginsOn: (count) => `入れてある ${count} つ`,
     connected: 'つながっています',
     on: 'オン',
     unavailable: '使えません',

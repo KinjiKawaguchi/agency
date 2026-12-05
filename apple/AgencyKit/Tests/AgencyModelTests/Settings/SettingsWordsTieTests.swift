@@ -33,6 +33,7 @@ struct SettingsWordsTieTests {
         "rows.members", "rows.history", "about.members", "about.history", "rows.account",
         "rows.recoveryKey", "about.recoveryKey", "values.keyMade", "values.keyNotMade", "values.keyNotKnown",
         "recoveryKey.made", "recoveryKey.madeOn", "recoveryKey.notMade", "recoveryKey.notKnown", "recoveryKey.toMake", "recoveryKey.toReplace", "recoveryKey.words",
+        "rows.plugins", "about.plugins", "values.pluginsOn",
     ]
 
     @Test("each word of the settings is the web's")
