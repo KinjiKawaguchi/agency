@@ -9,12 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 
 /** Author text and isolated static mocks within the post, separate from application controls. */
 @Composable
 internal fun ExplanationView(explanation: Explanation, author: String, words: InboxWords, wide: Boolean) {
     Column(Modifier.fillMaxWidth().testTag("rich-explanation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (explanation.summary.isNotBlank()) Text(explanation.summary, style = MaterialTheme.typography.bodyLarge)
+        if (explanation.summary.isNotBlank()) ExplanationText(explanation.summary, style = MaterialTheme.typography.bodyLarge)
         BackgroundView(explanation.background, words)
         explanation.partRows(wide).forEachIndexed { index, parts ->
             Row(Modifier.fillMaxWidth().testTag("explanation-row:$index"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -46,7 +47,7 @@ private fun BackgroundView(background: Background, words: InboxWords) {
 private fun BackgroundRow(heading: String, text: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BackgroundHeading(heading)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+        ExplanationText(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -64,7 +65,7 @@ internal fun PartHeading(text: String?) {
 private fun PartView(part: Part, author: String, words: InboxWords) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (part) {
-            is Part.Text -> { PartHeading(part.title); Text(part.text, style = MaterialTheme.typography.bodyMedium) }
+            is Part.Text -> { PartHeading(part.title); ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium) }
             is Part.Delta -> DeltaView(part, words)
             is Part.Table -> TableView(part, words)
             is Part.Bars -> BarsView(part)
@@ -75,11 +76,11 @@ private fun PartView(part: Part, author: String, words: InboxWords) {
             is Part.Checklist -> ChecklistView(part, words)
             is Part.Caution -> {
                 PartHeading(words.text("explanation.caution", "author" to author))
-                Text(part.text, style = MaterialTheme.typography.bodyMedium)
+                ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium)
             }
             is Part.Source -> {
                 PartHeading(words.text("explanation.source"))
-                Text(part.text, style = MaterialTheme.typography.bodySmall)
+                ExplanationText(part.text, modifier = Modifier.testTag("explanation-source"), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

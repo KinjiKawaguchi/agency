@@ -63,14 +63,15 @@ class ExplanationInteractionTest {
         compose.onNodeWithText(item.request.context).assertExists()
     }
 
-    @Test fun emptyMembersLoseHeadingsAndSourcesRemainPlainText() {
+    @Test fun emptyMembersLoseHeadingsAndSourcesLinkOnlyWebUrls() {
         val explanation = Explanation("", Background("", "", "", emptyList()), listOf(
             Part.Source("https://example.com +1 555 0100 <b>read</b> [source](https://example.com)")))
         compose.setContent { InboxTheme { ExplanationView(explanation, "Writer", InboxWords.forLanguage("en"), false) } }
         compose.onNodeWithText("Background").assertDoesNotExist()
-        val source = compose.onNodeWithText((explanation.parts.single() as Part.Source).text).fetchSemanticsNode()
+        val source = compose.onNodeWithTag("explanation-source").fetchSemanticsNode()
+        val text = source.config[SemanticsProperties.Text].single()
+        assertEquals(2, text.getStringAnnotations("explanation-url", 0, text.length).size)
         assertFalse(source.config.contains(SemanticsActions.OnClick))
-        assertTrue(source.config[SemanticsProperties.Text].all { it.getStringAnnotations(0, it.length).isEmpty() && it.getLinkAnnotations(0, it.length).isEmpty() })
     }
 
     @Test fun explanationOnlyMatchesHaveAVisibleFirstPostExcerptAndUseAllConditions() {
