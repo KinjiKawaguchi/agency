@@ -126,6 +126,10 @@ jobs:
         run: |
           shellcheck -x scripts/test/pr-title.sh
           scripts/test/pr-title.sh
+      - name: Test the check that a pull request names its owner, and the list of agents
+        run: |
+          shellcheck -x scripts/ci/pr-owner.sh scripts/ci/check-pr-owner.sh scripts/test/pr-owner.sh
+          scripts/test/pr-owner.sh
       - name: Test the check that the newest release has its data kept
         run: |
           shellcheck -x scripts/test/release-snapshot.sh
