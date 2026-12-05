@@ -72,6 +72,15 @@ pub struct RootChangeRef {
     /// The weekly budget a `setUnitBudget` gives the unit, in whole US dollars.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weekly_budget_usd: Option<u32>,
+    /// The version a held `unitChange` was signed after: it is taken only while that is still the newest version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number")]
+    pub after: Option<u64>,
+    /// What a held `unitChange` does, one change to a line, written by the node from the difference between the
+    /// versions and never from the holder's words.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub changes: Vec<String>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,
     pub received_at: String,
@@ -102,6 +111,10 @@ pub enum RootChangeKind {
     SetUnitBudget,
     /// The owner's app takes a unit's weekly budget away: `unit` says which.
     ClearUnitBudget,
+    /// A version the agent that holds a unit's key signed, held for the owner because it arms or removes more than the
+    /// delegation allows (docs/protocol.md, "An agent-held delegation"): `member` is the holder, and `unit`, `after`
+    /// and `changes` say what.
+    UnitChange,
 }
 
 /// The body of `POST /api/orgs/<org>/teams/<team>/aims` and `…/aims/clear`: a project's aim, as the team's plan
