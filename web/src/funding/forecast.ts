@@ -17,6 +17,8 @@ export interface WindowForecast {
   projectedAtReset: number
   /** When the limit is reached, if that happens before the reset. */
   hitAt?: string
+  /** Whether enough of the window has passed, with some use, to say a pace; without one the projection is only the use so far. */
+  hasPace: boolean
   status: WindowStatus
 }
 
@@ -38,5 +40,18 @@ export function forecastWindow(reading: UsageWindow, now: number): WindowForecas
   const willRunOut = isFull || projectedAtReset > 100
   const hitAt = !isFull && willRunOut ? new Date(resetsAt - length + (elapsed * 100) / reading.utilization).toISOString() : undefined
   const status: WindowStatus = willRunOut ? 'overrun' : projectedAtReset < WASTE_BELOW_PERCENT && elapsed >= length * MIN_ELAPSED_SHARE ? 'waste' : 'ok'
-  return { utilization: reading.utilization, resetsAt: reading.resetsAt, projectedAtReset, ...(hitAt === undefined ? {} : { hitAt }), status }
+  return { utilization: reading.utilization, resetsAt: reading.resetsAt, projectedAtReset, hasPace, ...(hitAt === undefined ? {} : { hitAt }), status }
+}
+
+/**
+ * When the pace so far reaches `percent` of the window, if that comes before the reset: none when it is already reached, when the pace (or, with none yet, the use so far) stops short of it,
+ * and when the reading is from before the reset.
+ */
+export function reachesAt(reading: UsageWindow, percent: number, now: number): string | undefined {
+  const forecast = forecastWindow(reading, now)
+  if (forecast === undefined || reading.utilization >= percent || forecast.projectedAtReset < percent) return undefined
+  const length = reading.lengthHours * HOUR
+  const resetsAt = Date.parse(reading.resetsAt)
+  const elapsed = Math.min(length, Math.max(0, length - (resetsAt - now)))
+  return new Date(resetsAt - length + (elapsed * percent) / reading.utilization).toISOString()
 }
