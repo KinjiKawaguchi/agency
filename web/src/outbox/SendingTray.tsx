@@ -7,6 +7,7 @@ import { MESSAGE_ANCHOR, type KeptMessage, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
 import { nextTryIn } from './nextTry'
 import { useOutbox } from './OutboxProvider'
+import { isWaitingForSignIn, pauseSaid } from './signInPause'
 import './tray.css'
 import '../i18n/areas/core'
 
@@ -34,12 +35,12 @@ function MessageRow({ entry }: { entry: KeptMessage }) {
   )
 }
 
-function Entry({ entry }: { entry: OutboxEntry }) {
+function Entry({ entry, saysPause }: { entry: OutboxEntry; saysPause: boolean }) {
   if (entry.kind === 'message') return <MessageRow entry={entry} />
-  return <DecisionRow entry={entry} />
+  return <DecisionRow entry={entry} saysPause={saysPause} />
 }
 
-function DecisionRow({ entry }: { entry: Exclude<OutboxEntry, KeptMessage> }) {
+function DecisionRow({ entry, saysPause }: { entry: Exclude<OutboxEntry, KeptMessage>; saysPause: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.desk.tray
   const outbox = useOutbox()
@@ -49,16 +50,21 @@ function DecisionRow({ entry }: { entry: Exclude<OutboxEntry, KeptMessage> }) {
   const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
   const words: Readonly<Record<string, string>> = entry.kind === 'ticket' ? text.ticketRefusals : text.priorityRefusals
   const refusalWords = refusal === undefined ? undefined : words[refusal]
-  const failedReason = refusalWords ?? writeTail(t, entry.status, entry.reason)
   // A decision the node refused would be refused again as it is: the row says the node refused it, with what it answered, and offers only to discard it. A message keeps its words and its send again.
   const isRefusedDecision = entry.phase === 'failed'
+  const isExpired = entry.isExpired === true
+  // A decision that stopped for its age was not sent, and no node answered it: there is no reason to tell.
+  const failedReason = refusalWords ?? (isExpired ? '' : writeTail(t, entry.status, entry.reason))
+  // While the sign-in is gone no time is told: a decision that waits alone says why, a group says it once at the head of the tray.
+  const isWaiting = isWaitingForSignIn(outbox.isPaused, entry)
+  const stateText = isWaiting ? (saysPause ? t.desk.inbox.decided.signInEnded : '') : entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isExpired ? t.desk.inbox.decided.expired : t.desk.inbox.decided.refusedLead
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
       {entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
-      <span className="tray-state">{entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : t.desk.inbox.decided.refusedLead}</span>
-      {entry.phase === 'retrying' ? <span className="tray-reason muted">{writeTail(t, entry.status, entry.reason)}</span> : null}
-      {isRefusedDecision ? <span className="tray-reason muted">{failedReason}</span> : null}
+      {stateText === '' ? null : <span className="tray-state">{stateText}</span>}
+      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{writeTail(t, entry.status, entry.reason)}</span> : null}
+      {isRefusedDecision && failedReason !== '' ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">
           {isRefusedDecision ? null : (
@@ -89,6 +95,7 @@ export function SendingTray() {
   // A message is told here only when its sending stopped: while it is on its way the conversation shows it as written and says nothing.
   const entries = useOutbox().entries.filter((entry) => entry.kind !== 'answer' && !(entry.kind === 'ticket' && entry.phase === 'sending') && !(entry.kind === 'message' && entry.phase !== 'failed'))
   if (entries.length === 0) return null
+  const pause = pauseSaid(useOutbox().isPaused, entries.filter((entry) => entry.kind !== 'message'))
   const hasMessages = entries.some((entry) => entry.kind === 'message')
   const hasDecisions = entries.some((entry) => entry.kind !== 'message')
   const title = hasMessages && hasDecisions ? t.desk.tray.titleBoth : hasMessages ? t.desk.tray.titleMessages : t.desk.tray.title
@@ -97,9 +104,10 @@ export function SendingTray() {
       <h2 className="tray-head">
         {title} <span className="muted">({entries.length})</span>
       </h2>
+      {pause.where === 'head' ? <p className="tray-pause" role="status">{t.desk.inbox.decided.signInEnded}</p> : null}
       <ul>
         {entries.slice(0, LISTED).map((entry) => (
-          <Entry key={entry.id} entry={entry} />
+          <Entry key={entry.id} entry={entry} saysPause={pause.where === 'row'} />
         ))}
       </ul>
       {entries.length > LISTED ? <p className="muted tray-more">{t.desk.tray.more(entries.length - LISTED)}</p> : null}
