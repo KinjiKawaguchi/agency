@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
 import agency.android.app.admission.AdmissionUnavailable
 import agency.android.app.enrollment.AccountChanged
 import agency.android.app.enrollment.KeyUnavailable
@@ -37,17 +38,17 @@ internal fun hostProblem(error: Exception): HostProblem = when (error) {
     else -> HostProblem.CONNECTION
 }
 
-internal sealed interface EnrollmentRead {
-    data object Unavailable : EnrollmentRead
-    data object Checking : EnrollmentRead
-    data class Known(val status: PairingStatus) : EnrollmentRead
-    data class Failed(val problem: HostProblem) : EnrollmentRead
-}
+typealias EnrollmentRead = Reading<PairingStatus, Nothing>
+internal val EnrollmentUnavailable: EnrollmentRead = Reading.Unreadable(emptyList())
+internal val EnrollmentChecking: EnrollmentRead = Reading.Loading
+internal fun enrollmentKnown(status: PairingStatus): EnrollmentRead = Reading.Complete(status)
+internal fun enrollmentFailure(problem: HostProblem): EnrollmentRead =
+    Reading.Unreadable(listOf(agency.android.client.reading.Failure(problem.name)))
 
 internal data class HostState(
     val address: String? = null, val busy: Boolean = false, val problem: HostProblem? = null,
     val read: InboxRead = InboxRead.Loading, val org: String? = null,
-    val enrollment: EnrollmentRead = EnrollmentRead.Unavailable,
+    val enrollment: EnrollmentRead = EnrollmentUnavailable,
     val list: InboxListState = InboxListState(), val selected: String? = null,
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,

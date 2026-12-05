@@ -51,7 +51,7 @@ class HostModelTest {
         assertNull(model.state.value.address)
         assertNull(model.state.value.selected)
         assertTrue(model.state.value.drafts.isEmpty())
-        assertEquals(EnrollmentRead.Unavailable, model.state.value.enrollment)
+        assertEquals(EnrollmentUnavailable, model.state.value.enrollment)
     }
 
     @Test fun aReadThatBecomesAGuestClearsTheOwnerSessionEvenWithTheSameAccountId() = runTest(dispatcher) {
@@ -93,7 +93,7 @@ class HostModelTest {
         model.requestDevice("Android")
         advanceUntilIdle()
         assertTrue(model.state.value.read is InboxRead.Ready)
-        assertEquals(EnrollmentRead.Failed(HostProblem.HARDWARE), model.state.value.enrollment)
+        assertEquals(enrollmentFailure(HostProblem.HARDWARE), model.state.value.enrollment)
         assertEquals(0, node.requests)
     }
 }
