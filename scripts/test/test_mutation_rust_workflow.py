@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import tempfile
@@ -13,6 +14,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / '.github' / 'workflows' / 'mutation-rust.yml'
 ADVISORY = ROOT / '.github' / 'advisory-checks'
+# A pull request runs this workflow through pr.yml only, so its checks are named after pr.yml's job that calls it.
+CALLER = 'area-mutation-rust / '
 
 
 def covers(listed: str, check: str) -> bool:
@@ -79,7 +82,7 @@ class MutationRustWorkflow(unittest.TestCase):
 
     def test_the_plans_check_is_advisory_by_the_name_the_file_lists(self) -> None:
         listed = [line.strip() for line in ADVISORY.read_text().splitlines() if line.strip() and not line.strip().startswith('#')]
-        for check in (self.jobs['plan']['name'], 'mutation-rust (0/3)'):
+        for check in (CALLER + self.jobs['plan']['name'], CALLER + 'mutation-rust (0/3)'):
             with self.subTest(check=check):
                 self.assertTrue(any(covers(name, check) for name in listed), f'{check} is judged by the merge daemon')
 
@@ -115,7 +118,7 @@ class ClientProtocolJob(unittest.TestCase):
 
     def test_the_name_is_one_the_merge_daemon_lists_as_advisory_and_unlike_the_others(self) -> None:
         listed = [line.strip() for line in ADVISORY.read_text().splitlines() if line.strip() and not line.strip().startswith('#')]
-        self.assertTrue(any(covers(name, self.job['name']) for name in listed), f"{self.job['name']} is judged by the merge daemon")
+        self.assertTrue(any(covers(name, CALLER + self.job['name']) for name in listed), f"{CALLER + self.job['name']} is judged by the merge daemon")
         names = [job['name'] for job in self.document['jobs'].values() if 'name' in job]
         self.assertEqual(len(names), len(set(names)))
 
@@ -191,9 +194,13 @@ class ClientProtocolJob(unittest.TestCase):
         self.assertEqual(uses['./.github/actions/setup-rust']['with'], {'cache': 'false'})
 
     def test_a_change_to_the_script_or_the_workflow_starts_it_as_it_starts_the_other_jobs(self) -> None:
-        paths = self.document[True]['pull_request']['paths'] if True in self.document else self.document['on']['pull_request']['paths']
-        for path in ('**.rs', 'scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants_unjudged.py', '.github/workflows/mutation-rust.yml'):
-            self.assertIn(path, paths)
+        # pr.yml calls this workflow when the picker selects the mutation area.
+        spec = importlib.util.spec_from_file_location('pick_checks', ROOT / 'scripts' / 'ci' / 'pick-checks.py')
+        pick_checks = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pick_checks)
+        for path in ('crates/agency-client-protocol/src/lib.rs', 'scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants_unjudged.py', '.github/workflows/mutation-rust.yml'):
+            with self.subTest(path=path):
+                self.assertIn('mutation', pick_checks.areas_of(path)[0])
 
 
 if __name__ == '__main__':

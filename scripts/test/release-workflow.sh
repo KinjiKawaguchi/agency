@@ -143,15 +143,15 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
 
-# The release pull requests get their checks from the held run of ci.yml of their branches, which the 'checks' job approves.
+# The release pull requests get their check from the held run of pr.yml of their branches, which the 'checks' job approves.
 broken "pr.yml cannot be dispatched" pr.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "pr.yml does not listen to workflow_dispatch"
-broken "the checks job approves only the run of ci.yml" release-please.yml 's|for workflow in ci.yml pr.yml; do|for workflow in ci.yml; do|' "does not try both files"
-broken "the snapshot checks job runs only ci.yml" release-snapshot.yml 's|for workflow in ci.yml pr.yml; do|for workflow in ci.yml; do|' "does not run both ci.yml and pr.yml"
-broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
+broken "the checks job approves the run of ci.yml instead" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not approve the held run of pr.yml"
+broken "the checks job waits for a run of ci.yml too" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml pr.yml; do|' "waits for a run of ci.yml"
+broken "the snapshot checks job runs ci.yml instead" release-snapshot.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not run pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held ci.yml run"
+broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held pr.yml run"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches ci.yml"
+broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches a workflow"
 broken "a run of another event is approved" release-please.yml 's|event=pull_request|event=push|' "does not look for the run of the pull_request event"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "a run of an older commit is approved" release-please.yml 's|&head_sha=\$2||' "does not look for the run of the pull_request event"
@@ -299,10 +299,9 @@ broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  chec
 broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
+broken "the checks job does not run pr.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
-broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
 broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call resolve-ref.yml"
 broken "the snapshot is not made" release-snapshot.yml 's|scripts/release/snapshot-data.sh|true|' "does not keep the data of the release"
 broken "the pull request is not opened" release-snapshot.yml 's|scripts/release/open-snapshot-pr.sh|true|' "does not open the pull request"
@@ -346,11 +345,11 @@ for attempt in 1 2 3 4 5 6 7 8; do
   [ "$status" -eq 1 ] || fail "a forbidden line at the top of a long file passed (attempt $attempt): $output"
   case "$output" in *"attaches a file to a GitHub Release"*) ;; *) fail "a forbidden line at the top of a long file is not named (attempt $attempt): $output" ;; esac
 
-  # require: the text it wants (workflow_dispatch: in ci.yml) is near the top of a long text, and the check passes.
+  # require: the text it wants (workflow_dispatch: in pr.yml) is near the top of a long text, and the check passes.
   fresh_root
-  pad '# pad &' >> "$work/root/.github/workflows/ci.yml"
+  pad '# pad &' >> "$work/root/.github/workflows/pr.yml"
   run
-  [ "$status" -eq 0 ] || fail "a long ci.yml fails the check (attempt $attempt): $output"
+  [ "$status" -eq 0 ] || fail "a long pr.yml fails the check (attempt $attempt): $output"
 
   # lacks: a forbidden line near the top of a long job block.
   fresh_root
