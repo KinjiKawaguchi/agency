@@ -370,6 +370,18 @@ case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run whose only open m
 mutants missed FAKE_MODE_WORKSPACE=broke
 expect "an error of the second pass is red even when the run only reports" "$status" 1
 summary_has "second pass broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
+mutants caught
+case "$output" in *"Room to build in (at the start)"*"Room to build in (at the end)"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
+mutants nodiskmiss MUTANTS_BLOCKING=1
+expect "a first pass that ran out of disk is red" "$status" 1
+summary_has "out of disk, first pass" "**Out of disk:**"
+case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"*) fail "a run that ran out of disk names survivors: $(cat "$work/summary")" ;; esac
+expect "and the tests of the workspace do not run after it" "$(grep -c -- '--test-workspace=true' "$work/state/calls")" 0
+mutants missed FAKE_MODE_WORKSPACE=nodisk
+expect "a second pass that ran out of disk is red even when the run only reports" "$status" 1
+summary_has "out of disk, second pass" "**Out of disk:**"
+summary_has "out of disk, the place" "Filesystem"
+case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"* | *"stopped on an error"*) fail "a second pass that ran out of disk is told as survivors or as an error of cargo-mutants: $(cat "$work/summary")" ;; esac
 mutants missed FAKE_MODE_WORKSPACE=junkout
 expect "outcomes of the second pass that cannot be read are an error" "$status" 1
 summary_has "second pass junk" "cargo-mutants stopped on an error (exit 70), so this is not a complete answer."
