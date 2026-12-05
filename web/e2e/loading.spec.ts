@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, waitOnClock } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, waitOnClock, screenshot } from './helpers'
 
 // A team's view that is not ready yet (the node answers 503) is loading: a skeleton in place, tried again with
 // backoff, an error only when it keeps failing. The timers of the page are driven by hand, so the backoff takes no time.
@@ -66,7 +66,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
         await page.goto(`${screen.path}?theme=${theme}`)
         await expect(page.locator('.skeleton').first()).toBeVisible()
-        await page.screenshot({ path: `${DIRECTORY}/loading-${screen.name}-${theme}-${viewport.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/loading-${screen.name}-${theme}-${viewport.name}.png`, animations: 'disabled' })
       })
     }
   }
@@ -82,7 +82,7 @@ test('a team that keeps failing is an error in its place, with why and when, and
   await expect(failed).toContainText('Could not load this team: The node could not answer just now. Try again in a moment.')
   await expect(failed).not.toContainText('The runtime did not answer')
   await expect(failed).toContainText(/Trying again in \d+ s\./)
-  await page.screenshot({ path: `${DIRECTORY}/loading-failed-overview-light-desktop.png`, animations: 'disabled' })
+  await screenshot(page, { path: `${DIRECTORY}/loading-failed-overview-light-desktop.png`, animations: 'disabled' })
   isReady = true
   await failed.getByRole('button', { name: 'Try again' }).click()
   await waitOnClock(page, async () => (await page.locator('.ov-failed-block').count()) === 0)
@@ -98,5 +98,5 @@ test('the org screen that keeps failing says so in its place and the menu stays'
   await expect(alert).toContainText('Could not load the units: The node could not answer just now. Try again in a moment.')
   await expect(alert).not.toContainText('The org’s node did not answer')
   await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible()
-  await page.screenshot({ path: `${DIRECTORY}/loading-failed-org-light-desktop.png`, animations: 'disabled' })
+  await screenshot(page, { path: `${DIRECTORY}/loading-failed-org-light-desktop.png`, animations: 'disabled' })
 })

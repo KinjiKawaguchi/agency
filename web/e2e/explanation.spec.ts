@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 // A request that carries an explanation is drawn as the author wrote it: the summary, the background and the parts, in the first post of the open request. CI keeps a screenshot of
 // each width in both themes, so that a reviewer sees how the parts lay out on a phone, a wide screen and a very wide one.
@@ -27,7 +27,7 @@ for (const width of WIDTHS) {
       expect(await pageScrollsSideways(page)).toBe(false)
       await expect(body.locator('a')).toHaveCount(0)
       await body.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${DIRECTORY}/explanation-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/explanation-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
     })
   }
 }
