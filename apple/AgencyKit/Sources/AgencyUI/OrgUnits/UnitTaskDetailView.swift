@@ -95,7 +95,7 @@ struct UnitTaskDetailView: View {
     private func text(_ detail: UnitTaskDetail) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(detail.ref).font(.caption.monospaced()).foregroundStyle(.secondary).wrapping()
-            Text(detail.title).font(.title2.weight(.semibold)).wrapping()
+            AuthoredText(text: detail.title).font(.title2.weight(.semibold)).wrapping()
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($isHeadingFocused)
             Text(Ja.UnitTasks.Detail.textOnBoard).font(.subheadline).foregroundStyle(.secondary).wrapping()
