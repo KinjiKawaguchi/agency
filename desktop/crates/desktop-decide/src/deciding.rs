@@ -1,0 +1,264 @@
+//! The steps of one decision, from the box to the node. Each step takes the state and gives the next one; a step that
+//! does not apply to the current stage gives it back unchanged. The stages are the TLA+ model's
+//! (`spec/desktop-deciding/Deciding.tla`): reviewing, confirming, prepared, awaiting presence, signed, sending, sent;
+//! a cancel, a refusal and a failure go back to reviewing with what was written, and a notice of why.
+use crate::complete::{NoDocument, complete};
+use crate::prepare::{NotPrepared, Prepared, prepare};
+use crate::provider::{Outcome, SignRequest};
+use crate::request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};
+use agency_proto::{Envelope, EnvelopeId, Signed};
+
+/// How a signed decision failed to reach the team's node, by kind: never with the node's text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SendFailure {
+    Unreachable,
+    Refused,
+    Other,
+}
+
+/// Why the last send made nothing, shown in the box. A cancel is one too, and the screens draw no words for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    NotPrepared(NotPrepared),
+    NoDocument(NoDocument),
+    NotSent(SendFailure),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Stage {
+    /// The box: the person reads and writes.
+    Reviewing {
+        notice: Option<Notice>,
+    },
+    /// The explanation is not the one the person read: nothing is prepared or sent until they read it.
+    Held,
+    /// The request is no longer open.
+    Gone,
+    /// The confirmation shows the prepared decision before it is signed.
+    Confirming(Prepared),
+    Prepared(Prepared),
+    /// The provider was asked once and the person's check is awaited. `is_stale` is set when the explanation changed
+    /// meanwhile: whatever the provider answers, nothing is sent and the person reads the new one.
+    AwaitingPresence {
+        prepared: Prepared,
+        is_stale: bool,
+    },
+    Signed(Signed<Envelope>),
+    Sending(Signed<Envelope>),
+    Sent,
+}
+
+/// One decision in the making.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Deciding {
+    decidable: Decidable,
+    read: ExplanationKey,
+    is_confirmation_forced: bool,
+    draft: Draft,
+    stage: Stage,
+}
+
+impl Deciding {
+    /// The box of `decidable`, whose explanation the person is shown now.
+    pub fn new(decidable: Decidable, draft: Draft) -> Self {
+        Self {
+            read: decidable.explanation.clone(),
+            decidable,
+            is_confirmation_forced: false,
+            draft,
+            stage: Stage::Reviewing { notice: None },
+        }
+    }
+
+    pub fn stage(&self) -> &Stage {
+        &self.stage
+    }
+
+    pub fn draft(&self) -> &Draft {
+        &self.draft
+    }
+
+    /// The person changed what they wrote: only while the box is open.
+    pub fn edit(self, draft: Draft) -> Self {
+        match self.stage {
+            Stage::Reviewing { .. } | Stage::Held => Self { draft, ..self },
+            _ => self,
+        }
+    }
+
+    /// The person pressed a send button: the decision is prepared for `signer`'s key, then confirmed when the setting
+    /// asks it or the person has read a changed explanation and not confirmed a send since.
+    pub fn send(
+        self,
+        send: SendKind,
+        confirmation: Confirmation,
+        signer: &Signer,
+        id_at: (EnvelopeId, String),
+    ) -> Self {
+        if !matches!(self.stage, Stage::Reviewing { .. }) {
+            return self;
+        }
+        match prepare(&self.decidable, &self.draft, send, signer, id_at) {
+            Err(why) => self.back_to_box(Some(Notice::NotPrepared(why))),
+            Ok(prepared) if confirmation == Confirmation::Ask || self.is_confirmation_forced => {
+                Self {
+                    stage: Stage::Confirming(prepared),
+                    ..self
+                }
+            }
+            Ok(prepared) => Self {
+                stage: Stage::Prepared(prepared),
+                ..self
+            },
+        }
+    }
+
+    /// The person confirmed: only this spends a confirmation that reading a changed explanation asked for, so a
+    /// cancel and a send again are confirmed again.
+    pub fn confirm(self) -> Self {
+        match self.stage {
+            Stage::Confirming(prepared) => Self {
+                stage: Stage::Prepared(prepared),
+                is_confirmation_forced: false,
+                ..self
+            },
+            stage => Self { stage, ..self },
+        }
+    }
+
+    /// The person cancelled the confirmation.
+    pub fn cancel(self) -> Self {
+        match self.stage {
+            Stage::Confirming(_) => self.back_to_box(None),
+            stage => Self { stage, ..self },
+        }
+    }
+
+    /// The one request for the provider that a prepared decision gives; none in any other stage, so one send never
+    /// asks twice.
+    pub fn ask_presence(self) -> (Self, Option<SignRequest>) {
+        match self.stage {
+            Stage::Prepared(prepared) => {
+                let request = SignRequest::of(&prepared);
+                let stage = Stage::AwaitingPresence {
+                    prepared,
+                    is_stale: false,
+                };
+                (Self { stage, ..self }, Some(request))
+            }
+            stage => (Self { stage, ..self }, None),
+        }
+    }
+
+    /// The provider answered. A signature over a stale explanation is dropped and the person reads the new one; any
+    /// answer that is no document goes back to the box with what was written, and is not retried.
+    pub fn answered(self, outcome: Outcome) -> Self {
+        match self.stage {
+            Stage::AwaitingPresence { is_stale: true, .. } => Self {
+                stage: Stage::Held,
+                ..self
+            },
+            Stage::AwaitingPresence { prepared, .. } => match complete(prepared, outcome) {
+                Ok(document) => Self {
+                    stage: Stage::Signed(document),
+                    ..self
+                },
+                Err(why) => Self {
+                    stage: reviewing(Some(Notice::NoDocument(why))),
+                    ..self
+                },
+            },
+            stage => Self { stage, ..self },
+        }
+    }
+
+    /// A read of the request arrived: `None` when it is no longer open. A changed explanation holds the box and drops
+    /// a decision not yet signed; once signed, the decision goes on as it was.
+    pub fn read(self, now: Option<Decidable>) -> Self {
+        let Some(now) = now else {
+            return match self.stage {
+                Stage::Signed(_) | Stage::Sending(_) | Stage::Sent => self,
+                _ => Self {
+                    stage: Stage::Gone,
+                    ..self
+                },
+            };
+        };
+        let is_changed = now.explanation != self.read;
+        let stage = match self.stage {
+            Stage::AwaitingPresence { prepared, is_stale } => Stage::AwaitingPresence {
+                prepared,
+                is_stale: is_stale || is_changed,
+            },
+            stage @ (Stage::Signed(_) | Stage::Sending(_) | Stage::Sent | Stage::Gone) => stage,
+            Stage::Held if !is_changed => Stage::Reviewing { notice: None },
+            _ if is_changed => Stage::Held,
+            stage => stage,
+        };
+        Self {
+            decidable: now,
+            stage,
+            ..self
+        }
+    }
+
+    /// The person read the changed explanation: it is the one decisions are made on, and the next send is confirmed.
+    pub fn read_explanation(self) -> Self {
+        match self.stage {
+            Stage::Held => Self {
+                read: self.decidable.explanation.clone(),
+                is_confirmation_forced: true,
+                ..self.back_to_box(None)
+            },
+            stage => Self { stage, ..self },
+        }
+    }
+
+    /// The signed document to send to the home node, once.
+    pub fn sending(self) -> (Self, Option<Signed<Envelope>>) {
+        match self.stage {
+            Stage::Signed(document) => (
+                Self {
+                    stage: Stage::Sending(document.clone()),
+                    ..self
+                },
+                Some(document),
+            ),
+            stage => (Self { stage, ..self }, None),
+        }
+    }
+
+    /// The home node answered the send. Only a sent decision empties the box. One that was not taken goes back to the
+    /// box, held if the explanation was rewritten while it was being sent, so the next send is made on the new one.
+    pub fn sent(self, result: Result<(), SendFailure>) -> Self {
+        let is_read = self.decidable.explanation == self.read;
+        match (self.stage, result) {
+            (Stage::Sending(_), Ok(())) => Self {
+                stage: Stage::Sent,
+                draft: Draft::default(),
+                ..self
+            },
+            (Stage::Sending(_), Err(_)) if !is_read => Self {
+                stage: Stage::Held,
+                ..self
+            },
+            (Stage::Sending(_), Err(why)) => Self {
+                stage: reviewing(Some(Notice::NotSent(why))),
+                ..self
+            },
+            (stage, _) => Self { stage, ..self },
+        }
+    }
+
+    fn back_to_box(self, notice: Option<Notice>) -> Self {
+        Self {
+            stage: reviewing(notice),
+            ..self
+        }
+    }
+}
+
+/// Back to the box: what was written is kept, since only `sent` empties it.
+fn reviewing(notice: Option<Notice>) -> Stage {
+    Stage::Reviewing { notice }
+}

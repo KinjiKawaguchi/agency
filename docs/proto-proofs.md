@@ -120,6 +120,14 @@ a new harness is added to a group in the same pull request or the proofs fail; a
 job fails unless Kani verified exactly the harnesses of its group. A group added to the
 file is added to the matrix of `proto-kani.yml` (`scripts/test/test_kani_groups.py`).
 
+The verifier (its bundle, the toolchain it installs and its two programs, under the version) and the build of the crate's
+dependencies under Kani (`target/kani`, one entry for each week) are kept in caches that only a run of main saves
+(`.github/actions/cache-on-main`); a job restores them and compiles the crate itself, so that it installs and builds only
+what the cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save them,
+and by hand (`gh workflow run proto-kani.yml --ref main`) to renew the build, which GitHub drops after
+seven days without a read. A new version of the verifier is a change of `KANI_VERSION` and `KANI_TOOLCHAIN` in `proto-kani.yml` (the toolchain
+is the name `cargo kani setup` prints when it installs it).
+
 ## Mutation checks
 
 Run each mutation separately, then restore it. A compiler error, timeout, or
