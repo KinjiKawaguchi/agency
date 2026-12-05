@@ -5,16 +5,6 @@ name: tla-model
 # queue. Only ci.yml listens to merge_group.
 on:
   workflow_call:
-  pull_request:
-    paths:
-      - '.github/workflows/tla-model.yml'
-      - 'scripts/ci/check_tla.py'
-      - 'scripts/test/test_check_tla.py'
-      - 'spec/owner-changes/**'
-      # The code the model stands for: a change to it runs the model, for its reviewer to ask whether the model
-      # still says what the code does.
-      - 'crates/agency-core/src/owner_changes.rs'
-      - 'crates/agency-core/src/pending_root.rs'
 
 permissions:
   contents: read

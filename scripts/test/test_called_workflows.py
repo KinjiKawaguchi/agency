@@ -1,4 +1,4 @@
-"""The check workflows that a pull request runs by its own paths and that another workflow can call (agency#1833, part of #1823)."""
+"""The check workflows that choose their own paths and that another workflow can call (agency#1833, part of #1823)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,7 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 
-# The checks that choose their own paths. Each is called by another workflow as well as run by its own trigger, until the pull request
-# workflow calls them and the own triggers go.
+# The checks that choose their own paths and are called by pr.yml (the paths they judge are pinned in test_areas_run_once.py).
 CALLABLE = (
     'android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'desktop-prototype.yml', 'desktop-windows-installer.yml',
     'mutation-rust.yml', 'mutation-web.yml', 'proto-kani.yml', 'tla-model.yml',
@@ -31,13 +30,6 @@ class CalledWorkflowsTest(unittest.TestCase):
         for name in CALLABLE:
             with self.subTest(name):
                 self.assertIn('workflow_call', triggers(load(name)))
-
-    def test_each_still_runs_on_its_own_pull_request_paths(self) -> None:
-        for name in CALLABLE:
-            with self.subTest(name):
-                document = load(name)
-                self.assertIn('pull_request', triggers(document))
-                self.assertTrue(document[True]['pull_request']['paths'])
 
     def test_each_names_itself_in_its_concurrency_group(self) -> None:
         # The run of its own trigger and the call from another workflow are two runs of one pull request, and `github.workflow` is the caller's

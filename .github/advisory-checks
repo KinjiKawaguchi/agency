@@ -9,8 +9,6 @@
 e2e / nodes
 workflows / workflow-lint
 pr-changes
-proto-kani
-held-owner-change
 mutation-rust
 mutation-web
 # The checks of pr.yml (the run beside the per-area workflows): none is judged until it replaces them.
