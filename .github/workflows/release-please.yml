@@ -6,6 +6,8 @@ name: release-please
 on:
   push:
     branches: [main]
+  # The checks of a release pull request are started by hand, when someone is about to release (the `checks` job below).
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,6 +18,8 @@ concurrency:
 
 jobs:
   release-please:
+    # A run by hand uses the workflow of the ref it was started from; only main's is the release flow.
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
@@ -92,16 +96,20 @@ jobs:
           git push
 
   # A release pull request is opened and updated with the workflow's own token, and the runs that its pushes start (the pull_request event, by
-  # github-actions[bot]) are held for approval (conclusion action_required, no jobs). Only the checks of those runs are attached to the pull
-  # request, which is what the ruleset's required checks count: a run of ci.yml that is dispatched on the branch reports on the same commit but
-  # is not the pull request's, so the pull request stays blocked with its ten checks green. So the held run of ci.yml and of pr.yml of each release
-  # pull request's newest commit is approved here, once the lock file's commit is on the branch (that push makes the runs). The workflow's token may
-  # approve them (it has actions: write); contents: read is for the branch's newest commit. The job approves only a run of those two files, of the pull_request event, on the branch
-  # of a release pull request, from this repository, for the commit the branch has now: the code it runs is the release branch's, which
-  # release-please and the lock job write, as for any pull request of the repository. A newer push on main updates the branch and runs this again.
+  # github-actions[bot]) are held for approval (conclusion action_required, no jobs, so they cost nothing). Only the checks of those runs are attached
+  # to the pull request, which is what the ruleset's required checks count: a run of ci.yml that is dispatched on the branch reports on the same commit but
+  # is not the pull request's, so the pull request stays blocked with its checks green. Release-please rewrites the branch once for each merge into main,
+  # and approving each of those runs made about 45 full runs a day of code that is main plus version strings and a changelog. So the held runs are approved
+  # only when someone is about to release: a run of this workflow by hand, from main (`gh workflow run release-please.yml`), approves the held run of ci.yml
+  # and of pr.yml of each release pull request's newest commit, and a push to main approves nothing. A dispatch waits behind a run for a push in the
+  # `release-please` group, so the lock file's commit is on the branch by then; if a push to main replaces the waiting dispatch, run it again. The workflow's
+  # token may approve a run (it has actions: write); contents: read is for the branch's newest commit. The job approves only a run of those two files, of
+  # the pull_request event, on the branch of a release pull request of this repository (a fork's pull request is never listed), for the commit the branch has
+  # now: the code it runs is the release branch's, which release-please and the lock job write, as for any pull request of the repository.
   checks:
     needs: [release-please, cargo-lock]
-    if: needs.release-please.outputs.prs != ''
+    # `cargo-lock` has nothing to do (it is skipped) unless release-please changed a branch, so a status function lets this job run after a skipped one.
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.release-please.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -112,10 +120,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PULL_REQUESTS: ${{ needs.release-please.outputs.prs }}
         run: |
-          branches="$(printf '%s' "$PULL_REQUESTS" | jq -r '.[].headBranchName')"
-          [ -n "$branches" ] || { echo "no release pull request in $PULL_REQUESTS" >&2; exit 1; }
+          # The open pull requests of this repository whose branch is a release branch: release-please says nothing about a branch it did not change.
+          branches="$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" | jq -r '.[] | select(.head.repo.full_name == env.GH_REPO) | .head.ref | select(test("^release-please--branches--main(--components--[a-z]+)?$"))')" || { echo "could not list the open pull requests" >&2; exit 1; }
+          [ -n "$branches" ] || { echo "no release pull request is open" >&2; exit 1; }
           # The newest run of a workflow file (the third argument) for the commit, of the pull_request event, from this repository: "<id> <status> <conclusion>", or nothing yet.
           newest_run() {
             # The query narrows the answer, and the answer is checked too: GitHub ignores a parameter it does not know.

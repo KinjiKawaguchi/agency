@@ -31,7 +31,6 @@ How they fit together:
 | `android-protocol.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The native protocol library of the Android app: its Rust checks, both APK variants, their size and alignment, and a run on an emulator with 16 KB memory pages. |
 | `android-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the Android app (AAB and APK), its start-up gate on an emulator and checksums signed with Sigstore; called by `release-please.yml` with a tag. |
 | `apple.yml` | `workflow_call`, `workflow_dispatch` | The iPhone app's Swift package and its release scripts, tested on Linux (`apple-package`, `apple-scripts`). |
-| `approve-release-checks.yml` | `workflow_run` | Approves the held `ci.yml` run of a release pull request's newest commit, so that its required checks can report. |
 | `ci.yml` | `merge_group`, `pull_request`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows: the checks the ruleset requires, and the run after each push to `main`. |
 | `criteria.yml` | `pull_request` | Holds an implementation to the criteria its issue was given as tests (`scripts/ci/criteria.md`). |
 | `desktop-prototype.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The desktop prototype's inbox: format, build, tests, lint and mutants, on Linux and on Windows. |
@@ -46,7 +45,7 @@ How they fit together:
 | `pr-title.yml` | `pull_request` | Checks that the title is a Conventional Commits title: it becomes the commit title of the squash merge. |
 | `pr.yml` | `pull_request`, `workflow_dispatch` | `changes` picks the areas, each picked area calls its workflow, and `pr-result` says whether every picked area passed. By hand it picks every area and counts only on a snapshot branch (`test/keep-data-vX.Y.Z`), where `release-snapshot.yml` runs it. An edit of the title or body runs no area and cancels nothing: `pr-result` repeats the newest earlier result of the commit. |
 | `proto-kani.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The Kani proofs of the protocol crate's acceptance gates (`docs/proto-proofs.md`; advisory). |
-| `release-please.yml` | `push` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. |
+| `release-please.yml` | `push`, `workflow_dispatch` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. A run by hand from `main` approves the held `ci.yml` and `pr.yml` runs of the open release pull requests (their checks start only then). |
 | `release-snapshot.yml` | `workflow_call`, `workflow_dispatch` | Keeps what a node release wrote under `testdata/releases/` and opens the pull request for it. |
 | `release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release builds of the node for Linux: tarball, Debian package, lists of what it is made of, and signed checksums for a tag. |
 | `repo.yml` | `workflow_call`, `workflow_dispatch` | The text checks (conflict markers, words, doc translations), the append-only test vectors, the tests of the scripts, and the snapshot of the newest release. |
