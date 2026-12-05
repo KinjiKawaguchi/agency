@@ -56,7 +56,7 @@ case "$output" in *'| `web: src/a.test.tsx > suite > it` | 1 | feat/a | the clie
 case "$output" in *'| `e2e: chromium > desk.spec.ts > opens` | 1 | fix/b | the client team (web) |'*) ;; *) fail "the e2e test is not listed: $output" ;; esac
 case "$output" in *"never-read"*) fail "a job that is not rust, web, or e2e was read" ;; esac
 case "$output" in *'`x`'*) fail "an annotation that is not a flaky test was listed" ;; esac
-expect "the most frequent test comes first" "$(printf '%s\n' "$output" | grep -m1 '^| `' | cut -d'|' -f2)" ' `rust: alpha::first` '
+expect "the most frequent test comes first" "$(grep -m1 '^| `' <<<"$output" | cut -d'|' -f2)" ' `rust: alpha::first` '
 [ ! -e "$work/posted.md" ] || fail "a dry run posted a comment"
 for ago in 7 6 5 4 3 2 1 0; do
   day="$(date -u -d "$ago days ago" +%F)"
