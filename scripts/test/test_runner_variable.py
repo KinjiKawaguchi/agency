@@ -1,7 +1,8 @@
 """The jobs that may run on the runners on freccia (docs/ci-runners.md) take their runner from the repository variable LINUX_RUNNER, in one expression.
 
-The variable says `freccia-linux` to move them and anything else, or nothing, to leave them on the hosted runner each has. A pull request from a fork never moves: it
-runs code from outside, so it stays on a hosted runner whatever the variable says. Which jobs may carry the expression (their workflow's triggers, no container,
+The variable says `freccia-linux` to move them, `trains` to move only the runs of a merge train (a pull request whose head branch starts with `train/`), and anything
+else, or nothing, to leave them on the hosted runner each has. A pull request from a fork never moves, whatever its branch is called: it runs code from outside, so it
+stays on a hosted runner whatever the variable says. Which jobs may carry the expression (their workflow's triggers, no container,
 services, sudo, docker or apt, and read-only permissions) is the check of scripts/test/test_self_hosted_routing.py; this test holds the expression itself, and that
 no other job names the variable.
 """
@@ -18,7 +19,8 @@ from test_workflow_concurrency import evaluate
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 EXPRESSION = (
-    "${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+    "${{ (vars.LINUX_RUNNER == 'freccia-linux' || (vars.LINUX_RUNNER == 'trains' && startsWith(github.head_ref, 'train/')))"
+    " && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
     " && '%s' || '%s' }}"
 )
 MOVED = 'freccia-linux'
@@ -156,6 +158,31 @@ class WhereAJobRuns(unittest.TestCase):
                 if head:
                     context['github.event.pull_request.head.repo.full_name'] = head
                 self.assertEqual(where('ubuntu-24.04', **context), 'ubuntu-24.04')
+
+    def test_trains_moves_a_pull_request_of_this_repository_whose_branch_starts_with_train_and_nothing_else(self):
+        train = {'vars.LINUX_RUNNER': 'trains', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO}
+        for branch, expected in (('train/1205-210400-1', 'freccia-linux'), ('feat/x', 'ubuntu-24.04'), ('trains/x', 'ubuntu-24.04'), ('xtrain/x', 'ubuntu-24.04'),
+                                 ('Train/x', 'ubuntu-24.04'), ('', 'ubuntu-24.04')):
+            with self.subTest(branch=branch):
+                self.assertEqual(where('ubuntu-24.04', **train, **{'github.head_ref': branch}), expected)
+
+    def test_trains_leaves_a_fork_named_train_a_push_and_a_merge_group_on_the_hosted_runner(self):
+        fork = {'vars.LINUX_RUNNER': 'trains', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': 'mallory/app',
+                'github.head_ref': 'train/1205-210400-1'}
+        self.assertEqual(where('ubuntu-24.04', **fork), 'ubuntu-24.04')
+        self.assertEqual(where('ubuntu-24.04', **{**fork, 'github.event.pull_request.head.repo.full_name': ''}), 'ubuntu-24.04')
+        for event in ('push', 'merge_group', 'workflow_dispatch'):
+            with self.subTest(event=event):
+                # GitHub sets head_ref for a pull request only: a push to a branch called train/x has none.
+                self.assertEqual(where('ubuntu-24.04', **{'vars.LINUX_RUNNER': 'trains', 'github.event_name': event, 'github.head_ref': ''}), 'ubuntu-24.04')
+
+    def test_trains_sends_a_small_job_of_a_train_to_the_small_label(self):
+        train = {'vars.LINUX_RUNNER': 'trains', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO, 'github.head_ref': 'train/x'}
+        self.assertEqual(where('ubuntu-latest', SMALL_LABEL, **train), SMALL_LABEL)
+
+    def test_freccia_linux_still_moves_a_pull_request_whatever_its_branch_is_called(self):
+        context = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO, 'github.head_ref': 'feat/x'}
+        self.assertEqual(where('ubuntu-24.04', **context), 'freccia-linux')
 
 
 if __name__ == '__main__':

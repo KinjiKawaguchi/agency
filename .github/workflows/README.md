@@ -20,8 +20,9 @@ How they fit together:
   with the tag. `docs/releasing.md` says how.
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
 - **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds) when the repository variable `LINUX_RUNNER`
-  says `freccia-linux` and the run is not a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's
-  pull request, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
+  says `freccia-linux` (or says `trains` and the run is of a merge train: a pull request of this repository whose head branch starts with `train/`) and the run is not
+  a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's pull request whatever its branch is
+  called, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
   the expression and says what it gives for each kind of run.
 
 | Workflow | Triggers | What it does |

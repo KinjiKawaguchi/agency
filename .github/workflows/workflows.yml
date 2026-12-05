@@ -15,7 +15,7 @@ jobs:
   # is fixed, or accepted in .github/zizmor.yml with its issue and a date (check-zizmor-ignores.sh). The job is not among the
   # required checks yet: the lead adds it once it has run clean on the pull requests that change a workflow.
   workflow-lint:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.LINUX_RUNNER == 'freccia-linux' || (vars.LINUX_RUNNER == 'trains' && startsWith(github.head_ref, 'train/'))) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     permissions:
       contents: read
     steps:

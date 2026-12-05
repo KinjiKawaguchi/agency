@@ -10,7 +10,13 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | value | where the job runs |
 |---|---|
 | `freccia-linux` | the runners on freccia |
+| `trains` | the runners on freccia for the runs of a merge train, and the job's own GitHub-hosted runner for every other run |
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
+
+A run of a merge train is a pull request of this repository whose head branch starts with `train/` (the merge daemon and the lead's trains open them). The
+`pull_request` event is the only one that has a head branch (`github.head_ref` is empty for a push, a merge group and a run by hand), and the condition that
+keeps a fork off the runners holds first: a pull request from a fork that names its branch `train/x` has another head repository, so its jobs stay on hosted runners.
+Writing to this repository, which creating a branch needs, is what already let a person's pull request reach `freccia-linux`.
 
 The runners on freccia have two labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the mutation shards, the web tests). `freccia-small`
 is for the jobs that run seconds and only read the event or a small file, so that they never wait in the queue behind a Rust or a web job:
@@ -24,11 +30,11 @@ is for the jobs that run seconds and only read the event or a small file, so tha
 | `criteria-held` | `criteria.yml` |
 | `apple-scripts` | `apple.yml` |
 
-The variable is the same: `freccia-linux` moves a job to the label its `runs-on` names, under the same condition (not a pull request from a fork), and anything else leaves
-every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` have to be online
+The variable is the same: `freccia-linux` moves a job to the label its `runs-on` names, under the same condition (not a pull request from a fork), `trains` does so for
+the runs of a merge train only, and anything else leaves every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` have to be online
 before this is merged and before the variable says `freccia-linux`. `scripts/test/test_runner_variable.py` names the jobs that use the small label.
 
-Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. The runs a pull request from a fork
+Only the exact values `freccia-linux` and `trains` move a job, so a job that is pinned to a hosted image keeps it whatever the variable says. The runs a pull request from a fork
 starts itself (`pull_request`) stay on a hosted runner; the job's `runs-on` says so. Its code reaches freccia only after the lead has read it and
 queued it.
 
