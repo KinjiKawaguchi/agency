@@ -101,6 +101,9 @@ pub struct MemoryRuntimeState {
     pub agent_calls: Vec<(String, String)>,
     /// The teams whose view it never answers, as a harness that hangs: by team id.
     pub views_stalled: Vec<agency_proto::Id>,
+    /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
+    /// team does; the other teams' messages pass.
+    pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
 }
 
 /// The two sides of a held `agentMessage` or `ask`: the runtime notifies `entered` once the call is in its hands, and
@@ -521,9 +524,14 @@ impl TeamRuntime for MemoryRuntime {
 
     async fn message(
         &self,
-        _team: &HostedTeam,
+        team: &HostedTeam,
         message: agency_proto::conversation::RuntimeMessage,
     ) -> Result<(), RuntimeError> {
+        let gate = self.0.lock().map_err(|_| poisoned())?.message_gate.clone();
+        if let Some((_, gate)) = gate.filter(|(gated, _)| *gated == team.team) {
+            gate.entered.notify_one();
+            gate.release.notified().await;
+        }
         let delay = self.0.lock().map_err(|_| poisoned())?.message_delay;
         if let Some(delay) = delay {
             tokio::time::sleep(delay).await;

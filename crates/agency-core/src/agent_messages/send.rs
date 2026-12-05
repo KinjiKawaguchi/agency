@@ -1,5 +1,6 @@
 //! The sender's team's node keeps what its agent wrote and tells the addressee's team's node of it. An addressee on
-//! this node is handed it at once; one on another node reads it back from here (`serve`).
+//! this node is handed it at once; one on another node reads it back from here (`serve`). One that looks as if it
+//! holds a secret (`secrets::looks_secret`) is held back before it is kept.
 use super::{copies, is_kept, is_within, take, SentRecord, SentState, SENT_PER_TEN_MINUTES};
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -69,9 +70,27 @@ pub async fn send_with_key(
         at: node.now_text(),
     };
     message.validate().map_err(Error::bad_request)?;
+    if crate::secrets::looks_secret(&message.text) {
+        return Err(held(node, &message));
+    }
     keep(node, &message, agent_key).await?;
     let answer = deliver(node, &place.node, &message).await;
     settle(node, &message, answer).await
+}
+
+/// A message that looks as if it holds a secret goes nowhere and is kept nowhere: the agent is told to write it
+/// again without the secret, and the node's log says that one was held, never its text (agency#1947).
+fn held(node: &Node, message: &MessageFromAgent) -> Error {
+    node.journal().warn(
+        "agent-messages",
+        &format!(
+            "an agent message of {} of team {} to {} of team {} was held back: it looked as if it held a secret, and its text was not kept",
+            message.from, message.from_team, message.to, message.team
+        ),
+    );
+    Error::bad_request(
+        "your agent message looked as if it held a secret, so it was held back and not sent: write it again without the secret",
+    )
 }
 
 /// Hands it to the addressee's team: at once when that team runs here, by a notice to `origin` otherwise.

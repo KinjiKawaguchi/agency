@@ -15,7 +15,6 @@ import { InboxTop } from './InboxTop'
 import { InboxSkeleton } from './InboxSkeleton'
 import { LIST_KINDS, type ListKind } from './kinds'
 import { unreadOf, useSeen } from './seen'
-import { Summary } from './Summary'
 import './inbox.css'
 
 interface InboxListProps {
@@ -125,7 +124,6 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     <section className="inbox" aria-labelledby="inbox-title">
       <header className="inbox-head">
         <h1 id="inbox-title">{text.title}</h1>
-        {(allCount === 0 && !isLoading) || error !== null ? null : <Summary requests={isLoading ? null : allCount} waiting={isLoading ? null : mine.reduce((sum, entry) => sum + entry.waiting, 0)} />}
       </header>
       <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null ? allCount : undefined} scope={scope} />
       {error === null ? null : <InboxFailed error={error} onRetry={onRetry} />}

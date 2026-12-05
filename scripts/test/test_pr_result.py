@@ -38,6 +38,7 @@ WORKFLOW_OF = {
     'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
+    'area-macos': 'macos.yml',
 }
 
 
