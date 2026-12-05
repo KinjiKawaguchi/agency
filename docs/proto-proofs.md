@@ -2,7 +2,7 @@
 
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
 `verify_successor`, `verify_root_successor`, and `Signed::completed` functions.
-They are compiled only with `cfg(kani)`; normal builds have no verifier dependency.
+They are compiled only with `cfg(kani)`; normal builds have no verifier dependency. The message serializer and verification stubs are also compiled in unit tests, which pin their bounded truth tables independently of the solver.
 This is the first, bounded slice of #1740, not a proof of the whole protocol.
 
 ## Properties
@@ -46,8 +46,14 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   resistance and the real digest's serialization are assumptions.
 - `std::fmt::format` returns an empty error string. Refusal wording is outside
   the acceptance properties; the production error branches still run.
-- `canonical_of` returns one fixed JSON text. Body/kind binding and cross-kind
-  replay protection are not established by the completion proof.
+- The succession and `completion_requires_a_valid_signature` harnesses replace
+  `canonical_of` with one fixed JSON text. The message harness instead serializes
+  the two bounded u8 bodies as their distinct canonical encodings, `0` and `1`.
+  Its signature token encodes an independent body, kind and opaque key; the
+  verification stub compares all three to the actual supplied bytes and key.
+  All 32 combinations are explored, including successful completion. Canonical
+  encoding of real Message objects, JSON/FFI parsing and actual signature
+  arithmetic still rely on the vectors and generated-input tests.
 - `OrgDefinition::validate` and `check_shape_change` succeed. The proofs exercise
   succession gates even when these independent validators allow the candidate;
   they do not establish well-formedness or shape migration rules.

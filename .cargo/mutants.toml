@@ -12,5 +12,12 @@ exclude_re = [
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
 exclude_globs = ["crates/agency-proto/src/proofs/**"]
 
-# Equivalent manual mutant: crates/agency-client-protocol/src/message.rs,
+# PreparedMessage::completed: remove `if signature.len() != 88` and its error return.
+# Signed::completed still calls PublicKey::verify: STANDARD base64 requires padding,
+# and both Ed25519 and P-256 parse exactly 64 signature bytes, whose encoding is 88
+# characters. Every other length still returns InvalidSignature. The early check
+# bounds decoding work; returned_signing_bytes_are_a_copy_and_bad_signatures_never_complete
+# already checks an unpadded signature and oversized input. No exclude_re entry:
+# cargo-mutants 27.1 emits `replace != with ==`, which is NOT equivalent and must
+# remain caught by pinned_messages_complete_without_changing_the_signed_fields.
 # PreparedMessage::completed: remove the 88-character signature length check.
