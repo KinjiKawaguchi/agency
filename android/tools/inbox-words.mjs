@@ -13,6 +13,8 @@ const keys = [
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
   'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.failedNote',
+  'decided.retryingNow', 'decided.refusedLead', 'decided.notReached', 'decided.expired',
+  'decided.unconfirmed', 'decided.signInEnded',
   'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
   'explanation.changed', 'explanation.changedRead',
   'explanation.background', 'explanation.about', 'explanation.whyNow', 'explanation.ifNobodyDecides',
@@ -23,6 +25,7 @@ const templates = {
   'box.overLimit': ['{most}', '{over}'],
   'confirm.chose': ['{choice}'], 'confirm.note': ['{text}'],
   'decided.resendFor': ['{title}'], 'decided.discardFor': ['{title}'],
+  'decided.retryingAt': ['{when}'],
   'explanation.caution': ['{author}'],
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
   'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'card.from': ['{name}'], 'card.hit': ['{who}'],
@@ -33,16 +36,10 @@ const templates = {
 // Native decision states without a shared web wording entry.
 const decisionWords = {
   "en": {
-    "decided.expired": "This decision was signed more than seven days ago. Discard it and decide again.",
-    "decided.unexpected": "The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.",
     "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
-    "decided.signIn": "Your sign-in expired. Sign in again and this decision is sent."
   },
   "ja": {
-    "decided.expired": "署名から 7 日を過ぎています。破棄して、もう一度決めてください。",
-    "decided.unexpected": "送信の結果を確認できませんでした。届いている場合があります。届いていたときは、もう一度決めても、受け付けられません。",
     "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
-    "decided.signIn": "サインインの有効期限が切れました。もう一度サインインすると、この決定を送ります。"
   }
 }
 // The count sentence above the list, which the web no longer draws (#2028): the app keeps it in these words until its own screen drops it.

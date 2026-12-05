@@ -26,21 +26,26 @@ internal fun RecentDecisions(entries: List<RecentDecision>, searching: Boolean, 
             Text(words.text("decided.title"), Modifier.weight(1f).padding(start = 8.dp).semantics { heading() })
             Text(entries.size.toString())
         }
-        if (!folded || searching) entries.forEach { entry ->
-            RecentDecisionRow(entry, words, canRetry, { onRetry(entry.command.id) }, { onDiscard(entry.command.id) })
+        if (!folded || searching) entries.forEachIndexed { index, entry ->
+            val signIn = (entry.result as? DecisionResult.Retryable)?.kind == RetryKind.SIGN_IN
+            val previousSignIn = index > 0 &&
+                (entries[index - 1].result as? DecisionResult.Retryable)?.kind == RetryKind.SIGN_IN
+            RecentDecisionRow(entry, words, canRetry, signIn && !previousSignIn,
+                { onRetry(entry.command.id) }, { onDiscard(entry.command.id) })
         }
     }
 }
 
 @Composable
-private fun RecentDecisionRow(entry: RecentDecision, words: InboxWords, canRetry: Boolean, onRetry: () -> Unit, onDiscard: () -> Unit) {
+private fun RecentDecisionRow(entry: RecentDecision, words: InboxWords, canRetry: Boolean, showSignIn: Boolean,
+    onRetry: () -> Unit, onDiscard: () -> Unit) {
     val title = shownLabel(entry.item.request.title)
     OutlinedCard(Modifier.fillMaxWidth().testTag("recent:${entry.command.id}")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(entry.choiceLabel?.let { words.text("thread.chose", "choice" to it) } ?: words.text("decided.commentOnly"))
             if (entry.response.text.isNotBlank()) Text(shownText(entry.response.text))
-            if (entry.needsAttention) DecisionProblemRow(entry, title, words, canRetry, onRetry, onDiscard)
+            if (entry.needsAttention) DecisionProblemRow(entry, title, words, canRetry, showSignIn, onRetry, onDiscard)
             Text(inboxTime(entry.createdAt), style = MaterialTheme.typography.bodySmall)
             Text("${shownLabel(entry.item.orgLabel)} / ${shownLabel(entry.item.teamLabel)}", style = MaterialTheme.typography.bodySmall)
         }
@@ -49,19 +54,19 @@ private fun RecentDecisionRow(entry: RecentDecision, words: InboxWords, canRetry
 
 @Composable
 private fun DecisionProblemRow(entry: RecentDecision, title: String, words: InboxWords, canRetry: Boolean,
-    onRetry: () -> Unit, onDiscard: () -> Unit) {
+    showSignIn: Boolean, onRetry: () -> Unit, onDiscard: () -> Unit) {
     Text(words.text("decided.failed"), color = MaterialTheme.colorScheme.error)
     val result = entry.result
     val detail = when (result) {
-        is DecisionResult.Refused -> result.reason.text?.let { words.text("decided.refused", "reason" to it) }
-            ?: words.text("decided.refusedNoReason")
+        is DecisionResult.Refused -> words.text("decided.refusedLead")
         DecisionResult.Expired -> words.text("decided.expired")
-        is DecisionResult.Unexpected -> words.text("decided.unexpected")
-        is DecisionResult.Retryable -> if (result.kind == RetryKind.SIGN_IN) words.text("decided.signIn")
-            else words.text("decided.failedNote")
-        else -> words.text("decided.failedNote")
+        is DecisionResult.Unexpected -> words.text("decided.unconfirmed")
+        is DecisionResult.Retryable -> if (result.kind == RetryKind.SIGN_IN && showSignIn)
+            words.text("decided.signInEnded") else words.text("decided.notReached")
+        else -> words.text("decided.notReached")
     }
     Text(detail, style = MaterialTheme.typography.bodySmall)
+    if (result is DecisionResult.Refused) result.reason.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (result is DecisionResult.Retryable) result.reason?.text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (result !is DecisionResult.Retryable || result.kind == RetryKind.SIGN_IN) {
         Text(words.text("decided.discardNote"), style = MaterialTheme.typography.bodySmall)
