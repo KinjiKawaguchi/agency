@@ -79,6 +79,7 @@ pub struct RootChangeRef {
     /// What a held `unitChange` does, one change to a line, written by the node from the difference between the
     /// versions and never from the holder's words.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
     pub changes: Vec<String>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,

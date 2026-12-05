@@ -62,7 +62,7 @@ after?: number,
  * What a held `unitChange` does, one change to a line, written by the node from the difference between the
  * versions and never from the holder's words.
  */
-changes: Array<string>, 
+changes?: Array<string>, 
 /**
  * What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
  */
