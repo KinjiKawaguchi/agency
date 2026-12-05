@@ -39,6 +39,72 @@ and exercises it on a hosted 16 KB Android runtime.
   is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
 
+## Organization tree reads
+
+`NodeClient.organizations()` checks discovery and the admitted account, then returns
+an `OrganizationClient` scoped to that session. Call it and its blocking `chart(org)`
+reads on the I/O dispatcher; recreate it when admission changes. It lists every
+organization from `/api/me` and reads only the selected organization's home-node
+`/api/orgs/<org>/chart`. Team node addresses are metadata, never fetch destinations.
+Guests and unlisted organizations send no chart request. `orgChart` is required.
+
+Only shape 2 is drawable. `ChartRead` distinguishes a ready chart (including a real
+empty tree), unsupported shape/capability, denied access, and a failed read. A 403
+or 404 stops further reads of that organization for this reader's session; another
+organization remains readable. Other failures can be retried explicitly and carry
+only a fixed failure kind, never the node's response text. Admission failures from
+initial discovery/account reads follow the existing `NodeFailure` boundary.
+
+The reader preserves parent-first unit and member order, optional counts and roles,
+and the node's references; it does not infer membership, permissions or totals.
+Missing optional values stay absent. Malformed tree fields or unresolved references
+reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
+version and shape must be positive. Display labels use the shared printable-label
+boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
+states and navigation belong to their own slices.
+
+## Organization tree pane
+
+`OrganizationTreeRoute` reads through the session-scoped organization reader and
+supplies `OrganizationTreeScreen`. Its injected `load: () -> Organizations` keeps
+app admission out of the presentation module. It resets on a new session identity;
+disposal or an account change cancels its scope. A discovery exception, including one bad org id
+in `/api/me`, is a failed screen, never an empty list of organizations. Charts load
+independently under their organization names; retry reads only a failed branch.
+Denied branches are hidden and are not retried. The host owns navigation and must
+replace the route's session identity when admission changes.
+
+The app's optional `OrganizationHomeNode` interface supplies an admitted reader.
+Its `organizationSession` changes on successful delegate installation or restore,
+even when the credential lease and home handle stay the same. `HostOrganizations`
+collects this key and recreates the tree route so a cached source or denial cannot
+outlive the sign-in that read it. The host state offers this source only for a
+non-guest connection and drops it on disconnect. The shell must use this host
+route, not key a raw tree route by the stable home handle or credential lease.
+`AdmittedHomeNode` verifies the account and excludes guests before exposing it.
+It retains one reader per delegate, preserving per-org denial caching until that
+delegate changes. Metadata and chart calls check the credential lease and delegate
+before dispatch and after completion. Old responses cannot expire replacement
+admission. A sign-in-required answer expires only its own delegate; ordinary
+transport failures remain retryable. The lifecycle model and its limits are in
+[`spec/android-organization-reads`](../spec/android-organization-reads/README.md).
+The shell remains responsible for disposing the route on disconnect; this adapter
+does not add a navigation entry or launch sign-in itself.
+
+Every organization is a root in one tree, without a selector. Unit order, folding,
+20-child pages, the nearest three ancestors and the deep-tree horizontal shift
+follow the web tree. Folding and page limits stay in this pane's composition and
+are keyed by organization and unit. No presentation state is written to disk.
+Phone rows use the pane's width; from 720 dp the tree occupies 360 dp, ready for the
+unit page beside it. Selection passes the actual org and unit to the host.
+
+This slice contains unit rows only. Member rows, their states and talk actions,
+unit pages/tabs, and the shell are subsequent slices; no empty tab is drawn. The
+tree walks unit parents, never member `reportsTo`. Any later member view that
+walks `reportsTo` must stop at an already seen member. The tree's structural tests
+cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
+The shared-word check includes the organization catalog.
+
 ## Conversation reads, search and read marks
 
 `NodeClient.conversations()` reads discovery and the admitted account, then supplies
@@ -64,9 +130,69 @@ HTTP failures retain only their status, allowing quiet handling of a 403, sign-i
 not-found and retry states without exposing the node's error text. A 403 must stop
 the screen's reads and writes until fresh admission; it is not an empty answer.
 The only automatic retry is one fresh-session retry for the node's exact stale
-write-token response. Redirects are not followed. The list and conversation
-screens, including debounce and visibility tracking, are separate slices; message
-composition and sending are not provided by this boundary.
+write-token response. Redirects are not followed. List rendering, debounce and
+visibility tracking belong to the screen; these API methods perform no signing
+or local message retention.
+
+`checkedMessageText` validates the exact text presented for a message signature:
+1–4,000 Unicode scalar values, not only Unicode whitespace, with line feeds and
+tabs permitted. Other controls, hidden characters and unpaired surrogates are
+refused. It shares the label reader's hidden-character and exact flag-sequence
+rules. Accepted text is returned unchanged; draft trimming belongs before this
+boundary, and display sanitization must never supply the signed text. Failures
+contain only `INVALID_INPUT`, never the authored words. This validator performs
+no signing, storage or API call.
+
+## Sending a retained message
+
+`ConversationClient.send` posts a `SignedMessageSubmission` to the selected home
+node's `/api/orgs/<org>/teams/<team>/messages`. It requires owner admission,
+`agentMessages`, and the document's account to match that session. The route comes
+from the signed body; the complete document is wrapped as `message` without
+re-encoding it. The input is bounded to 64 KiB UTF-8 and checks its routing shape;
+it is **not** a signature verifier. The host must first verify the document
+through Rust, bind it to the admitted home and retain it durably.
+
+Every 2xx is `Accepted`, regardless of its body or future outcome names. A 3xx or
+the node's exact expired-sign-in 401 sentence is `SignInRequired`; the document
+must stay queued until renewed admission. Other 4xx are `Refused`, except 408,
+425 and 429, which retry along with 5xx and transport failures. An unreadable
+session or unexpected status remains `Unexpected`; it does not claim a refusal
+or receipt. Outcomes carry no authored words, node reasons or response bodies.
+
+The shared transport preserves only a valid delta-seconds `Retry-After` hint,
+capped at one hour; HTTP-date and malformed hints are ignored. Retrying callers
+combine that hint with their backoff. The only immediate retry is the existing
+single stale-write-token renewal, sending identical bytes. Redirects are not
+followed. Scheduling, one-hour stopping, durable queue retirement, discard and
+host lifecycle handling are separate from this blocking API operation. No input
+or response from this operation goes to metrics, storage or failure reports.
+
+## Message signatures
+
+`MessageSigner` freezes the selected home/account/conversation, recipient, text,
+id, timestamp and optional reply before opening Android's strong-biometric prompt.
+The prompt names the exact recipient in the signed `to` and shows the complete
+checked text using the existing message-field words. Its subtitle is the signed
+`org / team` identifiers in both languages. Independent display names cannot
+replace the recipient or that scope. It shares the decision signer's platform callback,
+cancellation and key checks. There is no credential fallback or key creation.
+Only the exact authorized `Signature` may complete; the existing DER conversion
+normalizes P-256 to low-s, and Rust verifies the document before it is returned.
+
+The caller must change `SigningContext.session` on reconnect, even for the same
+home/account, and run session changes and signing on the same dispatcher. The
+signer checks connection/cancellation and the enrolled key before and after the
+prompt, and checks them again before returning. Subsequent editor changes cannot
+change the signed message. Fixed failures expose neither authored words nor
+platform exceptions. A completed signature is not a delivery result: the host
+must check its session again, retain the signed document durably, and only then
+attempt sending. The sending host below enforces this ordering.
+
+The bounded [signing lifecycle model](../spec/android-signing/README.md) covers
+editing, cancellation, replaced contexts/keys and duplicate or substituted
+callbacks. JVM criteria use real Rust completion and capture the actual Android
+prompt's en/ja copy and security settings; they do not exercise biometric hardware.
 
 ## Sign-in code exchange
 
@@ -371,6 +497,26 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
 
+### The four-entry shell
+
+The admitted host opens the existing inbox, talk, organization tree and voice
+settings through `AppShell`. Below 720 dp the entries sit at the foot of the
+screen; at wider widths they form a rail. Words are bound to the shared `nav`
+catalog. Talk remains absent for a guest or a denied session; organization reads
+require the host's admitted source. An unavailable destination is never replaced
+with an invented empty answer.
+
+Leaving Talk uses its navigation boundary before changing the destination, which
+stops voice capture. Settings use the same application-owned voice preferences
+as the composer, check the current service package before recording consent and
+never create a recognizer. Home-node and sign-in actions retain their existing
+locations until their settings rows exist.
+
+The tree destination supplies no unit-page callback: names have no click action.
+Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
+navigation callback together with the actual page. Paging and ancestor scrolling
+stay inside the tree. No unbuilt unit tab is shown.
+
 ### Read-only talk list
 
 `TalkListRoute` in `:inbox` owns one in-memory list session per admitted
@@ -411,3 +557,321 @@ cancels the talk session and drops its in-memory entries, query and selection.
 Search and conversation state are excluded from Android saved state; no query
 is persisted, logged, measured or included in failure reports. Read marks belong
 to the node, not to local storage.
+
+The reusable `MessageComposer` is attached to the conversation by its host.
+The host owns a `MessageComposition` and injected edit/submit callbacks. `begin()` freezes
+the home, account, conversation, label and trimmed text; the field stays editable
+during signing. Only a `KEPT` completion for that session and attempt clears the
+unchanged draft revision. A newer edit stays, even if it returned to the submitted
+text. Cancellation is silent; signing, retention and sign-in failures keep the
+draft and use fixed words. The custody note is advisory and does not disable send.
+The host reports the last draft write through `draftSaveFailed`. With nonempty
+text, a failed write shows a quiet status under the field; Send stays available.
+There is no retry action: the next edit attempts another write. A successful
+write or an empty field hides the note. While shown, availability and signing
+messages omit their claim that the draft was kept. This draft-write outcome is
+independent of retaining a signed message before transmission.
+
+The component receives app-owned signing, sending and persistence callbacks.
+The host attempts draft persistence per home/account/org/team/agent without
+gating Send on that write, retains the signed message before reporting `KEPT`,
+and keeps sending/queued/refused/expired outcomes distinct. `KEPT` means
+retained locally, never delivered. A locally stopped message offers retry of its
+original signed document and discard. A node-refused or node-expired message
+offers only returning its words to the field for a new explicit send. There is
+no automatic re-signing and no added status while a kept message retries.
+
+The app module's reusable `MessageDraftStore` persists exact editing text in the
+private, backup-excluded `message-drafts` directory (see [data](../docs/data.md)).
+A `read` returns a scoped generation/revision ticket. `write(ticket, text)`
+returns the next ticket on success, null for a superseded ticket, or throws a
+fixed `DraftUnavailable` for storage failure. Never log drafts or attach them to
+failure reports. Clear a submitted draft only with its captured ticket; a newer
+edit has a different revision even when it returns to the same text. Other
+conversations do not invalidate the ticket.
+
+`removeHome` atomically rotates the home marker before deleting all old-generation
+conversation files, without reading corrupt contents. Reopening finishes cleanup.
+Old tickets cannot resurrect it after a new sign-in.
+All operations share a process-wide lock; multi-process writers are unsupported.
+The host serializes draft writes, retains unsaved field text in memory,
+retries after the next edit, and calls `removeHome` on disconnect. A stale ticket requires a fresh read and reconciliation, not an
+automatic overwrite. The [bounded lifecycle model](../spec/android-drafts/README.md)
+and JVM criteria cover this storage boundary.
+
+A known stored record that cannot be read throws `DraftUnreadable`, carrying a
+scoped recovery ticket without text. Only an explicit edit may call
+`replaceUnreadable(ticket, text)`. It refuses a retired generation or a record
+another edit has already repaired. If no record exists, `read` returns an
+ordinary empty draft; a failed marker read is a generic storage failure, not proof of a draft.
+The composer takes `draftUnreadable` separately from `draftSaveFailed`: its quiet
+read notice appears only while the field is empty, disappears on typing, and is
+cleared by the host after the first good write. It has no retry action and adds
+no Send gate. The read/write notices never appear together; neither claims the
+draft was restored. The host must retain the recovery ticket until a successful
+replacement, and keep entered text in memory if writing fails.
+
+`MessageDraftSession` connects a composition to `StoredDrafts` without performing
+IO on the editor dispatcher. Keep the session on the main dispatcher across
+navigation; close it when the admitted connection ends, and retire the home in
+`MessageDraftStore` on disconnect. Closing cancels the worker but cannot interrupt
+an atomic file operation already in progress. The generation check prevents
+that operation from writing into a retired home.
+
+The single worker coalesces pending edits and passes each successful write's
+ticket to the next write. An opening read restores text only before the first
+edit. A failed read retries on the next edit; an unreadable record uses its
+replacement ticket. A stale ticket is terminal for this editor and never causes
+a fresh read that might overwrite another edit or resurrect a discarded draft.
+Storage failure keeps the field and ordinary Send validation; only a successful
+write of the current revision clears the save-failure flag. `complete(KEPT)`
+persists an empty draft only if no newer edit exists. The app host still needs
+to supply the actual signed-message retention and send callbacks; this session
+does not sign or send. Its ordering proof is in
+[DraftEditor](../spec/android-drafts/editor/README.md).
+
+
+### Durable signed messages
+
+`talk/outbox` holds a separate `MessageStore`; it does not serialize messages as
+decisions or drafts. The app factory uses `noBackupFilesDir/message-outbox`.
+Each account document holds the exact signed messages, their public keys, agent
+labels, and bounded scheduling fields (phase, attempt count, next time and HTTP
+status). It contains the authored text inside the signed document, in plaintext
+inside the app's private storage. It holds no private key, credential, write
+token or node error text, and Android backup does not include the directory.
+
+A successful compare-and-set write returns only after file sync, atomic rename
+and directory sync. The host must obtain a ticket before signing, then retain
+against that ticket before sending; a stale ticket returns no result and must
+not be refreshed blindly. Every read and write verifies the signed message
+through Rust and checks its account. A corrupt read is an explicit fixed error,
+never an empty queue. Empty queues retain revision tombstones so delayed
+completions cannot restore a discarded message. At most 50 messages and 4 MiB
+fit per account; a failed write never authorizes an HTTP send. A failure after
+rename has an indeterminate persistence outcome; reopening checks what is kept.
+The host must reconcile that outcome before offering a fresh signature for the
+same submission. Signature verification here is not device authorization: the
+host must also check its current session and approved signing identity.
+
+`removeHome` rotates the home's durable generation before removing all accounts'
+files, including corrupt records. Reopening finishes obsolete-file cleanup;
+old tickets cannot write into the new generation. The host must cancel and join
+its workers before this operation and complete it before reconnecting. The store
+cannot retract an HTTP request already sent. One app process owns the directory.
+
+No age-based deletion occurs here: the delivery loop must stop automatic attempts
+one hour after the signed time while keeping the stopped message for explicit
+Send again or Discard. A retry must use the same document, never a new signature.
+The delivery controller and sending host below use this store.
+`spec/android-message-store` states the bounded lifecycle proof and assumptions.
+
+### Message delivery lifecycle
+
+`MessageDelivery` is a session-owned controller with injected authority, transport,
+clock and dispatcher. Construct it with a verified store snapshot before signing;
+keep that controller through the biometric operation, and call `keep` before any
+`advance`. Its mutex serializes queue mutations and delivery. It rejects a changed
+home generation or account revision instead of adopting another writer's state.
+One host worker owns it; the host cancels and joins that worker before disconnect
+retires the home. Already dispatched HTTP cannot be recalled.
+
+Automatic retries preserve the exact document and use 5 s, 15 s, 60 s, then 300 s
+backoff, honoring a larger Retry-After up to one hour. They stop one hour after the
+signed time and retain the row. `retry` sends a locally stopped document once;
+refused and unexpected rows do not enter that path. Returning their text to the
+composer as a new draft is a separate user action. A sign-in outcome pauses the
+queue across reopening. `signedIn` is called only after fresh admission to the
+same home/account; it resumes live signatures, leaving expired ones stopped.
+
+Every attempt checks authority and the durable revision again before POST. A
+transport failure during that authority read also schedules retry without POST;
+expired admission pauses, and a malformed answer retains an unexpected row. An
+accepted result removes just its row. Failed retention never sends. A write that
+throws after rename is reconciled only when a fresh read confirms the exact
+intended contents in the same generation; any other failure disables this
+controller. Reopening and reconciling precedes offering another signature.
+Cancellation propagates; no late completion writes after session closure.
+
+The host calls `advance` once per wake and uses `wakeAt` for its next timer. An
+authority callback returning false means the current signing identity is not
+authorized; it needs a host enrollment/admission event, not a tight loop on a
+due timestamp. Transport and sign-in exceptions use the scheduled outcomes above. The controller owns no detached worker and changes no
+screen words. `HostMessages` owns admission wakeups and the screen actions below.
+`spec/android-message-delivery` maps the bounded safety proof to these operations.
+
+### Admitted conversation calls
+
+The app's conversation views depend on the `Conversations` port, not a captured
+HTTP client. `AdmittedHomeNode` exposes that port after checking the admitted
+account. Its metadata is a snapshot for rendering without I/O; every operation
+resolves the current delegate, checks its account and owner access, and checks
+the lease and delegate again before invoking the client and before accepting the
+result. These checks are the dispatch and completion acceptance points; a later
+renewal cannot recall an already authorized HTTP operation.
+Reopen the view to refresh displayed capability metadata. The underlying client
+still gates each operation on its freshly read capabilities.
+
+A typed message sign-in outcome, an unauthorized read or an Access redirect
+expires only the credential used for that call. A 403/404 read keeps its quiet
+conversation behavior; ordinary refused/retryable message outcomes do not sign
+out the owner. A stale call cannot expire a replacement credential. The port
+creates no browser window: the host's explicit sign-in flow supplies renewal.
+No credentials or authored text are copied into the proxy or its errors.
+`spec/android-talk-admission` states the bounded concurrency proof. The sending
+host uses this same port. Disconnect inspection and retirement are described below.
+
+
+### Disconnect consequences
+
+`DisconnectSnapshot` describes all accounts' decisions, kept messages and drafts
+for the home being left. Message and draft identities are required arguments:
+callers must supply a read result, never an implicit empty set. Null identities
+mean unreadable, never zero; its opaque
+revision can include store generations and draft contents. The inspector must
+provide immutable sets and serialize the callback with session invalidation and
+delivery. The guard leaves without a prompt only when every category is verified
+empty, and otherwise rechecks the exact snapshot after consent. Cancellation or a
+new inspection invalidates the old callback. `spec/android-disconnect` bounds the
+concurrency proof.
+
+The confirmation names only the categories that will be lost, in decision,
+message, draft order. Known message counts use Android catalog plurals; an
+unreadable store names no number. Long combined consequences scroll while both
+actions remain visible. Expired sign-in does not open this destructive prompt.
+These Android-only words describe deliberate home retirement, not the web's
+sign-out operation. The host supplies the message and draft snapshots and retires
+both stores as described below after joining composer and delivery workers.
+
+
+### Home-wide talk discard
+
+The app host owns the message and draft stores even before opening a conversation.
+Each store's `inspectHome` validates every current-generation file for the home,
+across all accounts. Message identities include their account file; drafts include
+their conversation file. Empty tombstones do not add a loss. Revisions include
+all record revisions, so a same-count edit requires a new confirmation. Unreadable
+storage is an unknown category, never zero. Missing generation metadata alongside
+draft files is unreadable; inspection must not erase them to invent emptiness.
+
+Confirmed departure invalidates the session, joins its old operations, then calls
+both stores' `removeHome` through `HostTalkStorage`. Cleanup failure leaves the
+home pending and prevents admission until cleanup succeeds. The setup screen
+says the app is disconnected and discard is unfinished; Connect retries it. An
+expired sign-in does not retire talk storage. The real-file tests verify that
+both accounts' signed messages and drafts are gone after disconnect, another
+home remains, and old write tickets cannot restore discarded data.
+
+The host serializes composer and delivery writes with inspection and joins
+its jobs before retirement. The home retirement journal is durable. Before removing credentials, messages or
+drafts, it records the canonical home origin in the private,
+backup-excluded `talk-retirements/<sha256-of-origin>.pending` file. The file holds
+no account, key, message or draft. After both stores and the credential finish
+deletion, the intent is removed. Every connection first replays all
+pending homes, including after a process restart; a bad journal blocks admission
+with the same discard-unfinished status. Marker writes, renames and deletions are
+synchronized. An intent that could not be written starts no destructive operation;
+a process death before that durable commit point cannot be recovered. Each store's
+own generation marker also completes its interrupted cleanup on reopen.
+The restart criteria reopen fresh store and host objects over the same real files;
+the state model checks recovery between the two removals. They assume one app
+process and a filesystem honoring atomic rename and synchronization.
+
+
+### Sending from a conversation
+
+`AgencyApplication` owns one `HostModel` across Activity instances. Each admitted
+connection owns one `HostMessages` job and its editors; navigation does not discard
+drafts or create another sender. All store operations share `HostTalkStorage`'s
+mutex with the disconnect inspection. `close` cancels signing, delivery and draft
+workers, and the host joins that job before recording retirement intent. A blocking
+file write may complete during cancellation, but cannot run after retirement.
+An unsaved edit makes the draft loss count unknown; every edit revision invalidates
+a confirmation even when its text returns to a previous value.
+
+`NodeMessageHostPort` checks account, owner access, org membership and the exact
+approved device key before signing and before each POST. The prompt shows the
+signed recipient, org/team ids and frozen text. Draft edits remain available while
+signing. Only durable retention clears the matching submitted revision and wakes
+delivery; a newer edit remains. A renewed sign-in resumes the same document only
+after a fresh read for the same home/account. Restored documents are not signed again.
+
+A queue that cannot be read stops sending and offers Read again without deleting
+its data; the conversation and draft editor remain usable. It never shows an
+empty-conversation claim while the local queue is unknown. Draft write failures
+remain independent, and remove the claim that entered text is kept.
+An unexpected POST result stays retained with no automatic retry. Read again
+settles it only when the conversation contains its exact id and text. Send again
+moves its text to the field and discards the old document; only another explicit
+Send signs a new message. Discard removes the retained document. No node error
+text is displayed. Stopped, refused and expired rows use their separate actions;
+ordinary queued/retrying rows add no status line or delivery claim.
+
+The shutdown test lets real draft I/O finish after cancellation and checks that
+retirement waits. JVM signing tests use software keys, not a biometric sensor.
+The lifecycle model assumes one app process and atomic durable file operations;
+it cannot retract a dispatched HTTP request or prove hardware/filesystem behavior.
+
+## Voice input text boundary
+
+`spokenInto` converts final recognition words into an immutable field edit and a
+UTF-16 cursor. It follows the web composer's insertion rules: trim ECMAScript
+whitespace, insert at the bounded cursor without replacing either side, add a
+joining space in English only, and leave the field untouched for blank words.
+It does not truncate a long result; the message composer keeps its existing
+4,000-scalar validation. Recognized text is literal, including markup or words
+that look like commands.
+
+The function has no recognizer, storage, signer or sender. The voice host must
+keep interim guesses separate and pass only final results from the current
+visible conversation. Permission, recognition-service consent, settings and
+microphone UI are not enabled by this boundary.
+
+The composer's [shared field editor](inbox/src/main/kotlin/agency/android/talk/composer/README.md)
+binds final text to the current field and cursor without signing or sending it.
+
+`TextRecognitionListener` projects Android callbacks into text and fixed event
+categories. It drops callbacks when the caller's current-session predicate is
+false and ignores audio buffers without reading or retaining them. Partial text
+is distinct from final text; only the latter can enter the draft. The listener
+does not own a recognizer or request permission. Its caller must serialize lease
+changes with callbacks and invalidate the lease before aborting recognition.
+
+`VoiceAudioPrivacyTest` drives the real listener repeatedly with 32-byte and
+1-MiB buffers before, between and after text callbacks. It observes draft,
+message, retirement and settings stores, files, logs, outbound calls and direct
+listener fields/containers. Final text enters the draft; explicit Send alone
+signs and posts it. This bounded test does not inspect a recognition service's
+memory or prove its network behavior. A source guard separately excludes audio
+recording and file/database writers from the callback package.
+
+`VoiceCapture` and `AndroidVoiceFactory` own one explicitly selected recognizer.
+Creation requires a press plus enabled/consent/permission/visibility gates. A
+changed target or a stopped capture cannot update the draft. The lifecycle's
+[bounds and caller contract](../spec/android-voice/README.md) include cleanup
+before final-text delivery. The manifest declares microphone permission and
+recognition-service visibility. The host connects the microphone, permission
+launcher, settings pane and shared editor; both Send paths stop capture first.
+
+`VoiceSettingsPane` is the reusable voice-only settings content: enabled state,
+spoken language, an explicit local/service choice and service consent for each
+language. Availability never changes a choice; an unavailable chosen mode stays
+selected and has its own quiet explanation. Both languages default to local. The approved
+Android consent states that a service may send audio away and the app may be
+handed buffers, but ignores them; only message text reaches the home node on
+Send. The catalog binds shared words to the web and pins the Android sentences.
+
+`VoicePreferences` is one serialized owner for app-wide choices; it has no
+microphone-permission or recognition API. A failed write retains the choice in
+that owner only. Missing, unreadable and invalid records grant no consent.
+`FileVoiceChoiceStore`, in the settings package outside the audio callbacks,
+keeps a versioned record in `voice-choices` (enabled, optional language, two
+consent bits, mode bits and the package agreed for each language). Unbound
+five/seven-byte records never authorize a service. Package-bound records are at
+most 519 ASCII bytes; a 520-byte read rejects oversized data. File sync precedes
+atomic replacement. Interrupted temporary files are never read.
+These are convenience preferences: loss of a replacement on power failure can
+restore a previously kept choice. The host must provide a private no-backup
+directory and serialize changes; `AgencyApplication` supplies that single owner.
+Permission, visibility and an explicit microphone press remain independent
+requirements. See [voice host boundaries](app/src/main/kotlin/agency/android/app/talk/voice/README.md).

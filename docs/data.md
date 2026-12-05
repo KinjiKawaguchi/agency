@@ -87,3 +87,61 @@ text of a decision or a request.
 - **The AI services of the funding sources** whose usage the node collects (`funding[].collector`): it asks each for the login's usage windows, with that login's own credentials, at most every 5 minutes. For a Claude login it also reads `oauthAccount.accountUuid` of the login's `.claude.json`, and nothing else of that file, to keep its hash. It never sends them anything of the org.
 - **The browser's speech recognition**, only when you speak a message in the web client: the browser's own recognizer turns your speech into text, not the node. Depending on the browser and the language, that is done on the device, or the browser sends the audio to its maker's service (Chrome and Edge do, unless they can recognize on the device; Safari uses Apple's recognizer), and the page says which before the first use. The node never receives the audio and writes nothing for voice; it only serves pages with `Permissions-Policy: microphone=(self)`. What the page keeps in the browser's local storage is your voice choices: whether voice is off, the language, and the languages you agreed to speak in knowing the audio goes away. The words you speak are in the message field like typed ones, and leave only when you send.
 - **Nothing else.** The node sends no telemetry of its own anywhere: the numbers in `metrics/` are read only where the node runs, or by a scrape the owner sets up.
+
+## Android voice choices
+
+The app keeps `voice/voice-choices` in its private no-backup directory: whether
+voice is enabled, the selected language, each language's local/service mode and
+consent, and the recognition service package each consent names. The record has
+no audio, recognized text, app label or node credential. Uninstalling the app or
+clearing its data removes it. Changing the default to another service package
+requires consent for that app; legacy records without a package grant none.
+
+The chosen default recognition service may be a third-party app and may send
+audio away. The settings pane names its app when Android provides a label. Local
+mode never falls back to that service. Agency ignores received audio buffers;
+only final text enters the draft, and only an explicit Send sends the signed
+message to the home node.
+
+## Android message drafts
+
+The Android draft-store component uses the app's private, backup-excluded
+`message-drafts` directory. A `home.<sha256-of-origin>.generation` marker holds
+the current home generation. Each
+`home.<sha256-of-origin>.<generation>.<sha256-of-scope>.json` holds one record,
+scoped by account, org, team and agent, with its canonical home, generation,
+revision and full draft text. Scope hashes use those four validated identifiers
+separated by newlines. Text is encoded as base64 of UTF-16 code units to preserve unfinished editing input;
+this is not encryption. No search terms, credentials, keys or signed envelopes
+are put in these files, and the store sends nothing to a node.
+
+A file is bounded to 1 MiB. Drafts have no automatic expiry. Clearing a draft
+replaces its text with empty text and retains a revision to refuse late writes.
+Disconnecting rotates the generation marker before deleting all old-generation
+records, without reading their contents. A crash between these steps leaves
+old files invisible; the next operation cleans them up. Other homes are
+untouched. Temporary files next to the marker or records are removed after
+writing, or on the next operation for that home after an interruption.
+An unreadable record stays untouched until the person writes a replacement
+for that conversation. Other conversations survive that replacement. Removing
+the app's data also removes all drafts.
+
+This component is not yet connected to the sending host. That host must attempt
+draft writes on edits and discard the home's drafts on disconnect. A failed
+draft write is a convenience failure and must not block Send; retaining the
+signed message before transmission is a separate requirement.
+
+## Android talk retirement
+
+The app's private, backup-excluded `talk-retirements` directory contains
+`<sha256-of-origin>.pending` files. Each holds only the canonical home origin,
+bounded to 2 KiB. No credential, account, message text or signed document is
+copied into this journal. A synchronized temporary file is atomically renamed
+before any credential or retained-data deletion begins. Its intent survives
+process restarts until admission credentials, signed messages and
+drafts for that home have been discarded. The app replays all unfinished
+retirements before a new connection; unreadable records block connection rather
+than imply that there is nothing left. Completing retirement removes the intent.
+An interrupted pre-rename temporary file may remain until app data is cleared;
+it holds only the origin and is not a committed retirement. Clearing app data
+removes the entire journal. Nothing in it is sent to a node.

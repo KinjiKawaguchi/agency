@@ -2,8 +2,10 @@
 
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
 `verify_successor`, `verify_root_successor`, and `Signed::completed` functions.
-They are compiled only with `cfg(kani)`; normal builds have no verifier dependency.
-This is the first, bounded slice of #1740, not a proof of the whole protocol.
+The harnesses are compiled only with `cfg(kani)`; normal builds have no verifier
+dependency. The message serializer and verification stubs are also compiled in
+unit tests, which pin their bounded truth tables independently of the solver.
+These bounded acceptance properties do not prove the whole protocol.
 
 ## Properties
 
@@ -12,6 +14,7 @@ This is the first, bounded slice of #1740, not a proof of the whole protocol.
 | `unit_authority_is_never_root` | Current version 1–256; whether the candidate names a unit and carries its sequence mark | A permitted unit change returns `Unit`, never `Root`, and `verify_root_successor` refuses it. Removing its unit and mark does not promote its signature to root authority. |
 | `chain_cannot_skip_a_version_or_signature_link` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different signer and org | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `completion_requires_a_valid_signature` | All `u8` bodies; `Envelope` or `Org`; valid/invalid signature verdict | `Signed::completed` succeeds exactly when verification succeeds; a failed verification returns `NotCompleted::Signature`. |
+| `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
 
 The chain harness independently chooses each of its five Boolean inputs. Org and
 signer ids range over `a` and `b`; the current org and root account are `a`. The
@@ -36,15 +39,21 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   proposed key instead fails the property. The abstraction assumes distinct keys
   cannot verify each other's signatures. It does **not** prove Ed25519/P-256,
   wrong-key rejection in those libraries, signature encodings, or unforgeability.
-- The completion harness pins the verification refusal, not the full promise
-  that a different body, kind, or key from the one that signed is refused.
+- The `completion_requires_a_valid_signature` harness pins verification refusal,
+  not the full promise that a different body, kind, or key is refused.
 - `Signed::digest` identifies the fixture document by its signature token.
   Distinct `p` and `q` represent matching and nonmatching links. SHA-256 collision
   resistance and the real digest's serialization are assumptions.
 - `std::fmt::format` returns an empty error string. Refusal wording is outside
   the acceptance properties; the production error branches still run.
-- `canonical_of` returns one fixed JSON text. Body/kind binding and cross-kind
-  replay protection are not established by the completion proof.
+- The succession and `completion_requires_a_valid_signature` harnesses replace
+  `canonical_of` with one fixed JSON text. The message harness instead serializes
+  the two bounded u8 bodies as their distinct canonical encodings, `0` and `1`.
+  Its signature token encodes an independent body, kind and opaque key; the
+  verification stub compares all three to the actual supplied bytes and key.
+  All 32 combinations are explored, including successful completion. Canonical
+  encoding of real Message objects, JSON/FFI parsing and actual signature
+  arithmetic still rely on the vectors and generated-input tests.
 - `OrgDefinition::validate` and `check_shape_change` succeed. The proofs exercise
   succession gates even when these independent validators allow the candidate;
   they do not establish well-formedness or shape migration rules.
@@ -94,3 +103,11 @@ its property assertion.
 | Return `Root` from unit succession | `unit_authority_is_never_root` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
 | Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |
+
+The message harness also catches these production mutations (each separately):
+
+| Production mutation | Harness that must fail |
+| --- | --- |
+| Bypass the verification refusal in `Signed::completed` | `message_completion_binds_body_kind_and_key` |
+| Give `Kind::Message` the envelope kind line | `message_completion_binds_body_kind_and_key` |
+| Replace the supplied body with fixed canonical text in `Signed::signing_text` | `message_completion_binds_body_kind_and_key` |

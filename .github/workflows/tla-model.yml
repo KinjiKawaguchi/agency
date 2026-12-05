@@ -1,6 +1,6 @@
 name: tla-model
 
-# TLC checks the TLA+ model of the held owner change (spec/owner-changes), and that each deliberate break of the model
+# TLC checks the bounded state models under spec/ and that each deliberate break
 # is caught (scripts/ci/check_tla.py). The check reports and does not block: it is not a required check of the merge
 # queue. Only ci.yml listens to merge_group.
 on:
@@ -11,6 +11,26 @@ on:
       - 'scripts/ci/check_tla.py'
       - 'scripts/test/test_check_tla.py'
       - 'spec/owner-changes/**'
+      - 'spec/android-organization-reads/**'
+      - 'android/app/src/main/kotlin/agency/android/app/admission/**'
+      - 'spec/android-drafts/**'
+      - 'spec/android-signing/**'
+      - 'spec/android-message-store/**'
+      - 'spec/android-message-delivery/**'
+      - 'spec/android-talk-admission/**'
+      - 'spec/android-disconnect/**'
+      - 'spec/android-voice/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/voice/**'
+      - 'android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/storage/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/host/**'
+      - 'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'
+      - 'android/app/src/main/kotlin/agency/android/app/signing/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/drafts/**'
+      - 'android/app/src/main/kotlin/agency/android/app/talk/outbox/**'
       # The code the model stands for: a change to it runs the model, for its reviewer to ask whether the model
       # still says what the code does.
       - 'crates/agency-core/src/owner_changes.rs'
@@ -39,4 +59,32 @@ jobs:
         run: python3 -I -m unittest discover -s scripts/test -p 'test_check_tla.py'
       # The script fetches the TLA+ tools at a pinned release and refuses them unless their SHA-256 is the pinned one.
       - name: Check the model and its deliberate breaks with TLC
+        if: ${{ !cancelled() }}
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
+      - name: Check admitted organization reads and their deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --module OrganizationReads --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
+      - name: Check Android draft lifecycle and its deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts --module MessageDrafts
+      - name: Check Android draft editor ordering and its deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-drafts/editor --module DraftEditor
+      - name: Check Android message signing and its deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-signing --module MessageSigning
+      - name: Check Android signed-message retention and its deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-store --module MessageRetention
+      - name: Check Android message delivery and deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-message-delivery --module Delivery
+      - name: Check admitted Android conversation calls and deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-talk-admission --module TalkAdmission
+      - name: Check Android disconnect confirmation and deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-disconnect --module Disconnect
+      - name: Check Android voice capture and deliberate breaks
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4 --spec-dir spec/android-voice --module VoiceCapture

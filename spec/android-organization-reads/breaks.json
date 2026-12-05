@@ -1,0 +1,62 @@
+[
+  {
+    "break": "dispatch after lease close",
+    "invariant": "CurrentAtDispatch",
+    "edits": [
+      [
+        "Dispatch == /\\ phase = \"resolved\" /\\ live /\\ source = delegate",
+        "Dispatch == /\\ phase = \"resolved\" /\\ source = delegate"
+      ]
+    ]
+  },
+  {
+    "break": "dispatch old resolved client",
+    "invariant": "CurrentAtDispatch",
+    "edits": [
+      [
+        "Dispatch == /\\ phase = \"resolved\" /\\ live /\\ source = delegate",
+        "Dispatch == /\\ phase = \"resolved\" /\\ live"
+      ]
+    ]
+  },
+  {
+    "break": "accept reply after lease close",
+    "invariant": "CurrentAtCompletion",
+    "edits": [
+      [
+        "Complete == /\\ phase = \"sent\" /\\ live /\\ source = delegate",
+        "Complete == /\\ phase = \"sent\" /\\ source = delegate"
+      ]
+    ]
+  },
+  {
+    "break": "accept old delegate reply",
+    "invariant": "CurrentAtCompletion",
+    "edits": [
+      [
+        "Complete == /\\ phase = \"sent\" /\\ live /\\ source = delegate",
+        "Complete == /\\ phase = \"sent\" /\\ live"
+      ]
+    ]
+  },
+  {
+    "break": "expire replacement credential",
+    "invariant": "ReplacementSurvives",
+    "edits": [
+      [
+        "IF live /\\ source = delegate THEN 0 ELSE delegate",
+        "IF live THEN 0 ELSE delegate"
+      ]
+    ]
+  },
+  {
+    "break": "retain old session notification on renewal",
+    "invariant": "PublishedSessionTracksRenewal",
+    "edits": [
+      [
+        "publishedEpoch' = epoch'",
+        "publishedEpoch' = publishedEpoch"
+      ]
+    ]
+  }
+]
