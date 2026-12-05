@@ -368,8 +368,14 @@ android/gradlew -p android :inbox:testDebugUnitTest
 ```
 
 The unit tests include host-side Compose interactions with Robolectric. Its pinned
-Android 35 runtime is a Gradle dependency included in the CI cache; tests use
+Android 35 runtime is a Gradle dependency (`robolectricSdk`); tests use
 [offline runtime resolution](https://robolectric.org/configuring/#system-properties).
+CI keeps that jar in a cache of its own, keyed by its version, checks it against `android/gradle/robolectric-sdk.sha256` on every run, and hands the directory over with
+`-ProbolectricSdkDir`, so a run that finds it makes no request to Maven Central for it. A run that does not fetches it from Maven Central, or from Google's mirror of it when Central answers
+HTTP 429, and takes only the jar the pin names.
+When Renovate or a person changes the pinned version, the pin changes with it: write the new line with
+`sha256sum android-all-instrumented-<version>.jar > android/gradle/robolectric-sdk.sha256` on a jar that was fetched and read once by a person
+(Central serves a `.sha256` next to it to compare with), and `scripts/test/test_robolectric_runtime.py` fails until the two name the same version.
 The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
