@@ -89,6 +89,7 @@ fn signed(
         signature,
         unit: Some(unit.clone()),
         sequence: None,
+        note: None,
     })
 }
 

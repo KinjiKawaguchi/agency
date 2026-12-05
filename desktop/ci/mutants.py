@@ -114,6 +114,8 @@ run_case(("inbox-root-words", "inbox/titles.rs",
           "known_complete_changes_use_the_apps_words_not_the_nodes"), "agency-desktop")
 run_case(("inbox-root-titles", "inbox/mod.rs", "|change| titles::root_title(words, change)",
           "|change| change.what.clone()", "held_changes_are_titled_in_the_apps_words"), "agency-desktop")
+run_case(("inbox-uncounted", "inbox/rows.rs", "let count = if counted {", "let count = if true {",
+          "a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count"), "agency-desktop")
 run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failure| {",
           ".when_some(None::<Failure>, |el, failure| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
