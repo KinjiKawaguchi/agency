@@ -95,6 +95,9 @@ jobs:
       - name: Check the Windows import check on synthetic executables
         if: runner.os == 'Linux'
         run: python ci/test_windows_imports.py
+      - name: Check the smoke run's limit on stand-in runs
+        if: runner.os == 'Linux'
+        run: python ci/test_smoke.py
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
