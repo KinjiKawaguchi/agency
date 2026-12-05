@@ -13,9 +13,10 @@ jobs:
   test:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     env:
-      # The test binaries carry the line numbers of a backtrace and no more: with every variable's debug information, the build of the tests (more
-      # than 260 binaries) takes a third longer and the target directory is more than twice as large.
-      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      # The test binaries carry no debug information. Nothing here sets RUST_BACKTRACE, so no backtrace is printed for line tables to fill in,
+      # and a failed assertion names its file and line without them. On 4 CPUs the workspace's crates and their 260 and more test binaries
+      # build in 114 s instead of 135 s with line tables, and the target directory is 14 GB instead of 25 GB.
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,7 +44,8 @@ jobs:
           name: rust
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Check that generated TypeScript bindings match the Rust types
-        run: scripts/check-bindings.sh
+        # The workspace's features, as the tests were built with: `-p agency-proto` alone would build it and its dependencies again (17 s).
+        run: scripts/check-bindings.sh --workspace --lib
       - name: Check that the tests left the tree as it was
         run: |
           set -o pipefail

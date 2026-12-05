@@ -14,11 +14,14 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
-  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
-  # the group, and the newer one replaces the one that waits.
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Only the newest commit of main is tested: a train merges up to eight pull requests at once, and a run for each would run the same checks eight times
+  # side by side on the same runners, where the load makes tests that depend on time fail. A push to main takes the group of main, and its newer run cancels
+  # the older one (the merge daemon reads the newest run that finished with a success or a failure, so a cancelled run is skipped, never read as red).
+  # A new push to a pull request cancels its older run. A merge group is a verdict on its commit: it is never cancelled, and its group is the commit, so
+  # that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share the group, and the
+  # newer one replaces the one that waits.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
