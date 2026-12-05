@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.6.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.5.0...apple-v0.6.0) (2026-12-05)
+
+
+### Features
+
+* **apple:** a reading type that cannot be shown as none ([#2068](https://github.com/KinjiKawaguchi/agency/issues/2068)) ([b874499](https://github.com/KinjiKawaguchi/agency/commit/b874499ca4d064a9610a0b1c17a85b5f11f243f2)), closes [#1734](https://github.com/KinjiKawaguchi/agency/issues/1734)
+* **apple:** a web address in an explanation is a link ([#2315](https://github.com/KinjiKawaguchi/agency/issues/2315)) ([6705eb8](https://github.com/KinjiKawaguchi/agency/commit/6705eb8d5ba8d9b119da7ab3de546f332a63de23))
+* **apple:** choose the voice language by underlined tabs, not a segmented picker ([#1901](https://github.com/KinjiKawaguchi/agency/issues/1901)) ([0b8dc9d](https://github.com/KinjiKawaguchi/agency/commit/0b8dc9d8cec4155306a0e27eebe46fbc3c1d58ef))
+* **apple:** decide a task's priority in its detail ([#2134](https://github.com/KinjiKawaguchi/agency/issues/2134)) ([e1cacc8](https://github.com/KinjiKawaguchi/agency/commit/e1cacc8345976eb7c4781f78fdf6fb5410b84b58))
+* **apple:** draw a unit's tasks as a board ([#1933](https://github.com/KinjiKawaguchi/agency/issues/1933)) ([a806616](https://github.com/KinjiKawaguchi/agency/commit/a8066165c1d5fa2b90f74987b74f73e4799fd822))
+* **apple:** open a task's detail from a unit's list and board ([#2021](https://github.com/KinjiKawaguchi/agency/issues/2021)) ([14f15a0](https://github.com/KinjiKawaguchi/agency/commit/14f15a0a4ebfcbfbbc853674d098ce74fcb7f6e3))
+* **apple:** open links in the default browser, select and copy text ([#2231](https://github.com/KinjiKawaguchi/agency/issues/2231)) ([3a5072b](https://github.com/KinjiKawaguchi/agency/commit/3a5072bd5bc95a1133e09bc0261965e15388db4a))
+* **apple:** read a team's activity ([#2012](https://github.com/KinjiKawaguchi/agency/issues/2012)) ([7e63b29](https://github.com/KinjiKawaguchi/agency/commit/7e63b2913f0d4aa80146e1b02c5cd4a9eedb838b))
+* **apple:** rebuild the talk list as flat rows with search, team choice and counts ([#1850](https://github.com/KinjiKawaguchi/agency/issues/1850)) ([e07d7f3](https://github.com/KinjiKawaguchi/agency/commit/e07d7f38177f25ebdbaea943776ce211ada8e39d))
+* **apple:** stand the conversation beside the talk list ([#1907](https://github.com/KinjiKawaguchi/agency/issues/1907)) ([d40f883](https://github.com/KinjiKawaguchi/agency/commit/d40f8831f9f71230725b0f3553486dcd184282e8))
+* **apple:** the results tab of a unit's page ([#2045](https://github.com/KinjiKawaguchi/agency/issues/2045)) ([8fe19b1](https://github.com/KinjiKawaguchi/agency/commit/8fe19b11b92ffc307e683f6328e99b5327172611))
+* **web:** a project's detail shows its aim and the target for it ([#1946](https://github.com/KinjiKawaguchi/agency/issues/1946)) ([524e26b](https://github.com/KinjiKawaguchi/agency/commit/524e26bf00bc2689449c60578618bc9bb4568c45))
+* **web:** drop the inbox's count sentence ([#2032](https://github.com/KinjiKawaguchi/agency/issues/2032)) ([842d347](https://github.com/KinjiKawaguchi/agency/commit/842d3471614d6a55c4b5756b22d280400551dec2))
+* **web:** mark a request raised with an agent key ([#2030](https://github.com/KinjiKawaguchi/agency/issues/2030)) ([3277217](https://github.com/KinjiKawaguchi/agency/commit/3277217a8c6c8320a75bd0a25788558f56354ba7))
+* **web:** one wording for a kept decision that cannot go, and a stop at seven days ([#2023](https://github.com/KinjiKawaguchi/agency/issues/2023)) ([ab95692](https://github.com/KinjiKawaguchi/agency/commit/ab956929eb324e08747ad55944c5580358392e0c))
+* **web:** say that a reply was written again after a held one ([#1952](https://github.com/KinjiKawaguchi/agency/issues/1952)) ([f9eeb3b](https://github.com/KinjiKawaguchi/agency/commit/f9eeb3b0b6d94025bbbb63df90cd738240d25c55))
+* **web:** send a message again from its row ([#1825](https://github.com/KinjiKawaguchi/agency/issues/1825)) ([8daa128](https://github.com/KinjiKawaguchi/agency/commit/8daa12806e83942da0c7d5a8c4f954644cb147e9))
+* **web:** show subscriptions in Settings with one shared card ([#2186](https://github.com/KinjiKawaguchi/agency/issues/2186)) ([8962a27](https://github.com/KinjiKawaguchi/agency/commit/8962a27cd9d57c9a74ae45d57c5fc1c9343a369c))
+* **web:** the account is the first row of the settings ([#1870](https://github.com/KinjiKawaguchi/agency/issues/1870)) ([a8f4c84](https://github.com/KinjiKawaguchi/agency/commit/a8f4c84a0a224663554e5b2e49a88b5e47e62aef))
+* **web:** the plugins of the node in the settings' Organization group ([#1553](https://github.com/KinjiKawaguchi/agency/issues/1553)) ([#2076](https://github.com/KinjiKawaguchi/agency/issues/2076)) ([7cd7b37](https://github.com/KinjiKawaguchi/agency/commit/7cd7b37b68e5d4e9e876379ac356d6cbc94ec8c4))
+
+
+### Bug fixes
+
+* **apple:** a failed read of the add state keeps what the node said ([#2216](https://github.com/KinjiKawaguchi/agency/issues/2216)) ([2fec34f](https://github.com/KinjiKawaguchi/agency/commit/2fec34f4aab937e60b79302070f69757bb1d3a8e))
+* **apple:** a tap on a notification no longer aborts the app ([#2229](https://github.com/KinjiKawaguchi/agency/issues/2229)) ([8f3c299](https://github.com/KinjiKawaguchi/agency/commit/8f3c299e5eeab0d3791669daeec089fd52a2fe00)), closes [#2227](https://github.com/KinjiKawaguchi/agency/issues/2227)
+* **apple:** a tap on a notification opens the request it is about ([#2361](https://github.com/KinjiKawaguchi/agency/issues/2361)) ([e5706d8](https://github.com/KinjiKawaguchi/agency/commit/e5706d8262523d6427eab833980c626f27a42730))
+* **apple:** draw no role or affiliation tag in the unit tree ([#2238](https://github.com/KinjiKawaguchi/agency/issues/2238)) ([1aaa861](https://github.com/KinjiKawaguchi/agency/commit/1aaa86119b2664f0bcc6c867516f09fbf4f37112))
+* **apple:** draw the node's reasons on one line ([#2016](https://github.com/KinjiKawaguchi/agency/issues/2016)) ([9066d16](https://github.com/KinjiKawaguchi/agency/commit/9066d167a28514602862ae1a097fd39aa0c9728c))
+* **apple:** help after a Face ID lock; a cancel says nothing ([#2142](https://github.com/KinjiKawaguchi/agency/issues/2142)) ([0941be6](https://github.com/KinjiKawaguchi/agency/commit/0941be67d95970cc1b5ce270f22153d50ae9d842))
+* **apple:** no try!, as!, force unwrap or fatalError in the app ([#2316](https://github.com/KinjiKawaguchi/agency/issues/2316)) ([19b412e](https://github.com/KinjiKawaguchi/agency/commit/19b412ecceea643ed5fc00a726e226d02647e4f0))
+* **apple:** only the newest read of the devices list counts ([#2246](https://github.com/KinjiKawaguchi/agency/issues/2246)) ([468c5cd](https://github.com/KinjiKawaguchi/agency/commit/468c5cd752bd5d6318e9307efc31d82ac85b75e4))
+* **apple:** show work and epic text of a team's view as node text ([#2009](https://github.com/KinjiKawaguchi/agency/issues/2009)) ([9c2909b](https://github.com/KinjiKawaguchi/agency/commit/9c2909bf05660eea7a50722fc416e2de201047f4))
+* **apple:** the inbox does not say a total it does not know ([#2338](https://github.com/KinjiKawaguchi/agency/issues/2338)) ([58afe25](https://github.com/KinjiKawaguchi/agency/commit/58afe25fc05c946ff18e9cda73c2f5d5df5dbd38))
+* **apple:** the keyboard of the Talk screen can be dismissed ([#2370](https://github.com/KinjiKawaguchi/agency/issues/2370)) ([efb1710](https://github.com/KinjiKawaguchi/agency/commit/efb17101cd85e780f4dd826d7b73ee155950c4c7))
+* **apple:** write a KPI's number as the web does ([#2046](https://github.com/KinjiKawaguchi/agency/issues/2046)) ([16c9287](https://github.com/KinjiKawaguchi/agency/commit/16c9287ad0de98acc51287ede60ce31d65ceaf70))
+* **web:** draw no role or affiliation tags in the org tree ([#2120](https://github.com/KinjiKawaguchi/agency/issues/2120)) ([06f54b8](https://github.com/KinjiKawaguchi/agency/commit/06f54b834854534f470465fba710dceecbfcd93c))
+* **web:** name who turns messages on, not a screen no client has ([#2260](https://github.com/KinjiKawaguchi/agency/issues/2260)) ([072dd6f](https://github.com/KinjiKawaguchi/agency/commit/072dd6f80ebaf9c89b47968e2eb82b028aaa40c2))
+* **web:** say a failed read and a refusal in our words, not the node’s ([#2022](https://github.com/KinjiKawaguchi/agency/issues/2022)) ([0785831](https://github.com/KinjiKawaguchi/agency/commit/0785831efb3a609bdfb4d4b3140231c8c9d4d15c))
+* **web:** the tasks tab filters as an icon button with chips ([#2121](https://github.com/KinjiKawaguchi/agency/issues/2121)) ([7712f97](https://github.com/KinjiKawaguchi/agency/commit/7712f97522dbd4092d09c9693f71c5be652dfb9f))
+
+
+### Documentation
+
+* **apple:** the TestFlight What to Test text for 0.5.0 ([#1887](https://github.com/KinjiKawaguchi/agency/issues/1887)) ([75d812a](https://github.com/KinjiKawaguchi/agency/commit/75d812ada739ce6de5e109fda9dabadf70582484))
+
 ## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.4.0...apple-v0.5.0) (2026-12-03)
 
 
