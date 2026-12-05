@@ -14,6 +14,7 @@ struct ConversationScreen: View {
     /// Shows the unit of the agent's team on the org screen; `nil` offers no link.
     var onSeeInOrg: (() -> Void)?
     let onSignInAgain: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,9 +36,12 @@ struct ConversationScreen: View {
                                 Task { @MainActor in if let first = store.thread.first?.id { proxy.scrollTo(first, anchor: .top) } }
                             }
                         )
+                        ThreadEndMarker()
                     }
                     .padding(Theme.gutter)
                 }
+                // The newest entry that has been in view with the app in front is what the owner has read: the node keeps the mark for every client.
+                .reportsThreadEnd { store.setEndOnScreen($0) }
                 // A chat opens at its newest entry.
                 .defaultScrollAnchor(.bottom)
                 .onChange(of: store.thread.last?.id) { _, last in
@@ -51,6 +55,7 @@ struct ConversationScreen: View {
             }
             Composer(store: store, access: access, voice: voice)
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in store.setInFront(phase == .active) }
         .navigationTitle(Ja.Talk.conversationWith(store.label))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

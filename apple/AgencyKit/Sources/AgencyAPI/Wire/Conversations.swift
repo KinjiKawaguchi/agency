@@ -16,6 +16,13 @@ public struct ConversationList: Decodable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey { case agents, unavailable }
 
+    /// The list with the node's count in the row of one conversation, and every other row as it was.
+    public func settingUnread(_ count: Int, org: String, team: String, talkWith: String) -> ConversationList {
+        ConversationList(
+            agents: agents.map { $0.org == org && $0.team == team && $0.talkWith == talkWith ? $0.withUnread(count) : $0 }, unavailable: unavailable
+        )
+    }
+
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         // An agent whose target does not fit its rule is left out, not shown: no route that is safe to build could open it.
@@ -94,6 +101,14 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         self.isAwaitingReply = isAwaitingReply
         self.unread = unread
         self.takesCustody = takesCustody
+    }
+
+    /// The agent with the node's count of replies not read, and nothing else changed.
+    public func withUnread(_ count: Int) -> TalkableAgent {
+        TalkableAgent(
+            org: org, team: team, teamLabel: teamLabel, talkWith: talkWith, label: label, state: state, orgAgent: orgAgent, last: last,
+            isAwaitingReply: isAwaitingReply, unread: count, takesCustody: takesCustody
+        )
     }
 
     /// An agent of the list as it is read: `nil` for one whose target does not fit the rule. Anything else that is wrong with it is a failure of the answer.
@@ -250,4 +265,19 @@ public struct MessageResult: Decodable, Equatable, Sendable {
     public enum Outcome: String, OpenWireEnum { case queued, delivered, unknown }
 
     public let outcome: Outcome
+}
+
+/// What the node answers a read mark with: the conversation's replies not read. Anything but a whole number from 0 is no count, and the answer is refused as unreadable.
+public struct ConversationUnread: Decodable, Equatable, Sendable {
+    public let unread: Int
+
+    private enum CodingKeys: String, CodingKey { case unread }
+
+    public init(from decoder: any Decoder) throws {
+        let count = try decoder.container(keyedBy: CodingKeys.self).decode(Int.self, forKey: .unread)
+        guard count >= 0 else { throw DecodingError.dataCorrupted(.init(codingPath: [CodingKeys.unread], debugDescription: "unread is below 0")) }
+        unread = count
+    }
+
+    public init(unread: Int) { self.unread = unread }
 }

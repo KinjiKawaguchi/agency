@@ -158,6 +158,36 @@ struct ConversationWireTests {
         #expect(sent == #"{"message":{"body":\#(try CanonicalJSON.encode(body.json)),"signature":"c2ln","signer":"d-1"}}"#)
     }
 
+    @Test("a read mark goes to the conversation's route with the write token and the entry it stands for, and the node's count is what comes back")
+    func readMark() async throws {
+        let transport = ScriptedTransport([
+            ("GET /api/session", json(#"{"writeToken":"w-1","now":"2026-11-24T12:00:00Z"}"#)),
+            ("POST /api/orgs/acme/teams/app/conversations/lead/read", json(#"{"unread":2}"#)),
+        ])
+        let client = NodeClient(transport: transport, accessToken: { "access-jwt" }, clock: { phone })
+        try await client.refreshSession()
+        #expect(try await client.markConversationRead(org: "acme", team: "app", talkWith: "lead", through: "r-9") == 2)
+        let post = try #require(transport.requests.last)
+        #expect(post.method == "POST" && post.headers["x-agency-token"] == "w-1")
+        #expect(String(decoding: try #require(post.body), as: UTF8.self) == #"{"through":"r-9"}"#)
+    }
+
+    @Test("a read mark makes no request for a target a path could resolve", arguments: ["..", ".", "a/b", ""])
+    func readMarkBadTarget(target: String) async {
+        let transport = ScriptedTransport([])
+        let client = NodeClient(transport: transport, accessToken: { "access-jwt" }, clock: { phone })
+        await #expect(throws: NodeError.http(status: 404, message: NodeClient.noSuchConversationMessage)) {
+            _ = try await client.markConversationRead(org: "acme", team: "app", talkWith: target, through: "r-9")
+        }
+        #expect(transport.requests.isEmpty)
+    }
+
+    @Test("the count a read mark is answered with is a whole number from 0, and anything else is not a count", arguments: [#"{"unread":-1}"#, #"{"unread":1.5}"#, #"{"unread":"2"}"#, #"{}"#, #"{"unread":null}"#])
+    func readMarkOddCount(answer: String) throws {
+        #expect(throws: (any Error).self) { try JSONDecoder().decode(ConversationUnread.self, from: Data(answer.utf8)) }
+        #expect(try JSONDecoder().decode(ConversationUnread.self, from: Data(#"{"unread":0}"#.utf8)).unread == 0)
+    }
+
     @Test("an outcome the app does not know is the unknown outcome, never a success")
     func openOutcome() throws {
         #expect(try JSONDecoder().decode(MessageResult.self, from: Data(#"{"outcome":"teleported"}"#.utf8)).outcome == .unknown)

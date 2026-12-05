@@ -106,6 +106,12 @@ public final class ConversationStore {
     @ObservationIgnored private let drafts: any TalkDraftStorage
     @ObservationIgnored private let retry: RetryPolicy
     @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored let readMark: ReadMark?
+    /// The newest entry of the node's that a read mark was sent for (or let go), so that each is sent once. Set back when the call fails, so that it is tried again.
+    @ObservationIgnored var markedThrough: String?
+    /// Whether the end of the thread is in view and the app is in front: only then is what the node holds taken as read.
+    @ObservationIgnored var isEndOnScreen = false
+    @ObservationIgnored var isInFront = true
 
     /// How soon the screen asks again while a reply is awaited, and when it is quiet.
     public static let awaitingInterval: TimeInterval = 3
@@ -117,8 +123,9 @@ public final class ConversationStore {
     public init(
         org: String, team: String, talkWith: String, agentLabel: String, source: any ConversationSource, outbox: MessageOutbox,
         signer: DeviceMessageSigner? = nil, drafts: any TalkDraftStorage = MemoryTalkDrafts(), retry: RetryPolicy = .standard,
-        now: @escaping @Sendable () -> Date = { Date() }
+        readMark: ReadMark? = nil, now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.readMark = readMark
         self.org = org
         self.team = team
         self.talkWith = talkWith
@@ -152,6 +159,7 @@ public final class ConversationStore {
             isStale = false
             needsSignIn = false
             loading = .loaded
+            await markNewestRead()
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
             fail(Ja.Desk.signInEnded, before: before)
