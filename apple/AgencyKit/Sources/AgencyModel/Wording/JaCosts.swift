@@ -5,7 +5,7 @@ extension Ja {
     public enum Costs {
         public static let title = "費用"
         public static let funding = "サブスクリプション"
-        public static let noFunding = "資金源はまだありません。"
+        public static let noFunding = "契約はまだありません。"
         public static let period = "期間"
         public static let estimate = "API の料金で換算した目安です。サブスクリプションの請求額ではありません。"
         public static let output = "出力トークン"
