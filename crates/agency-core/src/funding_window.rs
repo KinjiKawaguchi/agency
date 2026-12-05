@@ -23,7 +23,8 @@ pub fn forecast_window(window: &UsageWindow, now: OffsetDateTime) -> Option<Wind
         return None;
     }
     let used = f64::from(window.utilization);
-    let elapsed = (length - remaining).clamp(0.0, length);
+    // Below 0 when the reset is further off than a window is long; a pace is taken only from a fiftieth on.
+    let elapsed = length - remaining;
     let has_pace = elapsed >= length * MIN_ELAPSED_SHARE && used > 0.0;
     let projected = if has_pace {
         used * length / elapsed
