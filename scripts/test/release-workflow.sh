@@ -168,6 +168,7 @@ broken "the checks run on every push to main" release-please.yml "s|github.event
 broken "the checks run for a dispatch from any branch" release-please.yml "s| \&\& github.ref == 'refs/heads/main' \&\& needs.release-please.result| \&\& needs.release-please.result|" "does not run only from main"
 broken "the checks do not list the open pull requests" release-please.yml 's|pulls?state=open|pulls?state=closed|' "does not list the open pull requests"
 broken "the checks list a fork's pull requests too" release-please.yml 's|select(.head.repo.full_name == env.GH_REPO) \| ||' "does not keep to the pull requests of this repository"
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
 broken "the checks read the release pull requests from release-please's output" release-please.yml '/^  checks:/,/^  builds:/ s|^          GH_REPO: .*|&\n          PULL_REQUESTS: ${{ needs.release-please.outputs.prs }}|' "reads the release pull requests from release-please's output"
 broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
 broken "the checks job cannot approve a run" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "permissions other than exactly 'actions: write'"
