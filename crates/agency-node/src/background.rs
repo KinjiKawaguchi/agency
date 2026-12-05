@@ -82,6 +82,18 @@ where
 
 async fn replicas(node: Arc<Node>, logger: Logger) {
     // Expired held changes are dropped, and a held join's invite freed, even when nobody looks.
+    // A signing that stopped between its published version and the claim's mark is finished here, whoever confirmed.
+    match agency_core::claims::mark_hosted_claims(&node).await {
+        Ok(marked) => {
+            for (org, seat) in marked {
+                logger.warn(
+                    "claims",
+                    &format!("marked the claim of seat {seat} in {org} confirmed: its member was already published"),
+                );
+            }
+        }
+        Err(error) => logger.warn("claims", &format!("marking claims failed: {error}")),
+    }
     if let Err(error) = agency_core::pending_root::waiting(&node) {
         logger.warn("root", &format!("sweeping held changes failed: {error}"));
     }
