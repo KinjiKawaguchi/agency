@@ -21,7 +21,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'desktop-words', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -59,6 +59,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/desktop-prototype.yml', '.github/workflows/desktop-windows-installer.yml'), ('desktop', 'workflows', 'repo'),
      'a desktop check workflow: it runs, and is linted'),
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
+    (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
@@ -129,6 +130,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
     (('desktop/tools/**',), ('desktop', 'desktop-words'), "the desktop's word generator and its check"),
+    (('desktop/crates/**', 'desktop/ci/mutants.py', 'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py'), ('desktop', 'desktop-mutants'),
+     "the desktop client's code and its deciding-line mutants (advisory)"),
     (('desktop/**',), ('desktop',), 'the desktop client'),
 
     # Documents and the model of the protocol.

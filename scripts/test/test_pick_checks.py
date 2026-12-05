@@ -27,6 +27,7 @@ EXAMPLES = {
     'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
+    "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
@@ -78,7 +79,8 @@ EXAMPLES = {
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
     "the desktop's word generator and its check": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words'}),
-    'the desktop client': ('desktop/crates/desktop-client/src/lib.rs', {'desktop'}),
+    "the desktop client's code and its deciding-line mutants (advisory)": ('desktop/crates/desktop-client/src/lib.rs', {'desktop', 'desktop-mutants'}),
+    'the desktop client': ('desktop/README.md', {'desktop'}),
     'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
@@ -137,7 +139,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop', 'desktop-words'}, 'the desktop client depends on no protocol crate')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop', 'desktop-words', 'desktop-mutants'}, 'the desktop client depends on no protocol crate')
 
     def test_the_vectors_reach_every_client_but_the_desktop_one(self):
         self.assertTrue(CLIENTS <= selected('testdata/vectors.json'))
@@ -172,6 +174,16 @@ class RulesTest(unittest.TestCase):
                      'web/public/icons/inbox.svg', 'web/src/i18n/en/inbox.ts', 'web/src/i18n/ja/budget.ts', 'apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift'):
             with self.subTest(path):
                 self.assertNotIn('desktop', selected(path))
+
+    def test_the_deciding_line_mutants_run_only_for_the_desktops_code_and_their_scripts(self):
+        for path in ('desktop/crates/agency-desktop/src/main.rs', 'desktop/crates/desktop-inbox/tests/explanation.rs', 'desktop/ci/mutants.py',
+                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', '.github/workflows/desktop-mutants.yml'):
+            with self.subTest(path):
+                self.assertIn('desktop-mutants', selected(path))
+        for path in ('desktop/README.md', 'desktop/ci/smoke.py', 'desktop/ci/screenshots.sh', 'desktop/packaging/make.sh', 'desktop/tools/inbox-words.mjs',
+                     'testdata/client/me.json', 'web/src/i18n/en/inbox.ts', '.github/workflows/desktop-prototype.yml', '.github/workflows/desktop-captures.yml'):
+            with self.subTest(path):
+                self.assertNotIn('desktop-mutants', selected(path))
 
     def test_the_web_words_the_desktop_generates_from_run_only_its_word_check(self):
         for path in PICK.DESKTOP_WORDS + ('web/src/i18n/format.ts',):

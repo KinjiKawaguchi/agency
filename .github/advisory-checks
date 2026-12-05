@@ -33,9 +33,8 @@ area-android-inbox / compose-inbox
 area-android-inbox / mock-webview
 area-android-protocol / native-protocol-16k
 area-desktop-installer / words
-area-desktop-prototype / captures
+area-desktop-mutants / mutants
 area-desktop-prototype / inbox
-area-desktop-prototype / mutants
 area-desktop-words / words
 area-mutation-rust / mutation-rust
 area-mutation-rust / mutation-rust / plan

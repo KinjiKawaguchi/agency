@@ -1,14 +1,12 @@
 name: desktop-prototype
 
-# The desktop client's own checks: format, build, tests, lint, the start test, the deciding-line mutants and the captures.
-# Pull requests reach it through pr.yml (area-desktop-prototype), on Linux only. The same jobs run on Windows from
-# desktop-windows.yml (a push to main, each night, and by hand) and from desktop-release.yml before a release.
-# The words the desktop generates from the web are checked by desktop-words.yml.
+# The desktop client's own checks: format, build, tests, lint, the start test and its mutants (the `inbox` job). Pull requests and the merge
+# train reach it through pr.yml (area-desktop-prototype), on Linux only. The same job runs on Windows from desktop-windows.yml (a push to main,
+# each night, and by hand) and from desktop-release.yml before a release; the lint runs on Linux only (desktop/ has no code that only Windows
+# compiles). The deciding-line mutants are desktop-mutants.yml (advisory, Linux), the words the desktop generates from the web desktop-words.yml,
+# and the rendering captures desktop-captures.yml (by hand only).
 #
-# The jobs beside each other: `inbox` builds and tests, `mutants` breaks the deciding lines (one job for each script,
-# so that the slowest sets the time), and `captures` draws the screens on Linux. Linux restores the build of the
-# dependencies from the cache of main, keyed by desktop/Cargo.lock; only `inbox` on main saves it, since it builds a
-# superset of what the others build.
+# Linux restores the build of the dependencies from the cache of main, keyed by desktop/Cargo.lock; a run on main saves it.
 on:
   push:
     branches: [main]
@@ -103,7 +101,7 @@ jobs:
       - name: Test behavior and GPUI interactions
         run: cargo test --workspace --locked
       - name: Lint the workspace
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Check the packages of the libraries the app links
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
@@ -126,89 +124,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # The deciding lines of the app, the components and the model (mutants.py, GPUI), of the client and of the inbox (no
-  # GPUI: they build neither it nor the display libraries).
-  mutants:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2022]
-        script: [mutants, client_mutants, inbox_mutants]
-        exclude:
-          - os: ${{ (inputs.os || 'ubuntu-24.04') == 'windows-2022' && 'ubuntu-24.04' || 'windows-2022' }}
-    defaults:
-      run:
-        working-directory: desktop
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: '3.15'
-      - uses: ./.github/actions/setup-rust
-        with:
-          cache: ${{ runner.os == 'Linux' }}
-          save-cache: never
-          workspaces: desktop -> ../../desktop-target
-          shared-key: desktop-prototype
-      - name: Install Linux build and display dependencies
-        if: runner.os == 'Linux' && matrix.script == 'mutants'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
-      - name: Run deciding-line mutants
-        env:
-          SCRIPT: ${{ matrix.script }}
-        run: python "ci/$SCRIPT.py"
-      - name: Upload the mutants' test output
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-prototype-${{ matrix.script }}-${{ runner.os }}
-          path: desktop/artifacts/
-          if-no-files-found: warn
-          retention-days: 14
-
-  # The screens the prototype and the app draw, in each width, theme, state and language, for review, drawn on Linux.
-  captures:
-    if: (inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: desktop
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: '3.15'
-      - uses: ./.github/actions/setup-rust
-        with:
-          save-cache: never
-          workspaces: desktop -> ../../desktop-target
-          shared-key: desktop-prototype
-      - name: Install Linux build and display dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
-      - name: Build the prototype and the app
-        run: cargo build --workspace --locked
-      - name: Capture Linux rendering
-        run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' bash ci/screenshots.sh
-      - name: Upload the captures
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: desktop-prototype-captures
-          path: desktop/artifacts/
-          if-no-files-found: warn
-          retention-days: 14

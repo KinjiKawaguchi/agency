@@ -47,6 +47,7 @@ jobs:
       android: ${{ steps.pick.outputs.android }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
+      desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
       mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
       macos: ${{ steps.pick.outputs.macos }}
@@ -142,6 +143,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.desktop-words == 'true'
     uses: ./.github/workflows/desktop-words.yml
+
+  # The desktop's deciding-line mutants (desktop-mutants.yml): advisory, picked by a change to the desktop's code or to the mutant scripts.
+  area-desktop-mutants:
+    needs: changes
+    if: needs.changes.outputs.desktop-mutants == 'true'
+    uses: ./.github/workflows/desktop-mutants.yml
 
   # The mutants, the proofs and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner)
   # and does not look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.

@@ -42,6 +42,7 @@ AREA_JOBS = {
     "android": ("android-client", "android-inbox", "android-protocol"),
     "desktop": ("desktop-prototype",),
     "desktop-words": ("desktop-words",),
+    "desktop-mutants": ("desktop-mutants",),
     "mutation": ("mutation-rust", "mutation-web"),
     "proofs": ("proofs-kani", "proofs-tla"),
     "macos": ("macos",),
