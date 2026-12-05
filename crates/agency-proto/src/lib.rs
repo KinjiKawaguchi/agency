@@ -47,6 +47,7 @@ pub mod progress;
 pub mod reading;
 pub mod root_change;
 pub mod runtime;
+pub mod runtime_members;
 pub mod seat;
 pub mod signed;
 pub mod talk_settings;

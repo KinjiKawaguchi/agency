@@ -52,6 +52,8 @@ pub struct MemoryRuntimeState {
     /// asked for are in `participant_asks`.
     pub participants: Option<agency_proto::participant_metrics::ParticipantMetrics>,
     pub participant_asks: Vec<(u32, i32)>,
+    /// What `members` answers for a team, by its id; a team not named answers 404, like a runtime without `members`.
+    pub members: BTreeMap<Id, Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError>>,
     /// The usage it reports, with `days` set to the range asked for; `None` answers 404 like a runtime
     /// without `tokenUsage`.
     pub usage: Option<TokenUsage>,
@@ -325,6 +327,19 @@ impl TeamRuntime for MemoryRuntime {
 
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.team_view(team, true)
+    }
+
+    async fn members(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError> {
+        let state = self.0.lock().map_err(|_| poisoned())?;
+        state.members.get(&team.team).cloned().unwrap_or_else(|| {
+            Err(RuntimeError {
+                status: 404,
+                message: "the team runtime does not report its members".into(),
+            })
+        })
     }
 
     async fn prioritize(
