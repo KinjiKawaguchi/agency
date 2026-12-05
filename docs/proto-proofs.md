@@ -124,3 +124,18 @@ its property assertion.
 | Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`), or refuse one that does not arm | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
 | Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |
+
+The stubs of the agent-key harnesses (`proofs/agent_unit.rs`) are over-approximations, and a wrong stub must make a
+harness fail, or the proof says nothing. Each was broken once and run at `unwind(10)` with Kani 0.68.0 (each break fails
+the property assertion named, not a compile error or an unwinding failure):
+
+| Stub break | Harness | Failed assertion |
+| --- | --- | --- |
+| `either_verdict` never arms (the answer ignores the note that says whether the version arms) | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | `result.is_err() == arms` |
+| `marked` answers `false` (no version is marked by the sequencer) | `agent_unit_authority_is_never_root` | `result.is_ok() == tagged` |
+| `marked` answers `false` | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | `result.is_err() == arms` |
+
+The harness code is compiled only under `cfg(kani)`, so `cargo mutants` makes no mutant of it
+(`exclude_globs` in `.cargo/mutants.toml`): Kani and its `kani::cover!` lines are what check it. A harness whose body is
+replaced by nothing would still verify, which these breaks do not cover: the diff of a change to `proofs/` is what holds
+that.
