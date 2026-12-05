@@ -1,4 +1,4 @@
-import { counts, exitCodeOf, judgement, summary, survivorsOf, untestedSummary, type MutantReport, type Report } from './survivors'
+import { counts, exitCodeOf, FIRST_RUN_TIMED_OUT, judgement, summary, survivorsOf, unfinishedSummary, untestedSummary, type MutantReport, type Report } from './survivors'
 
 const mutant = (status: string, line: number, replacement: string, columns: [number, number] = [5, 12]): MutantReport => ({
   mutatorName: 'ConditionalExpression',
@@ -146,5 +146,25 @@ describe('a run that judged no mutant', () => {
     expect(text).toContain('**No mutant was judged:** Stryker made 3 mutants and none of them could be put to a test (2 CompileError, 1 Ignored): the run is at fault, not the lines.')
     expect(text).toContain('\n\n**7 more changed lines were not mutated:** a run looks at the first 5.\n')
     expect(text).not.toContain('caught by a test')
+  })
+})
+
+describe('a run that ended without a report', () => {
+  it('says no mutant was judged, with the exit status', () => {
+    const text = unfinishedSummary(1, 'something else')
+    expect(text).toContain("### Mutation testing of the web client's changed lines (report only)")
+    expect(text).toContain('**No mutant was judged:** Stryker did not finish (exit 1)')
+    expect(text).toContain('the log of the run says why')
+    expect(text).not.toContain('dryRunTimeoutMinutes')
+  })
+
+  it('names the limit on the first run of the tests when Stryker says that ran out of time', () => {
+    const text = unfinishedSummary(1, `12:00:00 (1) ERROR DryRunExecutor ${FIRST_RUN_TIMED_OUT}!`)
+    expect(text).toContain('took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows')
+    expect(text).not.toContain('the log of the run says why')
+  })
+
+  it('matches the words Stryker prints', () => {
+    expect(FIRST_RUN_TIMED_OUT).toBe('Initial test run timed out')
   })
 })

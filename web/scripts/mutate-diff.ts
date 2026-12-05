@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { addedRanges, select } from '../mutation/changedLines.ts'
 import { testsFor, type Sources } from '../mutation/nearestTests.ts'
-import { exitCodeOf, summary, untestedSummary, type Report } from '../mutation/survivors.ts'
+import { exitCodeOf, summary, unfinishedSummary, untestedSummary, type Report } from '../mutation/survivors.ts'
 
 const root = join(import.meta.dirname, '..')
 const base = process.env.MUTATION_BASE ?? `origin/${process.env.GITHUB_BASE_REF ?? 'main'}`
@@ -48,7 +48,7 @@ if (run.status !== 0 && `${run.stdout}${run.stderr}`.includes('No tests were exe
   process.exit(isBlocking ? 1 : 0)
 }
 if (run.status !== 0 || !existsSync(reportFile)) {
-  say(`### Mutation testing of the web client's changed lines (report only)\n\nStryker did not finish (exit ${run.status}), so no mutant was judged.`)
+  say(unfinishedSummary(run.status, `${run.stdout}${run.stderr}`))
   process.exit(1)
 }
 const report = JSON.parse(readFileSync(reportFile, 'utf8')) as Report

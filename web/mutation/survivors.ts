@@ -100,6 +100,17 @@ export function judgement(report: Report): Judgement {
   return [...DECIDED].some((status) => (tally[status] ?? 0) > 0) ? 'judged' : 'none-run'
 }
 
+/** What Stryker prints when its first run of all the tests, before any mutant, takes longer than `dryRunTimeoutMinutes` (web/stryker.config.json) allows. */
+export const FIRST_RUN_TIMED_OUT = 'Initial test run timed out'
+
+/** The summary when Stryker ended without a report: no mutant was judged, and when its own output says why (the first run of the tests ran out of time), so does the summary. */
+export function unfinishedSummary(exitStatus: number | null, output: string): string {
+  const why = output.includes(FIRST_RUN_TIMED_OUT)
+    ? 'its first run of all the tests, before any mutant, took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows'
+    : 'the log of the run says why'
+  return `${HEADING}\n\n**No mutant was judged:** Stryker did not finish (exit ${exitStatus}): ${why}.\n`
+}
+
 /** The exit status of a run: a run that no mutant could be put to a test for is a failure of the run; a survivor is one only when the run is set to block. */
 export function exitCodeOf(report: Report, isBlocking: boolean): number {
   if (judgement(report) === 'none-run') return 1
