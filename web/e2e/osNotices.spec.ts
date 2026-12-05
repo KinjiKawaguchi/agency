@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // Notifications of the operating system, in a real browser: the switch, and a notification for what is new while the
 // page is hidden. The browser's own permission prompt cannot be answered from here, and the headless browser reports
@@ -94,10 +94,10 @@ for (const view of [
     await page.goto(`/settings?item=notices&theme=${view.theme}`)
     const card = page.locator('section[aria-labelledby="os-notices"]')
     await expect(card).toBeVisible()
-    await card.screenshot({ path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, animations: 'disabled' })
+    await screenshot(card, { path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, animations: 'disabled' })
     await page.getByRole('button', { name: 'Turn on notifications' }).click()
     await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
-    await card.screenshot({ path: `e2e-screenshots/os-notices-on-${view.theme}-${view.name}.png`, animations: 'disabled' })
-    await page.screenshot({ path: `e2e-screenshots/devices-with-notices-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(card, { path: `e2e-screenshots/os-notices-on-${view.theme}-${view.name}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/devices-with-notices-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
   })
 }
