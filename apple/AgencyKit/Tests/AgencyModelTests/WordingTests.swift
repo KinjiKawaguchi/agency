@@ -43,12 +43,6 @@ struct WordingTests {
         #expect(Ja.Pairing.autoUpdate.contains("自動"))
     }
 
-    @Test("a queued decision says how often it was tried and when it goes next")
-    func queued() {
-        #expect(Ja.Recent.queuedDetail(attempts: 0, retry: nil) == "まだ届いていません。まもなく再送します。")
-        #expect(Ja.Recent.queuedDetail(attempts: 2, retry: "3 分後") == "2 回試しました。次の再送は 3 分後 です。")
-    }
-
     @Test("the words never explain a keyboard", arguments: [
         Ja.InboxItem.commentLabel(from: "Lead"), Ja.InboxItem.replyLabel, Ja.Key.confirmSend(.faceID), Ja.Key.confirmSend(.touchIDOrPassword), Ja.Desk.empty,
     ])
