@@ -31,7 +31,7 @@ SMALL = {
 }
 # The jobs that carry the expression, and the hosted runner each had before: adding one is a decision (the check of which jobs may is test_self_hosted_routing.py).
 CARRIERS = {
-    ('android-client.yml', 'kotlin-client'): 'ubuntu-24.04', ('android-inbox.yml', 'compose-inbox'): 'ubuntu-24.04', ('apple.yml', 'apple-scripts'): 'ubuntu-latest',
+    ('apple.yml', 'apple-scripts'): 'ubuntu-latest',
     ('criteria.yml', 'criteria-held'): 'ubuntu-24.04', ('mutation-rust.yml', 'plan'): 'ubuntu-latest', ('mutation-rust.yml', 'mutation-rust'): 'ubuntu-latest',
     ('mutation-rust.yml', 'client-protocol'): 'ubuntu-latest', ('mutation-web.yml', 'mutation-web'): 'ubuntu-latest', ('pr-changes.yml', 'pr-changes'): 'ubuntu-latest',
     ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest', ('proto-kani.yml', 'proto-kani'): 'ubuntu-24.04',
@@ -106,6 +106,30 @@ class TheSmallJobs(unittest.TestCase):
                 if value is not None:
                     context['vars.LINUX_RUNNER'] = value
                 self.assertEqual(where('ubuntu-latest', SMALL_LABEL, **context), 'ubuntu-latest')
+
+
+class JobsThatRunGradleStayHosted(unittest.TestCase):
+    """Gradle fetches from Maven Central while a job runs, and Central answers 429 to the one address the runners on freccia share (docs/ci-runners.md)."""
+
+    @staticmethod
+    def runs_gradle(job: dict) -> bool:
+        return any(re.search(r'gradlew|gradle_retry', str(step.get('run', ''))) for step in job.get('steps') or [])
+
+    def test_a_job_that_runs_gradle_names_a_hosted_runner_and_not_the_variable(self):
+        found = []
+        for path in sorted(WORKFLOWS.glob('*.yml')):
+            for name, job in (yaml.safe_load(path.read_text()).get('jobs') or {}).items():
+                if 'runs-on' in job and self.runs_gradle(job):
+                    found.append((path.name, name))
+                    with self.subTest(workflow=path.name, job=name):
+                        self.assertRegex(str(job['runs-on']), r'^ubuntu-(latest|\d\d\.\d\d)$')
+        self.assertIn(('android-inbox.yml', 'compose-inbox'), found)
+        self.assertIn(('android-client.yml', 'kotlin-client'), found)
+
+    def test_a_job_that_runs_gradle_is_found_by_its_steps(self):
+        self.assertTrue(self.runs_gradle({'steps': [{'run': 'android/gradlew -p android :client:build'}]}))
+        self.assertTrue(self.runs_gradle({'steps': [{'run': 'python3 android/tools/gradle_retry.py ./tool :client:build'}]}))
+        self.assertFalse(self.runs_gradle({'steps': [{'run': 'npm test'}, {'uses': 'actions/checkout@abc'}]}))
 
 
 class WhereAJobRuns(unittest.TestCase):
