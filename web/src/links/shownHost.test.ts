@@ -11,6 +11,14 @@ const TAILS = [
   ':8080', 'evil.test', '@evil.test',
 ]
 
+/**
+ * Every character of the Basic Multilingual Plane in the classes that are drawn small, joined to what is next to them, or not drawn at all: format and control
+ * characters, separators, dashes, other punctuation and marks. Taken from Unicode's classes, so that no one character is chosen by hand.
+ */
+const UNSEEN_OR_JOINING = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(
+  (char) => !/[\uD800-\uDFFF]/.test(char) && /[\p{Cf}\p{Cc}\p{Z}\p{Pd}\p{Po}\p{Mn}\p{Mc}]/u.test(char),
+)
+
 /** A small deterministic generator (mulberry32), so that the same texts are tried on every run. */
 function random(seed: number): () => number {
   let state = seed
@@ -22,7 +30,7 @@ function random(seed: number): () => number {
   }
 }
 
-/** A scheme, a host of one to four labels, a port or not, and a tail of the characters that could make it read as another host. */
+/** A scheme, a host of one to four labels, a port or not, and a tail of the characters that could make it read as another host, the first of them half the time unseen or joining. */
 function texts(count: number): string[] {
   const next = random(2307)
   const pick = (from: string[]): string => from[Math.floor(next() * from.length)] ?? ''
@@ -30,17 +38,19 @@ function texts(count: number): string[] {
   return Array.from({ length: count }, () => {
     const host = [pick(LABELS), ...some(LABELS, 3)].join('.')
     const port = next() < 0.2 ? `:${Math.floor(next() * 70000)}` : ''
-    return `${pick(['https://', 'http://', 'HTTPS://'])}${host}${port}${some(TAILS, 3).join('')}`
+    const first = next() < 0.5 ? pick(UNSEEN_OR_JOINING) : ''
+    return `${pick(['https://', 'http://', 'HTTPS://'])}${host}${port}${first}${some(TAILS, 3).join('')}`
   })
 }
 
 /**
- * The host and port a reader takes a link to name: what is written after `://` up to white space, the start of a path, a query or a fragment, or a sign that
- * ends a phrase, with a trailing dot or colon taken off, in small letters. A character that is none of these, after the host, is read as more of it.
+ * The host and port a reader takes a link to name: what is written after `://` up to Unicode White_Space, the start of a path, a query or a fragment, or a sign
+ * that ends a phrase, with a trailing dot or colon taken off, in small letters. A character that is none of these, after the host, is read as more of it, and a
+ * character that is not drawn is read as nothing between the letters on each side.
  */
 function readHost(text: string): string {
   const rest = text.slice(text.indexOf('://') + 3)
-  const run = /^[^\s/?#,;!'")\]}]*/.exec(rest)?.[0] ?? ''
+  const run = /^[^\p{White_Space}/?#,;!'")\]}]*/u.exec(rest)?.[0] ?? ''
   return run.replace(/[.:]+$/, '').toLowerCase()
 }
 
