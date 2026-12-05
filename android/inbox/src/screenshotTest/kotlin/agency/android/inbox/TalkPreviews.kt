@@ -16,7 +16,7 @@ private val talkAgents = listOf(
 )
 private val talkBase = ConversationList(talkAgents, emptyList())
 private fun talkReady(answer: ConversationList = talkBase) = TalkListState(canSearch = true,
-    canReadMarks = true, base = talkBase, answer = answer, reading = false)
+    canReadMarks = true, base = talkBase, answer = answer, read = agency.android.client.reading.Reading.Unreadable(emptyList()))
 
 @Composable private fun ShowTalk(state: TalkListState) {
     InboxTheme { TalkListScreen(state, {}, {}, {}) }
@@ -31,7 +31,7 @@ fun TalkListSearch() = ShowTalk(talkReady(ConversationList(listOf(talkAgents.fir
 )), emptyList())).copy(query = "一覧"))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkListSearching() = ShowTalk(talkReady().copy(query = "一覧", reading = true))
+fun TalkListSearching() = ShowTalk(talkReady().copy(query = "一覧", read = agency.android.client.reading.Reading.Loading))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkListFailed() = ShowTalk(talkReady().copy(query = "一覧", problem = TalkProblem.UNREACHABLE))

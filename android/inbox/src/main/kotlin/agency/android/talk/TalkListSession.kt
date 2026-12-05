@@ -4,6 +4,7 @@ import agency.android.client.node.Failure
 import agency.android.client.node.NodeFailure
 import agency.android.client.talk.*
 import agency.android.client.text.trimNodeWhitespace
+import agency.android.client.reading.Reading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +19,7 @@ data class TalkListState(
     val query: String = "",
     val base: ConversationList? = null,
     val answer: ConversationList? = null,
-    val reading: Boolean = true,
+    val read: Reading<ConversationList, Nothing> = Reading.Loading,
     val problem: TalkProblem? = null,
 )
 
@@ -68,14 +69,14 @@ class TalkListSession internal constructor(
         val turn = ++generation
         request?.cancel()
         val query = state.value.query.takeIf { trimNodeWhitespace(it).isNotEmpty() }.orEmpty()
-        mutable.value = state.value.copy(reading = true, problem = null,
+        mutable.value = state.value.copy(read = Reading.Loading, problem = null,
             answer = if (query.isEmpty()) state.value.base else state.value.answer)
         request = scope.launch {
             if (debounce && query.isNotEmpty()) delay(debounceMillis)
             try {
                 val answer = read(query)
                 if (turn != generation) return@launch
-                mutable.value = state.value.copy(answer = answer, reading = false,
+                mutable.value = state.value.copy(answer = answer, read = Reading.Complete(answer),
                     base = if (query.isEmpty()) answer else state.value.base)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) {
@@ -94,12 +95,12 @@ class TalkListSession internal constructor(
             failure is ConversationHttpFailure && failure.status in 400..499 -> TalkProblem.REFUSED
             else -> TalkProblem.OTHER
         }
-        mutable.value = state.value.copy(reading = false, problem = problem)
+        mutable.value = state.value.copy(read = Reading.Unreadable(emptyList()), problem = problem)
     }
 
     override fun close() {
         generation++
         request?.cancel()
-        mutable.value = TalkListState(access = TalkAccess.HIDDEN, reading = false)
+        mutable.value = TalkListState(access = TalkAccess.HIDDEN, read = Reading.Unreadable(emptyList()))
     }
 }

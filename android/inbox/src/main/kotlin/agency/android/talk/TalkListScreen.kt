@@ -35,11 +35,11 @@ fun TalkListScreen(state: TalkListState, onQuery: (String) -> Unit, onRetry: () 
                 if (filtersOpen) item { TalkTeamFilters(state.base, teams, words) { teams = it } }
                 if (teams.isNotEmpty()) item { TalkSelectedTeams(state.base, teams, words) { teams = teams - it } }
                 item { TalkListNotices(state, words, onRetry) }
-                if (state.answer == null && state.reading) item { TalkSkeleton() }
+                if (state.answer == null && (state.read is agency.android.client.reading.Reading.Loading)) item { TalkSkeleton() }
                 items(agents.orEmpty(), key = { listOf(it.org, it.team, it.talkWith).joinToString(":") { value -> "${value.length}:$value" } }) { agent ->
                     TalkAgentRow(agent, state.canReadMarks, words) { onOpen(agent.key) }
                 }
-                if (agents?.isEmpty() == true && !state.reading && state.problem == null && state.answer.unavailable.isEmpty()) {
+                if (agents?.isEmpty() == true && !(state.read is agency.android.client.reading.Reading.Loading) && state.problem == null && state.answer.unavailable.isEmpty()) {
                     item { Text(words.text(if (trimNodeWhitespace(state.query).isNotEmpty() || teams.isNotEmpty())
                         "head.noMatch" else "empty"), style = MaterialTheme.typography.bodyMedium) }
                 }
@@ -51,7 +51,7 @@ fun TalkListScreen(state: TalkListState, onQuery: (String) -> Unit, onRetry: () 
 @Composable
 private fun TalkListNotices(state: TalkListState, words: TalkWords, onRetry: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.reading && state.answer != null) LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
+        if ((state.read is agency.android.client.reading.Reading.Loading) && state.answer != null) LinearProgressIndicator(Modifier.fillMaxWidth().semantics {
             contentDescription = words.text(if (trimNodeWhitespace(state.query).isEmpty()) "list" else "searching")
         })
         state.problem?.let {

@@ -43,7 +43,7 @@ class TalkListSessionTest {
         val source = Source()
         val session = session(source, this)
         assertNull(session.state.value.answer)
-        assertTrue(session.state.value.reading)
+        assertTrue(session.state.value .read is agency.android.client.reading.Reading.Loading)
         yield()
         assertEquals("", source.answer(base)); yield()
         assertEquals(base, session.state.value.answer)
@@ -61,7 +61,7 @@ class TalkListSessionTest {
         val source = Source(); val session = session(source, this)
         yield(); source.answer(base); yield()
         session.changeQuery("  words 😀  "); yield()
-        assertTrue(session.state.value.reading)
+        assertTrue(session.state.value .read is agency.android.client.reading.Reading.Loading)
         assertEquals(base, session.state.value.answer)
         source.fail(NodeFailure(Failure.TRANSPORT)); yield()
         assertEquals(base, session.state.value.answer)
@@ -71,7 +71,7 @@ class TalkListSessionTest {
         assertEquals(empty, session.state.value.answer)
         assertEquals(base, session.state.value.base)
         assertNull(session.state.value.problem)
-        assertFalse(session.state.value.reading)
+        assertFalse(session.state.value .read is agency.android.client.reading.Reading.Loading)
         session.close()
     }
 
@@ -142,7 +142,7 @@ class TalkListSessionTest {
             yield(); source.fail(failure); yield()
             assertEquals(problem, session.state.value.problem)
             assertFalse(session.state.value.toString().contains("private diagnostic"))
-            assertFalse(session.state.value.reading)
+            assertFalse(session.state.value .read is agency.android.client.reading.Reading.Loading)
             session.close()
         }
     }

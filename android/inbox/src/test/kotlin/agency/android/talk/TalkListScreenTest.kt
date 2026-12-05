@@ -20,7 +20,7 @@ class TalkListScreenTest {
         state = "working", unread = 4, last = LastEntry("2026-01-01T00:00:00Z", "reply", "A reply"))
     private val base = ConversationList(listOf(alice), emptyList())
     private fun ready(answer: ConversationList = base) = TalkListState(canSearch = true, canReadMarks = true,
-        base = base, answer = answer, reading = false)
+        base = base, answer = answer, read = agency.android.client.reading.Reading.Unreadable(emptyList()))
     private fun show(state: TalkListState, retry: () -> Unit = {}, open: (ConversationKey) -> Unit = {}) {
         compose.setContent { InboxTheme { TalkListScreen(state, {}, retry, open) } }
     }
@@ -66,12 +66,12 @@ class TalkListScreenTest {
     }
 
     @Test fun `searching and failure keep rows while no match waits for success`() {
-        var state by mutableStateOf(ready().copy(query = "needle", reading = true))
+        var state by mutableStateOf(ready().copy(query = "needle", read = agency.android.client.reading.Reading.Loading))
         compose.setContent { InboxTheme { TalkListScreen(state, {}, {}, {}) } }
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithContentDescription("Searching…").assertExists()
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(reading = false, problem = TalkProblem.UNREACHABLE) }
+        compose.runOnIdle { state = state.copy(read = agency.android.client.reading.Reading.Unreadable(emptyList()), problem = TalkProblem.UNREACHABLE) }
         compose.onNodeWithText("Alice").assertExists()
         compose.onNodeWithText("The search could not be run.").assertExists()
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
@@ -123,10 +123,10 @@ class TalkListScreenTest {
         assertEquals(1, retries)
     }
     @Test fun `an empty prior search cannot claim no match while a new query is pending or failed`() {
-        var state by mutableStateOf(ready(ConversationList(emptyList(), emptyList())).copy(query = "next", reading = true))
+        var state by mutableStateOf(ready(ConversationList(emptyList(), emptyList())).copy(query = "next", read = agency.android.client.reading.Reading.Loading))
         compose.setContent { InboxTheme { TalkListScreen(state, {}, {}, {}) } }
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(reading = false, problem = TalkProblem.REFUSED) }
+        compose.runOnIdle { state = state.copy(read = agency.android.client.reading.Reading.Unreadable(emptyList()), problem = TalkProblem.REFUSED) }
         compose.onNodeWithText("No agent matches.").assertDoesNotExist()
         compose.onNodeWithText("The search could not be run.").assertExists()
     }
