@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 // A message the node holds as expired or refused, and one whose sending stopped on this device, with their one word to send again: in a real browser, in both themes and widths.
 
@@ -32,7 +32,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(expired.getByRole('button', { name: 'Write again' })).toBeVisible()
       await expect(expired).toContainText('Not delivered. It expired before the agent took it.')
       await expired.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${DIRECTORY}/talk-resend-held-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-resend-held-${theme}-${viewport.name}.png`, animations: 'disabled' })
       await expired.getByRole('button', { name: 'Write again' }).click()
       await expect(page.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('Stop the release.')
 
@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await stopped.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${DIRECTORY}/talk-resend-stopped-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-resend-stopped-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }

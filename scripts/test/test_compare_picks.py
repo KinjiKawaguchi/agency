@@ -95,7 +95,7 @@ class TenAreasTest(unittest.TestCase):
         self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['web'])
 
     def test_an_area_with_only_some_of_its_jobs_there_is_not_finished(self):
-        runs = [each for each in pr_yml_of_ten({'android'}) if each['name'] not in ('area-desktop-installer', 'area-desktop-installer / test')]
+        runs = [each for each in pr_yml_of_ten({'android'}) if each['name'] not in ('area-android-protocol', 'area-android-protocol / test')]
         self.assertIsNone(COMPARE.picked_by_pr_yml(runs))
 
     def test_a_missing_job_of_the_first_six_is_not_finished_even_when_the_others_are_there(self):

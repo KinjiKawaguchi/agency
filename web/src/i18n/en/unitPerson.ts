@@ -3,7 +3,7 @@ import { namesOf } from './list'
 // The page of a person or an agent. Its Japanese follows the owner's mock v30 and docs/glossary.md.
 export const unitPerson = {
   back: (unit: string) => `‹ ${unit}`,
-  notFound: { title: 'No such member', text: 'This member is not in the org.' },
+  notFound: { title: 'No such participant', text: 'This participant is not in the org.' },
   kinds: { agent: 'Agent', person: 'Person' },
   now: {
     title: 'What they are doing now',
