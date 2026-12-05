@@ -13,13 +13,14 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
 
 The runners on freccia have two labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the mutation shards, the web tests). `freccia-small`
-is for the jobs that run seconds and only read the event or a small file, so that they never wait in the queue behind a Rust or a web job:
+is for the jobs that run seconds to a few minutes and need little memory (they read the event or a small file, or run shell and Python tests), so that they never wait in the queue behind a Rust or a web job:
 
 | job | workflow |
 |---|---|
 | `changes`, `pr-result` | `pr.yml` |
 | `pr-changes` | `pr-changes.yml` |
 | `conflict-markers`, `words`, `vectors-append-only`, `doc-translations` | `repo.yml` |
+| `linux-scripts`, `linux-release-scripts`, `linux-packaging-scripts` | `repo.yml` |
 | `workflow-lint` | `workflows.yml` |
 | `criteria-held` | `criteria.yml` |
 | `apple-scripts` | `apple.yml` |
