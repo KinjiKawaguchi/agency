@@ -5,7 +5,7 @@ import type { PushTokenInput } from '../../../../bindings/PushTokenInput'
 import type { PushTokenList } from '../../../../bindings/PushTokenList'
 import type { VapidKey } from '../../../../bindings/VapidKey'
 import { at } from '../routes'
-import type { Transport } from './transport'
+import { checked, type Transport } from './transport'
 
 export type { PushEnvironment } from '../../../../bindings/PushEnvironment'
 export type { PushToken } from '../../../../bindings/PushToken'
@@ -34,12 +34,15 @@ export interface PushCalls {
   removePushToken: (id: string) => Promise<void>
 }
 
+// The readers of a screen that loads on demand are fetched with it, not with the script every page loads: nothing reads an answer before the screen is asked for.
+const readers = () => import('../pushAnswers')
+
 export const pushCalls = ({ get, post, remove }: Transport): PushCalls => ({
   registerPushToken: async (input) => void (await post<unknown>(at('POST /api/push/tokens'), input)),
-  vapidKey: () => get<VapidKey>(at('GET /api/push/vapid')),
-  pushSubscriptions: () => get<PushSubscriptionList>(at('GET /api/push/subscriptions')),
+  vapidKey: async () => checked((await readers()).readVapidKey)(await get<unknown>(at('GET /api/push/vapid'))),
+  pushSubscriptions: async () => checked((await readers()).readPushSubscriptions)(await get<unknown>(at('GET /api/push/subscriptions'))),
   registerPushSubscription: (input) => post<PushSubscription>(at('POST /api/push/subscriptions'), input),
   removePushSubscription: async (id) => void (await remove(at('DELETE /api/push/subscriptions/{id}', { id }))),
-  pushTokens: () => get<PushTokenList>(at('GET /api/push/tokens')),
+  pushTokens: async () => checked((await readers()).readPushTokens)(await get<unknown>(at('GET /api/push/tokens'))),
   removePushToken: async (id) => void (await remove(at('DELETE /api/push/tokens/{token}', { token: id }))),
 })

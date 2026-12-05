@@ -5,7 +5,7 @@ import type { DeviceRequest } from '../../../../bindings/DeviceRequest'
 import type { DeviceRequestInput } from '../../../../bindings/DeviceRequestInput'
 import type { Signed } from '../../../../bindings/Signed'
 import { at } from '../routes'
-import type { Transport } from './transport'
+import { checked, type Transport } from './transport'
 
 export type { Custody } from '../../../../bindings/Custody'
 export type { Device } from '../../../../bindings/Device'
@@ -26,7 +26,7 @@ export interface DevicesCalls {
 }
 
 export const devicesCalls = ({ get, post }: Transport): DevicesCalls => ({
-  devices: () => get<DeviceList>(at('GET /api/devices')),
+  devices: async () => checked((await import('../devicesAnswers')).readDeviceList)(await get<unknown>(at('GET /api/devices'))),
   requestDevice: (input) => post<DeviceRequest>(at('POST /api/devices/requests'), input),
   submitDeviceChange: (change) => post<DeviceChangeResult>(at('POST /api/devices/changes'), change),
 })
