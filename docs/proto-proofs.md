@@ -2,7 +2,9 @@
 
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
 `verify_successor`, `verify_root_successor`, and `Signed::completed` functions.
-They are compiled only with `cfg(kani)`; normal builds have no verifier dependency. The message serializer and verification stubs are also compiled in unit tests, which pin their bounded truth tables independently of the solver.
+They are compiled only with `cfg(kani)`; normal builds have no verifier
+dependency. The message serializer and verification stubs are also compiled in
+unit tests, which pin their bounded truth tables independently of the solver.
 This is the first, bounded slice of #1740, not a proof of the whole protocol.
 
 ## Properties
