@@ -1,6 +1,7 @@
 """Build the client protocol boundary on Linux and compare matched release APKs."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -52,14 +53,25 @@ def build_android(output: Path, env: dict[str, str]) -> dict:
     apks = output / "apks"
     apks.mkdir(exist_ok=True)
     metrics = {}
-    for flavor in ["Baseline", "Ffi"]:
-        app_output = output / "gradle/app"
-        if app_output.exists():
-            shutil.rmtree(app_output)
-        seconds = gradle([f":app:assemble{flavor}Release"], output, env, flavor.lower())
-        metrics[flavor.lower()] = {"clean_outputs_seconds": seconds}
-        for apk in (output / f"gradle/app/outputs/apk/{flavor.lower()}/release").glob("*.apk"):
+    generated = output / "generated"
+    native = output / "jniLibs"
+
+    def build_flavor(flavor: str) -> tuple[str, dict]:
+        flavor_output = output / f"{flavor.lower()}-build"
+        flavor_output.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(generated, flavor_output / "generated", dirs_exist_ok=True)
+        shutil.copytree(native, flavor_output / "jniLibs", dirs_exist_ok=True)
+        flavor_env = dict(env, PROBE_OUTPUT_DIR=str(flavor_output))
+        seconds = gradle([f":app:assemble{flavor}Release"], flavor_output, flavor_env,
+                         flavor.lower())
+        apk_dir = flavor_output / f"gradle/app/outputs/apk/{flavor.lower()}/release"
+        for apk in apk_dir.glob("*.apk"):
             shutil.copy2(apk, apks / apk.name)
+        return flavor.lower(), {"clean_outputs_seconds": seconds}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for flavor, result in pool.map(build_flavor, ["Baseline", "Ffi"]):
+            metrics[flavor] = result
     check_jni(apks / "app-ffi-universal-release.apk", output / "generated", Path(env["ANDROID_HOME"]))
     return metrics
 
