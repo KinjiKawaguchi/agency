@@ -11,23 +11,6 @@ name: mutation-rust
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
-  pull_request:
-    paths:
-      - '**.rs'
-      - Cargo.toml
-      - Cargo.lock
-      - .cargo/**
-      - scripts/ci/mutants-in-diff.sh
-      - scripts/ci/mutants_unjudged.py
-      - scripts/ci/mutants_open.py
-      - scripts/ci/rust-items/**
-      - scripts/test/mutants-unjudged/**
-      - scripts/test/test_mutants_unjudged_live.py
-      - scripts/test/mutants-second-pass/**
-      - scripts/test/test_mutants_open_live.py
-      - scripts/ci/mutants-shards.sh
-      - .github/workflows/mutation-rust.yml
-      - '.github/actions/**'
   workflow_call:
 
 permissions:
