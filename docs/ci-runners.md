@@ -12,11 +12,32 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | `freccia-linux` | the runners on freccia |
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
 
-Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. A pull request from a fork
-stays on a hosted runner; the job's `runs-on` says so.
+The runners on freccia have two labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the mutation shards, the web tests). `freccia-small`
+is for the jobs that run seconds and only read the event or a small file, so that they never wait in the queue behind a Rust or a web job:
+
+| job | workflow |
+|---|---|
+| `changes`, `pr-result` | `pr.yml` |
+| `pr-changes` | `pr-changes.yml` |
+| `conflict-markers`, `words`, `vectors-append-only`, `doc-translations` | `repo.yml` |
+| `workflow-lint` | `workflows.yml` |
+| `criteria-held` | `criteria.yml` |
+| `apple-scripts` | `apple.yml` |
+
+The variable is the same: `freccia-linux` moves a job to the label its `runs-on` names, under the same condition (not a pull request from a fork), and anything else leaves
+every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` have to be online
+before this is merged and before the variable says `freccia-linux`. `scripts/test/test_runner_variable.py` names the jobs that use the small label.
+
+Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. The runs a pull request from a fork
+starts itself (`pull_request`) stay on a hosted runner; the job's `runs-on` says so. Its code reaches freccia only after the lead has read it and
+queued it.
 
 Only Linux jobs are moved. macOS, Windows, Android and every job that uses a container or Docker stay on hosted runners, chosen per job in the
 workflow.
+
+A job that runs Gradle stays hosted too, and `scripts/test/test_runner_variable.py` holds that: Gradle fetches dependencies from Maven Central while the job runs,
+and Central answers `429 Too Many Requests` to the one address every runner on freccia shares, so a job there goes red for a reason that has nothing to do with the
+change it tests. Caching one artifact does not help, because any artifact the cache lacks fails the same way.
 
 ## What a runner on freccia is
 

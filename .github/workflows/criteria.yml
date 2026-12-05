@@ -24,7 +24,7 @@ jobs:
   criteria-held:
     # The daemon's train drafts close nothing; the other advisory checks skip them too.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read

@@ -33,11 +33,13 @@ WORKFLOW_OF = {
     'area-android-inbox': 'android-inbox.yml',
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
-    'area-desktop-installer': 'desktop-windows-installer.yml',
+    'area-desktop-installer': 'desktop-words.yml',
+    'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
     'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
+    'area-macos': 'macos.yml',
 }
 
 
@@ -57,6 +59,13 @@ class Verdict(unittest.TestCase):
     def test_what_was_picked_passed_and_the_rest_was_left_out(self) -> None:
         ok, lines = RESULT.verdict(run_needs({'rust', 'e2e'}))
         self.assertTrue(ok, lines)
+
+    def test_the_desktop_stand_in_is_judged_with_the_desktop(self) -> None:
+        # pr.yml keeps a job named area-desktop-installer, which runs the words check, until the follow-up of agency#2342 removes it.
+        self.assertTrue(RESULT.verdict(run_needs({'desktop', 'desktop-words'}))[0])
+        ok, lines = RESULT.verdict(run_needs({'desktop', 'desktop-words'}, {'area-desktop-installer': 'skipped'}))
+        self.assertFalse(ok)
+        self.assertTrue(any('area-desktop-installer' in line for line in lines), lines)
 
     def test_a_change_that_picks_nothing_still_passes(self) -> None:
         ok, lines = RESULT.verdict(run_needs(set()))
@@ -112,7 +121,7 @@ class Verdict(unittest.TestCase):
                     self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'skipped'}))[0], 'a job of a picked area that was skipped')
                     self.assertFalse(RESULT.verdict(run_needs(set(), {job: 'success'}))[0], 'a job of an area not picked that ran')
 
-    def test_the_mutation_and_proof_areas_are_not_judged(self) -> None:
+    def test_the_mutation_area_is_not_judged(self) -> None:
         for area, jobs in RESULT.ADVISORY_AREA_JOBS.items():
             with self.subTest(area=area):
                 needs = run_needs({'rust'})
@@ -249,7 +258,7 @@ class PrYml(unittest.TestCase):
         back = next(step for step in steps if step.get('run') == 'git checkout -q --detach HEAD^1')
         self.assertEqual(back['if'], "github.event_name == 'pull_request'")
         self.assertEqual(steps.index(checkouts[0]) + 1, steps.index(back), 'a step between the checkout and the move to the parent')
-        self.assertTrue(all('pr_result.py' in step['run'] for step in steps if 'run' in step and step is not back))
+        self.assertTrue(all('scripts/ci/pr_result.py' in step['run'] or step['run'] == 'scripts/ci/check-pr-title.sh' for step in steps if 'run' in step and step is not back))
         for step in steps[steps.index(back) + 1:]:
             self.assertNotIn('refs/', str(step.get('run', '')))
 
@@ -258,6 +267,36 @@ class PrYml(unittest.TestCase):
         text = PR_YML.read_text()
         self.assertEqual(text.count('refs/remotes/origin/$DEFAULT_BRANCH'), 1, 'only the run by hand reads the default branch by name')
         self.assertNotIn("ref: ${{ github.event.repository.default_branch }}", text)
+
+    def test_a_proof_that_fails_fails_the_pull_request_that_picked_it(self) -> None:
+        # agency#2013: the proofs are judged, the mutants are not.
+        self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-kani', 'area-proofs-tla'))
+        self.assertNotIn('proofs', RESULT.ADVISORY_AREA_JOBS)
+        for job in RESULT.AREA_JOBS['proofs']:
+            with self.subTest(job=job):
+                self.assertFalse(RESULT.verdict(run_needs({'proofs'}, {job: 'failure'}))[0])
+
+    def test_no_job_that_pr_result_judges_lets_itself_fail(self) -> None:
+        # A job with continue-on-error reports a failure as a success to the workflow that calls it, so pr-result would pass a proof that failed.
+        for name in sorted(RESULT.JUDGED_JOBS):
+            called = yaml.safe_load((ROOT / self.jobs[name]['uses']).read_text())
+            for job_id, job in called['jobs'].items():
+                with self.subTest(job=name, called=job_id):
+                    self.assertNotIn('continue-on-error', job)
+
+    def test_pr_result_checks_the_title_of_a_pull_request_from_the_environment_only(self) -> None:
+        step = next(step for step in self.jobs['pr-result']['steps'] if step.get('run') == 'scripts/ci/check-pr-title.sh')
+        self.assertEqual(step['if'], "always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'",
+                         'checked whatever the verdict, only for a pull request, and only with the default branch checked out')
+        back = next(step for step in self.jobs['pr-result']['steps'] if step.get('run') == 'git checkout -q --detach HEAD^1')
+        self.assertEqual(back['id'], 'base')
+        self.assertEqual(step['env'], {
+            'PR_TITLE': '${{ github.event.pull_request.title }}',
+            'PR_BODY': '${{ github.event.pull_request.body }}',
+            'PR_AUTHOR': '${{ github.event.pull_request.user.login }}',
+        })
+        self.assertNotIn('${{', step['run'], 'text anyone can write never goes into the script')
+        self.assertIn('edited', self.document[True]['pull_request']['types'], 'an edited title is checked again')
 
     def test_a_change_to_the_script_or_to_the_picker_selects_everything(self) -> None:
         picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'

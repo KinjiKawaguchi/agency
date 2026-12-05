@@ -31,6 +31,9 @@ pub(super) enum Answer {
     /// The fixture viewer, and this body as the one team's view.
     Team(Value),
     Fail(Error),
+    /// The fixture viewer in a second team, `web`, whose read fails with this error; `app` answers with its two
+    /// requests the viewer's.
+    TeamFails(Error),
 }
 
 pub(super) fn inbox(mine: Vec<&'static str>) -> Answer {
@@ -64,6 +67,10 @@ impl ReadTransport for Node {
                 });
             }
             Answer::Fail(error) => return Err(*error),
+            Answer::TeamFails(error) => match route {
+                ReadRoute::TeamView { team, .. } if team == "web" => return Err(*error),
+                _ => (vec!["r-1", "r-2"], false, false),
+            },
         };
         let body = match route {
             ReadRoute::About => {
@@ -74,6 +81,12 @@ impl ReadTransport for Node {
             }
             ReadRoute::Me => {
                 let mut me = fixture("me.json");
+                if matches!(&self.0, Answer::TeamFails(_)) {
+                    me["orgs"][0]["teams"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(json!({"id": "web", "label": "Web"}));
+                }
                 if roots {
                     me["rootChanges"] = fixture("me-root-changes.json")["rootChanges"].clone();
                 }
@@ -308,6 +321,28 @@ fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppC
     app.click("inbox-retry-kept");
     assert!(!app.shows("inbox-kept-failed"));
     assert!(app.shows("group-Question-expanded-1"));
+}
+
+#[gpui::test]
+fn a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, Answer::TeamFails(Error::Rejected(503)));
+    app.visual.run_until_parked();
+    assert_eq!(app.row_ids().len(), 2, "the team read is shown");
+    assert!(app.shows("inbox-kept-failed"));
+    assert!(app.shows("inbox-reason-Other"));
+    assert!(
+        app.shows("group-Question-expanded-uncounted"),
+        "no count while a team failed"
+    );
+    assert!(!app.shows("group-Question-expanded-2"));
+    assert!(
+        !app.shows("inbox-reread"),
+        "the failure offers its own way to read again"
+    );
+    app.answer(inbox(vec!["r-1", "r-2"]));
+    app.click("inbox-retry-kept");
+    assert!(!app.shows("inbox-kept-failed"));
+    assert!(app.shows("group-Question-expanded-2"));
 }
 
 #[gpui::test]

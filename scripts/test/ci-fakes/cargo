@@ -7,14 +7,21 @@
 # and for `cargo mutants` (scripts/ci/mutants-in-diff.sh), which writes mutants.out under its --output:
 #   caught  three mutants, all caught                              (exit 0)
 #   missed  one caught, one survives, one times out, one does not compile (exit 2)
+#   rescued the two mutants `missed` leaves, both caught             (exit 0)
+#   rescuedslow  the mutant `slowmiss` leaves, caught                     (exit 0)
+#   brokemiss    one caught, one survives, then an error of its own      (exit 1)
+#   junkout      outcomes.json that is not JSON                           (exit 2)
+#   missonly     one caught, one survives                                    (exit 2)
+#   noname       a survivor with no name in its outcome                       (exit 2)
 #   hung    one caught, one times out, none survives                      (exit 3)
 #   broke   one caught, then an error of its own (a full disk)     (exit 1)
 #   none    no mutant in this share: nothing is written                    (exit 0)
 #   nobase  the unmutated baseline fails: nothing is written       (exit 4)
+#   (FAKE_MODE_WORKSPACE: what it does in the pass given --test-workspace=true, the second pass, in place of FAKE_MODE)
 #   (FAKE_SLOW_NAME, FAKE_SLOW_SECONDS: the one mutant whose tests take longer; FAKE_LIST_BLANKS: blank lines in the list)
 #   (FAKE_BUILD_SECONDS, FAKE_TEST_SECONDS: the phases of each mutant; FAKE_PLANNED: how many `cargo mutants --list` names)
 #   short   judged one of its three mutants and ended by itself (exit 0)
-#   slow    has judged one, then waits to be stopped by the time limit
+#   slow    has judged one, then waits to be stopped by the time limit (scripts/test/ci-fakes/timeout stops it, once it waits)
 #   slowmiss     the one it has judged survived, then waits as slow does
 #   slowlisted   has listed its three mutants and judged none, then waits as slow does
 #   slownothing  waits as slow does before it has written anything
@@ -24,7 +31,7 @@
 #   FAKE_LIST_JUNK   the listing is not JSON
 #   FAKE_LIST_EMPTY  the listing is empty, as cargo-mutants answers a change that no mutant is made of in the workspace
 #   (FAKE_LIST_FILE: the file the one listed mutant is in, as the workspace cargo-mutants runs in names it; FAKE_MUTANT_DIR: the folder of the mutants it judges)
-#   (for `cargo run` of scripts/ci/rust-items: it prints no item and no mark for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON,
+#   (for `cargo run` of scripts/ci/rust-items: it prints no item, no mark and no declaration for each file named after `--`; FAKE_ITEMS_FAILS fails, FAKE_ITEMS_JUNK prints no JSON,
 #    FAKE_ITEMS_TESTS says every line of the file is code compiled for tests only)
 echo "$*" >> "${FAKE_STATE:?}/calls"
 echo "$PWD" >> "${FAKE_STATE}/dirs"
@@ -38,7 +45,7 @@ if [ "${1:-}" = run ]; then
   separator=""
   tests='[]'
   [ -z "${FAKE_ITEMS_TESTS:-}" ] || tests='[{"start":[1,1],"end":[9999,1]}]'
-  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[],"tests":%s}' "${separator}" "${file}" "${tests}"; separator=","; done
+  for file in "$@"; do printf '%s"%s":{"nested":[],"marked":[],"declarations":[],"tests":%s}' "${separator}" "${file}" "${tests}"; separator=","; done
   printf '}\n'
   exit 0
 fi
@@ -58,9 +65,13 @@ if [ "${1:-}" = mutants ]; then
     echo '[{"file":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"'","function":{"function_name":"f","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":9}}},"genre":"FnValue","name":"'"${FAKE_LIST_FILE:-crates/agency-core/src/a.rs}"':1:1: replace f with ()","span":{"start":{"line":1,"column":1},"end":{"line":1,"column":4}}}]'
     exit 0 ;;
   esac
+  # The pass that runs the tests of the whole workspace may answer otherwise than the one that runs the tests of the crate.
+  case " $* " in *" --test-workspace=true "*) [ -z "${FAKE_MODE_WORKSPACE:-}" ] || FAKE_MODE="$FAKE_MODE_WORKSPACE" ;; esac
   out=""
   while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
   dir="$out/mutants.out"
+  # As cargo-mutants does: what an earlier run wrote there is moved aside, and --iterate reads it.
+  if [ -d "$dir" ]; then rm -rf "$out/mutants.out.old"; mv "$dir" "$out/mutants.out.old"; fi
   mutant() { printf '{"scenario":{"Mutant":{"name":"%s/%s"}},"summary":"%s","phase_results":[{"phase":"Build","duration":%s},{"phase":"Test","duration":%s}]}' "${FAKE_MUTANT_DIR:-crates/agency-core/src}" "$1" "$2" "${FAKE_BUILD_SECONDS:-2.5}" "$([ "$1" = "${FAKE_SLOW_NAME:-}" ] && echo "${FAKE_SLOW_SECONDS}" || echo "${FAKE_TEST_SECONDS:-7.75}")"; }
   write() { # write <total> <caught> <missed> <timeout> <unviable> <planned> <outcomes...>
     mkdir -p "$dir"
@@ -74,6 +85,34 @@ if [ "${1:-}" = mutants ]; then
     missed)
       write 4 1 1 1 1 4 "$(mutant a.rs:10:5:replace_f_with_true CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)" \
         "$(mutant b.rs:7:3:replace_g_with_false Timeout)" "$(mutant b.rs:8:3 Unviable)"
+      exit 2
+      ;;
+    rescued)
+      # The second pass: the two mutants that `missed` left, caught by the tests of the whole workspace.
+      write 2 2 0 0 0 2 "$(mutant units.rs:121:5:replace_is_exceeded_with_true CaughtMutant)" "$(mutant b.rs:7:3:replace_g_with_false CaughtMutant)"
+      ;;
+    rescuedslow)
+      # The second pass: the one mutant `slowmiss` left, caught.
+      write 1 1 0 0 0 1 "$(mutant a.rs:1:1:replace_f_with_true CaughtMutant)"
+      ;;
+    brokemiss)
+      write 2 1 1 0 0 2 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)"
+      echo "ERROR Worker thread failed: No space left on device" >&2
+      exit 1
+      ;;
+    junkout)
+      mkdir -p "$dir"; printf '{' > "$dir/outcomes.json"; printf '[1]' > "$dir/mutants.json"
+      exit 2
+      ;;
+    missonly)
+      write 2 1 1 0 0 2 "$(mutant a.rs:1:1 CaughtMutant)" "$(mutant units.rs:121:5:replace_is_exceeded_with_true MissedMutant)"
+      exit 2
+      ;;
+    noname)
+      # A survivor whose outcome has no name, which no second pass can select.
+      mkdir -p "$dir"
+      printf '{"total_mutants":1,"caught":0,"missed":1,"timeout":0,"unviable":0,"outcomes":[{"scenario":{"Mutant":{}},"summary":"MissedMutant","phase_results":[]}]}' > "$dir/outcomes.json"
+      printf '[1]' > "$dir/mutants.json"
       exit 2
       ;;
     hung)
@@ -94,22 +133,22 @@ if [ "${1:-}" = mutants ]; then
     slowmiss)
       # As slow, but the mutant it has judged is one that survived.
       write 1 0 1 0 0 3 "$(mutant a.rs:1:1:replace_f_with_true MissedMutant)"
-      sleep 30
+      touch "$FAKE_STATE/waiting"; sleep 30
       ;;
     slowlisted)
       # Stopped before it judged one, with the mutants it was to judge listed.
       mkdir -p "$dir"; printf '[1,2,3]' > "$dir/mutants.json"
-      sleep 30
+      touch "$FAKE_STATE/waiting"; sleep 30
       ;;
     slownothing)
       # Stopped before it listed anything.
-      sleep 30
+      touch "$FAKE_STATE/waiting"; sleep 30
       ;;
     slow)
       # It has judged one mutant when the limit comes, and is stopped with a signal that ends it (no trap: a step of a workflow may start with
       # SIGINT ignored, which a shell cannot undo).
       write 1 1 0 0 0 3 "$(mutant a.rs:1:1 CaughtMutant)"
-      sleep 30
+      touch "$FAKE_STATE/waiting"; sleep 30
       ;;
   esac
   exit 0

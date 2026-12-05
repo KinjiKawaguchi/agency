@@ -6,18 +6,6 @@ name: mutation-web
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
-  pull_request:
-    paths:
-      - 'web/src/**'
-      - 'web/mutation/**'
-      - web/package.json
-      - web/package-lock.json
-      - web/stryker.config.json
-      - web/vitest.config.ts
-      - web/vitest.mutation.config.ts
-      - web/scripts/mutate-diff.ts
-      - .github/workflows/mutation-web.yml
-      - '.github/actions/**'
   workflow_call:
 
 permissions:
@@ -31,7 +19,7 @@ jobs:
   mutation-web:
     # The daemon's train drafts run the required checks and nothing else.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
