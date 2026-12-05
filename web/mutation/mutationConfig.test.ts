@@ -25,7 +25,7 @@ describe('the tests as Stryker runs them', () => {
 describe('the limit on the first run of the tests', () => {
   const stryker = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'stryker.config.json'), 'utf8')) as { dryRunTimeoutMinutes?: number }
 
-  // Stryker's own limit is 5 minutes. The first run of all the web tests takes longer than that on a hosted runner, and a run that times out there judges no mutant.
+  // Stryker's own limit is 5 minutes. When no test is near a changed file the first run is every test that reaches it, which takes longer than that on a busy runner, and a run that times out there judges no mutant.
   it('is set, and longer than the five minutes Stryker allows by itself', () => {
     expect(stryker.dryRunTimeoutMinutes).toBeGreaterThan(5)
   })
