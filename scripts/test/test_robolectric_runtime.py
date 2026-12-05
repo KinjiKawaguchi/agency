@@ -161,12 +161,12 @@ case "$(printf '%s' "$FAKE_PLAN" | cut -d, -f"$count")" in fail) exit 22;; wrong
 
 
 class TheFetch(unittest.TestCase):
-    def fetch(self, plan: str, existing: str | None = None) -> tuple[subprocess.CompletedProcess, Path]:
+    def fetch(self, plan: str, existing: str | None = None, pin: str | None = None) -> tuple[subprocess.CompletedProcess, Path]:
         directory = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(['rm', '-rf', str(directory)], check=False))
         workspace = directory / 'workspace'
         (workspace / 'android' / 'gradle').mkdir(parents=True)
-        (workspace / 'android' / 'gradle' / 'robolectric-sdk.sha256').write_text(pin_of('jar'))
+        (workspace / 'android' / 'gradle' / 'robolectric-sdk.sha256').write_text(pin if pin is not None else pin_of('jar'))
         if existing is not None:
             cached = directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar'
             cached.parent.mkdir()
@@ -203,6 +203,17 @@ class TheFetch(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(len((directory / 'urls').read_text().splitlines()), 2)
                 self.assertFalse((directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').exists(), 'a jar that is not the pinned one is removed')
+
+    def test_a_matching_pin_reports_that_no_repository_served_its_jar(self) -> None:
+        result, _ = self.fetch('wrong,wrong')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('no repository served the jar that the pin names', result.stdout)
+
+    def test_a_pin_for_another_version_reports_the_version_update(self) -> None:
+        result, _ = self.fetch('wrong,wrong', pin=pin_of('jar', 'android-all-instrumented-8-y.jar'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('the pin names another version', result.stdout)
+        self.assertIn('set it to the sha256 that Maven Central publishes for android-all-instrumented-9-x.jar', result.stdout)
 
     def test_a_wrong_jar_from_central_is_replaced_by_the_pinned_one_of_the_mirror(self) -> None:
         result, directory = self.fetch('wrong,right')

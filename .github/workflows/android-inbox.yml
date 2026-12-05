@@ -132,7 +132,11 @@ jobs:
             fi
             rm -f "$directory/$name"
           done
-          echo "::error title=Robolectric runtime::no repository served the jar that android/gradle/robolectric-sdk.sha256 pins"
+          if grep -Fq "  $name" "$pin"; then
+            echo "::error title=Robolectric runtime::no repository served the jar that the pin names"
+          else
+            echo "::error title=Robolectric runtime::the pin names another version; set it to the sha256 that Maven Central publishes for $name"
+          fi
           exit 1
       - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
         env:
