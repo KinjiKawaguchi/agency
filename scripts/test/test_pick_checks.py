@@ -325,7 +325,7 @@ class RulesTest(unittest.TestCase):
 
     def test_every_source_with_macos_code_is_named_in_the_list_that_selects_the_macos_tests(self):
         root = Path(__file__).resolve().parents[2]
-        marker = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"')
+        marker = PICK.MACOS_MARKER
         found = [path for path in (root / 'crates').rglob('*') if path.suffix in ('.rs', '.toml') and 'target' not in path.relative_to(root).parts]
         holding = sorted(str(path.relative_to(root)) for path in found if marker.search(path.read_text(errors='replace')))
         self.assertTrue(holding, 'no source holds macOS code: this check reads nothing')
