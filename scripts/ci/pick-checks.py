@@ -47,6 +47,10 @@ DESKTOP_READS = ('testdata/client/**', 'testdata/about.sample.json', 'testdata/l
 # The web's words the desktop generates its own from (desktop/tools/inbox-words.mjs): a change to one runs the desktop's word check, not its build.
 DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges'))
 
+# The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
+# Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
+
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
@@ -87,7 +91,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
 
     # The protocol and what every client reads.
     (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
-    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
     (DESKTOP_READS, ('rust', 'repo', 'desktop') + CLIENTS, 'test data that the tests of every client read, the desktop\'s included'),
     (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area but the desktop read'),
@@ -105,12 +109,16 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      "Japanese words that the Android inbox, the desktop's word check, the iPhone tests and the word check read"),
     (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android inbox, the desktop's word check and the word check read"),
-    (('web/src/i18n/ja/desk.ts',), ('web', 'mutation', 'android', 'repo', 'apple'), 'Japanese words that the Android inbox, the iPhone tests and the word check read'),
-    (('web/src/i18n/*/desk.ts',), ('web', 'mutation', 'android', 'repo'), 'words that the Android inbox and the word check read'),
-    (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'desktop-words', 'repo', 'apple'),
-     "Japanese words that the desktop's word check, the iPhone tests and the word check read"),
-    (('web/src/i18n/*/rootChanges.ts', 'web/src/i18n/format.ts'), ('web', 'mutation', 'desktop-words', 'repo'),
-     "words and their formats that the desktop's word check and the word check read"),
+    (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+     "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read"),
+    (('web/src/i18n/*/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+     "words that the Android words tools, the desktop's word check and the word check read"),
+    (('web/src/i18n/format.ts',), ('web', 'mutation', 'desktop-words', 'repo'), "words and their formats that the desktop's word check and the word check read"),
+    (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo', 'apple'),
+     'Japanese words that the Android words tools, the iPhone tests and the word check read'),
+    (tuple(f'web/src/i18n/*/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo'),
+     'words that the Android words tools and the word check read'),
+    (('web/src/icons/names.ts',), ('web', 'mutation', 'android'), 'the icon names, which the Android words tools read through the words of the icons'),
     (('web/src/i18n/ja/**',), ('web', 'mutation', 'repo', 'apple'), 'Japanese words that the iPhone tests and the word check read'),
     (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),

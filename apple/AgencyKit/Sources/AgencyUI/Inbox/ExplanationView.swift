@@ -4,8 +4,10 @@ import AgencyModel
 import SwiftUI
 
 /// What the author wrote for a reader who knows nothing of the team, drawn in the body of the request in the style of the team's own text: the summary, the background and
-/// the parts. The text is the author's: it is drawn as plain text, never as Markdown, never as a link, never as a control or in the app's own alert styles; only the headings
-/// ("この判断の背景", "なぜ今") are the app's. It can be selected and copied, and nothing in it opens anything. A part of a kind the app does not know has already been left out where it was read.
+/// the parts. The text is the author's: every free text of it (the summary, the background, the title and the text of a part, a cell, a checklist item, a caution, a source) is
+/// drawn through `AuthoredText`, as written and never as Markdown, so that a web address in it is a link to the default browser outside the app and can be selected and copied;
+/// the labels of a change and of bars, and a mock's page, are drawn with no link. It is never a control or in the app's own alert styles; only the headings ("この判断の背景",
+/// "なぜ今") are the app's. A part of a kind the app does not know has already been left out where it was read.
 struct ExplanationView: View {
     let explanation: Explanation
     /// Who wrote it, for the heading of its caution.
@@ -15,7 +17,7 @@ struct ExplanationView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !explanation.summary.isEmpty { Text(verbatim: explanation.summary).font(.body.weight(.semibold)).wrapping() }
+            if !explanation.summary.isEmpty { AuthoredText(text: explanation.summary).font(.body.weight(.semibold)).wrapping() }
             if !explanation.background.isEmpty { BackgroundBlock(background: explanation.background) }
             ForEach(Array(ExplanationFigures.rows(explanation.parts, columns: columns).enumerated()), id: \.offset) { _, row in
                 HStack(alignment: .top, spacing: 12) {
@@ -41,7 +43,7 @@ private struct BackgroundBlock: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Ja.InboxItem.explanationTerms).font(.footnote.weight(.bold)).foregroundStyle(.secondary)
                     ForEach(Array(background.terms.enumerated()), id: \.offset) { _, term in
-                        Text(verbatim: "\(term.term): \(term.meaning)").font(.subheadline).wrapping()
+                        AuthoredText(text: "\(term.term): \(term.meaning)").font(.subheadline).wrapping()
                     }
                 }
             }
@@ -54,7 +56,7 @@ private struct BackgroundBlock: View {
         if !text.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 Text(heading).font(.footnote.weight(.bold)).foregroundStyle(.secondary)
-                Text(verbatim: text).font(.subheadline).wrapping()
+                AuthoredText(text: text).font(.subheadline).wrapping()
             }
         }
     }
@@ -68,19 +70,19 @@ private struct PartBlock: View {
     var body: some View {
         switch part {
         case .text(let title, let text):
-            block(title) { Text(verbatim: text).font(.subheadline).wrapping() }
+            authoredBlock(title) { AuthoredText(text: text).font(.subheadline).wrapping() }
         case .delta(let title, let rows):
-            block(title) { DeltaRows(rows: rows) }
+            authoredBlock(title) { DeltaRows(rows: rows) }
         case .table(let title, let columns, let rows, let recommended):
-            block(title) { TableGrid(columns: columns, rows: rows, recommended: recommended) }
+            authoredBlock(title) { TableGrid(columns: columns, rows: rows, recommended: recommended) }
         case .bars(let title, let items, let decimals, let max, let unit):
-            block(title) { BarRows(items: items, decimals: decimals, max: max, unit: unit) }
+            authoredBlock(title) { BarRows(items: items, decimals: decimals, max: max, unit: unit) }
         case .checklist(let title, let items):
-            block(title) { CheckRows(items: items) }
+            authoredBlock(title) { CheckRows(items: items) }
         case .caution(let text):
-            block(Ja.InboxItem.explanationCaution(author: author)) { Text(verbatim: text).font(.subheadline).wrapping() }
+            block(Ja.InboxItem.explanationCaution(author: author)) { AuthoredText(text: text).font(.subheadline).wrapping() }
         case .source(let text):
-            Text(verbatim: text).font(.footnote).foregroundStyle(.secondary).wrapping()
+            AuthoredText(text: text).font(.footnote).foregroundStyle(.secondary).wrapping()
         case .mock(let title, let html, let fallback):
             // A design's page the author made, in a frame of its own: where the app has no web view the words stand in its place.
             block(Ja.InboxItem.explanationMock(author: author)) {
@@ -96,9 +98,19 @@ private struct PartBlock: View {
         }
     }
 
+    /// A block under a heading of the app (the caution's, the mock's): no link in it but the author's own.
     private func block<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title, !title.isEmpty { Text(verbatim: title).font(.footnote.weight(.bold)).foregroundStyle(.secondary).wrapping() }
+            content()
+        }
+        .card()
+    }
+
+    /// A block under the author's own title, which is the author's text like the rest of the part.
+    private func authoredBlock<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title, !title.isEmpty { AuthoredText(text: title).font(.footnote.weight(.bold)).foregroundStyle(.secondary).wrapping() }
             content()
         }
         .card()
@@ -170,14 +182,14 @@ private struct TableGrid: View {
             }
             GridRow {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
-                    Text(verbatim: column).font(.footnote.weight(index == recommended ? .bold : .regular)).foregroundStyle(index == recommended ? Color.primary : .secondary)
+                    AuthoredText(text: column).font(.footnote.weight(index == recommended ? .bold : .regular)).foregroundStyle(index == recommended ? Color.primary : .secondary)
                         .padding(.horizontal, 4).background(index == recommended ? Color.accentColor.opacity(0.14) : .clear, in: Theme.controlCorner)
                 }
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { index, cell in
-                        Text(verbatim: cell).font(.subheadline.monospacedDigit()).foregroundStyle(index == 0 ? .secondary : .primary).fixedSize(horizontal: false, vertical: true)
+                        AuthoredText(text: cell).font(.subheadline.monospacedDigit()).foregroundStyle(index == 0 ? .secondary : .primary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -223,8 +235,7 @@ private struct CheckRows: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: item.done ? "checkmark.square.fill" : "square").foregroundStyle(item.done ? Color.green : .secondary).accessibilityHidden(true)
-                    (Text(verbatim: item.text) + Text(verbatim: item.done ? Ja.InboxItem.explanationDone : Ja.InboxItem.explanationTodo).foregroundColor(.secondary))
-                        .font(.subheadline).wrapping()
+                    AuthoredText(text: item.text, trailing: item.done ? Ja.InboxItem.explanationDone : Ja.InboxItem.explanationTodo).font(.subheadline).wrapping()
                 }
                 .accessibilityElement(children: .combine)
             }

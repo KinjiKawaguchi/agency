@@ -4,7 +4,17 @@ name: e2e
 # Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
+    inputs:
+      screenshots:
+        description: Keep the screenshots of the screens (the `web-screenshots-N` artifacts)
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Keep the screenshots of the screens (the `web-screenshots-N` artifacts)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +53,7 @@ jobs:
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
           SHARD: ${{ matrix.shard }}/4
+          E2E_SCREENSHOTS: ${{ inputs.screenshots && '1' || '0' }}
         run: npm run e2e -- --shard="$SHARD"
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
@@ -69,7 +80,7 @@ jobs:
         run: |
           set -o pipefail
           /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
-      - if: always() && steps.web.outputs.present == 'true'
+      - if: always() && steps.web.outputs.present == 'true' && inputs.screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-screenshots-${{ matrix.shard }}
