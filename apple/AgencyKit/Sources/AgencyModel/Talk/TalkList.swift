@@ -62,6 +62,15 @@ public enum TalkList {
         (agents.count, agents.filter(\.isAwaitingReply).count)
     }
 
+    /// The replies not read in the whole list, as the node counts them: the sum over every agent listed, not over what a search or a chosen team leaves, and only when the node gave a
+    /// number for every one of them (0 is a number) and every team was read. A partial sum is a floor that must not look like the total. `nil` otherwise; a head draws none for 0.
+    public static func totalUnread(_ agents: [TalkableAgent], unavailable: [UnreadTeam]) -> Int? {
+        guard unavailable.isEmpty, !agents.isEmpty else { return nil }
+        let counts = agents.compactMap(\.unread)
+        guard counts.count == agents.count else { return nil }
+        return counts.reduce(0, +)
+    }
+
     private static func fold(_ text: String) -> String { text.precomposedStringWithCompatibilityMapping.lowercased() }
 }
 
