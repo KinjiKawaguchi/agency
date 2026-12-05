@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(group.getByRole('listitem').first()).toContainText('Add member Carol (carol)')
       await expect(group.getByRole('listitem').first()).toContainText('Signed on the root key’s node: agency root-sign')
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/rootchanges-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/rootchanges-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }
@@ -56,7 +56,7 @@ for (const [theme, viewport] of [['light', VIEWPORTS[0]], ['dark', VIEWPORTS[1]]
       await expect(page.getByRole('button', { name: 'The codes match: approve it' })).toBeDisabled()
       expect(await pageScrollsSideways(page)).toBe(false)
       await message.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${DIRECTORY}/rootchanges-pending-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/rootchanges-pending-${theme}-${viewport.name}.png`, animations: 'disabled' })
     } finally {
       await phoneContext.close()
     }

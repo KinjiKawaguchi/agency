@@ -8,6 +8,12 @@ extension Ja {
         public static let discard = "破棄"
         /// The decision was signed but could not be written to the device, so it was not accepted and nothing was sent.
         public static let notKept = "このアプリに決定を残せなかったため、送っていません。もう一度お試しください。"
+        /// A kept decision on its way to the node, and one that waits for its next try.
+        public static let sending = "送信中…"
+        public static func retrying(nextInSeconds seconds: Int) -> String {
+            if seconds <= 1 { return "まだ送れていません。まもなく再送します。" }
+            return "まだ送れていません。次の再送は " + (seconds < 60 ? "1 分以内" : "\((seconds + 30) / 60) 分後") + " です。"
+        }
         public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"
     }
 }

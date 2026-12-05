@@ -160,17 +160,27 @@ case "$(printf '%s' "$FAKE_PLAN" | cut -d, -f"$count")" in fail) exit 22;; wrong
 
 
 class TheFetch(unittest.TestCase):
-    def fetch(self, plan: str) -> tuple[subprocess.CompletedProcess, Path]:
+    def fetch(self, plan: str, existing: str | None = None) -> tuple[subprocess.CompletedProcess, Path]:
         directory = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(['rm', '-rf', str(directory)], check=False))
         workspace = directory / 'workspace'
         (workspace / 'android' / 'gradle').mkdir(parents=True)
         (workspace / 'android' / 'gradle' / 'robolectric-sdk.sha256').write_text(pin_of('jar'))
+        if existing is not None:
+            cached = directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar'
+            cached.parent.mkdir()
+            cached.write_text(existing)
         (directory / 'bin').mkdir()
         (directory / 'bin' / 'curl').write_text(FAKE_CURL)
         (directory / 'bin' / 'curl').chmod(0o755)
         result = run_step(FETCH_STEP, directory, workspace, VERSION='9-x', FAKE_PLAN=plan, FAKE_DIRECTORY=str(directory), PATH=f'{directory / "bin"}:{os.environ["PATH"]}')
         return result, directory
+
+    def test_an_existing_pinned_jar_skips_curl(self) -> None:
+        result, directory = self.fetch('fail', existing='jar')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((directory / 'urls').exists())
+        self.assertEqual((directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').read_text(), 'jar')
 
     def test_central_is_asked_first_and_nothing_else_when_it_serves_the_pinned_jar(self) -> None:
         result, directory = self.fetch('right')

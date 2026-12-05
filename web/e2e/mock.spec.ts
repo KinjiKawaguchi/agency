@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // A request's mock is drawn by a page of the node's own, in a frame that has an opaque origin, which puts the author's HTML (cleaned) in a frame with an empty sandbox. These specs run it in a real
 // browser against the built client, with a server of the test's own standing for "the network": nothing the mock holds (a link, a refresh, a preconnect, a form, a picture, a stylesheet, a frame) may
@@ -153,7 +153,7 @@ test.describe('the mock of a request', () => {
         await page.locator('iframe[title="Lead’s mock"]').scrollIntoViewIfNeeded()
         // The frame is painted by a process of its own: the screenshot waits for it.
         await page.waitForTimeout(600)
-        await page.screenshot({ path: `${DIRECTORY}/mock-${theme}-${name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/mock-${theme}-${name}.png`, animations: 'disabled' })
       })
     }
   }
