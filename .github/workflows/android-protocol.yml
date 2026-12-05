@@ -96,12 +96,13 @@ jobs:
         run: |
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
+      - name: Test the host bindings
+        run: python3 tools/build.py host
+      # It boots on one core while Gradle builds the APKs on the others: two cores of four for the boot slowed every Gradle task by half.
       - name: Start the 16 KB emulator
         run: tools/runtime.sh boot
-      - name: Test the host bindings and build both APK variants
-        run: |
-          python3 tools/build.py host
-          python3 tools/build.py android
+      - name: Build both APK variants
+        run: python3 tools/build.py android
       - name: Check size, ELF and ZIP alignment, and rejection tests
         run: |
           python3 tools/measure.py

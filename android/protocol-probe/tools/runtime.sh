@@ -64,7 +64,7 @@ start_emulator() {
     --device pixel_2 --path "$ANDROID_AVD_HOME/device" > "$output/logs/avd.log" 2>&1
   adb start-server
   nohup "$sdk/emulator/emulator" @protocol16k -no-window -no-audio -no-snapshot \
-    -no-boot-anim -no-metrics -accel on -gpu swiftshader -cores 2 -memory 2048 \
+    -no-boot-anim -no-metrics -accel on -gpu swiftshader -cores 1 -memory 2048 \
     -ports 4720,4721 -feature '-Vulkan,-GnssGrpcV1,-ModemSimulator,-NetsimWebUi,-NetsimCliUi' \
     > "$output/logs/emulator.log" 2>&1 < /dev/null &
   emulator_pid=$!
