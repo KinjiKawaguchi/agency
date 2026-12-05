@@ -47,6 +47,11 @@ change it tests. Caching one artifact does not help, because any artifact the ca
   tries to read them and to reach the node, and fails if any attempt works.
 - Limits per container (CPU, memory, processes) and a cap on how many run at once, so that the members' sessions and the node keep their share.
 - Runner-side admission checks.
+- `AGENCY_RUST_CACHE=off` in a runner's environment turns the Rust build cache off there (`.github/actions/setup-rust`): it is neither restored
+  nor saved, and the job builds the dependencies itself. Unset, or any other value, keeps the cache. The freccia runners set it: there the
+  347 MB cache came down at 2.6 to 2.9 MB/s (112 to 125 s), while building without it took no longer than with it (`rust / test` built in
+  169 to 228 s without the cache and in 177 to 188 s with it, on 2026-12-05). Remove it from a runner's environment when its download
+  is fast again; no change to the repository is needed.
 - A job gets no secret that a hosted job does not get, and its `GITHUB_TOKEN` is read-only. `scripts/test/test_self_hosted_routing.py` checks, over all the workflows (`.yml` and `.yaml`), what a job must meet unless its `runs-on` is plainly a GitHub-hosted label (a literal `ubuntu-*`, `windows-*` or `macos-*` label, or a matrix of such literals; an expression, an input, any other label or a runner group is judged):
   - its workflow is started only by `push`, `merge_group`, `pull_request` or `workflow_dispatch`; a reusable workflow qualifies only when every workflow that calls it does;
   - it declares `permissions` with no write scope and no `id-token`, and for a reusable workflow the grant of each call counts too (a reusable job's token is capped by its caller's grant, and a reusable workflow without `permissions` inherits it);
