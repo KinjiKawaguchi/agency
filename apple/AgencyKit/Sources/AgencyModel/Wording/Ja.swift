@@ -36,6 +36,10 @@ public enum Ja {
         }
 
         public static func neverRead(reason: String) -> String { "このチームのノードはまだ読めていません: \(NodeLabel.shown(reason))" }
+
+        /// The one line over the inbox (`InboxNotice`), the web's words.
+        public static func noticeCopy(when: String) -> String { "\(when) に読んだ写し" }
+        public static let noticeUnread = "まだ読めていません"
     }
 
     public enum Paper {
