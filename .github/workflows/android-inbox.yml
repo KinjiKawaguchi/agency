@@ -115,11 +115,12 @@ jobs:
           test -n "$versions"
           test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
           printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+      # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
       - name: Cache the Robolectric runtime
         id: robolectric-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/robolectric-sdk
+          path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
           key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
       - name: Fetch the Robolectric runtime that is not cached
         if: steps.robolectric-cache.outputs.cache-hit != 'true'
@@ -127,7 +128,7 @@ jobs:
           VERSION: ${{ steps.robolectric-version.outputs.version }}
         run: |
           set -euo pipefail
-          directory="$RUNNER_TEMP/robolectric-sdk"
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
           name="android-all-instrumented-$VERSION.jar"
           pin="$PWD/android/gradle/robolectric-sdk.sha256"
           mkdir -p "$directory"
@@ -149,7 +150,7 @@ jobs:
           CACHE_HIT: ${{ steps.robolectric-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          directory="$RUNNER_TEMP/robolectric-sdk"
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
           pin="$PWD/android/gradle/robolectric-sdk.sha256"
           test "$(wc -l < "$pin")" -eq 1
           (cd "$directory" && sha256sum --check --strict "$pin")

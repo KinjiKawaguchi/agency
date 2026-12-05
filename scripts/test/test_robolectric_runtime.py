@@ -32,7 +32,7 @@ GRADLE_STEPS = [name for name in ORDER if isinstance(name, str) and (name.starts
 
 
 def run_step(name: str, directory: Path, workspace: Path = ROOT, **environment: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, 'RUNNER_TEMP': str(directory), 'GITHUB_OUTPUT': str(directory / 'output'), 'GITHUB_ENV': str(directory / 'env'),
+    env = {**os.environ, 'GRADLE_USER_HOME': str(directory), 'GITHUB_OUTPUT': str(directory / 'output'), 'GITHUB_ENV': str(directory / 'env'),
            'GITHUB_STEP_SUMMARY': str(directory / 'summary'), **environment}
     return subprocess.run(['bash', '-c', STEPS[name]['run']], cwd=workspace, env=env, capture_output=True, text=True, check=False)
 
@@ -74,6 +74,14 @@ class TheSteps(unittest.TestCase):
         self.assertEqual(STEPS[FETCH_STEP]['if'], "steps.robolectric-cache.outputs.cache-hit != 'true'")
         self.assertIn('set -euo pipefail', STEPS[FETCH_STEP]['run'])
         self.assertIn('curl --fail ', STEPS[FETCH_STEP]['run'], 'curl retries a refusal (HTTP 429) only when it counts it as a failure')
+
+    def test_the_cache_and_the_steps_use_one_directory_whose_path_is_the_same_on_every_runner(self) -> None:
+        # A cache is found only by the key and the same paths: runner.temp is /home/runner/work/_temp on a hosted runner and elsewhere on freccia, so a cache
+        # saved on one was not found on the other. GRADLE_USER_HOME is the same path on both (the Gradle cache is shared the same way).
+        self.assertEqual(STEPS[CACHE_STEP]['with']['path'], '${{ env.GRADLE_USER_HOME }}/robolectric-sdk')
+        for name in (FETCH_STEP, POINT_STEP):
+            self.assertIn('directory="$GRADLE_USER_HOME/robolectric-sdk"', STEPS[name]['run'])
+            self.assertNotIn('RUNNER_TEMP', STEPS[name]['run'])
 
     def test_the_check_has_no_condition_so_a_hit_and_a_miss_are_both_checked(self) -> None:
         self.assertNotIn('if', STEPS[POINT_STEP])
