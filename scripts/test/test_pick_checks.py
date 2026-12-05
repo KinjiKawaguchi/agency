@@ -87,6 +87,7 @@ EXAMPLES = {
     'the desktop client': ('desktop/README.md', {'desktop'}),
     'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
+    'read by Rust tests and by the Apple tests that pin a number of the protocol to its text': ('docs/protocol.md', {'rust', 'repo', 'apple'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
     'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
