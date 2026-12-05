@@ -20,6 +20,12 @@ inputs:
   shared-key:
     description: A cache key shared by jobs that build the same thing. Empty keeps the key of the job.
     default: ''
+  workspaces:
+    description: >-
+      The Cargo workspaces whose build is cached, one `<workspace> -> <target directory>` per line, as Swatinem/rust-cache reads it. Empty is the
+      workspace at the top of the repository and its `target` directory. A workspace that builds into another directory (CARGO_TARGET_DIR) names it, as a
+      path from the workspace's own directory (the cache joins the two).
+    default: ''
 
 runs:
   using: composite
@@ -29,8 +35,21 @@ runs:
         toolchain: stable
         components: ${{ inputs.components }}
         targets: ${{ inputs.targets }}
-    - if: inputs.cache == 'true'
+    # A runner that downloads the cache more slowly than it builds without it says so with AGENCY_RUST_CACHE=off in its own environment
+    # (docs/ci-runners.md): there the cache is neither restored nor saved. Unset, or any other value, keeps the cache. A shell reads it
+    # because the `env` context holds only what a workflow sets, not the runner's environment.
+    - id: runner
+      shell: bash
+      run: |
+        if [ "${AGENCY_RUST_CACHE:-}" = off ]; then
+          echo "This runner turns the Rust cache off (AGENCY_RUST_CACHE=off): it is neither restored nor saved."
+          echo "cache=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "cache=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: inputs.cache == 'true' && steps.runner.outputs.cache == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         shared-key: ${{ inputs.shared-key }}
+        workspaces: ${{ inputs.workspaces }}
         save-if: ${{ inputs.save-cache == 'main' && github.ref == 'refs/heads/main' }}

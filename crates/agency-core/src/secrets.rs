@@ -15,9 +15,10 @@
 //!   kept, and a long run of base64 or hex ([`runs`]).
 //!
 //! The node holds more than the harness, and these hold once it does too (AgencyRed's classes for agency#2006): every
-//! reading is also made of the text in NFKC with the characters that show nothing taken out, and of the text
-//! percent-decoded once ([`unhide`]); the marker tokens are also read with the punctuation between their groups taken
-//! out ([`markers`]); and a Basic authorization is held as a bearer token is ([`named`]).
+//! reading is also made of the text in NFKC with the characters that show nothing taken out and the letters that
+//! look Latin read as Latin ([`lookalikes`]), and of the text with its escapes undone ([`unhide`]); the marker tokens
+//! are also read with the punctuation between their groups taken out, and with any sign between their groups
+//! skipped ([`markers`]); and a Basic authorization and a URL's user and password are held ([`named`]).
 //!
 //! The rule is a tripwire, not the gate: a secret written backwards, encoded, far from its name, or split over two
 //! messages passes it. The gate is that an agent message is held and refused whole, and that the agent's frame tells it
@@ -27,16 +28,17 @@
 //! are those of JavaScript's `\s`, which a runtime's rule may be written with, and a gap that is counted ("at most
 //! 12", "at most 20") is counted as JavaScript counts it, in UTF-16 units.
 
+mod lookalikes;
 mod markers;
 mod named;
 mod runs;
 mod unhide;
 
-/// Whether `text` looks as if it holds a secret: as it was written or percent-decoded once, and each of those as
+/// Whether `text` looks as if it holds a secret: as it was written or with its escapes undone, and each of those as
 /// written or once what hides a secret is undone ([`unhide`]). Every further reading only adds what the first holds,
 /// so the rule is never looser than the harness's.
 pub fn looks_secret(text: &str) -> bool {
-    let decoded = unhide::percent_decoded(text);
+    let decoded = unhide::unescaped(text);
     [text, decoded.as_str()]
         .iter()
         .any(|reading| holds_secret(reading) || holds_secret(&unhide::shown(reading)))
@@ -48,6 +50,8 @@ fn holds_secret(text: &str) -> bool {
     let bare = without_breaks(text);
     markers::any(&bare)
         || markers::any_squeezed(text)
+        || markers::any_loose(text)
+        || named::has_url_credentials(text)
         || named::has_bearer_token(text)
         || named::has_basic_credentials(text)
         || named::has_named_key(text)
