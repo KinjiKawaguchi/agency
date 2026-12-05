@@ -36,6 +36,7 @@ pub mod funding_forecast;
 pub mod funding_overview;
 pub mod funding_pick;
 pub mod funding_read;
+pub mod funding_window;
 pub mod guest_push;
 pub mod guest_reads;
 pub mod guests;

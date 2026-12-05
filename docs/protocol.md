@@ -1469,7 +1469,17 @@ The types are in `agency-proto` (`client.rs`) and generated into `bindings/`.
 
 Errors are `{ "error": <text> }`. JSON answers carry `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
-Funding: each configured source (`id`, `label`, `kind` `subscription` or `apiKey`, optional `usageFile`, optional `collector`) is reported with the usage windows its file holds (`fiveHour` and `sevenDay`, each with `lengthHours`, `utilization` as a rounded percent, and `resetsAt`) and `readAt`, the time the file was last written. A missing or malformed file reports no windows. A source with a `collector` (`{ "type": "claude", "configDir"? }` or `{ "type": "codex", "codexHome"?, "command"? }`, which name where a login lives and hold no secret) has the node write the file itself, at most every 5 minutes; see "AI subscriptions and their usage" in [install.md](install.md). The node reads a collector's token only to ask its own subscription for its usage, and never stores, logs, or sends it anywhere else.
+Funding: each configured source (`id`, `label`, `kind` `subscription` or `apiKey`, optional `usageFile`, optional `collector`) is reported with the usage windows its file holds (`fiveHour` and `sevenDay`, each with `lengthHours`, `utilization` as a rounded percent, and `resetsAt`) and `readAt`, the time the file was last written. Each window also carries its `forecast` (see "Where a window is going"). A missing or malformed file reports no windows. A source with a `collector` (`{ "type": "claude", "configDir"? }` or `{ "type": "codex", "codexHome"?, "command"? }`, which name where a login lives and hold no secret) has the node write the file itself, at most every 5 minutes; see "AI subscriptions and their usage" in [install.md](install.md). The node reads a collector's token only to ask its own subscription for its usage, and never stores, logs, or sends it anywhere else.
+
+### Where a window is going
+
+Each window of `Me.funding` (`fiveHour` and `sevenDay`) carries `forecast: { projectedAtReset, fullAt?, status }`, which the node works out when it answers, so that a client draws the node's words for it and holds no cut of its own. It is only in the node's own answer to its client: what a node tells another node (`funding`, `FundingReading`) has none.
+
+- The pace is the use so far over the part of the window that has passed: `elapsed` is the window's length less the time to `resetsAt`, kept between 0 and the length. With `elapsed` at least **2%** of the length and a use above 0, `projectedAtReset` is `utilization × length ÷ elapsed`, rounded to a whole percent, and it can pass 100. With less of the window passed, or nothing used, there is no pace to take and the window is taken to end where it stands (`projectedAtReset` is `utilization`).
+- `status` is `willRunOut` when the window is full (`utilization` 100) or its pace ends above 100; `unused` when there is a pace and it ends below **85%**; and `onPace` otherwise (a pace that ends at exactly 85 or exactly 100 is on pace). The two cuts are the node's own: a client never says them, and the words for each status are the client's.
+- `fullAt` is when the window is full at that pace, left out when it is full already or does not run out before its reset.
+- A window whose `resetsAt` has passed (the reading is out of date and says nothing of the window that runs now) has no `forecast`, and neither has one whose length is 0. A client shows it as it shows a window with no reading.
+- An older node leaves `forecast` out, which means it did not say, so a client of that node shows the window's use and no verdict.
 
 ### Push notifications
 

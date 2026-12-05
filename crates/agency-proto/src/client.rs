@@ -347,7 +347,7 @@ pub enum FundingKind {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[ts(export, optional_fields)]
 pub struct UsageWindow {
     pub name: UsageWindowName,
     /// The window's length: 5 for `fiveHour`, 168 for `sevenDay`.
@@ -355,6 +355,36 @@ pub struct UsageWindow {
     /// Percent of the window used, rounded to an integer.
     pub utilization: u32,
     pub resets_at: Timestamp,
+    /// Where the window is going, as the node's own client answer gives it (`Me.funding`); left out of what a node
+    /// tells another node, and when the window's reset has passed (the reading is out of date).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast: Option<WindowForecast>,
+}
+
+/// What a window's use so far says of its reset (docs/protocol.md, "Where a window is going").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct WindowForecast {
+    /// Percent of the window used at its reset if the pace so far holds, rounded to an integer; it can pass 100.
+    pub projected_at_reset: u32,
+    /// When the window is full at that pace, when that is before its reset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_at: Option<Timestamp>,
+    pub status: WindowStatus,
+}
+
+/// Whether the use of a window will leave some of it unused, will use it, or will pass it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum WindowStatus {
+    /// The window will end with a good part of it unused.
+    Unused,
+    /// The window will be used about as it is meant to be.
+    OnPace,
+    /// The window will be full before it resets.
+    WillRunOut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
