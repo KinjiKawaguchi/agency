@@ -80,7 +80,7 @@
 (* code), the other nodes, a stop at any step but the run's, and the       *)
 (* client.                                                                 *)
 (***************************************************************************)
-EXTENDS Naturals, FiniteSets
+EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS
     SeatA,    \* the links the owner may make for one seat, each one new
@@ -99,6 +99,10 @@ VARIABLES now, st, madeAt, redeemedAt, key, redeems, made, held, run, members
 vars == <<now, st, madeAt, redeemedAt, key, redeems, made, held, run, members>>
 
 NoKey == "none"
+
+(* The keys a browser may make are alike: no rule reads one apart from another, only whether two are the same. TLC checks one
+   order of them. The liveness configuration does not use this: TLC's check of a property is not sound with symmetry. *)
+KeySymmetry == Permutations(Keys)
 
 (* The time the owner has to confirm a redeemed claim has run out, the end itself included. *)
 Ended(l) == redeemedAt[l] + Days <= now
