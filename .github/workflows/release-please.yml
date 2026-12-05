@@ -44,8 +44,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { component: agency, manifest: Cargo.toml, lock: Cargo.lock }
-          - { component: desktop, manifest: desktop/Cargo.toml, lock: desktop/Cargo.lock }
+          - { component: agency, manifests: 'Cargo.toml crates/agency-client-protocol/Cargo.toml', locks: 'Cargo.lock crates/agency-client-protocol/Cargo.lock' }
+          - { component: desktop, manifests: desktop/Cargo.toml, locks: desktop/Cargo.lock }
     steps:
       # The release pull requests are one for the node, one for the Apple apps, and one each for the Android and
       # desktop apps; this leg's lock file belongs to the one of its component, if it is open.
@@ -66,22 +66,29 @@ jobs:
         with:
           toolchain: stable
       - if: steps.pr.outputs.branch != ''
-        name: Update the workspace crates' versions in ${{ matrix.lock }}
+        name: Update the workspace crates' versions in ${{ matrix.locks }}
         env:
-          MANIFEST: ${{ matrix.manifest }}
-        run: cargo update --workspace --manifest-path "$MANIFEST"
+          MANIFESTS: ${{ matrix.manifests }}
+        run: |
+          # The crate of the client protocol is a workspace of its own, with a lock file that names the version of agency-proto: a lock file that is not
+          # brought up to date makes every `cargo build --locked` of it fail on the release pull request.
+          read -ra manifests <<<"$MANIFESTS"
+          for manifest in "${manifests[@]}"; do
+            cargo update --workspace --manifest-path "$manifest"
+          done
       - if: steps.pr.outputs.branch != ''
         name: Commit it to the release pull request
         env:
-          LOCK: ${{ matrix.lock }}
+          LOCKS: ${{ matrix.locks }}
         run: |
-          if git diff --quiet -- "$LOCK"; then
-            echo "$LOCK is already up to date"
+          read -ra locks <<<"$LOCKS"
+          if git diff --quiet -- "${locks[@]}"; then
+            echo "$LOCKS is already up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: update $LOCK for the release" -- "$LOCK"
+          git commit -m "chore: update the lock files for the release" -- "${locks[@]}"
           git push
 
   # A release pull request is opened and updated with the workflow's own token, and the runs that its pushes start (the pull_request event, by
