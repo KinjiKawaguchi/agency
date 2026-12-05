@@ -1,8 +1,9 @@
 # Workflows
 
-Every file in this folder has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_readme.py`
-fails for a workflow with no row, a row for a file that is not here, and a row whose triggers are not the file's, so a change to a workflow's triggers
-changes this file in the same pull request.
+Every file of `.github/workflows/` has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_table.py`
+fails for a workflow with no row, a row for a file that is not there, and a row whose triggers are not the file's, so a change to a workflow's triggers
+changes this file in the same pull request. This file is not in `.github/workflows/` because a change there needs a token with the workflow scope, which the
+merge daemon's runner does not have: a table of every workflow, edited by every change that adds one, would keep trains from merging.
 
 How they fit together:
 
