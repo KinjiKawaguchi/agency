@@ -22,8 +22,8 @@ struct MessageRow: View {
             owner(text: text, time: at.date, kept: nil)
         case .item(.reply(_, let at, let text, _)):
             reply(at.date) {
-                // Plain text: a reply is never read as HTML, no link in it is fetched or opened, and what hides or reorders text is already `?`.
-                Text(verbatim: text).font(.body).multilineTextAlignment(.leading).wrapping()
+                // Never read as Markdown or HTML: an address in it is a link only as `LinkedText` allows, opened in the default browser; what hides or reorders text is already `?`.
+                AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping()
             }
         case .item(.held(_, let at, _)):
             reply(at.date) { held }
@@ -34,7 +34,7 @@ struct MessageRow: View {
 
     private func owner(text: String, time: Date, kept: PendingMessage?) -> some View {
         entryLayout(who: Ja.Talk.youWrote, time: time, face: Face(label: Ja.Talk.youWrote, kind: .human, size: .small), isOwners: true, isKept: kept != nil) {
-            Text(text).font(.body).multilineTextAlignment(.leading).wrapping()
+            AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping()
             if let line { status(line) }
             if let kept { keptButtons(kept) }
         }
@@ -57,12 +57,19 @@ struct MessageRow: View {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contextMenu { copyButton }
         }
         .padding(.vertical, 14)
         .padding(.leading, isOwners ? Theme.rowInset : 0)
         .overlay(alignment: .leading) { if isOwners { Theme.gaugeFrame.frame(width: 2) } }
         .overlay(alignment: .bottom) { EntryDivider(isDashed: isKept) }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The whole message, as written, for the pasteboard: a long press selects words, and this takes all of them. A reply held back has no words and no menu.
+    @ViewBuilder
+    private var copyButton: some View {
+        if let words = entry.copyText { Button(Ja.Talk.copyMessage) { Pasteboard.copy(words) } }
     }
 
     /// Where a message stands: in the warning colour with a rule at its left when the node refused it or let it expire, or it was refused for good here.

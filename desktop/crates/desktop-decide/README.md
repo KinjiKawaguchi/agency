@@ -35,4 +35,4 @@ cargo test -p desktop-decide
 CI=true python ci/decide_mutants.py
 ```
 
-`ci/decide_mutants.py` (run by `ci/mutants.py` in CI) breaks each deciding line and requires the test that protects it to fail. The model and its deliberate breaks (`spec/desktop-deciding/breaks.json`) are checked with TLC as `scripts/ci/check_tla.py` checks the owner-change model.
+`ci/decide_mutants.py` (its own job of `desktop-mutants.yml` in CI) breaks each deciding line and requires the test that protects it to fail. The model and its deliberate breaks (`spec/desktop-deciding/breaks.json`) are checked with TLC as `scripts/ci/check_tla.py` checks the owner-change model.
