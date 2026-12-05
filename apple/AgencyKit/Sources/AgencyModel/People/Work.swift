@@ -11,7 +11,7 @@ public enum Work {
     }
 
     public static func blockedTotal(_ epic: EpicForecast) -> Int {
-        epic.blocked.reduce(0) { $0 + $1.count }
+        WireNumber.sum(epic.blocked.map(\.count))
     }
 
     /// The bar of an epic, left to right. Segments with nothing in them are dropped, which also covers counts that overlap.
@@ -21,7 +21,7 @@ public enum Work {
             Segment(kind: .done, count: epic.done),
             Segment(kind: .doing, count: epic.doing),
             Segment(kind: .blocked, count: blocked),
-            Segment(kind: .rest, count: epic.total - epic.done - epic.doing - blocked),
+            Segment(kind: .rest, count: WireNumber.remaining(epic.total, less: epic.done, epic.doing, blocked)),
         ].filter { $0.count > 0 }
     }
 
