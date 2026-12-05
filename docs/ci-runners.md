@@ -14,14 +14,15 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 
 The runners on freccia have three labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the web tests, the proofs). `agency-mutants` is for
 the advisory jobs that hold a runner for tens of minutes, the shards of the Rust mutants and the web mutants, so that the twelve shards of one pull request never hold the slots
-that the required checks of a train wait for. `freccia-small` is for the jobs that run seconds and only read the event or a small file, so that they never wait in the queue
-behind a Rust or a web job:
+that the required checks of a train wait for. `freccia-small` is for the jobs that run seconds to a few minutes and need little memory (they read the event or a small file, or run
+shell and Python tests), so that they never wait in the queue behind a Rust or a web job:
 
 | job | workflow |
 |---|---|
 | `changes`, `pr-result` | `pr.yml` |
 | `pr-changes` | `pr-changes.yml` |
 | `conflict-markers`, `words`, `vectors-append-only`, `doc-translations` | `repo.yml` |
+| `linux-scripts`, `linux-release-scripts`, `linux-packaging-scripts` | `repo.yml` |
 | `workflow-lint` | `workflows.yml` |
 | `criteria-held` | `criteria.yml` |
 | `apple-scripts` | `apple.yml` |
