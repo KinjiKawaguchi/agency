@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot } from './helpers'
 
 // A request that carries an explanation is drawn as the author wrote it: the summary, the background and the parts, in the first post of the open request, with the web
 // addresses of its free texts as links (agency#2307). CI keeps a screenshot of each width in both themes, so that a reviewer sees how the parts and their links lay out on a
@@ -54,7 +54,7 @@ for (const width of WIDTHS) {
       await expect(body.locator('a')).toHaveText(['https://example.com/acme/app/pull/12', 'https://report.example/q4'])
       await expect(body.getByText(/javascript:alert\(1\) and file:\/\/\/etc\/hosts/)).toBeVisible()
       await body.scrollIntoViewIfNeeded()
-      await page.screenshot({ path: `${DIRECTORY}/explanation-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/explanation-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
     })
   }
 }
