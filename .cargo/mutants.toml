@@ -8,3 +8,7 @@ test_workspace = true
 # it. An entry is a change anyone reads in the pull request that adds it; the list stays short.
 exclude_re = [
 ]
+
+# cfg(kani) only: checked by Kani and its covers, not by cargo test. The proof harnesses are compiled only under cfg(kani), so no test can fail on a mutant of them
+# (docs/proto-proofs.md lists the breaks each harness must fail), and a mutant of one is not worth a test.
+exclude_globs = ["crates/agency-proto/src/proofs/**"]
