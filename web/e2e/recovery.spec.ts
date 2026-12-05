@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(notice).toContainText('agency root-cancel-recovery --org acme')
       await expect(notice.getByRole('button')).toHaveCount(0)
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/recovery-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/recovery-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // What the person is told about this browser's key, in a real browser: that it may be removed, and that an earlier one is gone.
 
@@ -55,6 +55,6 @@ for (const view of [
     await expect(page.getByLabel('Pairing code of this device')).toHaveText(CODE)
     expect(await page.getByLabel('Pairing code of this device').textContent()).not.toBe(first)
     await expect(page.getByRole('alert').filter({ hasText: 'earlier key is gone' })).toBeVisible()
-    await page.screenshot({ path: `e2e-screenshots/key-lost-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/key-lost-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
   })
 }

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -39,7 +39,7 @@ for (const state of STATES) {
         expect(await pageScrollsSideways(page)).toBe(false)
         // The page is scrolled so that the meter is clear of the fixed header, and the screenshot is of the page's visible area around it.
         await meter.evaluate((element) => element.scrollIntoView({ block: 'center' }))
-        await page.screenshot({ path: `${DIRECTORY}/budget-${state.name}-${theme}-${viewport.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/budget-${state.name}-${theme}-${viewport.name}.png`, animations: 'disabled' })
       })
     }
   }
