@@ -180,7 +180,7 @@ What a node measures of itself, kept on the node and read only by its owner (`/a
 
 ## Menu and screen names (Japanese)
 
-The web's main menu has four entries, in this order: Inbox (インボックス), Talk (会話), Organization (組織) and Settings (設定). The pages that have no entry of their own yet are listed in the menu of 組織. The English names stay as they are. The Japanese ones say what a screen is for: Decisions (インボックス), Overview (チームの状況), Participants and work (メンバーの作業状況), Units (単位: the org screen), Organization (組織), Results (成果), Costs (費用), Evaluation (評価), Live (ライブ), Outcomes (KPI), Settings (設定), whose rows are in four groups: Security (セキュリティ: the browsers and apps that sign, 署名に使うブラウザとアプリ, and confirming before deciding, 決める前の確認), Connections (つながり: the home node), Notifications (通知) and Display (表示), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられるエージェント).
+The web's main menu has four entries, in this order: Inbox (インボックス), Talk (会話), Organization (組織) and Settings (設定). The pages that have no entry of their own yet are listed in the menu of 組織. The English names stay as they are. The Japanese ones say what a screen is for: Inbox (インボックス), Overview (チームの状況), Participants and work (メンバーの作業状況), Units (単位: the org screen), Organization (組織), Results (成果), Costs (費用), Evaluation (評価), Live (ライブ), Outcomes (KPI), Settings (設定), whose rows are in four groups: Security (セキュリティ: the browsers and apps that sign, 署名に使うブラウザとアプリ, and confirming before deciding, 決める前の確認), Connections (つながり: the home node), Notifications (通知) and Display (表示), Members (組織のメンバー), History (組織の変更履歴), Talk (会話), whose page lists the agents you can talk to (話しかけられるエージェント).
 
 ## Counting (数え方)
 
