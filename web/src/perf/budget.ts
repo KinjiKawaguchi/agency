@@ -6,6 +6,8 @@
 // is held to that chunk's own limit, never to the weight of all the other screens: the total of all the script is a ceiling with
 // room, looked at when a release is made, so that no feature has to move it.
 
+import type { Growth } from './growth.ts'
+
 export interface Asset {
   /** The file name under dist/assets, with its hash. */
   file: string
@@ -29,6 +31,8 @@ export interface Budget {
   totalJsGzip: number
   /** Milliseconds from the navigation to the first request drawn on the desk, in the fixed setup of e2e/load.spec.ts (median). */
   firstDeskMs: { cold: number; warm: number }
+  /** What one pull request may add to the weight, against the base it is made on (check-growth.ts). The base's number is the one that holds. */
+  growth: Growth
 }
 
 /** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`. */
@@ -38,7 +42,16 @@ export type BudgetFiles = Readonly<Record<string, string>>
  * The limits are one to a file, each file one whole number, so that two pull requests that raise different limits edit different
  * files and merge without a conflict (the rows of one file next to each other conflict, though the two disagree about nothing).
  */
-const SCALAR_LIMITS = ['initialJsGzip', 'initialCssGzip', 'loadDefaultGzip', 'totalJsGzip', 'firstDeskColdMs', 'firstDeskWarmMs'] as const
+const SCALAR_LIMITS = [
+  'initialJsGzip',
+  'initialCssGzip',
+  'loadDefaultGzip',
+  'totalJsGzip',
+  'firstDeskColdMs',
+  'firstDeskWarmMs',
+  'growthInitialJsGzip',
+  'growthLoadGzip',
+] as const
 
 function limitOf(path: string, text: string): number {
   const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (milliseconds for the first desk).`)
@@ -76,6 +89,7 @@ export function budgetFromFiles(files: BudgetFiles): Budget {
     loadDefaultGzip: limit('loadDefaultGzip'),
     totalJsGzip: limit('totalJsGzip'),
     firstDeskMs: { cold: limit('firstDeskColdMs'), warm: limit('firstDeskWarmMs') },
+    growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip') },
   }
 }
 
@@ -103,7 +117,7 @@ export function loadOf(asset: Asset, byFile: ReadonlyMap<string, Asset>): { gzip
 /** `Markdown-BvnFk_b2.js` is `Markdown`: the hash Vite adds is dropped. */
 export const chunkName = (file: string): string => file.replace(/\.(js|css)$/, '').replace(/-[A-Za-z0-9_-]{8}$/, '')
 
-const kb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} kB`
+export const kb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} kB`
 
 const sum = (assets: readonly Asset[], pick: (asset: Asset) => number): number => assets.reduce((total, one) => total + pick(one), 0)
 
