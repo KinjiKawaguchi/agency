@@ -102,11 +102,25 @@ class ReadableTimeCriteriaTest {
             result = DecisionResult.Refused(DecisionReason.fromNode(reason, 409)))
         val words = InboxWords.forLanguage("en")
         compose.setContent { InboxTheme { RecentDecisions(listOf(recent), false, words, true, {}, {}) } }
-        compose.onNodeWithText(words.text("decided.refused", "reason" to "First line?Second line")).assertExists()
+        compose.onNodeWithText(words.text("decided.refusedLead")).assertExists()
+        compose.onNodeWithText("First line?Second line").assertExists()
         absentFromSemantics(reason)
         assertEquals(reason, (recent.result as DecisionResult.Refused).reason.text)
         compose.onNodeWithContentDescription(words.text("decided.resendFor", "title" to item.request.title))
             .assertDoesNotExist()
+    }
+
+    @Test fun signInPauseIsShownOnceAtTheHeadOfAGroup() {
+        val item = fixtureItem()
+        val draft = ItemDraft(item.key, "go", "")
+        val command = DecisionCommand(DecisionScope("https://node.example", item.accountId), "session", "decision",
+            item.response(draft)!!, DecisionNotes(item.request.title, "Release"))
+        val first = RecentDecision(command, item, draft,
+            result = DecisionResult.Retryable(Instant.parse(valid), kind = RetryKind.SIGN_IN))
+        val second = first.copy(command = command.copy(id = "decision-2"))
+        val words = InboxWords.forLanguage("en")
+        compose.setContent { InboxTheme { RecentDecisions(listOf(first, second), false, words, true, {}, {}) } }
+        compose.onAllNodesWithText(words.text("decided.signInEnded")).assertCountEquals(1)
     }
 
     @Ignore("#1959")

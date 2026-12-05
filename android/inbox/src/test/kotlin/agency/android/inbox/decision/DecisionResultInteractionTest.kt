@@ -47,7 +47,8 @@ class DecisionResultInteractionTest {
 
     @Test fun refusalShowsTheReaderReasonWithoutRetryAndDiscardRestoresTheDraft() {
         show { DecisionResult.Refused(DecisionReason.fromNode("This request is closed.", 409)) }
-        compose.onNodeWithText("The team’s node refused it: This request is closed.").assertExists()
+        compose.onNodeWithText("The node refused the decision.").assertExists()
+        compose.onNodeWithText("This request is closed.").assertExists()
         compose.onNodeWithText("It does not reach the home node. Discarding it puts the request back in the list, with what you wrote.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()
         compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
