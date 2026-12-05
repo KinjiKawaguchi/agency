@@ -5,6 +5,7 @@ provided disposable output directory; Cargo respects CARGO_TARGET_DIR.
 """
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -53,18 +54,27 @@ def build_native(output: Path, env: dict[str, str]) -> dict:
         env, output / "logs/bindgen.log")
     metrics = {"host_and_generator_seconds": host_time}
     tools = Path(env["ANDROID_HOME"]) / f"ndk/{NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-    for triple, abi in [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]:
+    def build_abi(item: tuple[str, str]) -> tuple[str, dict]:
+        triple, abi = item
         linker = str(tools / f"{triple}26-clang")
-        cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols")
+        target_dir = target / f"android-{abi}"
+        cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols",
+                     CARGO_TARGET_DIR=str(target_dir))
         cross[f"CARGO_TARGET_{triple.upper().replace('-', '_')}_LINKER"] = linker
         cross[f"CC_{triple.replace('-', '_')}"] = linker
         cross[f"AR_{triple.replace('-', '_')}"] = str(tools / "llvm-ar")
         seconds = run(cargo + ["--lib", "--target", triple], cross, output / f"logs/rust-{abi}.log")
-        source = target / triple / "release" / LIBRARY
+        source = target_dir / triple / "release" / LIBRARY
         destination = output / "jniLibs" / abi
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination / LIBRARY)
-        metrics[abi] = {"seconds": seconds, "bytes": source.stat().st_size}
+        return abi, {"seconds": seconds, "bytes": source.stat().st_size}
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for abi, result in pool.map(build_abi,
+                                    [("aarch64-linux-android", "arm64-v8a"),
+                                     ("x86_64-linux-android", "x86_64")]):
+            metrics[abi] = result
     return metrics
 
 

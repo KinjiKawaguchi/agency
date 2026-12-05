@@ -26,6 +26,9 @@ inputs:
       workspace at the top of the repository and its `target` directory. A workspace that builds into another directory (CARGO_TARGET_DIR) names it, as a
       path from the workspace's own directory (the cache joins the two).
     default: ''
+  cache-all-crates:
+    description: Cache registry crate sources as well as build outputs.
+    default: 'false'
 
 runs:
   using: composite
@@ -40,4 +43,5 @@ runs:
       with:
         shared-key: ${{ inputs.shared-key }}
         workspaces: ${{ inputs.workspaces }}
+        cache-all-crates: ${{ inputs.cache-all-crates }}
         save-if: ${{ inputs.save-cache == 'main' && github.ref == 'refs/heads/main' }}
