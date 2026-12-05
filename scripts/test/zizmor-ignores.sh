@@ -32,7 +32,7 @@ fresh_root; fails "a date that has passed" "ended on 2027-03-31 (#1752)" TODAY=2
 fresh_root; sed -i 's|until 2027-03-31: workflow_run|until 2027-04-01: workflow_run|' "$work/root/.github/zizmor.yml"
 fails "a date after the latest" "ends on 2027-04-01, after 2027-03-31 (#1752)" TODAY=2026-12-03
 
-fresh_root; sed -i 's|^      - release-please.yml:11$|      - release-please.yml|' "$work/root/.github/zizmor.yml"
+fresh_root; printf '  excessive-permissions:\n    ignore:\n      # #1753 until 2027-03-31: a whole file.\n      - release-please.yml\n' >> "$work/root/.github/zizmor.yml"
 fails "excessive-permissions ignored for a whole file" "'release-please.yml' of excessive-permissions covers a whole file"
 
 fresh_root; sed -i 's|^      # #1752 until 2027-03-31: .*$|      # no issue and no date|' "$work/root/.github/zizmor.yml"
