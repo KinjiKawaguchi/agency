@@ -1,8 +1,9 @@
 # Workflows
 
-Every file in this folder has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_readme.py`
-fails for a workflow with no row, a row for a file that is not here, and a row whose triggers are not the file's, so a change to a workflow's triggers
-changes this file in the same pull request.
+Every file of `.github/workflows/` has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_table.py`
+fails for a workflow with no row, a row for a file that is not there, and a row whose triggers are not the file's, so a change to a workflow's triggers
+changes this file in the same pull request. This file is not in `.github/workflows/` because a change there needs a token with the workflow scope, which the
+merge daemon's runner does not have: a table of every workflow, edited by every change that adds one, would keep trains from merging.
 
 How they fit together:
 
@@ -19,7 +20,7 @@ How they fit together:
 - **A release** is made by `release-please.yml`: it keeps the release pull request open, and merging it tags the release and calls the release workflows
   with the tag. `docs/releasing.md` says how.
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
-- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds) when the repository variable `LINUX_RUNNER`
+- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds, or `agency-mutants`, for the shards of the mutants and the web mutants) when the repository variable `LINUX_RUNNER`
   says `freccia-linux` and the run is not a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's
   pull request, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
   the expression and says what it gives for each kind of run.
