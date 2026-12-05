@@ -37,8 +37,8 @@ test('lands on the public page, goes on behind the sign-in, shows the pairing co
 
   await page.getByRole('link', { name: 'Sign in to continue' }).click()
   await expect(page).toHaveURL(/\/claim\/continue$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Check this code with the person who invited you' })).toBeVisible()
-  await expect(page.getByLabel('Pairing code of this browser')).toHaveText(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Tell this code to the person who invited you' })).toBeVisible()
+  await expect(page.getByLabel('Pairing code of this browser')).toHaveText(/^[0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4}$/)
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(0)
   // Spent: out of this tab's storage, and the page can be reloaded without it.
   expect(await page.evaluate(() => window.sessionStorage.getItem('agency.claimCode'))).toBeNull()
