@@ -18,7 +18,7 @@ How they fit together:
 - **A release** is made by `release-please.yml`: it keeps the release pull request open, and merging it tags the release and calls the release workflows
   with the tag. `docs/releasing.md` says how.
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
-- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` when the repository variable `LINUX_RUNNER`
+- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds) when the repository variable `LINUX_RUNNER`
   says `freccia-linux` and the run is not a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's
   pull request, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
   the expression and says what it gives for each kind of run.

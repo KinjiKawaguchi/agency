@@ -59,11 +59,12 @@ EXAMPLES = {
     'Japanese words that the Android inbox, the iPhone tests and the word check read': ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
     'words that the Android inbox and the word check read': ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'repo'}),
     "Japanese words that the desktop's word check, the iPhone tests and the word check read": ('web/src/i18n/ja/rootChanges.ts', {'web', 'mutation', 'desktop-words', 'repo', 'apple'}),
-    "words that the desktop's word check and the word check read": ('web/src/i18n/en/rootChanges.ts', {'web', 'mutation', 'desktop-words', 'repo'}),
+    "words and their formats that the desktop's word check and the word check read": ('web/src/i18n/format.ts', {'web', 'mutation', 'desktop-words', 'repo'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
+    'icons': ('web/public/icons/mark.svg', {'web'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
     'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
     'the web client': ('web/tsconfig.json', {'web'}),
@@ -138,8 +139,29 @@ class RulesTest(unittest.TestCase):
         picked = selected('crates/agency-proto/src/envelope.rs')
         self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop', 'desktop-words'}, 'the desktop client depends on no protocol crate')
 
-    def test_the_vectors_reach_every_client(self):
+    def test_the_vectors_reach_every_client_but_the_desktop_one(self):
         self.assertTrue(CLIENTS <= selected('testdata/vectors.json'))
+        self.assertNotIn('desktop', selected('testdata/vectors.json'))
+
+    # What the desktop client reads (a Cargo workspace of its own below desktop/, with no crate of the repository as a dependency), and what it does not.
+    # The web's words it generates its own from run its word check instead (test_the_web_words_the_desktop_generates_from_run_only_its_word_check).
+    DESKTOP_READS = (
+        'desktop/crates/desktop-client/src/lib.rs', 'testdata/client/me.json', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json',
+        'web/public/icons/seal.svg', 'apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', '.cargo/config.toml',
+    )
+    DESKTOP_DOES_NOT_READ = (
+        'crates/agency-proto/src/lib.rs', 'crates/agency-client-protocol/src/lib.rs', 'testdata/vectors.json', 'testdata/secret-texts.json', 'design/icons/seal.svg',
+        'web/src/i18n/en/desk.ts', 'web/src/i18n/ja/budget.ts', 'web/src/i18n/unreachableSentence.test.ts', 'web/public/icons/mark.svg',
+        'apple/AgencyKit/Sources/AgencyModel/Wording/JaFailure.swift', 'web/src/app/shell.ts',
+    )
+
+    def test_the_desktop_client_runs_for_what_it_reads_and_for_nothing_else(self):
+        for path in self.DESKTOP_READS:
+            with self.subTest(path):
+                self.assertIn('desktop', selected(path))
+        for path in self.DESKTOP_DOES_NOT_READ:
+            with self.subTest(path):
+                self.assertNotIn('desktop', selected(path))
 
     def test_the_desktop_builds_only_for_its_own_files_and_the_files_its_tests_read(self):
         for path in ('desktop/crates/desktop-client/src/lib.rs', '.github/workflows/desktop-prototype.yml', 'testdata/client/me.json',
@@ -152,7 +174,7 @@ class RulesTest(unittest.TestCase):
                 self.assertNotIn('desktop', selected(path))
 
     def test_the_web_words_the_desktop_generates_from_run_only_its_word_check(self):
-        for path in PICK.DESKTOP_WORDS:
+        for path in PICK.DESKTOP_WORDS + ('web/src/i18n/format.ts',):
             with self.subTest(path):
                 self.assertIn('desktop-words', selected(path))
                 self.assertNotIn('desktop', selected(path))
