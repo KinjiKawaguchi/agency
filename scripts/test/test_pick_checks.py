@@ -18,6 +18,7 @@ sys.modules[SPEC.name] = PICK
 SPEC.loader.exec_module(PICK)
 
 CLIENTS = {'web', 'apple', 'android', 'desktop'}
+CLIENTS_BUT_DESKTOP = CLIENTS - {'desktop'}
 ALL = set(PICK.AREAS)
 
 # One path for each rule, by the reason the rule gives, and the areas it selects before the areas imply each other. Every rule has one, and a
@@ -27,20 +28,22 @@ EXAMPLES = {
     'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
+    'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
-    'the test runners of Rust and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo'}),
+    'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
-    'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
+    'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS_BUT_DESKTOP),
     'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple'}),
-    'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
-    'test data that the tests of every area read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
+    'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS_BUT_DESKTOP),
+    'the samples that the tests of every client read': ('testdata/client/me.json', {'rust', 'repo'} | CLIENTS),
+    'test data that the tests of the other areas read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS_BUT_DESKTOP),
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
-    'design assets': ('design/icons/seal.svg', CLIENTS),
+    'design assets': ('design/icons/seal.svg', CLIENTS_BUT_DESKTOP),
     'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
@@ -49,18 +52,26 @@ EXAMPLES = {
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo'}),
     'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'repo'}),
+    'code that only macOS compiles: the macOS tests run too': ('crates/agency-node/src/key_file.rs', {'rust', 'mutation', 'macos'}),
     'the Rust workspace': ('crates/agency-core/src/lib.rs', {'rust', 'mutation'}),
-    'Japanese words that the Android words tools, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
-    'words that the Android words tools, the desktop client and the word check read': ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
+    'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
+    'words that the Android inbox, the desktop client and the word check read': ('web/src/i18n/en/inbox.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
+    'Japanese words that the Android words tools, the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/rootChanges.ts', {'web', 'mutation', 'android', 'desktop', 'repo', 'apple'}),
+    'words that the Android words tools, the desktop client and the word check read': ('web/src/i18n/en/rootChanges.ts', {'web', 'mutation', 'android', 'desktop', 'repo'}),
+    'words and their formats that the desktop client and the word check read': ('web/src/i18n/format.ts', {'web', 'mutation', 'desktop', 'repo'}),
+    'Japanese words that the Android words tools, the iPhone tests and the word check read': ('web/src/i18n/ja/desk.ts', {'web', 'mutation', 'android', 'repo', 'apple'}),
+    'words that the Android words tools and the word check read': ('web/src/i18n/en/desk.ts', {'web', 'mutation', 'android', 'repo'}),
     'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
-    'Japanese words that the desktop client, the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'desktop', 'repo', 'apple'}),
-    'words that the desktop client and the word check read': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'desktop', 'repo'}),
+    'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
+    'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
-    'icons the desktop client uses': ('web/public/icons/seal.svg', {'web', 'desktop'}),
+    'the icon the desktop client packages': ('web/public/icons/seal.svg', {'web', 'desktop'}),
+    'icons': ('web/public/icons/mark.svg', {'web'}),
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
     'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
     'the web client': ('web/tsconfig.json', {'web'}),
-    'Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
+    'the Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
+    'Swift words that the word check reads': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaFailure.swift', {'apple', 'repo'}),
     'Apple words that the word check reads': ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
     'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
@@ -125,12 +136,34 @@ class RulesTest(unittest.TestCase):
         picked = selected('web/src/app/shell.ts', 'web/src/components/Row.tsx')
         self.assertFalse(picked & {'rust', 'apple', 'android', 'desktop', 'proofs'})
 
-    def test_a_protocol_change_runs_every_client_and_the_proofs(self):
+    def test_a_protocol_change_runs_every_client_but_the_desktop_one_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo'})
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop'})
 
-    def test_the_vectors_reach_every_client(self):
-        self.assertTrue(CLIENTS <= selected('testdata/vectors.json'))
+    def test_the_vectors_reach_every_client_but_the_desktop_one(self):
+        self.assertTrue(CLIENTS_BUT_DESKTOP <= selected('testdata/vectors.json'))
+        self.assertNotIn('desktop', selected('testdata/vectors.json'))
+
+    # What the desktop client reads (a Cargo workspace of its own below desktop/, with no crate of the repository as a dependency), and what it does not.
+    DESKTOP_READS = (
+        'desktop/crates/desktop-client/src/lib.rs', 'testdata/client/me.json', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json',
+        'web/src/i18n/en/inbox.ts', 'web/src/i18n/ja/inbox.ts', 'web/src/i18n/en/shell.ts', 'web/src/i18n/ja/shell.ts', 'web/src/i18n/en/rootChanges.ts',
+        'web/src/i18n/ja/rootChanges.ts', 'web/src/i18n/format.ts', 'web/public/icons/seal.svg',
+        'apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', '.cargo/config.toml',
+    )
+    DESKTOP_DOES_NOT_READ = (
+        'crates/agency-proto/src/lib.rs', 'crates/agency-client-protocol/src/lib.rs', 'testdata/vectors.json', 'testdata/secret-texts.json', 'design/icons/seal.svg',
+        'web/src/i18n/en/desk.ts', 'web/src/i18n/ja/budget.ts', 'web/src/i18n/unreachableSentence.test.ts', 'web/public/icons/mark.svg',
+        'apple/AgencyKit/Sources/AgencyModel/Wording/JaFailure.swift', 'web/src/app/shell.ts',
+    )
+
+    def test_the_desktop_client_runs_for_what_it_reads_and_for_nothing_else(self):
+        for path in self.DESKTOP_READS:
+            with self.subTest(path):
+                self.assertIn('desktop', selected(path))
+        for path in self.DESKTOP_DOES_NOT_READ:
+            with self.subTest(path):
+                self.assertNotIn('desktop', selected(path))
 
     def test_the_end_to_end_runs_follow_the_web_client_and_the_node_they_drive(self):
         self.assertIn('e2e', selected('web/src/a.ts'))
@@ -163,7 +196,7 @@ class RulesTest(unittest.TestCase):
     def test_the_first_rule_a_path_matches_decides(self):
         self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple'})  # not the Android and desktop of testdata/**
         self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
-        self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'desktop', 'repo', 'apple'})
+        self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'repo', 'apple'})
         self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
 
     def test_the_iphone_tests_read_the_japanese_words_of_the_web_client(self):
@@ -202,6 +235,27 @@ class RulesTest(unittest.TestCase):
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
                     self.assertEqual(selected(f'.github/workflows/{workflow}.yml'), {area, 'workflows', 'repo'})
+
+    def test_a_file_that_holds_macos_code_runs_the_macos_tests_and_the_rest_of_the_crates_do_not(self):
+        for path in PICK.MACOS_CODE:
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'rust', 'e2e', 'mutation', 'macos'})
+        for path in ('crates/agency-node/src/main.rs', 'crates/agency-adapters/src/lib.rs', 'crates/agency-core/src/lib.rs', 'crates/agency-node/tests/about.rs'):
+            with self.subTest(path):
+                self.assertNotIn('macos', selected(path))
+        self.assertEqual(selected('web/src/app/shell.ts', 'docs/install.md'), {'web', 'e2e', 'mutation', 'repo'})
+
+    def test_a_change_to_what_decides_the_picks_runs_the_macos_tests_too(self):
+        self.assertIn('macos', selected('.github/workflows/pr.yml'))
+        self.assertIn('macos', selected('scripts/ci/pick-checks.py'))
+
+    def test_every_source_with_macos_code_is_named_in_the_list_that_selects_the_macos_tests(self):
+        root = Path(__file__).resolve().parents[2]
+        marker = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"')
+        found = [path for path in (root / 'crates').rglob('*') if path.suffix in ('.rs', '.toml') and 'target' not in path.relative_to(root).parts]
+        holding = sorted(str(path.relative_to(root)) for path in found if marker.search(path.read_text(errors='replace')))
+        self.assertTrue(holding, 'no source holds macOS code: this check reads nothing')
+        self.assertEqual([path for path in holding if 'macos' not in PICK.areas_of(path)[0]], [], 'it holds macOS code, and a change to it does not run the macOS tests')
 
     def test_the_proofs_script_selects_the_proofs(self):
         self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo'})

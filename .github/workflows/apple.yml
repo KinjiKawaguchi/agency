@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   # The package behind the iPhone app (address validation and the navigation allow list) has no UIKit,
-  # so it is tested on Linux. The app itself needs Xcode, and this repository has no macOS runner.
+  # so it is tested on Linux. The app itself needs Xcode, and the one macOS job (macos.yml) runs Rust tests only.
   apple-package:
     runs-on: ubuntu-latest
     container: swift:6.4
@@ -29,7 +29,7 @@ jobs:
 
   # The release scripts for the iPhone app, tested against stand-ins for Apple's API and for Xcode.
   apple-scripts:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
