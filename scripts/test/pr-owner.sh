@@ -159,4 +159,5 @@ expect_problem "a lower case name before an upper case one (byte order)" yes 'Ag
 problem="$(list_problem .github/agents.txt)"
 [ -z "$problem" ] || fail ".github/agents.txt: $problem"
 
-[ "$failures" -eq 0 ] && echo "pr-owner: ok" || { echo "$failures failure(s)" >&2; exit 1; }
+[ "$failures" -eq 0 ] && echo "pr-owner: ok"
+exit "$failures"
