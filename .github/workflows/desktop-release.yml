@@ -171,6 +171,15 @@ jobs:
 
   # The Windows installer (Inno Setup: per person, no administrator), built unsigned from the same commit. The app is built
   # with the C runtime linked in (desktop/.cargo/config.toml), so the installer carries nothing but the app.
+  # The app's checks on Windows (desktop-prototype.yml), which pull requests do not run: a release is not signed unless they pass on its commit.
+  checks-windows:
+    needs: [resolve, crate]
+    if: needs.crate.outputs.present == 'true' && inputs.tag != ''
+    uses: ./.github/workflows/desktop-prototype.yml
+    with:
+      os: windows-2022
+      ref: ${{ needs.resolve.outputs.sha }}
+
   build-windows:
     needs: [resolve, crate]
     if: needs.crate.outputs.present == 'true'
@@ -328,7 +337,11 @@ jobs:
         run: desktop/release/windows/smoke-windows.sh dist/agency-desktop-*-x64-setup.exe
 
   sign:
-    needs: [resolve, build, smoke, build-windows, sign-windows, smoke-windows]
+    needs: [resolve, build, smoke, build-windows, sign-windows, smoke-windows, checks-windows]
+    # The Windows checks run only for a tag: a run of a commit or a pull request goes on without them, a release never does.
+    if: >-
+      !cancelled() && needs.smoke.result == 'success' && needs.smoke-windows.result == 'success'
+      && (needs.checks-windows.result == 'success' || (inputs.tag == '' && needs.checks-windows.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

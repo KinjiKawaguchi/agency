@@ -33,7 +33,7 @@ WORKFLOW_OF = {
     'area-android-inbox': 'android-inbox.yml',
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
-    'area-desktop-installer': 'desktop-windows-installer.yml',
+    'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
     'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',

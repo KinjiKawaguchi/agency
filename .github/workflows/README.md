@@ -9,8 +9,8 @@ How they fit together:
 - **A pull request** runs `ci.yml`, whose jobs call the reusable check workflows (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`): these checks are the
   required ones today. `pr.yml` runs beside it: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its
   reusable workflow, and `pr-result` judges them; its checks are advisory until the ruleset requires `pr-result`. The Android, desktop, mutation and proof
-  workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict), and still run on
-  a pull request by their own trigger beside it until those are dropped. The `macos` area (`macos.yml`) is advisory the same way, and has no trigger on a pull request of its own.
+  workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict); the Android,
+  mutation and proof ones still run on a pull request by their own trigger beside it until those are dropped, and the desktop's run only from it. The `macos` area (`macos.yml`) is advisory the same way, and has no trigger on a pull request of its own.
   The workflows that read a pull request through the API only
   (`criteria`, `pr-changes`, `pr-title`) run beside them.
 - **A reusable workflow** has `workflow_call` (and `workflow_dispatch`, to run it by hand from the Actions tab). Its checks report as `<job of the caller> / <job>`
@@ -34,9 +34,11 @@ How they fit together:
 | `approve-release-checks.yml` | `workflow_run` | Approves the held `ci.yml` run of a release pull request's newest commit, so that its required checks can report. |
 | `ci.yml` | `merge_group`, `pull_request`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows: the checks the ruleset requires, and the run after each push to `main`. |
 | `criteria.yml` | `pull_request` | Holds an implementation to the criteria its issue was given as tests (`scripts/ci/criteria.md`). |
-| `desktop-prototype.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The desktop prototype's inbox: format, build, tests, lint and mutants, on Linux and on Windows. |
+| `desktop-prototype.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The desktop app's checks: format, build, tests, lint and the start test (`inbox`), the deciding-line mutants (`mutants`, one job for each script) and the Linux captures (`captures`), with the build of the dependencies cached from main. A pull request runs them on Linux through `pr.yml`; `desktop-windows.yml` and the release run them on Windows. |
+| `desktop-windows.yml` | `push`, `schedule`, `workflow_dispatch` | The desktop app's Windows checks, off pull requests: `desktop-prototype.yml` on windows-2022 and the installer, after a push to main that changes the desktop and each night. A failure on main opens an issue labelled `area:desktop`, or comments on the one still open. |
+| `desktop-words.yml` | `workflow_call`, `workflow_dispatch` | The words the desktop generates from the web's (`desktop/tools/inbox-words.mjs`), checked against the web, with the guard's tests and mutants. Node only: a change to the web's words the desktop reads runs this and not the desktop's build. |
 | `desktop-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the desktop app (Debian package, AppImage and the Windows installer), each started after a real install, and checksums signed with Sigstore. |
-| `desktop-windows-installer.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The Windows installer built and run on a hosted Windows runner, with a stand-in for the app. |
+| `desktop-windows-installer.yml` | `workflow_call`, `workflow_dispatch` | The Windows installer built and run on a hosted Windows runner, with a stand-in for the app; called by `desktop-windows.yml`. |
 | `e2e.yml` | `workflow_call`, `workflow_dispatch` | The end-to-end runs: the web client in a browser against the mock node (`browser`), and against real nodes (`nodes`). |
 | `flaky-weekly.yml` | `schedule`, `workflow_dispatch` | Every Monday, posts the tests that passed only on a retry on the standing issue. |
 | `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |

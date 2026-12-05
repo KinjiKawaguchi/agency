@@ -46,6 +46,7 @@ jobs:
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
       desktop: ${{ steps.pick.outputs.desktop }}
+      desktop-words: ${{ steps.pick.outputs.desktop-words }}
       mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
       macos: ${{ steps.pick.outputs.macos }}
@@ -123,16 +124,17 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
-  # The desktop client's prototype and the Windows installer (desktop-prototype.yml, desktop-windows-installer.yml).
+  # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
   area-desktop-prototype:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
 
-  area-desktop-installer:
+  # The desktop's words against the web's (desktop-words.yml): Node only, picked by a change to the desktop or to the web's words it reads.
+  area-desktop-words:
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
-    uses: ./.github/workflows/desktop-windows-installer.yml
+    if: needs.changes.outputs.desktop-words == 'true'
+    uses: ./.github/workflows/desktop-words.yml
 
   # The mutants, the proofs and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner)
   # and does not look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
@@ -169,7 +171,7 @@ jobs:
   # for, not the tip now: this file and the script are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-words]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 5

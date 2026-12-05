@@ -15,6 +15,9 @@ CALLABLE = (
     'android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'desktop-prototype.yml', 'desktop-windows-installer.yml',
     'mutation-rust.yml', 'mutation-web.yml', 'proto-kani.yml', 'tla-model.yml',
 )
+# The ones whose own pull request trigger has gone: pr.yml runs the desktop's Linux checks, and its Windows checks and installer run off pull
+# requests (desktop-windows.yml). A trigger of their own would run them a second time on each pull request.
+CALLED_ONLY_ON_PULL_REQUESTS = ('desktop-prototype.yml', 'desktop-windows-installer.yml')
 
 
 def load(name: str) -> dict:
@@ -33,11 +36,16 @@ class CalledWorkflowsTest(unittest.TestCase):
                 self.assertIn('workflow_call', triggers(load(name)))
 
     def test_each_still_runs_on_its_own_pull_request_paths(self) -> None:
-        for name in CALLABLE:
+        for name in set(CALLABLE) - set(CALLED_ONLY_ON_PULL_REQUESTS):
             with self.subTest(name):
                 document = load(name)
                 self.assertIn('pull_request', triggers(document))
                 self.assertTrue(document[True]['pull_request']['paths'])
+
+    def test_the_desktop_checks_run_on_a_pull_request_only_when_pr_yml_calls_them(self) -> None:
+        for name in CALLED_ONLY_ON_PULL_REQUESTS:
+            with self.subTest(name):
+                self.assertNotIn('pull_request', triggers(load(name)))
 
     def test_each_names_itself_in_its_concurrency_group(self) -> None:
         # The run of its own trigger and the call from another workflow are two runs of one pull request, and `github.workflow` is the caller's

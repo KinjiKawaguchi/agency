@@ -41,7 +41,8 @@ AREA_JOBS = {
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
     'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
-    'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
+    'desktop': ('area-desktop-prototype',),
+    'desktop-words': ('area-desktop-words',),
 }
 # The areas that run beside and are not judged: they take long and report only (a survivor of the mutants, a proof that fails), so `pr-result` does not
 # wait for them and does not look at them. They may skip a train branch.
