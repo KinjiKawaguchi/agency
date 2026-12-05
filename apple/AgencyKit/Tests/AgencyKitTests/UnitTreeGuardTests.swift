@@ -89,8 +89,6 @@ struct UnitTreeGuardTests {
         ("UnitStateTab.swift", "case .reading: SkeletonLines(lines: 1)", "while the teams are read only the state is a bar"),
         ("UnitTreeRows.swift", "if let state = member.state { MarkedIcon(name: name, state: state.mark)", "a dot is drawn only for a state the teams gave"),
         ("UnitTreeRows.swift", "} else if isReadingStates {", "a state that is not there yet is a placeholder only while the teams are read"),
-        ("UnitTreeRows.swift", "if member.isLead { Tag(text: Ja.OrgUnits.head) }", "the head of a place is told"),
-        ("UnitTreeRows.swift", "if member.isCopy { Tag(text: Ja.OrgUnits.also,", "a member drawn here only because they head it is told"),
         ("UnitTreeRows.swift", "if let agent = member.talk { IconButton(name: .chat)", "the talk bubble is only for an agent the node lists a conversation for"),
         ("UnitTreeRows.swift", "if depth >= UnitLayout.saysLevelFrom {", "a deep row says its level, since the steps no longer do"),
         ("UnitTreeRows.swift", "case .unknown: Color.clear.frame(width: 20, height: 20)", "a member of a kind this app does not know is not taken for a person"),
@@ -101,6 +99,16 @@ struct UnitTreeGuardTests {
         var missing: [String] = []
         for item in Self.required where !(try Self.code(item.file)).contains(item.code) { missing.append("\(item.file): \(item.why)") }
         #expect(missing.isEmpty, Comment(rawValue: missing.joined(separator: "\n")))
+    }
+
+    @Test("a row of a person or an agent carries no role or affiliation tag, as on the web")
+    func noRoleTags() throws {
+        for file in ["UnitTreeRows.swift", "UnitTreeView.swift", "UnitsPage.swift"] {
+            let code = try Self.code(file)
+            for forbidden in ["Tag(", "member.isLead", "member.isCopy", "\"責任者\"", "\"兼務\""] {
+                #expect(!code.contains(forbidden), "\(file) draws \(forbidden): the head of a place is only its first row")
+            }
+        }
     }
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
