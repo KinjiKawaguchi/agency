@@ -90,7 +90,7 @@ release_changes() {
     if ! exists "$head_ref" "$path"; then
       local tag="${path#"$releases"/}"
       tag="${tag%%/*}"
-      if printf '%s\n' "$dropped" | grep -qxF -- "$tag"; then
+      if grep -qxF -- "$tag" <<<"$dropped"; then
         continue
       fi
       printf 'removed\t%s\t\n' "$path"
@@ -118,7 +118,7 @@ changes="$(printf '%s\n%s\n' "$changes" "$(release_changes)" | sed '/^$/d')"
 failures=0
 while IFS=$'\t' read -r what entry name; do
   [ -n "$what" ] || continue
-  if printf '%s\n' "$allowed" | grep -qxF -- "$entry"; then
+  if grep -qxF -- "$entry" <<<"$allowed"; then
     echo "$entry was $what, as $corrections allows."
     continue
   fi

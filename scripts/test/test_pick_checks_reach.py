@@ -60,7 +60,7 @@ class WhatChecksRead(unittest.TestCase):
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / 'web' / 'src'
 # The tools that generate words from the web client's catalogs, by the area that checks them: they import the catalog files by a path with the language in it.
-TOOLS = {'android': 'android/tools/*.mjs', 'desktop': 'desktop/tools/*.mjs'}
+TOOLS = {'android': 'android/tools/*.mjs', 'desktop-words': 'desktop/tools/*.mjs'}
 CATALOG_IN_TOOL = re.compile(r'i18n/(?:\$\{\w+\}|[a-z]+)/(\w+)\.ts')
 # The iPhone tests read the Japanese files through WebWords (`WebWords.named("talk")`, `WebWords.inbox()`).
 CATALOG_IN_SWIFT = re.compile(r'WebWords\.(?:named\("(\w+)"|(inbox)\()')
@@ -115,7 +115,7 @@ class WhatTheWordsToolsRead(unittest.TestCase):
         for area, path in (
             ('android', 'web/src/i18n/ja/talk.ts'), ('android', 'web/src/i18n/en/talk.ts'), ('android', 'web/src/i18n/ja/icons.ts'),
             ('android', 'web/src/i18n/ja/rootChanges.ts'), ('android', 'web/src/icons/names.ts'),
-            ('desktop', 'web/src/i18n/en/rootChanges.ts'), ('apple', 'web/src/i18n/ja/talk.ts'), ('apple', 'web/src/i18n/ja/settingsScreen.ts'),
+            ('desktop-words', 'web/src/i18n/en/rootChanges.ts'), ('apple', 'web/src/i18n/ja/talk.ts'), ('apple', 'web/src/i18n/ja/settingsScreen.ts'),
         ):
             with self.subTest(area=area, path=path):
                 self.assertIn((area, path), found)
