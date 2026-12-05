@@ -55,8 +55,9 @@ the added lines reads), and `--relative` the same files with that part of their 
 diff by paths relative to it. Only the file headers are rewritten, never a line of code. A `<directory>` that is not the name of a directory below the
 top is an error.
 
-A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
-(a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
+A blank line and a line that is only a `//` comment are not code and are left out, and so is a line of pure syntax that is only added (`rust-items` says
+where they are, and declarations.rs there says which, and which it leaves out; a line of a file whose diff removes a line is named, since it may replace one). What it does not take in is any other line outside every function: those go to a
+reviewer too, as the safe side.
 """
 from __future__ import annotations
 
@@ -79,18 +80,29 @@ class Added(NamedTuple):
     path: str
     line: int
     text: str
+    replaces: bool = False  # the diff of its file also removes a line: it may stand where another one was
 
 
 def added_lines(diff: str) -> list[Added]:
-    """Every line the diff adds to a Rust file, with its line number in the new file."""
+    """Every line the diff adds to a Rust file, with its line number in the new file, and whether the diff of that file removes a line too."""
     found: list[Added] = []
     path: str | None = None
     number = 0
     in_hunk = False
+    file_first = 0  # where in `found` the lines of the file being read start
+    removes = False
+
+    def close_file() -> None:
+        # A removal in one hunk and the line that replaces it in another (a `use` moved down and changed) are one replacement: it is the file's.
+        if removes:
+            found[file_first:] = [added._replace(replaces=True) for added in found[file_first:]]
+
     for row in diff.split("\n"):  # git counts lines by \n alone: splitlines() also cuts at \r, \x0b, \x0c, \x85 and more
         if row.startswith("diff --git "):
             path, in_hunk = None, False
         elif not in_hunk and (header := NEW_FILE.match(row)):
+            close_file()
+            removes, file_first = False, len(found)
             # Git ends the name with a tab when it holds a space, and writes it in quotes when it holds a character it escapes.
             path = header.group(1).rstrip("\t")
             if path.startswith('"'):
@@ -101,8 +113,11 @@ def added_lines(diff: str) -> list[Added]:
             if path is not None and path.endswith(".rs"):
                 found.append(Added(path, number, row[1:]))
             number += 1
+        elif in_hunk and row.startswith("-"):
+            removes = True
         elif in_hunk and row.startswith(" "):
             number += 1
+    close_file()
     return found
 
 
@@ -119,11 +134,13 @@ class Item(NamedTuple):
 
 class FileItems(NamedTuple):
     """What rust-items says of a file: the items nested in a function body, the spans an attribute naming `mutants` (or a test attribute that is
-    not on an item) is on, and the spans of code compiled for tests only (a test attribute on an item or on the file)."""
+    not on an item) is on, the spans of code compiled for tests only (a test attribute on an item or on the file), and the spans of pure
+    syntax (a `use` with no `as` and no `*`, a field or a variant with a name and a type, a plain header, a closing brace)."""
 
     nested: list[Item]
     marked: list[Span]
     tests: list[Span]
+    declarations: list[Span]
 
 
 class Listing(NamedTuple):
@@ -159,6 +176,7 @@ def items_by_file(raw: dict) -> dict[str, FileItems]:
             [Item(item["kind"], (position(item["start"]), position(item["end"]))) for item in entry["nested"]],
             [(position(mark["start"]), position(mark["end"])) for mark in entry["marked"]],
             [(position(mark["start"]), position(mark["end"])) for mark in entry["tests"]],
+            [(position(mark["start"]), position(mark["end"])) for mark in entry["declarations"]],
         )
         for path, entry in raw.items()
     }
@@ -313,6 +331,15 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
     A line inside a node that an attribute naming `mutants` is on is named whatever the listing says: cargo-mutants makes no mutant of a
     function, a statement or an expression it marks, and which kinds of node it reads the mark on is its own business.
 
+    A line that is pure syntax (`declarations`, which `rust-items` reads: a `use` with no `as` and no `*`, a field or a variant that is a name and a
+    type, the header of an item with no attribute, no `where` clause and no default parameter, a closing brace) is no unjudged line either:
+    cargo-mutants makes no mutant of it, and it holds nothing a test could be asked about. It is checked after the marks, so that one naming
+    `mutants` on a field, a `use` or an `impl` is still named. It is skipped only where it is added and nothing is taken away: a line of a file whose
+    diff also removes a line (in any hunk) may replace one (`strict::check` for `lenient::check`, `u32` for `u8`, `Wrapper<Strict>` for `Wrapper<Lenient>`), which
+    changes what the program does though it is still only syntax; moved code is named too, which is the safe side. Whatever can change what the program does stays named: every attribute line
+    (`derive`, `serde`, `cfg`, `repr`, `path`), an `as` or a glob, a discriminant, an array length, an `unsafe impl`, an impl with no member, a
+    header with an attribute or a `where` clause, a `const`, a `static`, a `type` and a macro.
+
     A line takes a mutant's span, or the span of the function of one. The span of a function takes in the items written in its body, which
     cargo-mutants may have made nothing of (a nested function under `mutants::skip`, the body of a `macro_rules!`): of the items that hold the
     line, each innermost one must have mutants of its own.
@@ -330,6 +357,8 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
             continue
         if any(holds_line(span, added.line) for span in in_file.marked):
             found.append(added)
+            continue
+        if not added.replaces and any(holds_line(span, added.line) for span in in_file.declarations):
             continue
         nested = innermost_items(in_file.nested, added.line)
         every_nested_item_judged = all(is_judged_item(item, added.line, listing) for item in nested)

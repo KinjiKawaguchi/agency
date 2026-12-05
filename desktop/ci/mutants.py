@@ -121,6 +121,20 @@ run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".wh
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
+for name, deciding, replacement, test in [
+    ("keys-modifier", "if event.keystroke.modifiers.modified()", "if false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-search", "|| self.search.read(cx).focus_handle(cx).is_focused(window)", "|| false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-title-focus", "if (self.title_focus.is_focused(window) && !title_drawn)", "if false",
+     "the_keys_still_move_after_the_open_request_leaves_the_list"),
+    ("keys-row-focus", "|| (self.row_focus.is_focused(window) && !row_drawn)", "|| false",
+     "below_the_wide_width_a_step_opens_the_request_in_the_lists_place"),
+    ("keys-listener", ".on_key_down(cx.listener(Self::step_key))", "",
+     "j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends"),
+    ("layout-page", ".max_w(px(1200.))", ".max_w(px(1760.))", "the_wide_layout_holds_up_to_the_widest_capture"),
+]:
+    run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
           "account = AccountKey::new(address, value).ok();",
