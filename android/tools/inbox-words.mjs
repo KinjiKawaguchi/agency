@@ -90,6 +90,8 @@ for (const locale of ['en', 'ja']) {
     ['confirm.hint', inbox.confirm.hint.replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],
     ['paper.noteLabelOpen', desk.match(/noteLabelOpen: '([^']+)'/)?.[1]],
     ...keys.map(key => [key, lookup(inbox, key)]),
+    ['applied.matching.one', inbox.applied.matching(1)],
+    ['applied.matching.many', inbox.applied.matching('{shown}')],
     ...Object.entries(templates).map(([key, args]) => [key, lookup(inbox, key)(...args)]),
     ...['posts', 'newReplies', 'waiting'].flatMap(key => [
       [`card.${key}.one`, inbox.card[key](1)], [`card.${key}.many`, inbox.card[key]('{count}')],
