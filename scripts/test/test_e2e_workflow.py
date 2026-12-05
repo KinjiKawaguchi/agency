@@ -47,5 +47,30 @@ class TheSuiteInParts(unittest.TestCase):
         self.assertIsNone(re.search(r'`web-screenshots` artifact', text))
 
 
+class TheScreenshots(unittest.TestCase):
+    def test_a_run_leaves_them_out_unless_it_is_asked_for_them_and_the_default_is_off(self) -> None:
+        document = yaml.safe_load((ROOT / '.github' / 'workflows' / 'e2e.yml').read_text())
+        triggers = document.get('on', document.get(True))
+        for trigger in ('workflow_call', 'workflow_dispatch'):
+            with self.subTest(trigger):
+                self.assertEqual(triggers[trigger]['inputs']['screenshots']['type'], 'boolean')
+                self.assertIs(triggers[trigger]['inputs']['screenshots']['default'], False)
+        run = next(candidate for candidate in JOB['steps'] if candidate.get('name') == 'Run the end-to-end tests')
+        self.assertEqual(run['env']['E2E_SCREENSHOTS'], "${{ inputs.screenshots && '1' || '0' }}")
+
+    def test_the_artifact_of_the_screenshots_is_kept_only_when_they_were_taken(self) -> None:
+        upload = next(candidate for candidate in JOB['steps'] if str(candidate.get('with', {}).get('name', '')).startswith('web-screenshots'))
+        self.assertIn('inputs.screenshots', upload['if'])
+
+    def test_every_screenshot_of_the_tests_goes_through_the_switch(self) -> None:
+        # A call of the page's or a locator's own `screenshot` is a picture the switch does not hold back.
+        for folder in ('e2e', 'e2e-browsers', 'e2e-nodes'):
+            for path in sorted((ROOT / 'web' / folder).glob('*.ts')):
+                if path.name == 'helpers.ts':
+                    continue
+                with self.subTest(f'{folder}/{path.name}'):
+                    self.assertIsNone(re.search(r'\.screenshot\(', path.read_text()), 'use screenshot(target, options) of ./helpers')
+
+
 if __name__ == '__main__':
     unittest.main()
