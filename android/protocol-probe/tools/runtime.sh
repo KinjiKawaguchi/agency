@@ -21,6 +21,14 @@ mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_EMULATOR_HOME" "$output/logs"
 emulator_pid=
 adb() { "$sdk/platform-tools/adb" -P 4701 "$@"; }
 device() { timeout 30 "$sdk/platform-tools/adb" -P 4701 -s 127.0.0.1:4721 "$@"; }
+wait_for_device() {
+  for _ in {1..15}; do
+    if [[ "$(device shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+source "$(dirname "$0")/install_retry.sh"
 # Invoked by the EXIT trap, including on failed boot or fixture checks.
 # shellcheck disable=SC2317,SC2329
 cleanup() {
@@ -65,7 +73,7 @@ fi
 page_size="$(device shell getconf PAGE_SIZE | tr -d '\r')"
 [[ "$page_size" == 16384 ]] || { echo "Expected 16384-byte pages, got $page_size" >&2; exit 1; }
 printf 'page_size=%s\n' "$page_size" > "$output/runtime-result.txt"
-device install -r "$output/apks/app-ffi-x86_64-release.apk"
+install_with_retry "$output/apks/app-ffi-x86_64-release.apk"
 device logcat -c
 device shell am start -W -n org.example.protocolprobe.ffi/org.example.protocolprobe.MainActivity \
   > "$output/logs/activity-start.log"
