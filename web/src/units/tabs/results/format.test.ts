@@ -1,6 +1,6 @@
 import type { KpiInfo } from '../../../api/outcomesApi'
 import { formatKpiAxis, formatKpiChange, formatKpiValue } from './format'
-import { movementOf } from '../../../outcomes/movement'
+import { movementOf } from './movement'
 
 const UNITS = { minute: 'm', hour: 'h', day: 'd' }
 const kpi = (unit: KpiInfo['unit'], extra: Partial<KpiInfo> = {}): KpiInfo => ({ id: 'k', label: 'K', kind: 'business', unit, ...extra })

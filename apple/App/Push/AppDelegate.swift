@@ -40,16 +40,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// A notification that arrives while the app is open still shows as a banner and sets the badge.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .badge]
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .badge])
     }
 
+    /// A tap on a notification opens what it leads to, or the inbox when it leads nowhere this app can place. The system's handler is called by
+    /// `NotificationTapDelivery`, on the main actor: an `async` method here made it be called from a pool thread, and UIKit aborted the app.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse
-    ) async {
-        guard let tap = NotificationTap(userInfo: response.notification.request.content.userInfo) else { return }
-        await push.open(tap)
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        let tap = NotificationTap.opening(userInfo: response.notification.request.content.userInfo)
+        NotificationTapDelivery.deliver(tap, open: { [push] in push.open($0) }, finish: completionHandler)
     }
 }

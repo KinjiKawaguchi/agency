@@ -6,7 +6,7 @@ import { CostOnTheseDays } from './CostOnTheseDays'
 import { EnterNumber } from './EnterNumber'
 import { NumberHistory } from './NumberHistory'
 import { formatKpiAxis, formatKpiChange, formatKpiValue, isWrittenAsZero } from '../units/tabs/results/format'
-import { movementOf } from './movement'
+import { movementOf } from '../units/tabs/results/movement'
 import '../i18n/areas/outcomes'
 import '../i18n/areas/durationUnits'
 
