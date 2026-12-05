@@ -12,8 +12,10 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | `freccia-linux` | the runners on freccia |
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
 
-The runners on freccia have two labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the mutation shards, the web tests). `freccia-small`
-is for the jobs that run seconds and only read the event or a small file, so that they never wait in the queue behind a Rust or a web job:
+The runners on freccia have three labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the web tests, the proofs). `agency-mutants` is for
+the advisory jobs that hold a runner for tens of minutes, the shards of the Rust mutants and the web mutants, so that the twelve shards of one pull request never hold the slots
+that the required checks of a train wait for. `freccia-small` is for the jobs that run seconds and only read the event or a small file, so that they never wait in the queue
+behind a Rust or a web job:
 
 | job | workflow |
 |---|---|
@@ -25,8 +27,9 @@ is for the jobs that run seconds and only read the event or a small file, so tha
 | `apple-scripts` | `apple.yml` |
 
 The variable is the same: `freccia-linux` moves a job to the label its `runs-on` names, under the same condition (not a pull request from a fork), and anything else leaves
-every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` have to be online
-before this is merged and before the variable says `freccia-linux`. `scripts/test/test_runner_variable.py` names the jobs that use the small label.
+every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` and with `agency-mutants` have to be online
+before this is merged and before the variable says `freccia-linux`. `scripts/test/test_runner_variable.py` names the jobs that use the small label and the jobs that use the mutants label
+(`mutation-rust` and `client-protocol` of `mutation-rust.yml`, and `mutation-web`; the `plan` job of the mutants, which runs seconds before them, stays on `freccia-linux`).
 
 Only the exact value `freccia-linux` moves a job, so a job that is pinned to a hosted image keeps it whatever the variable says. The runs a pull request from a fork
 starts itself (`pull_request`) stay on a hosted runner; the job's `runs-on` says so. Its code reaches freccia only after the lead has read it and
