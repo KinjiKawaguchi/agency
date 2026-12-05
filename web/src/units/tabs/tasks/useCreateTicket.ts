@@ -1,9 +1,6 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { useApi } from '../../../api/context'
-import { aboutQuery } from '../../../api/queries'
 import { useSignDecision } from '../../../device/useDecide'
+import { useCapability } from '../../../reading/useCapability'
 import { ticketKey } from '../../../outbox/entry'
 import { useOutbox } from '../../../outbox/OutboxProvider'
 import { createTicketAnswer, type NewTicketPriority } from './createTicket'
@@ -23,8 +20,7 @@ export interface NewTicket {
  * is thrown to the caller, which keeps what was typed.
  */
 export function useCreateTicket(): { isAvailable: boolean; create: (ticket: NewTicket) => Promise<string> } {
-  const api = useApi()
-  const about = useQuery(aboutQuery(api))
+  const capability = useCapability('createTicket')
   const sign = useSignDecision()
   const outbox = useOutbox()
   const create = useCallback(
@@ -52,5 +48,5 @@ export function useCreateTicket(): { isAvailable: boolean; create: (ticket: NewT
     },
     [sign, outbox],
   )
-  return { isAvailable: about.data?.capabilities.includes('createTicket') === true, create }
+  return { isAvailable: capability.status === 'complete' && capability.value, create }
 }
