@@ -160,7 +160,7 @@ public struct DeskScreen: View {
         InboxPile(
             items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),
             situation: store.scopedSituation(scope), now: Date(), decided: store.decidedRows, recentFailure: store.recentFailure,
-            onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
+            isTotalKnown: store.teamFailures.isEmpty, onSendAgain: { id in Task { await store.outbox.sendAgain(id) } }, onDiscard: { id in store.discardDecision(id) },
             unread: { store.seen.unread(for: $0) }, part: part, selection: part == .all ? nil : openBinding, controller: inbox
         )
     }
