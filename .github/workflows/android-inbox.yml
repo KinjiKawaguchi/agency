@@ -41,7 +41,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  compose-inbox:
+  compose-inbox-build:
     # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -91,18 +91,66 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
         run: node android/tools/inbox-words.mjs
-      - name: Build and test the Compose inbox and app
-        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
-      - name: Check release admission and merged network security settings
+      - name: Produce shared Compose build outputs
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebug :app:assembleDebug --console=plain
+      - name: Upload producer outputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: compose-inbox-producer
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/**
+            android/inbox/build/**
+            android/app/build/**
+
+  compose-inbox-unit:
+    needs: compose-inbox-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-compose
+        with: {output-dir: android-inbox-unit}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: compose-inbox-producer}
+      - name: Run Compose unit tests in parallel
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:testDebugUnitTest :app:testDebugUnitTest --console=plain
+
+  compose-inbox-release:
+    needs: compose-inbox-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-compose
+        with: {output-dir: android-inbox-release}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: compose-inbox-producer}
+      - name: Check release admission
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+
+  compose-inbox-screenshots:
+    needs: compose-inbox-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-compose
+        with: {output-dir: android-inbox-screenshots}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: compose-inbox-producer}
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
-      - name: Compare the Compose previews
+      - name: Compare Compose previews
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
       - name: Keep Compose screenshots and test reports
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: android-inbox-previews
           if-no-files-found: error
@@ -113,7 +161,6 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/test-results/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
-            ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
 
   mock-webview:
     runs-on: ubuntu-24.04
