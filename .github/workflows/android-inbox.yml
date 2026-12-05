@@ -132,7 +132,7 @@ jobs:
             fi
             rm -f "$directory/$name"
           done
-          echo "::error title=Robolectric runtime::no repository served the jar that android/gradle/robolectric-sdk.sha256 pins"
+          echo "::error title=Robolectric runtime::change android/gradle/robolectric-sdk.sha256 to the new jar checksum"
           exit 1
       - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
         env:
