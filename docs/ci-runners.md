@@ -19,6 +19,10 @@ queued it.
 Only Linux jobs are moved. macOS, Windows, Android and every job that uses a container or Docker stay on hosted runners, chosen per job in the
 workflow.
 
+A job that runs Gradle stays hosted too, and `scripts/test/test_runner_variable.py` holds that: Gradle fetches dependencies from Maven Central while the job runs,
+and Central answers `429 Too Many Requests` to the one address every runner on freccia shares, so a job there goes red for a reason that has nothing to do with the
+change it tests. Caching one artifact does not help, because any artifact the cache lacks fails the same way.
+
 ## What a runner on freccia is
 
 - One container per job, made from a fixed image, and removed when the job ends: nothing a job writes outlives it. The workspace is in memory.
