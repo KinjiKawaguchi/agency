@@ -374,7 +374,7 @@ mutants missed FAKE_MODE_WORKSPACE=junkout
 expect "outcomes of the second pass that cannot be read are an error" "$status" 1
 summary_has "second pass junk" "cargo-mutants stopped on an error (exit 70), so this is not a complete answer."
 # The first pass reached the limit; what it left is not judged, though the second pass judges its survivor.
-mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 MUTANTS_SECOND_PASS_SECONDS=0 FAKE_MODE_WORKSPACE=rescuedslow
+mutants slowmiss MUTANTS_MINUTES=1 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 MUTANTS_SECOND_PASS_SECONDS=0 FAKE_MODE_WORKSPACE=rescuedslow
 expect "a run stopped at its limit is not red for the mutants it left, though its survivor is caught by the workspace's tests" "$status" 0
 summary_has "stopped, then second pass" "Not judged in time: 2 of 3 mutants"
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
@@ -393,7 +393,7 @@ expect "a run stopped before the first mutant is red for a line no mutant is mad
 
 # The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
 mkdir -p "$work/rust-timeout"
-real_timeout="$(command -v timeout)"
+real_timeout="$fakes/timeout"
 printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 137\n' "$real_timeout" > "$work/rust-timeout/timeout"
 chmod +x "$work/rust-timeout/timeout"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM

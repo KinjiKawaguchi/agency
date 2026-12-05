@@ -47,5 +47,28 @@ class TheSuiteInParts(unittest.TestCase):
         self.assertIsNone(re.search(r'`web-screenshots` artifact', text))
 
 
+class TheScreenshots(unittest.TestCase):
+    def test_a_run_leaves_them_out_unless_it_is_asked_for_them_and_the_default_is_off(self) -> None:
+        document = yaml.safe_load((ROOT / '.github' / 'workflows' / 'e2e.yml').read_text())
+        triggers = document.get('on', document.get(True))
+        for trigger in ('workflow_call', 'workflow_dispatch'):
+            with self.subTest(trigger):
+                self.assertEqual(triggers[trigger]['inputs']['screenshots']['type'], 'boolean')
+                self.assertIs(triggers[trigger]['inputs']['screenshots']['default'], False)
+        run = next(candidate for candidate in JOB['steps'] if candidate.get('name') == 'Run the end-to-end tests')
+        self.assertEqual(run['env']['E2E_SCREENSHOTS'], "${{ inputs.screenshots && '1' || '0' }}")
+
+    def test_the_artifact_of_the_screenshots_is_kept_only_when_they_were_taken(self) -> None:
+        upload = next(candidate for candidate in JOB['steps'] if str(candidate.get('with', {}).get('name', '')).startswith('web-screenshots'))
+        self.assertIn('inputs.screenshots', upload['if'])
+
+    def test_every_screenshot_of_the_tests_goes_through_the_switch_and_the_area_checks_it_once(self) -> None:
+        # A call of the page's or a locator's own `screenshot` is a picture the switch does not hold back; scripts/ci/check-e2e-screenshots.sh finds it,
+        # in the area that the files it reads select (a change to a test selects the end-to-end area, not the scripts').
+        checked = step('Check that every screenshot goes through the switch')
+        self.assertEqual(checked['run'], 'scripts/ci/check-e2e-screenshots.sh')
+        self.assertIn('matrix.shard == 1', checked['if'])
+
+
 if __name__ == '__main__':
     unittest.main()

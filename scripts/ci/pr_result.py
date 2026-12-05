@@ -44,13 +44,16 @@ AREA_JOBS = {
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
     'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
+    # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
+    'desktop-words': ('area-desktop-words',),
     # A proof that fails stops the pull request that picked it (agency#2013).
     'proofs': ('area-proofs-kani', 'area-proofs-tla'),
 }
 # The areas that run beside and are not judged: they take long and report only (a survivor of the mutants), so `pr-result` does not wait for them
 # and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
+    'desktop-mutants': ('area-desktop-mutants',),
     'mutation': ('area-mutation-rust', 'area-mutation-web'),
     'macos': ('area-macos',),
 }

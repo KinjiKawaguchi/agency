@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // A seat claimed by link, in a real browser: the public landing page takes the code out of the address and keeps it for the
 // tab, the page behind the sign-in claims the seat, the pairing code waits for the owner, and the person is in. The code is
@@ -92,7 +92,7 @@ const VIEWS = [
 
 async function shoot(page: Page, state: string, view: (typeof VIEWS)[number]): Promise<void> {
   mkdirSync('e2e-screenshots', { recursive: true })
-  await page.screenshot({ path: `e2e-screenshots/claim-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+  await screenshot(page, { path: `e2e-screenshots/claim-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
 }
 
 for (const view of VIEWS) {
