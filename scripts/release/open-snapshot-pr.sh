@@ -15,7 +15,7 @@
 set -euo pipefail
 
 tag="${1:?usage: $0 <tag, such as v0.8.0>}"
-printf '%s' "$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$tag is not the tag of a release of the node (vX.Y.Z)" >&2; exit 1; }
+grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$tag" || { echo "$tag is not the tag of a release of the node (vX.Y.Z)" >&2; exit 1; }
 repository="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repository"
 directory="testdata/releases/$tag"
