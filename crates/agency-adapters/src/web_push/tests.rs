@@ -180,7 +180,7 @@ async fn a_message_reaches_the_browser_encrypted_and_signed() {
         message,
         json!({
             "agency": { "org": "acme", "team": "app", "request": "r-1" },
-            "title": "App team", "body": "Ship the release?", "badge": 3
+            "label": "App team", "detail": "Ship the release?", "badge": 3
         })
     );
     let header = |name: &str| headers.get(name).unwrap().to_str().unwrap().to_owned();

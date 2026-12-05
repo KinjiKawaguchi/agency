@@ -23,8 +23,8 @@ pub use copies::{
 pub use gather::{
     org_copies, OrgCopies, OrgMessage, TeamRead, ORG_COPIES_DEFAULT, ORG_COPIES_MOST,
 };
-pub use retell::{retell_due, Retold};
-pub use send::{send, Outgoing, Sent};
+pub use retell::{retell_due, Retold, KEY_GONE};
+pub use send::{send, send_with_key, Outgoing, Sent};
 pub use serve::read_back;
 pub use take::accept_notice;
 
@@ -49,6 +49,10 @@ pub struct SentRecord {
     pub told_at: Option<String>,
     #[serde(default)]
     pub tries: u32,
+    /// The fingerprint of the agent key it was written with, if it was: one still queued is refused, and not told
+    /// again, once that key holds no grant (revoked or expired).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_key: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

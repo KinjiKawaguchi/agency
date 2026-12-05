@@ -1,5 +1,5 @@
 import type { Envelope, Signed } from '../api/clientApi'
-import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, nextDueAt, priorityKey, sendAgain, ticketKey, type KeptDecision } from './entry'
+import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, MESSAGE_TRIED_FOR_MS, nextDueAt, priorityKey, sendAgain, ticketKey, type KeptDecision, type KeptMessage } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>
 const entry = (overrides: Partial<KeptDecision> = {}): KeptDecision => ({
@@ -111,5 +111,43 @@ describe('which kept decisions are due', () => {
     expect(nextDueAt(entries)).toBe(Date.parse('2026-11-27T01:00:00.000Z'))
     expect(nextDueAt([entry(), entry({ phase: 'failed' })])).toBeUndefined()
     expect(nextDueAt([entry({ phase: 'retrying', nextAt: 'soon' })])).toBeUndefined()
+  })
+})
+
+describe('a message the home node does not take', () => {
+  const message = (overrides: Partial<KeptMessage> = {}): KeptMessage => ({
+    kind: 'message', id: 'm-1', org: 'acme', team: 'app', itemKey: 'message:acme:app:m-1', itemTitle: 'Message to Lead', text: 'Hello', draft: { text: 'Hello', choice: null },
+    signed: { body: { id: 'm-1' }, signer: 'alice', signature: 'sig' } as unknown as KeptMessage['signed'], talkWith: 'lead', agentLabel: 'Lead', createdAt: new Date(NOW - MESSAGE_TRIED_FOR_MS).toISOString(), attempts: 3, phase: 'retrying', ...overrides,
+  })
+
+  it('is tried for an hour from when it was written, and waits for the next try before that', () => {
+    const early = message({ createdAt: new Date(NOW - MESSAGE_TRIED_FOR_MS + 1).toISOString() })
+    expect(afterFailure(early, { kind: 'retry', reason: 'Failed to fetch' }, NOW)).toMatchObject({ phase: 'retrying', attempts: 4 })
+    expect(afterFailure(early, { kind: 'retry', reason: 'Failed to fetch' }, NOW)).not.toHaveProperty('isUnreachable')
+  })
+
+  it('stops, as not reached, when a try ends in the hour that has passed: no next time, and the reason of the last try kept', () => {
+    const after = afterFailure(message({ nextAt: new Date(NOW).toISOString() }), { kind: 'retry', reason: 'Failed to fetch' }, NOW)
+    expect(after).toMatchObject({ phase: 'failed', attempts: 4, reason: 'Failed to fetch', isUnreachable: true })
+    expect(after).not.toHaveProperty('nextAt')
+    expect(MESSAGE_TRIED_FOR_MS).toBe(3_600_000)
+  })
+
+  it('does the same for a busy node that is asked again, and not for a refusal, which is a refusal with the node’s reason', () => {
+    expect(afterFailure(message(), classify({ status: 503, message: 'busy' }), NOW)).toMatchObject({ phase: 'failed', isUnreachable: true })
+    const refused = afterFailure(message(), classify({ status: 403, message: 'refused' }), NOW)
+    expect(refused).toMatchObject({ phase: 'failed', status: 403, reason: 'refused' })
+    expect(refused).not.toHaveProperty('isUnreachable')
+  })
+
+  it('is no rule for a decision, which stays waiting for as long as it takes', () => {
+    const old = entry({ createdAt: new Date(NOW - 10 * MESSAGE_TRIED_FOR_MS).toISOString(), phase: 'retrying' })
+    expect(afterFailure(old, { kind: 'retry', reason: 'Failed to fetch' }, NOW)).toMatchObject({ phase: 'retrying' })
+  })
+
+  it('is sent again from the owner without the mark, and waits again if the node still does not answer in the hour that was given', () => {
+    const stopped = afterFailure(message(), { kind: 'retry', reason: 'Failed to fetch' }, NOW)
+    expect(sendAgain(stopped)).toMatchObject({ phase: 'sending' })
+    expect(sendAgain(stopped)).not.toHaveProperty('isUnreachable')
   })
 })

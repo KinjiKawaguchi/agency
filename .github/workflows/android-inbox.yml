@@ -1,26 +1,6 @@
 name: android-inbox
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-inbox.yml'
-      - 'android/**'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'testdata/vectors.json'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/request-mock.sample.json'
-      - 'testdata/label-hidden-chars.json'
-      - 'web/src/i18n/en/inbox.ts'
-      - 'web/src/i18n/ja/inbox.ts'
-      - 'web/src/i18n/en/shell.ts'
-      - 'web/src/i18n/ja/shell.ts'
-      - 'web/src/i18n/en/desk.ts'
-      - 'web/src/i18n/ja/desk.ts'
-      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -54,11 +34,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-inbox-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
+  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
+  # the group, and the newer one replaces the one that waits.
+  group: android-inbox-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   compose-inbox:
+    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Icon set, 30 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
+<!-- Icon set, 32 symbols. 24 x 24 grid, line 1.5, round ends, one soft fill (13%) on the main shape.
      Use: <svg width="20" height="20"><use href="icons.svg#i-search"/></svg>; colour comes from currentColor. -->
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -126,4 +126,12 @@
   <symbol id="state-working" viewBox="0 0 24 24"><title>作業中</title><desc>Working: filled dot (green)</desc><circle cx="12" cy="12" r="6" fill="currentColor"/></symbol>
   <symbol id="state-idle" viewBox="0 0 24 24"><title>待機中</title><desc>Idle: ring</desc><circle cx="12" cy="12" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
   <symbol id="state-away" viewBox="0 0 24 24"><title>起動していません</title><desc>Not running: dashed ring, and the person or agent icon drawn at 50% opacity</desc><circle cx="12" cy="12" r="5.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 1.8"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>エージェントの鍵</title><desc>Agent key: marks a request raised with an agent key; drawn in the muted colour</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="7" cy="12" r="3.8"/><path d="M10.8 12H21"/><path d="M17.6 12v3"/><path d="M20.4 12v2.2"/>
+  </symbol>
+  <symbol id="i-key-revoked" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>エージェントの鍵（取り消し済み）</title><desc>Agent key (revoked): the same key with its shaft cut by one long slanted line that leaves the shaft on both sides, longer than the teeth; a different shape, never a colour change</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="7" cy="12" r="3.8"/><path d="M10.8 12h1.5"/><path d="M14.7 12H21"/><path d="M18.3 12v3"/><path d="M20.7 12v2"/><path d="M11.8 4.5l3.4 15"/>
+  </symbol>
 </svg>

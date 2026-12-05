@@ -117,6 +117,20 @@ struct NotificationTapTests {
         }
     }
 
+    @Test("a tap on a payload this app cannot place opens the inbox, with the node it names, and one it can place opens its link")
+    func opening() throws {
+        let node = String(repeating: "a1", count: 16)
+        let named = payload(["type": "mystery"]).merging(["agency": ["type": "mystery", "node": node]]) { $1 }
+        #expect(NotificationTap.opening(userInfo: named).link == .inbox)
+        #expect(NotificationTap.opening(userInfo: named).node == node)
+        #expect(NotificationTap.opening(userInfo: [:]).link == .inbox)
+        #expect(NotificationTap.opening(userInfo: [:]).node == nil)
+        #expect(NotificationTap.opening(userInfo: payload(["type": "device"])).link == .devices)
+        #expect(NotificationLink.inbox.org == nil)
+        // No payload names the inbox: it is only what a payload that names nothing leads to.
+        #expect(NotificationLink(userInfo: payload(["type": "inbox"])) == nil)
+    }
+
     @Test("a payload with no link gives no tap, with or without a node")
     func noLink() {
         #expect(NotificationTap(userInfo: payload(["type": "nonsense", "node": id])) == nil)

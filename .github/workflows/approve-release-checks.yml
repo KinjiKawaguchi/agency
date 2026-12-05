@@ -5,17 +5,18 @@ name: approve-release-checks
 # checks of a pull request's own runs count for the ruleset's required checks, so a held run keeps the release pull
 # request blocked until someone approves it. GitHub makes those runs late at times (minutes after the push), and the
 # 'checks' job of release-please.yml, which waits for them while it holds the release-please group, may be gone by
-# then. This workflow is the other way round: it runs when the run of ci.yml or of pr.yml ends, and so whenever the run is made.
+# then. This workflow is the other way round: it runs when the run of pr.yml ends, and so whenever the run is made. pr.yml is the only workflow
+# whose checks the ruleset requires (pr-result); ci.yml runs on no pull request.
 #
 # It approves the run only when all of this holds, and otherwise does nothing:
 #   - its branch is a release branch (release-please--branches--main, with an optional --components--<name>);
 #   - its commit is the commit the branch has now (a newer push has its own run, and an older one is never approved);
-#   - the run, read again from the API, is held (action_required), of ci.yml or of pr.yml, of the pull_request event, of that commit
+#   - the run, read again from the API, is held (action_required), of pr.yml, of the pull_request event, of that commit
 #     and of this repository (not a fork's).
 # The job takes no condition from the event's own words about the run (its conclusion, event or repository): the run is
 # decided from the API's answer. The workflow ran for a held run and the job was skipped by such a condition, so the
 # event's values are printed, to be read in the log, and decide nothing. A run ends here at once for a branch that is not
-# a release branch, which is nearly every ci run.
+# a release branch, which is nearly every pr run.
 # The code a held run would run is the release branch's, which release-please and its lock-file job write, as for any
 # pull request of the repository. This workflow checks out nothing and runs no code of the branch.
 #
@@ -23,20 +24,23 @@ name: approve-release-checks
 # "Workflow"): it writes (an approval), and a merge group has not merged yet.
 on:
   workflow_run:
-    workflows: [ci, pr]
+    workflows: [pr]
     types: [completed]
 
 permissions: {}
 
 jobs:
   approve:
+    # A run of any other branch takes no runner: the script below ends at once for it, by the same name (which it checks in full). The condition reads the
+    # branch's name and nothing of the event's words about the run (its conclusion, event or repository): those are decided from the API's answer (agency#1722).
+    if: startsWith(github.event.workflow_run.head_branch, 'release-please--branches--main')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       actions: write
       contents: read
     steps:
-      - name: Approve the held ci.yml or pr.yml run of a release branch's newest commit
+      - name: Approve the held pr.yml run of a release branch's newest commit
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -58,7 +62,7 @@ jobs:
             exit 0
           fi
           # The run as it is now, not as the event said: it may have been approved by hand in the meantime. The answer is checked, not trusted to a query.
-          state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -r --arg sha "$SHA" --arg repo "$GH_REPO" 'select(((.name == "ci" and .path == ".github/workflows/ci.yml") or (.name == "pr" and .path == ".github/workflows/pr.yml")) and .event == "pull_request" and .head_sha == $sha and .head_repository.full_name == $repo) | "\(.status) \(.conclusion)"')" || { echo "could not read the run $RUN_ID" >&2; exit 1; }
+          state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -r --arg sha "$SHA" --arg repo "$GH_REPO" 'select(.name == "pr" and .path == ".github/workflows/pr.yml" and .event == "pull_request" and .head_sha == $sha and .head_repository.full_name == $repo) | "\(.status) \(.conclusion)"')" || { echo "could not read the run $RUN_ID" >&2; exit 1; }
           if [ "$state" != "completed action_required" ]; then
             echo "the run $RUN_ID of $BRANCH is '${state:-not the run of this branch}': nothing to approve"
             exit 0

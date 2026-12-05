@@ -1,25 +1,24 @@
 name: ci
 
+# The run after each push to main: every check, whatever the change, so that a break across areas is found once per merge (the merge daemon
+# reads this run to know whether main is red). A pull request is checked by pr.yml, whose pr-result is the one required check.
 on:
-  pull_request:
   push:
     branches: [main]
-  # The release pull requests are opened by the workflow's own token, whose runs of this workflow are held for approval: release-please.yml
-  # runs it on their branches instead (workflow_dispatch), so that the required checks report on their heads; so does release-snapshot.yml
-  # for the snapshot pull request of a release.
   workflow_dispatch:
-  # The merge queue tests a group of queued pull requests on top of main, and the nine required checks must
-  # report for that group. Only this workflow listens to merge_group: the ones that write (release,
-  # release-please) must not run for a group that has not merged yet.
+  # No merge queue is used (the merge daemon's trains are pull requests). If one is turned on, pr.yml must listen to merge_group too, since
+  # pr-result is the required check; the workflows that write (release, release-please) must never listen to it.
   merge_group:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # A queued group is never cancelled by another run: the queue itself decides which groups to rebuild.
-  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
+  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
+  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
+  # the group, and the newer one replaces the one that waits.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).

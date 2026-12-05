@@ -25,7 +25,7 @@ public struct Evaluation: Decodable, Equatable, Sendable {
 /// the board's team field. Counted like a summary: by type, the reverts apart.
 public struct WithoutTeamRepository: Decodable, Equatable, Sendable {
     /// `owner/name`, as the team that lists it writes it.
-    public let repo: String
+    @Shown public private(set) var repo: String
     public let merged: MergedCounts
     public let reverts: Int
 

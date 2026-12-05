@@ -84,6 +84,7 @@ fn respond<T: Serialize>(
         Ok(body) => Json(body).into_response(),
         Err(error) => {
             let is_busy = error.kind == ErrorKind::Unavailable;
+            let retry_after = error.retry_after;
             let mut response = (
                 status_of(error.kind),
                 Json(json!({ "error": error.message })),
@@ -94,6 +95,12 @@ fn respond<T: Serialize>(
                 response.headers_mut().insert(
                     axum::http::header::RETRY_AFTER,
                     axum::http::HeaderValue::from_static("2"),
+                );
+            }
+            if let Some(seconds) = retry_after {
+                response.headers_mut().insert(
+                    axum::http::header::RETRY_AFTER,
+                    axum::http::HeaderValue::from(seconds),
                 );
             }
             response

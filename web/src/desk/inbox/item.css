@@ -51,6 +51,11 @@
   font-size: 13px;
 }
 
+/* What the mark of an agent key means, under the tags: as far from them as the title is. */
+.inbox-item-tags + .inbox-item-meta {
+  margin-top: 6px;
+}
+
 /* The box to decide is a hairline above and space, no frame. */
 .inbox-box {
   display: flex;

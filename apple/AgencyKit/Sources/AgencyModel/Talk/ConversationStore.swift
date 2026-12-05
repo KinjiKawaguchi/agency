@@ -43,6 +43,15 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// What copying this entry puts on the pasteboard: the words as they were written, with nothing added. A reply the agent's harness held back has no words.
+    public var copyText: String? {
+        switch content {
+        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _)): text
+        case .item(.held): nil
+        case .kept(let pending): pending.text
+        }
+    }
+
     /// A message of the owner's that did not get through for good: the node refused it or let it expire, or it was refused for good before it was kept as the node's.
     /// Its line is said in the warning colour, apart from the lines that only say where a message waits.
     public var hasProblem: Bool {
@@ -208,11 +217,11 @@ public final class ConversationStore {
     public func stateLine(of entry: ThreadEntry) -> String? {
         switch entry.content {
         case .kept(let pending): return keptLine(pending)
-        case .item(.message(let id, let at, _, let state, let reason)):
+        case .item(.message(let id, let at, _, let state, _)):
             switch state {
             case .queued: return answer?.state == .away ? Ja.Talk.Message.queuedAway(label) : Ja.Talk.Message.queued(label)
             case .expired: return Ja.Talk.Message.expired
-            case .refused: return Ja.Talk.Message.refused(reason)
+            case .refused: return Ja.Talk.Message.refused
             case .unknown: return Ja.Talk.Message.unknown
             case .delivered:
                 let isAnswered = (answer?.entries ?? []).contains { entry in
@@ -267,6 +276,8 @@ public final class ConversationStore {
             // message is signed trimmed, so a composer that differs from what was written only by it holds nothing that was not sent.
             if MessageBody.isIdentical(MessageBody.trimmed(draft), MessageBody.trimmed(written)) { draft = "" }
         } catch {
+            // A confirmation that was cancelled is no failure: the words stay in the composer and nothing is said.
+            if SigningFailure.isCancelled(error) { return }
             sendFailure = Self.words(for: error)
             if case NodeError.sessionExpired = error { needsSignIn = true }
             return
@@ -295,6 +306,7 @@ public final class ConversationStore {
         case MessageError.hiddenCharacter: Ja.Talk.Composer.hidden
         case MessageError.textTooLong: Ja.Talk.Composer.tooLong
         case OutboxError.notKept: Ja.Talk.Kept.notKept
+        case let failure as SigningFailure: failure.words ?? ""
         case NodeError.sessionExpired, NodeError.notSignedIn: Ja.Talk.Composer.signInEnded
         default: DeskStore.reason(error)
         }

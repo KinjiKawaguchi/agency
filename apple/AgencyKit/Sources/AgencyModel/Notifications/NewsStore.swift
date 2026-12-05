@@ -115,7 +115,7 @@ public final class NewsStore {
     private static func reading(of snapshot: TeamSnapshot, org: String, team: String) -> NotificationReading.TeamReading {
         NotificationReading.TeamReading(
             org: org, team: team, ok: true, mine: Set(snapshot.mine), waitingOnViewer: Set(snapshot.waitingOnViewer),
-            blocked: snapshot.view.work.compactMap { item in item.blocked.map { .init(ref: item.ref, reason: $0.reason.rawValue) } }
+            blocked: snapshot.view.work.compactMap { item in item.blocked.map { .init(ref: item.rawRef, reason: $0.reason.rawValue) } }
         )
     }
 
@@ -182,7 +182,7 @@ public final class NewsStore {
 
     private func blockedText(_ event: NotificationEvent) -> String {
         guard let parts = Self.parts(of: event), let snapshot = snapshots["\(parts.org)/\(parts.team)"],
-              let item = snapshot.view.work.first(where: { $0.ref == parts.rest })
+              let item = snapshot.view.work.first(where: { $0.rawRef == parts.rest })
         else { return Ja.News.blockedMany(1) }
         return Ja.News.blocked(team: snapshot.view.label, title: item.title, reason: item.blocked.map { Ja.Work.blockedReason($0.reason) } ?? "")
     }

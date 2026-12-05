@@ -94,7 +94,7 @@ function Missing({ answer }: { answer: OrgTicketsAnswer }) {
       <p>{t.tickets.teamsMissing}</p>
       <ul>
         {answer.unavailable.map((one) => (
-          <li key={one.team}>{t.tickets.missing(one.team, one.reason)}</li>
+          <li key={one.team}>{t.tickets.missing(one.team)}</li>
         ))}
       </ul>
     </div>

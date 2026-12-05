@@ -214,6 +214,7 @@ async fn a_node_account_reads_back_an_agent_message_to_take_it() {
     let mut message = waiting_message();
     message.at = alice.node.now_text();
     let record = agency_core::agent_messages::SentRecord {
+        agent_key: None,
         message: message.clone(),
         state: agency_core::agent_messages::SentState::Queued,
         reason: None,

@@ -64,7 +64,7 @@ describe('the page of a person or an agent', () => {
     open('/org/acme/dev?person=dev-lead')
     expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
     open('/org/acme/product?person=alice')
-    expect(await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
+    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
 
   describe('the tasks an agent holds', () => {
@@ -77,7 +77,7 @@ describe('the page of a person or an agent', () => {
         withoutEpic: team.withoutEpic.map((one) => ({ ...one, assignee: 'lead' })),
       })),
     }
-    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }) => {
+    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en') => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...options })
       const client = createApiClient(async (request) => {
         if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ticketsAnswer()
@@ -85,7 +85,7 @@ describe('the page of a person or an agent', () => {
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
+      renderApp({ path: '/org/acme/app?person=app-lead', locale, node, client, enrolled: true })
     }
     const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -100,12 +100,40 @@ describe('the page of a person or an agent', () => {
       // The one done and the two in the backlog are not listed; the backlog is counted.
       expect(within(section).queryByText('Store the passkey’s public key')).not.toBeInTheDocument()
       expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
-      const backlog = within(section).getByRole('link', { name: '2 in the backlog of App' })
+      const backlog = within(section).getByRole('link', { name: 'See 2 tasks in the backlog of App' })
       // The tasks tab of the team narrows to the name the team gives the agent, by the address.
       expect(backlog.getAttribute('href')).toContain('tab=tasks')
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
-      // The full stop is outside the link, so that it is not underlined.
-      expect(backlog.parentElement?.textContent).toBe('2 in the backlog of App.')
+      // The link says what it is for, in no sentence of its own: nothing else is in its line.
+      expect(backlog.parentElement?.textContent).toBe('See 2 tasks in the backlog of App')
+    })
+
+    it('says what the link of the backlog is for, in Japanese too, with no sentence around it', async () => {
+      openWith(ok(held), { tickets: true }, 'ja')
+      await screen.findByText('プロジェクトなし', undefined, { timeout: 5000 })
+      const section = screen.getByRole('region', { name: '抱えているタスク' })
+      const backlog = within(section).getByRole('link', { name: 'App のバックログで 2 件を見る' })
+      expect(backlog.parentElement?.textContent).toBe('App のバックログで 2 件を見る')
+    })
+
+    it('counts the backlog from the node’s tasks of the agent in that team, not from what the page lists (#1888)', async () => {
+      // One more task of the agent in the backlog: 3 there, while the page still lists 2.
+      const more = (team: (typeof held.teams)[number]) =>
+        team.withoutEpic.filter((one) => one.status === 'backlog').map((one) => ({ ...one, ref: 'app#22', prioritizeWith: 'app#22', title: 'Rename the export endpoint' }))
+      openWith(ok({ ...held, teams: held.teams.map((team) => ({ ...team, withoutEpic: [...team.withoutEpic, ...more(team)] })) }))
+      await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
+      const section = screen.getByRole('region', { name: 'Tasks they hold' })
+      expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
+      expect(within(section).getByRole('link', { name: 'See 3 tasks in the backlog of App' })).toBeInTheDocument()
+    })
+
+    it('says task, not tasks, of one in the backlog', async () => {
+      // The one free task in the backlog is left out: one is left there, the one in the epic.
+      openWith(ok({ ...held, teams: held.teams.map((team) => ({ ...team, withoutEpic: team.withoutEpic.filter((one) => one.status !== 'backlog') })) }))
+      await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
+      const section = screen.getByRole('region', { name: 'Tasks they hold' })
+      expect(within(section).getByRole('link', { name: 'See 1 task in the backlog of App' })).toBeInTheDocument()
+      expect(within(section).queryByRole('link', { name: /1 tasks/ })).not.toBeInTheDocument()
     })
 
     it('says it in Japanese with the owner’s words', async () => {
@@ -159,10 +187,11 @@ describe('the page of a person or an agent', () => {
   it('says on the viewer’s own page how many requests wait for their answer, in which teams, with the way to the inbox, and not on another person’s page', async () => {
     open('/units/studio?person=bob')
     const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
-    expect(screen.queryByText('What they are doing now')).not.toBeInTheDocument()
     await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
     expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
-    expect(now.textContent).not.toContain('A person’s state is shown only')
+    expect(now.textContent).not.toContain('A member’s state is shown only')
+    // What they are doing is a section of its own, as on every member's page, so the owner's page has both.
+    expect(screen.getByRole('region', { name: 'What you are doing now' })).toBeInTheDocument()
   })
 
   it('says none waiting on the viewer’s own page when the teams have no request for them', async () => {
@@ -212,7 +241,7 @@ describe('the page of a person or an agent', () => {
 
   it('says there is no such member for a name the org does not have', async () => {
     open('/org/acme/app?person=nobody')
-    expect(await screen.findByText('No such member')).toBeInTheDocument()
+    expect(await screen.findByText('No such participant')).toBeInTheDocument()
   })
 
   it('says it in Japanese, with the owner’s words', async () => {
@@ -223,10 +252,25 @@ describe('the page of a person or an agent', () => {
     expect(within(document.querySelector('.person-page') as HTMLElement).getByText('ライブ')).toBeInTheDocument()
   })
 
-  it.each([503, 404, 403])('says what happened cannot be read when the teams answer %s for their activity, never that nothing happened', async (status) => {
+  it.each([503, 403])('says what they did lately is not known when the teams answer %s for their activity, never that nothing happened and never that no team reports it', async (status) => {
     open('/org/acme/app?person=app-lead', 'en', status)
-    expect(await screen.findByText(/cannot be read yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/^App(, App for iPhone)? could not be read, so what they did lately is not known\.$/)).toBeInTheDocument()
     expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No team under their unit reports activity.')).not.toBeInTheDocument()
+  })
+
+  it('does not say that nothing happened, nor that the teams could not be read, when every team answers 404: they report no activity', async () => {
+    open('/org/acme/app?person=app-lead', 'en', 404)
+    await screen.findByText('Recent activity')
+    await waitFor(() => expect(document.querySelector('.person-now [aria-busy="true"]')).toBeNull())
+    expect(screen.queryByText('Nothing has happened in the last 6 hours.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/could not be read, so what they did lately/)).not.toBeInTheDocument()
+  })
+
+  it('says it in Japanese, with the team’s name, when the activity of the team cannot be read', async () => {
+    open('/org/acme/app?person=app-lead', 'ja', 503)
+    expect(await screen.findByText(/^App(、App for iPhone)? を読めませんでした。最近の動きは分かりません。$/)).toBeInTheDocument()
+    expect(screen.queryByText('所属の単位の下に、動きを知らせるチームがありません。')).not.toBeInTheDocument()
   })
 
   it('draws a bar for the feed while it is read, and neither "nothing happened" nor "cannot be read" before the answer', async () => {
@@ -259,7 +303,7 @@ describe('the page of a person or an agent', () => {
 
   it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {
     open('/org/acme/product?person=alice')
-    await screen.findByText('A person’s state is shown only when the team’s runtime gives it.')
+    await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
     expect(within(document.querySelector('.person-page') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
   })

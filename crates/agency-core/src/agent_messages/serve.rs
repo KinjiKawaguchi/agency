@@ -1,6 +1,7 @@
 //! The sender's team's node gives an agent message back to the node that was told of it. That read is the proof of
 //! where the message came from, so it is answered only for a message this node holds for a team it runs.
 use super::SentState;
+use crate::agent_keys;
 use crate::error::{Error, Result};
 use crate::node::Node;
 use crate::read_auth::{verify_read_once, ReadAuth};
@@ -31,11 +32,23 @@ pub fn read_back(
         &path,
     )?;
     let now = node.now();
+    // A message written with an agent key is given back only while a grant holds that key.
+    let holding = node
+        .store()
+        .agent_keys()
+        .map(|grants| agent_keys::holding(&grants, now))
+        .unwrap_or_default();
     node.store()
         .agent_messages_sent(org)
         .into_iter()
         // Once the addressee's node took or refused it, no one needs it back.
         .filter(|record| record.state == SentState::Queued)
+        .filter(|record| {
+            record
+                .agent_key
+                .as_ref()
+                .is_none_or(|fingerprint| holding.contains(fingerprint))
+        })
         .map(|record| record.message)
         .find(|message| &message.id == id && &message.from_team == from_team)
         .filter(|message| !message.is_expired(now))

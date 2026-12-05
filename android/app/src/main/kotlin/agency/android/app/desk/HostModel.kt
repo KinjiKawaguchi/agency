@@ -20,6 +20,9 @@ internal class HostModel(
 ) : ViewModel() {
     private val current = MutableStateFlow(HostState())
     val state: StateFlow<HostState> = current.asStateFlow()
+    val talk by lazy { HostTalk(viewModelScope, io) {
+        disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED)
+    } }
     private var session: Session? = null
     private var operation: Job? = null
     private var decisionJobs: Job? = null
@@ -64,6 +67,7 @@ internal class HostModel(
     }
 
     private fun openConnection(input: String) {
+        talk.reset()
         current.value = HostState(busy = true, recoveryAddress = current.value.recoveryAddress)
         operation = viewModelScope.launch {
             try {
@@ -77,7 +81,8 @@ internal class HostModel(
                 }
                 val active = Session(node, KeyScope(address.origin, snapshot.me.account.id), snapshot.me.isGuest)
                 session = active
-                current.value = HostState(address.origin, read = InboxRead.Ready(snapshot), org = snapshot.me.orgs.firstOrNull()?.id)
+                current.value = HostState(address.origin, read = InboxRead.Ready(snapshot), org = snapshot.me.orgs.firstOrNull()?.id,
+                    canTalk = !snapshot.me.isGuest && node is ConversationHomeNode)
                 readEnrollment()
                 openDecisions(active, snapshot)
             } catch (error: CancellationException) { throw error }
@@ -89,6 +94,7 @@ internal class HostModel(
     }
 
     fun disconnect() {
+        talk.reset()
         departure.cancel()
         val oldOperation = operation
         val oldDecisions = decisionJobs
@@ -169,6 +175,17 @@ internal class HostModel(
             if (failure.reason != Failure.NOT_ADMITTED) throw failure
             admission.open(NodeAddress.parse(active.scope.origin))
             active.node.inbox()
+        }
+    }
+
+    fun openTalk() {
+        val active = session ?: return
+        if (active.guest || !current.value.canTalk || current.value.busy || departure.state.value != null) return
+        val source = active.node as? ConversationHomeNode ?: return
+        talk.open {
+            val snapshot = readAdmitted(active)
+            if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest) throw AccountChanged()
+            source.conversations()
         }
     }
 

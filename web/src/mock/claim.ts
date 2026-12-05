@@ -11,6 +11,8 @@ export interface MockClaimOptions {
   failWith?: ClaimFailure
   /** The node answers this pairing code instead of the one of the key it was sent: a node that holds another key. */
   answersCode?: string
+  /** The place a refusal for another address names to sign out (`ClaimRefused.signOut`); left out for a node that has none. */
+  signOut?: string
 }
 
 const STATUS: Record<ClaimFailure, [number, string]> = {
@@ -21,7 +23,7 @@ const STATUS: Record<ClaimFailure, [number, string]> = {
 }
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-const failure = (kind: ClaimFailure): Response => json({ error: STATUS[kind][1] }, STATUS[kind][0])
+const failure = (kind: ClaimFailure, signOut?: string): Response => json({ error: STATUS[kind][1], ...(kind === 'other-email' && signOut !== undefined ? { signOut } : {}) }, STATUS[kind][0])
 
 /** The node's claim routes for one seat, from the design on agency#196: a redeem once, then the state until the owner confirms. */
 export function createMockClaim(options: MockClaimOptions | undefined) {
@@ -47,7 +49,7 @@ export function createMockClaim(options: MockClaimOptions | undefined) {
         if (answer instanceof Response) return answer
         const input = answer.body as Partial<ClaimInput> | null
         if (input === null || typeof input.code !== 'string' || typeof input.publicKey !== 'string' || input.code !== options.code || isUsed) return failure('unknown')
-        if (options.failWith !== undefined) return failure(options.failWith)
+        if (options.failWith !== undefined) return failure(options.failWith, options.signOut)
         isUsed = true
         claimed = { state: 'waiting', seat: options.seat ?? 'Carol (finance)', org: options.org ?? 'Acme', pairingCode: options.answersCode ?? (await pairingCodeOf(input.publicKey)) }
         return json(claimed)

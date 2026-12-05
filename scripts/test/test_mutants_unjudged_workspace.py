@@ -188,3 +188,56 @@ class WhatTheCommandPrints(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AWorkspaceBelowTheTop(unittest.TestCase):
+    """`--relative <root> <diff>`: the diff of the files below a workspace of its own, written as that workspace sees them, for cargo-mutants run in it."""
+
+    ROOT = "crates/agency-client-protocol"
+
+    def test_the_files_below_the_root_come_out_with_paths_relative_to_it_and_the_others_are_left_out(self):
+        diff = section("crates/agency-core/src/a.rs") + section(f"{self.ROOT}/src/keys.rs") + section(f"{self.ROOT}/tests/keys.rs", "two")
+        self.assertEqual(mu.relative_to(diff, self.ROOT), section("src/keys.rs") + section("tests/keys.rs", "two"))
+
+    def test_a_directory_that_only_starts_with_the_name_of_the_root_is_not_below_it(self):
+        self.assertEqual(mu.relative_to(section(f"{self.ROOT}2/src/lib.rs"), self.ROOT), "")
+        self.assertEqual(mu.relative_to(section(f"{self.ROOT}-x/src/lib.rs"), self.ROOT), "")
+
+    def test_only_the_headers_are_rewritten_and_a_line_of_code_that_names_the_path_stays_as_it_is(self):
+        text = f"diff --git a/{self.ROOT}/src/k.rs b/{self.ROOT}/src/k.rs\n--- a/{self.ROOT}/src/k.rs\n+++ b/{self.ROOT}/src/k.rs\n@@ -1 +1,2 @@\n"
+        text += f"+// see b/{self.ROOT}/src/k.rs\n+++ b/{self.ROOT}/x\n ctx\n"
+        again = mu.relative_to(text, self.ROOT)
+        self.assertEqual(again.split("\n")[:3], ["diff --git a/src/k.rs b/src/k.rs", "--- a/src/k.rs", "+++ b/src/k.rs"])
+        self.assertEqual(again.split("\n")[4:], [f"+// see b/{self.ROOT}/src/k.rs", f"+++ b/{self.ROOT}/x", " ctx", ""])
+
+    def test_a_file_that_is_deleted_or_renamed_below_the_root_is_kept_by_its_old_name_too(self):
+        gone = f"diff --git a/{self.ROOT}/src/x.rs b/{self.ROOT}/src/x.rs\ndeleted file mode 100644\n--- a/{self.ROOT}/src/x.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n"
+        self.assertEqual(mu.relative_to(gone, self.ROOT).split("\n")[:3], ["diff --git a/src/x.rs b/src/x.rs", "deleted file mode 100644", "--- a/src/x.rs"])
+        moved = f"diff --git a/crates/other/a.rs b/{self.ROOT}/src/a.rs\nsimilarity index 90%\nrename from crates/other/a.rs\nrename to {self.ROOT}/src/a.rs\n--- a/crates/other/a.rs\n+++ b/{self.ROOT}/src/a.rs\n@@ -1 +1 @@\n-old\n+new\n"
+        self.assertEqual(
+            mu.relative_to(moved, self.ROOT).split("\n")[:6],
+            ["diff --git a/crates/other/a.rs b/src/a.rs", "similarity index 90%", "rename from crates/other/a.rs", "rename to src/a.rs", "--- a/crates/other/a.rs", "+++ b/src/a.rs"],
+        )
+        pure = f"diff --git a/crates/other/a.rs b/{self.ROOT}/src/a.rs\nsimilarity index 100%\nrename from crates/other/a.rs\nrename to {self.ROOT}/src/a.rs\n"
+        self.assertEqual(mu.relative_to(pure, self.ROOT), "", "a rename with no hunk adds no line to mutate")
+
+    def test_a_change_with_nothing_below_the_root_leaves_nothing(self):
+        self.assertEqual(mu.relative_to(section("desktop/x.rs"), self.ROOT), "")
+        self.assertEqual(mu.relative_to("", self.ROOT), "")
+
+    def test_the_files_below_the_root_can_also_be_had_with_their_paths_from_the_top(self):
+        diff = section("crates/agency-core/src/a.rs") + section(f"{self.ROOT}/src/keys.rs") + section(f"{self.ROOT}2/src/lib.rs")
+        self.assertEqual(mu.below(diff, self.ROOT), section(f"{self.ROOT}/src/keys.rs"))
+        with self.assertRaises(ValueError):
+            mu.below(diff, "crates/../a")
+
+    def test_the_command_prints_it_and_refuses_a_root_that_is_not_a_directory_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            diff = pathlib.Path(folder) / "changes.diff"
+            diff.write_text(section(f"{self.ROOT}/src/keys.rs") + section("desktop/x.rs"))
+            self.assertEqual(main_output("--relative", self.ROOT, str(diff))[1], section("src/keys.rs"))
+            self.assertEqual(main_output("--below", self.ROOT, str(diff))[1], section(f"{self.ROOT}/src/keys.rs"))
+            for bad in ("", ".", "..", "/crates/a", "crates/a/", "crates/../a"):
+                for mode in ("--relative", "--below"):
+                    with self.subTest(root=bad, mode=mode):
+                        self.assertEqual(main_output(mode, bad, str(diff))[0], 2)

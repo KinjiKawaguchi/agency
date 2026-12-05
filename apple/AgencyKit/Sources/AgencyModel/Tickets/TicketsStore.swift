@@ -275,8 +275,11 @@ public final class TicketsStore {
             priorityFailure = Ja.Outbox.notKept
         } catch OutboxError.alreadyDecided {
             priorityFailure = Ja.Tickets.alreadyKept
+        } catch let failure as SigningFailure {
+            // A cancelled confirmation is no failure and says nothing; a lock says what to do.
+            priorityFailure = failure.words
         } catch {
-            priorityFailure = Ja.Tickets.notSent(DeskStore.reason(error))
+            priorityFailure = Ja.Tickets.notSent
         }
     }
 }

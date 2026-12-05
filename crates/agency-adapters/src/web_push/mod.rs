@@ -8,7 +8,7 @@ mod vapid;
 
 use crate::push_facts::recovery_facts;
 use agency_core::config::WebPushConfig;
-use agency_core::notice::{recovery_text, root_change_text};
+use agency_core::notice::{recovery_text, root_change_text, shortened};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_core::web_push::{check_endpoint, WebSubscription};
@@ -132,7 +132,7 @@ pub(crate) fn identified(mut agency: Value, key: &str, reference: &str) -> Value
 
 /// What the browser's worker is told, as the iPhone's payload is: the `agency` keys it opens the notice
 /// with and the badge, and the text only when the node has it (`hideTitles` leaves it out). A request has
-/// a `title` (the team's label) and a `body` (its title); a device, a refused decision or a reply has a `detail`
+/// a `label` (the team's) and a `detail` (its title, `shortened`), which the worker puts in the body after a title of its own; a device, a refused decision or a reply has a `detail`
 /// (the device's label, the decision's title, the agent's label), which the worker puts after wording of its own.
 /// A reply never carries the reply's text.
 pub fn payload(notice: &Notice) -> Value {
@@ -147,7 +147,9 @@ pub fn payload(notice: &Notice) -> Value {
         } => (
             identified(json!({ "org": org, "team": team }), "request", request),
             match (team_label, title) {
-                (Some(label), Some(title)) => json!({ "title": cut(label), "body": cut(title) }),
+                (Some(label), Some(title)) => {
+                    json!({ "label": cut(label), "detail": shortened(title) })
+                }
                 _ => json!({}),
             },
         ),

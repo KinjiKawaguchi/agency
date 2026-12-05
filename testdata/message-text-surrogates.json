@@ -1,0 +1,18 @@
+{
+  "about": "Texts of a message to an agent that hold UTF-16 surrogates (docs/protocol.md, \"Messages to agents\"). A node reads only Unicode scalar values, so an unpaired surrogate never reaches it as text: a client that writes UTF-16 text (the web, the Android app) refuses one before it signs, with the sentence for a hidden character. Each text is its UTF-16 code units, because a lone surrogate cannot be written in a JSON string every reader accepts. Every such client must take each of `taken` and refuse each of `refused`; a text is the code units in order, and `a` is 97, `b` is 98.",
+  "taken": [
+    { "codeUnits": [55357, 56397], "why": "a valid pair (U+1F44D)" },
+    { "codeUnits": [97, 55357, 56397, 98], "why": "a valid pair between letters" },
+    { "codeUnits": [55357, 56397, 55357, 56397], "why": "two valid pairs" }
+  ],
+  "refused": [
+    { "codeUnits": [55296], "why": "a lone high surrogate (U+D800)" },
+    { "codeUnits": [56320], "why": "a lone low surrogate (U+DC00)" },
+    { "codeUnits": [97, 55357, 98], "why": "a high surrogate inside text, not followed by a low one" },
+    { "codeUnits": [97, 56397, 98], "why": "a low surrogate inside text, not preceded by a high one" },
+    { "codeUnits": [97, 55357], "why": "a high surrogate at the end of the text" },
+    { "codeUnits": [56397, 55357], "why": "a low surrogate then a high one: the two do not make a pair in this order" },
+    { "codeUnits": [55296, 55357, 56397], "why": "a lone high surrogate before a valid pair" },
+    { "codeUnits": [55357, 56397, 56397], "why": "a valid pair followed by a lone low surrogate" }
+  ]
+}

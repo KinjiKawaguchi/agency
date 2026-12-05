@@ -3,7 +3,9 @@
 //! or sandbox host that matches the device token.
 use crate::push_facts::recovery_facts;
 use agency_core::config::PushConfig;
-use agency_core::notice::{recovery_text, root_change_text, team_node_key, team_node_name};
+use agency_core::notice::{
+    recovery_text, request_text, root_change_text, team_node_key, team_node_name,
+};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_proto::client::{PushEnvironment, PushToken};
@@ -153,8 +155,8 @@ fn localized(key: &str, no_text_key: &str, text: Option<&String>) -> Value {
     }
 }
 
-/// The notification. A request keeps its alert as written (the team's label as the title and the request's
-/// title as the body) and the `agency` keys the app opens it with, and has no `type`; a device or a
+/// The notification. A request's alert is the node's own (`request_text`: its own title, and the team's label with the
+/// request's title quoted in the body) with the `agency` keys the app opens it with, and has no `type`; a device or a
 /// refused decision is an alert the app words from its own strings, with `agency.type` telling the app
 /// which screen to open. Every kind carries the badge, is grouped by its thread, names the node that sent it (`agency.node`, when
 /// it has an id), and can be changed by the app's notification service extension (`mutable-content`), which sets the badge to
@@ -169,7 +171,10 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
             team_label: Some(label),
             title: Some(title),
         } => (
-            json!({ "title": label, "body": title }),
+            {
+                let (title, body) = request_text(label, title);
+                json!({ "title": title, "body": body })
+            },
             json!({ "org": org, "team": team, "request": request }),
         ),
         NoticeKind::Request {

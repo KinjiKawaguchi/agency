@@ -92,6 +92,30 @@ fn is_tag(tag: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// The most characters of another node's own words that this node keeps of a refusal.
+const MOST_REFUSAL_CHARACTERS: usize = 200;
+
+/// Another node's own words about a refusal, as one printable line of at most `MOST_REFUSAL_CHARACTERS` characters (an
+/// ellipsis marks a cut). It is kept as the replica's error and relayed in refusals, and clients draw it inside their
+/// own sentences, so a line break or a character that reorders text must not reach them.
+fn shown(text: &str) -> String {
+    let printable = agency_proto::org::printable(text);
+    match printable.char_indices().nth(MOST_REFUSAL_CHARACTERS) {
+        Some((end, _)) => format!("{}…", &printable[..end]),
+        None => printable,
+    }
+}
+
+/// Where an answer stopped being what was asked for. The parser's own words are left out: they quote the other node's
+/// values as they came (an unknown variant, an unknown field), and that is its text, unbounded, in this node's error.
+fn unreadable(status: reqwest::StatusCode, error: &serde_json::Error) -> String {
+    format!(
+        "unreadable answer ({status}) at line {} column {}",
+        error.line(),
+        error.column()
+    )
+}
+
 /// A 2xx answer parsed as `T`; otherwise the status and the answer's `error` text.
 async fn answer<T: DeserializeOwned>(
     sent: reqwest::Result<reqwest::Response>,
@@ -101,12 +125,12 @@ async fn answer<T: DeserializeOwned>(
     let bytes = capped_body(response).await?;
     if status.is_success() {
         return serde_json::from_slice(&bytes)
-            .map_err(|error| unreachable(format!("unreadable answer ({status}): {error}")));
+            .map_err(|error| unreachable(unreadable(status, &error)));
     }
     let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
     let message = body["error"]
         .as_str()
-        .map_or_else(|| status.to_string(), str::to_owned);
+        .map_or_else(|| status.to_string(), shown);
     Err(PeerError::Status {
         status: status.as_u16(),
         message,

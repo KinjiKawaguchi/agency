@@ -112,7 +112,7 @@ export function TokenSection({ team, days, onDaysChange }: TokenSectionProps) {
             <TokenReport view={view} days={days} report={usage.data} />
           ) : (
             <p className={usage.error === null ? 'muted' : 'empty'} role={usage.error === null ? undefined : 'alert'}>
-              {usage.error === null ? t.costs.tokens.loading : couldNotAnswer ? t.costs.tokens.couldNotAnswer(usage.error.message) : failureText(t, usage.error)}
+              {usage.error === null ? t.costs.tokens.loading : couldNotAnswer ? t.costs.tokens.couldNotAnswer(failureText(t, usage.error)) : failureText(t, usage.error)}
             </p>
           )}
         </>
