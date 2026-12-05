@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // The filters of a unit's タスク tab: one icon button that opens rows of chips, and the choices made as chips under it. The layout that jsdom cannot see, and the screenshots for review.
 const DIRECTORY = 'e2e-screenshots'
@@ -40,13 +40,13 @@ for (const lang of ['en', 'ja'] as const) {
         const least = width.name === 'phone' ? 44 : 28
         expect(box.width).toBeGreaterThanOrEqual(least)
         expect(box.height).toBeGreaterThanOrEqual(least)
-        await page.screenshot({ path: `${DIRECTORY}/unit-tasks-filters-closed-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/unit-tasks-filters-closed-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
 
         await button.click()
         await filters.getByRole('group', { name: words.priority }).getByRole('button', { name: /Deferred|後回し/ }).click()
         await filters.getByRole('group', { name: words.assignee }).getByRole('button', { name: 'bob' }).click()
         expect(await pageScrollsSideways(page)).toBe(false)
-        await page.screenshot({ path: `${DIRECTORY}/unit-tasks-filters-open-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/unit-tasks-filters-open-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
 
         await page.keyboard.press('Escape')
         await expect(filters.getByRole('group', { name: words.priority })).toBeHidden()
@@ -57,7 +57,7 @@ for (const lang of ['en', 'ja'] as const) {
         expect(under.y).toBeGreaterThanOrEqual(box.y + box.height - 1)
         expect(under.x + under.width).toBeLessThanOrEqual(width.width + 1)
         expect(await pageScrollsSideways(page)).toBe(false)
-        await page.screenshot({ path: `${DIRECTORY}/unit-tasks-filters-chips-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/unit-tasks-filters-chips-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
 
         await chips.getByRole('button').last().click()
         await expect(chips).toBeHidden()
