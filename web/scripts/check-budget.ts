@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
-import { budgetFromFiles, budgetProblems, ceilingUsed, chunkName, loadOf, staticImports, type Asset } from '../src/perf/budget.ts'
+import { budgetFromFiles, budgetProblems, ceilingUsed, chunkName, lazyImports, loadOf, staticImports, type Asset } from '../src/perf/budget.ts'
 import { readBudgetFiles } from './budgetFiles.ts'
 
 /** Where each limit lives, for a person whose pull request is over one or kept the old web/budget.json. */
@@ -17,8 +17,8 @@ const assets: Asset[] = readdirSync(join(dist, 'assets'))
   .filter((file) => /\.(js|css)$/.test(file))
   .map((file) => {
     const bytes = readFileSync(join(dist, 'assets', file))
-    const imports = file.endsWith('.css') ? [] : staticImports(bytes.toString('utf8'))
-    return { file, kind: file.endsWith('.css') ? 'css' : 'js', isInitial: initial.has(file), imports, raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length } satisfies Asset
+    const source = file.endsWith('.css') ? '' : bytes.toString('utf8')
+    return { file, kind: file.endsWith('.css') ? 'css' : 'js', isInitial: initial.has(file), imports: staticImports(source), lazyImports: lazyImports(source), raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length } satisfies Asset
   })
   .sort((a, b) => Number(b.isInitial) - Number(a.isInitial) || b.gzip - a.gzip)
 
