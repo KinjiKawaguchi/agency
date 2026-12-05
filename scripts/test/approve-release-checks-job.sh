@@ -118,9 +118,16 @@ run "$node" "sha-$node"
 the_run completed action_required ci pull_request sha-older
 run "$node" "sha-$node"
 { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "the answer is of another commit than the event said and it is approved: $status $output"
-the_run completed action_required ci pull_request "sha-$node" fork/r
+# The repository of the run decides, and nothing else of it: the run is held, of ci.yml, of the pull_request event and of the commit the event named, and only its
+# repository differs. It must be this repository's exactly: a look-alike name, another case and a repository that is gone are not.
+for other in fork/r o/rr O/R x/o/r; do
+  the_run completed action_required ci pull_request "sha-$node" "$other"
+  run "$node" "sha-$node"
+  { [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of the repository '$other' is approved: $status $output"
+done
+printf '{"id":11,"name":"ci","path":".github/workflows/ci.yml","status":"completed","conclusion":"action_required","event":"pull_request","head_sha":"sha-%s","head_repository":null}' "$node" > "$work/runs/11.json"
 run "$node" "sha-$node"
-{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run of another repository is approved: $status $output"
+{ [ "$status" -eq 0 ] && [ "$(approved)" -eq 0 ]; } || fail "a run whose repository is gone is approved: $status $output"
 
 the_run completed action_required
 run "$node" "sha-$node" FAKE_FAIL=11
