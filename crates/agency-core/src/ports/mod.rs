@@ -7,6 +7,7 @@ use async_trait::async_trait;
 mod keys;
 mod notices;
 mod peers;
+mod plugin_runner;
 mod runtime;
 mod sources;
 mod store;
@@ -14,6 +15,7 @@ mod store;
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
+pub use plugin_runner::{PluginFailure, PluginRunner};
 pub use runtime::{not_offered, TeamRuntime};
 pub use sources::{
     Behind, DeliveryError, DeliverySource, FundingSource, OpenRequest, ReleaseCut, RepoFacts,
