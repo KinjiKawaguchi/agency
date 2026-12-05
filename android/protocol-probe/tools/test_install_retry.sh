@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=install_retry.sh
 source "$here/install_retry.sh"
 scenario=broken
 attempts=0

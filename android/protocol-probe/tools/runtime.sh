@@ -21,6 +21,7 @@ mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_EMULATOR_HOME" "$output/logs"
 emulator_pid=
 adb() { "$sdk/platform-tools/adb" -P 4701 "$@"; }
 device() { timeout 30 "$sdk/platform-tools/adb" -P 4701 -s 127.0.0.1:4721 "$@"; }
+# shellcheck disable=SC2317
 wait_for_device() {
   for _ in {1..15}; do
     if [[ "$(device shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; then return 0; fi
@@ -28,6 +29,7 @@ wait_for_device() {
   done
   return 1
 }
+# shellcheck source=install_retry.sh
 source "$(dirname "$0")/install_retry.sh"
 # Invoked by the EXIT trap, including on failed boot or fixture checks.
 # shellcheck disable=SC2317,SC2329
