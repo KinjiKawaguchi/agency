@@ -1,8 +1,8 @@
 name: pr
 
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
-# reusable workflow, and `pr-result` says whether every area that was picked passed. It runs beside ci.yml, which still runs everything and
-# whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
+# reusable workflow, and `pr-result` says whether every area that was picked passed: it is the one check the ruleset requires. ci.yml runs every
+# area after a push to main, and on a pull request only a release's (its jobs are skipped on any other), so a pull request's checks are these.
 # The mutation and proof areas report beside pr-result and are not waited for; merge_group is not listened to
 # (no queue is used: the merge daemon's trains are pull requests).
 #

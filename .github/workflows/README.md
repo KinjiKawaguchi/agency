@@ -6,9 +6,10 @@ changes this file in the same pull request.
 
 How they fit together:
 
-- **A pull request** runs `ci.yml`, whose jobs call the reusable check workflows (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`): these checks are the
-  required ones today. `pr.yml` runs beside it: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its
-  reusable workflow, and `pr-result` judges them; its checks are advisory until the ruleset requires `pr-result`. The Android, desktop, mutation and proof
+- **A pull request** runs `pr.yml`: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its reusable workflow,
+  and `pr-result` judges them; `pr-result` is the check the ruleset requires. `ci.yml` calls the same reusable workflows for every area, after each push to
+  `main`, in a merge group and by hand; on a pull request it runs only when the pull request is a release's (its branch is release-please's), which the
+  release flow waits for, and every job of it is skipped on any other. The Android, desktop, mutation and proof
   workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict), and still run on
   a pull request by their own trigger beside it until those are dropped. The `macos` area (`macos.yml`) is advisory the same way, and has no trigger on a pull request of its own.
   The workflows that read a pull request through the API only
@@ -32,7 +33,7 @@ How they fit together:
 | `android-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the Android app (AAB and APK), its start-up gate on an emulator and checksums signed with Sigstore; called by `release-please.yml` with a tag. |
 | `apple.yml` | `workflow_call`, `workflow_dispatch` | The iPhone app's Swift package and its release scripts, tested on Linux (`apple-package`, `apple-scripts`). |
 | `approve-release-checks.yml` | `workflow_run` | Approves the held `ci.yml` run of a release pull request's newest commit, so that its required checks can report. |
-| `ci.yml` | `merge_group`, `pull_request`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows: the checks the ruleset requires, and the run after each push to `main`. |
+| `ci.yml` | `merge_group`, `pull_request`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows: every area, after each push to `main`, in a merge group and by hand; a pull request runs it only on a release branch. |
 | `criteria.yml` | `pull_request` | Holds an implementation to the criteria its issue was given as tests (`scripts/ci/criteria.md`). |
 | `desktop-prototype.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The desktop prototype's inbox: format, build, tests, lint and mutants, on Linux and on Windows. |
 | `desktop-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the desktop app (Debian package, AppImage and the Windows installer), each started after a real install, and checksums signed with Sigstore. |

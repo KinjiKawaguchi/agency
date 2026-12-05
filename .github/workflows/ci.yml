@@ -1,5 +1,9 @@
 name: ci
 
+# What runs on a push to main, in a merge group and by hand. A pull request's checks are pr.yml's: it picks the areas the change needs, and its
+# `pr-result` is the check the ruleset requires. A pull request runs the jobs below only when it is a release pull request (its branch is
+# release-please's): the workflow's own token opens those, their runs are held for approval (release-please.yml approves them), and the release
+# flow waits for this workflow's run on their newest commit. For any other pull request every job is skipped, and costs no runner time.
 on:
   pull_request:
   push:
@@ -26,24 +30,30 @@ concurrency:
 jobs:
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
   repo:
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
     uses: ./.github/workflows/repo.yml
 
   # Rust: format, tests, clippy and the generated bindings (rust.yml).
   rust:
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
     uses: ./.github/workflows/rust.yml
 
   # The iPhone app's package and release scripts, tested on Linux (apple.yml).
   apple:
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
     uses: ./.github/workflows/apple.yml
 
   # The web client: tests and build (web.yml).
   web:
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
     uses: ./.github/workflows/web.yml
 
   # The end-to-end runs, against the mock node and against real nodes (e2e.yml).
   e2e:
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
     uses: ./.github/workflows/e2e.yml
 
   # A change to a workflow, read by the linters (workflows.yml).
   workflows:
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--') }}
     uses: ./.github/workflows/workflows.yml

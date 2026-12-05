@@ -1,8 +1,8 @@
 #!/bin/bash
 # Posts the week's list of tests that passed only on a retry as a comment on a standing issue, so that
 # retries do not hide flakes for good. The list is read from the warnings that CI puts on its runs
-# (`Flaky test`, see scripts/ci/flaky-summary.sh): every run of the `ci` workflow of the last days, and the
-# annotations of its rust, web, and e2e jobs.
+# (`Flaky test`, see scripts/ci/flaky-summary.sh): every run of the `pr` workflow (a pull request's checks) and of the
+# `ci` workflow (a push to main, and a release's pull request) of the last days, and the annotations of their rust, web, and e2e jobs.
 #
 #   scripts/ci/flaky-weekly.sh <owner/name> <issue number> [--days 7] [--dry-run]
 #
@@ -50,15 +50,21 @@ done
 
 rows="$(mktemp)" runs="$(mktemp)" cut=""
 trap 'rm -f "$rows" "$runs"' EXIT
+# On a pull request, ci.yml runs only for a release's: its run on any other is skipped, and has no job to read.
 for window in $windows; do
-  gh api "repos/$repo/actions/workflows/ci.yml/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
-    | jq -r --arg window "$window" '.total_count as $total | .workflow_runs[] | [.id, .head_branch, .html_url, $total, $window] | @tsv' >> "$runs"
+  for workflow in ci.yml pr.yml; do
+    gh api "repos/$repo/actions/workflows/$workflow/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
+      | jq -r --arg window "$window" --arg workflow "$workflow" '.total_count as $total | .workflow_runs[]
+          | select($workflow == "pr.yml" or .event != "pull_request" or (.head_branch // "" | startswith("release-please--")))
+          | [.id, .head_branch, .html_url, $total, $window] | @tsv' >> "$runs"
+  done
 done
 while IFS=$'\t' read -r id branch url total window; do
   [ -n "$id" ] || continue
   [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
-  # The jobs that write a flaky report: named for the job of ci.yml alone before the checks became reusable workflows, `<job of ci.yml> / <job>` since.
-  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | IN("rust", "web", "e2e", "rust / test", "web / test", "e2e / browser")) | .id')"
+  # The jobs that write a flaky report: named for the job of ci.yml alone before the checks became reusable workflows, `<job of ci.yml> / <job>` since,
+  # and `area-<job of pr.yml> / <job>` in a run of pr.yml.
+  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | IN("rust", "web", "e2e", "rust / test", "web / test", "e2e / browser", "area-rust / test", "area-web / test", "area-e2e / browser")) | .id')"
   for job in $jobs; do
     gh api "repos/$repo/check-runs/$job/annotations" --paginate \
       | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"
