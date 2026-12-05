@@ -66,11 +66,14 @@ describe('decision desk filtered to a team', () => {
 })
 
 describe('decision desk', () => {
-  it('says in one sentence how many requests are for the viewer and how many members wait, and opens the newest decision first', async () => {
+  it('names the list, counts each group in its heading with no sentence of the totals, and opens the newest decision first', async () => {
     renderApp()
-    // The heading appears once the account is known; the sentence settles when every team has loaded.
-    await waitFor(() => expect(screen.getByText('Requests for you: 3. Participants waiting for a reply: 1.')).toBeInTheDocument())
+    // The groups' counts settle when every team has loaded: the three requests for the viewer are in them, and no sentence says the totals again.
+    const list = await screen.findByRole('region', { name: 'Inbox' })
+    await waitFor(() => expect(Array.from(list.querySelectorAll('.inbox-group-head')).filter((head) => /^(Needs a decision|Questions|Needs a signature)/.test(head.textContent?.replace(/^\W+/, '') ?? '')).reduce((sum, head) => sum + Number(head.querySelector('.count')?.textContent), 0)).toBe(3))
     expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/waiting for a reply: \d/)).not.toBeInTheDocument()
     const paper = screen.getByRole('article')
     expect(within(paper).getByRole('heading', { level: 2 })).toHaveTextContent(PROPOSAL)
     expect(within(paper).getByText(/^From Lead/)).toBeInTheDocument()
