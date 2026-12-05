@@ -257,6 +257,13 @@ def open_first_row(width):
     return click
 
 
+def step_with_keys(window):
+    """Press j twice: the first step opens the first request, the second the next one. The keys go through the X
+    test extension to the focused window, as a keyboard's do."""
+    command("xdotool", "key", "--delay", "300", "j", "j")
+    time.sleep(2)
+
+
 def main():
     ports = free_ports()
     node = http.server.ThreadingHTTPServer(("127.0.0.1", next(ports)), Node)
@@ -278,6 +285,7 @@ def main():
             for theme in ["light", "dark"]:
                 for width in [390, 1000, 1560]:
                     captured.append(capture(address, "item", locale, theme, width, open_first_row(width)))
+                    captured.append(capture(address, "keys", locale, theme, width, step_with_keys))
             captured.append(capture(address, "change", locale, "light", 1000, open_first_row(1000)))
     finally:
         node.shutdown()

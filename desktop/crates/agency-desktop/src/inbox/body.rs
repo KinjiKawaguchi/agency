@@ -18,26 +18,21 @@ pub(super) fn group_label(words: Words, group: Group) -> &'static str {
     }
 }
 
-/// The list's shape while nothing is known: group names and bars, no number.
-fn loading(words: Words, cx: &App) -> Div {
+/// The list's shape while nothing is known: bars only, as the web's skeleton. A group's name comes with the answer,
+/// since a group drawn while reading and gone after it would be a claim taken back; no number is drawn either.
+fn loading(cx: &App) -> Div {
     div()
         .debug_selector(|| "inbox-loading".into())
         .p_4()
         .flex()
         .flex_col()
         .gap_5()
-        .child(
-            div()
-                .text_xs()
-                .text_color(cx.theme().muted_foreground)
-                .child(words.loading()),
-        )
-        .children(Group::ALL.map(|group| {
+        .children(Group::ALL.map(|_| {
             div()
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(group_label(words, group))
+                .child(bar(90., cx))
                 .children((0..2).map(|_| {
                     div()
                         .flex()
@@ -54,7 +49,7 @@ fn loading(words: Words, cx: &App) -> Div {
 impl InboxView {
     pub(super) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         match self.inbox.list() {
-            List::Loading => loading(self.words, cx).into_any_element(),
+            List::Loading => loading(cx).into_any_element(),
             List::Unreadable(failure) => div()
                 .debug_selector(|| "inbox-unreadable".into())
                 .child(self.failure(failure, "inbox-retry", cx))

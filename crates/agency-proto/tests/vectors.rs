@@ -9,7 +9,7 @@ use agency_proto::{
 mod common;
 use common::device_vectors::*;
 use common::org_vectors::*;
-use common::plugin_vectors::plugin_vectors;
+use common::plugin_vectors::{plugin_kept_key, plugin_vectors};
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
@@ -120,6 +120,7 @@ fn vectors_match_testdata() {
         [
             ("p256HighS", p256_high_s(&canonical_of(&comment).unwrap())),
             ("plugins", plugin_vectors()),
+            ("pluginKeptKey", plugin_kept_key()),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

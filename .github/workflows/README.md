@@ -10,13 +10,18 @@ How they fit together:
   required ones today. `pr.yml` runs beside it: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its
   reusable workflow, and `pr-result` judges them; its checks are advisory until the ruleset requires `pr-result`. The Android, desktop, mutation and proof
   workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict), and still run on
-  a pull request by their own trigger beside it until those are dropped. The workflows that read a pull request through the API only
-  (`criteria`, `machine-ready`, `pr-changes`, `pr-title`) run beside them.
+  a pull request by their own trigger beside it until those are dropped. The `macos` area (`macos.yml`) is advisory the same way, and has no trigger on a pull request of its own.
+  The workflows that read a pull request through the API only
+  (`criteria`, `pr-changes`, `pr-title`) run beside them.
 - **A reusable workflow** has `workflow_call` (and `workflow_dispatch`, to run it by hand from the Actions tab). Its checks report as `<job of the caller> / <job>`
   when another workflow calls it, and by the job's own name when it runs by its own trigger.
 - **A release** is made by `release-please.yml`: it keeps the release pull request open, and merging it tags the release and calls the release workflows
   with the tag. `docs/releasing.md` says how.
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
+- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` when the repository variable `LINUX_RUNNER`
+  says `freccia-linux` and the run is not a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's
+  pull request, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
+  the expression and says what it gives for each kind of run.
 
 | Workflow | Triggers | What it does |
 | --- | --- | --- |
@@ -34,7 +39,7 @@ How they fit together:
 | `desktop-windows-installer.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The Windows installer built and run on a hosted Windows runner, with a stand-in for the app. |
 | `e2e.yml` | `workflow_call`, `workflow_dispatch` | The end-to-end runs: the web client in a browser against the mock node (`browser`), and against real nodes (`nodes`). |
 | `flaky-weekly.yml` | `schedule`, `workflow_dispatch` | Every Monday, posts the tests that passed only on a retry on the standing issue. |
-| `machine-ready.yml` | `workflow_run` | Sets and takes off `merge-ready` for a pull request that needs no reviewer (`scripts/ci/machine-ready.md`). |
+| `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
 | `mutation-rust.yml` | `pull_request`, `workflow_call` | Mutation testing of the Rust lines a pull request changes, in the root workspace (shards) and in `crates/agency-client-protocol` (`client-protocol`): a survivor makes the check red, and it is advisory. |
 | `mutation-web.yml` | `pull_request`, `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). A body edit or a label other than `area:` runs nothing and repeats the newest earlier result. |

@@ -63,9 +63,6 @@ export function MainNav() {
 
   return (
     <div className="rail">
-      <Link className="brand" to="/desk" aria-label={t.app.name}>
-        <span className="brand-seal" aria-hidden="true" />
-      </Link>
       <nav className="mainnav" aria-label={t.nav.label}>
         {groups.map((group) => {
           const count = countOf(group, counts)

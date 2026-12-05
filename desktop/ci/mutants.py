@@ -91,9 +91,15 @@ for name, file, deciding, replacement, test in [
      "a_held_change_opens_to_the_command_that_signs_it"),
     ("item-raw-time", "inbox/item.rs", "utc_millis(at).map(|time| self.words.ago((self.clock)() - time))",
      "Some(utc_millis(at).map_or_else(|| at.to_owned(), |time| self.words.ago((self.clock)() - time)))",
-     "a_time_not_in_the_protocols_form_is_not_drawn"),
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-time-word", "inbox/item.rs", ".unwrap_or_else(|| self.words.time_unknown().to_owned())", ".unwrap_or_default()",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-raised-word", "inbox/item.rs", "None => self.words.time_unknown().to_owned(),", "None => author.to_owned(),",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
     ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
      "the_jump_scrolls_to_the_first_explanation"),
+    ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
+     ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
     ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
      "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:
@@ -117,6 +123,20 @@ run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".wh
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
+for name, deciding, replacement, test in [
+    ("keys-modifier", "if event.keystroke.modifiers.modified()", "if false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-search", "|| self.search.read(cx).focus_handle(cx).is_focused(window)", "|| false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-title-focus", "if (self.title_focus.is_focused(window) && !title_drawn)", "if false",
+     "the_keys_still_move_after_the_open_request_leaves_the_list"),
+    ("keys-row-focus", "|| (self.row_focus.is_focused(window) && !row_drawn)", "|| false",
+     "below_the_wide_width_a_step_opens_the_request_in_the_lists_place"),
+    ("keys-listener", ".on_key_down(cx.listener(Self::step_key))", "",
+     "j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends"),
+    ("layout-page", ".max_w(px(1200.))", ".max_w(px(1760.))", "the_wide_layout_holds_up_to_the_widest_capture"),
+]:
+    run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
           "account = AccountKey::new(address, value).ok();",

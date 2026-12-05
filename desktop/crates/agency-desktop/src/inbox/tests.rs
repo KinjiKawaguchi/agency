@@ -1,4 +1,4 @@
-use super::{InboxView, Read, rows::row_id};
+use super::{InboxView, Read, element_ids::row_id};
 use desktop_client::{
     ClientIdentity, Error, ReadClient, ReadResponse, ReadRoute, ReadTransport, Result,
 };
@@ -233,13 +233,8 @@ pub(super) fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Har
 fn a_first_read_shows_the_list_shape_and_then_the_rows(cx: &mut TestAppContext) {
     let mut app = start(cx, Words::English, inbox(vec!["r-1", "r-2"]));
     assert!(app.shows("inbox-loading"));
-    assert!(
-        !app.shows("inbox-summary"),
-        "no number before a complete read"
-    );
     app.visual.run_until_parked();
     assert!(!app.shows("inbox-loading"));
-    assert!(app.shows("inbox-summary"));
     assert!(app.shows("group-Question-expanded-2"));
     let rows = app.row_ids();
     assert_eq!(rows.len(), 2);
@@ -259,7 +254,6 @@ fn a_failed_first_read_says_why_and_reads_again_only_when_asked(cx: &mut TestApp
     app.visual.run_until_parked();
     assert!(app.shows("inbox-unreadable"));
     assert!(app.shows("inbox-reason-Unreachable"));
-    assert!(!app.shows("inbox-summary"));
     assert!(!app.shows("inbox-empty"), "a failure is not an empty inbox");
     app.visual.run_until_parked();
     assert_eq!(app.calls(), 1, "no read is repeated by itself");
@@ -312,19 +306,11 @@ fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppC
         "nothing to offer while a read is under way"
     );
     assert!(app.shows("inbox-rereading"));
-    assert!(
-        app.shows("inbox-summary"),
-        "a read under way keeps the numbers"
-    );
     assert!(app.shows("group-Question-expanded-2"));
     app.visual.run_until_parked();
     assert!(!app.shows("inbox-rereading"));
     assert!(app.shows("inbox-kept-failed"));
     assert!(app.shows("inbox-reason-Other"));
-    assert!(
-        !app.shows("inbox-summary"),
-        "no number while a failure is told"
-    );
     assert!(
         !app.shows("inbox-reread"),
         "the failure offers its own way to read again"
@@ -334,7 +320,6 @@ fn a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails(cx: &mut TestAppC
     app.answer(inbox(vec!["r-1"]));
     app.click("inbox-retry-kept");
     assert!(!app.shows("inbox-kept-failed"));
-    assert!(app.shows("inbox-summary"));
     assert!(app.shows("group-Question-expanded-1"));
 }
 

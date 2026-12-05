@@ -14,9 +14,10 @@ const PERMISSIONS_POLICY: &str = "microphone=(self)";
 /// else, runs only its own script, and may fetch and navigate to nothing: what it draws is another
 /// author's page. The path names the file with its extension, because a path without one is a route of the
 /// web client and is answered with the page that carries the write token. The `sandbox` directive gives it an
-/// opaque origin even when a client frames it without the attribute: it only narrows.
+/// opaque origin even when a client frames it without the attribute: it only narrows. A `data:` source of sound is the
+/// one thing besides images and fonts it may play (`media-src data:`); no network source is.
 const MOCK_RELAY_PATH: &str = "frame/mock.html";
-const MOCK_RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
+const MOCK_RELAY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts";
 /// Every feature a page can ask for is named and given to no one (a bare `()` is not a header a browser reads).
 const MOCK_RELAY_PERMISSIONS_POLICY: &str = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), screen-wake-lock=(), usb=(), web-share=(), xr-spatial-tracking=()";
 const NOT_BUILT: &str = "<!doctype html><meta charset=\"utf-8\"><title>Agency</title><p>The web client is not built into this node. Run <code>npm run build</code> in <code>web/</code>, then rebuild the node.</p>";
