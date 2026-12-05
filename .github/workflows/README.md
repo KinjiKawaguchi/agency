@@ -6,13 +6,14 @@ changes this file in the same pull request.
 
 How they fit together:
 
-- **A pull request** runs `ci.yml`, whose jobs call the reusable check workflows (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`): these checks are the
-  required ones today. `pr.yml` runs beside it: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its
-  reusable workflow, and `pr-result` judges them; its checks are advisory until the ruleset requires `pr-result`. The Android, desktop, mutation and proof
-  workflows are also called from it when their area is picked (the mutation and proof ones are advisory, and are not part of `pr-result`'s verdict); the Android,
-  mutation and proof ones still run on a pull request by their own trigger beside it until those are dropped, and the desktop's run only from it. The `macos` area (`macos.yml`) is advisory the same way, and has no trigger on a pull request of its own.
-  The workflows that read a pull request through the API only
-  (`criteria`, `pr-changes`, `pr-title`) run beside them.
+- **A pull request** runs `pr.yml`: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its reusable
+  workflow (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`, the Android, desktop and proof workflows), and `pr-result` judges them and the title:
+  it is the one check the ruleset requires. The mutation workflows and the desktop's mutants (`desktop-mutants`) are called from it too, and report beside `pr-result` (`.github/advisory-checks`); so does the `macos` area (`macos.yml`),
+  which has no trigger on a pull request of its own.
+  The workflows that read a pull request through the API only (`criteria`, `pr-changes`) and the dry runs of the release builds
+  (`release`, `sbom`, `android-release`, `desktop-release`, on their own paths) run beside it; `scripts/test/test_called_workflows.py` lists every
+  workflow that listens to pull requests.
+- **A push to `main`** runs `ci.yml`, which calls every check whatever the change, so that a break across areas is found once per merge.
 - **A reusable workflow** has `workflow_call` (and `workflow_dispatch`, to run it by hand from the Actions tab). Its checks report as `<job of the caller> / <job>`
   when another workflow calls it, and by the job's own name when it runs by its own trigger.
 - **A release** is made by `release-please.yml`: it keeps the release pull request open, and merging it tags the release and calls the release workflows
@@ -25,14 +26,14 @@ How they fit together:
 
 | Workflow | Triggers | What it does |
 | --- | --- | --- |
-| `android-client.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The Kotlin client of the Android app: its Gradle build and unit tests. |
-| `android-inbox.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The Compose inbox and the app around it (`compose-inbox`): build, unit tests, the release admission check and the comparison of the previews; and the `mock-webview` job. |
+| `android-client.yml` | `push`, `workflow_call`, `workflow_dispatch` | The Kotlin client of the Android app: its Gradle build and unit tests. |
+| `android-inbox.yml` | `push`, `workflow_call`, `workflow_dispatch` | The Compose inbox and the app around it (`compose-inbox`): build, unit tests, the release admission check and the comparison of the previews; and the `mock-webview` job. |
 | `android-play-internal.yml` | `workflow_dispatch` | By hand: verifies the signed checksums of an `android-release` run of a release tag and publishes its AAB to the internal test track of Google Play. |
-| `android-protocol.yml` | `pull_request`, `push`, `workflow_call`, `workflow_dispatch` | The native protocol library of the Android app: its Rust checks, both APK variants, their size and alignment, and a run on an emulator with 16 KB memory pages. |
+| `android-protocol.yml` | `push`, `workflow_call`, `workflow_dispatch` | The native protocol library of the Android app: its Rust checks, both APK variants, their size and alignment, and a run on an emulator with 16 KB memory pages. |
 | `android-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the Android app (AAB and APK), its start-up gate on an emulator and checksums signed with Sigstore; called by `release-please.yml` with a tag. |
 | `apple.yml` | `workflow_call`, `workflow_dispatch` | The iPhone app's Swift package and its release scripts, tested on Linux (`apple-package`, `apple-scripts`). |
-| `approve-release-checks.yml` | `workflow_run` | Approves the held `ci.yml` run of a release pull request's newest commit, so that its required checks can report. |
-| `ci.yml` | `merge_group`, `pull_request`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows: the checks the ruleset requires, and the run after each push to `main`. |
+| `approve-release-checks.yml` | `workflow_run` | Approves the held `pr.yml` run of a release pull request's newest commit, so that `pr-result` can report. |
+| `ci.yml` | `merge_group`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows after each push to `main`, whatever the change: the merge daemon reads this run to know whether `main` is red. |
 | `criteria.yml` | `pull_request` | Holds an implementation to the criteria its issue was given as tests (`scripts/ci/criteria.md`). |
 | `desktop-captures.yml` | `workflow_dispatch` | The screens the desktop prototype and the app draw, in each width, theme, state and language, as pictures: by hand only. |
 | `desktop-mutants.yml` | `workflow_call`, `workflow_dispatch` | The desktop's deciding-line mutants (`mutants.py`, `client_mutants.py`, `inbox_mutants.py`, one job each, Linux): advisory, called by `pr.yml` when the desktop's code or the scripts change, skipped by the merge train's drafts. |
@@ -44,12 +45,11 @@ How they fit together:
 | `e2e.yml` | `workflow_call`, `workflow_dispatch` | The end-to-end runs: the web client in a browser against the mock node (`browser`), and against real nodes (`nodes`). |
 | `flaky-weekly.yml` | `schedule`, `workflow_dispatch` | Every Monday, posts the tests that passed only on a retry on the standing issue. |
 | `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
-| `mutation-rust.yml` | `pull_request`, `workflow_call` | Mutation testing of the Rust lines a pull request changes, in the root workspace (shards) and in `crates/agency-client-protocol` (`client-protocol`): a survivor makes the check red, and it is advisory. |
-| `mutation-web.yml` | `pull_request`, `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
+| `mutation-rust.yml` | `workflow_call` | Mutation testing of the Rust lines a pull request changes, in the root workspace (shards) and in `crates/agency-client-protocol` (`client-protocol`): a survivor makes the check red, and it is advisory. |
+| `mutation-web.yml` | `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). A body edit or a label other than `area:` runs nothing and repeats the newest earlier result. |
-| `pr-title.yml` | `pull_request` | Checks that the title is a Conventional Commits title: it becomes the commit title of the squash merge. |
-| `pr.yml` | `pull_request`, `workflow_dispatch` | `changes` picks the areas, each picked area calls its workflow, and `pr-result` says whether every picked area passed. By hand it picks every area and counts only on a snapshot branch (`test/keep-data-vX.Y.Z`), where `release-snapshot.yml` runs it. An edit of the title or body runs no area and cancels nothing: `pr-result` repeats the newest earlier result of the commit. |
-| `proto-kani.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The Kani proofs of the protocol crate's acceptance gates (`docs/proto-proofs.md`; advisory). |
+| `pr.yml` | `pull_request`, `workflow_dispatch` | `changes` picks the areas, each picked area calls its workflow, and `pr-result`, the one required check, says whether every picked area passed and whether the title is one a release can be made from. By hand it picks every area and counts only on a snapshot branch (`test/keep-data-vX.Y.Z`), where `release-snapshot.yml` runs it. An edit of the title or body runs no area and cancels nothing: `pr-result` follows the areas of the newest earlier result of the commit and checks the title as it is now. |
+| `proto-kani.yml` | `workflow_call`, `workflow_dispatch` | The Kani proofs of the protocol crate's acceptance gates (`docs/proto-proofs.md`), counted by `pr-result` when a change picks the proofs. |
 | `release-please.yml` | `push` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. |
 | `release-snapshot.yml` | `workflow_call`, `workflow_dispatch` | Keeps what a node release wrote under `testdata/releases/` and opens the pull request for it. |
 | `release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release builds of the node for Linux: tarball, Debian package, lists of what it is made of, and signed checksums for a tag. |
@@ -58,6 +58,6 @@ How they fit together:
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format, the tests of the workspace, clippy and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
-| `tla-model.yml` | `pull_request`, `workflow_call` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught (advisory). |
+| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught; counted by `pr-result` when a change picks the proofs. |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |

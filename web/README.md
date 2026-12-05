@@ -73,7 +73,7 @@ Each limit is a file of its own holding one whole number (`28500`), and `firstDe
 
 ## End-to-end tests
 
-`e2e/` runs the built client (`vite preview` with the mock node) in headless Chromium with Playwright. It covers the decision flow, the other screens, language and theme, and takes a screenshot of every screen in light and dark at desktop and phone width into `e2e-screenshots/`. CI runs it on every pull request and keeps the screenshots as the `web-screenshots` artifact.
+`e2e/` runs the built client (`vite preview` with the mock node) in headless Chromium with Playwright. It covers the decision flow, the other screens, language and theme, and takes a screenshot of every screen in light and dark at desktop and phone width into `e2e-screenshots/`. CI runs it on every pull request and keeps the screenshots as the `web-screenshots-1` to `web-screenshots-4` artifacts, one for each part of the suite.
 
 `e2e-nodes/` runs the same browser against real nodes: `harness.ts` makes a throwaway data directory and a port for each (`agency init`, `org-create`, `team-add`, `agency serve`), `fake-scrum.mjs` stands in for the harness's runtime (agency-runtime/1; a test arranges what it lists in files and reads what it was told), and the browser is added as a device the way a person does it: it asks, and `agency device-add` runs under `script` (Linux, util-linux) so that it gets the terminal it takes a `y` from. It needs the built node, with the client embedded: `npm run build`, then `cargo build -p agency-node`, and `AGENCY_BIN` set to the `agency` it made (default `../target/debug/agency`). `playwright.nodes.config.ts` is its config; CI runs it as the `e2e-nodes` job.
 

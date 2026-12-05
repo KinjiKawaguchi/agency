@@ -70,7 +70,7 @@ jobs:
             exit 1
           fi
           echo "present=false" >> "$GITHUB_OUTPUT"
-          echo "No desktop/crates/agency-desktop yet: nothing was built or started. The packaging scripts are tested by the linux-scripts job of repo.yml." >> "$GITHUB_STEP_SUMMARY"
+          echo "No desktop/crates/agency-desktop yet: nothing was built or started. The packaging scripts are tested by the linux-packaging-scripts job of repo.yml." >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: [resolve, crate]
