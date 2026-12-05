@@ -25,6 +25,10 @@ is for the jobs that run seconds to a few minutes and need little memory (they r
 | `criteria-held` | `criteria.yml` |
 | `apple-scripts` | `apple.yml` |
 
+A third label, `agency-mutants`, is for the mutation jobs only (the shards of `mutation-rust`, `client-protocol`, `mutation-web`): three runners on freccia carry it and no other label,
+so that these advisory jobs run at most three at a time and never hold the runners the required jobs wait for. The runners that carry `freccia-linux` do not take them.
+Slots with `agency-mutants` have to be online before a job is moved to it, for the same reason as above.
+
 The variable is the same: `freccia-linux` moves a job to the label its `runs-on` names, under the same condition (not a pull request from a fork), and anything else leaves
 every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` have to be online
 before this is merged and before the variable says `freccia-linux`. `scripts/test/test_runner_variable.py` names the jobs that use the small label.
@@ -48,7 +52,7 @@ change it tests. Caching one artifact does not help, because any artifact the ca
 - Limits per container (CPU, memory, processes) and a cap on how many run at once, so that the members' sessions and the node keep their share.
 - Runner-side admission checks.
 - `AGENCY_RUST_CACHE=off` in a runner's environment turns the Rust build cache off there (`.github/actions/setup-rust`): it is neither restored
-  nor saved, and the job builds the dependencies itself. Unset, or any other value, keeps the cache. The freccia runners set it: there the
+  nor saved, and the job builds the dependencies itself. Unset, or any other value, keeps the cache. The runners on freccia that carry `freccia-linux` set it (the thalys runners keep the cache, which comes down there at 12 to 35 MB/s): on freccia the
   347 MB cache came down at 2.6 to 2.9 MB/s (112 to 125 s), while building without it took no longer than with it (`rust / test` built in
   169 to 228 s without the cache and in 177 to 188 s with it, on 2026-12-05). Remove it from a runner's environment when its download
   is fast again; no change to the repository is needed.
