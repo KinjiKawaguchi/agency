@@ -2,6 +2,7 @@ package agency.android.talk.conversation
 
 import agency.android.client.talk.*
 import agency.android.talk.TalkAccess
+import agency.android.client.reading.Reading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,7 +11,7 @@ enum class ConversationProblem { READ, NOT_FOUND }
 data class ConversationState(
     val access: TalkAccess = TalkAccess.AVAILABLE,
     val conversation: Conversation? = null,
-    val reading: Boolean = true,
+    val read: Reading<Conversation, Nothing> = Reading.Loading,
     val problem: ConversationProblem? = null,
     val unread: Long? = null,
 )
@@ -55,13 +56,13 @@ class ConversationSession internal constructor(
         val turn = ++readTurn
         readJob?.cancel()
         attempted = acknowledged
-        mutable.value = state.value.copy(reading = true, problem = null)
+        mutable.value = state.value.copy(read = Reading.Loading, problem = null)
         readJob = scope.launch {
             try {
                 val answer = read()
                 if (turn != readTurn) return@launch
                 require(answer.key == key)
-                mutable.value = state.value.copy(conversation = answer, reading = false)
+                mutable.value = state.value.copy(conversation = answer, read = Reading.Complete(answer))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { if (turn == readTurn) failed(error) }
         }
@@ -69,7 +70,7 @@ class ConversationSession internal constructor(
 
     fun visible(ids: Set<String>) {
         visibleIds = ids.toSet()
-        if (!canMark || state.value.access != TalkAccess.AVAILABLE || state.value.reading) return
+        if (!canMark || state.value.access != TalkAccess.AVAILABLE || (state.value.read is agency.android.client.reading.Reading.Loading)) return
         val answer = state.value.conversation?.takeIf { it.readAt != null } ?: return
         val entries = answer.entries
         val candidate = entries.lastOrNull { it.id in ids && it.kind in setOf("message", "reply", "held") } ?: return
@@ -114,7 +115,7 @@ class ConversationSession internal constructor(
         if (marking) return
         val missing = error is ConversationHttpFailure && error.status == 404
         if (missing) { desired = null; markJob?.cancel(); markJob = null; life++ }
-        mutable.value = state.value.copy(reading = false,
+        mutable.value = state.value.copy(read = Reading.Unreadable(emptyList()),
             conversation = if (missing) null else state.value.conversation,
             problem = if (missing) ConversationProblem.NOT_FOUND else ConversationProblem.READ)
     }
@@ -123,6 +124,6 @@ class ConversationSession internal constructor(
         readTurn++; life++
         readJob?.cancel(); markJob?.cancel()
         desired = null; visibleIds = emptySet()
-        mutable.value = ConversationState(access = TalkAccess.HIDDEN, reading = false)
+        mutable.value = ConversationState(access = TalkAccess.HIDDEN, read = Reading.Unreadable(emptyList()))
     }
 }

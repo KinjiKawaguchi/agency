@@ -25,13 +25,13 @@ fun ConversationScreen(state: ConversationState, onBack: () -> Unit, onRefresh: 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBack) { Text(words.text("back")) }
-            TalkIconButton(R.drawable.talk_refresh, words.text("retry"), !state.reading, onRefresh)
+            TalkIconButton(R.drawable.talk_refresh, words.text("retry"), !(state.read is agency.android.client.reading.Reading.Loading), onRefresh)
         }
         when {
             state.access == TalkAccess.UNAVAILABLE -> Text(words.text("unavailable"))
             state.problem == ConversationProblem.NOT_FOUND -> Text(words.text("notFound"))
             state.conversation != null -> ConversationBody(state, words, onVisible, active, scrollToEnd)
-            state.reading -> ConversationLoading(words)
+            (state.read is agency.android.client.reading.Reading.Loading) -> ConversationLoading(words)
             else -> Text(words.text("readFailed"), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
@@ -43,11 +43,11 @@ private fun ColumnScope.ConversationBody(state: ConversationState, words: TalkWo
 ) {
     val conversation = requireNotNull(state.conversation)
     ConversationHeading(conversation, words)
-    if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if ((state.read is agency.android.client.reading.Reading.Loading)) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (state.problem != null) Text(words.text("conversation.readFailed"),
         Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (conversation.readAt == null) ConversationLoading(words)
-    else ConversationThread(conversation, words, onVisible, active && !state.reading, scrollToEnd, Modifier.weight(1f))
+    else ConversationThread(conversation, words, onVisible, active && !(state.read is agency.android.client.reading.Reading.Loading), scrollToEnd, Modifier.weight(1f))
     if (conversation.isAwaitingReply) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TalkIcon(R.drawable.talk_clock)
         Text(words.text("waitingFor", "label" to shownLabel(conversation.label)), style = MaterialTheme.typography.bodySmall)

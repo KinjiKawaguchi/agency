@@ -18,7 +18,7 @@ private val chat = Conversation("acme", "app", "アプリ", "builder", "アプ�
     ConversationEntry("m2", "2026-01-01T09:02:00Z", "message", "公開されたら教えてください。", state = "delivered"),
     ConversationEntry("r2", "2026-01-01T09:03:00Z", "reply", "はい。公開されたら、ここに書きます。", inReplyTo = listOf("m2")),
 ), state = "working", readAt = "2026-01-01T09:04:00Z")
-private fun chatState(answer: Conversation = chat) = ConversationState(conversation = answer, reading = false)
+private fun chatState(answer: Conversation = chat) = ConversationState(conversation = answer, read = agency.android.client.reading.Reading.Unreadable(emptyList()))
 
 @Composable private fun ShowConversation(state: ConversationState) {
     val agents = ConversationList(listOf(TalkableAgent("acme", "app", "アプリ", "builder", "アプリの開発", false,
@@ -30,7 +30,7 @@ private fun chatState(answer: Conversation = chat) = ConversationState(conversat
             Row {
                 if (split) {
                     Box(Modifier.width(340.dp)) { TalkListScreen(TalkListState(canSearch = true, canReadMarks = true,
-                        base = agents, answer = agents, reading = false), {}, {}, {}) }
+                        base = agents, answer = agents, read = agency.android.client.reading.Reading.Unreadable(emptyList())), {}, {}, {}) }
                     VerticalDivider()
                 }
                 ConversationScreen(state, {}, {}, {}, Modifier.weight(1f), active = false)
@@ -59,7 +59,7 @@ fun TalkConversationEmpty() = ShowConversation(chatState(chat.copy(entries = emp
 fun TalkConversationNotRead() = ShowConversation(chatState(chat.copy(entries = emptyList(), readAt = null)))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkConversationMissing() = ShowConversation(ConversationState(reading = false, problem = ConversationProblem.NOT_FOUND))
+fun TalkConversationMissing() = ShowConversation(ConversationState(read = agency.android.client.reading.Reading.Unreadable(emptyList()), problem = ConversationProblem.NOT_FOUND))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkConversationReadFailed() = ShowConversation(chatState().copy(problem = ConversationProblem.READ))
