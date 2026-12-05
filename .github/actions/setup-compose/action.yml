@@ -1,0 +1,33 @@
+name: Set up Compose Gradle
+description: Set up the Android Compose build environment
+inputs:
+  output-dir:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: '17'
+    - shell: bash
+      env:
+        COMPOSE_OUTPUT_DIR: ${{ inputs.output-dir }}
+      run: |
+        {
+          printf 'ANDROID_OUTPUT_DIR=%s/%s\n' "$RUNNER_TEMP" "$COMPOSE_OUTPUT_DIR"
+          printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+        } >> "$GITHUB_ENV"
+    - uses: ./.github/actions/cache-on-main
+      with:
+        path: |
+          ${{ env.GRADLE_USER_HOME }}/caches
+          ${{ env.GRADLE_USER_HOME }}/wrapper
+        key: android-compose-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: android-compose-gradle-${{ runner.os }}-${{ runner.arch }}-
+    - uses: ./.github/actions/setup-web
+      with:
+        node-version: '24'
+        install: none
+    - shell: bash
+      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
