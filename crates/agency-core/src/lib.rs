@@ -67,6 +67,7 @@ pub mod priorities;
 pub mod progress;
 pub mod progress_github;
 pub mod progress_plan;
+pub mod project_progress;
 pub mod push;
 mod push_devices;
 mod push_events;
