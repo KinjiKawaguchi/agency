@@ -14,6 +14,8 @@ struct ConversationScreen: View {
     /// Shows the unit of the agent's team on the org screen; `nil` offers no link.
     var onSeeInOrg: (() -> Void)?
     let onSignInAgain: () -> Void
+    /// Whether the composer's field has the keyboard.
+    @State private var isComposerFocused = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,6 +42,9 @@ struct ConversationScreen: View {
                 }
                 // A chat opens at its newest entry.
                 .defaultScrollAnchor(.bottom)
+                // The keyboard goes away with a drag of the list down, and with a tap on the list (a button in it still takes its own tap). What is written stays.
+                .scrollDismissesKeyboard(.interactively)
+                .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
                 .onChange(of: store.thread.last?.id) { _, last in
                     if let last { withAnimation { proxy.scrollTo(last, anchor: .bottom) } }
                 }
@@ -49,7 +54,7 @@ struct ConversationScreen: View {
             if let waiting = store.waitingLine {
                 Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.top, 8)
             }
-            Composer(store: store, access: access, voice: voice)
+            Composer(store: store, access: access, voice: voice, isFieldFocused: $isComposerFocused)
         }
         .navigationTitle(Ja.Talk.conversationWith(store.label))
         #if os(iOS)
