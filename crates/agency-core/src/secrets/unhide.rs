@@ -1,11 +1,121 @@
 //! How a secret is written so that it does not look like one, undone before the rule reads the text again: letters of
-//! another width or form (NFKC), characters that show nothing, and percent-encoding. The rule reads the text as written too, so that undoing these never lets through what the text
+//! another width or form (NFKC), characters that show nothing, letters of another script that look Latin, and
+//! escapes (percent-encoding, `\u`, `\x`, HTML character references). The rule reads the text as written too, so that undoing these never lets through what the text
 //! as written holds.
 use unicode_normalization::UnicodeNormalization;
 
-/// The text in NFKC, with every character that shows nothing taken out.
+/// The text in NFKC, with every character that shows nothing taken out, and each letter that looks Latin read as the
+/// Latin letter.
 pub(super) fn shown(text: &str) -> String {
-    text.nfkc().filter(|char| !is_ignorable(*char)).collect()
+    text.nfkc()
+        .filter(|char| !is_ignorable(*char))
+        .map(|char| super::lookalikes::latin(char).unwrap_or(char))
+        .collect()
+}
+
+/// The text with its escapes undone: percent-decoding until the text no longer changes, at most three times (`%255F`
+/// is `_`), then `\uXXXX`, `\xXX` and an HTML character reference once each.
+pub(super) fn unescaped(text: &str) -> String {
+    let decoded = (0..3).fold(text.to_owned(), |text, _| percent_decoded(&text));
+    escapes_decoded(&decoded)
+}
+
+/// The named HTML character references a separator or a token's start may be written with.
+const ENTITIES: [(&str, char); 21] = [
+    ("amp", '&'),
+    ("lt", '<'),
+    ("gt", '>'),
+    ("quot", '"'),
+    ("apos", '\''),
+    ("nbsp", '\u{a0}'),
+    ("lowbar", '_'),
+    ("UnderBar", '_'),
+    ("hyphen", '\u{2010}'),
+    ("dash", '\u{2010}'),
+    ("minus", '\u{2212}'),
+    ("period", '.'),
+    ("colon", ':'),
+    ("semi", ';'),
+    ("comma", ','),
+    ("sol", '/'),
+    ("bsol", '\\'),
+    ("num", '#'),
+    ("percnt", '%'),
+    ("plus", '+'),
+    ("equals", '='),
+];
+
+/// The text with each `\uXXXX` (a pair of them for a character outside the Basic Multilingual Plane), `\xXX` and HTML
+/// character reference read as the character it stands for. An escape that stands for no character stays as written.
+fn escapes_decoded(text: &str) -> String {
+    let mut decoded = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(char) = text[at..].chars().next() {
+        let (char, length) = escape_at(&text[at..]).unwrap_or((char, char.len_utf8()));
+        decoded.push(char);
+        at += length;
+    }
+    decoded
+}
+
+/// The character the escape that `rest` starts with stands for, and how long the escape is.
+fn escape_at(rest: &str) -> Option<(char, usize)> {
+    if rest.starts_with("\\u") {
+        return unicode_escape(rest);
+    }
+    if let Some(hex) = rest.strip_prefix("\\x") {
+        return Some((char::from(hex_value(hex.get(..2)?)? as u8), 4));
+    }
+    let name = rest.strip_prefix('&')?;
+    let end = name.find(';')?;
+    let char = match name[..end].strip_prefix('#') {
+        Some(number) => character_reference(number)?,
+        None => {
+            ENTITIES
+                .iter()
+                .find(|(entity, _)| *entity == &name[..end])?
+                .1
+        }
+    };
+    Some((char, end + 2))
+}
+
+/// `\uXXXX`, or two of them for a surrogate pair.
+fn unicode_escape(rest: &str) -> Option<(char, usize)> {
+    let unit = hex_value(rest.get(2..6)?)?;
+    if !(0xd800..0xdc00).contains(&unit) {
+        return Some((char::from_u32(unit)?, 6));
+    }
+    let low = hex_value(rest.get(6..12)?.strip_prefix("\\u")?)?;
+    let pair = (0xdc00..0xe000)
+        .contains(&low)
+        .then(|| 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00))?;
+    Some((char::from_u32(pair)?, 12))
+}
+
+/// `#` and decimal digits, or `#x` and hex digits, as the character they number.
+fn character_reference(number: &str) -> Option<char> {
+    let value = match number.strip_prefix(['x', 'X']) {
+        Some(hex) => hex_value(hex)?,
+        None if !number.is_empty()
+            && number.len() <= 7
+            && number.bytes().all(|byte| byte.is_ascii_digit()) =>
+        {
+            number.parse().ok()?
+        }
+        None => return None,
+    };
+    char::from_u32(value)
+}
+
+/// The value of 1 to 6 hex digits.
+fn hex_value(digits: &str) -> Option<u32> {
+    let is_hex = !digits.is_empty()
+        && digits.len() <= 6
+        && digits.bytes().all(|byte| byte.is_ascii_hexdigit());
+    is_hex
+        .then(|| u32::from_str_radix(digits, 16).ok())
+        .flatten()
 }
 
 /// A character that shows nothing, read after NFKC: a format character (Unicode 15.0's `Cf`), a
