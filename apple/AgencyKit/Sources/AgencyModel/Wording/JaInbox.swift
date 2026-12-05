@@ -42,6 +42,8 @@ extension Ja {
         public static func quoted(_ words: String) -> String { "「\(words)」" }
         public static func drop(_ label: String) -> String { "\(label)を外す" }
         public static func matches(_ count: Int, of total: Int) -> String { "条件に合うリクエスト \(count) 件（全 \(total) 件）" }
+        /// The same without the total, for when a team could not be read and the total is not known.
+        public static func matching(_ count: Int) -> String { "条件に合うリクエスト \(count) 件" }
         public static func hit(who: String, excerpt: String) -> String { "\(who)：\(excerpt)" }
         public static let loading = "読み込み中です。"
         public static let readAgain = "もう一度読み込む"

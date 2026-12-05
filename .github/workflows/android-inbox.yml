@@ -1,26 +1,6 @@
 name: android-inbox
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-inbox.yml'
-      - 'android/**'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'testdata/vectors.json'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/request-mock.sample.json'
-      - 'testdata/label-hidden-chars.json'
-      - 'web/src/i18n/en/inbox.ts'
-      - 'web/src/i18n/ja/inbox.ts'
-      - 'web/src/i18n/en/shell.ts'
-      - 'web/src/i18n/ja/shell.ts'
-      - 'web/src/i18n/en/desk.ts'
-      - 'web/src/i18n/ja/desk.ts'
-      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -77,7 +57,7 @@ jobs:
         run: |
           {
             printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP"
-            printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
             printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
           } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -85,14 +65,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Cache Compose dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
@@ -100,10 +80,75 @@ jobs:
         with:
           node-version: '24'
           install: none
+      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It names the crate's own workspace, since the
+      # cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
+      # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's); a run of main saves it.
       - uses: ./.github/actions/setup-rust
         with:
-          cache: 'false'
+          shared-key: android-native
+          workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
+      # The tests' Android runtime (a jar of Maven Central) is kept apart from the Gradle cache, under a key of its version: a run that finds it makes no
+      # request to Central for it, and one that does not fetches it once. Every run, from the cache or not, checks the jar against the sha256 pinned in
+      # android/gradle/robolectric-sdk.sha256 and stops on a mismatch: with -ProbolectricSdkDir Gradle does not resolve the jar, so its own checks do not
+      # cover it. The cache is saved when the run passes, and a pull request reads the one main saved.
+      - name: Read the version of the Robolectric runtime the tests pin
+        id: robolectric-version
+        run: |
+          set -euo pipefail
+          versions="$(sed -n 's/.*robolectricSdk("org.robolectric:android-all-instrumented:\([^"]*\)").*/\1/p' android/app/build.gradle.kts android/inbox/build.gradle.kts | sort -u)"
+          test -n "$versions"
+          test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
+          printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+      # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
+      - name: Cache the Robolectric runtime
+        id: robolectric-cache
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
+          key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
+      - name: Fetch the Robolectric runtime that is not cached
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
+          name="android-all-instrumented-$VERSION.jar"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          mkdir -p "$directory"
+          if [[ -f "$directory/$name" ]] && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+            printf 'ROBOLECTRIC_SOURCE=cache\n' >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -f "$directory/$name"
+          # Maven Central, then Google's mirror of it: Central answers HTTP 429 to a runner address that asks too often, the mirror does not. A jar counts only
+          # when it is the pinned one, so where it came from does not matter.
+          for repository in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            if curl --fail --silent --show-error --location --max-time 300 --retry 2 --retry-max-time 60 --output "$directory/$name" \
+                "$repository/org/robolectric/android-all-instrumented/$VERSION/$name" \
+              && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+              printf 'ROBOLECTRIC_SOURCE=download\n' >> "$GITHUB_ENV"
+              exit 0
+            fi
+            rm -f "$directory/$name"
+          done
+          echo "::error title=Robolectric runtime::no repository served the jar that android/gradle/robolectric-sdk.sha256 pins"
+          exit 1
+      - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          test "$(wc -l < "$pin")" -eq 1
+          (cd "$directory" && sha256sum --check --strict "$pin")
+          printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
+          if [[ "${ROBOLECTRIC_SOURCE:-}" == cache || "${CACHE_HIT:-}" == true ]]; then
+            printf 'Robolectric runtime %s, checked against the pinned checksum: from the cache, no request to Maven Central.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Robolectric runtime %s, checked against the pinned checksum: fetched from a repository.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
@@ -131,6 +176,16 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
+      # The comparison draws on this runner and a local machine draws differently, so what changed can only be judged from the runner's own rendered
+      # and difference images. Kept only when a step failed, and for three days.
+      - name: Keep the rendered and difference images of a failed comparison
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-inbox-screenshot-diffs
+          if-no-files-found: warn
+          retention-days: 3
+          path: ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/outputs/screenshotTest-results/**
 
   mock-webview:
     runs-on: ubuntu-24.04
@@ -148,7 +203,7 @@ jobs:
           printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
       - name: Cache WebView test dependencies and Gradle wrapper
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches

@@ -18,7 +18,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 fresh_root() {
   rm -rf "$work/root"
   mkdir -p "$work/root/.github/workflows"
-  cp .github/workflows/release.yml .github/workflows/approve-release-checks.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$work/root/.github/workflows/"
+  cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/sbom.yml .github/workflows/android-release.yml .github/workflows/android-play-internal.yml .github/workflows/resolve-ref.yml .github/workflows/ci.yml .github/workflows/desktop-release.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$work/root/.github/workflows/"
   mkdir -p "$work/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$work/root/scripts/release/"
 }
@@ -143,15 +143,15 @@ fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.
 [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
 }
 
-# The release pull requests get their checks from the held run of ci.yml of their branches, which the 'checks' job approves.
+# The release pull requests get their check from the held run of pr.yml of their branches, which the 'checks' job approves.
 broken "pr.yml cannot be dispatched" pr.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "pr.yml does not listen to workflow_dispatch"
-broken "the checks job approves only the run of ci.yml" release-please.yml 's|for workflow in ci.yml pr.yml; do|for workflow in ci.yml; do|' "does not try both files"
-broken "the snapshot checks job runs only ci.yml" release-snapshot.yml 's|for workflow in ci.yml pr.yml; do|for workflow in ci.yml; do|' "does not run both ci.yml and pr.yml"
-broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
+broken "the checks job approves the run of ci.yml instead" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not approve the held run of pr.yml"
+broken "the checks job waits for a run of ci.yml too" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml pr.yml; do|' "waits for a run of ci.yml"
+broken "the snapshot checks job runs ci.yml instead" release-snapshot.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not run pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held ci.yml run"
+broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held pr.yml run"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches ci.yml"
+broken "ci.yml is dispatched again, which the ruleset does not count" release-please.yml '/^  checks:/,/^  builds:/ s|^          exit "\$failed"|          gh workflow run ci.yml\n          exit "$failed"|' "dispatches a workflow"
 broken "a run of another event is approved" release-please.yml 's|event=pull_request|event=push|' "does not look for the run of the pull_request event"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "a run of an older commit is approved" release-please.yml 's|&head_sha=\$2||' "does not look for the run of the pull_request event"
@@ -162,7 +162,14 @@ broken "the event of the answer is not checked" release-please.yml 's| and .even
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the commit of the answer is not checked" release-please.yml 's| and .head_sha == \$sha||' "does not check in the answer that the run is of the branch's newest commit"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "release-please's output is written into the script" release-please.yml 's|printf .%s. "\$PULL_REQUESTS"|printf "%s" "${{ needs.release-please.outputs.prs }}"|' "holds a \${{ }} expression"
+broken "release-please's output is written into the script" release-please.yml 's|echo "no release pull request is open"|echo "no release pull request is open in ${{ needs.release-please.outputs.prs }}"|' "holds a \${{ }} expression"
+# The held runs are approved only when someone is about to release: a dispatch of release-please.yml from main, never a push to main.
+broken "the checks run on every push to main" release-please.yml "s|github.event_name == 'workflow_dispatch' \&\& github.ref == 'refs/heads/main' \&\& needs|needs|" "does not run only for a workflow_dispatch"
+broken "the checks run for a dispatch from any branch" release-please.yml "s| \&\& github.ref == 'refs/heads/main' \&\& needs.release-please.result| \&\& needs.release-please.result|" "does not run only from main"
+broken "the checks do not list the open pull requests" release-please.yml 's|pulls?state=open|pulls?state=closed|' "does not list the open pull requests"
+broken "the checks list a fork's pull requests too" release-please.yml 's|select(.head.repo.full_name == env.GH_REPO) \| ||' "does not keep to the pull requests of this repository"
+# shellcheck disable=SC2016  # ${{ }} is the text of the workflow
+broken "the checks read the release pull requests from release-please's output" release-please.yml '/^  checks:/,/^  builds:/ s|^          GH_REPO: .*|&\n          PULL_REQUESTS: ${{ needs.release-please.outputs.prs }}|' "reads the release pull requests from release-please's output"
 broken "the checks do not wait for the lock file" release-please.yml 's|needs: \[release-please, cargo-lock\]|needs: release-please|' "does not wait for 'cargo-lock'"
 broken "the checks job cannot approve a run" release-please.yml '/^  checks:/,/^  builds:/ s|      actions: write|      actions: read|' "permissions other than exactly 'actions: write'"
 broken "the checks job cannot read the branch" release-please.yml '/^  checks:/,/^  builds:/ {/^      contents: read/d}' "permissions other than exactly 'actions: write'"
@@ -178,40 +185,6 @@ broken "the branch name is not checked" release-please.yml '/^  checks:/,/^  bui
 broken "the checks job checks out the repository" release-please.yml '/^  checks:/,/^  builds:/ s|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
 fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$work/root/.github/workflows/release-please.yml"; run
 [ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
-# The approver of the held runs (approve-release-checks.yml): it runs when ci.yml's run ends, and approves only the held run of a release branch's newest commit.
-broken "the approver does not listen to ci.yml's runs ending" approve-release-checks.yml 's|    workflows: \[ci, pr\]|    workflows: [other]|' "approve-release-checks.yml does not listen to the end of a run of ci.yml or pr.yml"
-broken "the approver listens to merge_group" approve-release-checks.yml 's|^on:|on:\n  merge_group:|' "listens to merge_group"
-broken "the approver listens to pull_request_target" approve-release-checks.yml 's|^on:|on:\n  pull_request_target:|' "listens to pull_request_target"
-broken "the approver listens to pull_request" approve-release-checks.yml 's|^on:|on:\n  pull_request:|' "listens to pull_request"
-broken "the approver is skipped by a condition on the event's words" approve-release-checks.yml "s|^    runs-on: ubuntu-26.04|    if: github.event.workflow_run.conclusion == 'action_required'\n    runs-on: ubuntu-26.04|" "has an if"
-broken "the approver takes a runner for every branch" approve-release-checks.yml '/^    if: startsWith(github.event.workflow_run.head_branch/d' "has an if other than the branch-name prefix"
-broken "the approver skips only the branches that do not start with release-" approve-release-checks.yml "s|head_branch, 'release-please--branches--main')|head_branch, 'release-')|" "has an if other than the branch-name prefix"
-broken "the approver also reads the event's words in its if" approve-release-checks.yml "s|head_branch, 'release-please--branches--main')|head_branch, 'release-please--branches--main') \&\& github.event.workflow_run.conclusion == 'action_required'|" "has an if other than the branch-name prefix"
-broken "the approver has no permission to approve" approve-release-checks.yml 's|      actions: write|      actions: read|' "permissions other than exactly 'actions: write' and 'contents: read'"
-broken "the approver can write contents" approve-release-checks.yml 's|      actions: write|      actions: write\n      contents: write|' "permissions other than exactly 'actions: write' and 'contents: read'"
-broken "a blank line hides a scope in the approver" approve-release-checks.yml 's|      actions: write|      actions: write\n\n      statuses: write|' "permissions other than exactly 'actions: write' and 'contents: read'"
-broken "the approver has the workflow's default permissions" approve-release-checks.yml 's|^permissions: {}|permissions: write-all|' "does not start from no permissions (permissions: {})"
-broken "the approver checks out the repository" approve-release-checks.yml 's|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
-# shellcheck disable=SC2016  # the text of the workflow
-broken "the approver puts an expression into its script" approve-release-checks.yml 's|echo "the run $RUN_ID is of|echo "${{ github.event.workflow_run.head_branch }} the run $RUN_ID is of|' "script of the 'approve' job of approve-release-checks.yml holds a \${{ }} expression"
-broken "the approver does not check the branch name" approve-release-checks.yml 's|grep -qE .\^release-please--branches--main(--components--\[a-z\]+)?\$.|true|' "does not check the branch name"
-# shellcheck disable=SC2016  # the text of the workflow
-broken "the approver does not compare the run's commit with the branch's" approve-release-checks.yml 's|\[ "$newest" != "$SHA" \]|false|' "does not compare the run's commit with the branch's newest"
-broken "the approver does not read the branch's newest commit" approve-release-checks.yml 's|git/ref/heads/|git/ref/tags/|' "does not read the newest commit of the branch"
-# shellcheck disable=SC2016  # the text of the workflow
-broken "the approver does not read the run again" approve-release-checks.yml 's|state="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID"|state="$(echo|' "does not read the run again"
-broken "the approver does not check the answer's event" approve-release-checks.yml 's|\.event == "pull_request" and ||' "does not check in the answer that the run is of the pull_request event"
-broken "the approver does not check the answer's file" approve-release-checks.yml 's| and \.path == "\.github/workflows/ci\.yml"||' "does not check in the answer that the run is of the file ci.yml"
-# shellcheck disable=SC2016  # the text of the workflow
-broken "the approver does not check the answer's commit" approve-release-checks.yml 's|\.head_sha == $sha and ||' "does not check in the answer that the run is of the commit"
-# shellcheck disable=SC2016  # the text of the workflow
-broken "the approver does not check the answer's repository" approve-release-checks.yml 's| and \.head_repository\.full_name == $repo||' "does not check in the answer that the run is of this repository"
-# shellcheck disable=SC2016  # the text of the workflow
-broken "the approver does not approve" approve-release-checks.yml 's|gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/approve"|true|' "does not approve the run"
-broken "the approver dispatches ci.yml" approve-release-checks.yml 's|echo "approved the run|gh workflow run ci.yml\n          echo "approved the run|' "dispatches ci.yml"
-fresh_root; sed -i 's|^on:|# actions/checkout and merge_group would be wrong here (a comment)\non:|' "$work/root/.github/workflows/approve-release-checks.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names a checkout or merge_group fails the check: $output"
-
 # The desktop release.
 broken "the desktop workflow does not resolve the commit" desktop-release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of desktop-release.yml does not call resolve-ref.yml"
 for job in crate build smoke sign; do
@@ -295,8 +268,10 @@ broken "the installer is not started" desktop-release.yml 's|desktop/release/win
 broken "a signed installer's signature is not checked" desktop-release.yml "/^      - name: Check the signature/,/run:/ s|if: needs.sign-windows.outputs.mode == 'signpath'|if: false|" "does not check a signed installer's signature"
 broken "the signature may be anyone's" desktop-release.yml "s|--signer 'SignPath Foundation'|--signer 'Someone'|" "does not require the signature to be SignPath Foundation's"
 broken "the release signs the installer that was built" desktop-release.yml '/^  sign:/,$ s|name: candidate-windows|name: unverified-windows|' "'sign' job of desktop-release.yml does not take the installer that was started"
-broken "the signing of the checksums does not wait for the Windows smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows\]|needs: [resolve, build, smoke, build-windows, sign-windows]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
-broken "the signing of the checksums does not wait for the installer's signing" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows\]|needs: [resolve, build, smoke]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "the signing of the checksums does not wait for the Windows smoke test" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows, checks-windows\]|needs: [resolve, build, smoke, build-windows, sign-windows, checks-windows]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "the signing of the checksums does not wait for the installer's signing" desktop-release.yml 's|needs: \[resolve, build, smoke, build-windows, sign-windows, smoke-windows, checks-windows\]|needs: [resolve, build, smoke, checks-windows]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "the signing of the checksums does not wait for the app's checks on Windows" desktop-release.yml 's|, smoke-windows, checks-windows\]|, smoke-windows]|' "'sign' job of desktop-release.yml does not wait for the 'smoke' job"
+broken "a release is signed when the app's checks on Windows were skipped" desktop-release.yml "s/needs.checks-windows.result == 'success' || (inputs.tag == '' \&\& needs.checks-windows.result == 'skipped')/needs.checks-windows.result != 'failure'/" "signs a release whose app checks on Windows (checks-windows) did not pass"
 broken "the signing job writes to the repository" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: write|' "'sign-windows' job of desktop-release.yml has permissions other than exactly 'contents: read'"
 broken "the signing job also writes to pull requests" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      pull-requests: write|' "found: contents: read;pull-requests: write"
 broken "the signing job can write actions" desktop-release.yml '/^  sign-windows:/,/^  smoke-windows:/ s|^      contents: read|      contents: read\n      actions: write|' "found: contents: read;actions: write"
@@ -327,10 +302,9 @@ broken "the checks job has a pull-requests scope" release-snapshot.yml '/^  chec
 broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
 # shellcheck disable=SC2016  # the text of the workflow
-broken "the checks job does not run ci.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
+broken "the checks job does not run pr.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
 # shellcheck disable=SC2016  # the text of the workflow
 broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
-broken "ci.yml cannot be dispatched" ci.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "ci.yml does not listen to workflow_dispatch"
 broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call resolve-ref.yml"
 broken "the snapshot is not made" release-snapshot.yml 's|scripts/release/snapshot-data.sh|true|' "does not keep the data of the release"
 broken "the pull request is not opened" release-snapshot.yml 's|scripts/release/open-snapshot-pr.sh|true|' "does not open the pull request"
@@ -374,11 +348,11 @@ for attempt in 1 2 3 4 5 6 7 8; do
   [ "$status" -eq 1 ] || fail "a forbidden line at the top of a long file passed (attempt $attempt): $output"
   case "$output" in *"attaches a file to a GitHub Release"*) ;; *) fail "a forbidden line at the top of a long file is not named (attempt $attempt): $output" ;; esac
 
-  # require: the text it wants (workflow_dispatch: in ci.yml) is near the top of a long text, and the check passes.
+  # require: the text it wants (workflow_dispatch: in pr.yml) is near the top of a long text, and the check passes.
   fresh_root
-  pad '# pad &' >> "$work/root/.github/workflows/ci.yml"
+  pad '# pad &' >> "$work/root/.github/workflows/pr.yml"
   run
-  [ "$status" -eq 0 ] || fail "a long ci.yml fails the check (attempt $attempt): $output"
+  [ "$status" -eq 0 ] || fail "a long pr.yml fails the check (attempt $attempt): $output"
 
   # lacks: a forbidden line near the top of a long job block.
   fresh_root

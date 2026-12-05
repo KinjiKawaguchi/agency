@@ -41,13 +41,44 @@ struct InboxLayoutTests {
         let items = Desk.openItems([Teams.team()])
         let first = try #require(items.first)
         var selection = InboxSelection()
-        selection.select(first.id)
-        selection.keep(among: items)
+        selection.select(first.id, among: items)
+        selection.keep(among: items, isReadEnded: true)
         #expect(selection.itemID == first.id)
-        selection.keep(among: Array(items.dropFirst()))
-        #expect(selection.itemID == nil)
-        selection.keep(among: items)
+        selection.keep(among: Array(items.dropFirst()), isReadEnded: false)
+        #expect(selection.itemID == nil, "it was in the inbox and is not: let go of at once, whether or not a read is under way")
+        selection.keep(among: items, isReadEnded: true)
         #expect(selection.itemID == nil, "once let go of it does not come back by itself")
+    }
+
+    @Test("a request that was in the inbox when it was opened is let go of at once when it leaves, and one that was not waits for the read to end")
+    func selectionWaitsOnlyForARequestNotListedYet() throws {
+        let items = Desk.openItems([Teams.team()])
+        let first = try #require(items.first)
+        let without = Array(items.dropFirst())
+
+        var listed = InboxSelection()
+        listed.select(first.id, among: items)
+        listed.keep(among: without, isReadEnded: false)
+        #expect(listed.itemID == nil, "it was in the inbox when opened")
+
+        var notListed = InboxSelection()
+        notListed.select(first.id, among: without)
+        #expect(notListed.isAbsent(from: without) && !notListed.isAbsent(from: items))
+        notListed.keep(among: without, isReadEnded: false)
+        #expect(notListed.itemID == first.id, "a read is under way: the team that has it may not have answered")
+        notListed.keep(among: without, isReadEnded: true)
+        #expect(notListed.itemID == nil, "the read ended without it")
+
+        var arrived = InboxSelection()
+        arrived.select(first.id, among: without)
+        arrived.keep(among: items, isReadEnded: false)
+        arrived.keep(among: without, isReadEnded: false)
+        #expect(arrived.itemID == nil, "once a read has shown it, it is in the inbox like any other: when it leaves it is let go of at once")
+
+        var tapped = InboxSelection()
+        tapped.follow(stack: [first.id], in: .phone)
+        tapped.keep(among: without, isReadEnded: false)
+        #expect(tapped.itemID == nil, "a request opened from a card of the list was in the inbox")
     }
 
     @Test("one column pushes the open request and a split layout does not, from one value")

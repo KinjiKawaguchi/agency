@@ -42,8 +42,8 @@ struct MockPageView {
             }
         }
 
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { onEvent(.loadFailed) }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { onEvent(.loadFailed) }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) { onEvent(.loadFailed) }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) { onEvent(.loadFailed) }
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { onEvent(.loadFailed) }
 
         /// Nothing opens a window.
