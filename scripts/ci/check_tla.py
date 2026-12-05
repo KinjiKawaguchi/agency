@@ -14,9 +14,10 @@ the configuration is not the module's own):
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
-    scripts/ci/check_tla.py [--jar PATH] [--workers N]
+    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N]
 """
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import pathlib
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from typing import NamedTuple
 
 TLA_TOOLS_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
 TLA_TOOLS_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
@@ -122,23 +124,27 @@ def is_caught(one: dict, output: str) -> bool:
     return "Temporal properties were violated" in output
 
 
-def check_model(jar: pathlib.Path, workers: int, spec_dir: pathlib.Path, module_name: str, config: str) -> list[str]:
-    """What is wrong with one configuration of a model: the model itself, a break that is not caught, or lists that do
-    not match."""
+class Check(NamedTuple):
+    """One run of TLC: the model itself (`one` is None), or one deliberate break of it."""
+    config: str
+    label: str
+    module_name: str
+    module: str
+    config_text: str
+    one: dict | None
+
+
+def plan_model(spec_dir: pathlib.Path, module_name: str, config: str) -> tuple[list[str], list[Check]]:
+    """What is wrong with the lists of one configuration of a model without running TLC (or a break whose edit no longer
+    matches), and the runs of TLC it needs: the model with every invariant and property, then each break with the one it
+    names."""
     module = (spec_dir / f"{module_name}.tla").read_text()
     head, invariants, properties = read_config(spec_dir / f"{config}.cfg")
     breaks_file = "breaks.json" if config == module_name else f"{config}.breaks.json"
     breaks = json.loads((spec_dir / breaks_file).read_text())
     failed = [f"{config}: {one}" for one in unmatched(config, invariants + properties, breaks)]
-
-    print(f"== {config}: every invariant ({', '.join(invariants)}) and property ({', '.join(properties) or 'none'})",
-          flush=True)
-    output = tlc(jar, workers, module_name, module, config_with(head, invariants, properties))
-    print(summary(output), flush=True)
-    if "Model checking completed. No error has been found." not in output:
-        print(output)
-        failed.append(f"{config}: the model")
-
+    label = f"{config}: every invariant ({', '.join(invariants)}) and property ({', '.join(properties) or 'none'})"
+    checks = [Check(config, label, module_name, module, config_with(head, invariants, properties), None)]
     for one in breaks:
         broken = module
         for before, after in one["edits"]:
@@ -148,23 +154,47 @@ def check_model(jar: pathlib.Path, workers: int, spec_dir: pathlib.Path, module_
             broken = broken.replace(before, after)
         else:
             what = named(one)
-            print(f"== {config} break: {one['break']} -> {what} must be violated", flush=True)
             alone = config_with(head, [what] if "invariant" in one else [], [what] if "property" in one else [])
-            output = tlc(jar, workers, module_name, broken, alone)
-            print(summary(output), flush=True)
-            if not is_caught(one, output):
-                failed.append(f"{config}: break '{one['break']}': TLC found no counterexample to {what}")
-    return failed
+            label = f"{config} break: {one['break']} -> {what} must be violated"
+            checks.append(Check(config, label, module_name, broken, alone, one))
+    return failed, checks
+
+
+def verdict(check: Check, output: str) -> list[str]:
+    """What is wrong with the output of one run of TLC: the model found an error, or a break was not caught."""
+    print(f"== {check.label}", flush=True)
+    print(summary(output), flush=True)
+    if check.one is None:
+        if "Model checking completed. No error has been found." in output:
+            return []
+        print(output)
+        return [f"{check.config}: the model"]
+    if is_caught(check.one, output):
+        return []
+    return [f"{check.config}: break '{check.one['break']}': TLC found no counterexample to {named(check.one)}"]
+
+
+def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) -> list[list[str]]:
+    """The verdict of each run, in the order of `checks`, with `jobs` runs of TLC at a time. The models go first: they are
+    the longest, and the breaks fill in what is left of the cores."""
+    order = sorted(range(len(checks)), key=lambda index: checks[index].one is not None)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {index: pool.submit(tlc, jar, workers, checks[index].module_name, checks[index].module,
+                                      checks[index].config_text) for index in order}
+        return [verdict(check, futures[index].result()) for index, check in enumerate(checks)]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=4, help="the threads of each run of TLC")
+    parser.add_argument("--jobs", type=int, default=4, help="the runs of TLC that go on at the same time")
     args = parser.parse_args()
     jar = tools(args.jar)
-    failed = [problem for directory, module, config in MODELS
-              for problem in check_model(jar, args.workers, SPEC_ROOT / directory, module, config)]
+    planned = [plan_model(SPEC_ROOT / directory, module, config) for directory, module, config in MODELS]
+    failed = [problem for problems, _ in planned for problem in problems]
+    checks = [check for _, runs in planned for check in runs]
+    failed += [problem for problems in run_checks(jar, args.workers, args.jobs, checks) for problem in problems]
     for one in failed:
         print(f"FAILED: {one}")
     return 1 if failed else 0
