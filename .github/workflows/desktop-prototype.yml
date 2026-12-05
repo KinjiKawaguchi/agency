@@ -42,11 +42,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.15'
-      # The desktop workspace builds into CARGO_TARGET_DIR, outside the checkout: the cache is told where, and is saved by a run on main (a pull
-      # request restores it).
+      # The desktop workspace builds into CARGO_TARGET_DIR, outside the checkout: the cache is told where (the cache joins the target to the workspace
+      # directory, `desktop`, so `../../desktop-target` is the `desktop-target` beside the checkout), and is saved by a run on main (a pull request
+      # restores it).
       - uses: ./.github/actions/setup-rust
         with:
-          workspaces: desktop -> ../desktop-target
+          workspaces: desktop -> ../../desktop-target
           components: rustfmt, clippy
       - name: Install Linux build and display dependencies
         if: runner.os == 'Linux'

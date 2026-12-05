@@ -23,7 +23,8 @@ inputs:
   workspaces:
     description: >-
       The Cargo workspaces whose build is cached, one `<workspace> -> <target directory>` per line, as Swatinem/rust-cache reads it. Empty is the
-      workspace at the top of the repository and its `target` directory. A workspace that builds into another directory (CARGO_TARGET_DIR) names it.
+      workspace at the top of the repository and its `target` directory. A workspace that builds into another directory (CARGO_TARGET_DIR) names it, as a
+      path from the workspace's own directory (the cache joins the two).
     default: ''
 
 runs:

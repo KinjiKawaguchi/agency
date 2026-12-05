@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import unittest
 from pathlib import Path
 
@@ -47,8 +48,15 @@ class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):
     def test_the_cache_is_on_and_names_the_directory_the_workspace_builds_into(self) -> None:
         options = self.setup_step()['with']
         self.assertNotEqual(options.get('cache'), 'false')
-        self.assertEqual(options['workspaces'], 'desktop -> ../desktop-target')
         self.assertEqual(JOB['env']['CARGO_TARGET_DIR'], '${{ github.workspace }}/../desktop-target')
+
+    def test_the_target_the_cache_is_given_is_the_one_cargo_builds_into(self) -> None:
+        # Swatinem/rust-cache joins the target it is given to the directory of the workspace (`path.join(root, target)`), not to the checkout.
+        workspace_directory, target = (part.strip() for part in self.setup_step()['with']['workspaces'].split('->'))
+        checkout = '/work/repo/repo'
+        cached = posixpath.normpath(posixpath.join(checkout, workspace_directory, target))
+        built = posixpath.normpath(JOB['env']['CARGO_TARGET_DIR'].replace('${{ github.workspace }}', checkout))
+        self.assertEqual(cached, built)
 
     def test_the_cache_is_saved_by_a_run_on_main_only(self) -> None:
         self.assertNotIn('save-cache', self.setup_step()['with'])
