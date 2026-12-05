@@ -2,6 +2,7 @@
 //! reply in the thread of its own request, and an answer to a message the team's owner wrote to it. The node checks
 //! each and hands it to the team's runtime with the optional ops `ask`, `reply` and `talkReply` of agency-runtime/1
 //! (docs/protocol.md, "Agents' tools"); the limits here are the runtime's, so a refusal comes before any runtime run.
+use crate::evaluation::{is_repository, is_repository_part};
 use crate::explanation::Explanation;
 use crate::ids::{EnvelopeId, Id};
 use crate::org::{has_hidden, hidden_in};
@@ -184,23 +185,18 @@ fn text(what: &str, text: &str, limit: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// `<repo>#<number>`: a repository (`name` or `owner/name`, of letters, digits, `.`, `_` and `-`) and an issue
-/// number, as the harness labels a work item.
+/// `<repo>#<number>`: a repository (`name` or `owner/name`, by the rule of every repository name: see
+/// `is_repository`) and an issue number, as the harness labels a work item.
 pub fn is_issue_label(text: &str) -> bool {
     let Some((repo, number)) = text.split_once('#') else {
         return false;
     };
-    let is_part = |part: &str| {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    let is_repo = if repo.contains('/') {
+        is_repository(repo)
+    } else {
+        is_repository_part(repo)
     };
-    let parts: Vec<&str> = repo.split('/').collect();
-    parts.len() <= 2
-        && parts.iter().all(|part| is_part(part))
-        && !number.is_empty()
-        && number.chars().all(|c| c.is_ascii_digit())
+    is_repo && !number.is_empty() && number.chars().all(|c| c.is_ascii_digit())
 }
 
 fn not_empty(what: &str, text: &str) -> Result<(), String> {
