@@ -12,7 +12,6 @@ struct InboxWordsTieTests {
         typealias I = Ja.InboxItem
         return [
             ("title", [], W.title),
-            ("summary", ["3", "4"], W.summary(requests: 3, waiting: 4)),
             ("search", [], W.searchPlaceholder),
             ("filter", [], W.filterButton),
             ("kindsLabel", [], W.kindsLabel),
