@@ -80,12 +80,13 @@ jobs:
         with:
           node-version: '24'
           install: none
-      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It is told where cargo builds (the cache joins
-      # the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's), and a run of main saves it.
+      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It names the crate's own workspace, since the
+      # cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
+      # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's); a run of main saves it.
       - uses: ./.github/actions/setup-rust
         with:
           shared-key: android-native
-          workspaces: . -> ../../_temp/android-native/cargo
+          workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
