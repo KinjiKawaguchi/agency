@@ -121,7 +121,6 @@ jobs:
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
           scripts/test/release-checks-job.sh
-         
           scripts/test/resolve-ref.sh
       - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
         run: |
