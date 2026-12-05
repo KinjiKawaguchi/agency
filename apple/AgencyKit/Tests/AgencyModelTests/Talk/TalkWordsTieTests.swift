@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 /// The conversation's words are the web's, letter for letter: each is read from `web/src/i18n/ja/talk.ts`, so that a change on either side fails here, and a word the web
-/// adds fails here until it is compared or named as not in the app's conversation yet. The app's own words (the key custody it keeps in its own sentences, the
-/// voice input's) are named below.
+/// adds that the app's conversation does not draw yet does not fail here: the part that draws it compares it. The app's own words (the key custody it keeps in its own sentences, the
+/// voice input's) are not compared: the web has no word for them.
 @Suite("The conversation's words are the web's")
 struct TalkWordsTieTests {
     /// The web's key, its holes filled, and the app's word for it.

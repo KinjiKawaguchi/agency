@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The settings' words are the web's (`web/src/i18n/ja/settingsScreen.ts`), and the devices screen's are the web's with the app in the place of the browser
-/// (`devicesPage.ts`): each is read from the web's file, so that a change on either side fails here, and a word the web adds fails here until it is compared or named.
+/// (`devicesPage.ts`): each is read from the web's file, so that a change on either side fails here, and a word the web adds that the app does not draw yet does not fail here: the part that draws it compares it.
 @Suite("The settings' and the devices' words are the web's")
 struct SettingsWordsTieTests {
     private static func settingsPairs() -> [(key: String, args: [String], app: String)] {

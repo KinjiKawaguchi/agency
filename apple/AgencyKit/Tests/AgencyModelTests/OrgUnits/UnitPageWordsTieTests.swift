@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The unit page's words are the web's, letter for letter, read from `web/src/i18n/ja/orgUnits.ts` (`page`): a change on either side fails here, and a word the web adds to the
-/// page fails here until it is compared.
+/// page that the app does not draw yet does not fail here: the part that draws it compares it.
 @Suite("The unit page's words are the web's")
 struct UnitPageWordsTieTests {
     private static func pairs() -> [(key: String, args: [String], app: String)] {
