@@ -9,14 +9,15 @@ struct LinkPiece: Equatable {
 /// Cuts plain text into pieces: the web addresses it carries, and the issue and pull request numbers (`owner/repo#12`, and `#12` when the repository is known). The
 /// text of a piece is what was written, so that a link never reads as anything but what it is.
 enum LinkScanner {
-    private static let expression: NSRegularExpression = {
+    /// `nil` only if the pattern could not be compiled, which `LinkScannerTests` rules out; the text is then one piece that leads nowhere.
+    static let expression: NSRegularExpression? = {
         let urlCharacters = #"[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]"#
         let pattern = #"(?<url>(?i:https?)://\#(urlCharacters)*)|(?:(?<owner>[A-Za-z0-9][A-Za-z0-9-]{0,38})/(?<repo>[A-Za-z0-9._-]{1,100}))?#(?<number>[0-9]{1,9})(?![A-Za-z0-9_])"#
-        // The pattern is a constant of this file.
-        return try! NSRegularExpression(pattern: pattern)
+        return try? NSRegularExpression(pattern: pattern)
     }()
 
     static func pieces(in text: String, repository: GitHubRepository?) -> [LinkPiece] {
+        guard let expression else { return text.isEmpty ? [] : [LinkPiece(text: text, target: nil)] }
         var pieces: [LinkPiece] = []
         var cursor = text.startIndex
         let whole = NSRange(text.startIndex..., in: text)

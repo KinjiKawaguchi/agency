@@ -145,6 +145,10 @@ A screen never shows a value the node has not given: a `0`, an empty list or a d
 
 `NoStandInValuesTests` reads the sources of the screens, the widgets and the app for `?? 0`, `?? []`, `?? ""`, `?? false`, `?? true` and state that starts as a number or `true`, and fails for any that is not named in the test with the reason it is not a stand-in.
 
+## Nothing in the app's own code can trap (agency#2308)
+
+A thing that cannot be read or made is an error its caller answers, never the app closing under the owner's hand. The app's code has no `try!`, `as!`, forced unwrap (nor an implicitly unwrapped type, which is one at every use), `fatalError`, precondition, assert, process exit or unchecked cast. `NoTrapGuardTests` reads every Swift file of the package, the apps, the widgets, the notification extension and the icon tool, with the comments and the text of strings blanked and the code inside a string's `\( )` kept, and fails for any of them that is not in its `exceptions` with the reason it cannot trap or is not the app. An exception whose line is gone fails too. The one exception is the icon tool's `exit`, which ends a command-line tool with its message. An address that cannot be made from a host is `nil` (the sign-in then ends as unavailable), and the pattern that finds links is `nil` when it cannot be compiled, leaving the text as one piece, which a test rules out.
+
 ## The outcomes page (agency#206)
 
 The owner's numbers for what each org measures (`GET /api/orgs/<org>/outcomes?days=`) and how a KPI stood around the day the epic an aim names shipped (`.../outcomes/readings`), as the web client shows them. `OutcomesStore` reads both for every org of the account.

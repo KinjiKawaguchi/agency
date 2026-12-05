@@ -218,4 +218,11 @@ struct LinkedTextTests {
         #expect(runs(LinkedText.attributed("nothing to open here", repository: nil)).count == 1)
         #expect(LinkedText.attributed("", repository: nil).characters.isEmpty)
     }
+
+    @Test("the scanner's pattern compiles, so that the text is never left as one piece for want of it")
+    func patternCompiles() {
+        #expect(LinkScanner.expression != nil)
+        #expect(LinkScanner.pieces(in: "see https://example.com/a and #12", repository: nil).count > 1)
+        #expect(LinkScanner.pieces(in: "", repository: nil).isEmpty)
+    }
 }
