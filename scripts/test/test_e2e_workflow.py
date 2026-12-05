@@ -26,7 +26,8 @@ class TheSuiteInParts(unittest.TestCase):
     def test_each_part_runs_its_number_of_as_many_parts_as_there_are(self) -> None:
         run = step('Run the end-to-end tests')
         self.assertEqual(run['env']['SHARD'], '${{ matrix.shard }}/%d' % len(SHARDS))
-        self.assertEqual(run['run'], 'npm run e2e -- --shard="$SHARD"')
+        self.assertIn('python3 -I -B ../scripts/ci/e2e-shards.py "$SHARD"', run['run'])
+        self.assertTrue(run['run'].rstrip().endswith('npm run e2e -- "${filters[@]}"'))
         self.assertNotIn('${{', run['run'], 'an expression in a command is a script injection: pass it with env')
 
     def test_the_browser_tests_of_the_other_engines_run_once_in_the_first_part(self) -> None:

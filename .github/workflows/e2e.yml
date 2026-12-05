@@ -23,15 +23,16 @@ jobs:
   # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
   # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
   #
-  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into four parts (`playwright test --shard`),
-  # each in a job of its own with its own mock node, so that the checks end in a quarter of the test time plus one set-up. The tests in Firefox and
-  # WebKit are a part of their own, run by the first job.
+  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into five parts, each in a job of its own with its
+  # own mock node. scripts/ci/e2e-shards.py gives each part the test files whose measured times add up to the same, so that the checks end together after
+  # a fifth of the test time plus one set-up. The tests in Firefox and WebKit are a part of their own, run by the first job (the script counts their time).
+  # A test file that is not in web/e2e/timings.json takes the mean time and still runs once.
   browser:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,9 +56,13 @@ jobs:
         working-directory: web
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
-          SHARD: ${{ matrix.shard }}/4
+          SHARD: ${{ matrix.shard }}/5
           E2E_SCREENSHOTS: ${{ inputs.screenshots && '1' || '0' }}
-        run: npm run e2e -- --shard="$SHARD"
+        run: |
+          listing="$(python3 -I -B ../scripts/ci/e2e-shards.py "$SHARD")"
+          mapfile -t filters <<< "$listing"
+          printf 'Test files of part %s: %s\n' "$SHARD" "${#filters[@]}"
+          npm run e2e -- "${filters[@]}"
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
         uses: ./.github/actions/flaky-summary
