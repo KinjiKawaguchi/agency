@@ -114,6 +114,16 @@ jobs:
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/reports/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/app/test-results/**
             ${{ env.ANDROID_OUTPUT_DIR }}/gradle/protocol-native/logs/**
+      # The comparison draws on this runner and a local machine draws differently, so what changed can only be judged from the runner's own rendered
+      # and difference images. Kept only when a step failed, and for three days.
+      - name: Keep the rendered and difference images of a failed comparison
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-inbox-screenshot-diffs
+          if-no-files-found: warn
+          retention-days: 3
+          path: ${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox/outputs/screenshotTest-results/**
 
   mock-webview:
     runs-on: ubuntu-24.04
