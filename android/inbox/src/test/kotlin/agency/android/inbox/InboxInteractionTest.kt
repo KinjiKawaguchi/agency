@@ -73,4 +73,19 @@ class InboxInteractionTest {
         compose.onNodeWithText("Read again").performClick()
         compose.onNodeWithText("Make a key?").assertExists()
     }
+
+    @Test fun partialTeamReadDoesNotClaimTotalsOrAnEmptyInbox() {
+        val base = fixtureInbox()
+        val partial = base.copy(teams = base.teams.map { it.copy(source = it.source.copy(error = "team unavailable")) })
+        compose.setContent {
+            var ui by remember { mutableStateOf(InboxListState(conditions = InboxConditions(query = "Make"))) }
+            InboxTheme { InboxScreen(InboxRead.Ready(partial), ui, { ui = it }, {}, {}) }
+        }
+        compose.onNodeWithText("“Make”").assertExists()
+        compose.onNodeWithText("1 request matches.").assertExists()
+        compose.onNodeWithText("1 of 1 requests match.").assertDoesNotExist()
+        compose.onNodeWithText("Requests for you:", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No requests", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("has not been read yet", substring = true).assertExists()
+    }
 }

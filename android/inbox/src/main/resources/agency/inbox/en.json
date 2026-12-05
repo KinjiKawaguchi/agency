@@ -90,6 +90,8 @@
   "explanation.deltaTo": "to",
   "explanation.done": "(done)",
   "explanation.todo": "(to do)",
+  "applied.matching.one": "1 request matches.",
+  "applied.matching.many": "{shown} requests match.",
   "box.overLimit": "A comment is at most {most} characters. It is over by {over}.",
   "confirm.chose": "You chose “{choice}”.",
   "confirm.note": "Note: {text}",

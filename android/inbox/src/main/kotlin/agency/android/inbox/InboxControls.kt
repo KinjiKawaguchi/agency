@@ -41,7 +41,8 @@ internal fun InboxControls(snapshot: InboxSnapshot?, entries: List<InboxEntry>?,
         }
         if (chips.isNotEmpty() && entries != null) {
             val count = entries.count(conditions::matches)
-            Text(words.text("applied.results", "shown" to count, "all" to entries.size),
+            val key = if (snapshot?.teams.orEmpty().any { it.source.error != null }) "applied.matching" else "applied.results"
+            Text(if (key == "applied.matching") words.matching(count) else words.text(key, "shown" to count, "all" to entries.size),
                 style = MaterialTheme.typography.bodySmall)
         }
         KindChoices(conditions, words, snapshot != null, onChange)

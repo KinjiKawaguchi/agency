@@ -42,7 +42,7 @@ fun InboxScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words.text("title"), fontSize = 26.sp, modifier = Modifier.semantics { heading() })
-        if (read !is InboxRead.Failed) InboxSummary(words, entries?.size, snapshot?.waitingPeople)
+        if (read !is InboxRead.Failed && snapshot?.teams?.none { it.source.error != null } == true) InboxSummary(words, entries?.size, snapshot.waitingPeople)
         InboxControls(snapshot, entries, ui.conditions, words) { onChange(ui.copy(conditions = it)) }
         when (read) {
             InboxRead.Loading -> InboxSkeleton(words)
@@ -67,7 +67,8 @@ private fun InboxRows(
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
-        if (groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
+        val partial = snapshot.teams.any { it.source.error != null }
+        if (!partial && groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
             InboxEmpty(words, ui.conditions.narrowed) { onChange(ui.copy(conditions = InboxConditions())) }
         }
         groups.forEach { group ->

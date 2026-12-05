@@ -90,6 +90,8 @@
   "explanation.deltaTo": "から",
   "explanation.done": "（済み）",
   "explanation.todo": "（これから）",
+  "applied.matching.one": "条件に合うリクエスト 1 件",
+  "applied.matching.many": "条件に合うリクエスト {shown} 件",
   "box.overLimit": "コメントは {most} 文字までです。{over} 文字超えています。",
   "confirm.chose": "「{choice}」を選びました。",
   "confirm.note": "補足: {text}",
