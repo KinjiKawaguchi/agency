@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { SignInExpiredError } from '../api/session'
+import { writeFailureText } from '../api/writeFailure'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
 import { useSignMessage } from '../device/useSignMessage'
@@ -205,5 +206,5 @@ export function Composer({ org, team, talkWith, label }: Props) {
 function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
   if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.talk.composer.cannotUnsupported : t.talk.composer.cannotAdd
-  return t.talk.composer.notSent(failure instanceof Error ? failure.message : String(failure))
+  return writeFailureText(t, t.talk.composer.notSent, failure)
 }
