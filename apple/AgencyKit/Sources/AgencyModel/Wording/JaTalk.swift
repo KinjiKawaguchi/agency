@@ -8,6 +8,8 @@ extension Ja {
         /// What Face ID says it is for.
         public static func faceIDReason(agent: String) -> String { "\(agent)へのメッセージに署名します。" }
 
+        /// In the menu of a message: copies all of its words.
+        public static let copyMessage = "メッセージをコピー"
         public static let title = "話しかけられるエージェント"
         public static let menu = "会話"
         public static let talkTo = "話しかける"

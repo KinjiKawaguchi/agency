@@ -35,6 +35,13 @@ public struct NotificationTap: Equatable, Sendable {
         self.receivedAt = receivedAt
     }
 
+    /// What a tap on any notification opens: its link, or the inbox when the payload has none this app can place. It is never `nil`, so that a tap always
+    /// shows a screen of the app and never nothing.
+    public static func opening(userInfo: [AnyHashable: Any], receivedAt: Date = Date()) -> NotificationTap {
+        NotificationTap(userInfo: userInfo, receivedAt: receivedAt)
+            ?? NotificationTap(link: .inbox, node: nodeID(in: userInfo), receivedAt: receivedAt)
+    }
+
     /// The node's id, when the payload carries one in the shape the node writes.
     public static func nodeID(in userInfo: [AnyHashable: Any]) -> String? {
         guard let keys = userInfo["agency"] as? [String: Any], let id = keys["node"] as? String else { return nil }

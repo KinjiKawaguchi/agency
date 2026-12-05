@@ -1,0 +1,562 @@
+[
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "inner::inside",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 22
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:21:9: replace inner::inside -> bool with true",
+  "span": {
+   "end": {
+    "column": 14,
+    "line": 21
+   },
+   "start": {
+    "column": 9,
+    "line": 21
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "inner::inside",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 22
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:21:9: replace inner::inside -> bool with false",
+  "span": {
+   "end": {
+    "column": 14,
+    "line": 21
+   },
+   "start": {
+    "column": 9,
+    "line": 21
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "inner::inside",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 22
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:21:11: replace > with == in inner::inside",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 21
+   },
+   "start": {
+    "column": 11,
+    "line": 21
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "inner::inside",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 22
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:21:11: replace > with < in inner::inside",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 21
+   },
+   "start": {
+    "column": 11,
+    "line": 21
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "inner::inside",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 22
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:21:11: replace > with >= in inner::inside",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 21
+   },
+   "start": {
+    "column": 11,
+    "line": 21
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Gate::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 28
+    },
+    "start": {
+     "column": 5,
+     "line": 26
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:27:9: replace Gate::open -> bool with true",
+  "span": {
+   "end": {
+    "column": 14,
+    "line": 27
+   },
+   "start": {
+    "column": 9,
+    "line": 27
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Gate::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 28
+    },
+    "start": {
+     "column": 5,
+     "line": 26
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:27:9: replace Gate::open -> bool with false",
+  "span": {
+   "end": {
+    "column": 14,
+    "line": 27
+   },
+   "start": {
+    "column": 9,
+    "line": 27
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Gate::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 28
+    },
+    "start": {
+     "column": 5,
+     "line": 26
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:27:11: replace > with == in Gate::open",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 27
+   },
+   "start": {
+    "column": 11,
+    "line": 27
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Gate::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 28
+    },
+    "start": {
+     "column": 5,
+     "line": 26
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:27:11: replace > with < in Gate::open",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 27
+   },
+   "start": {
+    "column": 11,
+    "line": 27
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Gate::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 28
+    },
+    "start": {
+     "column": 5,
+     "line": 26
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:27:11: replace > with >= in Gate::open",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 27
+   },
+   "start": {
+    "column": 11,
+    "line": 27
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "<impl Gate for Wrapper<T>>::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 37
+    },
+    "start": {
+     "column": 5,
+     "line": 35
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:36:9: replace <impl Gate for Wrapper<T>>::open -> bool with true",
+  "span": {
+   "end": {
+    "column": 14,
+    "line": 36
+   },
+   "start": {
+    "column": 9,
+    "line": 36
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "<impl Gate for Wrapper<T>>::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 37
+    },
+    "start": {
+     "column": 5,
+     "line": 35
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:36:9: replace <impl Gate for Wrapper<T>>::open -> bool with false",
+  "span": {
+   "end": {
+    "column": 14,
+    "line": 36
+   },
+   "start": {
+    "column": 9,
+    "line": 36
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "<impl Gate for Wrapper<T>>::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 37
+    },
+    "start": {
+     "column": 5,
+     "line": 35
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:36:11: replace > with == in <impl Gate for Wrapper<T>>::open",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 36
+   },
+   "start": {
+    "column": 11,
+    "line": 36
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "<impl Gate for Wrapper<T>>::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 37
+    },
+    "start": {
+     "column": 5,
+     "line": 35
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:36:11: replace > with < in <impl Gate for Wrapper<T>>::open",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 36
+   },
+   "start": {
+    "column": 11,
+    "line": 36
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "<impl Gate for Wrapper<T>>::open",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 37
+    },
+    "start": {
+     "column": 5,
+     "line": 35
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:36:11: replace > with >= in <impl Gate for Wrapper<T>>::open",
+  "span": {
+   "end": {
+    "column": 12,
+    "line": 36
+   },
+   "start": {
+    "column": 11,
+    "line": 36
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Config::tiny",
+   "span": {
+    "end": {
+     "column": 60,
+     "line": 42
+    },
+    "start": {
+     "column": 15,
+     "line": 42
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:42:44: replace Config::tiny -> bool with true",
+  "span": {
+   "end": {
+    "column": 58,
+    "line": 42
+   },
+   "start": {
+    "column": 44,
+    "line": 42
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Config::tiny",
+   "span": {
+    "end": {
+     "column": 60,
+     "line": 42
+    },
+    "start": {
+     "column": 15,
+     "line": 42
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "src/lib.rs:42:44: replace Config::tiny -> bool with false",
+  "span": {
+   "end": {
+    "column": 58,
+    "line": 42
+   },
+   "start": {
+    "column": 44,
+    "line": 42
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Config::tiny",
+   "span": {
+    "end": {
+     "column": 60,
+     "line": 42
+    },
+    "start": {
+     "column": 15,
+     "line": 42
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:42:55: replace > with == in Config::tiny",
+  "span": {
+   "end": {
+    "column": 56,
+    "line": 42
+   },
+   "start": {
+    "column": 55,
+    "line": 42
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Config::tiny",
+   "span": {
+    "end": {
+     "column": 60,
+     "line": 42
+    },
+    "start": {
+     "column": 15,
+     "line": 42
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:42:55: replace > with < in Config::tiny",
+  "span": {
+   "end": {
+    "column": 56,
+    "line": 42
+   },
+   "start": {
+    "column": 55,
+    "line": 42
+   }
+  }
+ },
+ {
+  "file": "src/lib.rs",
+  "function": {
+   "function_name": "Config::tiny",
+   "span": {
+    "end": {
+     "column": 60,
+     "line": 42
+    },
+    "start": {
+     "column": 15,
+     "line": 42
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "src/lib.rs:42:55: replace > with >= in Config::tiny",
+  "span": {
+   "end": {
+    "column": 56,
+    "line": 42
+   },
+   "start": {
+    "column": 55,
+    "line": 42
+   }
+  }
+ }
+]

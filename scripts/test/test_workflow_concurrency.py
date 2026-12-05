@@ -12,6 +12,7 @@ runs too, so the callees, and theirs, are held to the same rule as the workflow 
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -26,11 +27,11 @@ ACTS_ON_THE_NEWEST_PUSH = {'release-please.yml'}
 
 QUOTED = re.compile(r"('(?:[^']*)')")
 NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_.]*')
-FUNCTIONS = ('and', 'or', 'not', 'True', 'False', 'startsWith')
+FUNCTIONS = ('and', 'or', 'not', 'True', 'False', 'startsWith', 'fromJSON')
 
 
 def evaluate(expression: str, context: dict[str, str]) -> object:
-    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `!`, `&&`, `||`, `startsWith`, as GitHub reads them (a missing name is '')."""
+    """The `${{ }}` expressions of a concurrency block: names of the context, strings, `==`, `!=`, `!`, `&&`, `||`, `startsWith`, `fromJSON`, as GitHub reads them (a missing name is '')."""
     pieces = QUOTED.split(expression)
     python = ''
     for index, piece in enumerate(pieces):
@@ -39,7 +40,7 @@ def evaluate(expression: str, context: dict[str, str]) -> object:
             continue
         piece = piece.replace('&&', ' and ').replace('||', ' or ').replace('!=', '\0').replace('!', ' not ').replace('\0', '!=')
         python += NAME.sub(lambda found: found.group() if found.group() in FUNCTIONS else f'ctx.get({found.group()!r}, "")', piece)
-    return eval(python, {'__builtins__': {}}, {'ctx': context, 'startsWith': lambda text, prefix: str(text).startswith(str(prefix))})  # noqa: S307 - the workflows of this repository, in a test
+    return eval(python, {'__builtins__': {}}, {'ctx': context, 'startsWith': lambda text, prefix: str(text).startswith(str(prefix)), 'fromJSON': json.loads})  # noqa: S307 - the workflows of this repository, in a test
 
 
 def render(template: object, context: dict[str, str]) -> object:
