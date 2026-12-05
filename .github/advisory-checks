@@ -32,6 +32,7 @@ area-android-client / kotlin-client
 area-android-inbox / compose-inbox
 area-android-inbox / mock-webview
 area-android-protocol / native-protocol-16k
+area-desktop-installer / words
 area-desktop-prototype / captures
 area-desktop-prototype / inbox
 area-desktop-prototype / mutants

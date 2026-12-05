@@ -41,7 +41,8 @@ AREA_JOBS = {
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
     'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
-    'desktop': ('area-desktop-prototype',),
+    # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.
+    'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
     'desktop-words': ('area-desktop-words',),
 }
 # The areas that run beside and are not judged: they take long and report only (a survivor of the mutants, a proof that fails), so `pr-result` does not
