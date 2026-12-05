@@ -9,7 +9,3 @@ rules:
       - release-please.yml:13
       # #1753 until 2027-03-31: the write scope of the whole workflow (pull-requests), to be given to each job.
       - release-please.yml:14
-  artipacked:
-    ignore:
-      # #1754 until 2027-03-31: the cargo-lock job pushes with the checkout's token.
-      - release-please.yml:64
