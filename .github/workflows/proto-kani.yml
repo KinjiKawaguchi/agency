@@ -1,6 +1,6 @@
 name: proto-kani
 
-# A run of main saves the caches the proofs restore (the verifier and the build of the crate under Kani); a pull request and a train only restore them. ci.yml does
+# A run of main saves the cache the proofs restore (the build of the crate's dependencies under Kani); a pull request and a train only restore it. ci.yml does
 # not run the proofs, so main runs them here: after a push that changes this workflow, the actions it uses or the groups, whose keys and contents decide what is
 # cached, and by hand (`gh workflow run proto-kani.yml --ref main`) to renew the build, which GitHub drops after seven days without a read. A push that only
 # changes the crate needs no run of main: the crate is built again in every job whatever the cache holds.
@@ -51,20 +51,9 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
-      # The verifier is the bundle `cargo kani setup` downloads (~/.kani), the toolchain it installs, and the two programs; they are kept under the version, which
-      # the key names, so a version bump is a new key. Both caches obey the runner's switch (AGENCY_RUST_CACHE=off, docs/ci-runners.md): on a runner whose cache
-      # downloads slower than the verifier installs, they are neither restored nor saved, and the job installs and builds as it would without them.
-      - name: Restore the verifier
-        if: steps.rust.outputs.cache == 'true'
-        uses: ./.github/actions/cache-on-main
-        with:
-          path: |
-            ~/.kani
-            ~/.cargo/bin/cargo-kani
-            ~/.cargo/bin/kani
-            ~/.rustup/toolchains/${{ env.KANI_TOOLCHAIN }}
-          key: kani-verifier-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}
-      - name: Install the pinned verifier that is not cached
+      # The verifier is installed in every job, not cached: restoring its 378 MB entry took 17 to 51 s on thalys (24 s the median) against 30 to 34 s to install it, and
+      # none on freccia, where the install takes 15 to 27 s (docs/proto-proofs.md).
+      - name: Install the pinned verifier
         run: |
           set -euo pipefail
           # Read the whole answer first: `grep -q` stops at the first line, and the program's second line then ends it with SIGPIPE, which `pipefail` takes as "not installed".
@@ -76,7 +65,7 @@ jobs:
           if [ ! -d "$HOME/.kani/kani-${KANI_VERSION}" ] || [ ! -d "$HOME/.rustup/toolchains/${KANI_TOOLCHAIN}" ]; then
             cargo kani setup
           fi
-      # The crate's dependencies compiled for Kani, from the newest run of main: a job compiles the crate itself, which the checkout gives new modification times, and
+      # The crate's dependencies compiled for Kani, from the newest run of main (it obeys the runner's switch, AGENCY_RUST_CACHE=off, docs/ci-runners.md): a job compiles the crate itself, which the checkout gives new modification times, and
       # the dependencies of the lock file only when they changed. One entry for each week, so that the churn of Cargo.lock does not fill the repository's caches.
       - name: Name the week of the build that is kept
         id: week
