@@ -100,7 +100,7 @@ def position(start: str) -> int:
 
 
 class TheCachesTest(unittest.TestCase):
-    """The verifier and the build of the crate under Kani are restored in every run and saved by a run of main (agency#2484)."""
+    """The build of the crate's dependencies under Kani is restored in every run and saved by a run of main; the verifier is installed in every job (agency#2484)."""
 
     def test_main_runs_the_proofs_when_what_decides_the_caches_changes_and_a_pull_request_does_not_run_them_by_itself(self) -> None:
         triggers = workflow()[True]
@@ -113,15 +113,13 @@ class TheCachesTest(unittest.TestCase):
         self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}")
         self.assertEqual(concurrency['group'], 'proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}')
 
-    def test_both_caches_go_through_the_action_that_only_main_saves(self) -> None:
-        for start in ('Restore the verifier', 'Restore the build of main'):
-            with self.subTest(start):
-                self.assertEqual(step_named(start)['uses'], './.github/actions/cache-on-main')
+    def test_the_build_goes_through_the_action_that_only_main_saves(self) -> None:
+        self.assertEqual(step_named('Restore the build of main')['uses'], './.github/actions/cache-on-main')
 
-    def test_the_verifier_is_cached_under_its_version_with_its_bundle_toolchain_and_programs(self) -> None:
-        restore = step_named('Restore the verifier')['with']
-        self.assertEqual(restore['key'], 'kani-verifier-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}')
-        self.assertEqual(restore['path'].splitlines(), ['~/.kani', '~/.cargo/bin/cargo-kani', '~/.cargo/bin/kani', '~/.rustup/toolchains/${{ env.KANI_TOOLCHAIN }}'])
+    def test_the_verifier_is_not_cached_because_restoring_it_was_no_faster_than_installing_it(self) -> None:
+        # 17 to 51 s to restore its 378 MB entry on thalys against 30 to 34 s to install it (docs/proto-proofs.md).
+        for step in workflow()['jobs']['proto-kani']['steps']:
+            self.assertFalse(step.get('uses', '').endswith('cache-on-main') and '.kani' in str(step.get('with', {})), step.get('name'))
 
     def test_the_version_is_written_once_and_the_install_takes_it_from_there(self) -> None:
         job = workflow()['jobs']['proto-kani']
@@ -142,7 +140,7 @@ class TheCachesTest(unittest.TestCase):
         self.assertIn('date -u +%G-W%V', step_named('Name the week')['run'])
 
     def test_the_caches_are_restored_before_the_toolchain_is_installed_and_the_proofs_run(self) -> None:
-        order = [position(start) for start in ('Restore the verifier', 'Install the pinned verifier', 'Name the week', 'Restore the build of main')]
+        order = [position(start) for start in ('Install the pinned verifier', 'Name the week', 'Restore the build of main')]
         self.assertEqual(order, sorted(order))
         self.assertLess(order[-1], position('Prove the bounded acceptance gates'))
         self.assertLess(position('Check that the groups'), order[0])
