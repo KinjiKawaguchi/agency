@@ -72,7 +72,7 @@ class AndroidProtocolJob(unittest.TestCase):
         boot, test = index_running('tools/runtime.sh boot'), index_running('tools/runtime.sh test')
         kvm = index_running('sudo chmod 666 /dev/kvm')
         self.assertLess(kvm, boot)
-        self.assertLess(index_running('python3 tools/build.py native'), boot)
+        self.assertLess(index_running('python3 tools/build.py host'), boot)
         self.assertLess(boot, index_running('python3 tools/build.py android'))
         self.assertLess(index_running('python3 tools/build.py android'), test)
         self.assertLess(index_running('python3 tools/measure.py'), test)
