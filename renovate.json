@@ -42,6 +42,13 @@
   },
   "packageRules": [
     {
+      "description": "The Robolectric android-all-instrumented jar follows the Robolectric release SDK table; do not offer it alone, because its version and checksum pin must change with a compatible Robolectric bump.",
+      "matchPackageNames": [
+        "org.robolectric:android-all-instrumented"
+      ],
+      "enabled": false
+    },
+    {
       "description": "A patch or minor update merges when the required checks pass. The rules below that say otherwise (a crate before 1.0, the web build tools, the release actions) come later and win.",
       "matchUpdateTypes": [
         "minor",
