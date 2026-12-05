@@ -155,7 +155,7 @@ class TheInstallStepTest(unittest.TestCase):
         '#!/bin/bash\n'
         'if [ "$*" = "kani --version" ]; then\n'
         '  [ -n "$HAS_KANI" ] || { echo "error: no such command: kani" >&2; exit 101; }\n'
-        '  echo "Kani Rust Verifier $HAS_KANI (cargo plugin)"; echo "CBMC 6.11.0"; exit 0\n'
+        '  echo "Kani Rust Verifier $HAS_KANI (cargo plugin)"; sleep 0.3; echo "CBMC 6.11.0"; exit 0\n'
         'fi\n'
         'echo "cargo $*"\n'
     )
