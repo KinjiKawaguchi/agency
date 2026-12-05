@@ -38,6 +38,8 @@ MACOS_CODE = (
 
 # What a change to the protocol crates, the generated bindings, the test data or the design assets reaches: every client reads them.
 CLIENTS = ('web', 'apple', 'android', 'desktop')
+# The desktop client is a Cargo workspace of its own that depends on no crate outside desktop/: the protocol, the vectors and the design assets do not run it.
+CLIENTS_BUT_DESKTOP = ('web', 'apple', 'android')
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
@@ -74,12 +76,13 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
-    (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
+    (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS_BUT_DESKTOP, 'the protocol'),
     (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
-    (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
-    (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area read'),
+    (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS_BUT_DESKTOP, 'the test vectors'),
+    (('testdata/client/**', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json'), ('rust', 'repo') + CLIENTS, 'the samples that the tests of every client read'),
+    (('testdata/**',), ('rust', 'repo') + CLIENTS_BUT_DESKTOP, 'test data that the tests of the other areas read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
-    (('design/**',), CLIENTS, 'design assets'),
+    (('design/**',), CLIENTS_BUT_DESKTOP, 'design assets'),
     (('Cargo.toml', 'Cargo.lock'), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
@@ -88,21 +91,27 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
-    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts', 'web/src/i18n/ja/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
      'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read'),
-    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts', 'web/src/i18n/*/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo'),
+    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop', 'repo'),
      'words that the Android inbox, the desktop client and the word check read'),
-    (('web/src/i18n/ja/**',), ('web', 'mutation', 'desktop', 'repo', 'apple'), 'Japanese words that the desktop client, the iPhone tests and the word check read'),
-    (('web/src/i18n/**',), ('web', 'mutation', 'desktop', 'repo'), 'words that the desktop client and the word check read'),
+    (('web/src/i18n/ja/desk.ts',), ('web', 'mutation', 'android', 'repo', 'apple'), 'Japanese words that the Android inbox, the iPhone tests and the word check read'),
+    (('web/src/i18n/*/desk.ts',), ('web', 'mutation', 'android', 'repo'), 'words that the Android inbox and the word check read'),
+    (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'desktop', 'repo', 'apple'), 'Japanese words that the desktop client, the iPhone tests and the word check read'),
+    (('web/src/i18n/*/rootChanges.ts', 'web/src/i18n/format.ts'), ('web', 'mutation', 'desktop', 'repo'), 'words and their formats that the desktop client and the word check read'),
+    (('web/src/i18n/ja/**',), ('web', 'mutation', 'repo', 'apple'), 'Japanese words that the iPhone tests and the word check read'),
+    (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
-    (('web/public/icons/**',), ('web', 'desktop'), 'icons the desktop client uses'),
+    (('web/public/icons/seal.svg',), ('web', 'desktop'), 'the icon the desktop client packages'),
+    (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
     (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'desktop', 'repo'), 'the Swift words that the desktop client and the word check read'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'repo'), 'Swift words that the word check reads'),
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
     (('apple/**',), ('apple',), 'the Apple apps and their scripts'),

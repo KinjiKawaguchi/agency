@@ -43,6 +43,10 @@ pub struct OrgUnit {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::target::Target>>", optional)]
     pub targets: Vec<crate::target::Target>,
+    /// The holder of an agent-held delegation that added it (`agent_unit_keys`): which no version changes after. Left
+    /// out for what the root, or no delegation, added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) added_by: Option<Id>,
 }
 
 impl OrgUnit {
@@ -57,7 +61,18 @@ impl OrgUnit {
             plan: None,
             weekly_budget_usd: None,
             targets: vec![],
+            added_by: None,
         }
+    }
+
+    /// Who added it, when an agent-held delegation did.
+    pub fn added_by(&self) -> Option<&Id> {
+        self.added_by.as_ref()
+    }
+
+    /// The same unit, added by the holder `added_by` of an agent-held delegation.
+    pub fn with_added_by(self, added_by: Option<Id>) -> Self {
+        Self { added_by, ..self }
     }
 
     pub fn with_parent(self, parent: Option<Id>) -> Self {
@@ -119,6 +134,10 @@ pub struct Agent {
     /// The unit it is in. Left out for an agent in no unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Id>,
+    /// The holder of an agent-held delegation that added it (`agent_unit_keys`): which no version changes after. Left
+    /// out for what the root, or no delegation, added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) added_by: Option<Id>,
 }
 
 impl Agent {
@@ -127,7 +146,18 @@ impl Agent {
             id,
             label: label.into(),
             unit,
+            added_by: None,
         }
+    }
+
+    /// Who added it, when an agent-held delegation did.
+    pub fn added_by(&self) -> Option<&Id> {
+        self.added_by.as_ref()
+    }
+
+    /// The same agent, added by the holder `added_by` of an agent-held delegation.
+    pub fn with_added_by(self, added_by: Option<Id>) -> Self {
+        Self { added_by, ..self }
     }
 }
 

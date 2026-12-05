@@ -241,7 +241,7 @@ describe('the page of a person or an agent', () => {
 
   it('says there is no such member for a name the org does not have', async () => {
     open('/org/acme/app?person=nobody')
-    expect(await screen.findByText('No such member')).toBeInTheDocument()
+    expect(await screen.findByText('No such participant')).toBeInTheDocument()
   })
 
   it('says it in Japanese, with the owner’s words', async () => {
