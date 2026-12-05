@@ -16,7 +16,7 @@ use crate::views::{
 use agency_proto::client::{
     home_node_origin, AccountRef, DecisionEntry, DecisionLog, DecisionOutcome, DecisionResult,
     DecisionState, Funding, HomeNode, Me, OrgRef, SignedDecisionInput, SnapshotSource,
-    StartedRecovery, TeamLocation, TeamRef, TeamSnapshot, MAX_NOTE,
+    StartedRecovery, TeamLocation, TeamRef, TeamSnapshot, UsageWindow, MAX_NOTE,
 };
 use agency_proto::clock;
 use agency_proto::evaluation::is_repository;
@@ -96,6 +96,13 @@ fn funding(node: &Node) -> Vec<Funding> {
     let sources = node.config().funding;
     let funded = sources.into_iter().map(|source| {
         let (windows, read_at) = node.funding().usage(&source);
+        let windows = windows
+            .into_iter()
+            .map(|window| UsageWindow {
+                forecast: crate::funding_window::forecast_window(&window, node.now()),
+                ..window
+            })
+            .collect();
         Funding {
             id: source.id,
             label: source.label,
