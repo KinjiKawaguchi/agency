@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [chain-account, chain-another, agent-unit, agent-key-and-signature]
+        group: [chain-account, chain-another-and-signature, agent-unit, unit-and-agent-key]
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     env:
