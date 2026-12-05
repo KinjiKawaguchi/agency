@@ -2,7 +2,7 @@ import type { TeamSnapshot } from '../api/clientApi'
 import { toTeam } from '../api/teams'
 import { sampleTeamView } from '../api/teamview'
 import { teamOf, withRequestFor } from '../test/views'
-import { blockedPeople, canDecide, openItems, resolveSelection, situationOf, stepSelection, waitingPerTeam } from './items'
+import { blockedPeople, canDecide, openItems, resolveSelection, situationOf, stepKey, stepSelection, waitingPerTeam } from './items'
 
 const views = [teamOf(sampleTeamView)]
 
@@ -137,6 +137,23 @@ describe('selection', () => {
     expect(stepSelection(items, items[0]?.key, -1)).toBe(items[0]?.key)
     expect(stepSelection(items, items[0]?.key, 1)).toBe(items[1]?.key)
     expect(stepSelection(items, items[2]?.key, 1)).toBe(items[2]?.key)
+  })
+
+  it('opens the first key of the order with either step when nothing of the order is open', () => {
+    const keys = ['a', 'b', 'c']
+    for (const step of [1, -1] as const) {
+      expect(stepKey(keys, undefined, step)).toBe('a')
+      expect(stepKey(keys, 'folded', step)).toBe('a')
+    }
+    expect(stepKey([], undefined, 1)).toBeUndefined()
+  })
+
+  it('steps from an open key through the order and stops at both ends', () => {
+    const keys = ['a', 'b', 'c']
+    expect(stepKey(keys, 'a', -1)).toBe('a')
+    expect(stepKey(keys, 'a', 1)).toBe('b')
+    expect(stepKey(keys, 'b', -1)).toBe('a')
+    expect(stepKey(keys, 'c', 1)).toBe('c')
   })
 })
 

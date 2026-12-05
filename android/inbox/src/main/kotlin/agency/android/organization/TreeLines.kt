@@ -1,6 +1,7 @@
 package agency.android.organization
 
 import agency.android.client.organization.*
+import agency.android.client.reading.*
 
 internal sealed interface TreeLine {
     val org: OrganizationRef
@@ -19,7 +20,7 @@ internal sealed interface TreeLine {
 
 internal fun treeLines(branches: List<OrganizationBranch>, folded: Set<TreePosition>, limits: Map<TreePosition, Int>): List<TreeLine> =
     branches.flatMap { branch ->
-        val answer = (branch.state as? OrganizationBranchRead.Answer)?.chart
+        val answer = (branch.state as? Reading.Complete)?.value
         if (answer == ChartRead.Denied) emptyList()
         else {
             val chart = (answer as? ChartRead.Ready)?.chart

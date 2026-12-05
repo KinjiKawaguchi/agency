@@ -1,5 +1,7 @@
 package agency.android.organization
 
+import agency.android.client.reading.*
+
 import agency.android.client.organization.*
 import agency.android.inbox.InboxTheme
 import android.graphics.Bitmap
@@ -35,10 +37,10 @@ class OrganizationTreeCaptureTest {
             unit("unit-$it", "root").copy(label = "担当する単位 ${it + 1}")
         }
         val branch = OrganizationBranch(OrganizationRef("acme", "Acme"),
-            OrganizationBranchRead.Answer(ChartRead.Ready(chart(units = units))))
+            Reading.Complete(ChartRead.Ready(chart(units = units))))
         lateinit var view: View
         compose.setContent { view = LocalView.current; InboxTheme {
-            OrganizationTreeScreen(OrganizationTreeRead.Ready(listOf(branch)), {}, { _, _ -> })
+            OrganizationTreeScreen(Reading.Complete(listOf(branch)), {}, { _, _ -> })
         } }
         compose.onNodeWithTag("org-tree").performScrollToIndex(if (deep) 80 else 15)
         compose.waitForIdle()
