@@ -4,8 +4,10 @@
     pr_result.py verdict     reads $NEEDS (the `needs` context of the `pr-result` job as JSON), $BASE_REF (the branch the pull request goes to) and
                              $DEFAULT_BRANCH; exits 1 when a check was not as it should be or the pull request goes to another branch
     pr_result.py timings     reads the jobs of run $RUN_ID of $REPO from GitHub and prints a table of each one's wait and run time
-    pr_result.py mirror      for an event that changes nothing a check reads (an edit of the title or body of a pull request, a label): reads the check runs
-                             named $CHECK (default `pr-result`) of commit $HEAD_SHA of $REPO and exits 1 unless the newest one that is not run $RUN_ID passed
+    pr_result.py mirror      for an event that changes nothing a check reads (an edit of the title or body of a pull request, a label): waits until the runs
+                             of workflow $WORKFLOW (a file name, required) for commit $HEAD_SHA of $REPO that began before run $RUN_ID have ended
+                             (at most $WAIT_MINUTES, default 120), then reads the check runs named $CHECK (default `pr-result`) of the commit that belong
+                             to a pull_request run of that workflow for that commit, and exits 1 unless the newest one that is not run $RUN_ID passed
 
 The verdict holds the `changes` job and the area jobs of pr.yml to what `pick-checks.py` selected: an area that was selected has run and passed,
 one that was not selected was skipped. A job that is skipped when its area was selected is a failure, so that a wrong condition in pr.yml cannot
@@ -17,9 +19,15 @@ the base. pr.yml also runs again when the base is edited, so that a pull request
 
 An edit of the title or the body changes nothing the checks read, so it runs none of them again: `changes` and every area are skipped, and `pr-result`
 says what the newest earlier `pr-result` of the same commit said. It has to say something and not be skipped: a later check of the same name counts for the
-merge, and a skipped one reads as a pass that hides an earlier failure. The run of such an edit waits in its group (pr.yml) until the run it follows has
-ended, so the earlier one is never still going; a result that is not there, not finished or not a success is a failure. pr-changes.yml does the same for
-the edits and the labels its report does not read.
+merge, and a skipped one reads as a pass that hides an earlier failure. The run of such an edit is in a group of its own (pr.yml, pr-changes.yml): a run
+that queues behind one in progress takes the place of the run that waits in its group, whatever `cancel-in-progress` says, so an edit in the group of the
+run that tests code would take the place of a push's run and leave the commit with no check. It therefore waits for the earlier runs of the commit itself
+(`mirror` polls them, since the `pr-result` of a run exists only when its areas have ended); a result that is not there, not finished or not a success is a
+failure. pr-changes.yml does the same for the edits and the labels its report does not read.
+
+Only a result of a pull_request run of the same workflow, made for the commit itself, is followed: the run of each check run is read. The pull request of
+a release snapshot is the one case of a run by hand that counts: when $HEAD_REF, the head branch of the pull request, is a snapshot branch and the run ran on
+that branch.
 """
 
 from __future__ import annotations
@@ -29,6 +37,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from datetime import datetime
 
 # The areas of pick-checks.py that pr.yml judges, and the jobs of each (one for each workflow the area runs). test_pr_result.py holds this table to the
@@ -56,7 +66,8 @@ PASSED = 'success'
 # A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
 # there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
 # request's head that never tested that merge.
-DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
+SNAPSHOT_BRANCH = re.compile(r'test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
+DISPATCH_REF = re.compile(f'refs/heads/{SNAPSHOT_BRANCH.pattern}')
 LEFT_OUT = 'skipped'
 CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
 
@@ -136,6 +147,26 @@ def timings(jobs: list[dict], own: str = 'pr-result') -> list[str]:
     return rows
 
 
+RUN_OF_CHECK = re.compile(r'/actions/runs/([0-9]+)(?:/|$)')
+
+
+def run_id_of(check_run: dict) -> str | None:
+    """The id of the workflow run a check run belongs to, from its address."""
+    found = RUN_OF_CHECK.search(check_run.get('details_url') or '')
+    return found.group(1) if found else None
+
+
+def is_result_of(run: dict, workflow: str, sha: str, head_ref: str | None = None) -> bool:
+    """Whether a workflow run is one whose result an edit may repeat: a run of `workflow` made for the commit `sha` itself, for a pull request. The pull
+    request of a release snapshot (head branch `head_ref`) has no such run, its checks being started by hand on that branch (pr.yml, `dispatch_problems`):
+    a run by hand counts for it, and only when it ran on the very branch that is the head of the pull request."""
+    if run.get('path') != f'.github/workflows/{workflow}' or run.get('head_sha') != sha:
+        return False
+    if run.get('event') == 'pull_request':
+        return True
+    return run.get('event') == 'workflow_dispatch' and head_ref is not None and SNAPSHOT_BRANCH.fullmatch(head_ref) is not None and run.get('head_branch') == head_ref
+
+
 def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[bool, str]:
     """Whether the newest check run called `name` that is not the one of run `own_run_id` passed, and what to say about it."""
     earlier = [run for run in runs if run.get('name') == name and f'/actions/runs/{own_run_id}/' not in (run.get('details_url') or '')]
@@ -148,12 +179,72 @@ def mirror(runs: list[dict], own_run_id: str, name: str = 'pr-result') -> tuple[
     return False, f'{name}: nothing this check reads changed; the newest earlier result of this commit is {state}, not a pass'
 
 
+# What a run of a workflow is while it has not ended.
+RUNNING = frozenset({'queued', 'in_progress', 'waiting', 'pending', 'requested'})
+WORKFLOW_FILE = re.compile(r'[a-z][a-z-]*\.yml')
+POLL_SECONDS = 30
+WAIT_MINUTES = 120
+
+
+def running_before(runs: list[dict], own_run_id: str) -> list[dict]:
+    """The runs that have not ended and began before run `own_run_id`: the ones whose result an edit repeats (a newer run is not its to wait for)."""
+    own = int(own_run_id)
+    return [run for run in runs if run.get('status') in RUNNING and int(run['id']) < own]
+
+
+def follow(read_runs: Callable[[], list[dict]] | None, read_checks: Callable[[], list[dict]], own_run_id: str, name: str = 'pr-result', *,
+           sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic, wait_minutes: int = WAIT_MINUTES,
+           say: Callable[[str], None] = print) -> tuple[bool, str]:
+    """What an edit says: the result of the earlier runs of the commit once they have ended (`read_runs` lists them; None when there are none to wait
+    for), as `mirror` reads it from the check runs `read_checks` lists. Runs still going after `wait_minutes` are no result."""
+    started = clock()
+    told = False
+    while read_runs is not None:
+        running = running_before(read_runs(), own_run_id)
+        if not running:
+            break
+        if clock() - started >= wait_minutes * 60:
+            ids = ', '.join(str(run['id']) for run in running)
+            return False, f'{name}: run {ids} of this commit is still going after {wait_minutes} minutes, so what this edit repeats is not known'
+        if not told:
+            say(f'{name}: waiting for run {", ".join(str(run["id"]) for run in running)} of this commit, which this edit repeats the result of')
+            told = True
+        sleep(POLL_SECONDS)
+    return mirror(read_checks(), own_run_id, name)
+
+
+def read_workflow_runs(repo: str, workflow: str, sha: str) -> list[dict]:
+    out = subprocess.run(
+        ['gh', 'api', '--paginate', f'repos/{repo}/actions/workflows/{workflow}/runs?head_sha={sha}&event=pull_request&per_page=100', '--jq', '.workflow_runs[]'],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
 def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
     out = subprocess.run(
         ['gh', 'api', '--paginate', f'repos/{repo}/commits/{sha}/check-runs?check_name={name}&filter=all&per_page=100', '--jq', '.check_runs[]'],
         capture_output=True, text=True, check=True,
     ).stdout
     return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
+def read_workflow_run(repo: str, run_id: str) -> dict:
+    out = subprocess.run(['gh', 'api', f'repos/{repo}/actions/runs/{run_id}'], capture_output=True, text=True, check=True).stdout
+    run = json.loads(out)
+    if not isinstance(run, dict):
+        raise ValueError(run_id)
+    return run
+
+
+def results_of(check_runs: list[dict], read_run: Callable[[str], dict], workflow: str, sha: str, head_ref: str | None = None) -> list[dict]:
+    """The check runs that belong to a run an edit may repeat (`is_result_of`). A check run whose run cannot be told is no result."""
+    kept = []
+    for check_run in check_runs:
+        run_id = run_id_of(check_run)
+        if run_id is not None and is_result_of(read_run(run_id), workflow, sha, head_ref):
+            kept.append(check_run)
+    return kept
 
 
 def read_jobs(repo: str, run_id: str) -> list[dict]:
@@ -187,7 +278,17 @@ def main(argv: list[str]) -> int:
             name = os.environ.get('CHECK') or 'pr-result'
             if not re.fullmatch(r'[a-z][a-z-]*', name):
                 raise ValueError(name)
-            ok, line = mirror(read_check_runs(os.environ['REPO'], os.environ['HEAD_SHA'], name), os.environ['RUN_ID'], name)
+            repo, sha, workflow = os.environ['REPO'], os.environ['HEAD_SHA'], os.environ.get('WORKFLOW') or None
+            if workflow is not None and not WORKFLOW_FILE.fullmatch(workflow):
+                raise ValueError(workflow)
+            wait = os.environ.get('WAIT_MINUTES') or str(WAIT_MINUTES)
+            if not wait.isdigit():
+                raise ValueError(wait)
+            if workflow is None:
+                raise ValueError('WORKFLOW')
+            ok, line = follow(lambda: read_workflow_runs(repo, workflow, sha),
+                              lambda: results_of(read_check_runs(repo, sha, name), lambda run_id: read_workflow_run(repo, run_id), workflow, sha, os.environ.get('HEAD_REF') or None),
+                              os.environ['RUN_ID'], name, wait_minutes=int(wait))
         except (KeyError, ValueError, subprocess.CalledProcessError):
             print('pr-result: the earlier results of this commit cannot be read')
             return 1

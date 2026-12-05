@@ -16,6 +16,9 @@ Only the exact value `freccia-linux` moves a job, so a job that is pinned to a h
 starts itself (`pull_request`) stay on a hosted runner; the job's `runs-on` says so. Its code reaches freccia only after the lead has read it and
 queued it.
 
+Two jobs stay on a hosted runner for the events that make them wait: `pr-result` of an edit of a title or body, and `pr-changes` of an edit or a label that
+runs no report. They wait up to two hours for the run they repeat, and on freccia each would hold one of the few slots for that long.
+
 Only Linux jobs are moved. macOS, Windows, Android and every job that uses a container or Docker stay on hosted runners, chosen per job in the
 workflow.
 

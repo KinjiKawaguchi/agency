@@ -31,6 +31,12 @@ CARRIERS = {
     ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
 }
+# The jobs that stay on a hosted runner for an event that waits for a run it repeats (up to two hours): on freccia each such event would hold one of the few
+# slots that long. The condition is the one of the step that waits.
+PLAIN_EDIT = "github.event.action == 'edited' && !github.event.changes.base"
+REPORT_EDIT = ("((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || "
+               "((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:')))")
+HOSTED_WHILE_WAITING = {('pr.yml', 'pr-result'): PLAIN_EDIT, ('pr-changes.yml', 'pr-changes'): REPORT_EDIT}
 REPO = 'acme/app'
 
 
@@ -54,7 +60,11 @@ class TheJobsThatCarryTheVariable(unittest.TestCase):
         self.assertEqual(sorted(carriers), sorted(CARRIERS))
         for key, label in CARRIERS.items():
             with self.subTest(job=key):
-                self.assertEqual(carriers[key], EXPRESSION % label)
+                expected = EXPRESSION % label
+                if key in HOSTED_WHILE_WAITING:
+                    inner = expected.strip()[3:-2].strip()
+                    expected = "${{ %s && 'ubuntu-latest' || (%s) }}" % (HOSTED_WHILE_WAITING[key], inner)
+                self.assertEqual(carriers[key], expected)
 
     def test_every_other_job_names_its_runner_and_nothing_else(self):
         for workflow, job, value in jobs():
@@ -112,6 +122,40 @@ class WhereAJobRuns(unittest.TestCase):
                 if head:
                     context['github.event.pull_request.head.repo.full_name'] = head
                 self.assertEqual(where('ubuntu-24.04', **context), 'ubuntu-24.04')
+
+
+class AJobThatWaitsForARunStaysHosted(unittest.TestCase):
+    """pr-result of an edit that runs no check and pr-changes of an edit or a label that runs no report wait for the run they repeat: they never take a runner on freccia."""
+
+    BASE = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO, 'github.repository': REPO}
+
+    def runs_on(self, workflow: str, job: str, **context: str) -> object:
+        value = yaml.safe_load((WORKFLOWS / workflow).read_text())['jobs'][job]['runs-on']
+        return evaluate(value.strip()[3:-2], {**self.BASE, **context})
+
+    def test_an_edit_of_the_title_or_the_body_stays_hosted_and_the_events_that_run_checks_go_to_freccia(self):
+        for action, changes, hosted in (('edited', {}, True), ('edited', {'github.event.changes.base': 'x'}, False), ('synchronize', {}, False), ('opened', {}, False)):
+            with self.subTest(action=action, changes=changes):
+                got = self.runs_on('pr.yml', 'pr-result', **{'github.event.action': action}, **changes)
+                self.assertEqual(got, 'ubuntu-latest' if hosted else 'freccia-linux')
+
+    def test_the_report_waits_hosted_for_a_body_edit_and_a_label_that_is_not_an_area_and_goes_to_freccia_for_the_rest(self):
+        cases = (('edited', {}, '', True), ('edited', {'github.event.changes.title': 'x'}, '', False), ('edited', {'github.event.changes.base': 'x'}, '', False),
+                 ('labeled', {}, 'merge-ready', True), ('unlabeled', {}, 'merge-ready', True), ('labeled', {}, 'area:rust', False), ('synchronize', {}, '', False))
+        for action, changes, label, hosted in cases:
+            with self.subTest(action=action, changes=changes, label=label):
+                got = self.runs_on('pr-changes.yml', 'pr-changes', **{'github.event.action': action, 'github.event.label.name': label}, **changes)
+                self.assertEqual(got, 'ubuntu-latest' if hosted else 'freccia-linux')
+
+    def test_a_fork_stays_hosted_whatever_the_event(self):
+        for action in ('edited', 'synchronize'):
+            with self.subTest(action):
+                got = self.runs_on('pr.yml', 'pr-result', **{'github.event.action': action, 'github.event.pull_request.head.repo.full_name': 'mallory/app'})
+                self.assertEqual(got, 'ubuntu-latest')
+
+    def test_the_variable_off_leaves_every_event_hosted(self):
+        got = self.runs_on('pr.yml', 'pr-result', **{'github.event.action': 'synchronize', 'vars.LINUX_RUNNER': ''})
+        self.assertEqual(got, 'ubuntu-latest')
 
 
 if __name__ == '__main__':

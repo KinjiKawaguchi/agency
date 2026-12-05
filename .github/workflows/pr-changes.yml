@@ -7,18 +7,24 @@ on:
 permissions:
   contents: read
   checks: read
+  actions: read
 
 # The report reads the title, the base and the `area:` labels (scripts/ci/pr_changes.py). An edit of the body or of any other label changes none of them:
-# it runs nothing, and it does not cancel the report in flight (it waits behind it in the group). Its result is the earlier one (pr_result.py, `mirror`),
+# it runs nothing, and it does not cancel the report in flight or take its place (it is in a group of its own and waits for the report). Its result is the earlier one (pr_result.py, `mirror`),
 # not a skipped job: a later check of the same name that is skipped reads as a pass, and merge-ready counts this advisory check too.
 concurrency:
-  group: pr-changes-${{ github.event.pull_request.number }}
-  cancel-in-progress: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
+  # An edit that runs nothing is in a group of its own, so that it never takes the place of the run that waits in the group of the report (see pr.yml).
+  group: pr-changes-${{ github.event.pull_request.number }}${{ ((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) && '-mirror' || '' }}
+  cancel-in-progress: true
 
 jobs:
   pr-changes:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # The run of an edit or a label that runs no report waits for the report it repeats, up to two hours. It stays on a hosted runner on purpose: on
+    # freccia each such event would hold one of the few slots for that long, and a burst of them could take the pool. Every other event picks its
+    # runner by LINUX_RUNNER.
+    runs-on: ${{ ((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) && 'ubuntu-latest' || (vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest') }}
+    # An edit waits for the report it repeats the result of (at most WAIT_MINUTES, 120).
+    timeout-minutes: ${{ ((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) && 130 || 10 }}
     # The report check is advisory in the ruleset and merge daemon; findings remain visible.
     continue-on-error: true
     steps:
@@ -37,8 +43,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
           RUN_ID: ${{ github.run_id }}
           CHECK: pr-changes
+          WORKFLOW: pr-changes.yml
         run: python3 -I -B scripts/ci/pr_result.py mirror
       - name: Report recent reversals and unlabelled areas
         if: ${{ always() && !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
