@@ -10,6 +10,9 @@ retries = 0
 # junit.xml for that), so it is seen and not left to come back.
 retries = 1
 fail-fast = false
+# More tests at once than the runner has CPUs: most of the slow ones wait on a clock or a timeout and use none. On 4 CPUs the run took
+# 125 s at 4 and 90 s at 16, for the same CPU time (about 290 s); the slowest test alone takes 33 s.
+test-threads = 16
 
 [profile.ci.junit]
 path = "junit.xml"
