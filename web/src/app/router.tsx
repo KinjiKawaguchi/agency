@@ -34,9 +34,7 @@ const isClaimPath = (path: string): boolean => path === '/claim' || path.startsW
 function Shell() {
   const path = useRouterState({ select: (state) => state.location.pathname })
   return isClaimPath(path) ? (
-    <main className="page">
-      <Outlet />
-    </main>
+    <Outlet />
   ) : (
     <AppShell path={path} />
   )
