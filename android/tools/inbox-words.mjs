@@ -108,3 +108,4 @@ for (const locale of ['en', 'ja']) {
 }
 
 await import('./talk-words.mjs')
+await import('./org-words.mjs')

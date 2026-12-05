@@ -63,6 +63,30 @@ version and shape must be positive. Display labels use the shared printable-labe
 boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
 states and navigation belong to their own slices.
 
+## Organization tree pane
+
+`OrganizationTreeRoute` reads through the session-scoped organization reader and
+supplies `OrganizationTreeScreen`. It resets on a new `NodeClient`; disposal or an
+account change cancels its scope. A discovery exception, including one bad org id
+in `/api/me`, is a failed screen, never an empty list of organizations. Charts load
+independently under their organization names; retry reads only a failed branch.
+Denied branches are hidden and are not retried. The host owns navigation and must
+create a fresh client when admission changes.
+
+Every organization is a root in one tree, without a selector. Unit order, folding,
+20-child pages, the nearest three ancestors and the deep-tree horizontal shift
+follow the web tree. Folding and page limits stay in this pane's composition and
+are keyed by organization and unit. No presentation state is written to disk.
+Phone rows use the pane's width; from 720 dp the tree occupies 360 dp, ready for the
+unit page beside it. Selection passes the actual org and unit to the host.
+
+This slice contains unit rows only. Member rows, their states and talk actions,
+unit pages/tabs, and the shell are subsequent slices; no empty tab is drawn. The
+tree walks unit parents, never member `reportsTo`. Any later member view that
+walks `reportsTo` must stop at an already seen member. The tree's structural tests
+cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
+The shared-word check includes the organization catalog.
+
 ## Conversation reads, search and read marks
 
 `NodeClient.conversations()` reads discovery and the admitted account, then supplies
