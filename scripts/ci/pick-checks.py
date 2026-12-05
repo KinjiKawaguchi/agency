@@ -21,11 +21,12 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
 EVERYTHING = frozenset(AREAS)
 
-# The checks that build on another area's output: the end-to-end runs drive the built web client against the built node.
-IMPLIES = {'web': 'e2e', 'rust': 'e2e'}
+# The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
+# generated words are checked against the web's whenever the desktop changes.
+IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
 
 # The files that hold code only macOS compiles (`cfg(target_os = "macos")`) or that reads the operating system's name: the macOS tests run when one changes.
 # The sources are held to this list by test_pick_checks.py, so that a file that gains such code is named here in the pull request that adds it.
@@ -36,8 +37,19 @@ MACOS_CODE = (
     'crates/agency-node/src/key_file.rs', 'crates/agency-node/src/lib.rs',
 )
 
-# What a change to the protocol crates, the generated bindings, the test data or the design assets reaches: every client reads them.
-CLIENTS = ('web', 'apple', 'android', 'desktop')
+# What a change to the protocol crates, the test vectors, the test data or the design assets reaches. The desktop client depends on none of the
+# protocol crates; the files outside desktop/ that its tests read are named in rules of their own (DESKTOP_READS).
+CLIENTS = ('web', 'apple', 'android')
+
+# The files outside desktop/ that the desktop's own build and tests read: a change to one runs them.
+DESKTOP_READS = ('testdata/client/**', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json')
+
+# The web's words the desktop generates its own from (desktop/tools/inbox-words.mjs): a change to one runs the desktop's word check, not its build.
+DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges'))
+
+# The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
+# Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
@@ -50,6 +62,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'an Android check workflow: it runs, and is linted'),
     (('.github/workflows/desktop-prototype.yml', '.github/workflows/desktop-windows-installer.yml'), ('desktop', 'workflows', 'repo'),
      'a desktop check workflow: it runs, and is linted'),
+    (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
+    (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
@@ -65,19 +79,22 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
 
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
+    (('scripts/ci/nextest-retry.sh', 'scripts/ci/nextest_flaky.py', '.config/nextest.toml'), ('rust', 'repo'), 'the test runner of Rust on Linux (nextest) and its settings'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),
-    (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh'), ('mutation', 'repo'), 'runs the Rust mutants'),
+    (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh', 'scripts/ci/mutants_open.py'), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
+    (('scripts/test/mutants-second-pass/**', 'scripts/test/test_mutants_open_live.py'), ('mutation', 'repo'), 'the second pass of the Rust mutants, run with the real cargo-mutants'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
     (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
-    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
-    (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area read'),
+    (DESKTOP_READS, ('rust', 'repo', 'desktop') + CLIENTS, 'test data that the tests of every client read, the desktop\'s included'),
+    (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area but the desktop read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
     (('design/**',), CLIENTS, 'design assets'),
     (('Cargo.toml', 'Cargo.lock'), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
@@ -88,21 +105,33 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
-    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts', 'web/src/i18n/ja/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo', 'apple'),
-     'Japanese words that the Android inbox, the desktop client, the iPhone tests and the word check read'),
-    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts', 'web/src/i18n/*/desk.ts'), ('web', 'mutation', 'android', 'desktop', 'repo'),
-     'words that the Android inbox, the desktop client and the word check read'),
-    (('web/src/i18n/ja/**',), ('web', 'mutation', 'desktop', 'repo', 'apple'), 'Japanese words that the desktop client, the iPhone tests and the word check read'),
-    (('web/src/i18n/**',), ('web', 'mutation', 'desktop', 'repo'), 'words that the desktop client and the word check read'),
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+     "Japanese words that the Android inbox, the desktop's word check, the iPhone tests and the word check read"),
+    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+     "words that the Android inbox, the desktop's word check and the word check read"),
+    (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+     "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read"),
+    (('web/src/i18n/*/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+     "words that the Android words tools, the desktop's word check and the word check read"),
+    (('web/src/i18n/format.ts',), ('web', 'mutation', 'desktop-words', 'repo'), "words and their formats that the desktop's word check and the word check read"),
+    (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo', 'apple'),
+     'Japanese words that the Android words tools, the iPhone tests and the word check read'),
+    (tuple(f'web/src/i18n/*/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo'),
+     'words that the Android words tools and the word check read'),
+    (('web/src/icons/names.ts',), ('web', 'mutation', 'android'), 'the icon names, which the Android words tools read through the words of the icons'),
+    (('web/src/i18n/ja/**',), ('web', 'mutation', 'repo', 'apple'), 'Japanese words that the iPhone tests and the word check read'),
+    (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
-    (('web/public/icons/**',), ('web', 'desktop'), 'icons the desktop client uses'),
+    (('web/public/icons/seal.svg',), ('web', 'desktop'), "the icon the desktop app's own icon is compared with"),
+    (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
     (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'repo'), 'Swift words that the word check reads'),
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
     (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
@@ -110,6 +139,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
+    (('desktop/tools/**',), ('desktop', 'desktop-words'), "the desktop's word generator and its check"),
+    (('desktop/crates/**', 'desktop/ci/mutants.py', 'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py'), ('desktop', 'desktop-mutants'),
+     "the desktop client's code and its deciding-line mutants (advisory)"),
     (('desktop/**',), ('desktop',), 'the desktop client'),
 
     # Documents and the model of the protocol.

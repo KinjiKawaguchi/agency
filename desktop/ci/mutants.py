@@ -1,8 +1,10 @@
-"""Run small, explicit behavior mutations in CI and restore every source."""
+"""Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
+
+The client's and the inbox's mutants are client_mutants.py and inbox_mutants.py, run beside this in their own jobs.
+"""
 import os
 import pathlib
 import subprocess
-import sys
 
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -114,6 +116,8 @@ run_case(("inbox-root-words", "inbox/titles.rs",
           "known_complete_changes_use_the_apps_words_not_the_nodes"), "agency-desktop")
 run_case(("inbox-root-titles", "inbox/mod.rs", "|change| titles::root_title(words, change)",
           "|change| change.what.clone()", "held_changes_are_titled_in_the_apps_words"), "agency-desktop")
+run_case(("inbox-uncounted", "inbox/rows.rs", "let count = if counted {", "let count = if true {",
+          "a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count"), "agency-desktop")
 run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failure| {",
           ".when_some(None::<Failure>, |el, failure| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
@@ -141,10 +145,6 @@ run_case(("account-flag", "launch.rs",
           "a_development_account_is_a_valid_id_given_once_with_the_node"), "agency-desktop")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
-subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
-
-subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
-
 for name, file, deciding, replacement, test in [
     ("startup-identity", "startup.rs", 'ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?',
      'ClientIdentity::current("999999.0.0", None)?', "discovery_uses_the_binary_version_and_only_the_about_route"),

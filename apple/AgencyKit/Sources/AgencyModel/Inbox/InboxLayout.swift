@@ -49,10 +49,26 @@ public enum InboxLayout: Equatable, Sendable {
 /// Which request is open in a split layout, and what follows a decision: the next one waiting opens.
 public struct InboxSelection: Equatable, Sendable {
     public private(set) var itemID: String?
+    /// Whether the open request has been among the inbox's items. A request a tapped notification names is not, until the read that has it answers: the desk reads
+    /// a team at a time, and what it shows before then is what it last read.
+    private var hasBeenListed: Bool
 
-    public init(itemID: String? = nil) { self.itemID = itemID }
+    public init(itemID: String? = nil) {
+        self.itemID = itemID
+        hasBeenListed = false
+    }
 
-    public mutating func select(_ id: String?) { itemID = id }
+    /// Opens `id`, or closes what is open with `nil`. `items` are the inbox's now: a request that is not among them (a notification's, newer than the last read) waits for the read.
+    public mutating func select(_ id: String?, among items: [DeskItem]) {
+        itemID = id
+        hasBeenListed = id.map { id in items.contains { $0.id == id } } ?? false
+    }
+
+    /// Whether a request is open that is not among `items`: only a read of the desk can say whether it is the owner's.
+    public func isAbsent(from items: [DeskItem]) -> Bool {
+        guard let itemID else { return false }
+        return !items.contains { $0.id == itemID }
+    }
 
     /// The stack of the one-column layout: the open request over the list. A split layout has the request beside the list, so nothing is pushed there;
     /// the open request is one value, and the width only says where it is drawn.
@@ -66,10 +82,19 @@ public struct InboxSelection: Equatable, Sendable {
     public mutating func follow(stack: [String], in layout: InboxLayout) {
         guard !layout.isSplit else { return }
         itemID = stack.last
+        // What the stack holds is a request the person tapped on a card: it is in the list.
+        hasBeenListed = itemID != nil
     }
 
-    /// Keeps what is open while it is still in the inbox, and lets go of it when it is not (decided, or no longer the owner's).
-    public mutating func keep(among items: [DeskItem]) {
-        if let itemID, !items.contains(where: { $0.id == itemID }) { self.itemID = nil }
+    /// Keeps what is open while it is still in the inbox, and lets go of it when it is not (decided, or no longer the owner's). A request that has not been in the inbox yet
+    /// is let go of only when the read has ended without it (`isReadEnded`): while the desk is still reading, the team that has it may not have answered.
+    public mutating func keep(among items: [DeskItem], isReadEnded: Bool) {
+        guard let itemID else { return }
+        if items.contains(where: { $0.id == itemID }) {
+            hasBeenListed = true
+        } else if hasBeenListed || isReadEnded {
+            self.itemID = nil
+            hasBeenListed = false
+        }
     }
 }
