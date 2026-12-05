@@ -17,7 +17,7 @@ main="${MUTATION_MAIN:-origin/main}"
 case "${hours}" in *[!0-9]* | '') echo "mutation-base: MUTATION_WINDOW_HOURS is a whole number of hours" >&2; exit 2 ;; esac
 
 if [ -n "${requested}" ]; then
-  if ! git rev-parse --verify --quiet --end-of-options "${requested}^{commit}"; then
+  if ! git rev-parse --verify --quiet "${requested}^{commit}"; then
     echo "mutation-base: '${requested}' is not a commit of this repository" >&2
     exit 2
   fi
