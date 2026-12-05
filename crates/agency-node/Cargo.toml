@@ -5,6 +5,11 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
+# The integration tests build as four binaries (tests/node/part_*.rs), each file in tests/ a module of the part its name
+# hashes to (the crate agency-node-test-list): the node and its dependencies are linked four times instead of once a
+# file. A file listed below as a [[test]] of its own stays one, for a test that changes the process (its environment)
+# under the tests next to it.
+autotests = false
 
 [lib]
 name = "agency_node"
@@ -13,6 +18,32 @@ path = "src/lib.rs"
 [[bin]]
 name = "agency"
 path = "src/main.rs"
+
+[[test]]
+name = "node_0"
+path = "tests/node/part_0.rs"
+
+[[test]]
+name = "node_1"
+path = "tests/node/part_1.rs"
+
+[[test]]
+name = "node_2"
+path = "tests/node/part_2.rs"
+
+[[test]]
+name = "node_3"
+path = "tests/node/part_3.rs"
+
+# Sets HTTP_PROXY and clears NO_PROXY for the whole process.
+[[test]]
+name = "loopback_no_proxy"
+path = "tests/loopback_no_proxy.rs"
+
+# Sets the variables a plugin's settings read from the environment.
+[[test]]
+name = "plugins_api"
+path = "tests/plugins_api.rs"
 
 [dependencies]
 reqwest.workspace = true
@@ -34,6 +65,7 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["io-std", "io-util"] }
 
 [dev-dependencies]
+agency-node-test-list = { path = "../agency-node-test-list" }
 agency-adapters = { workspace = true, features = ["test-routes"] }
 async-trait.workspace = true
 base64.workspace = true
