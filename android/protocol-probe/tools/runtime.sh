@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Run only on a disposable hosted runner: the emulator owns internal dynamic ports.
+#
+#   runtime.sh        boot the 16 KB emulator, then install the release APK and check its native probe
+#   runtime.sh boot   create the device and start the emulator, and return while it boots (a job builds meanwhile)
+#   runtime.sh test   wait for the emulator `boot` started, then install and check as above; the emulator stops when it ends
 set -euo pipefail
+
+mode="${1:-all}"
+if [[ "$mode" != all && "$mode" != boot && "$mode" != test ]]; then
+  echo "usage: runtime.sh [boot|test]" >&2
+  exit 2
+fi
 
 if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_ENVIRONMENT:-}" != github-hosted || "${RUNNER_OS:-}" != Linux ]]; then
   echo "The runtime probe requires a GitHub-hosted Linux runner." >&2
@@ -47,15 +57,35 @@ cleanup() {
 }
 trap 'cleanup' EXIT
 
-printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd \
-  --name protocol16k --package 'system-images;android-35;google_apis_ps16k;x86_64' \
-  --device pixel_2 --path "$ANDROID_AVD_HOME/device" > "$output/logs/avd.log" 2>&1
-adb start-server
-"$sdk/emulator/emulator" @protocol16k -no-window -no-audio -no-snapshot \
-  -no-boot-anim -no-metrics -accel on -gpu swiftshader -cores 2 -memory 2048 \
-  -ports 4720,4721 -feature '-Vulkan,-GnssGrpcV1,-ModemSimulator,-NetsimWebUi,-NetsimCliUi' \
-  > "$output/logs/emulator.log" 2>&1 &
-emulator_pid=$!
+pid_file="$output/emulator.pid"
+start_emulator() {
+  printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd \
+    --name protocol16k --package 'system-images;android-35;google_apis_ps16k;x86_64' \
+    --device pixel_2 --path "$ANDROID_AVD_HOME/device" > "$output/logs/avd.log" 2>&1
+  adb start-server
+  nohup "$sdk/emulator/emulator" @protocol16k -no-window -no-audio -no-snapshot \
+    -no-boot-anim -no-metrics -accel on -gpu swiftshader -cores 2 -memory 2048 \
+    -ports 4720,4721 -feature '-Vulkan,-GnssGrpcV1,-ModemSimulator,-NetsimWebUi,-NetsimCliUi' \
+    > "$output/logs/emulator.log" 2>&1 < /dev/null &
+  emulator_pid=$!
+  printf '%s\n' "$emulator_pid" > "$pid_file"
+}
+
+case "$mode" in
+  boot)
+    start_emulator
+    # The emulator outlives this step: `runtime.sh test` stops it.
+    trap - EXIT
+    exit 0
+    ;;
+  test)
+    emulator_pid="$(cat "$pid_file" 2>/dev/null || true)"
+    [[ "$emulator_pid" =~ ^[0-9]+$ ]] || { echo "No emulator was started: run runtime.sh boot first." >&2; exit 1; }
+    ;;
+  all)
+    start_emulator
+    ;;
+esac
 
 booted=false
 for _ in {1..90}; do

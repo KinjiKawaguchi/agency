@@ -22,12 +22,14 @@ CHECKS = (
     'cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check',
     'cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features',
     'cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings',
-    'python3 tools/build.py all',
+    'python3 tools/build.py native',
+    'python3 tools/build.py host',
+    'python3 tools/build.py android',
     'python3 tools/measure.py',
     'python3 tools/test_measure.py',
     'shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh',
     'tools/test_install_retry.sh',
-    'tools/runtime.sh',
+    'tools/runtime.sh test',
 )
 
 
@@ -56,7 +58,7 @@ class AndroidProtocolJob(unittest.TestCase):
         self.assertLess(start, wait)
         self.assertNotIn('if', steps()[start])
         self.assertNotIn('if', steps()[wait])
-        self.assertLess(wait, index_running('tools/runtime.sh'))
+        self.assertLess(wait, index_running('tools/runtime.sh boot'))
         self.assertIn('until [ -s "$RUNNER_TEMP/emulator-install.status" ]', waited)
         self.assertRegex(waited, r'test "\$\(cat "\$RUNNER_TEMP/emulator-install.status"\)" = 0\s*$')
         self.assertIn('echo $? > "$RUNNER_TEMP/emulator-install.status"', steps()[start]['run'])
@@ -64,7 +66,18 @@ class AndroidProtocolJob(unittest.TestCase):
     def test_the_build_has_the_packages_it_compiles_with_before_it_starts(self) -> None:
         install = next(at for at, step in enumerate(steps()) if "'ndk;28.2.13676358'" in step.get('run', ''))
         self.assertNotIn('&', steps()[install]['run'])
-        self.assertLess(install, index_running('python3 tools/build.py all'))
+        self.assertLess(install, index_running('python3 tools/build.py native'))
+
+    def test_the_emulator_boots_on_kvm_while_gradle_builds_and_is_tested_after(self) -> None:
+        boot, test = index_running('tools/runtime.sh boot'), index_running('tools/runtime.sh test')
+        kvm = index_running('sudo chmod 666 /dev/kvm')
+        self.assertLess(kvm, boot)
+        self.assertLess(index_running('python3 tools/build.py native'), boot)
+        self.assertLess(boot, index_running('python3 tools/build.py android'))
+        self.assertLess(index_running('python3 tools/build.py android'), test)
+        self.assertLess(index_running('python3 tools/measure.py'), test)
+        for at in (boot, test):
+            self.assertNotIn('if', steps()[at])
 
     def test_the_android_cache_names_the_workspace_the_native_library_is_built_in(self) -> None:
         # The cache keeps the dependencies of the workspace it is told and deletes every other one before it saves: told another

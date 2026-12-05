@@ -128,7 +128,7 @@ class TheCachesTest(unittest.TestCase):
         self.assertRegex(job['env']['KANI_VERSION'], r'^\d+\.\d+\.\d+$')
         self.assertRegex(job['env']['KANI_TOOLCHAIN'], r'^nightly-\d{4}-\d{2}-\d{2}-')
         install = step_named('Install the pinned verifier')['run']
-        self.assertIn('cargo install --locked kani-verifier --version "$KANI_VERSION"', install)
+        self.assertIn('cargo install --locked --force kani-verifier --version "$KANI_VERSION"', install)
         self.assertIn('cargo kani setup', install)
         self.assertNotIn(job['env']['KANI_VERSION'], WORKFLOW.read_text().replace(f"KANI_VERSION: '{job['env']['KANI_VERSION']}'", ''))
 
@@ -178,13 +178,22 @@ class TheInstallStepTest(unittest.TestCase):
             return result.stdout.splitlines()
 
     def test_with_nothing_cached_it_installs_and_sets_up(self) -> None:
-        self.assertEqual(self.calls('', bundle=False, toolchain=False), ['cargo install --locked kani-verifier --version 0.68.0', 'cargo kani setup'])
+        self.assertEqual(self.calls('', bundle=False, toolchain=False), ['cargo install --locked --force kani-verifier --version 0.68.0', 'cargo kani setup'])
 
     def test_with_everything_cached_it_does_nothing(self) -> None:
         self.assertEqual(self.calls('0.68.0', bundle=True, toolchain=True), [])
 
     def test_another_version_of_the_program_is_installed_again(self) -> None:
-        self.assertEqual(self.calls('0.67.0', bundle=True, toolchain=True), ['cargo install --locked kani-verifier --version 0.68.0'])
+        self.assertEqual(self.calls('0.67.0', bundle=True, toolchain=True), ['cargo install --locked --force kani-verifier --version 0.68.0'])
+
+    def test_an_install_goes_over_a_program_that_is_already_there(self) -> None:
+        # cargo refuses to install over a program of the same name without --force ("binary `cargo-kani` already exists in destination").
+        for installed in ('', '0.67.0'):
+            self.assertIn('--force', self.calls(installed, bundle=True, toolchain=True)[0].split())
+
+    def test_a_restored_program_that_answers_in_two_lines_is_not_installed_again(self) -> None:
+        # The program's second line is written after `grep -q` has left; with `pipefail` that ended the pipeline and read as "not installed".
+        self.assertEqual(self.calls('0.68.0', bundle=True, toolchain=True), [])
 
     def test_a_missing_bundle_or_toolchain_is_set_up_again(self) -> None:
         self.assertEqual(self.calls('0.68.0', bundle=False, toolchain=True), ['cargo kani setup'])

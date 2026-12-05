@@ -70,7 +70,8 @@ jobs:
           # Read the whole answer first: `grep -q` stops at the first line, and the program's second line then ends it with SIGPIPE, which `pipefail` takes as "not installed".
           installed="$(cargo kani --version 2>/dev/null || true)"
           if ! grep -q "^Kani Rust Verifier ${KANI_VERSION} " <<< "$installed"; then
-            cargo install --locked kani-verifier --version "$KANI_VERSION"
+            # --force: a restored or older program may already be there, and cargo refuses to install over one.
+            cargo install --locked --force kani-verifier --version "$KANI_VERSION"
           fi
           if [ ! -d "$HOME/.kani/kani-${KANI_VERSION}" ] || [ ! -d "$HOME/.rustup/toolchains/${KANI_TOOLCHAIN}" ]; then
             cargo kani setup
