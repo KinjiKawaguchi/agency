@@ -29,7 +29,7 @@ wait_for_device() {
   done
   return 1
 }
-# shellcheck source=install_retry.sh
+# shellcheck source=tools/install_retry.sh
 source "$(dirname "$0")/install_retry.sh"
 # Invoked by the EXIT trap, including on failed boot or fixture checks.
 # shellcheck disable=SC2317,SC2329
