@@ -14,7 +14,7 @@ describe('the calls of the features', () => {
   it('make a call by the transport they are given: a read is a read, a write is a write, a removal is a removal', async () => {
     const sent: string[] = []
     const recording: Transport = {
-      get: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({} as T)),
+      get: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({ publicKey: 'k', keyId: 'i' } as T)),
       post: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({} as T)),
       remove: (target) => (sent.push(target.route), Promise.resolve(undefined)),
     }

@@ -1,6 +1,6 @@
 import type { BudgetStatus } from '../../../../bindings/BudgetStatus'
 import { at } from '../routes'
-import type { Transport } from './transport'
+import { checked, type Transport } from './transport'
 
 export type { BudgetPart } from '../../../../bindings/BudgetPart'
 export type { BudgetState } from '../../../../bindings/BudgetState'
@@ -19,6 +19,6 @@ export interface BudgetCalls {
 export const budgetCalls = ({ get }: Transport): BudgetCalls => ({
   budget: async (org, team) => {
     const raw = await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/budget', { org, team }))
-    return (await import('../budgetAnswers')).readBudget(raw)
+    return checked((await import('../budgetAnswers')).readBudget)(raw)
   },
 })
