@@ -10,7 +10,7 @@ describe('the units page', () => {
     const { history } = renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     const tree = await screen.findByRole('group', { name: 'Tree of units' })
     const first = tree.querySelector('.unit-node') as HTMLElement
-    expect(screen.getByText(/^\d+ units?, \d+ members?$/)).toBeInTheDocument()
+    expect(screen.getByText(/^\d+ units?, \d+ participants?$/)).toBeInTheDocument()
     await user.click(first)
     await waitFor(() => expect(history.location.pathname).toMatch(/^\/org\/acme\/[^/]+$/))
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
