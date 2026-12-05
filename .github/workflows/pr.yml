@@ -240,3 +240,35 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: python3 -I -B scripts/ci/pr_result.py timings >> "$GITHUB_STEP_SUMMARY"
+
+  # A pull request of Renovate whose judged job fails in the same step on two pushes in a row is red for its own change (a bump that needs a change in this
+  # repository): Renovate rebases the branch it merges itself whenever main moves, and would run every picked area again every few minutes. This labels it
+  # `stop-updating` (renovate.json: stopUpdatingLabel) and comments what failed, once main is not red (scripts/ci/renovate_stop.py; agency#2540). It writes
+  # to the pull request, so it is not one of the jobs that may run on the runners on freccia (docs/ci-runners.md), and it runs the default branch's script
+  # as pr-result does. It runs after pr-result and changes none of its result.
+  renovate-stop:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'failure' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Go to the default branch of the merge commit
+        run: git checkout -q --detach HEAD^1
+      - name: Label the branch and say what failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I -B scripts/ci/renovate_stop.py
