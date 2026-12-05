@@ -6,6 +6,7 @@ mod filters;
 mod identity;
 mod list;
 mod state;
+mod steps;
 mod time;
 
 pub use adapter::{Content, Group, InboxData, Row};
@@ -18,4 +19,5 @@ pub use filters::{Excerpt, Filters, Scope, highlights};
 pub use identity::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
 pub use list::{Failure, List, Nothing, Summary};
 pub use state::{Inbox, ReadStatus, Refresh};
+pub use steps::Step;
 pub use time::utc_millis;

@@ -17,11 +17,12 @@ const FEATURES = [
   { capability: 'orgChart', options: { chart: 'sample' as const }, path: '/api/orgs/acme/chart', asked: { chart: 'sample' as const }, query: [['chart', '1']], readFrom: 'chart=1', read: { chart: 'sample' } },
   { capability: 'history', options: { history: 3 }, path: '/api/orgs/acme/history', asked: { history: 3 }, query: [['history', '3']], readFrom: 'history=3', read: { history: 3 } },
   { capability: 'members', options: { members: true as const }, path: '/api/orgs/acme/members', asked: { members: true }, query: [['members', '1']], readFrom: 'members=1', read: { members: true } },
+  { capability: 'plugins', options: { plugins: 'sample' as const }, path: '/api/plugins', asked: { plugins: 'sample' as const }, query: [['plugins', '1']], readFrom: 'plugins=1', read: { plugins: 'sample' } },
   { capability: 'tickets', options: { tickets: true as const }, path: '/api/orgs/acme/tickets', asked: { tickets: true }, query: [['tickets', '1']], readFrom: 'tickets=1', read: { tickets: true } },
 ]
 
 /** Capabilities of features whose route the node does not serve yet: the mock says them, the node's sample of its `about` does not list them, and a line here that the sample then lists is stale. */
-const NOT_YET_LISTED: readonly string[] = []
+const NOT_YET_LISTED: readonly string[] = ['plugins']
 
 const ask = (path: string) => new Request(`http://mock.local${path}`)
 const now = new Date('2026-11-25T12:00:00Z')
