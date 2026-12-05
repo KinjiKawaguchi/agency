@@ -297,6 +297,13 @@ enum Edges {
         return found
     }
 
+    /// Every `every`th of `inputs`, for a run that cannot afford them all, and always the first ones: the inputs that put all the numbers of the whole tree at the worst at once, which
+    /// are what make a sum of huge counts pass an integer. One for `every` is all of them.
+    static func sampled(_ inputs: [Json], every: Int) -> [Json] {
+        guard every > 1 else { return inputs }
+        return inputs.enumerated().filter { $0.offset < numbers.count || $0.offset % every == 0 }.map(\.element)
+    }
+
     private static func setting(allNumbersIn tree: Json, to number: String) -> Json {
         switch tree {
         case .number: return .number(number)
