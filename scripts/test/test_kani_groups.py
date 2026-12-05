@@ -83,6 +83,71 @@ class TheCrateAndTheGroupsTest(unittest.TestCase):
                 self.assertEqual(result.stdout.split('\n')[:-1], [word for member in members for word in ('--harness', member)])
 
 
+def workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text())
+
+
+def steps() -> list[dict]:
+    return workflow()['jobs']['proto-kani']['steps']
+
+
+def step_named(start: str) -> dict:
+    return next(step for step in steps() if step.get('name', '').startswith(start))
+
+
+def position(start: str) -> int:
+    return steps().index(step_named(start))
+
+
+class TheCachesTest(unittest.TestCase):
+    """The verifier and the build of the crate under Kani are restored in every run and saved by a run of main (agency#2484)."""
+
+    def test_main_runs_the_proofs_when_what_decides_the_caches_changes_and_a_pull_request_does_not_run_them_by_itself(self) -> None:
+        triggers = workflow()[True]
+        self.assertEqual(set(triggers), {'push', 'workflow_dispatch', 'workflow_call'})
+        self.assertEqual(triggers['push']['branches'], ['main'])
+        self.assertEqual(sorted(triggers['push']['paths']), ['.github/actions/**', '.github/workflows/proto-kani.yml', 'scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'])
+
+    def test_a_pull_request_cancels_its_older_run_and_a_run_on_main_is_not_cancelled(self) -> None:
+        concurrency = workflow()['concurrency']
+        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}")
+        self.assertEqual(concurrency['group'], 'proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}')
+
+    def test_both_caches_go_through_the_action_that_only_main_saves(self) -> None:
+        for start in ('Restore the verifier', 'Restore the build of main'):
+            with self.subTest(start):
+                self.assertEqual(step_named(start)['uses'], './.github/actions/cache-on-main')
+
+    def test_the_verifier_is_cached_under_its_version_with_its_bundle_toolchain_and_programs(self) -> None:
+        restore = step_named('Restore the verifier')['with']
+        self.assertEqual(restore['key'], 'kani-verifier-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}')
+        self.assertEqual(restore['path'].splitlines(), ['~/.kani', '~/.cargo/bin/cargo-kani', '~/.cargo/bin/kani', '~/.rustup/toolchains/${{ env.KANI_TOOLCHAIN }}'])
+
+    def test_the_version_is_written_once_and_the_install_takes_it_from_there(self) -> None:
+        job = workflow()['jobs']['proto-kani']
+        self.assertRegex(job['env']['KANI_VERSION'], r'^\d+\.\d+\.\d+$')
+        self.assertRegex(job['env']['KANI_TOOLCHAIN'], r'^nightly-\d{4}-\d{2}-\d{2}-')
+        install = step_named('Install the pinned verifier')['run']
+        self.assertIn('cargo install --locked kani-verifier --version "$KANI_VERSION"', install)
+        self.assertIn('cargo kani setup', install)
+        self.assertNotIn(job['env']['KANI_VERSION'], WORKFLOW.read_text().replace(f"KANI_VERSION: '{job['env']['KANI_VERSION']}'", ''))
+
+    def test_the_build_is_cached_for_a_week_without_the_incremental_state_and_falls_back_to_the_newest(self) -> None:
+        restore = step_named('Restore the build of main')['with']
+        prefix = 'kani-build-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}-'
+        self.assertEqual(restore['key'], prefix + '${{ steps.week.outputs.week }}')
+        self.assertEqual(restore['restore-keys'].splitlines(), [prefix])
+        self.assertEqual(restore['path'].splitlines(), ['target/kani', '!target/kani/**/incremental'])
+        self.assertEqual(workflow()['jobs']['proto-kani']['env']['CARGO_INCREMENTAL'], '0')
+        self.assertIn('date -u +%G-W%V', step_named('Name the week')['run'])
+
+    def test_the_caches_are_restored_before_the_toolchain_is_installed_and_the_proofs_run(self) -> None:
+        order = [position(start) for start in ('Restore the verifier', 'Install the pinned verifier', 'Name the week', 'Restore the build of main')]
+        self.assertEqual(order, sorted(order))
+        self.assertLess(order[-1], position('Prove the bounded acceptance gates'))
+        self.assertLess(position('Check that the groups'), order[0])
+
+
 class ReadingTheSourcesTest(unittest.TestCase):
     def test_a_harness_is_the_function_after_its_proof_attribute_whatever_attributes_sit_between(self) -> None:
         self.assertEqual(GROUPS.harnesses_in(SOURCE), ['first_harness', 'second_harness'])

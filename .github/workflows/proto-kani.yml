@@ -1,6 +1,17 @@
 name: proto-kani
 
+# A run of main saves the caches the proofs restore (the verifier and the build of the crate under Kani); a pull request and a train only restore them. ci.yml does
+# not run the proofs, so main runs them here: after a push that changes this workflow, the actions it uses or the groups, whose keys and contents decide what is
+# cached, and by hand (`gh workflow run proto-kani.yml --ref main`) to renew the build, which GitHub drops after seven days without a read. A push that only
+# changes the crate needs no run of main: the crate is built again in every job whatever the cache holds.
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/proto-kani.yml
+      - .github/actions/**
+      - scripts/ci/kani-groups.json
+      - scripts/ci/kani_groups.py
   workflow_dispatch:
   workflow_call:
 
@@ -8,8 +19,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A run on main is a verdict on its commit and saves the caches: a later push does not cancel it.
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # One job for each group of harnesses in scripts/ci/kani-groups.json, which the proofs are divided into by the time each takes (agency#2484). pr-result counts
@@ -22,6 +34,13 @@ jobs:
         group: [chain, agent-unit, agent-key, unit-and-signature]
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    env:
+      KANI_VERSION: '0.68.0'
+      # The nightly toolchain `cargo kani setup` installs for that version. Under another name the cache holds the bundle and not the toolchain, and the set-up
+      # below installs the toolchain again.
+      KANI_TOOLCHAIN: nightly-2026-08-21-x86_64-unknown-linux-gnu
+      # Kani builds with its own incremental state, 300 MB that no other build reads: it is left out of the cache.
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,10 +50,40 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
-      - name: Install the pinned verifier
+      # The verifier is the bundle `cargo kani setup` downloads (~/.kani), the toolchain it installs, and the two programs; they are kept under the version, which
+      # the key names, so a version bump is a new key.
+      - name: Restore the verifier
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: |
+            ~/.kani
+            ~/.cargo/bin/cargo-kani
+            ~/.cargo/bin/kani
+            ~/.rustup/toolchains/${{ env.KANI_TOOLCHAIN }}
+          key: kani-verifier-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}
+      - name: Install the pinned verifier that is not cached
         run: |
-          cargo install --locked kani-verifier --version 0.68.0
-          cargo kani setup
+          set -euo pipefail
+          if ! cargo kani --version 2>/dev/null | grep -q "^Kani Rust Verifier ${KANI_VERSION} "; then
+            cargo install --locked kani-verifier --version "$KANI_VERSION"
+          fi
+          if [ ! -d "$HOME/.kani/kani-${KANI_VERSION}" ] || [ ! -d "$HOME/.rustup/toolchains/${KANI_TOOLCHAIN}" ]; then
+            cargo kani setup
+          fi
+      # The crate's dependencies compiled for Kani, from the newest run of main: a job compiles the crate itself, which the checkout gives new modification times, and
+      # the dependencies of the lock file only when they changed. One entry for each week, so that the churn of Cargo.lock does not fill the repository's caches.
+      - name: Name the week of the build that is kept
+        id: week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build of main
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: |
+            target/kani
+            !target/kani/**/incremental
+          key: kani-build-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            kani-build-${{ runner.os }}-${{ runner.arch }}-${{ env.KANI_VERSION }}-
       - name: Prove the bounded acceptance gates (${{ matrix.group }})
         env:
           GROUP: ${{ matrix.group }}
