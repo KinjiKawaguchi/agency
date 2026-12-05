@@ -1,8 +1,9 @@
 # Workflows
 
-Every file in this folder has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_readme.py`
-fails for a workflow with no row, a row for a file that is not here, and a row whose triggers are not the file's, so a change to a workflow's triggers
-changes this file in the same pull request.
+Every file of `.github/workflows/` has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_table.py`
+fails for a workflow with no row, a row for a file that is not there, and a row whose triggers are not the file's, so a change to a workflow's triggers
+changes this file in the same pull request. This file is not in `.github/workflows/` because a change there needs a token with the workflow scope, which the
+merge daemon's runner does not have: a table of every workflow, edited by every change that adds one, would keep trains from merging.
 
 How they fit together:
 
@@ -60,6 +61,6 @@ How they fit together:
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format, the tests of the workspace, clippy and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
-| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ model of the held owner change, and that each deliberate break of it is caught; counted by `pr-result` when a change picks the proofs. |
+| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change and of a seat's claim, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |
