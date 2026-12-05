@@ -9,11 +9,6 @@ test_workspace = true
 # A mutant that is not worth a test is named here, with the reason on the line before it and the mutant's name as `cargo mutants --list` writes
 # it. An entry is a change anyone reads in the pull request that adds it; the list stays short.
 exclude_re = [
-    # These never end: percent_decoded then stops moving through the text (`at` stays where it is on a character that starts no escape, or stays at
-    # 0), so every test that reads a text loops, and cargo test, which waits for all its threads, can only time out (900 s each in CI). Every other
-    # mutant of the loop is caught; what the loop decides is held by the escape tests of crates/agency-core/src/secrets/tests.rs.
-    'unhide\.rs:\d+:\d+: replace > with (==|>=) in percent_decoded$',
-    'unhide\.rs:\d+:\d+: replace \+= with \*= in percent_decoded$',
 ]
 
 # cfg(kani) only: checked by Kani and its covers, not by cargo test. The proof harnesses are compiled only under cfg(kani), so no test can fail on a mutant of them

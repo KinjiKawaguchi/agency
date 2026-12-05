@@ -53,13 +53,14 @@ const ENTITIES: [(&str, char); 21] = [
 
 /// The text with each `\uXXXX` (a pair of them for a character outside the Basic Multilingual Plane), `\u{…}`, `\xXX`
 /// and HTML character reference read as the character it stands for. An escape that stands for no character stays as written.
+/// Each step moves on by its first character at least, so the reading ends whatever length an escape is given.
 fn escapes_decoded(text: &str) -> String {
     let mut decoded = String::with_capacity(text.len());
-    let mut at = 0;
-    while let Some(char) = text[at..].chars().next() {
-        let (char, length) = escape_at(&text[at..]).unwrap_or((char, char.len_utf8()));
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let (char, length) = escape_at(rest).unwrap_or((first, first.len_utf8()));
         decoded.push(char);
-        at += length;
+        rest = &rest[length.max(first.len_utf8())..];
     }
     decoded
 }
@@ -179,21 +180,18 @@ fn is_ignorable(char: char) -> bool {
 /// stand for UTF-8. An escape that is not part of a character (`%FF`, or `%C3` with no byte after it) stays as it was
 /// written, as JavaScript's `decodeURIComponent` refuses it; the escapes before and after it are still read. This is one
 /// round ([`unescaped`] makes three). An escape starts only at `%` itself: a `%` of another width (U+FF05) starts none,
-/// in any round.
+/// in any round. Each step moves on by its first character at least, so the reading ends.
 pub(super) fn percent_decoded(text: &str) -> String {
-    let bytes = text.as_bytes();
     let mut decoded = String::with_capacity(text.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        let end = escapes_end(bytes, at);
-        if end > at {
-            decoded.push_str(&run_decoded(&text[at..end]));
-            at = end;
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let end = escapes_end(rest.as_bytes(), 0);
+        if end > 0 {
+            decoded.push_str(&run_decoded(&rest[..end]));
         } else {
-            let char = text[at..].chars().next().unwrap_or_default();
-            decoded.push(char);
-            at += char.len_utf8();
+            decoded.push(first);
         }
+        rest = &rest[end.max(first.len_utf8())..];
     }
     decoded
 }

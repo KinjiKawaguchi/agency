@@ -65,6 +65,8 @@ fn an_escape_is_read_whole_with_its_end_or_without_it_and_one_in_another_to_thre
     assert_eq!(unescaped("a&#37;5Fb\\u00255Fc%26%2395%3Bd"), "a_b_c_d");
     assert_eq!(unescaped("a%2525255F"), "a%5F");
     assert_eq!(unescaped("&#99999999;&#;"), "&#99999999;&#;");
+    // A named reference is read with its `&` and `;`, whatever the length of its name.
+    assert_eq!(unescaped("a&lt;b&lowbar;c&UnderBar;d&gt"), "a<b_c_d&gt");
 }
 
 /// Every character the look-alike table reads as another, by code point, each with what it reads as: the table is
