@@ -24,9 +24,12 @@ def fixture(name):
 
 
 def me(state):
-    """The viewer, with changes held for the root key unless the inbox is to be empty."""
+    """The viewer, with changes held for the root key unless the inbox is to be empty. In `partial` the viewer is
+    also in team `web`, whose read fails."""
     body = fixture("me.json")
     body["rootChanges"] = [] if state == "empty" else fixture("me-root-changes.json")["rootChanges"]
+    if state == "partial":
+        body["orgs"][0]["teams"].append({"id": "web", "label": "Web"})
     return body
 
 
@@ -81,6 +84,8 @@ class Node(http.server.BaseHTTPRequestHandler):
             body = me(state)
         elif self.path == "/api/orgs/acme/teams/app/view":
             body = team(state)
+        elif self.path == "/api/orgs/acme/teams/web/view" and state == "partial":
+            code = 503
         else:
             code = 404
         data = json.dumps(body if body is not None else {"error": "fixture"}).encode()
@@ -252,6 +257,13 @@ def open_first_row(width):
     return click
 
 
+def step_with_keys(window):
+    """Press j twice: the first step opens the first request, the second the next one. The keys go through the X
+    test extension to the focused window, as a keyboard's do."""
+    command("xdotool", "key", "--delay", "300", "j", "j")
+    time.sleep(2)
+
+
 def main():
     ports = free_ports()
     node = http.server.ThreadingHTTPServer(("127.0.0.1", next(ports)), Node)
@@ -262,9 +274,10 @@ def main():
     captured = []
     try:
         for locale in ["en", "ja"]:
-            for theme in ["light", "dark"]:
-                for width in [390, 1000, 1560]:
-                    captured.append(capture(address, "ready", locale, theme, width))
+            for state in ["ready", "partial"]:
+                for theme in ["light", "dark"]:
+                    for width in [390, 1000, 1560]:
+                        captured.append(capture(address, state, locale, theme, width))
             for state in ["loading", "empty", "refused", "other"]:
                 captured.append(capture(address, state, locale, "light", 1000))
             captured.append(capture(closed, "unreachable", locale, "light", 1000))
@@ -272,6 +285,7 @@ def main():
             for theme in ["light", "dark"]:
                 for width in [390, 1000, 1560]:
                     captured.append(capture(address, "item", locale, theme, width, open_first_row(width)))
+                    captured.append(capture(address, "keys", locale, theme, width, step_with_keys))
             captured.append(capture(address, "change", locale, "light", 1000, open_first_row(1000)))
     finally:
         node.shutdown()

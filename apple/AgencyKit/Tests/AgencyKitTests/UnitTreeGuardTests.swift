@@ -29,7 +29,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "isReadingStates: store.isReadingStates(of: org)", "a dot not there yet is a placeholder while the teams are read"),
         ("UnitsPage.swift", "case .state: .available case .tasks: tickets.access(of: org) case .results: outcomes?.resultsAccess(of: org) ?? .none case .budget, .goal: .none", "the page of a unit offers a tab only when its slice makes it available (agency#1578): the state tab always, the tasks tab as the owner's read of the org's tickets says, the results tab as the owner's read of the org's numbers says, no other yet"),
         ("UnitsPage.swift", "if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }", "the tasks tab draws the unit's tasks from the owner's tickets"),
-        ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale)", "what was read is drawn, even when the last read failed"),
+        ("UnitTasksTab.swift", "case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, store: tickets)", "what was read is drawn, even when the last read failed"),
         ("UnitTasksTab.swift", "case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why)", "an org whose read failed says so in the tab's own region"),
         ("UnitTasksTab.swift", "} else if let read = tickets.orgs.first(where: { $0.id == org }), read.isStale, let line = read.readNotice {", "tasks that are the earlier ones say so, with when they were read"),
         ("UnitTasksTab.swift", "if tickets.needsSignIn { VStack(alignment: .leading, spacing: 8) { Text(Ja.Desk.signInEnded)", "the sign-in line is drawn when the sign-in ended in the tickets' read"),
@@ -90,8 +90,6 @@ struct UnitTreeGuardTests {
         ("UnitStateTab.swift", "case .reading: SkeletonLines(lines: 1)", "while the teams are read only the state is a bar"),
         ("UnitTreeRows.swift", "if let state = member.state { MarkedIcon(name: name, state: state.mark)", "a dot is drawn only for a state the teams gave"),
         ("UnitTreeRows.swift", "} else if isReadingStates {", "a state that is not there yet is a placeholder only while the teams are read"),
-        ("UnitTreeRows.swift", "if member.isLead { Tag(text: Ja.OrgUnits.head) }", "the head of a place is told"),
-        ("UnitTreeRows.swift", "if member.isCopy { Tag(text: Ja.OrgUnits.also,", "a member drawn here only because they head it is told"),
         ("UnitTreeRows.swift", "if let agent = member.talk { IconButton(name: .chat)", "the talk bubble is only for an agent the node lists a conversation for"),
         ("UnitTreeRows.swift", "if depth >= UnitLayout.saysLevelFrom {", "a deep row says its level, since the steps no longer do"),
         ("UnitTreeRows.swift", "case .unknown: Color.clear.frame(width: 20, height: 20)", "a member of a kind this app does not know is not taken for a person"),
@@ -102,6 +100,16 @@ struct UnitTreeGuardTests {
         var missing: [String] = []
         for item in Self.required where !(try Self.code(item.file)).contains(item.code) { missing.append("\(item.file): \(item.why)") }
         #expect(missing.isEmpty, Comment(rawValue: missing.joined(separator: "\n")))
+    }
+
+    @Test("a row of a person or an agent carries no role or affiliation tag, as on the web")
+    func noRoleTags() throws {
+        for file in ["UnitTreeRows.swift", "UnitTreeView.swift", "UnitsPage.swift"] {
+            let code = try Self.code(file)
+            for forbidden in ["Tag(", "member.isLead", "member.isCopy", "\"責任者\"", "\"兼務\""] {
+                #expect(!code.contains(forbidden), "\(file) draws \(forbidden): the head of a place is only its first row")
+            }
+        }
     }
 
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")

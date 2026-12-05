@@ -153,6 +153,10 @@
   color: var(--ink);
 }
 
+.decided-pause {
+  margin: 0 0 6px;
+}
+
 .decided.state-queued {
   border-left-color: var(--hold);
 }

@@ -13,9 +13,6 @@ extension Ja {
         public static func fold(_ name: String) -> String { "\(name)をたたむ" }
         public static func unfold(_ name: String) -> String { "\(name)を開く" }
         public static func level(_ level: Int) -> String { "\(level) 段目" }
-        /// The mark on the person or agent who heads a unit, and on one who also sits in another unit.
-        public static let head = "責任者"
-        public static let also = "兼務"
         public static let loading = "単位を読み込み中です。"
         public static let emptyTitle = "まだ何もありません"
         public static let emptyText = "組織に単位ができると、ここに表示されます。"
