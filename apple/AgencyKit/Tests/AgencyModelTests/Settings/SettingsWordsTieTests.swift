@@ -25,11 +25,14 @@ struct SettingsWordsTieTests {
     ///
     /// What the web says in its settings that this app does not: the colour and language (the app follows the system), the page's own loading, back and failure
     /// words (the app's are the system's and the desk's), the node's address, version and state, the values the app does not show, and the organization section
-    /// (the web's members and change history, which the app does not have in its settings), and the web's account row (its first row, which opens the account's name and the sign-out of Access).
+    /// (the web's members and change history, which the app does not have in its settings), the web's account row (its first row, which opens the account's name and the sign-out of Access),
+    /// and the recovery key row (its words are tied here when the app has the row, #2119).
     private static let notInTheAppYet: Set<String> = [
         "loading", "back", "failed.title", "failed.retry", "rows.look", "about.look",
         "node.address", "node.version", "node.state", "values.connected", "groups.org", "values.people",
         "rows.members", "rows.history", "about.members", "about.history", "rows.account",
+        "rows.recoveryKey", "about.recoveryKey", "values.keyMade", "values.keyNotMade", "values.keyNotKnown",
+        "recoveryKey.made", "recoveryKey.madeOn", "recoveryKey.notMade", "recoveryKey.notKnown", "recoveryKey.toMake", "recoveryKey.toReplace", "recoveryKey.words",
         "rows.plugins", "about.plugins", "values.pluginsOn",
     ]
 
