@@ -8,6 +8,7 @@ use crate::node::Node;
 use crate::views;
 use agency_proto::clock;
 use agency_proto::prioritize::PriorityChoice;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, Id};
 
 /// Applies a verified `prioritize` envelope to the team's runtime, as `person`. The caller holds the write lock
@@ -70,7 +71,8 @@ fn check_order(node: &Node, envelope: &Envelope) -> Result<()> {
     match (last, made) {
         (Some(last), Some(made)) if made <= last => Err(Error::bad_request(
             "a newer decision for this item was already applied",
-        )),
+        )
+        .with_code(RefusalCode::NewerDecisionApplied)),
         _ => Ok(()),
     }
 }
