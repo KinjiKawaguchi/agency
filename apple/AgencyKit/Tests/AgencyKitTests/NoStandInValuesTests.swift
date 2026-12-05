@@ -47,7 +47,7 @@ struct NoStandInValuesTests {
             "the owner's own drafts kept on this device, not the node's",
         Use(file: "AgencyKit/Sources/AgencyWidget/WidgetViews.swift", line: "private var count: Int { snapshot?.waitingCount ?? 0 }"):
             "used only after `snapshot == nil` is told apart: the count shows a dash and the lines the name until a snapshot is written",
-        Use(file: "AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", line: "store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,"):
+        Use(file: "AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", line: "store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\\.hasAnswer) ?? true,"):
             "no pairing store means this device has no key, which is known; while the check runs the screen says nothing of it",
         Use(file: "Shared/Native/NativeSession.swift", line: "NotificationOwn(deviceKey: ownKey, canApprove: pairing?.isReady ?? false, sentDecisionIds: sent.ids)"):
             "what the device may approve decides which banners are made, not a shown value",

@@ -282,6 +282,8 @@ public final class DeskStore {
             sendFailures[id] = Ja.Outbox.signInEnded
         } catch OutboxError.notKept {
             sendFailures[id] = Ja.Outbox.notKept
+        } catch where SigningFailure.isCancelled(error) {
+            // A cancelled confirmation is no failure: the draft stays and nothing is said.
         } catch {
             sendFailures[id] = Self.reason(error)
         }
@@ -310,6 +312,7 @@ public final class DeskStore {
         case NodeError.unreadable: Ja.Failure.unreadable
         case EnvelopeError.unknownKind: Ja.Paper.cannotAnswerHere
         case let error as DeskReplyError: Ja.Failure.reply(error)
+        case let failure as SigningFailure: failure.words ?? ""
         default: error.localizedDescription
         }
     }

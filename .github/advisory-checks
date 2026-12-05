@@ -40,3 +40,4 @@ area-mutation-rust / mutation-rust / client-protocol
 area-mutation-web / mutation-web
 area-proofs-kani / proto-kani
 area-proofs-tla / held-owner-change
+area-macos / test

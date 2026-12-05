@@ -3,7 +3,8 @@ import AgencyModel
 import SwiftUI
 
 /// A proposal's document. Only the blocks `MarkdownBlock` knows are drawn; inline marks (bold,
-/// italics, code) are kept, and links are shown as plain text so nothing in a document can be tapped.
+/// italics, code) are kept. A web address is a link opened in the default browser (`LinkedText` decides what is one); a link whose words are not its address says its host after them.
+/// The words are selectable.
 struct SafeMarkdownView: View {
     let document: String
 
@@ -13,6 +14,8 @@ struct SafeMarkdownView: View {
                 view(for: block)
             }
         }
+        .textSelection(.enabled)
+        .environment(\.openURL, AuthoredText.openAction)
     }
 
     @ViewBuilder
@@ -42,11 +45,7 @@ struct SafeMarkdownView: View {
     }
 
     private func inline(_ text: String) -> Text {
-        var attributed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-        for run in attributed.runs where run.link != nil {
-            attributed[run.range].link = nil
-        }
-        return Text(attributed)
+        Text(InlineMarkdown.attributed(text))
     }
 }
 #endif
