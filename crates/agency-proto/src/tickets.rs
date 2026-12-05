@@ -3,10 +3,10 @@
 //! "Tickets"). The runtime reads the board; this module only says what an answer holds and checks it.
 //! An optional field is left out when absent, never written as `null`.
 use crate::envelope::is_target;
+use crate::evaluation::is_repository;
 use crate::evaluation::TeamUnavailable;
 use crate::ids::Id;
 use crate::org::{has_hidden, printable};
-use crate::participant_metrics::valid_repo;
 use crate::timestamp::Timestamp;
 use crate::view::{limits, WorkStatus};
 use serde::{Deserialize, Serialize};
@@ -303,7 +303,7 @@ impl Ticket {
             title,
         } in &self.pull_requests
         {
-            if !valid_repo(repo) || *number == 0 {
+            if !is_repository(repo) || *number == 0 {
                 return Err(format!(
                     "{reference} lists a pull request that is not owner/name and a number"
                 ));
