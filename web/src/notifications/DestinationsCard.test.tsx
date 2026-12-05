@@ -112,6 +112,55 @@ describe('where the node sends notices', () => {
     expect(card.queryByText('This node sends notices nowhere.')).not.toBeInTheDocument()
   })
 
+  const answering = (node: Awaited<ReturnType<typeof nodeWith>>, path: string, answer: () => Promise<Response>) =>
+    createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === path && request.method === 'GET' ? answer() : node.handle(request)))
+
+  it('only asks while one of the two lists has not answered, even when the other has, and never says nowhere', async () => {
+    const node = await nodeWith(['old-ipad'])
+    renderApp({ path: '/settings?item=notices', node, client: answering(node, '/api/push/tokens', () => new Promise<Response>(() => {})), enrolled: true })
+    const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
+    expect(await card.findByText('Asking the node…')).toBeInTheDocument()
+    await new Promise((settle) => setTimeout(settle, 200))
+    expect(card.getByText('Asking the node…')).toBeInTheDocument()
+    expect(card.queryByText('This node sends notices nowhere.')).not.toBeInTheDocument()
+  })
+
+  it('only asks while the list of browsers has not answered, even when the apps have', async () => {
+    const node = await nodeWith(['old-ipad'])
+    renderApp({ path: '/settings?item=notices', node, client: answering(node, '/api/push/subscriptions', () => new Promise<Response>(() => {})), enrolled: true })
+    const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
+    expect(await card.findByText('Asking the node…')).toBeInTheDocument()
+    await new Promise((settle) => setTimeout(settle, 200))
+    expect(card.getByText('Asking the node…')).toBeInTheDocument()
+    expect(card.queryByText('Old iPad')).not.toBeInTheDocument()
+  })
+
+  it('lists the destinations without a line of devices while what the node lists has not answered', async () => {
+    const node = await nodeWith(['iphone-of-laptop'])
+    renderApp({ path: '/settings?item=notices', node, client: answering(node, '/api/about', () => new Promise<Response>(() => {})), enrolled: true })
+    const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
+    expect(await card.findByText('Alice’s iPhone')).toBeInTheDocument()
+    expect(card.queryByText(/Tied to/)).not.toBeInTheDocument()
+  })
+
+  it('says the failure of one list while the other has not answered', async () => {
+    const node = await nodeWith(['old-ipad'])
+    const failed = () => Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 503 }))
+    renderApp({ path: '/settings?item=notices', node, client: answering(node, '/api/push/tokens', failed), enrolled: true })
+    const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
+    expect(await card.findByText('Could not read where notices are sent: The node is busy.')).toBeInTheDocument()
+  })
+
+  it('names the device by its id, not as gone, while the list of devices could not be read', async () => {
+    const node = await nodeWith(['iphone-of-laptop'])
+    const failed = () => Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 503 }))
+    renderApp({ path: '/settings?item=notices', node, client: answering(node, '/api/devices', failed), enrolled: true })
+    const card = within(await screen.findByRole('region', { name: 'Where notices are sent' }))
+    expect(await card.findByText('Alice’s iPhone')).toBeInTheDocument()
+    expect(card.getByText(new RegExp(`Tied to ${OTHER_ID}`))).toBeInTheDocument()
+    expect(card.queryByText(/no longer/)).not.toBeInTheDocument()
+  })
+
   it('stops notices to an app only after it asks and is confirmed, and the node forgets it', async () => {
     const user = userEvent.setup()
     const node = await nodeWith(['old-ipad', 'browser-of-this'])
