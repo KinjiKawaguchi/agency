@@ -125,11 +125,12 @@ final class NativeSession {
         let cache = SnapshotCache(source: client)
         self.cache = cache
         let cached = CachedSource(cache: cache, client: client)
-        // The one signer of decisions: the desk's, and the screen of all the work's picks of a priority (which, with no key, only reads).
+        // The one signer of decisions: the desk's, and the picks of a priority. With no key, one that cannot be used now, or one that is gone, it says why when a decision is made.
         let deviceSigner: (any DeskSigner)? = signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) }
+        let decisionSigner: any DeskSigner = deviceSigner ?? NoKeySigner(message: Self.noKeyMessage(unusable: unusable, gone: gone))
         desk = DeskStore(
             source: cached,
-            signer: deviceSigner ?? NoKeySigner(message: Self.noKeyMessage(unusable: unusable, gone: gone)),
+            signer: decisionSigner,
             outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
@@ -146,7 +147,7 @@ final class NativeSession {
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
-        tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
+        tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox)
         talk = TalkStore(source: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
         messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
@@ -298,11 +299,7 @@ private struct NoKeySigner: DeskSigner {
     let message: String
 
     func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
-        throw NoKeyError(message: message)
+        throw CannotSignError(message: message)
     }
 }
 
-private struct NoKeyError: Error, LocalizedError {
-    let message: String
-    var errorDescription: String? { message }
-}

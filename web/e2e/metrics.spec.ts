@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode } from './helpers'
+import { resetNode, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 
@@ -22,7 +22,7 @@ for (const [variant, theme, width, height] of [['usual', 'light', 1280, 900], ['
     await expect(heading).toBeVisible()
     await expect(page.getByText(variant === 'usual' ? /Within the budget/ : /Over the budget/)).toBeVisible()
     await expect(page.getByRole('rowheader', { name: 'Teams', exact: true })).toBeVisible()
-    await page.locator('section.mt-section').screenshot({ path: `${DIRECTORY}/metrics-${variant}-${theme}-${width}.png`, animations: 'disabled' })
+    await screenshot(page.locator('section.mt-section'), { path: `${DIRECTORY}/metrics-${variant}-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
@@ -37,7 +37,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 375, 812]] 
     await expect(heading).toBeVisible()
     await expect(page.locator('.mt-budget').first()).toContainText('Budget 100 ms')
     await expect(page.getByRole('figure').first()).toBeVisible()
-    await page.locator('.mt-trends').first().screenshot({ path: `${DIRECTORY}/metrics-hours-${theme}-${width}.png`, animations: 'disabled' })
+    await screenshot(page.locator('.mt-trends').first(), { path: `${DIRECTORY}/metrics-hours-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
@@ -55,8 +55,8 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 1280, 900],
     const web = page.locator('.mt-card', { has: page.getByRole('heading', { name: 'What the web client waited for' }) })
     await expect(web.getByText('In-node read')).toHaveCount(0)
     const ios = page.locator('.mt-card', { has: page.getByRole('heading', { name: 'What the iPhone app waited for' }) })
-    await web.screenshot({ path: `${DIRECTORY}/metrics-clients-web-${theme}-${width}.png`, animations: 'disabled' })
-    await ios.screenshot({ path: `${DIRECTORY}/metrics-clients-ios-${theme}-${width}.png`, animations: 'disabled' })
+    await screenshot(web, { path: `${DIRECTORY}/metrics-clients-web-${theme}-${width}.png`, animations: 'disabled' })
+    await screenshot(ios, { path: `${DIRECTORY}/metrics-clients-ios-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }

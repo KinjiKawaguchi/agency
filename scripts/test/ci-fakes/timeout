@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# A stand-in for GNU timeout, for scripts/test/ci-scripts.sh. It stops the command with the signal asked for, not when a clock says so but when the command
+# says it is waiting: the fake cargo creates $FAKE_STATE/waiting just before it sleeps. A command that ends by itself ends as it would. The limit
+# (`<n>s`) is not read, so how long the machine takes to start the command decides nothing. As GNU timeout does, it answers 124 for a command it stopped.
+set -m
+signal=TERM
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --signal=*) signal="${1#--signal=}"; shift ;;
+    --kill-after=*) shift ;;
+    --) shift; break ;;
+    -*) echo "timeout fake: unknown option $1" >&2; exit 125 ;;
+    *) break ;;
+  esac
+done
+shift # the limit
+rm -f "${FAKE_STATE:?}/waiting"
+"$@" &
+pid=$!
+# A command that never says it waits and never ends is a test that is wrong: stop it after a minute, loudly.
+for _ in $(seq 1 1200); do
+  kill -0 "$pid" 2> /dev/null || break
+  [ -e "$FAKE_STATE/waiting" ] && break
+  sleep 0.05
+done
+if kill -0 "$pid" 2> /dev/null; then
+  [ -e "$FAKE_STATE/waiting" ] || echo "timeout fake: the command neither ended nor waited in a minute" >&2
+  kill -s "$signal" -- "-$pid" 2> /dev/null || true
+  wait "$pid" 2> /dev/null || true
+  exit 124
+fi
+wait "$pid"

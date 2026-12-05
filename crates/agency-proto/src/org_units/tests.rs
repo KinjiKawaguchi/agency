@@ -376,6 +376,7 @@ fn a_node_account_acts_for_no_one() {
             label: "Counsel".into(),
             ask_about: vec![],
             relays: vec![id("bob")],
+            added_by: None,
         }];
     });
     assert!(external
