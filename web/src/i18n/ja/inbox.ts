@@ -62,6 +62,8 @@ export const inbox: Messages['desk']['inbox'] = {
     blocked: (count) => `メンバー ${count} 人が、これが決まるまで先に進めません`,
     onlyThisTeam: 'このチームのリクエストだけ見る',
     nothingOpen: '左の一覧から、1 件を開いてください。',
+    missing: 'このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。',
+    missingUnread: 'このリクエストは見つかりません。読み込めなかったチームにあるのかもしれません。',
     signHere: 'まとめて署名するには、組織の鍵のノードで次を実行してください:',
     copy: 'コピー',
     copied: 'コピーしました。',
