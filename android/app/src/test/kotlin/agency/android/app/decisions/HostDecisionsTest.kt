@@ -1,5 +1,7 @@
 package agency.android.app.decisions
 
+import agency.android.client.reading.Reading
+
 import agency.android.app.*
 import agency.android.app.enrollment.*
 import agency.android.app.desk.*
@@ -62,7 +64,7 @@ class HostDecisionsTest {
             }, { f.current = false; jobs.cancel(); leaves++ })
             guard.request(); runCurrent()
             assertEquals(0, leaves); assertTrue(f.current)
-            val shown = (guard.state.value as DisconnectPrompt.Confirm).snapshot
+            val shown = (guard.state.value as Reading.Complete).value
             assertEquals(1, shown.count)
             assertEquals(setOf(row.command.id), shown.ids)
             guard.confirm(); runCurrent()

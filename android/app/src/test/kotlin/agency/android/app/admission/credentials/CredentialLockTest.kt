@@ -1,5 +1,7 @@
 package agency.android.app.admission.credentials
 
+import agency.android.client.reading.Reading
+
 import agency.android.client.node.NodeAddress
 import agency.android.app.*
 import agency.android.app.admission.*
@@ -99,7 +101,7 @@ class CredentialLockTest {
             assertEquals(1, keys.backing.created)
             model.departure.request()
             advanceUntilIdle()
-            assertNull((model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+            assertNull((model.departure.state.value as Reading.Complete).value.count)
             model.departure.cancel()
             assertArrayEquals(bytes, file.readBytes())
             model.departure.request()
