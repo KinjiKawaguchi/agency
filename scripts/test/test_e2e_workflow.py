@@ -62,14 +62,12 @@ class TheScreenshots(unittest.TestCase):
         upload = next(candidate for candidate in JOB['steps'] if str(candidate.get('with', {}).get('name', '')).startswith('web-screenshots'))
         self.assertIn('inputs.screenshots', upload['if'])
 
-    def test_every_screenshot_of_the_tests_goes_through_the_switch(self) -> None:
-        # A call of the page's or a locator's own `screenshot` is a picture the switch does not hold back.
-        for folder in ('e2e', 'e2e-browsers', 'e2e-nodes'):
-            for path in sorted((ROOT / 'web' / folder).glob('*.ts')):
-                if path.name == 'helpers.ts':
-                    continue
-                with self.subTest(f'{folder}/{path.name}'):
-                    self.assertIsNone(re.search(r'\.screenshot\(', path.read_text()), 'use screenshot(target, options) of ./helpers')
+    def test_every_screenshot_of_the_tests_goes_through_the_switch_and_the_area_checks_it_once(self) -> None:
+        # A call of the page's or a locator's own `screenshot` is a picture the switch does not hold back; scripts/ci/check-e2e-screenshots.sh finds it,
+        # in the area that the files it reads select (a change to a test selects the end-to-end area, not the scripts').
+        checked = step('Check that every screenshot goes through the switch')
+        self.assertEqual(checked['run'], 'scripts/ci/check-e2e-screenshots.sh')
+        self.assertIn('matrix.shard == 1', checked['if'])
 
 
 if __name__ == '__main__':

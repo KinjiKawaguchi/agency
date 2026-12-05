@@ -38,6 +38,7 @@ EXAMPLES = {
     'the test runner of Rust on Linux (nextest) and its settings': ('.config/nextest.toml', {'rust', 'repo'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
+    'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
     'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo'} | CLIENTS),
@@ -68,8 +69,7 @@ EXAMPLES = {
     'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
-    'the end-to-end runs; a test of the scripts reads their sources for a screenshot taken outside the switch': ('web/e2e/screenshots.spec.ts', {'e2e', 'repo'}),
-    'the settings of the end-to-end runs': ('web/playwright.config.ts', {'e2e'}),
+    'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
     "the icon the desktop app's own icon is compared with": ('web/public/icons/seal.svg', {'web', 'desktop'}),
     'icons': ('web/public/icons/mark.svg', {'web'}),
@@ -136,7 +136,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected('android/app/build.gradle.kts'), {'android'})
         self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words'})
         self.assertEqual(selected('docs/security.md'), {'repo'})
-        self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e', 'repo'})
+        self.assertEqual(selected('web/e2e/a.spec.ts'), {'e2e'})
         self.assertEqual(selected('.github/workflows/release.yml'), {'workflows', 'repo'})
 
     def test_the_scripts_of_the_rust_mutation_run_select_the_mutation_area(self):
