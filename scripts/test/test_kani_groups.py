@@ -148,6 +148,49 @@ class TheCachesTest(unittest.TestCase):
         self.assertLess(position('Check that the groups'), order[0])
 
 
+class TheInstallStepTest(unittest.TestCase):
+    """The install step installs and sets up exactly what the restored cache lacks: with no cache (a runner that turns it off) it does what it did before the caches."""
+
+    FAKE_CARGO = (
+        '#!/bin/bash\n'
+        'if [ "$*" = "kani --version" ]; then\n'
+        '  [ -n "$HAS_KANI" ] || { echo "error: no such command: kani" >&2; exit 101; }\n'
+        '  echo "Kani Rust Verifier $HAS_KANI (cargo plugin)"; echo "CBMC 6.11.0"; exit 0\n'
+        'fi\n'
+        'echo "cargo $*"\n'
+    )
+
+    def calls(self, has_kani: str, bundle: bool, toolchain: bool) -> list[str]:
+        job = workflow()['jobs']['proto-kani']
+        script = step_named('Install the pinned verifier')['run']
+        with tempfile.TemporaryDirectory() as directory:
+            home, fake = Path(directory) / 'home', Path(directory) / 'bin'
+            fake.mkdir(parents=True)
+            (fake / 'cargo').write_text(self.FAKE_CARGO)
+            (fake / 'cargo').chmod(0o755)
+            if bundle:
+                (home / '.kani' / f"kani-{job['env']['KANI_VERSION']}").mkdir(parents=True)
+            if toolchain:
+                (home / '.rustup' / 'toolchains' / job['env']['KANI_TOOLCHAIN']).mkdir(parents=True)
+            home.mkdir(exist_ok=True)
+            env = {'PATH': f'{fake}:/usr/bin:/bin', 'HOME': str(home), 'HAS_KANI': has_kani, **{key: str(value) for key, value in job['env'].items()}}
+            result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', script], env=env, capture_output=True, text=True, check=True)
+            return result.stdout.splitlines()
+
+    def test_with_nothing_cached_it_installs_and_sets_up(self) -> None:
+        self.assertEqual(self.calls('', bundle=False, toolchain=False), ['cargo install --locked kani-verifier --version 0.68.0', 'cargo kani setup'])
+
+    def test_with_everything_cached_it_does_nothing(self) -> None:
+        self.assertEqual(self.calls('0.68.0', bundle=True, toolchain=True), [])
+
+    def test_another_version_of_the_program_is_installed_again(self) -> None:
+        self.assertEqual(self.calls('0.67.0', bundle=True, toolchain=True), ['cargo install --locked kani-verifier --version 0.68.0'])
+
+    def test_a_missing_bundle_or_toolchain_is_set_up_again(self) -> None:
+        self.assertEqual(self.calls('0.68.0', bundle=False, toolchain=True), ['cargo kani setup'])
+        self.assertEqual(self.calls('0.68.0', bundle=True, toolchain=False), ['cargo kani setup'])
+
+
 class ReadingTheSourcesTest(unittest.TestCase):
     def test_a_harness_is_the_function_after_its_proof_attribute_whatever_attributes_sit_between(self) -> None:
         self.assertEqual(GROUPS.harnesses_in(SOURCE), ['first_harness', 'second_harness'])

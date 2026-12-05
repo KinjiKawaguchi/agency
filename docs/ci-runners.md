@@ -51,7 +51,8 @@ change it tests. Caching one artifact does not help, because any artifact the ca
 - Limits per container (CPU, memory, processes) and a cap on how many run at once, so that the members' sessions and the node keep their share.
 - Runner-side admission checks.
 - `AGENCY_RUST_CACHE=off` in a runner's environment turns the Rust build cache off there (`.github/actions/setup-rust`): it is neither restored
-  nor saved, and the job builds the dependencies itself. Unset, or any other value, keeps the cache. The freccia runners set it: there the
+  nor saved, and the job builds the dependencies itself. The two caches of the Kani proofs (`proto-kani.yml`: the verifier, about 1.1 GB, and its build of the
+  dependencies) read the same switch, through the `cache` output of `setup-rust`: off, the job installs the verifier and builds as it did before them. Unset, or any other value, keeps the cache. The freccia runners set it: there the
   347 MB cache came down at 2.6 to 2.9 MB/s (112 to 125 s), while building without it took no longer than with it (`rust / test` built in
   169 to 228 s without the cache and in 177 to 188 s with it, on 2026-12-05). Remove it from a runner's environment when its download
   is fast again; no change to the repository is needed.

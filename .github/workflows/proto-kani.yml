@@ -47,12 +47,15 @@ jobs:
           persist-credentials: false
       - name: Check that the groups name the crate's harnesses
         run: python3 -I -B scripts/ci/kani_groups.py check
-      - uses: ./.github/actions/setup-rust
+      - id: rust
+        uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
       # The verifier is the bundle `cargo kani setup` downloads (~/.kani), the toolchain it installs, and the two programs; they are kept under the version, which
-      # the key names, so a version bump is a new key.
+      # the key names, so a version bump is a new key. Both caches obey the runner's switch (AGENCY_RUST_CACHE=off, docs/ci-runners.md): on a runner whose cache
+      # downloads slower than the verifier installs, they are neither restored nor saved, and the job installs and builds as it would without them.
       - name: Restore the verifier
+        if: steps.rust.outputs.cache == 'true'
         uses: ./.github/actions/cache-on-main
         with:
           path: |
@@ -76,6 +79,7 @@ jobs:
         id: week
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
       - name: Restore the build of main
+        if: steps.rust.outputs.cache == 'true'
         uses: ./.github/actions/cache-on-main
         with:
           path: |
