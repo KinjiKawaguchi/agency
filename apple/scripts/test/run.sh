@@ -465,6 +465,9 @@ check "a failed upload says so" contains "$OUTPUT" "the export or the upload fai
 check "a failed upload does not claim success" [ -z "$(printf '%s' "$OUTPUT" | grep -F 'is uploaded')" ]
 check "a failed upload still deletes build/" [ ! -e "$ROOT/apple/build" ]
 
+# shellcheck source=package-mtimes-checks.sh
+. "$HERE/package-mtimes-checks.sh"
+
 echo
 if [ "$FAILURES" -eq 0 ]; then
   echo "All checks passed."
