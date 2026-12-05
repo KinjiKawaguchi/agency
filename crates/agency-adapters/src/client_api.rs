@@ -42,6 +42,7 @@ mod claimants;
 mod claims;
 mod conversations;
 mod devices;
+mod diagnostics;
 mod funding;
 mod guests;
 mod history;
@@ -99,6 +100,8 @@ pub struct ClientApi {
     pub handoff: handoff::Codes,
     /// The tries of each client address to redeem a claim link's code.
     pub claim_attempts: Mutex<crate::attempts::Attempts>,
+    /// Where the diagnostics the apps send are kept.
+    pub diagnostics: Arc<dyn agency_core::ports::DiagnosticStore>,
 }
 
 pub(crate) type Shared = State<Arc<ClientApi>>;
@@ -159,7 +162,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 23] = [
+const PARTS: [&[Route]; 24] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -173,6 +176,7 @@ const PARTS: [&[Route]; 23] = [
     chart::ROUTES,
     metrics::ROUTES,
     telemetry::ROUTES,
+    diagnostics::ROUTES,
     claims::ROUTES,
     tickets::ROUTES,
     conversations::ROUTES,
@@ -247,6 +251,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(chart::routes())
         .merge(metrics::routes())
         .merge(telemetry::routes())
+        .merge(diagnostics::routes())
         .merge(claims::routes())
         .merge(tickets::routes())
         .merge(conversations::routes())
