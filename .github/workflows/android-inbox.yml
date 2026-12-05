@@ -104,8 +104,9 @@ jobs:
           cache: 'false'
           targets: aarch64-linux-android,x86_64-linux-android
       # The tests' Android runtime (a jar of Maven Central) is kept apart from the Gradle cache, under a key of its version: a run that finds it makes no
-      # request to Central for it, and one that does not fetches it once and checks it against the checksum Central publishes. The cache is saved when the
-      # run passes, and a pull request reads the one main saved.
+      # request to Central for it, and one that does not fetches it once. Every run, from the cache or not, checks the jar against the sha256 pinned in
+      # android/gradle/robolectric-sdk.sha256 and stops on a mismatch: with -ProbolectricSdkDir Gradle does not resolve the jar, so its own checks do not
+      # cover it. The cache is saved when the run passes, and a pull request reads the one main saved.
       - name: Read the version of the Robolectric runtime the tests pin
         id: robolectric-version
         run: |
@@ -131,17 +132,18 @@ jobs:
           url="https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$VERSION/$name"
           mkdir -p "$directory"
           curl --fail --silent --show-error --location --retry 4 --retry-max-time 240 --output "$directory/$name" "$url"
-          printf '%s  %s\n' "$(curl --fail --silent --show-error --location --retry 4 --retry-max-time 240 "$url.sha256")" "$directory/$name" | sha256sum --check
-      - name: Point the tests at the Robolectric runtime
+      - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
         env:
           VERSION: ${{ steps.robolectric-version.outputs.version }}
           CACHE_HIT: ${{ steps.robolectric-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
           directory="$RUNNER_TEMP/robolectric-sdk"
-          test -s "$directory/android-all-instrumented-$VERSION.jar"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          test "$(wc -l < "$pin")" -eq 1
+          (cd "$directory" && sha256sum --check --strict "$pin")
           printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
-          printf 'Robolectric runtime %s: %s\n' "$VERSION" "$([ "$CACHE_HIT" = true ] && echo 'from the cache, no request to Maven Central' || echo 'fetched and checked')" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Robolectric runtime %s, checked against the pinned checksum: %s\n' "$VERSION" "$([ "$CACHE_HIT" = true ] && echo 'from the cache, no request to Maven Central' || echo 'fetched')" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words

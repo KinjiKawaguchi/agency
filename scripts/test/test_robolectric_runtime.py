@@ -1,13 +1,15 @@
 """The Android runtime of the Robolectric tests (a jar of Maven Central) comes from a cache keyed by its version, not from a download in every run.
 
 compose-inbox fetched the jar from Maven Central in each run, and Central answers a runner address that asks too often with HTTP 429, so a run failed on a
-download no code of ours decides. The job now restores the jar from a cache of its own, fetches it (and checks it against Central's checksum) only on a miss, and
-hands the directory to Gradle as -ProbolectricSdkDir. This test holds the parts that must stay in step: one version in both modules, the property read by both,
-and the order and the commands of the steps.
+download no code of ours decides. The job now restores the jar from a cache of its own, fetches it only on a miss, checks it on every run against the sha256
+pinned in android/gradle/robolectric-sdk.sha256 (with -ProbolectricSdkDir Gradle does not resolve the jar, so its own checks do not cover it), and hands the
+directory to Gradle as -ProbolectricSdkDir. This test holds the parts that must stay in step: one version in both modules and in the pin, the property read by
+both, and the order and the commands of the steps.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -23,14 +25,16 @@ JOB = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-inbox.yml').read
 STEPS = {step.get('id') or step.get('name'): step for step in JOB['steps']}
 ORDER = [step.get('id') or step.get('name') for step in JOB['steps']]
 VERSION_STEP, CACHE_STEP = 'robolectric-version', 'robolectric-cache'
-FETCH_STEP, POINT_STEP = 'Fetch the Robolectric runtime that is not cached', 'Point the tests at the Robolectric runtime'
+FETCH_STEP = 'Fetch the Robolectric runtime that is not cached'
+POINT_STEP = 'Check the Robolectric runtime against its pinned checksum and point the tests at it'
+PIN = ROOT / 'android' / 'gradle' / 'robolectric-sdk.sha256'
 GRADLE_STEPS = [name for name in ORDER if isinstance(name, str) and (name.startswith('Build and test') or name.startswith('Compare the Compose'))]
 
 
-def run_step(name: str, directory: Path, **environment: str) -> subprocess.CompletedProcess:
+def run_step(name: str, directory: Path, workspace: Path = ROOT, **environment: str) -> subprocess.CompletedProcess:
     env = {**os.environ, 'RUNNER_TEMP': str(directory), 'GITHUB_OUTPUT': str(directory / 'output'), 'GITHUB_ENV': str(directory / 'env'),
            'GITHUB_STEP_SUMMARY': str(directory / 'summary'), **environment}
-    return subprocess.run(['bash', '-c', STEPS[name]['run']], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
+    return subprocess.run(['bash', '-c', STEPS[name]['run']], cwd=workspace, env=env, capture_output=True, text=True, check=False)
 
 
 class TheVersion(unittest.TestCase):
@@ -66,33 +70,78 @@ class TheSteps(unittest.TestCase):
         for name in GRADLE_STEPS:
             self.assertLess(ORDER.index(POINT_STEP), ORDER.index(name))
 
-    def test_the_fetch_runs_only_on_a_miss_and_checks_the_checksum_central_publishes(self) -> None:
+    def test_the_fetch_runs_only_on_a_miss_and_asks_central_for_the_jar_alone(self) -> None:
         self.assertEqual(STEPS[FETCH_STEP]['if'], "steps.robolectric-cache.outputs.cache-hit != 'true'")
         script = STEPS[FETCH_STEP]['run']
         self.assertIn('set -euo pipefail', script)
-        self.assertIn('"$url.sha256"', script)
-        self.assertIn('sha256sum --check', script)
+        self.assertEqual(script.count('curl '), 1, 'one request: the checksum is the pinned one, not what Central serves')
+        self.assertNotIn('sha256', script)
 
-    def test_the_tests_are_pointed_at_the_directory_that_the_cache_keeps(self) -> None:
-        self.assertEqual(STEPS[CACHE_STEP]['with']['path'], '${{ runner.temp }}/robolectric-sdk')
-        with tempfile.TemporaryDirectory() as directory:
-            jar = Path(directory) / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar'
-            jar.parent.mkdir()
-            jar.write_text('jar')
-            result = run_step(POINT_STEP, Path(directory), VERSION='9-x', CACHE_HIT='true')
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual((Path(directory) / 'env').read_text(), f'ORG_GRADLE_PROJECT_robolectricSdkDir={jar.parent}\n')
-            self.assertIn('from the cache, no request to Maven Central', (Path(directory) / 'summary').read_text())
+    def test_the_check_has_no_condition_so_a_hit_and_a_miss_are_both_checked(self) -> None:
+        self.assertNotIn('if', STEPS[POINT_STEP])
+        self.assertIn('sha256sum --check --strict', STEPS[POINT_STEP]['run'])
 
-    def test_a_missing_or_empty_jar_stops_the_job_before_gradle_runs(self) -> None:
+
+def workspace_with(directory: Path, jar_content: str, pin_content: str | None) -> tuple[Path, Path]:
+    """A workspace holding the pin, and the directory the cache keeps with the jar in it."""
+    workspace = directory / 'workspace'
+    (workspace / 'android' / 'gradle').mkdir(parents=True)
+    if pin_content is not None:
+        (workspace / 'android' / 'gradle' / 'robolectric-sdk.sha256').write_text(pin_content)
+    jar = directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar'
+    jar.parent.mkdir()
+    jar.write_text(jar_content)
+    return workspace, jar
+
+
+def pin_of(content: str, name: str = 'android-all-instrumented-9-x.jar') -> str:
+    return f'{hashlib.sha256(content.encode()).hexdigest()}  {name}\n'
+
+
+class TheChecksum(unittest.TestCase):
+    def check(self, jar_content: str, pin_content: str | None, **environment: str) -> tuple[subprocess.CompletedProcess, Path]:
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(['rm', '-rf', str(directory)], check=False))
+        workspace, jar = workspace_with(directory, jar_content, pin_content)
+        result = run_step(POINT_STEP, directory, workspace, VERSION='9-x', CACHE_HIT='true', **environment)
+        return result, directory
+
+    def test_the_jar_that_matches_the_pin_passes_and_the_directory_is_handed_to_gradle(self) -> None:
+        result, directory = self.check('jar', pin_of('jar'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((directory / 'env').read_text(), f'ORG_GRADLE_PROJECT_robolectricSdkDir={directory / "robolectric-sdk"}\n')
+        self.assertIn('checked against the pinned checksum: from the cache, no request to Maven Central', (directory / 'summary').read_text())
+
+    def test_a_jar_that_is_not_the_pinned_one_stops_the_job_before_gradle_runs(self) -> None:
+        result, directory = self.check('another jar', pin_of('jar'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((directory / 'env').exists())
+
+    def test_a_missing_or_empty_jar_stops_the_job(self) -> None:
         for content in (None, ''):
-            with self.subTest(content=content), tempfile.TemporaryDirectory() as directory:
-                (Path(directory) / 'robolectric-sdk').mkdir()
-                if content is not None:
-                    (Path(directory) / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').write_text(content)
-                result = run_step(POINT_STEP, Path(directory), VERSION='9-x', CACHE_HIT='true')
+            with self.subTest(content=content):
+                directory = Path(tempfile.mkdtemp())
+                self.addCleanup(lambda d=directory: subprocess.run(['rm', '-rf', str(d)], check=False))
+                workspace, jar = workspace_with(directory, 'jar', pin_of('jar'))
+                if content is None:
+                    jar.unlink()
+                else:
+                    jar.write_text(content)
+                result = run_step(POINT_STEP, directory, workspace, VERSION='9-x', CACHE_HIT='true')
                 self.assertNotEqual(result.returncode, 0)
-                self.assertFalse((Path(directory) / 'env').exists())
+                self.assertFalse((directory / 'env').exists())
+
+    def test_a_pin_that_is_missing_or_not_one_line_or_names_another_version_stops_the_job(self) -> None:
+        pinned = pin_of('jar')
+        for label, pin in (('missing', None), ('two lines', pinned + pinned), ('empty', ''), ('another version', pin_of('jar', 'android-all-instrumented-8-y.jar'))):
+            with self.subTest(label):
+                result, directory = self.check('jar', pin)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((directory / 'env').exists())
+
+    def test_the_pin_of_the_repository_names_the_jar_of_the_version_the_modules_pin(self) -> None:
+        pinned = {match for module in MODULES for match in re.findall(r'robolectricSdk\("org\.robolectric:android-all-instrumented:([^"]+)"\)', module.read_text())}
+        self.assertEqual(re.fullmatch(r'[0-9a-f]{64}  android-all-instrumented-(.+)\.jar\n', PIN.read_text()).group(1), next(iter(pinned)))
 
 
 class TheModules(unittest.TestCase):
