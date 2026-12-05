@@ -203,171 +203,22 @@ async fn the_query_is_exactly_state_challenge_and_via_and_nothing_else() {
     }
 }
 
-/// The apps that exist before the code exchange send `state` alone and get the token in the fragment. That form is
-/// deprecated and stays until they are gone (docs/protocol.md); nothing new may be built on it.
+/// `state` alone, the form of the apps before the code exchange, which put the token in the fragment of the
+/// universal link, is a query like any other outside the exchange's form: 400, no location and no code (agency#335).
 #[tokio::test]
-async fn the_deprecated_state_only_form_still_answers_as_before() {
+async fn state_alone_is_refused_with_no_token_and_no_code() {
     let running = behind_access(Some(APP_ID)).await;
-    let token = access_token("alice@example.com", |_| {});
-    let response = handoff(&running, &format!("state={STATE}"), "alice@example.com")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        header(response.headers(), "location"),
-        Some(format!("https://{PUBLIC_HOST}/app/callback#token={token}&state={STATE}").as_str())
-    );
-    assert_eq!(
-        header(response.headers(), "cache-control"),
-        Some("no-store")
-    );
-    assert_eq!(
-        header(response.headers(), "referrer-policy"),
-        Some("no-referrer")
-    );
-    let other = request(&running, &format!("/app/handoff?state={STATE}"))
-        .header("host", "evil.example.com")
-        .header("cf-ray", "1")
-        .header("cf-access-jwt-assertion", &token)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(
-        header(other.headers(), "location"),
-        Some(format!("https://{PUBLIC_HOST}/app/callback#token={token}&state={STATE}").as_str()),
-        "nothing from the request but state goes into the target"
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "carol@example.com"
-        ))
-        .await,
-        403,
-        "still only the owner"
-    );
-}
-
-/// The node's log lines of event `access` that say the deprecated form was used, with their time.
-fn deprecated_use_lines(running: &Running) -> Vec<Value> {
-    let Ok(text) = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")) else {
-        return vec![];
-    };
-    text.lines()
-        .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .filter(|line| {
-            line["message"]
-                .as_str()
-                .is_some_and(|m| m.contains("deprecated form"))
-        })
-        .collect()
-}
-
-#[tokio::test]
-async fn a_use_of_the_deprecated_form_is_one_dated_line_in_the_node_log_without_the_token_or_state()
-{
-    let running = behind_access(Some(APP_ID)).await;
-    assert!(deprecated_use_lines(&running).is_empty());
-    let token = access_token("alice@example.com", |_| {});
-
-    // Not a use: the code exchange, a refused owner, and a query of neither form.
-    assert_eq!(
-        status(handoff(
-            &running,
-            &query(VERIFIER, "link"),
-            "alice@example.com"
-        ))
-        .await,
-        303
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "carol@example.com"
-        ))
-        .await,
-        403
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}A"),
-            "alice@example.com"
-        ))
-        .await,
-        400
-    );
-    assert!(deprecated_use_lines(&running).is_empty());
-
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "alice@example.com"
-        ))
-        .await,
-        303
-    );
-    let lines = deprecated_use_lines(&running);
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(lines[0]["level"], "warn");
-    assert_eq!(lines[0]["event"], "access");
-    assert!(
-        lines[0]["ts"]
-            .as_str()
-            .unwrap()
-            .starts_with(&common::T0[..13]),
-        "the time is the node's clock: {}",
-        lines[0]["ts"]
-    );
-    let text = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")).unwrap();
-    assert!(
-        !text.contains(&token) && !text.contains(STATE),
-        "no token and no state in the log"
-    );
-}
-
-#[tokio::test]
-async fn the_deprecated_form_keeps_its_old_exactness_and_makes_no_code() {
-    let running = behind_access(Some(APP_ID)).await;
-    let short = &STATE[..42];
-    let queries = [
-        format!("state={short}"),
-        format!("state={STATE}A"),
-        format!("state={short}+"),
-        format!("state={short}/"),
-        format!("state={short}="),
-        format!("state={short}%41"),
-        format!("state={STATE}&state={STATE}"),
-        format!("state={STATE}&next=https://evil.example.com"),
-        format!("next=x&state={STATE}"),
-        format!("State={STATE}"),
-        "state=".into(),
-        String::new(),
-    ];
-    for query in queries {
-        let response = handoff(&running, &query, "alice@example.com")
+    for _ in 0..70 {
+        let response = handoff(&running, &format!("state={STATE}"), "alice@example.com")
             .send()
             .await
             .unwrap();
-        assert_eq!(response.status(), 400, "{query}");
-        assert!(response.headers().get("location").is_none(), "{query}");
+        assert_eq!(response.status(), 400);
+        assert!(response.headers().get("location").is_none());
+        let text = response.text().await.unwrap();
+        assert!(text.contains("challenge"), "{text}");
     }
-    // 64 sign-ins of the old form wait for nothing: they make no code, so the pool is not used up.
-    for _ in 0..70 {
-        assert_eq!(
-            status(handoff(
-                &running,
-                &format!("state={STATE}"),
-                "alice@example.com"
-            ))
-            .await,
-            303
-        );
-    }
+    // 70 refusals made no code, so the 64 places for codes that wait are all free.
     code(&running, VERIFIER, "link").await;
 }
 
