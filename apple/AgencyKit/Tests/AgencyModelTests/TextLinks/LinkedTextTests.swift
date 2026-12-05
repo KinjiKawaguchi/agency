@@ -145,14 +145,34 @@ struct LinkedTextTests {
         [.spaceSeparator, .lineSeparator, .paragraphSeparator].contains(scalar.properties.generalCategory) || scalar.value == 0x85
     }
 
-    @Test("what follows a scheme and a host decides: every assigned scalar above ASCII that is not white space ends the host's link, in every category")
-    func afterAHostByCategory() {
+    @Test("the scalars that follow a host cover the categories that the rule is about")
+    func categoriesOfFollowers() {
         let categories: [Unicode.GeneralCategory] = [.otherPunctuation, .dashPunctuation, .nonspacingMark, .spacingMark, .format]
         for category in categories {
             #expect(Self.assigned.contains { $0.properties.generalCategory == category }, "the generated set has \(category)")
         }
+    }
+
+    /// Each scalar of the set is tried in one of these parts, which the tests run side by side: the set is about 150,000 scalars, each made into two texts, and one test with all of them is the
+    /// longest of the package.
+    private static let parts = 8
+
+    private static func scalars(inPart part: Int) -> [Unicode.Scalar] {
+        assigned.enumerated().filter { $0.offset % parts == part }.map(\.element)
+    }
+
+    @Test("the parts together are every assigned scalar above ASCII, each once")
+    func partsAreTheWholeSet() {
+        let all = (0..<Self.parts).flatMap { Self.scalars(inPart: $0) }
+        #expect(all.count == Self.assigned.count)
+        #expect(Set(all.map(\.value)) == Set(Self.assigned.map(\.value)))
+        #expect(Self.assigned.count > 100_000, "the set is the assigned scalars of Unicode, not a few")
+    }
+
+    @Test("what follows a scheme and a host decides: every assigned scalar above ASCII that is not white space ends the host's link, in every category", arguments: 0..<parts)
+    func afterAHostByCategory(part: Int) {
         var wrong: [String] = []
-        for scalar in Self.assigned {
+        for scalar in Self.scalars(inPart: part) {
             let follower = String(scalar)
             for text in ["http://a.b" + follower + "d.com", "https://a.b." + follower + "d"] {
                 let linked = !links(LinkedText.attributed(text, repository: nil)).isEmpty
