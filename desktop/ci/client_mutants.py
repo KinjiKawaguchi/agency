@@ -105,6 +105,28 @@ cases = [
      "missing_arrays_missing_source_and_bad_replicas_are_not_empty_success"),
     ("unknown-source", "inbox/wire.rs", "_ => SourceKind::Unknown,", "_ => SourceKind::Local,",
      "replica_error_keeps_its_view_kind_and_both_timestamps"),
+    ("signin-bind", "signin/loopback.rs", "TcpListener::bind((Ipv4Addr::LOCALHOST, 0))",
+     "TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0))", "the_listener_is_bound_to_127_0_0_1_only"),
+    ("signin-state", "signin/loopback.rs", " && state_matches)", " && (state_matches || true))",
+     "only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it"),
+    ("signin-path", "signin/loopback.rs", 'target.strip_prefix("/callback?")?', "target.split_once('?')?.1",
+     "only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it"),
+    ("signin-method", "signin/loopback.rs", 'method != "GET" || ', "",
+     "only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it"),
+    ("signin-code-shape", "signin/loopback.rs", "(is_secret_text(code) && ", "(true && ",
+     "only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it"),
+    ("signin-wait", "signin/loopback.rs", "if Instant::now() >= end {", "if Instant::now() >= end + Duration::from_secs(5) {",
+     "with_no_callback_the_wait_ends_in_time_and_the_port_closes"),
+    ("signin-code-shown", "signin/loopback.rs", 'out.write_str("Code(…)")', 'out.debug_tuple("Code").field(&self.0).finish()',
+     "only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it"),
+    ("signin-secret-shown", "signin/secret.rs", 'out.write_str("Secret(…)")', 'out.debug_tuple("Secret").field(&self.0).finish()',
+     "the_handoff_asks_exactly_the_protocols_four_parameters_and_never_the_verifier"),
+    ("signin-random", "signin/secret.rs", "getrandom::fill(&mut bytes).map_err(|_| SignInError::Random)?;", "",
+     "the_handoff_asks_exactly_the_protocols_four_parameters_and_never_the_verifier"),
+    ("signin-challenge", "signin/mod.rs", "            self.challenge()\n", "            self.verifier.text()\n",
+     "the_handoff_asks_exactly_the_protocols_four_parameters_and_never_the_verifier"),
+    ("signin-sha256", "signin/secret.rs", "Sha256::digest(verifier.as_bytes())", "verifier.as_bytes()",
+     "the_challenge_is_the_unpadded_base64url_sha_256_of_the_verifier"),
 ]
 
 
@@ -134,3 +156,5 @@ if sys.platform == "win32":
     run_case(("blocking-accept", "server.rs", "stream.set_nonblocking(false).unwrap();", "",
               "the_test_server_reads_a_request_that_arrives_after_the_connection"),
              source.parent / "tests" / "support")
+    run_case(("signin-blocking-accept", "signin/loopback.rs", "stream.set_nonblocking(false).ok()?;", "",
+              "a_callback_sent_a_moment_after_the_connection_is_still_read"))
