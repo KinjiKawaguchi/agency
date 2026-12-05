@@ -1,8 +1,11 @@
-"""Run small, explicit behavior mutations in CI and restore every source."""
+"""Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
+
+The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
+this in their own jobs.
+"""
 import os
 import pathlib
 import subprocess
-import sys
 
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -114,6 +117,8 @@ run_case(("inbox-root-words", "inbox/titles.rs",
           "known_complete_changes_use_the_apps_words_not_the_nodes"), "agency-desktop")
 run_case(("inbox-root-titles", "inbox/mod.rs", "|change| titles::root_title(words, change)",
           "|change| change.what.clone()", "held_changes_are_titled_in_the_apps_words"), "agency-desktop")
+run_case(("inbox-uncounted", "inbox/rows.rs", "let count = if counted {", "let count = if true {",
+          "a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count"), "agency-desktop")
 run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failure| {",
           ".when_some(None::<Failure>, |el, failure| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
@@ -121,16 +126,26 @@ run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".wh
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
+for name, deciding, replacement, test in [
+    ("keys-modifier", "if event.keystroke.modifiers.modified()", "if false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-search", "|| self.search.read(cx).focus_handle(cx).is_focused(window)", "|| false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-title-focus", "if (self.title_focus.is_focused(window) && !title_drawn)", "if false",
+     "the_keys_still_move_after_the_open_request_leaves_the_list"),
+    ("keys-row-focus", "|| (self.row_focus.is_focused(window) && !row_drawn)", "|| false",
+     "below_the_wide_width_a_step_opens_the_request_in_the_lists_place"),
+    ("keys-listener", ".on_key_down(cx.listener(Self::step_key))", "",
+     "j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends"),
+    ("layout-page", ".max_w(px(1200.))", ".max_w(px(1760.))", "the_wide_layout_holds_up_to_the_widest_capture"),
+]:
+    run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
           "account = AccountKey::new(address, value).ok();",
           "a_development_account_is_a_valid_id_given_once_with_the_node"), "agency-desktop")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
-subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
-
-subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
-
 for name, file, deciding, replacement, test in [
     ("startup-identity", "startup.rs", 'ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?',
      'ClientIdentity::current("999999.0.0", None)?', "discovery_uses_the_binary_version_and_only_the_about_route"),

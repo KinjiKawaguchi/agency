@@ -10,10 +10,22 @@ This is the first, bounded slice of #1740, not a proof of the whole protocol.
 | Harness | Symbolic inputs | Assertion |
 | --- | --- | --- |
 | `unit_authority_is_never_root` | Current version 1–256; whether the candidate names a unit and carries its sequence mark | A permitted unit change returns `Unit`, never `Root`, and `verify_root_successor` refuses it. Removing its unit and mark does not promote its signature to root authority. |
-| `chain_cannot_skip_a_version_or_signature_link` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different signer and org | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
+| `agent_unit_authority_is_never_root` | Current version 1–256, with an agent-held delegation; whether the candidate names a unit and carries its sequence mark | A permitted version of an agent's key returns `AgentUnit`, never `Root` or `Unit`, and `verify_root_successor` refuses it. |
+| `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | Current version 1–256, with an agent-held delegation; whether the check's answer for the version is arming (a person, a device or a delegation added) | `agent_unit_keys::check_unmarked` and `verify_successor` refuse the version exactly when the answer is arming, and take it otherwise (with a mark): the gate follows the answer both ways, so a gate that refuses everything fails it. |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different org; the signer is the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_another` | The same, with the signer not the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `completion_requires_a_valid_signature` | All `u8` bodies; `Envelope` or `Org`; valid/invalid signature verdict | `Signed::completed` succeeds exactly when verification succeeds; a failed verification returns `NotCompleted::Signature`. |
 
-The chain harness independently chooses each of its five Boolean inputs. Org and
+The two chain harnesses are one proof divided by one input, whether the signer is the
+current root account. They share a body (`check_chain` in `proofs/succession.rs`) that takes
+that input, and every other input is as free in each as in the whole, so together they
+cover every combination of the five Boolean inputs, each independently chosen. The
+division keeps the longest proof short: in one measurement (Kani 0.68.0) the solver took
+25 s and 16 s for the two, and 41 s for one harness over all the inputs; pinning another
+input divides it less evenly (the signing key 32 s and 36 s, the link 25 s and 37 s, the
+org 16 s and 28 s, the candidate's root key 39 s and 41 s).
+
+Org and
 signer ids range over `a` and `b`; the current org and root account are `a`. The
 candidate root key is either the current key or a second identity, independently
 of which key signed it. Other root fields, metadata, and collection sizes are
@@ -52,6 +64,26 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   The production unit succession function still determines `Succession::Unit`.
   Delegation permissions, the sequencer signature, subtree confinement, and
   changes to root fields are not proved here.
+- In the agent-key harnesses, `agent_unit_keys::check_unmarked` (the first one) or
+  `agent_unit_keys::verdict` (the second) is replaced: the first allows any version, the second
+  answers arming or not, as the version's note says. What the harnesses prove is the gate around
+  the difference: a version of an agent's key is `Succession::AgentUnit`, never `Root`, and it
+  is taken exactly when the answer is not arming. **The classification itself** (which change
+  is marked, which arms and which is refused) **is not proved by Kani: it is pinned by
+  `tests/agent_unit_keys.rs` and the tests beside it, and by mutants of its deciding lines run
+  by hand.** **What the difference leaves as it was** (the root, the owner, members' accounts,
+  roles and keys, the nodes of teams, budgets and targets outside the reach) is not proved by Kani, whose
+  bounds cannot hold a definition with strings and sets: `tests/agent_unit_keys.rs` checks it as
+  a property over a catalogue of edits, alone and in pairs, run on every `cargo test`.
+- In the agent-key harnesses, `unit_keys::check_unmarked` (the rule of a person's key) is replaced by a function that
+  answers with a unit or a refusal, whichever the verifier picks (`kani::any()`). Every version the harnesses build
+  names a unit whose delegation, in the current version, is an agent's, so the dispatch in `unit_keys::succession`
+  takes the agent's rule and never calls it. The rule reads the unit's subtree through hash sets, which the verifier
+  cannot bound. The answer is over-approximated, not dropped: a break of the dispatch that sends such a version to the
+  person's rule (turned off, or reading the delegation from the candidate instead of the current version) is checked
+  against the properties and fails them. **Assumed:** the documents carry no person's delegation (a unit that holds
+  both is refused by `agent_unit_keys::validate`, which the harnesses do not claim). `kani::cover!` lines show that
+  each harness reaches an agent's version taken and, in the second, one refused.
 
 Recovery, genesis, version exhaustion at `u64::MAX`, parsing unbounded data,
 replay state, storage, the node's clocks, and concurrent updates are outside this
@@ -67,30 +99,85 @@ cargo kani setup
 cargo kani -p agency-proto --lib -Z stubbing --harness proofs:: --output-format terse
 ```
 
-Every harness has an explicit loop-unwinding bound of 66, enough for the
-65-byte key equality loop and its terminating check. Unwinding assertions,
-overflow checks, and memory checks remain enabled: hitting the bound is a failed
-verification, not a proof.
+Every harness has an explicit loop-unwinding bound: 66 for the harnesses that
+compare keys, enough for the 65-byte key equality loop and its terminating
+check, and 10 for the two harnesses of an agent's key, whose paths compare no
+key (the signature check, the person's-key rule and the classification are
+replaced). Unwinding assertions, overflow checks, and memory checks remain
+enabled: hitting the bound is a failed verification, not a proof, so a bound
+that is too low fails the harness. The bound is also about memory: at 66 the
+second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
+under it; at 10 both need under 2 GB and under a minute.
 
-The `proto-kani` CI check is initially advisory: it is not a required ruleset
-check and `.github/advisory-checks` lists that exact name as advisory. A proof failure
-still appears as a failed job. It must not become a train requirement until its
-runtime and reproducibility have been reviewed.
+The proofs run as the jobs `area-proofs-kani / proto-kani (<group>)` of `pr.yml` when
+a change picks the proofs area, and `pr-result` counts them: a proof that fails stops
+the pull request (agency#2013). The harnesses are divided into groups, one job each,
+so that no job waits for the others' proofs (agency#2484): `scripts/ci/kani-groups.json`
+names the harnesses of each group, set from the time each takes (the chain proof, the longest, is
+two harnesses, so that no group holds it whole). Every job first runs `scripts/ci/kani_groups.py check`,
+which fails unless the groups name exactly the harnesses the crate writes, each once, so
+a new harness is added to a group in the same pull request or the proofs fail; and each
+job fails unless Kani verified exactly the harnesses of its group. A group added to the
+file is added to the matrix of `proto-kani.yml` (`scripts/test/test_kani_groups.py`).
+
+What a harness costs a job on the loaded thalys runners (jobs of 12/05, medians; a job also spends about 100 s on set-up, the install and compiling the crate, whatever it proves):
+
+| Harness | Solver | Kani's preparation of it (about) | Together |
+| --- | --- | --- | --- |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` | 79 s | 55 s | 134 s |
+| `chain_cannot_skip_a_version_or_signature_link_signed_by_another` | 49 s | 55 s | 104 s |
+| `unit_authority_is_never_root` | 39 s | 45 s | 84 s |
+| `agent_unit_authority_is_never_root` | 68 s | 16 s | 84 s |
+| `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | 47 s | 12 s | 59 s |
+| `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
+
+A job of one harness takes about 100 s and what the table says for it, so the chain's account half (about 3.9 minutes) is the floor of
+the groups on those runners, and the other groups are set to stay at or under it. On the self-hosted runners every job takes 1.3 to 2.4 minutes.
+
+The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
+main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
+cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save it, and by hand
+(`gh workflow run proto-kani.yml --ref main`) to renew it, since GitHub drops an entry after seven days without a read. The
+verifier is installed in every job and not cached: in twelve runs on the thalys runners restoring its 378 MB entry took 17 to 51 s
+(24 s the median, 27 s the mean), against 30 to 34 s to install it, a gain too small and too uneven for an entry of that size
+in a repository's 10 GB of caches (on freccia a job installs it in 15 to 27 s, and does not restore the cache). A new version of
+the verifier is a change of `KANI_VERSION` and `KANI_TOOLCHAIN` in `proto-kani.yml` (the toolchain is the name `cargo kani setup`
+prints when it installs it).
 
 ## Mutation checks
 
 Run each mutation separately, then restore it. A compiler error, timeout, or
 unwinding failure is not a killed mutant; the corresponding harness must fail
-its property assertion.
+its property assertion. The two chain harnesses were each run with every one of the six chain mutations
+(Kani 0.68.0): the one named fails its assertion and the other verifies, since a signer that is not the account
+is refused whatever else is removed, so the other five can only show in the harness whose signer is the account.
 
 | Production mutation | Harness that must fail |
 | --- | --- |
-| Remove the consecutive-version comparison | `chain_cannot_skip_a_version_or_signature_link` |
-| Remove the previous-digest comparison | `chain_cannot_skip_a_version_or_signature_link` |
-| Check the candidate's root key instead of the current root key | `chain_cannot_skip_a_version_or_signature_link` |
-| Remove the signer/account comparison | `chain_cannot_skip_a_version_or_signature_link` |
-| Remove the org comparison | `chain_cannot_skip_a_version_or_signature_link` |
-| Bypass `next.verify` in root succession | `chain_cannot_skip_a_version_or_signature_link` |
+| Remove the consecutive-version comparison | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| Remove the previous-digest comparison | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| Check the candidate's root key instead of the current root key | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| Remove the signer/account comparison | `chain_cannot_skip_a_version_or_signature_link_signed_by_another` |
+| Remove the org comparison | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| Bypass `next.verify` in root succession | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
 | Return `Root` from unit succession | `unit_authority_is_never_root` |
+| Return `Root` or `Unit` from an agent's unit succession | `agent_unit_authority_is_never_root` |
+| Turn off the dispatch to an agent's rule in `unit_keys::succession`, or read the delegation from the candidate instead of the current version | `agent_unit_authority_is_never_root` and `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
+| Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`), or refuse one that does not arm | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
 | Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |
+
+The stubs of the agent-key harnesses (`proofs/agent_unit.rs`) are over-approximations, and a wrong stub must make a
+harness fail, or the proof says nothing. Each was broken once and run at `unwind(10)` with Kani 0.68.0 (each break fails
+the property assertion named, not a compile error or an unwinding failure):
+
+| Stub break | Harness | Failed assertion |
+| --- | --- | --- |
+| `either_verdict` never arms (the answer ignores the note that says whether the version arms) | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | `result.is_err() == arms` |
+| `marked` answers `false` (no version is marked by the sequencer) | `agent_unit_authority_is_never_root` | `result.is_ok() == tagged` |
+| `marked` answers `false` | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | `result.is_err() == arms` |
+
+The harness code is compiled only under `cfg(kani)`, so `cargo mutants` makes no mutant of it
+(`exclude_globs` in `.cargo/mutants.toml`): Kani and its `kani::cover!` lines are what check it. A harness whose body is
+replaced by nothing would still verify, which these breaks do not cover: the diff of a change to `proofs/` is what holds
+that.
