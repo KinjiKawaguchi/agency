@@ -1,26 +1,6 @@
 name: android-inbox
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-inbox.yml'
-      - 'android/**'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'testdata/vectors.json'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/request-mock.sample.json'
-      - 'testdata/label-hidden-chars.json'
-      - 'web/src/i18n/en/inbox.ts'
-      - 'web/src/i18n/ja/inbox.ts'
-      - 'web/src/i18n/en/shell.ts'
-      - 'web/src/i18n/ja/shell.ts'
-      - 'web/src/i18n/en/desk.ts'
-      - 'web/src/i18n/ja/desk.ts'
-      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -77,7 +57,7 @@ jobs:
         run: |
           {
             printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP"
-            printf 'CARGO_TARGET_DIR=%s/android-inbox/cargo\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
             printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
           } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -85,14 +65,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Cache Compose dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache Gradle wrapper
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
@@ -100,9 +80,12 @@ jobs:
         with:
           node-version: '24'
           install: none
+      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It is told where cargo builds (the cache joins
+      # the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's), and a run of main saves it.
       - uses: ./.github/actions/setup-rust
         with:
-          cache: 'false'
+          shared-key: android-native
+          workspaces: . -> ../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
@@ -158,7 +141,7 @@ jobs:
           printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
       - name: Cache WebView test dependencies and Gradle wrapper
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches

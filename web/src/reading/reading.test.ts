@@ -1,4 +1,4 @@
-import { complete, countOf, loading, mapReading, partial, readingOfParts, unreadable, type Reading } from './reading'
+import { complete, completeOf, countOf, loading, mapReading, partial, readingOfParts, unreadable, type Reading } from './reading'
 import { PLACEHOLDER_PART, readingOfQuery } from './useReading'
 
 const names = ['loading', 'partial', 'unreadable', 'complete'] as const
@@ -30,6 +30,14 @@ describe('a count', () => {
     let asked = 0
     for (const name of names) countOf(all[name], (list) => ((asked += 1), list.length))
     expect(asked).toBe(1)
+  })
+})
+
+describe('what a reading holds of the whole', () => {
+  it('is the value of a complete reading, empty or not, and nothing of the others, which hold no whole', () => {
+    expect(completeOf(all.complete)).toEqual(['a', 'b'])
+    expect(completeOf(complete<readonly string[]>([]))).toEqual([])
+    for (const name of ['loading', 'partial', 'unreadable'] as const) expect(completeOf(all[name]), name).toBeUndefined()
   })
 })
 
