@@ -17,7 +17,7 @@ import { TasksView } from './TasksView'
 type ChartUnit = OrgChart['units'][number]
 type Aim = { epic: string; kpi: string }
 type Aims = Readonly<Record<string, readonly Aim[] | undefined>>
-type Definition = 'pending' | 'fails' | 'failsUntilUp' | 'failsThenHangs' | { aims: Aims }
+type Definition = 'pending' | 'fails' | 'failsUntilUp' | 'failsThenHangs' | { aims: Aims } | { raw: unknown }
 
 const KPIS: NonNullable<OrgChart['kpis']> = [
   { id: 'activation', label: 'Activation', kind: 'product', unit: 'percent', goodWhen: 'higher' },
@@ -71,7 +71,8 @@ function client(definition: Definition, node: NodeState) {
     if (definition === 'pending') return new Promise<Response>(() => undefined)
     if (definition === 'fails' || ((definition === 'failsUntilUp' || definition === 'failsThenHangs') && !node.isUp)) return json({ error: 'The definition could not be read.' }, 503)
     if (definition === 'failsThenHangs') return new Promise<Response>(() => undefined)
-    return json(definitionOf(definition === 'failsUntilUp' ? ONE_AIM : definition.aims))
+    if (definition === 'failsUntilUp') return json(definitionOf(ONE_AIM))
+    return json('raw' in definition ? definition.raw : definitionOf(definition.aims))
   })
 }
 
@@ -192,6 +193,15 @@ describe('the aim of a project before and without an answer', () => {
     expect(await aim.findByRole('alert')).toHaveTextContent(FAILED)
     expect(aim.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
     expect(aim.queryByText(NONE)).not.toBeInTheDocument()
+  })
+
+  it('says the aim could not be read when the node answers a definition that is not one, as it does for a node that could not answer (agency#2308)', async () => {
+    for (const raw of [{}, { teams: 'none' }, { teams: [{ id: 'app', plan: { allocation: {}, aims: 3 } }] }, { teams: [], kpis: 'none' }, null, 'text']) {
+      const aim = await aimOf({ raw })
+      expect(await aim.findByRole('alert')).toHaveTextContent(FAILED)
+      expect(aim.queryByText(NONE)).not.toBeInTheDocument()
+      cleanup()
+    }
   })
 
   it('reads the definition again when asked, and then shows the aim (#1896)', async () => {
