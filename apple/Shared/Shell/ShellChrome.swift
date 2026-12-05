@@ -19,7 +19,7 @@ private struct ShellChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.keyProtection, .platform)
+            .environment(\.keyProtection, model.session?.keyProtection ?? .platform)
             .overlay(alignment: .top) {
                 if let session = model.session {
                     NewsBannerStack(
