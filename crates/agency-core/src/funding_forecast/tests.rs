@@ -55,6 +55,7 @@ fn at(usage: &mut Usage, id: &str, used: u32) {
         length_hours: 168,
         utilization: used,
         resets_at: stamp(RESET),
+        forecast: None,
     };
     usage
         .windows
