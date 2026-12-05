@@ -229,6 +229,12 @@ pub struct TeamRef {
     /// The viewer's name in the team runtime. Absent when the team does not address the viewer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewer: Option<String>,
+    /// The team's repository on github.com, written `owner/name`, so that a client links a bare `#123` in the team's
+    /// text to its issue or pull request. Given only for a team on this node that has exactly one repository and no
+    /// other GitHub host; absent for one with none or several, for a GitHub Enterprise Server, for a team on
+    /// another node (this node does not know where it delivers from), and in a guest's `Me`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
