@@ -58,7 +58,7 @@ export const talk: Messages['talk'] = {
     count: (used: string, most: string) => `${used} / ${most}`,
     tooLong: (most: string) => `メッセージは ${most} 文字までです。`,
     hidden: 'このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。',
-    notSent: (reason: string) => `送れませんでした: ${reason}`,
+    notSent: '送れませんでした。',
     sending: '署名しています…',
     custodyFile: 'このブラウザは鍵をファイルに置いています。チームがメッセージを受け取るのは信頼するブラウザやアプリからだけで、通常は鍵をハードウェアに置くブラウザやアプリです。このブラウザが受け付けられないと、送った内容は「届きませんでした」と表示されます。',
     custodyBrowser: 'このブラウザは鍵をプロファイルに置いています。チームがメッセージを受け取るのは信頼するブラウザやアプリからだけで、通常は鍵をハードウェアに置くブラウザやアプリです。このブラウザが受け付けられないと、送った内容は「届きませんでした」と表示されます。',
@@ -82,7 +82,7 @@ export const talk: Messages['talk'] = {
   keptState: {
     sending: '送信中…',
     retrying: (retry: string | null) => `まだ送れていません。${retry === null ? 'まもなく再送します。' : `次の再送は ${retry} です。`}`,
-    failed: (reason: string) => `送れませんでした: ${reason}`,
+    failed: '送れませんでした。',
   },
   notFound: 'このエージェントとの会話はありません。チームがもう受け付けていない可能性があります。',
   readFailed: '会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。',
