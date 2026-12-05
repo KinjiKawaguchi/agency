@@ -1382,10 +1382,14 @@ dependencies = [
 name = "desktop-client"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
  "proptest",
  "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
+ "subtle",
  "url",
 ]
 

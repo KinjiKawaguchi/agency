@@ -6,6 +6,7 @@ pub mod inbox;
 mod origin;
 mod printable;
 mod signed_in;
+pub mod signin;
 mod transport;
 
 pub use about::{About, Compatibility};
