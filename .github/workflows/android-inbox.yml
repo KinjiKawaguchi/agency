@@ -129,9 +129,20 @@ jobs:
           set -euo pipefail
           directory="$RUNNER_TEMP/robolectric-sdk"
           name="android-all-instrumented-$VERSION.jar"
-          url="https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$VERSION/$name"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
           mkdir -p "$directory"
-          curl --fail --silent --show-error --location --retry 4 --retry-max-time 240 --output "$directory/$name" "$url"
+          # Maven Central, then Google's mirror of it: Central answers HTTP 429 to a runner address that asks too often, the mirror does not. A jar counts only
+          # when it is the pinned one, so where it came from does not matter.
+          for repository in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            if curl --fail --silent --show-error --location --max-time 300 --retry 2 --retry-max-time 60 --output "$directory/$name" \
+                "$repository/org/robolectric/android-all-instrumented/$VERSION/$name" \
+              && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+              exit 0
+            fi
+            rm -f "$directory/$name"
+          done
+          echo "::error title=Robolectric runtime::no repository served the jar that android/gradle/robolectric-sdk.sha256 pins"
+          exit 1
       - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
         env:
           VERSION: ${{ steps.robolectric-version.outputs.version }}

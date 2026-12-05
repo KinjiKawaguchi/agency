@@ -70,12 +70,10 @@ class TheSteps(unittest.TestCase):
         for name in GRADLE_STEPS:
             self.assertLess(ORDER.index(POINT_STEP), ORDER.index(name))
 
-    def test_the_fetch_runs_only_on_a_miss_and_asks_central_for_the_jar_alone(self) -> None:
+    def test_the_fetch_runs_only_on_a_miss(self) -> None:
         self.assertEqual(STEPS[FETCH_STEP]['if'], "steps.robolectric-cache.outputs.cache-hit != 'true'")
-        script = STEPS[FETCH_STEP]['run']
-        self.assertIn('set -euo pipefail', script)
-        self.assertEqual(script.count('curl '), 1, 'one request: the checksum is the pinned one, not what Central serves')
-        self.assertNotIn('sha256', script)
+        self.assertIn('set -euo pipefail', STEPS[FETCH_STEP]['run'])
+        self.assertIn('curl --fail ', STEPS[FETCH_STEP]['run'], 'curl retries a refusal (HTTP 429) only when it counts it as a failure')
 
     def test_the_check_has_no_condition_so_a_hit_and_a_miss_are_both_checked(self) -> None:
         self.assertNotIn('if', STEPS[POINT_STEP])
@@ -142,6 +140,55 @@ class TheChecksum(unittest.TestCase):
     def test_the_pin_of_the_repository_names_the_jar_of_the_version_the_modules_pin(self) -> None:
         pinned = {match for module in MODULES for match in re.findall(r'robolectricSdk\("org\.robolectric:android-all-instrumented:([^"]+)"\)', module.read_text())}
         self.assertEqual(re.fullmatch(r'[0-9a-f]{64}  android-all-instrumented-(.+)\.jar\n', PIN.read_text()).group(1), next(iter(pinned)))
+
+
+FAKE_CURL = """#!/bin/bash
+# Stands for curl: answers the n-th request as the plan says (fail, wrong or right), and writes the requested url to a log.
+output=""; url=""
+while [ $# -gt 0 ]; do case "$1" in --output) output="$2"; shift 2;; -*) shift;; *) url="$1"; shift;; esac; done
+count=$(($(cat "$FAKE_DIRECTORY/count" 2>/dev/null || echo 0) + 1)); echo "$count" > "$FAKE_DIRECTORY/count"; echo "$url" >> "$FAKE_DIRECTORY/urls"
+case "$(printf '%s' "$FAKE_PLAN" | cut -d, -f"$count")" in fail) exit 22;; wrong) printf 'wrong jar' > "$output";; right) printf 'jar' > "$output";; *) exit 99;; esac
+"""
+
+
+class TheFetch(unittest.TestCase):
+    def fetch(self, plan: str) -> tuple[subprocess.CompletedProcess, Path]:
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(['rm', '-rf', str(directory)], check=False))
+        workspace = directory / 'workspace'
+        (workspace / 'android' / 'gradle').mkdir(parents=True)
+        (workspace / 'android' / 'gradle' / 'robolectric-sdk.sha256').write_text(pin_of('jar'))
+        (directory / 'bin').mkdir()
+        (directory / 'bin' / 'curl').write_text(FAKE_CURL)
+        (directory / 'bin' / 'curl').chmod(0o755)
+        result = run_step(FETCH_STEP, directory, workspace, VERSION='9-x', FAKE_PLAN=plan, FAKE_DIRECTORY=str(directory), PATH=f'{directory / "bin"}:{os.environ["PATH"]}')
+        return result, directory
+
+    def test_central_is_asked_first_and_nothing_else_when_it_serves_the_pinned_jar(self) -> None:
+        result, directory = self.fetch('right')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((directory / 'urls').read_text().splitlines(), ['https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/9-x/android-all-instrumented-9-x.jar'])
+        self.assertEqual((directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').read_text(), 'jar')
+
+    def test_a_refusal_of_central_goes_to_the_mirror(self) -> None:
+        result, directory = self.fetch('fail,right')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len((directory / 'urls').read_text().splitlines()), 2)
+        self.assertTrue((directory / 'urls').read_text().splitlines()[1].startswith('https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/'))
+        self.assertEqual((directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').read_text(), 'jar')
+
+    def test_a_jar_that_is_not_the_pinned_one_is_not_taken_from_either_and_stops_the_job(self) -> None:
+        for plan in ('wrong,wrong', 'fail,wrong', 'fail,fail', 'wrong,fail'):
+            with self.subTest(plan):
+                result, directory = self.fetch(plan)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(len((directory / 'urls').read_text().splitlines()), 2)
+                self.assertFalse((directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').exists(), 'a jar that is not the pinned one is removed')
+
+    def test_a_wrong_jar_from_central_is_replaced_by_the_pinned_one_of_the_mirror(self) -> None:
+        result, directory = self.fetch('wrong,right')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((directory / 'robolectric-sdk' / 'android-all-instrumented-9-x.jar').read_text(), 'jar')
 
 
 class TheModules(unittest.TestCase):
