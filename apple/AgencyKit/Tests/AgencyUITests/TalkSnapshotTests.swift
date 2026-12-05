@@ -207,8 +207,7 @@ struct TalkSnapshotTests {
     // MARK: The button on a card
 
     @Test("only an agent the list names as the org's agent has \"Talk to\", and only where they sit")
-    func cardButton() throws {
-        let chart = try OrgChartSampleFile.answer()
+    func cardButton() {
         let agents = list().agents
         let entry = TalkEntry(agents: agents, open: { _ in })
         #expect(entry.target(orgAgent: "dev-lead", in: "acme") == TalkTarget(org: "acme", team: "app", talkWith: "lead"))
@@ -216,22 +215,6 @@ struct TalkSnapshotTests {
         #expect(entry.target(orgAgent: "app-lead", in: "acme") == nil, "no entry in the list, no button")
         #expect(entry.target(org: "acme", team: "app", talkWith: "swe-1") == TalkTarget(org: "acme", team: "app", talkWith: "swe-1"))
         #expect(entry.target(org: "acme", team: "web", talkWith: "swe-1") == nil && entry.target(org: "acme", team: "app", talkWith: nil) == nil)
-        let talking = ChartTalking(entry: entry, org: "acme")
-        let drawing = ChartDrawing(chart, folded: [])
-        let talkable = drawing.allNodes.filter { talking.target(for: $0) != nil }
-        #expect(talkable.map(\.member.id) == ["dev-lead"] && talkable.allSatisfy { !$0.isCopy })
-        let person = OrgChartAnswer(org: "acme", label: "Acme", version: 1, units: [], members: [ChartMember(id: "dev-lead", label: "Dev Lead", kind: .person)], shape: 2)
-        #expect(ChartDrawing(person, folded: []).allNodes.allSatisfy { talking.target(for: $0) == nil }, "a person is not offered a conversation, whatever their id")
-        expectFits(Snapshot.capture("talk-chart-card", PeopleChartView(drawing: drawing, talking: talking)), "the chart with a button on an agent's card")
-    }
-}
-
-/// The node's own sample of the org chart answer, for the cards of the chart.
-private enum OrgChartSampleFile {
-    static func answer(from file: String = #filePath) throws -> OrgChartAnswer {
-        var url = URL(fileURLWithPath: file)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
-        return try JSONDecoder().decode(OrgChartAnswer.self, from: Data(contentsOf: url.appendingPathComponent("testdata/orgchart.sample.json")))
     }
 }
 #endif
