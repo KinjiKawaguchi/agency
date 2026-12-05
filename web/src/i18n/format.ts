@@ -12,6 +12,8 @@ export interface Formatters {
   isTime: (iso: string) => boolean
   /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. */
   relative: (iso: string, justNow: string) => string
+  /** What is left until a time, in two units at most: "3 days 2 hours" (ja "3 日 2 時間") from a day on, "5 hours 5 minutes" under it; "0 minutes" for a time that has come. */
+  remaining: (iso: string) => string
   /** How long ago, in the fewest words: "20 min", "3 hr", "2 days" (ja "20 分"); `justNow` under a minute. For a row that has no room for a sentence. */
   short: (iso: string, justNow: string) => string
   /** "Nov 25, 2:02 PM" (every formatter of a time says the catalog's `time.unknown` for a time that cannot be read, never the string it was given) */
@@ -36,6 +38,7 @@ export interface Formatters {
 
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
   const shortFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short' })
+  const longFormat = (unit: 'minute' | 'hour' | 'day') => new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' })
   const relativeFormat = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const dateTimeFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
   const clockFormat = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
@@ -62,6 +65,17 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
         if (size < HOUR) return relativeFormat.format(Math.round(delta / MINUTE), 'minute')
         if (size < 2 * DAY) return relativeFormat.format(Math.round(delta / HOUR), 'hour')
         return relativeFormat.format(Math.round(delta / DAY), 'day')
+      }),
+    remaining: (iso) =>
+      when(iso, (moment) => {
+        const left = Math.max(0, moment - now())
+        const [big, small] = left >= DAY ? (['day', 'hour'] as const) : (['hour', 'minute'] as const)
+        const bigSize = big === 'day' ? DAY : HOUR
+        const smallSize = small === 'hour' ? HOUR : MINUTE
+        const bigCount = Math.floor(left / bigSize)
+        const smallCount = Math.floor((left % bigSize) / smallSize)
+        const parts = [...(bigCount > 0 ? [longFormat(big).format(bigCount)] : []), ...(smallCount > 0 ? [longFormat(small).format(smallCount)] : [])]
+        return parts.length > 0 ? parts.join(' ') : longFormat('minute').format(left > 0 ? 1 : 0)
       }),
     short: (iso, justNow) =>
       when(iso, (moment) => {

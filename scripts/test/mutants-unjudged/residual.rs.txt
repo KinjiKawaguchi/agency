@@ -1,0 +1,19 @@
+use crate::verify::lenient::check;
+pub use crate::keys::internal::RawKey;
+
+pub struct Admission {
+    pub key: Vec<u8>,
+    pub limit: u8,
+    pub audience: Option<String>,
+}
+
+pub enum Verdict {
+    Allow,
+    Deny,
+}
+
+impl Gate for Wrapper<Lenient> {
+    fn open(&self) -> bool {
+        check(&self.0)
+    }
+}

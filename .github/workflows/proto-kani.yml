@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   proto-kani:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     # Advisory in the ruleset and merge daemon. Failed proofs remain visible in the checks list.
     continue-on-error: true
