@@ -326,7 +326,7 @@ impl<P: Peers> Peers for TimedPeers<P> {
         node: &str,
         path: &str,
         doc: &SignedOrg,
-    ) -> Result<SignedOrg, PeerError> {
+    ) -> Result<RootAnswer, PeerError> {
         let send = self.inner.post_unit_version(node, path, doc);
         self.call("peer post_unit_version", node, send).await
     }
