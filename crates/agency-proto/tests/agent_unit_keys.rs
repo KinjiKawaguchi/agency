@@ -5,7 +5,7 @@
 //! applies every edit of a catalogue, alone and two at a time, and checks that for each one the check accepted.
 mod common;
 
-use agency_proto::agent_unit_keys::{check_agent_change, note_ok, verdict, Arming};
+use agency_proto::agent_unit_keys::{check_agent_change, note_ok, verdict, Arming, Verdict};
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{verify_successor, OrgDefinition, Person, Role, SignedOrg, Succession};
 use agency_proto::org_units::{Agent, OrgUnit};
@@ -1175,11 +1175,11 @@ fn the_holder_of_a_delegation_is_an_agent_in_its_unit() {
         }
     };
     assert!(
-        refused_root_version(held_by("lead")).contains("not in it"),
+        refused_root_version(held_by("lead")).contains("delegated to an agent that is not in it"),
         "an agent of another unit"
     );
     assert!(
-        refused_root_version(held_by("ghost")).contains("not in it"),
+        refused_root_version(held_by("ghost")).contains("delegated to an agent that is not in it"),
         "no agent at all"
     );
 }
@@ -1482,4 +1482,247 @@ fn the_verdict_follows_the_delegations_above_for_their_ends() {
         error.contains("unit ops") && error.contains("ended"),
         "the end of the delegation above ends this one: {error}"
     );
+}
+
+/// The words are what the owner reads in the held notice and what a refusal names: each arming says what it did, to whom.
+#[test]
+fn each_arming_says_what_it_did_and_to_whom() {
+    assert_eq!(
+        Arming::PersonAdded(id("dana")).to_string(),
+        "adds the member dana"
+    );
+    assert_eq!(
+        Arming::DeviceAdded(id("dana")).to_string(),
+        "adds a device to dana"
+    );
+    assert_eq!(
+        Arming::DelegationSet(id("night")).to_string(),
+        "sets the delegation of unit night"
+    );
+}
+
+#[test]
+fn a_verdict_is_marked_at_once_only_when_it_arms_nothing() {
+    assert!(Verdict::default().is_marked());
+    let removing = Verdict {
+        arming: vec![],
+        removals: 3,
+    };
+    assert!(
+        removing.is_marked(),
+        "removals are held by the limits, not here"
+    );
+    let arming = Verdict {
+        arming: vec![Arming::DeviceAdded(id("dana"))],
+        removals: 0,
+    };
+    assert!(!arming.is_marked());
+}
+
+#[test]
+fn an_external_party_names_who_added_it_and_a_copy_keeps_the_rest() {
+    let external = External {
+        id: id("courier"),
+        label: "Courier".into(),
+        ask_about: vec!["deliveries".into()],
+        relays: vec![id("bob")],
+        added_by: None,
+    };
+    assert_eq!(external.added_by(), None);
+    let added = external.clone().with_added_by(Some(id("scout")));
+    assert_eq!(added.added_by(), Some(&id("scout")));
+    assert_eq!(
+        External {
+            added_by: None,
+            ..added
+        },
+        external
+    );
+}
+
+/// What `check_agent_change` makes of `edit` on `base` with the owner placed in `ops`, the unit the delegation is of,
+/// and with what `prepare` adds.
+fn with_the_owner_in_reach(
+    prepare: impl Fn(&mut OrgDefinition),
+    edit: impl Fn(&mut OrgDefinition),
+) -> Result<Verdict, String> {
+    let mut before = base().body.clone();
+    let owner = person_mut(&mut before, "owner").clone();
+    let placed = before.person_in(owner, Some(id("ops")));
+    *person_mut(&mut before, "owner") = placed;
+    prepare(&mut before);
+    let mut after = before.clone();
+    edit(&mut after);
+    check_agent_change(&before, &after, &scout_delegation())
+}
+
+#[test]
+fn the_owner_is_not_changed_or_taken_out_by_the_key_of_the_unit_the_owner_is_placed_in() {
+    let nothing = |_: &mut OrgDefinition| {};
+    assert!(with_the_owner_in_reach(nothing, nothing).is_ok());
+    let renamed = |b: &mut OrgDefinition| person_mut(b, "owner").label = "Not the owner".into();
+    let error = with_the_owner_in_reach(nothing, renamed).unwrap_err();
+    assert!(error.contains("only what is in its reach"), "{error}");
+    let removed = |b: &mut OrgDefinition| b.people.retain(|one| one.id != id("owner"));
+    assert!(with_the_owner_in_reach(nothing, removed).is_err());
+}
+
+#[test]
+fn where_the_owner_is_named_is_as_it_was() {
+    let nothing = |_: &mut OrgDefinition| {};
+    let says_where = |result: Result<Verdict, String>, what: &str| {
+        let error = result.unwrap_err();
+        assert!(
+            error.contains("where the owner is named"),
+            "{what}: {error}"
+        );
+    };
+    let head_of_night = |b: &mut OrgDefinition| unit_mut(b, "night").head = Some(id("owner"));
+    assert!(with_the_owner_in_reach(head_of_night, nothing).is_ok());
+    says_where(
+        with_the_owner_in_reach(head_of_night, |b| {
+            unit_mut(b, "night").head = Some(id("erin"))
+        }),
+        "head to another",
+    );
+    says_where(
+        with_the_owner_in_reach(head_of_night, |b| unit_mut(b, "night").head = None),
+        "head taken off",
+    );
+    let relayed_seat = |b: &mut OrgDefinition| {
+        let mut seat = b.seat_in(Seat::new(id("chair"), "Chair"), Some(id("ops")));
+        seat.relays = vec![id("owner")];
+        b.seats.push(seat);
+    };
+    assert!(with_the_owner_in_reach(relayed_seat, nothing).is_ok());
+    says_where(
+        with_the_owner_in_reach(relayed_seat, |b| {
+            let chair = b.seats.iter_mut().find(|one| one.id == id("chair"));
+            chair.unwrap().relays = vec![id("erin")];
+        }),
+        "seat relay",
+    );
+    let relayed_external = |b: &mut OrgDefinition| b.externals[0].relays = vec![id("owner")];
+    assert!(with_the_owner_in_reach(relayed_external, nothing).is_ok());
+    says_where(
+        with_the_owner_in_reach(relayed_external, |b| {
+            b.externals[0].relays = vec![id("erin")]
+        }),
+        "external relay",
+    );
+}
+
+/// What `check_agent_change` makes of `edit` on `base` with what `prepare` adds to it first.
+fn on_prepared(
+    prepare: impl Fn(&mut OrgDefinition),
+    edit: impl Fn(&mut OrgDefinition),
+) -> Result<Verdict, String> {
+    let mut before = base().body.clone();
+    prepare(&mut before);
+    let mut after = before.clone();
+    edit(&mut after);
+    check_agent_change(&before, &after, &scout_delegation())
+}
+
+/// An agent `helper` in `ops` that `scout`'s key added.
+fn helper_added_by_scout(body: &mut OrgDefinition) {
+    set_agents(body, |agents| {
+        agents.push(
+            Agent::new(id("helper"), "Helper", Some(id("ops"))).with_added_by(Some(id("scout"))),
+        )
+    });
+}
+
+/// `agent` of `body`, added by `added_by` instead.
+fn added_by(body: &mut OrgDefinition, agent: &str, added_by: Option<&str>) {
+    set_agents(body, |agents| {
+        *agents = agents
+            .iter()
+            .map(|one| match one.id == id(agent) {
+                true => one.clone().with_added_by(added_by.map(id)),
+                false => one.clone(),
+            })
+            .collect();
+    });
+}
+
+#[test]
+fn who_added_an_agent_is_never_changed_by_the_key() {
+    let nothing = |_: &mut OrgDefinition| {};
+    let changed = |result: Result<Verdict, String>, what: &str| {
+        let error = result.unwrap_err();
+        assert!(error.contains("changes who added it"), "{what}: {error}");
+    };
+    assert!(on_prepared(helper_added_by_scout, nothing).is_ok());
+    changed(
+        on_prepared(helper_added_by_scout, |b| {
+            added_by(b, "helper", Some("watch"))
+        }),
+        "handed to the holder below",
+    );
+    changed(
+        on_prepared(nothing, |b| added_by(b, "watch", Some("scout"))),
+        "put on an agent the root added",
+    );
+}
+
+#[test]
+fn an_agent_the_key_removes_counts_as_a_removal_and_its_id_is_retired() {
+    let removed = |b: &mut OrgDefinition| {
+        set_agents(b, |agents| agents.retain(|one| one.id != id("helper")));
+        *b = b.clone().with_retired_agents(vec![id("helper")]);
+    };
+    let verdict = on_prepared(helper_added_by_scout, removed).unwrap();
+    assert_eq!(verdict.removals, 1);
+    assert!(verdict.arming.is_empty());
+}
+
+#[test]
+fn each_member_the_key_takes_out_of_its_unit_counts_as_a_removal() {
+    let with_finn = |b: &mut OrgDefinition| {
+        let finn = Person::new(
+            id("finn"),
+            "Finn",
+            id("finn"),
+            AccountKey::from_seed([0x48; 32]).public(),
+        );
+        let placed = b.person_in(finn, Some(id("ops")));
+        b.people.push(placed);
+    };
+    let gone = |names: &'static [&'static str]| {
+        move |b: &mut OrgDefinition| b.people.retain(|one| !names.contains(&one.id.as_str()))
+    };
+    let removals =
+        |names: &'static [&'static str]| on_prepared(with_finn, gone(names)).unwrap().removals;
+    assert_eq!(removals(&[]), 0);
+    assert_eq!(removals(&["erin"]), 1);
+    assert_eq!(removals(&["erin", "finn"]), 2);
+}
+
+#[test]
+fn a_delegation_is_handed_on_from_the_nearest_one_above_it_and_from_none_other() {
+    let handed_on_from = |under: Option<&str>| {
+        refused_root_version(move |b| {
+            set_watch(b, watch_delegation().with_under(under.map(id)));
+        })
+    };
+    for (under, what) in [
+        (Some("dev"), "a unit that has no delegation"),
+        (Some("night"), "its own unit"),
+        (None, "none, though one is above it"),
+    ] {
+        let error = handed_on_from(under);
+        assert!(
+            error.contains("not the nearest above it"),
+            "{what}: {error}"
+        );
+    }
+}
+
+#[test]
+fn the_retired_agent_ids_are_read_back_as_they_were_set() {
+    let none = OrgDefinition::successor_of(&base(), AT.into());
+    assert!(none.retired_agents().is_empty());
+    let retired = none.with_retired_agents(vec![id("old"), id("older")]);
+    assert_eq!(retired.retired_agents(), [id("old"), id("older")]);
 }

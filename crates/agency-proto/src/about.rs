@@ -793,6 +793,63 @@ mod tests {
         );
     }
 
+    /// Each thing an agent-held delegation leaves in a definition is enough on its own to need the capability: a
+    /// delegation, a retired agent id, and an `addedBy` on a unit, on an agent, and on an external party.
+    #[test]
+    fn each_trace_of_an_agent_held_delegation_alone_needs_its_capability() {
+        use crate::agent_unit_keys::AgentDelegation;
+        use crate::org_units::Agent;
+        use crate::seat::External;
+        use crate::{AccountKey, Id};
+        let id = |text: &str| Id::try_from(text.to_owned()).unwrap();
+        let in_units = || -> OrgDefinition {
+            let (_, body) = org_vectors()
+                .into_iter()
+                .find(|(one, _)| one == "orgInUnits")
+                .unwrap();
+            serde_json::from_value(body).unwrap()
+        };
+        let needs = |definition: &OrgDefinition| {
+            Capability::used_by(definition).contains(&Capability::AgentUnitKeys)
+        };
+        assert!(!needs(&in_units()), "an org with none of them");
+        let mut delegated = in_units();
+        delegated.root.agent_delegations = vec![AgentDelegation::new(
+            id("ops"),
+            id("scout"),
+            AccountKey::from_seed([1; 32]).public(),
+        )];
+        assert!(needs(&delegated), "a delegation");
+        assert!(
+            needs(&in_units().with_retired_agents(vec![id("old")])),
+            "a retired agent id"
+        );
+        let mut unit_added = in_units();
+        let first = unit_added
+            .units_mut()
+            .remove(0)
+            .with_added_by(Some(id("scout")));
+        unit_added.units_mut().insert(0, first);
+        assert!(needs(&unit_added), "a unit that was added by a key");
+        let agent = Agent::new(id("helper"), "Helper", None).with_added_by(Some(id("scout")));
+        assert!(
+            needs(&in_units().with_agents(vec![agent])),
+            "an agent that was added by a key"
+        );
+        let mut external_added = in_units();
+        external_added.externals.push(External {
+            id: id("courier"),
+            label: "Courier".into(),
+            ask_about: vec![],
+            relays: vec![id("alice")],
+            added_by: Some(id("scout")),
+        });
+        assert!(
+            needs(&external_added),
+            "an external party that was added by a key"
+        );
+    }
+
     #[test]
     fn no_optional_field_of_the_definition_goes_without_a_capability() {
         let mut found = BTreeSet::new();
