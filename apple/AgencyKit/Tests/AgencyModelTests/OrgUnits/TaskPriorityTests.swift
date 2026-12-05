@@ -25,7 +25,7 @@ private final class Signer: DeskSigner, @unchecked Sendable {
     func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
         if let fails { throw fails }
         let number = lock.withLock { () -> Int in count += 1; return count }
-        let envelope = decision.envelope(id: String(format: "%032x", number), account: "alice", at: "2026-11-24T12:00:00Z")
+        let envelope = decision.envelope(id: String(format: "%032x", number), account: "alice", at: Timestamp.string(from: Date()))
         try envelope.validate()
         return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
     }
