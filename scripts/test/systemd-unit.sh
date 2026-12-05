@@ -67,6 +67,8 @@ if command -v systemd-analyze >/dev/null 2>&1; then
   echo '{}' > "$plain/data/config.json"
   cp "$work/bin dir/agency" "$plain/agency"
   scripts/systemd-unit.sh --agency "$plain/agency" --dir "$plain/data" --out "$plain/agency-node.service" >/dev/null
+  # systemd-analyze --user needs a runtime directory of its own: a login session has one, a container does not.
+  if [ -z "${XDG_RUNTIME_DIR:-}" ]; then XDG_RUNTIME_DIR="$work/runtime"; mkdir -p -m 700 "$XDG_RUNTIME_DIR"; export XDG_RUNTIME_DIR; fi
   systemd-analyze --user verify "$plain/agency-node.service" || { echo "FAIL: systemd-analyze refused the unit" >&2; failures=$((failures + 1)); }
 fi
 
