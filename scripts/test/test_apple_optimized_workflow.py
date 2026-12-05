@@ -29,6 +29,20 @@ class ThePullRequestRunsTheDebugBuildOnly(unittest.TestCase):
         self.assertEqual([command for command in found if 'swift test' in command], ['swift test'])
         self.assertNotIn('-c release', ' '.join(found))
 
+    def test_the_size_of_the_fuzz_is_chosen_before_swift_test_from_the_event_and_the_base_of_the_pull_request(self) -> None:
+        steps = load('apple.yml')['jobs']['apple-package']['steps']
+        index = next(i for i, step in enumerate(steps) if 'fuzz-size.sh' in step.get('run', ''))
+        self.assertLess(index, next(i for i, step in enumerate(steps) if step.get('run', '').strip() == 'swift test'))
+        self.assertEqual(steps[index]['env'], {'EVENT': '${{ github.event_name }}', 'BASE': '${{ github.event.pull_request.base.sha }}'})
+        self.assertIn('>> "$GITHUB_ENV"', steps[index]['run'])
+        self.assertIn('|| echo', steps[index]['run'], 'a script that fails leaves the whole fuzz, not a failed job and not a smoke')
+        self.assertEqual(steps[index]['working-directory'], '.', 'the script reads paths of the repository')
+
+    def test_the_optimized_build_sets_no_size_for_the_fuzz_so_it_runs_all_of_it(self) -> None:
+        text = (WORKFLOWS / 'apple-optimized.yml').read_text()
+        self.assertNotIn('AGENCY_FUZZ', text)
+        self.assertNotIn('fuzz-size', text)
+
     def test_no_job_called_from_a_pull_request_runs_the_optimized_build(self) -> None:
         for path in sorted(WORKFLOWS.glob('*.yml')):
             if path.name == 'apple-optimized.yml':
