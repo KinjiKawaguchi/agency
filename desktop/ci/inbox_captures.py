@@ -24,9 +24,12 @@ def fixture(name):
 
 
 def me(state):
-    """The viewer, with changes held for the root key unless the inbox is to be empty."""
+    """The viewer, with changes held for the root key unless the inbox is to be empty. In `partial` the viewer is
+    also in team `web`, whose read fails."""
     body = fixture("me.json")
     body["rootChanges"] = [] if state == "empty" else fixture("me-root-changes.json")["rootChanges"]
+    if state == "partial":
+        body["orgs"][0]["teams"].append({"id": "web", "label": "Web"})
     return body
 
 
@@ -81,6 +84,8 @@ class Node(http.server.BaseHTTPRequestHandler):
             body = me(state)
         elif self.path == "/api/orgs/acme/teams/app/view":
             body = team(state)
+        elif self.path == "/api/orgs/acme/teams/web/view" and state == "partial":
+            code = 503
         else:
             code = 404
         data = json.dumps(body if body is not None else {"error": "fixture"}).encode()
@@ -269,9 +274,10 @@ def main():
     captured = []
     try:
         for locale in ["en", "ja"]:
-            for theme in ["light", "dark"]:
-                for width in [390, 1000, 1560]:
-                    captured.append(capture(address, "ready", locale, theme, width))
+            for state in ["ready", "partial"]:
+                for theme in ["light", "dark"]:
+                    for width in [390, 1000, 1560]:
+                        captured.append(capture(address, state, locale, theme, width))
             for state in ["loading", "empty", "refused", "other"]:
                 captured.append(capture(address, state, locale, "light", 1000))
             captured.append(capture(closed, "unreachable", locale, "light", 1000))

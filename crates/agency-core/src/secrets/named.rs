@@ -72,6 +72,50 @@ pub(super) fn has_basic_credentials(text: &str) -> bool {
     })
 }
 
+/// A URL with a user and a password: a scheme (a letter, then letters, digits, `+`, `.` or `-`), `://`, a user, `:`, a
+/// password of at least one character, and `@`, none of them white space, `/`, `?`, `#` or `@`. A URL with a user and
+/// no password (`ssh://git@host`) is let through, and so is one whose user and password are both example words
+/// ([`EXAMPLE_USERS`], [`EXAMPLE_PASSWORDS`]: `user:pass`, `foo:bar`), as a setup is explained with.
+pub(super) fn has_url_credentials(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let is_scheme = |byte: &u8| byte.is_ascii_alphanumeric() || b"+.-".contains(byte);
+    (0..bytes.len())
+        .filter(|at| bytes[*at..].starts_with(b"://"))
+        .any(|at| {
+            let scheme = bytes[..at]
+                .iter()
+                .rev()
+                .take_while(|byte| is_scheme(byte))
+                .count();
+            let has_scheme = bytes[at - scheme..at].iter().any(u8::is_ascii_alphabetic);
+            let rest = &text[at + 3..];
+            let userinfo = rest
+                .split(|char: char| char.is_whitespace() || "/?#@".contains(char))
+                .next()
+                .unwrap_or_default();
+            let has_password = userinfo.split_once(':').is_some_and(|(user, password)| {
+                !password.is_empty() && !is_example(user, password)
+            });
+            has_scheme && has_password && rest[userinfo.len()..].starts_with('@')
+        })
+}
+
+/// The users of a URL an example is written with: none, a placeholder, or a name examples use.
+const EXAMPLE_USERS: [&str; 13] = [
+    "", "user", "username", "name", "a", "x", "foo", "me", "root", "admin", "alice", "bob", "test",
+];
+
+/// The passwords of a URL an example is written with: a placeholder, or a word examples use.
+const EXAMPLE_PASSWORDS: [&str; 13] = [
+    "pass", "password", "passwd", "pw", "secret", "b", "x", "bar", "foobar", "root", "admin",
+    "test", "changeme",
+];
+
+/// Whether a URL's user and password are both example words.
+fn is_example(user: &str, password: &str) -> bool {
+    EXAMPLE_USERS.contains(&user) && EXAMPLE_PASSWORDS.contains(&password)
+}
+
 /// Standard base64 decoded, with no padding and the bits that make no whole byte dropped.
 fn decoded_base64(encoded: &[u8]) -> Vec<u8> {
     let value = |byte: u8| match byte {
