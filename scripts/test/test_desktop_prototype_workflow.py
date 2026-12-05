@@ -22,10 +22,16 @@ class TheMutantsStepSkipsTheTrain(unittest.TestCase):
     def test_it_is_skipped_on_a_train_branch_and_still_needs_the_steps_before_it_to_pass(self) -> None:
         self.assertEqual(step('Run deciding-line mutants')['if'], self.CONDITION)
 
-    def test_only_that_step_is_left_out_of_the_train(self) -> None:
+    def test_the_capture_of_the_rendering_is_left_out_of_the_train_and_keeps_its_other_conditions(self) -> None:
+        condition = step('Capture Linux rendering')['if']
+        self.assertIn("!startsWith(github.head_ref, 'train/')", condition)
+        for kept in ("!cancelled()", "runner.os == 'Linux'", "steps.build.outcome == 'success'"):
+            self.assertIn(kept, condition)
+
+    def test_only_those_two_steps_are_left_out_of_the_train(self) -> None:
         for candidate in JOB['steps']:
             with self.subTest(candidate.get('name') or candidate.get('uses')):
-                if candidate.get('name') != 'Run deciding-line mutants':
+                if candidate.get('name') not in ('Run deciding-line mutants', 'Capture Linux rendering'):
                     self.assertNotIn("'train/'", str(candidate.get('if', '')))
 
     def test_the_other_mutants_and_checks_still_run_on_a_train(self) -> None:
