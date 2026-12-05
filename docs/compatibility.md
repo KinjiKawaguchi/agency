@@ -93,7 +93,7 @@ A new layout of one kind can come alone, and then it is announced by a capabilit
 The runtime lists what it speaks in `describe` (`runtimes`, `ops`), and the node checks that list before every other call.
 
 May change without a new version:
-- **A new optional op.** The runtime lists it in `ops`; the node calls it only then, and treats its absence as "not reported" (for example `tokenUsage`, `activity`).
+- **A new optional op.** The runtime lists it in `ops`; the node calls it only then, and treats its absence as "not reported" (for example `tokenUsage`, `activity`, `members`).
 - **A new optional field**, in a node's input (for example `byParticipant` in `decide`) or in a runtime's answer (for example `version` in `describe`, the harness release). Both sides ignore unknown fields.
 - **A new value of an existing enum.** It is breaking for a reader that does not know it. The node therefore maps an unknown value to a safe default where one exists, and otherwise refuses the view (503) without crashing. The runtime adds such a value only after the node release that knows it.
 
