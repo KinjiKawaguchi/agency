@@ -258,8 +258,11 @@ fetch FAKE_HTTP_ERROR=1
 mentions "the tool is fetched over https, pinned by version" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/" "$(cat "$work/curl.log")"
 mentions "the failing HTTP status is an error" "--fail-with-body" "$(cat "$work/curl.log")"
 mentions "only https" "--proto =https" "$(cat "$work/curl.log")"
-printf '#!/bin/sh\nexit 0\n' > "$work/shims/sha256sum"
+# A sha256sum that accepts every file. It reads its input like the real one: the script writes the pin into a pipe under pipefail, and a shim that exits first
+# makes that write fail with SIGPIPE, which fails the script now and then.
+printf '#!/bin/sh\ncat > /dev/null\nexit 0\n' > "$work/shims/sha256sum"
 chmod +x "$work/shims/sha256sum"
+(set -o pipefail; head -c 1000000 /dev/zero | "$work/shims/sha256sum") || fail "the sha256sum shim leaves its input unread"
 fetch FAKE_BODY="a tool"
 expect "a download that matches its pin is kept" "$status" 0
 [ -x "$work/tools/appimagetool" ] || fail "the tool is not executable"
