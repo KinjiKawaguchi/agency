@@ -4,6 +4,7 @@ use crate::error::Result;
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 
+mod diagnostics;
 mod keys;
 mod notices;
 mod peers;
@@ -11,6 +12,7 @@ mod runtime;
 mod sources;
 mod store;
 
+pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
