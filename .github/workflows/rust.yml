@@ -12,6 +12,10 @@ permissions:
 jobs:
   test:
     runs-on: ${{ (vars.LINUX_RUNNER == 'freccia-linux' || (vars.LINUX_RUNNER == 'trains' && startsWith(github.head_ref, 'train/'))) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    env:
+      # The test binaries carry the line numbers of a backtrace and no more: with every variable's debug information, the build of the tests (more
+      # than 260 binaries) takes a third longer and the target directory is more than twice as large.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,12 +27,15 @@ jobs:
           components: clippy, rustfmt
           shared-key: rust
       - run: cargo fmt --all -- --check
-      # A test that fails is run once more. One that then passes is a flake: the run stays green and the
-      # summary below names it, so it is seen and not left to come back.
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest@0.9.152
+      # Every test binary runs at once (cargo-nextest), a test in a process of its own. A test that fails is run once more. One that then passes is
+      # a flake: the run stays green and the summary below names it, so it is seen and not left to come back.
       - name: Run the tests
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-rust.txt
-        run: scripts/ci/cargo-test-retry.sh --workspace --locked
+        run: scripts/ci/nextest-retry.sh --workspace --locked
       - name: Show the tests that passed only on a retry
         if: always()
         uses: ./.github/actions/flaky-summary
