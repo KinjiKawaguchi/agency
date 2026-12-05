@@ -75,6 +75,21 @@ final class CountingMessageSigner: DeviceSigner, @unchecked Sendable {
     }
 }
 
+/// This device's key, which does not sign: the confirmation was cancelled, Face ID is locked, or the system said something else.
+final class FailingMessageSigner: DeviceSigner, @unchecked Sendable {
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
+    let inner: CountingMessageSigner
+    let failure: SigningFailure
+
+    init(inner: CountingMessageSigner, failure: SigningFailure) {
+        self.inner = inner
+        self.failure = failure
+    }
+
+    var publicKey: DevicePublicKey { inner.publicKey }
+    func sign(_ text: Data, reason: String) async throws -> Data { throw failure }
+}
+
 /// This device's key, held back until it is released: the owner has not yet answered Face ID. Once released it signs whoever asks, so a test that wrongly lets a
 /// second call through ends with two signatures and not with a hang.
 final class GatedMessageSigner: DeviceSigner, @unchecked Sendable {
