@@ -3,7 +3,7 @@ name: pr
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
 # reusable workflow, and `pr-result` says whether every area that was picked passed. It runs beside ci.yml, which still runs everything and
 # whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
-# The mutation and proof areas report beside pr-result and are not waited for; merge_group is not listened to
+# The proof and macOS areas report beside pr-result and are not waited for; merge_group is not listened to
 # (no queue is used: the merge daemon's trains are pull requests).
 #
 # A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
@@ -46,7 +46,6 @@ jobs:
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
       desktop: ${{ steps.pick.outputs.desktop }}
-      mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
       macos: ${{ steps.pick.outputs.macos }}
     steps:
@@ -134,18 +133,8 @@ jobs:
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-windows-installer.yml
 
-  # The mutants, the proofs and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner)
-  # and does not look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
-  area-mutation-rust:
-    needs: changes
-    if: needs.changes.outputs.mutation == 'true'
-    uses: ./.github/workflows/mutation-rust.yml
-
-  area-mutation-web:
-    needs: changes
-    if: needs.changes.outputs.mutation == 'true'
-    uses: ./.github/workflows/mutation-web.yml
-
+  # The proofs and the macOS tests report and do not judge: pr-result does not wait for them (they take long, or wait for a macOS runner) and does
+  # not look at them. The mutants are not run here: mutation-rust.yml and mutation-web.yml run them every night on what main took in.
   area-proofs-kani:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'

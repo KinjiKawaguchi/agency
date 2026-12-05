@@ -33,11 +33,11 @@ class MutationRustWorkflow(unittest.TestCase):
 
     def test_the_plan_publishes_the_shards_its_script_prints(self) -> None:
         plan = self.jobs['plan']
-        self.assertEqual(plan['outputs'], {'shards': '${{ steps.shards.outputs.shards }}'})
+        self.assertEqual(plan['outputs'], {'base': '${{ steps.base.outputs.base }}', 'shards': '${{ steps.shards.outputs.shards }}'})
         step = next(step for step in plan['steps'] if step.get('id') == 'shards')
-        self.assertIn('scripts/ci/mutants-shards.sh "origin/${BASE_REF}"', step['run'])
+        self.assertIn('scripts/ci/mutants-shards.sh "${BASE}"', step['run'])
         self.assertIn('tee -a "$GITHUB_OUTPUT"', step['run'])
-        self.assertEqual(step['env']['BASE_REF'], '${{ github.base_ref }}')
+        self.assertEqual(step['env']['BASE'], '${{ steps.base.outputs.base }}')
 
     def run_plan_step(self, script: str) -> tuple[int, str]:
         """Runs the plan step as a runner does (`bash -e {0}`, no pipefail of its own) with `script` in place of mutants-shards.sh."""
@@ -49,7 +49,7 @@ class MutationRustWorkflow(unittest.TestCase):
             tool.chmod(0o755)
             output = Path(folder) / 'output'
             output.touch()
-            env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'BASE_REF': 'main'}
+            env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'BASE': 'main'}
             done = subprocess.run(['bash', '-e', '-c', step['run']], cwd=folder, env=env, capture_output=True, text=True)
             return done.returncode, output.read_text()
 
@@ -69,10 +69,7 @@ class MutationRustWorkflow(unittest.TestCase):
         self.assertEqual(shard_env['MUTANTS_SHARD'], '${{ matrix.shard }}')
         self.assertEqual(shard_env['MUTANTS_MINUTES'], 20)
 
-    def test_the_plan_and_the_shards_are_set_up_alike_and_both_leave_out_the_trains(self) -> None:
-        for name in ('plan', 'mutation-rust'):
-            with self.subTest(job=name):
-                self.assertEqual(self.jobs[name]['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+    def test_the_plan_and_the_shards_are_set_up_alike(self) -> None:
         plan_steps = [step.get('uses', '').split('@')[0] for step in self.jobs['plan']['steps']]
         shard_steps = [step.get('uses', '').split('@')[0] for step in self.jobs['mutation-rust']['steps']]
         self.assertEqual([step for step in shard_steps if step], [step for step in plan_steps if step], 'the plan counts mutants as the shards will take them')
@@ -101,7 +98,8 @@ class ClientProtocolJob(unittest.TestCase):
         self.assertEqual(env['MUTANTS_ROOT'], 'crates/agency-client-protocol')
         self.assertEqual((env['MUTANTS_MINUTES'], env['MUTANTS_BLOCKING']), (20, 1))
         self.assertNotIn('MUTANTS_SHARD', env, 'the crate is judged in one share')
-        self.assertEqual(self.mutate_step()['run'], 'scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"')
+        self.assertEqual(self.mutate_step()['run'], 'scripts/ci/mutants-in-diff.sh "${BASE}"')
+        self.assertEqual(self.mutate_step()['env']['BASE'], '${{ needs.plan.outputs.base }}')
         self.assertTrue((ROOT / 'crates' / 'agency-client-protocol' / 'Cargo.toml').is_file(), 'MUTANTS_ROOT names a directory that is there')
         self.assertIn('[workspace]', (ROOT / 'crates' / 'agency-client-protocol' / 'Cargo.toml').read_text(), 'it is a workspace of its own, which is why it needs a run')
 
@@ -110,8 +108,8 @@ class ClientProtocolJob(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertNotIn('MUTANTS_ROOT', yaml.safe_dump(self.document['jobs'][name]))
 
-    def test_the_trains_are_left_out_as_in_the_other_jobs(self) -> None:
-        self.assertEqual(self.job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+    def test_it_reads_the_base_the_plan_found_and_does_not_find_one_of_its_own(self) -> None:
+        self.assertEqual(self.job['needs'], 'plan')
 
     def test_the_name_is_one_the_merge_daemon_lists_as_advisory_and_unlike_the_others(self) -> None:
         listed = [line.strip() for line in ADVISORY.read_text().splitlines() if line.strip() and not line.strip().startswith('#')]
@@ -122,7 +120,7 @@ class ClientProtocolJob(unittest.TestCase):
     def test_everything_after_the_look_at_the_diff_waits_for_a_change_to_the_crate(self) -> None:
         look = next(step for step in self.steps if step.get('id') == 'touched')
         self.assertIn("crates/agency-client-protocol/**.rs", look['run'])
-        self.assertIn('origin/${BASE_REF}...HEAD', look['run'])
+        self.assertIn('"${BASE:?}...HEAD"', look['run'])
         index = self.steps.index(look)
         for step in self.steps[index + 1:]:
             with self.subTest(step=step.get('name') or step.get('uses')):
@@ -152,7 +150,7 @@ class ClientProtocolJob(unittest.TestCase):
                     output, summary = Path(folder) / 'output', Path(folder) / 'summary'
                     output.write_text('')
                     summary.write_text('')
-                    env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary), 'BASE_REF': 'main'}
+                    env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary), 'BASE': 'main'}
                     subprocess.run(['bash', '-e', '-c', look['run']], cwd=repo, env=env, check=True, capture_output=True, text=True)
                     self.assertEqual(output.read_text(), f'any={expected}\n')
                     self.assertEqual('changes no Rust line of crates/agency-client-protocol' in summary.read_text(), expected == 'false')
@@ -171,12 +169,12 @@ class ClientProtocolJob(unittest.TestCase):
             (repo / 'crates' / 'agency-client-protocol' / 'src' / 'lib.rs').write_text('fn a() {}\n')
             git('add', '-A')
             git('commit', '-q', '-m', 'change')
-            for base, wanted in (('main', 0), ('', 1), ('gone', 1)):
+            for base, wanted in (('origin/main', 0), ('', 1), ('gone', 1)):
                 with self.subTest(base=base):
                     output, summary = Path(folder) / 'output', Path(folder) / 'summary'
                     output.write_text('')
                     summary.write_text('')
-                    env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary), 'BASE_REF': base}
+                    env = {**os.environ, 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary), 'BASE': base}
                     done = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', look['run']], cwd=repo, env=env, capture_output=True, text=True)
                     self.assertEqual(done.returncode == 0, wanted == 0, done.stderr)
                     self.assertEqual(output.read_text(), 'any=true\n' if wanted == 0 else '', 'a failed diff names no answer')
@@ -189,11 +187,6 @@ class ClientProtocolJob(unittest.TestCase):
         self.assertEqual(install['with'], {'tool': 'cargo-mutants@27.1.0'})
         self.assertIn(install['uses'], other, 'the same pinned action as the other jobs')
         self.assertEqual(uses['./.github/actions/setup-rust']['with'], {'cache': 'false'})
-
-    def test_a_change_to_the_script_or_the_workflow_starts_it_as_it_starts_the_other_jobs(self) -> None:
-        paths = self.document[True]['pull_request']['paths'] if True in self.document else self.document['on']['pull_request']['paths']
-        for path in ('**.rs', 'scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants_unjudged.py', '.github/workflows/mutation-rust.yml'):
-            self.assertIn(path, paths)
 
 
 if __name__ == '__main__':

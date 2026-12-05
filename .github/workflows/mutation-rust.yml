@@ -1,38 +1,39 @@
 name: mutation-rust
 
-# Mutation testing of the Rust lines a pull request changes (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
+# Mutation testing of the Rust lines the last day changed on main (agency#1736): cargo-mutants puts each of those lines wrong, one at a time, and the
 # tests must fail; the summary of each run names the mutants they let through. A survivor, a timeout, or a run that stopped at its limit with
-# mutants left makes the check red (MUTANTS_BLOCKING), so that the red check is the answer "not constrained" for whoever reads it (the machine that
-# sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has. The first share also goes red for an added line that no mutant is made of (a function under
-# `mutants::skip`, however spelled): it asks cargo-mutants which lines it makes mutants of (scripts/ci/mutants_unjudged.py).
+# mutants left makes the run red (MUTANTS_BLOCKING), so that the red run is the answer "not constrained" for whoever reads it. No check here is
+# required and the merge daemon lists it as advisory. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants_unjudged.py finds
+# the added lines that no mutant is made of (a function under `mutants::skip`, however spelled): it asks cargo-mutants which lines it makes mutants of.
+#
+# It runs when the queue is empty, at 03:00 in Tokyo (18:00 UTC), on main, and by hand. It is not part of a pull request's checks: a pull
+# request's author runs the mutants on their own lines before asking for a review (CLAUDE.md), and the runner minutes of a run on every head went
+# to the longest check there was. The lines judged are the ones main took in since the last commit older than 24 hours (scripts/ci/mutation-base.sh);
+# a run by hand takes a `base` of its own and judges the lines of its ref since it, so that a branch can be put through the same run.
+#
+# The jobs run on GitHub's hosted runners: a self-hosted job may be started only by a push, a pull request, a merge group or a run by hand
+# (scripts/test/self_hosted_routing.py, docs/ci-runners.md), and this is started by a schedule.
 #
 # The root run reaches the Cargo workspace at the top of the repository and no other. A workspace of its own below it has a job of its own
 # (`client-protocol`: crates/agency-client-protocol, MUTANTS_ROOT), since cargo-mutants runs in one workspace; desktop/ has none yet.
-#
-# This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
-  pull_request:
-    paths:
-      - '**.rs'
-      - Cargo.toml
-      - Cargo.lock
-      - .cargo/**
-      - scripts/ci/mutants-in-diff.sh
-      - scripts/ci/mutants_unjudged.py
-      - scripts/ci/rust-items/**
-      - scripts/test/mutants-unjudged/**
-      - scripts/test/test_mutants_unjudged_live.py
-      - scripts/ci/mutants-shards.sh
-      - .github/workflows/mutation-rust.yml
-      - '.github/actions/**'
-  workflow_call:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'The commit, branch or tag the lines are read against (empty: the last commit of main older than 24 hours)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
 
+# A night's run is not cancelled by a run by hand on the same ref, nor the other way round: each one is hours of work.
 concurrency:
-  group: mutation-rust-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: mutation-rust-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   # How many shards the change needs: a mutant takes 5 to 19 minutes (the workspace is built and tested again for each) and a shard stops at 20, so
@@ -40,11 +41,10 @@ jobs:
   # each mutant cost, and these numbers are set from it). The name is the one the merge daemon lists as advisory.
   plan:
     name: mutation-rust / plan
-    # The daemon's train drafts run the required checks and nothing else: each would start shards next to them.
-    if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      base: ${{ steps.base.outputs.base }}
       shards: ${{ steps.shards.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -58,20 +58,27 @@ jobs:
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-mutants@27.1.0
+      # The one base of the run: every job below reads the same commit, so that the shards take the mutants the plan counted.
+      - name: Find the commit the lines are read against
+        id: base
+        env:
+          REQUESTED_BASE: ${{ inputs.base }}
+        run: |
+          base="$(scripts/ci/mutation-base.sh "${REQUESTED_BASE}")"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
       - name: Count the mutants and set the shards
         id: shards
         env:
           MUTANTS_PER_SHARD: 2
           MUTANTS_MAX_SHARDS: 12
-          BASE_REF: ${{ github.base_ref }}
+          BASE: ${{ steps.base.outputs.base }}
         run: |
           set -o pipefail
-          scripts/ci/mutants-shards.sh "origin/${BASE_REF}" | tee -a "$GITHUB_OUTPUT"
+          scripts/ci/mutants-shards.sh "${BASE}" | tee -a "$GITHUB_OUTPUT"
 
   mutation-rust:
     needs: plan
-    if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -83,7 +90,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A pull request restores the cache of main and does not save one (see .github/actions/setup-rust). The key is the one the job of
+      # The run restores the cache of main and does not save one (see .github/actions/setup-rust). The key is the one the job of
       # rust.yml saves on main (`v0-rust-rust-...`), so that a shard does not build the workspace cold.
       - uses: ./.github/actions/setup-rust
         with:
@@ -102,16 +109,16 @@ jobs:
           MUTANTS_SHARD: ${{ matrix.shard }}
           MUTANTS_MINUTES: 20
           MUTANTS_BLOCKING: 1
-          BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
+          BASE: ${{ needs.plan.outputs.base }}
+        run: scripts/ci/mutants-in-diff.sh "${BASE}"
 
   # crates/agency-client-protocol has a [workspace] and a Cargo.lock of its own, so the run above never builds it and `--in-diff` finds none of its
   # lines. This job runs cargo-mutants in that directory on the lines of its files (MUTANTS_ROOT), in one share: the crate is small, and one that
   # needs more than the limit says so in the summary. The name is covered by the advisory `mutation-rust` the merge daemon lists.
   client-protocol:
     name: mutation-rust / client-protocol
-    if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    needs: plan
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -122,10 +129,10 @@ jobs:
       - name: Find out whether the change touches the crate
         id: touched
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE: ${{ needs.plan.outputs.base }}
         run: |
           # Its own statement: a diff that fails (a base that does not resolve) fails the step, and is not read as "no Rust line" inside a test.
-          changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
+          changed="$(git diff --name-only "${BASE:?}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
           if [ -n "${changed}" ]; then
             echo "any=true" >> "$GITHUB_OUTPUT"
           else
@@ -148,5 +155,5 @@ jobs:
           MUTANTS_ROOT: crates/agency-client-protocol
           MUTANTS_MINUTES: 20
           MUTANTS_BLOCKING: 1
-          BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
+          BASE: ${{ needs.plan.outputs.base }}
+        run: scripts/ci/mutants-in-diff.sh "${BASE}"

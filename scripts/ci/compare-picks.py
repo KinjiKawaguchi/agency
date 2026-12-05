@@ -6,10 +6,10 @@
 For each head of each pull request that pr.yml ran on it prints one row of a Markdown table:
 
   picked      the areas whose `area-<job>` jobs pr.yml ran (a skipped `area-<job>` is an area `changes` did not select). A run made before pr.yml
-              called the android, desktop, mutation, proofs and macos workflows reports six areas, and only those six are compared for it
-  recomputed  the areas pick-checks.py selects today for the same change (all eleven)
+              called the android, desktop, proofs and macos workflows reports six areas, and only those six are compared for it
+  recomputed  the areas pick-checks.py selects today for the same change (all ten)
   needed      the areas an old check says the change needed: a failing check of the old ci.yml jobs (`repo / ...`, `rust / ...`, ...), or a run
-              of an old workflow that a path filter starts (android, desktop, mutation, proofs)
+              of an old workflow that a path filter starts (android, desktop, proofs)
 
 A needed area that the recomputed pick does not hold is a wrong skip: the rule in pick-checks.py lets a change through without a check
 that the change needed. A picked area that differs from the recomputed one is drift: pr.yml ran another version of the rules, or on another
@@ -40,7 +40,6 @@ AREA_JOBS = {
     "repo": ("repo",), "rust": ("rust",), "apple": ("apple",), "web": ("web",), "e2e": ("e2e",), "workflows": ("workflows",),
     "android": ("android-client", "android-inbox", "android-protocol"),
     "desktop": ("desktop-prototype", "desktop-installer"),
-    "mutation": ("mutation-rust", "mutation-web"),
     "proofs": ("proofs-kani", "proofs-tla"),
     "macos": ("macos",),
 }
@@ -49,7 +48,6 @@ PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of 
 FILTERED_WORKFLOWS = {
     "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android", "android-release.yml": "android",
     "desktop-prototype.yml": "desktop", "desktop-release.yml": "desktop", "desktop-windows-installer.yml": "desktop",
-    "mutation-rust.yml": "mutation", "mutation-web.yml": "mutation",
     "proto-kani.yml": "proofs", "tla-model.yml": "proofs",
 }
 FAILED = {"failure", "timed_out", "startup_failure"}  # a cancelled run is a push that replaced the head, not a failed check

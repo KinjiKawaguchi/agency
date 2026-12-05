@@ -43,10 +43,9 @@ AREA_JOBS = {
     'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
 }
-# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants, a proof that fails), so `pr-result` does not
+# The areas that run beside and are not judged: they take long and report only (a proof that fails), so `pr-result` does not
 # wait for them and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
-    'mutation': ('area-mutation-rust', 'area-mutation-web'),
     'proofs': ('area-proofs-kani', 'area-proofs-tla'),
     'macos': ('area-macos',),
 }

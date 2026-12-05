@@ -1,37 +1,35 @@
 name: mutation-web
 
-# Mutation testing of the web client's lines a pull request changes (agency#1736): Stryker puts each of those lines wrong, one at a time, and the
-# tests must fail; the summary of the run names the mutants they let through. It reports and does not block: no check here is required, and a
+# Mutation testing of the web client's lines the last day changed on main (agency#1736): Stryker puts each of those lines wrong, one at a time, and
+# the tests must fail; the summary of the run names the mutants they let through. It reports and does not block: no check here is required, and a
 # survivor never stops a merge. web/scripts/mutate-diff.ts says how a run is set.
 #
-# This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
+# It runs when the queue is empty, at 03:00 in Tokyo (18:00 UTC), on main, and by hand; it is not part of a pull request's checks (see
+# mutation-rust.yml, which reads the same window: scripts/ci/mutation-base.sh). A run by hand takes a `base` of its own and judges the lines of
+# its ref since it. The job runs on a hosted runner, as mutation-rust.yml does: a schedule may not start a self-hosted job
+# (scripts/test/self_hosted_routing.py, docs/ci-runners.md).
 on:
-  pull_request:
-    paths:
-      - 'web/src/**'
-      - 'web/mutation/**'
-      - web/package.json
-      - web/package-lock.json
-      - web/stryker.config.json
-      - web/vitest.config.ts
-      - web/vitest.mutation.config.ts
-      - web/scripts/mutate-diff.ts
-      - .github/workflows/mutation-web.yml
-      - '.github/actions/**'
-  workflow_call:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'The commit, branch or tag the lines are read against (empty: the last commit of main older than 24 hours)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
 
+# A night's run is not cancelled by a run by hand on the same ref, nor the other way round.
 concurrency:
-  group: mutation-web-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: mutation-web-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   mutation-web:
-    # The daemon's train drafts run the required checks and nothing else.
-    if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     # The first run of all the web tests (web/stryker.config.json: dryRunTimeoutMinutes) comes before any mutant, which then take as long again.
     timeout-minutes: 60
     steps:
@@ -40,9 +38,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-web
+      - name: Find the commit the lines are read against
+        id: base
+        env:
+          REQUESTED_BASE: ${{ inputs.base }}
+        run: |
+          base="$(scripts/ci/mutation-base.sh "${REQUESTED_BASE}")"
+          echo "base=${base}" >> "$GITHUB_OUTPUT"
       - name: Put the changed lines wrong, one at a time
         working-directory: web
         env:
-          MUTATION_BASE: origin/${{ github.base_ref }}
+          MUTATION_BASE: ${{ steps.base.outputs.base }}
           MUTATION_MOST_LINES: 120
         run: node scripts/mutate-diff.ts

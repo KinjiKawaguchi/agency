@@ -85,9 +85,9 @@ class TenAreasTest(unittest.TestCase):
         self.assertEqual(list(COMPARE.reported_by_pr_yml(runs)), list(COMPARE.AREA_JOBS))
 
     def test_an_area_is_picked_when_any_job_of_it_ran(self):
-        runs = [run('changes')] + [run(f'area-{job}', 'skipped') for jobs in COMPARE.AREA_JOBS.values() for job in jobs if job != 'mutation-web']
-        runs.append(run('area-mutation-web / test'))
-        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['mutation'])
+        runs = [run('changes')] + [run(f'area-{job}', 'skipped') for jobs in COMPARE.AREA_JOBS.values() for job in jobs if job != 'proofs-tla']
+        runs.append(run('area-proofs-tla / test'))
+        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['proofs'])
 
     def test_a_run_made_before_the_four_were_called_reports_six_areas(self):
         runs = pr_yml({'web'})
@@ -107,10 +107,10 @@ class TenAreasTest(unittest.TestCase):
 
     def test_drift_is_read_for_the_areas_the_run_reported_on(self):
         picked = ['repo']
-        old = COMPARE.Row(7, 'a1b2c3d4', picked, ['repo', 'mutation'], {})
-        new = COMPARE.Row(7, 'a1b2c3d4', picked, ['repo', 'mutation'], {}, tuple(COMPARE.AREA_JOBS))
+        old = COMPARE.Row(7, 'a1b2c3d4', picked, ['repo', 'proofs'], {})
+        new = COMPARE.Row(7, 'a1b2c3d4', picked, ['repo', 'proofs'], {}, tuple(COMPARE.AREA_JOBS))
         self.assertEqual(COMPARE.drift(old), [])
-        self.assertEqual(COMPARE.drift(new), ['mutation'])
+        self.assertEqual(COMPARE.drift(new), ['proofs'])
 
     def test_compare_gives_a_row_the_areas_its_run_reported(self):
         gh = FakeRepo({'commits/h1/check-runs?per_page=100': pr_yml_of_ten({'repo'}), 'actions/runs?head_sha=h1&per_page=100': [],
@@ -135,8 +135,8 @@ class NeededAreasTest(unittest.TestCase):
         self.assertEqual(COMPARE.needed_areas([run('mutation-rust / plan', 'failure')], []), {})
 
     def test_an_old_workflow_that_a_path_filter_started_needs_its_area(self):
-        needed = COMPARE.needed_areas([], ['android-client.yml', 'desktop-release.yml', 'mutation-web.yml', 'tla-model.yml', 'ci.yml'])
-        self.assertEqual(needed, {'android': ['android-client.yml'], 'desktop': ['desktop-release.yml'], 'mutation': ['mutation-web.yml'],
+        needed = COMPARE.needed_areas([], ['android-client.yml', 'desktop-release.yml', 'tla-model.yml', 'ci.yml'])
+        self.assertEqual(needed, {'android': ['android-client.yml'], 'desktop': ['desktop-release.yml'],
                                   'proofs': ['tla-model.yml']})
 
     def test_every_workflow_is_one_the_picker_has_an_area_for(self):
@@ -150,7 +150,7 @@ class VerdictTest(unittest.TestCase):
         return COMPARE.Row(7, 'a1b2c3d4e5f6', picked, recomputed, needed)
 
     def test_ok_when_everything_needed_is_selected_and_nothing_drifted(self):
-        row = self.row(['repo'], ['repo', 'mutation'], {'mutation': ['mutation-rust.yml']})
+        row = self.row(['repo'], ['repo', 'proofs'], {'proofs': ['proto-kani.yml']})
         self.assertEqual((COMPARE.wrong_skips(row), COMPARE.drift(row), COMPARE.verdict(row)), ([], [], 'ok'))
 
     def test_a_needed_area_that_the_picker_does_not_select_is_a_wrong_skip_with_its_reason(self):
@@ -170,7 +170,7 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(COMPARE.drift(self.row(['repo'], ['repo', 'rust'], {})), ['rust'])
 
     def test_an_area_outside_the_six_is_no_drift(self):
-        self.assertEqual(COMPARE.drift(self.row(['repo'], ['repo', 'android', 'mutation'], {})), [])
+        self.assertEqual(COMPARE.drift(self.row(['repo'], ['repo', 'android', 'proofs'], {})), [])
 
     def test_a_row_without_the_run_or_the_change_is_not_compared(self):
         self.assertEqual(COMPARE.verdict(self.row(None, ['repo'], {})), 'not compared: pr.yml not finished or `changes` did not pass')
@@ -180,10 +180,10 @@ class VerdictTest(unittest.TestCase):
 
 class TableTest(unittest.TestCase):
     def test_a_row_is_written_with_the_areas_in_the_picker_order(self):
-        row = COMPARE.Row(1921, '1c1e9fac0000', ['repo', 'apple'], ['repo', 'desktop', 'apple'], {'mutation': ['mutation-rust.yml'], 'desktop': ['desktop-release.yml']})
+        row = COMPARE.Row(1921, '1c1e9fac0000', ['repo', 'apple'], ['repo', 'desktop', 'apple'], {'proofs': ['proto-kani.yml'], 'desktop': ['desktop-release.yml']})
         lines = COMPARE.table([row]).splitlines()
         self.assertEqual(lines[0], '| PR | head | picked by pr.yml | picks today | needed | verdict |')
-        self.assertEqual(lines[2], '| #1921 | `1c1e9fac` | repo, apple | apple, desktop, repo | desktop, mutation | WRONG SKIP mutation (mutation-rust.yml) |')
+        self.assertEqual(lines[2], '| #1921 | `1c1e9fac` | repo, apple | apple, desktop, repo | desktop, proofs | WRONG SKIP proofs (proto-kani.yml) |')
 
     def test_nothing_is_a_dash_and_an_unknown_is_a_question_mark(self):
         line = COMPARE.table([COMPARE.Row(2, 'ffff0000', None, [], {})]).splitlines()[2]

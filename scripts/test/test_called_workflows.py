@@ -13,7 +13,7 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # workflow calls them and the own triggers go.
 CALLABLE = (
     'android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'desktop-prototype.yml', 'desktop-windows-installer.yml',
-    'mutation-rust.yml', 'mutation-web.yml', 'proto-kani.yml', 'tla-model.yml',
+    'proto-kani.yml', 'tla-model.yml',
 )
 
 
@@ -45,12 +45,6 @@ class CalledWorkflowsTest(unittest.TestCase):
         for name in CALLABLE:
             with self.subTest(name):
                 self.assertIn('github.workflow', load(name)['concurrency']['group'])
-
-    def test_a_mutation_check_cannot_be_run_by_hand(self) -> None:
-        # It judges the lines a pull request changes against its base branch: a run by hand has neither.
-        for name in ('mutation-rust.yml', 'mutation-web.yml'):
-            with self.subTest(name):
-                self.assertNotIn('workflow_dispatch', triggers(load(name)))
 
 
 if __name__ == '__main__':

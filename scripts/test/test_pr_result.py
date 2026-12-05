@@ -34,8 +34,6 @@ WORKFLOW_OF = {
     'area-android-protocol': 'android-protocol.yml',
     'area-desktop-prototype': 'desktop-prototype.yml',
     'area-desktop-installer': 'desktop-windows-installer.yml',
-    'area-mutation-rust': 'mutation-rust.yml',
-    'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
     'area-macos': 'macos.yml',
@@ -113,7 +111,7 @@ class Verdict(unittest.TestCase):
                     self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'skipped'}))[0], 'a job of a picked area that was skipped')
                     self.assertFalse(RESULT.verdict(run_needs(set(), {job: 'success'}))[0], 'a job of an area not picked that ran')
 
-    def test_the_mutation_and_proof_areas_are_not_judged(self) -> None:
+    def test_the_proof_and_macos_areas_are_not_judged(self) -> None:
         for area, jobs in RESULT.ADVISORY_AREA_JOBS.items():
             with self.subTest(area=area):
                 needs = run_needs({'rust'})

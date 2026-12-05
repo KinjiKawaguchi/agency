@@ -1,4 +1,4 @@
-# cargo-mutants, run by .github/workflows/mutation-rust.yml on the Rust lines a pull request changes (scripts/ci/mutants-in-diff.sh).
+# cargo-mutants, run by .github/workflows/mutation-rust.yml every night on the Rust lines main took in, and by an author on their own lines (scripts/ci/mutants-in-diff.sh).
 #
 # What decides a line is often pinned by a test in another crate (a rule of agency-core is held by the Client API tests of agency-node), so a
 # mutant is tested against the whole workspace, not against the tests of its own crate.
