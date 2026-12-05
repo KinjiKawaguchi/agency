@@ -54,13 +54,16 @@ describe('readAgain', () => {
 })
 
 // A read that a screen reads with `useRead` is asked again from its button with `readAgain`: a refetch or an invalidation of it is the same to TanStack as a poll, and
-// `useReading` keeps the failure shown through it, so the button would seem to do nothing.
+// `useReading` keeps the failure shown through it, so the button would seem to do nothing. Only the button that asks a failed read again is held to it: a
+// screen that reads a list again after it changed it (a write's `onSettled`, a setting turned on) refreshes data it has, which `readAgain` leaves alone.
 const SOURCE = join(process.cwd(), 'src')
 const isSource = (name: string): boolean => /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name)
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sources(join(dir, entry.name)) : isSource(entry.name) ? [join(dir, entry.name)] : []))
 }
 const ASKS_AGAIN = /\b(?:invalidateQueries|refetchQueries|resetQueries)\(|\.refetch\(/
+const IS_RETRY = /\bon(?:Retry|TryAgain)=|\.(?:tryAgain|readAgain|retry)\b/
+const asksAgainToRetry = (line: string): boolean => ASKS_AGAIN.test(line) && IS_RETRY.test(line)
 
 describe('the screens that read with useRead', () => {
   const readers = sources(SOURCE).filter((file) => /from '[./]*\/?reading\/useRead'|from '\.\/useRead'/.test(readFileSync(file, 'utf8')) && !file.startsWith(join(SOURCE, 'reading')))
@@ -73,15 +76,21 @@ describe('the screens that read with useRead', () => {
     const found = readers.flatMap((file) =>
       readFileSync(file, 'utf8')
         .split('\n')
-        .flatMap((line, index) => (ASKS_AGAIN.test(line) ? [`${relative(SOURCE, file)}:${String(index + 1)} ${line.trim()}`] : [])),
+        .flatMap((line, index) => (asksAgainToRetry(line) ? [`${relative(SOURCE, file)}:${String(index + 1)} ${line.trim()}`] : [])),
     )
     expect(found).toEqual([])
   })
 
   it('would be found asking again another way', () => {
-    expect(ASKS_AGAIN.test('onClick={() => void queryClient.invalidateQueries({ queryKey })}')).toBe(true)
-    expect(ASKS_AGAIN.test('void client.refetchQueries({ queryKey })')).toBe(true)
-    expect(ASKS_AGAIN.test('onRetry={() => void read.refetch()}')).toBe(true)
-    expect(ASKS_AGAIN.test('onClick={() => void readAgain(queryClient, definition.queryKey)}')).toBe(false)
+    expect(asksAgainToRetry('<button onClick={() => void queryClient.invalidateQueries({ queryKey })}>{text.readAgain}</button>')).toBe(true)
+    expect(asksAgainToRetry('onTryAgain={() => void client.refetchQueries({ queryKey })}')).toBe(true)
+    expect(asksAgainToRetry('onRetry={() => void read.refetch()}')).toBe(true)
+    expect(asksAgainToRetry('<button onClick={() => void client.resetQueries({ queryKey })}>{words.retry}</button>')).toBe(true)
+    expect(asksAgainToRetry('onClick={() => void readAgain(queryClient, definition.queryKey)}>{text.readAgain}</button>')).toBe(false)
+  })
+
+  it('leave alone a read asked again because the screen changed what it reads', () => {
+    expect(asksAgainToRetry('onSettled: () => queryClient.invalidateQueries({ queryKey: DESTINATIONS_KEY }),')).toBe(false)
+    expect(asksAgainToRetry('void queryClient.invalidateQueries({ queryKey: DESTINATIONS_KEY })')).toBe(false)
   })
 })
