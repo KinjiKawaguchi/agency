@@ -1,0 +1,17 @@
+{
+  "treeLabel": "Tree of units",
+  "above": "Units above",
+  "loading": "Reading the units.",
+  "empty.title": "Nothing yet",
+  "empty.text": "Units appear here once the org has them.",
+  "oldNode.title": "The home node looks too old",
+  "oldNode.text": "It cannot give the org screen. Update the node, and it will show.",
+  "fold": "Fold {name}",
+  "unfold": "Open {name}",
+  "level": "Level {count}",
+  "showMore": "Show {shown} more ({rest} left)",
+  "moreAbove.one": "… 1 more level up",
+  "moreAbove.many": "… {count} more levels up",
+  "readFailed": "This page could not be loaded.",
+  "retry": "Read again"
+}
