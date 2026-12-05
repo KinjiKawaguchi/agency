@@ -88,6 +88,16 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
         1,
         "the second pass waits for the first wait to end"
     );
+    let down = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("b0"))
+        .unwrap();
+    assert_eq!(
+        down.error_code,
+        Some(agency_proto::reason::ReasonCode::CouldNotReach),
+        "{down:?}"
+    );
 
     bob.start().await;
     refresh(&alice.node).await.unwrap();
@@ -103,6 +113,16 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
         "sync reads at once, and the answer ends the wait"
     );
     assert!(waiting_lines(&alice.node).is_empty());
+    let up = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("b0"))
+        .unwrap();
+    assert_eq!(
+        (up.error, up.error_code),
+        (None, None),
+        "an answer ends the error and its code"
+    );
 }
 
 /// Bob hosts team b0 of acme, which alice places on his node; bob is then stopped and alice's read of b0 fails once.

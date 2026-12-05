@@ -119,6 +119,10 @@ fn vectors_match_testdata() {
         actual,
         [
             ("p256HighS", p256_high_s(&canonical_of(&comment).unwrap())),
+            (
+                "reasonCodes",
+                serde_json::json!(agency_proto::reason::ReasonCode::ALL),
+            ),
             ("plugins", plugin_vectors()),
             ("pluginKeptKey", plugin_kept_key()),
         ],

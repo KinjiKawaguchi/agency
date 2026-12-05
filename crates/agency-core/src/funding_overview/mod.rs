@@ -23,6 +23,7 @@ use agency_proto::clock::{Duration, OffsetDateTime};
 use agency_proto::funding_overview::{
     FundingNode, FundingOverview, NodeFundingEntry, NodeFundingState,
 };
+use agency_proto::reason::ReasonCode;
 use agency_proto::Id;
 use peer_words::{shown_of_home, shown_of_peer, Shown};
 use std::collections::BTreeMap;
@@ -184,7 +185,10 @@ async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
     while !waiting.is_empty() {
         let past_cap = waiting.split_off(budget.min(waiting.len()));
         for left in past_cap {
-            done.insert(left.origin, unreachable_for(CAP_REACHED));
+            done.insert(
+                left.origin,
+                unreachable_for(CAP_REACHED, ReasonCode::NotAsked),
+            );
         }
         budget -= waiting.len();
         let reads = waiting
@@ -231,13 +235,15 @@ fn offered(node: &Node, orgs: &Spellings) -> Result<(), NodeFundingState> {
         },
         None => NodeFundingState::Unreachable {
             reason: NOT_KNOWN.to_owned(),
+            code: Some(ReasonCode::NotAsked),
         },
     })
 }
 
-fn unreachable_for(reason: &str) -> Outcome {
+fn unreachable_for(reason: &str, code: ReasonCode) -> Outcome {
     Outcome::Other(NodeFundingState::Unreachable {
         reason: reason.to_owned(),
+        code: Some(code),
     })
 }
 
@@ -254,7 +260,11 @@ async fn read_in(node: &Node, org: &Id, origin: &str) -> Tried {
     match node.peers().get_funding(origin, &path, &auth).await {
         Ok(answer) => Tried::Answered(Outcome::Sources(shown_of_peer(answer))),
         Err(PeerError::Status { status: 404, .. }) => Tried::NotFound,
-        Err(PeerError::Status { .. }) => Tried::Answered(unreachable_for(REFUSED)),
-        Err(PeerError::Unreachable(_)) => Tried::Answered(unreachable_for(NO_ANSWER)),
+        Err(PeerError::Status { .. }) => {
+            Tried::Answered(unreachable_for(REFUSED, ReasonCode::Refused))
+        }
+        Err(PeerError::Unreachable(_)) => {
+            Tried::Answered(unreachable_for(NO_ANSWER, ReasonCode::CouldNotReach))
+        }
     }
 }
