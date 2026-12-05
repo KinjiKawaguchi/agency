@@ -40,7 +40,10 @@ CASES = {
     "test-attr": (None, "test-attr.rs.txt"),
     "cfg-test": (None, "cfg-test.rs.txt"),
     "file-test": (None, "file-test.rs.txt"),
+    "declarations": (None, "declarations.rs.txt"),
 }
+# Sources that only rust-items reads: cargo-mutants would follow their `mod x;` to a file the probe does not have, so there is no listing of them.
+ITEMS_ONLY = {"behaviour": "behaviour.rs.txt", "residual": "residual.rs.txt", "edges": "edges.rs.txt"}
 RUST_ITEMS = pathlib.Path(__file__).resolve().parents[1] / "ci" / "rust-items" / "Cargo.toml"
 MANIFEST = '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2021"\n\n[lib]\npath = "src/lib.rs"\n'
 
@@ -123,12 +126,81 @@ class TheMembersOfTheRootWorkspace(unittest.TestCase):
 class TheItemsOfTheHelper(unittest.TestCase):
     def test_it_finds_what_was_captured(self):
         with tempfile.TemporaryDirectory() as target:
-            for name, (_, after) in CASES.items():
+            for name, (_, after) in [*CASES.items(), *((name, (None, source)) for name, source in ITEMS_ONLY.items())]:
                 with self.subTest(name):
                     items = items_with_rust_items(after, target)
                     if os.environ.get("AGENCY_WRITE_MUTANTS_FIXTURES") == "1":
                         (CAPTURED / f"{name}.items.json").write_text(json.dumps(items, indent=1, sort_keys=True) + "\n")
                     self.assertEqual(items, json.loads((CAPTURED / f"{name}.items.json").read_text()))
+
+
+def declared_lines(source: str, target: str) -> list[tuple[int, int]]:
+    """The first and last line of each span of declarations that scripts/ci/rust-items finds in `source`, written as `src/lib.rs`, in order."""
+    with tempfile.TemporaryDirectory() as folder:
+        crate = pathlib.Path(folder)
+        (crate / "src").mkdir()
+        (crate / "src" / "lib.rs").write_text(source)
+        done = subprocess.run(["cargo", "run", "--quiet", "--locked", "--manifest-path", str(RUST_ITEMS), "--", "src/lib.rs"],
+                              cwd=crate, env={**os.environ, "CARGO_TARGET_DIR": target}, check=True, capture_output=True, text=True)
+        return sorted((span["start"][0], span["end"][0]) for span in json.loads(done.stdout)["src/lib.rs"]["declarations"])
+
+
+@unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
+class TheDeclarationsOfTheHelper(unittest.TestCase):
+    """Code is never taken for a declaration because it shares a line with one."""
+
+    def declared(self, source: str) -> list[tuple[int, int]]:
+        with tempfile.TemporaryDirectory() as target:
+            return declared_lines(source, target)
+
+    def test_a_mod_with_no_body_and_no_attribute_is_a_declaration(self):
+        self.assertEqual(self.declared("pub mod outer;\n"), [(1, 1)])
+
+    def test_an_impl_with_a_body_on_one_line_declares_nothing(self):
+        self.assertEqual(self.declared("impl A { pub fn a(&self) -> bool { true } }\n"), [])
+
+    def test_a_member_on_the_line_of_the_opening_brace_keeps_that_line_out_of_the_header(self):
+        self.assertEqual(self.declared("impl A\n    for B\n{ fn a(&self) -> bool { true }\n}\n"), [(1, 2), (4, 4)])
+
+    def test_a_member_that_ends_on_the_line_of_the_closing_brace_keeps_that_line_out(self):
+        self.assertEqual(self.declared("impl A {\n    fn a(&self) -> bool {\n        true\n    } }\n"), [(1, 1)])
+
+    def test_an_impl_with_no_member_is_a_marker_and_declares_nothing(self):
+        self.assertEqual(self.declared("impl A {}\nimpl Eq for B {}\n"), [])
+
+    def test_a_use_is_skipped_unless_it_renames_or_takes_a_glob(self):
+        self.assertEqual(self.declared("use a::{b, c as d};\nuse e::*;\nuse f::g;\npub use h::{i, j};\n"), [(3, 3), (4, 4)])
+
+    def test_a_use_with_an_attribute_on_its_own_line_is_skipped_and_one_with_it_on_the_same_line_is_not(self):
+        self.assertEqual(self.declared("#[cfg(x)]\nuse a::b;\n#[cfg(y)] use c::d;\n"), [(2, 2)])
+
+    def test_a_tuple_struct_is_skipped_when_its_types_are_names_and_it_has_no_attribute_or_default(self):
+        source = "pub struct A(u8, String);\npub struct B([u8; 2]);\n#[derive(Debug)]\npub struct C(u8);\npub struct D<T = u8>(T);\npub struct E;\n"
+        self.assertEqual(self.declared(source), [(1, 1), (6, 6)])
+
+    def test_a_doc_comment_is_not_an_attribute_and_any_other_attribute_is(self):
+        self.assertEqual(self.declared("/// text\npub struct A {\n    pub x: u8,\n}\n"), [(1, 2), (3, 3), (4, 4)])
+        self.assertEqual(self.declared("#[derive(Debug)]\npub struct A {\n    pub x: u8,\n}\n"), [(3, 3), (4, 4)])
+
+    def test_a_default_parameter_and_a_where_clause_keep_the_header_out_and_the_closing_brace_stays(self):
+        self.assertEqual(self.declared("pub struct A<T = u8> {\n    pub x: T,\n}\npub struct B<T>\nwhere\n    T: C,\n{\n    pub x: T,\n}\n"),
+                         [(2, 2), (3, 3), (8, 8), (9, 9)])
+
+    def test_a_field_with_a_length_a_macro_or_an_associated_binding_is_not_skipped(self):
+        source = "pub struct A {\n    pub a: [u8; 4],\n    pub b: m!(),\n    pub c: Box<dyn Iterator<Item = u8>>,\n    pub d: Vec<u8>,\n}\n"
+        self.assertEqual(self.declared(source), [(1, 1), (5, 5), (6, 6)])
+
+    def test_a_field_with_an_attribute_on_its_own_line_is_skipped_and_one_with_it_on_the_same_line_is_not(self):
+        self.assertEqual(self.declared("pub struct A {\n    #[serde(skip)]\n    pub a: u8,\n    #[serde(skip)] pub b: u8,\n}\n"), [(1, 1), (3, 3), (5, 5)])
+
+    def test_a_variant_with_a_discriminant_is_not_skipped_and_one_with_types_is(self):
+        self.assertEqual(self.declared("pub enum E {\n    A = 1,\n    B,\n    C(u8, String),\n    D([u8; 2]),\n}\n"), [(1, 1), (3, 3), (4, 4), (6, 6)])
+
+    def test_an_unsafe_impl_and_an_unsafe_trait_keep_their_headers_out(self):
+        self.assertEqual(self.declared("unsafe impl Send for A {\n    fn f(&self) {}\n}\nunsafe trait B {\n    fn g(&self);\n}\n"), [(3, 3), (6, 6)])
+
+    def test_a_mod_with_no_body_is_skipped_unless_an_attribute_is_on_it(self):
+        self.assertEqual(self.declared("#[path = \"a.rs\"]\nmod a;\n#[cfg(x)]\nmod b {\n}\npub mod c;\n"), [(5, 5), (6, 6)])
 
 
 if __name__ == "__main__":

@@ -40,12 +40,14 @@ fn a_version_unmarked_or_marked_by_another_key_is_refused() {
     let signed = unit_signed(&base(), add_web);
     let unmarked = SignedOrg {
         sequence: None,
+        note: None,
         ..signed.clone()
     };
     assert!(refused(&unmarked).contains("marked"));
     let by_another = mark(
         SignedOrg {
             sequence: None,
+            note: None,
             ..signed
         },
         &AccountKey::from_seed([0x41; 32]),

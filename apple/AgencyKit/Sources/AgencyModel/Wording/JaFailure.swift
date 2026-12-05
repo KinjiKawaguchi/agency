@@ -26,6 +26,14 @@ extension Ja {
         /// A conversation that the app never asked the node for: its key is not one the node could have given.
         public static let noSuchConversation = "この会話はありません。"
 
+        /// The key of this device is locked with Face ID or Touch ID, which the system has locked after attempts that did not match: the passcode of the device turns it back on.
+        /// `biometry` is "Face ID" or "Touch ID", `device` is "iPhone" or "iPad".
+        public static func biometryLocked(biometry: String, device: String) -> String {
+            "\(biometry) が使えなくなっています。\(device) のパスコードを入力して使えるようにしてから、もう一度送ってください。"
+        }
+        /// The device key did not sign and the system's reason is not one the app has words for.
+        public static let couldNotSign = "署名できませんでした。何も送っていません。もう一度試してください。"
+
         /// This phone's key could not be made.
         public static let noSecureEnclave = "この機種には Secure Enclave がありません。"
         public static func keyProtectionNotSet(_ reason: String) -> String { "鍵の保護を設定できませんでした: \(reason)" }
