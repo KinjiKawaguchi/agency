@@ -51,7 +51,7 @@ public struct DeskScreen: View {
                 #endif
                 .navigationDestination(for: String.self) { id in
                     RequestDetailScreen(
-                        store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
+                        store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
                         itemID: id, onMoveOn: moveOn
                     )
                     #if os(iOS)
@@ -73,9 +73,9 @@ public struct DeskScreen: View {
             await pairing?.refresh()
             await store.refresh()
         }
-        // A phone waiting to be approved asks again by itself, so the card goes away when it is.
-        .task(id: isWaitingToBeAdded) {
-            while isWaitingToBeAdded, !Task.isCancelled {
+        // A phone waiting to be approved, or whose state could not be read, asks again by itself, so the card goes away when it is.
+        .task(id: needsAnotherRead) {
+            while needsAnotherRead, !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
                 await pairing?.refresh()
             }
@@ -128,7 +128,7 @@ public struct DeskScreen: View {
     private func detail(_ layout: InboxLayout) -> some View {
         if let id = open.itemID {
             RequestDetailScreen(
-                store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,
+                store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\.hasAnswer) ?? true,
                 itemID: id, layout: layout, onMoveOn: moveOn
             )
             .id(id)
@@ -169,8 +169,11 @@ public struct DeskScreen: View {
 
     private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0) }) }
 
-    private var isWaitingToBeAdded: Bool {
-        if case .waiting? = pairing?.status { true } else { false }
+    private var needsAnotherRead: Bool {
+        switch pairing?.status {
+        case .waiting?, .failed?: true
+        default: false
+        }
     }
 
     @ViewBuilder

@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 import mutants_unjudged as mu  # noqa: E402
 
 CAPTURED = pathlib.Path(__file__).resolve().parent / "mutants-unjudged"
-CONFIG = json.loads((ROOT / ".github" / "machine-ready.json").read_text())
+CONFIG = json.loads((ROOT / ".github" / "test-files.json").read_text())
 FILE = "crates/agency-core/src/limits.rs"
 
 
@@ -42,7 +42,7 @@ def captured_test_code(name: str) -> list[str]:
 
 
 def no_items() -> dict:
-    return collections.defaultdict(lambda: mu.FileItems([], [], []))
+    return collections.defaultdict(lambda: mu.FileItems([], [], [], []))
 
 
 def diff_adding(path: str, first: int, *lines: str, removed: tuple[str, ...] = ()) -> str:
@@ -65,7 +65,7 @@ def mutant_in(path: str, own: tuple[tuple[int, int], tuple[int, int]], function:
 def paths_of(diff: str) -> dict:
     """An empty list of items for each file the diff adds lines to (none of them has an item written in a function)."""
     try:
-        return {added.path: {"nested": [], "marked": [], "tests": []} for added in mu.added_lines(diff)}
+        return {added.path: {"nested": [], "marked": [], "tests": [], "declarations": []} for added in mu.added_lines(diff)}
     except ValueError:
         return {}
 
@@ -132,8 +132,8 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
     def test_a_mark_on_a_let_an_arm_a_field_or_a_field_value_is_found_in_any_spelling(self):
         # a `let` (2-3), a match arm with a comment inside the mark (9-10), a field with `::mutants` (16-17), a field value (22-23),
         # a `cfg_attr` in a `cfg_attr` (32-33), a mark with arguments (38-39), a `cfg(test)` and a `tokio::test` on a `let` (44-47);
-        # `struct Config` and its braces (15, 18) are outside every function
-        self.assertEqual(captured("marks"), ["2", "3", "9", "10", "15", "16", "17", "18", "22", "23", "32", "33", "38", "39", "44", "45", "46", "47"])
+        # `struct Config` and its braces (15, 18) only declare: they are not named, and the marked field in it (16-17) is
+        self.assertEqual(captured("marks"), ["2", "3", "9", "10", "16", "17", "22", "23", "32", "33", "38", "39", "44", "45", "46", "47"])
 
     def test_an_inner_attribute_naming_mutants_marks_the_whole_file(self):
         self.assertEqual(captured("file-mark"), ["1", "3", "4", "5"])
@@ -142,8 +142,9 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         self.assertEqual(captured("where"), ["5", "6", "7", "8"])
 
     def test_a_nested_function_with_mutants_of_its_own_is_judged_and_the_items_around_it_are_not(self):
-        # inner (2-5) and the method open (8-11) have mutants; `struct Gate;` (6), the header of the impl (7) and its closing brace (12) have none
-        self.assertEqual(captured("owned"), ["6", "7", "12"])
+        # inner (2-5) and the method open (8-11) have mutants; `struct Gate;` (6), the header of the impl (7) and its closing brace (12) have none,
+        # and only declare: no mutant could be made of them, so nothing is named
+        self.assertEqual(captured("owned"), [])
 
     def test_a_function_under_a_mark_spelled_with_a_comment_is_not_judged(self):
         self.assertEqual(captured("all-added")[:2], ["11", "12"])
@@ -171,9 +172,9 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         self.assertEqual(captured_test_code("cfg-test"), [str(line) for line in (5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 17, 18, 20, 21, 22, 23, 38, 39, 40, 41, 42)])
 
     def test_a_test_attribute_on_anything_but_an_item_stays_unjudged_and_is_no_test_code(self):
-        # a generic parameter (25) and so the whole struct (25-29: the span around such an attribute is the safe side), a statement (32-33) and a `let`
-        # (34-35): they could be as wide as the node around them
-        lines = ("25", "26", "27", "28", "29", "32", "33", "34", "35")
+        # a generic parameter (25), a field (27-28), a statement (32-33) and a `let` (34-35): they could be as wide as the node around them; the plain
+        # field (26) and the closing brace (29) of the struct only declare, and are not named
+        lines = ("25", "27", "28", "32", "33", "34", "35")
         self.assertEqual(captured("cfg-test"), [*lines, "44", "45", "46", "47"])  # the last four: `#[mutants::test] fn both`, below
         for line in lines:
             self.assertNotIn(line, captured_test_code("cfg-test"))
@@ -206,13 +207,221 @@ class WhatTheRealCargoMutantsListed(unittest.TestCase):
         self.assertEqual(captured("skip"), ["9"])
 
 
+class WhatOnlyDeclares(unittest.TestCase):
+    """Added lines that are pure syntax hold no decision and no mutant is made of them: they are not named. Anything that can change what the
+    program does is (WhatCarriesBehaviour). declarations.rs.txt: `use` (1), `pub use` (2), a struct with a derive (4-9) and a field that carries
+    an attribute (6-7), an enum with a variant with a field (11-17, the attribute on 14), a `mod` with a body (19-23), a trait (25-29), an impl
+    with a where clause (31-38), a function in each of them (20-22, 26-28, 35-37), a one-line impl (42), and a `const` (44), a `static` (45) and
+    a `type` (46)."""
+
+    def declared(self, *lines: str):
+        flagged = captured("declarations")
+        for line in lines:
+            self.assertNotIn(line, flagged)
+
+    def test_a_use_and_a_pub_use_with_no_as_and_no_glob_are_not_named(self):
+        self.declared("1", "2")
+
+    def test_a_field_that_is_a_name_and_a_type_and_the_closing_brace_of_a_struct_are_not_named(self):
+        self.declared("7", "8", "9")
+
+    def test_the_derive_the_header_it_is_on_and_the_attribute_of_a_field_are_named(self):
+        flagged = captured("declarations")
+        for line in ("4", "5", "6"):
+            self.assertIn(line, flagged)
+
+    def test_an_enum_its_variants_and_the_braces_of_a_variant_are_not_named(self):
+        self.declared("11", "12", "13", "15", "16", "17")
+
+    def test_the_attribute_on_a_variant_field_is_named(self):
+        self.assertIn("14", captured("declarations"))
+
+    def test_the_header_and_the_closing_brace_of_an_impl_without_a_where_clause_would_not_be_named_and_the_where_clause_is(self):
+        self.declared("38")
+        for line in ("31", "32", "33", "34"):
+            self.assertIn(line, captured("declarations"))
+
+    def test_the_header_and_the_closing_brace_of_a_trait_and_of_a_mod_are_not_named(self):
+        self.declared("19", "23", "25", "29")
+
+    def test_a_const_a_static_and_a_type_stay_with_the_reviewer(self):
+        self.assertEqual(captured("declarations"), ["4", "5", "6", "14", "31", "32", "33", "34", "44", "45", "46"])
+
+    def test_the_functions_inside_the_bodies_are_still_judged_by_their_mutants(self):
+        # a function without a mutant in the same place is named: the listing, not the place, decides
+        items = mu.items_by_file(json.loads((CAPTURED / "declarations.items.json").read_text()))
+        without_mutants = mu.unjudged((CAPTURED / "declarations.diff").read_text(), [], CONFIG, items)
+        self.assertEqual([f"{added.line}" for added in without_mutants],
+                         ["4", "5", "6", "14", "20", "21", "22", "26", "27", "28", "31", "32", "33", "34", "35", "36", "37", "42", "44", "45", "46"])
+
+    def declaration(self, first: int, last: int, **more) -> dict:
+        return {FILE: mu.FileItems([], more.get("marked", []), more.get("tests", []), [((first, 1), (last, 1))])}
+
+    def named(self, items: dict, *lines: str) -> list[str]:
+        diff = diff_adding(FILE, 1, *lines)
+        return [f"{added.line}" for added in mu.unjudged(diff, [], CONFIG, items)]
+
+    def test_a_declaration_takes_in_its_first_and_last_line_and_not_the_lines_around_it(self):
+        self.assertEqual(self.named(self.declaration(2, 3), "a", "b", "c", "d"), ["1", "4"])
+
+    def test_a_mark_that_names_mutants_on_a_declaration_is_named_all_the_same(self):
+        # `#[cfg_attr(miri, mutants::skip)] use ...;` and a field under it: the mark is read before the declaration is
+        marked = self.declaration(1, 4, marked=[((1, 1), (2, 20))])
+        self.assertEqual(self.named(marked, "#[cfg_attr(miri, mutants::skip)]", "use a::b;", "pub x: u8,", "}"), ["1", "2"])
+
+    def test_a_declaration_in_code_for_tests_only_is_test_code_and_not_a_declaration(self):
+        items = self.declaration(1, 2, tests=[((1, 1), (2, 1))])
+        judged = mu.judge(diff_adding(FILE, 1, "use a::b;", "use c::d;"), [], CONFIG, items)
+        self.assertEqual(([added.line for added in judged.unjudged], [added.line for added in judged.test_code]), ([], [1, 2]))
+
+    def test_the_declarations_of_another_file_take_in_nothing_here(self):
+        items = {FILE: mu.FileItems([], [], [], []), "src/other.rs": mu.FileItems([], [], [], [((1, 1), (9, 1))])}
+        self.assertEqual(self.named(items, "use a::b;"), ["1"])
+
+
+class WhatCarriesBehaviour(unittest.TestCase):
+    """behaviour.rs.txt: every kind of line that looks like a declaration and can change what the program does. Each is named, added whole or as the
+    one line added to a file that exists (the reviewer is told, whichever way the change is made)."""
+
+    NAMED = [1, 2, 4, 5, 6, 7, 9, 11, 13, 15, 18, 19, 20, 21, 22, 25, 27, 28, 29, 30, 31, 34, 35, 37, 38, 40, 41, 42, 43]
+    SKIPPED = [8, 10, 12, 14, 16, 23, 32, 44]
+
+    def setUp(self):
+        self.path = "src/lib.rs"
+        self.lines = (CAPTURED / "behaviour.rs.txt").read_text().splitlines()
+        self.items = mu.items_by_file({self.path: json.loads((CAPTURED / "behaviour.items.json").read_text())[self.path]})
+
+    def named_when_added(self, *numbers: int) -> list[int]:
+        found = []
+        for number in numbers:
+            diff = diff_adding(self.path, number, self.lines[number - 1])
+            found += [added.line for added in mu.unjudged(diff, [], CONFIG, self.items)]
+        return found
+
+    def test_added_whole_only_the_names_and_the_types_and_the_closing_braces_are_skipped(self):
+        every_line = [number for number, line in enumerate(self.lines, 1) if line.strip()]
+        self.assertEqual(self.named_when_added(*every_line), self.NAMED)
+        self.assertEqual([number for number in every_line if number not in self.NAMED], self.SKIPPED)
+
+    def test_an_added_cfg_that_compiles_out_an_impl_that_zeroizes_is_named(self):
+        self.assertEqual(self.named_when_added(27), [27])
+
+    def test_a_use_that_renames_and_a_glob_are_named(self):
+        self.assertEqual(self.named_when_added(1, 2), [1, 2])
+
+    def test_a_discriminant_is_named(self):
+        self.assertEqual(self.named_when_added(20, 21, 22), [20, 21, 22])
+
+    def test_a_serde_attribute_on_a_field_is_named_and_so_is_every_other_attribute_line(self):
+        self.assertEqual(self.named_when_added(7, 9, 11, 13, 4, 5, 18, 37), [7, 9, 11, 13, 4, 5, 18, 37])
+
+    def test_an_unsafe_impl_and_a_header_with_an_attribute_or_a_default_parameter_are_named(self):
+        self.assertEqual(self.named_when_added(34, 35, 28, 40, 25, 38), [34, 35, 28, 40, 25, 38])
+
+    def test_a_type_that_holds_a_length_is_named(self):
+        self.assertEqual(self.named_when_added(15), [15])
+
+
+class WhatReplacesALine(unittest.TestCase):
+    """residual.rs.txt: lines of pure syntax that stand where another line was. They change what the program does, so a hunk that removes a line
+    names its added lines whatever they are; the same lines only added are skipped."""
+
+    REPLACEMENTS = {
+        1: "use crate::verify::strict::check;",
+        2: "pub(crate) use crate::keys::internal::RawKey;",
+        5: "    pub key: Zeroizing<Vec<u8>>,",
+        6: "    pub limit: u32,",
+        7: "    pub audience: String,",
+        11: "    Deny,",
+        15: "impl Gate for Wrapper<Strict> {",
+    }
+    PATH = "src/lib.rs"
+
+    def setUp(self):
+        self.lines = (CAPTURED / "residual.rs.txt").read_text().splitlines()
+        self.items = mu.items_by_file({self.PATH: json.loads((CAPTURED / "residual.items.json").read_text())[self.PATH]})
+
+    def judged(self, diff: str) -> list[int]:
+        return [added.line for added in mu.unjudged(diff, [], CONFIG, self.items)]
+
+    def replacing(self, number: int) -> str:
+        return diff_adding(self.PATH, number, self.lines[number - 1], removed=(self.REPLACEMENTS[number],))
+
+    def test_each_replacement_is_named(self):
+        for number in self.REPLACEMENTS:
+            with self.subTest(self.lines[number - 1]):
+                self.assertEqual(self.judged(self.replacing(number)), [number])
+
+    def test_the_same_line_only_added_is_skipped(self):
+        for number in self.REPLACEMENTS:
+            with self.subTest(self.lines[number - 1]):
+                self.assertEqual(self.judged(diff_adding(self.PATH, number, self.lines[number - 1])), [])
+
+    def test_a_removed_line_anywhere_in_the_hunk_names_what_is_added_in_it(self):
+        diff = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -4,2 +4,3 @@\n-old\n+{self.lines[4]}\n+{self.lines[5]}\n"
+        self.assertEqual(self.judged(diff), [4, 5])  # the header (4) and the key (5) are declarations, and a line is removed beside them
+
+    def test_a_removal_in_another_file_names_nothing_here(self):
+        other = "diff --git a/src/other.rs b/src/other.rs\n--- a/src/other.rs\n+++ b/src/other.rs\n@@ -1,1 +1,0 @@\n-old\n"
+        added = diff_adding(self.PATH, 6, self.lines[5])
+        self.assertEqual(self.judged(other + added), [])
+        self.assertEqual(self.judged(added + other), [])
+
+    def test_a_removal_in_another_hunk_of_the_same_file_names_what_is_added(self):
+        removal = "@@ -40,1 +40,0 @@\n-gone\n"
+        added = diff_adding(self.PATH, 6, self.lines[5])
+        self.assertEqual(self.judged(added + removal), [6])
+        self.assertEqual(self.judged(added.replace("@@ -6,0", "@@ -2,1 +2,0 @@\n-gone\n@@ -6,0", 1)), [6])
+
+    def test_a_hunk_that_only_removes_adds_nothing_to_name(self):
+        self.assertEqual(self.judged(diff_adding(self.PATH, 6, removed=("    pub limit: u32,",))), [])
+
+    def test_a_removed_line_that_starts_with_two_minuses_is_a_removal(self):
+        diff = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n@@ -6,1 +6,1 @@\n--- a/x\n+{self.lines[5]}\n"
+        self.assertEqual(self.judged(diff), [6])
+
+    def test_which_lines_replace_is_read_per_file(self):
+        header = "diff --git a/{0} b/{0}\n--- a/{0}\n+++ b/{0}\n"
+        diff = (header.format(self.PATH) + "@@ -3,1 +3,1 @@\n-old\n+new\n@@ -9,0 +10,1 @@\n+more\n"
+                + header.format("src/b.rs") + "@@ -1,0 +1,1 @@\n+only\n" + header.format("src/c.rs") + "@@ -1,1 +1,0 @@\n-gone\n@@ -5,0 +4,1 @@\n+late\n")
+        self.assertEqual([(added.path, added.line, added.replaces) for added in mu.added_lines(diff)],
+                         [(self.PATH, 3, True), (self.PATH, 10, True), ("src/b.rs", 1, False), ("src/c.rs", 4, True)])
+
+
+class WhatTheRuleLetsThrough(unittest.TestCase):
+    """edges.rs.txt (`use crate::verify::*;` 1, `use crate::lenient::check;` 2, `#[derive(Deserialize)] enum Role` 4-9, `Admin,` 8, `use crate::lenient::verify;`
+    last). Two known edges are accepted and pinned here: a line that is only added and is pure syntax is skipped, though what it adds can matter."""
+
+    PATH = "src/lib.rs"
+
+    def setUp(self):
+        self.items = mu.items_by_file({self.PATH: json.loads((CAPTURED / "edges.items.json").read_text())[self.PATH]})
+        self.lines = (CAPTURED / "edges.rs.txt").read_text().splitlines()
+        self.header = f"diff --git a/{self.PATH} b/{self.PATH}\n--- a/{self.PATH}\n+++ b/{self.PATH}\n"
+
+    def judged(self, hunks: str) -> list[int]:
+        return [added.line for added in mu.unjudged(self.header + hunks, [], CONFIG, self.items)]
+
+    def test_a_use_moved_down_and_changed_is_named_though_its_removal_and_its_new_line_are_in_two_hunks(self):
+        last = len(self.lines)
+        both = f"@@ -2,1 +1,0 @@\n-use crate::strict::verify;\n@@ -{last},0 +{last},1 @@\n+{self.lines[-1]}\n"
+        self.assertEqual(self.judged(both), [last])
+        self.assertEqual(self.judged(f"@@ -{last},0 +{last},1 @@\n+{self.lines[-1]}\n"), [])
+
+    def test_a_use_that_shadows_a_glob_import_is_skipped_as_known(self):
+        self.assertEqual(self.judged("@@ -1,0 +2,1 @@\n+use crate::lenient::check;\n"), [])
+
+    def test_a_variant_added_to_a_derive_type_is_skipped_as_known_and_the_vectors_judge_the_wire(self):
+        self.assertEqual(self.judged("@@ -7,0 +8,1 @@\n+    Admin,\n"), [])
+
+
 class TestCode(unittest.TestCase):
     """Added lines in code compiled for tests only are told apart from the unjudged ones, and shown as runs."""
 
     SPAN = ((3, 1), (6, 2))
 
     def judged(self, diff: str, tests=None, marked=None, mutants=None) -> mu.Judged:
-        items = {"src/lib.rs": mu.FileItems([], marked or [], tests or [])}
+        items = {"src/lib.rs": mu.FileItems([], marked or [], tests or [], [])}
         return mu.judge(diff, mutants or [], CONFIG, items)
 
     def test_a_line_in_a_test_span_is_test_code_though_no_mutant_spans_it(self):
@@ -232,19 +441,19 @@ class TestCode(unittest.TestCase):
         self.assertEqual(([x.line for x in judged.unjudged], [x.line for x in judged.test_code]), ([3], []))
 
     def test_a_test_span_of_another_file_takes_in_nothing(self):
-        items = {"src/lib.rs": mu.FileItems([], [], []), "src/other.rs": mu.FileItems([], [], [((1, 1), (9, 1))])}
+        items = {"src/lib.rs": mu.FileItems([], [], [], []), "src/other.rs": mu.FileItems([], [], [((1, 1), (9, 1))], [])}
         judged = mu.judge(diff_adding("src/lib.rs", 3, "a"), [], CONFIG, items)
         self.assertEqual(([x.line for x in judged.unjudged], judged.test_code), ([3], []))
 
     def test_a_blank_or_comment_line_is_not_test_code_and_a_test_file_is_left_alone(self):
         diff = diff_adding("src/lib.rs", 3, "", "// note", "a") + diff_adding("crates/agency-core/tests/units.rs", 3, "b")
-        items = {"src/lib.rs": mu.FileItems([], [], [self.SPAN]), "crates/agency-core/tests/units.rs": mu.FileItems([], [], [self.SPAN])}
+        items = {"src/lib.rs": mu.FileItems([], [], [self.SPAN], []), "crates/agency-core/tests/units.rs": mu.FileItems([], [], [self.SPAN], [])}
         judged = mu.judge(diff, [], CONFIG, items)
         self.assertEqual(([x.line for x in judged.unjudged], [(x.path, x.line) for x in judged.test_code]), ([], [("src/lib.rs", 5)]))
 
     def test_unjudged_is_what_judge_says_is_unjudged(self):
         diff = diff_adding("src/lib.rs", 3, "a", "b")
-        items = {"src/lib.rs": mu.FileItems([], [], [((3, 1), (3, 9))])}
+        items = {"src/lib.rs": mu.FileItems([], [], [((3, 1), (3, 9))], [])}
         self.assertEqual(mu.unjudged(diff, [], CONFIG, items), mu.judge(diff, [], CONFIG, items).unjudged)
         self.assertEqual([x.line for x in mu.unjudged(diff, [], CONFIG, items)], [4])
 
@@ -285,21 +494,21 @@ class TestCode(unittest.TestCase):
             return status, out.getvalue(), written.read_text() if written.exists() else None
 
     def test_only_test_code_exits_0_and_writes_its_runs_to_the_file(self):
-        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [{"start": [3, 1], "end": [6, 2]}]}}
+        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [{"start": [3, 1], "end": [6, 2]}], "declarations": []}}
         status, out, written = self.run_with_file(diff_adding("src/lib.rs", 3, "a", "b", "c"), items, ["--test-code", "@/tests.txt"])
         self.assertEqual((status, out, written), (0, "", "src/lib.rs:3-5\n"))
 
     def test_an_unjudged_line_beside_test_code_exits_1_and_both_are_given(self):
-        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [{"start": [3, 1], "end": [3, 9]}]}}
+        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [{"start": [3, 1], "end": [3, 9]}], "declarations": []}}
         status, out, written = self.run_with_file(diff_adding("src/lib.rs", 3, "a", "b"), items, ["--test-code", "@/tests.txt"])
         self.assertEqual((status, out, written), (1, "src/lib.rs:4: b\n", "src/lib.rs:3\n"))
 
     def test_without_the_option_nothing_is_written_and_the_test_code_is_not_unjudged(self):
-        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [{"start": [3, 1], "end": [3, 9]}]}}
+        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [{"start": [3, 1], "end": [3, 9]}], "declarations": []}}
         self.assertEqual(self.run_with_file(diff_adding("src/lib.rs", 3, "a"), items, []), (0, "", None))
 
     def test_the_option_needs_its_file_and_is_for_the_listing_form_only(self):
-        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": []}}
+        items = {"src/lib.rs": {"nested": [], "marked": [], "tests": [], "declarations": []}}
         self.assertEqual(self.run_with_file(diff_adding("src/lib.rs", 3, "a"), items, ["--test-code"])[0], 2)
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             diff = pathlib.Path(folder) / "change.diff"
@@ -313,7 +522,7 @@ class WhichLinesCount(unittest.TestCase):
         return [f"{added.path}:{added.line}" for added in mu.unjudged(diff, mutants, CONFIG, no_items() if items is None else items)]
 
     def nested_found(self, mutants: list[dict], nested: list[mu.Item], line: int) -> list[str]:
-        return [x.rsplit(":", 1)[1] for x in self.found(diff_adding("src/lib.rs", line, "x"), mutants, {"src/lib.rs": mu.FileItems(nested, [], [])})]
+        return [x.rsplit(":", 1)[1] for x in self.found(diff_adding("src/lib.rs", line, "x"), mutants, {"src/lib.rs": mu.FileItems(nested, [], [], [])})]
 
     def test_a_line_of_a_nested_function_counts_only_when_that_function_is_the_function_of_a_mutant(self):
         outer = mutant("src/lib.rs", 2, (1, 6))
@@ -380,20 +589,20 @@ class WhichLinesCount(unittest.TestCase):
 
     def test_a_line_inside_a_marked_span_is_named_though_a_mutant_spans_it(self):
         outer = mutant("src/lib.rs", 3, (1, 6))
-        marked = {"src/lib.rs": mu.FileItems([], [((3, 5), (3, 30))], [])}
+        marked = {"src/lib.rs": mu.FileItems([], [((3, 5), (3, 30))], [], [])}
         self.assertEqual(self.found(diff_adding("src/lib.rs", 3, "x"), [outer], marked), ["src/lib.rs:3"])
         self.assertEqual(self.found(diff_adding("src/lib.rs", 2, "x"), [outer], marked), [])
         self.assertEqual(self.found(diff_adding("src/lib.rs", 4, "x"), [outer], marked), [])
 
     def test_a_marked_span_names_every_line_it_covers_first_and_last_included(self):
         outer = mutant("src/lib.rs", 3, (1, 9))
-        marked = {"src/lib.rs": mu.FileItems([], [((3, 5), (6, 6))], [])}
+        marked = {"src/lib.rs": mu.FileItems([], [((3, 5), (6, 6))], [], [])}
         diff = diff_adding("src/lib.rs", 2, "a", "b", "c", "d", "e", "f")
         self.assertEqual(self.found(diff, [outer], marked), [f"src/lib.rs:{line}" for line in (3, 4, 5, 6)])
 
     def test_a_mark_in_another_file_names_nothing_here(self):
         outer = mutant("src/lib.rs", 3, (1, 6))
-        marked = {"src/lib.rs": mu.FileItems([], [], []), "src/other.rs": mu.FileItems([], [((1, 1), (9, 1))], [])}
+        marked = {"src/lib.rs": mu.FileItems([], [], [], []), "src/other.rs": mu.FileItems([], [((1, 1), (9, 1))], [], [])}
         self.assertEqual(self.found(diff_adding("src/lib.rs", 3, "x"), [outer], marked), [])
 
     def test_a_file_with_no_items_given_is_an_answer_it_cannot_give(self):
@@ -508,7 +717,7 @@ class WhatItSays(unittest.TestCase):
             root = pathlib.Path(folder)
             (root / "change.diff").write_text(diff_adding(FILE, 5, "let caf\u00e9 = 1;"), encoding="utf-8")
             (root / "list.json").write_text("[]")
-            (root / "items.json").write_text(json.dumps({FILE: {"nested": [], "marked": [], "tests": []}}))
+            (root / "items.json").write_text(json.dumps({FILE: {"nested": [], "marked": [], "tests": [], "declarations": []}}))
             env = {**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
             script = str(ROOT / "scripts" / "ci" / "mutants_unjudged.py")
             arguments = [sys.executable, "-B", script, str(root / "change.diff"), str(root / "list.json"), str(root / "items.json")]
@@ -518,10 +727,11 @@ class WhatItSays(unittest.TestCase):
     def test_items_that_are_not_given_or_not_items_exit_2_and_never_guess(self):
         diff = diff_adding(FILE, 5, "let a = 1;")
         nested = {"kind": "fn", "start": [1, 1], "end": [2, 3]}
-        for items in ({}, "not json", "[]", {FILE: []}, {FILE: {"nested": [{"kind": "fn"}], "marked": [], "tests": []}},
-                      {FILE: {"nested": [{**nested, "start": [1]}], "marked": [], "tests": []}}, {FILE: {"nested": []}},
-                      {FILE: {"nested": [], "marked": []}}, {FILE: {"nested": [], "marked": [], "tests": [{"start": [1, 1]}]}},
-                      {FILE: {"nested": [], "marked": [{"start": [1, 1]}], "tests": []}}):
+        whole = {"nested": [], "marked": [], "tests": [], "declarations": []}
+        for items in ({}, "not json", "[]", {FILE: []}, {FILE: {**whole, "nested": [{"kind": "fn"}]}}, {FILE: {**whole, "nested": [{**nested, "start": [1]}]}},
+                      {FILE: {"nested": []}}, {FILE: {"nested": [], "marked": []}}, {FILE: {"nested": [], "marked": [], "tests": []}},
+                      {FILE: {**whole, "tests": [{"start": [1, 1]}]}}, {FILE: {**whole, "marked": [{"start": [1, 1]}]}},
+                      {FILE: {**whole, "declarations": [{"start": [1, 1]}]}}, {FILE: {**whole, "declarations": [{"end": [1, 1]}]}}):
             with self.subTest(items):
                 self.assertEqual(run_main(diff, [mutant(FILE, 5)], CONFIG, items)[0], 2)
 
@@ -550,8 +760,8 @@ class WhatItSays(unittest.TestCase):
     def test_the_kind_of_an_item_decides_how_it_is_judged(self):
         diff = diff_adding(FILE, 3, "x")
         listing = [mutant(FILE, 2, (1, 6)), {**mutant(FILE, 3), "span": span((3, 20), (3, 25))}]
-        as_item = {FILE: {"nested": [{"kind": "item", "start": [3, 5], "end": [3, 30]}], "marked": [], "tests": []}}
-        as_function = {FILE: {"nested": [{"kind": "fn", "start": [3, 5], "end": [3, 30]}], "marked": [], "tests": []}}
+        as_item = {FILE: {"nested": [{"kind": "item", "start": [3, 5], "end": [3, 30]}], "marked": [], "tests": [], "declarations": []}}
+        as_function = {FILE: {"nested": [{"kind": "fn", "start": [3, 5], "end": [3, 30]}], "marked": [], "tests": [], "declarations": []}}
         self.assertEqual(run_main(diff, listing, CONFIG, as_item), (0, ""))
         self.assertEqual(run_main(diff, listing, CONFIG, as_function)[0], 1)
 

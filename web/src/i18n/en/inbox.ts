@@ -2,8 +2,6 @@
 // The Apple apps' strings follow this file and `ja/inbox.ts`.
 export const inbox = {
   title: 'Inbox',
-  // The two numbers are given as text so that a placeholder can stand for each while the teams are read.
-  summary: (requests: string, waiting: string) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.`,
   search: 'Search requests',
   filter: 'Filter',
   kindsLabel: 'Kind',
@@ -131,6 +129,14 @@ export const inbox = {
     retryingNow: 'Not sent yet. Trying again now.',
     refusedLead: 'The node refused the decision.',
     discardNote: 'Discarding it puts the request back in the list, with what you wrote.',
+    /** A decision the home node cannot be reached with, and that is not sent again by itself: the Android app's stopped row. Followed by `discardNote`; the web and the iPhone send again by themselves, and never say it. */
+    notReached: 'It does not reach the home node.',
+    /** A decision signed more than seven days ago: the receiver refuses it after that, so it is not sent (`outbox/expiry.ts`). */
+    expired: 'This decision was signed more than seven days ago. Discard it and decide again.',
+    /** The result of sending could not be confirmed. Only the Android app draws it: it does not send the same decision again by itself, as the web and the iPhone do, so the web never draws this. The Android app's generated copy is tied to it by a test (`unconfirmedWords.test.ts`). */
+    unconfirmed: 'The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.',
+    /** Sending is paused until the person signs in again; said once for the decisions that wait together. */
+    signInEnded: 'Your sign-in expired. Sign in again and this decision is sent.',
   },
   /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
   settings: {

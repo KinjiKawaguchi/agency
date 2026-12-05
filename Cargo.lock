@@ -78,6 +78,7 @@ dependencies = [
  "futures-util",
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -100,6 +101,7 @@ dependencies = [
  "reqwest",
  "rpassword",
  "rust-embed",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
@@ -118,6 +120,7 @@ dependencies = [
  "getrandom 0.4.3",
  "hmac",
  "p256",
+ "proptest",
  "serde",
  "serde_json",
  "sha2",
