@@ -10,6 +10,7 @@ name: desktop-prototype
 on:
   push:
     branches: [main]
+    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
     paths:
       - desktop/**
       - testdata/client/**
@@ -17,6 +18,8 @@ on:
       - testdata/label-hidden-chars.json
       - web/public/icons/seal.svg
       - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
+      - crates/agency-proto/**
+      - Cargo.toml
       - .github/workflows/desktop-prototype.yml
       - .github/actions/**
   # Each night on main, so that the cache follows a new stable toolchain (part of its key) before a pull request needs it.
