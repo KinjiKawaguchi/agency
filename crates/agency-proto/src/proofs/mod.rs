@@ -2,7 +2,11 @@
 #![allow(dead_code)] // Stub functions are referenced by Kani attributes.
 
 mod agent_unit;
+mod message_body;
+mod messages;
+#[cfg(kani)]
 mod signatures;
+#[cfg(kani)]
 mod succession;
 
 use crate::org::{OrgDefinition, Root, SignedOrg};

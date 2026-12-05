@@ -2,7 +2,9 @@
 
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
 `verify_successor`, `verify_root_successor`, and `Signed::completed` functions.
-They are compiled only with `cfg(kani)`; normal builds have no verifier dependency.
+They are compiled only with `cfg(kani)`; normal builds have no verifier
+dependency. The message serializer and verification stubs are also compiled in
+unit tests, which pin their bounded truth tables independently of the solver.
 This is the first, bounded slice of #1740, not a proof of the whole protocol.
 
 ## Properties
@@ -13,6 +15,7 @@ This is the first, bounded slice of #1740, not a proof of the whole protocol.
 | `agent_unit_authority_is_never_root` | Current version 1–256, with an agent-held delegation; whether the candidate names a unit and carries its sequence mark | A permitted version of an agent's key returns `AgentUnit`, never `Root` or `Unit`, and `verify_root_successor` refuses it. |
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | Current version 1–256, with an agent-held delegation; whether the check's answer for the version is arming (a person, a device or a delegation added) | `agent_unit_keys::check_unmarked` and `verify_successor` refuse the version exactly when the answer is arming, and take it otherwise (with a mark): the gate follows the answer both ways, so a gate that refuses everything fails it. |
 | `chain_cannot_skip_a_version_or_signature_link` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different signer and org | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
+| `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
 | `completion_requires_a_valid_signature` | All `u8` bodies; `Envelope` or `Org`; valid/invalid signature verdict | `Signed::completed` succeeds exactly when verification succeeds; a failed verification returns `NotCompleted::Signature`. |
 
 The chain harness independently chooses each of its five Boolean inputs. Org and
@@ -45,8 +48,14 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   resistance and the real digest's serialization are assumptions.
 - `std::fmt::format` returns an empty error string. Refusal wording is outside
   the acceptance properties; the production error branches still run.
-- `canonical_of` returns one fixed JSON text. Body/kind binding and cross-kind
-  replay protection are not established by the completion proof.
+- The succession and `completion_requires_a_valid_signature` harnesses replace
+  `canonical_of` with one fixed JSON text. The message harness instead serializes
+  the two bounded u8 bodies as their distinct canonical encodings, `0` and `1`.
+  Its signature token encodes an independent body, kind and opaque key; the
+  verification stub compares all three to the actual supplied bytes and key.
+  All 32 combinations are explored, including successful completion. Canonical
+  encoding of real Message objects, JSON/FFI parsing and actual signature
+  arithmetic still rely on the vectors and generated-input tests.
 - `OrgDefinition::validate` and `check_shape_change` succeed. The proofs exercise
   succession gates even when these independent validators allow the candidate;
   they do not establish well-formedness or shape migration rules.
@@ -123,7 +132,8 @@ its property assertion.
 | Turn off the dispatch to an agent's rule in `unit_keys::succession`, or read the delegation from the candidate instead of the current version | `agent_unit_authority_is_never_root` and `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`), or refuse one that does not arm | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
-| Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |
+| Bypass the verification refusal in `Signed::completed` | `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
+| `completion_requires_a_valid_signature` |
 
 The stubs of the agent-key harnesses (`proofs/agent_unit.rs`) are over-approximations, and a wrong stub must make a
 harness fail, or the proof says nothing. Each was broken once and run at `unwind(10)` with Kani 0.68.0 (each break fails
@@ -139,3 +149,5 @@ The harness code is compiled only under `cfg(kani)`, so `cargo mutants` makes no
 (`exclude_globs` in `.cargo/mutants.toml`): Kani and its `kani::cover!` lines are what check it. A harness whose body is
 replaced by nothing would still verify, which these breaks do not cover: the diff of a change to `proofs/` is what holds
 that.
+
+The message completion harness covers body kind, selected key, and signature binding; it does not prove cryptographic unforgeability.
