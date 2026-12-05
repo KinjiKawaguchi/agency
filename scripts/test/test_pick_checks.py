@@ -37,9 +37,6 @@ EXAMPLES = {
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
-    "the manifest that pins the desktop's libc, which a test of the scripts holds together with renovate.json":
-        ('desktop/crates/inbox-prototype/Cargo.toml', {'desktop', 'desktop-mutants', 'repo'}),
-    "the desktop's lock, which a test of the scripts reads for the xattr that the libc pin answers": ('desktop/Cargo.lock', {'desktop', 'repo'}),
     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
