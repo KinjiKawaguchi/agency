@@ -104,9 +104,14 @@ jobs:
           set -o pipefail
           /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
 
-  # The release scripts' tests, in a job of their own: release-workflow.sh is most of it, with its two hundred cases that run side by side.
+  # The release scripts' tests, in a job of their own: release-workflow.sh is most of it, with its two hundred cases. They run in two shares, one in each job of the
+  # matrix, and side by side within a share (scripts/test/test_release_workflow_shards.py holds that the shares together run every case once).
   linux-release-scripts:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -116,6 +121,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Test the release scripts that write the SBOMs and the checksums, and the check of the workflow
+        env:
+          RELEASE_WORKFLOW_SHARD: ${{ matrix.shard }}
         run: |
           shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
           scripts/test/sbom-and-checksums.sh

@@ -5,7 +5,10 @@
 #   scripts/test/release-workflow.sh
 #
 # CHECK_SCRIPT names the script to test instead of the real one, so that a mutated copy can be tried. The cases do not depend on one
-# another: RELEASE_WORKFLOW_JOBS of them run at the same time (the processors, 8 at most, by default).
+# another: RELEASE_WORKFLOW_JOBS of them run at the same time (the processors, 8 at most, by default), and RELEASE_WORKFLOW_SHARD=<i>/<n>
+# (1/2 and 2/2 are the two halves) runs one share of them, so that the shares can run in jobs of their own. Every case is in exactly one share:
+# a case is written as `spawn <function>` or between `if mine; then` and `fi` (scripts/test/test_release_workflow_shards.py holds that).
+# RELEASE_WORKFLOW_LIST=<file> runs no case and writes there the number of each case that is in the share.
 # shellcheck disable=SC2329  # the cases are functions that spawn runs, which shellcheck does not follow
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -21,6 +24,24 @@ fail() { echo "FAIL: $*" >&2; echo failed >> "$failed_file"; }
 jobs_at_once="${RELEASE_WORKFLOW_JOBS:-$(nproc 2>/dev/null || echo 4)}"
 [ "$jobs_at_once" -le 8 ] || jobs_at_once=8
 cases=0
+shard="${RELEASE_WORKFLOW_SHARD:-1/1}"
+case "$shard" in [1-9]/[1-9]) ;; *) echo "RELEASE_WORKFLOW_SHARD is <i>/<n>, as 1/2: $shard" >&2; exit 2 ;; esac
+shard_count="${shard#*/}"
+shard_index=$((${shard%/*} - 1))
+[ "$shard_index" -lt "$shard_count" ] || { echo "RELEASE_WORKFLOW_SHARD: $shard names a share that is not there" >&2; exit 2; }
+case_number=0
+# mine: whether the next case is in this share. The cases are numbered in the order they come in this script, and a share has the cases
+# whose number leaves its index when divided by the number of shares.
+mine() {
+  local number=$case_number
+  case_number=$((case_number + 1))
+  [ $((number % shard_count)) -eq "$shard_index" ] || return 1
+  if [ -n "${RELEASE_WORKFLOW_LIST:-}" ]; then
+    echo "$number" >> "$RELEASE_WORKFLOW_LIST"
+    return 1
+  fi
+}
+echo "release-workflow: share $shard, $jobs_at_once cases at a time, $(nproc 2>/dev/null || echo '?') processors, cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo none)"
 # The cases write to $place/root and $place/padding: $place is $work for the cases of this shell, and a directory of its own for one that spawn
 # runs in the background.
 place="$work"
@@ -34,6 +55,7 @@ in_place_of() {
 }
 # spawn <command> [argument...]: runs the case in the background, in a place of its own, when fewer than $jobs_at_once are running.
 spawn() {
+  mine || return 0
   while [ "$(jobs -rp | wc -l)" -ge "$jobs_at_once" ]; do sleep 0.05; done
   in_place_of "$cases" "$@" &
   cases=$((cases + 1))
@@ -59,14 +81,22 @@ broken() {
   case "$output" in *"$4"*) ;; *) fail "$1: the output does not hold '$4': $output" ;; esac
 }
 
-fresh_root; run
-[ "$status" -eq 0 ] || fail "the workflows as they are fail the check: $output"
-fresh_root; sed -i 's|^# Release builds of the node for Linux.|# Release builds, in other words, of the node for Linux.|' "$place/root/.github/workflows/release.yml"; run
-[ "$status" -eq 0 ] || fail "a change to a comment fails the check: $output"
-fresh_root; sed -i 's|^      - name: Trust the checkout|      # - uses: actions/checkout@v0 would keep the token\n      - name: Trust the checkout|' "$place/root/.github/workflows/release.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
-fresh_root; sed -i 's|persist-credentials: false|persist-credentials: false # nothing here needs the token|' "$place/root/.github/workflows/sbom.yml"; run
-[ "$status" -eq 0 ] || fail "a comment after the setting fails the check: $output"
+if mine; then
+  fresh_root; run
+  [ "$status" -eq 0 ] || fail "the workflows as they are fail the check: $output"
+fi
+if mine; then
+  fresh_root; sed -i 's|^# Release builds of the node for Linux.|# Release builds, in other words, of the node for Linux.|' "$place/root/.github/workflows/release.yml"; run
+  [ "$status" -eq 0 ] || fail "a change to a comment fails the check: $output"
+fi
+if mine; then
+  fresh_root; sed -i 's|^      - name: Trust the checkout|      # - uses: actions/checkout@v0 would keep the token\n      - name: Trust the checkout|' "$place/root/.github/workflows/release.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
+fi
+if mine; then
+  fresh_root; sed -i 's|persist-credentials: false|persist-credentials: false # nothing here needs the token|' "$place/root/.github/workflows/sbom.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment after the setting fails the check: $output"
+fi
 
 spawn broken "the SBOM script is not run" sbom.yml 's|scripts/release/sbom.sh|true|' "sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh"
 spawn broken "the SBOM job is gone from the release workflow" release.yml '/^  sbom:/,/^  # Attaches the builds/{/^  sbom:/d;/^  # Attaches the builds/!d}' "release.yml has no job 'sbom'"
@@ -110,8 +140,10 @@ spawn broken "the Android gate checkout keeps the token" android-release.yml '/^
 spawn broken "the Android sign checkout keeps the token" android-release.yml '/^  sign:/,$ s|persist-credentials: false|persist-credentials: true|' "'android sign' job does not set persist-credentials: false"
 spawn broken "an Android file is attached to a release" android-release.yml 's|^      - name: Collect the files|      - run: gh release upload android-v0.0.1 dist/x.apk\n      - name: Collect the files|' "attaches a file to a GitHub Release"
 spawn broken "an Android file is published by an action" android-release.yml 's|^      - name: Collect the files|      - uses: softprops/action-gh-release@v1\n      - name: Collect the files|' "uses an action that publishes a GitHub Release"
-fresh_root; sed -i 's|^      - name: Collect the files|      # gh release upload would attach it\n      - name: Collect the files|' "$place/root/.github/workflows/android-release.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names gh release fails the check: $output"
+if mine; then
+  fresh_root; sed -i 's|^      - name: Collect the files|      # gh release upload would attach it\n      - name: Collect the files|' "$place/root/.github/workflows/android-release.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that names gh release fails the check: $output"
+fi
 
 for trigger in pull_request push: schedule workflow_call merge_group release: repository_dispatch; do
   spawn broken "the Play workflow listens to $trigger" android-play-internal.yml "s|^  workflow_dispatch:|  $trigger\n  workflow_dispatch:|" "listens to '$trigger'"
@@ -142,8 +174,10 @@ spawn broken "the signing step does not remove the key itself" android-play-inte
 spawn broken "the Play upload key stays on the runner" android-play-internal.yml 's|^        if: always()|        if: success()|' "does not remove the upload key"
 spawn broken "the Play verify checkout keeps the token" android-play-internal.yml '/^  verify:/,/^  publish:/ s|persist-credentials: false|persist-credentials: true|' "'play verify' job does not set persist-credentials: false"
 spawn broken "the Play publish checkout keeps the token" android-play-internal.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'play publish' job does not set persist-credentials: false"
-fresh_root; sed -i 's|^      - name: Take the one AAB|      # gh release upload would attach it\n      - name: Take the one AAB|' "$place/root/.github/workflows/android-play-internal.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names gh release in the Play workflow fails the check: $output"
+if mine; then
+  fresh_root; sed -i 's|^      - name: Take the one AAB|      # gh release upload would attach it\n      - name: Take the one AAB|' "$place/root/.github/workflows/android-play-internal.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that names gh release in the Play workflow fails the check: $output"
+fi
 # The commit of a release is named once, from the tag by its full name, and passed on.
 # shellcheck disable=SC2016  # ${{ }} is the text of the workflow
 {
@@ -164,8 +198,10 @@ spawn broken "the Android gate checks out another commit" android-release.yml '/
 spawn broken "the Android sign job checks out another commit" android-release.yml '/^  sign:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'sign' job of android-release.yml does not check out the commit that resolve-ref.yml named"
 spawn broken "the Android build does not wait for resolve" android-release.yml 's|^    needs: resolve|    needs: []|' "'build' job of android-release.yml does not wait for the 'resolve' job"
 spawn broken "the Android gate does not wait for resolve" android-release.yml 's|needs: \[resolve, build\]|needs: build|' "'gate' job of android-release.yml does not wait for the 'resolve' job"
-fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$place/root/.github/workflows/release.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
+if mine; then
+  fresh_root; sed -i 's|^      - name: Trust the checkout|      # ref: ${{ inputs.tag \|\| github.sha }} would take a branch first\n      - name: Trust the checkout|' "$place/root/.github/workflows/release.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that holds the old ref fails the check: $output"
+fi
 }
 
 # The release pull requests get their check from the held run of pr.yml of their branches, which the 'checks' job approves.
@@ -208,8 +244,10 @@ spawn broken "a scope before a blank line and a comment" release-please.yml '/^ 
 spawn broken "the checks job has no permissions block (the workflow's own: contents and pull requests write)" release-please.yml '/^  checks:/,/^  builds:/ {/^    permissions:/d;/^      actions: write/d}' "permissions other than exactly 'actions: write'"
 spawn broken "the branch name is not checked" release-please.yml '/^  checks:/,/^  builds:/ s|grep -qE .\^release-please--branches--main(--components--\[a-z\]+)?\$.|true|' "does not check the branch name"
 spawn broken "the checks job checks out the repository" release-please.yml '/^  checks:/,/^  builds:/ s|^    steps:|    steps:\n      - uses: actions/checkout@v7|' "checks out the repository"
-fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$place/root/.github/workflows/release-please.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
+if mine; then
+  fresh_root; sed -i 's|^  checks:|  # actions/checkout would be wrong here (a comment)\n  checks:|' "$place/root/.github/workflows/release-please.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that names a checkout fails the check: $output"
+fi
 # The desktop release.
 spawn broken "the desktop workflow does not resolve the commit" desktop-release.yml 's|uses: ./.github/workflows/resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of desktop-release.yml does not call resolve-ref.yml"
 for job in crate build smoke sign; do
@@ -308,10 +346,14 @@ spawn broken "the signing job passes on the unsigned installer" desktop-release.
 spawn broken "the product name of the signed installer is not checked" desktop-release.yml 's| --product-name Agency||' "does not check the product name of the signed installer"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the product version of the signed installer is not checked" desktop-release.yml 's| --product-version "$version"||' "does not check the product version of the signed installer"
-fresh_root; sed -i 's|^  sign-windows:|  # id-token: write is not wanted here, nor self-hosted, nor SIGNPATH_ANYTHING\n  sign-windows:|;s|^      - name: Pass the installer on|      # runs-on: self-hosted would be refused; id-token: write too\n      - name: Pass the installer on|' "$place/root/.github/workflows/desktop-release.yml"; run
-[ "$status" -eq 0 ] || fail "comments that name id-token, self-hosted and a SIGNPATH_ setting fail the check: $output"
-fresh_root; sed -i 's|^      - name: Sign the checksums|      # gh release upload would attach it\n      - name: Sign the checksums|' "$place/root/.github/workflows/desktop-release.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names gh release in the desktop workflow fails the check: $output"
+if mine; then
+  fresh_root; sed -i 's|^  sign-windows:|  # id-token: write is not wanted here, nor self-hosted, nor SIGNPATH_ANYTHING\n  sign-windows:|;s|^      - name: Pass the installer on|      # runs-on: self-hosted would be refused; id-token: write too\n      - name: Pass the installer on|' "$place/root/.github/workflows/desktop-release.yml"; run
+  [ "$status" -eq 0 ] || fail "comments that name id-token, self-hosted and a SIGNPATH_ setting fail the check: $output"
+fi
+if mine; then
+  fresh_root; sed -i 's|^      - name: Sign the checksums|      # gh release upload would attach it\n      - name: Sign the checksums|' "$place/root/.github/workflows/desktop-release.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that names gh release in the desktop workflow fails the check: $output"
+fi
 
 # The snapshot of a release is kept by a pull request that the release flow opens with fix-main.
 spawn broken "the release flow does not call the snapshot workflow" release-please.yml 's|uses: ./.github/workflows/release-snapshot.yml|uses: ./.github/workflows/other.yml|' "'snapshot' job of release-please.yml does not call release-snapshot.yml"
@@ -338,14 +380,20 @@ spawn broken "the snapshot job runs from any branch" release-snapshot.yml "/^  s
 spawn broken "the snapshot job does not wait for resolve" release-snapshot.yml 's|^    needs: resolve|    needs: []|' "'snapshot' job of release-snapshot.yml does not wait for the 'resolve' job"
 spawn broken "the snapshot checkout keeps the token" release-snapshot.yml 's|persist-credentials: false|persist-credentials: true|' "'snapshot' job does not set persist-credentials: false"
 spawn broken "the snapshot workflow listens to merge_group" release-snapshot.yml 's|^  workflow_dispatch:|  merge_group:\n  workflow_dispatch:|' "release-snapshot.yml listens to merge_group"
-fresh_root; sed -i 's|^# This workflow writes a branch, so it must not listen to merge_group\.|# This workflow writes a branch, so it must not listen to merge_group (a comment).|' "$place/root/.github/workflows/release-snapshot.yml"; run
-[ "$status" -eq 0 ] || fail "a comment that names merge_group fails the check: $output"
+if mine; then
+  fresh_root; sed -i 's|^# This workflow writes a branch, so it must not listen to merge_group\.|# This workflow writes a branch, so it must not listen to merge_group (a comment).|' "$place/root/.github/workflows/release-snapshot.yml"; run
+  [ "$status" -eq 0 ] || fail "a comment that names merge_group fails the check: $output"
+fi
 drop_the_output="s|echo \"branch=\$branch\" >> \"\$GITHUB_OUTPUT\"|true|"
-fresh_root; sed -i "$drop_the_output" "$place/root/scripts/release/open-snapshot-pr.sh"; run
-case "$output" in *"does not say the branch to the next job"*) ;; *) fail "a script that does not say the branch passes the check: $output" ;; esac
-fresh_root; sed -i 's|--label fix-main|--label other|' "$place/root/scripts/release/open-snapshot-pr.sh"; run
-[ "$status" -eq 1 ] || fail "a pull request without fix-main passes the check: $status $output"
-case "$output" in *"does not open the pull request with the label fix-main"*) ;; *) fail "the output does not name the missing label: $output" ;; esac
+if mine; then
+  fresh_root; sed -i "$drop_the_output" "$place/root/scripts/release/open-snapshot-pr.sh"; run
+  case "$output" in *"does not say the branch to the next job"*) ;; *) fail "a script that does not say the branch passes the check: $output" ;; esac
+fi
+if mine; then
+  fresh_root; sed -i 's|--label fix-main|--label other|' "$place/root/scripts/release/open-snapshot-pr.sh"; run
+  [ "$status" -eq 1 ] || fail "a pull request without fix-main passes the check: $status $output"
+  case "$output" in *"does not open the pull request with the label fix-main"*) ;; *) fail "the output does not name the missing label: $output" ;; esac
+fi
 # The two jobs hold exactly their scopes, whatever else a mapping can hold: a scope after a blank line, and one that is not about writing, still count.
 spawn broken "a blank line hides a scope after it in the snapshot job" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: write\n\n      issues: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
 spawn broken "the snapshot job can write statuses" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      contents: write|      contents: write\n      statuses: write|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
@@ -396,8 +444,10 @@ pad_attempt() {
 }
 for attempt in 1 2 3 4 5 6 7 8; do spawn pad_attempt "$attempt"; done
 
-fresh_root; rm "$place/root/.github/workflows/release.yml"; run
-[ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"
+if mine; then
+  fresh_root; rm "$place/root/.github/workflows/release.yml"; run
+  [ "$status" -eq 2 ] || fail "a repository with no release workflow gave $status, not 2"
+fi
 
 wait
 failures="$(wc -l < "$failed_file" | tr -d ' ')"
