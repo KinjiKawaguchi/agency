@@ -41,6 +41,7 @@ concurrency:
 
 jobs:
   kotlin-client:
+    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

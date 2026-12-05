@@ -1,5 +1,5 @@
 import type { UsageWindow } from '../api/clientApi'
-import { forecastWindow } from './forecast'
+import { forecastWindow, reachesAt } from './forecast'
 
 const HOUR = 3_600_000
 const NOW = Date.parse('2026-11-25T12:00:00Z')
@@ -65,5 +65,36 @@ describe('forecastWindow', () => {
 
   it('gives no forecast for a window with no length', () => {
     expect(forecastWindow({ name: 'fiveHour', lengthHours: 0, utilization: 50, resetsAt: new Date(NOW + HOUR).toISOString() }, NOW)).toBeUndefined()
+  })
+})
+
+describe('hasPace', () => {
+  it('is true once enough of the window has passed to extrapolate from, and use has begun', () => {
+    expect(forecastWindow(reading('fiveHour', 2.5 * HOUR, 45), NOW)?.hasPace).toBe(true)
+  })
+
+  it('is false before the window has passed enough, and with no use', () => {
+    expect(forecastWindow(reading('sevenDay', 1 * HOUR, 5), NOW)?.hasPace).toBe(false)
+    expect(forecastWindow(reading('fiveHour', 2.5 * HOUR, 0), NOW)?.hasPace).toBe(false)
+  })
+})
+
+describe('reachesAt', () => {
+  it('is when the pace so far reaches a percent that comes before the reset', () => {
+    // 50% took 2.5 hours of 5, so 80% comes at 4 hours: 1.5 hours from now.
+    const at = reachesAt(reading('fiveHour', 2.5 * HOUR, 50), 80, NOW)
+    expect(Date.parse(at ?? '') - NOW).toBeCloseTo(1.5 * HOUR, -4)
+  })
+
+  it('is none when the percent is not reached before the reset', () => {
+    // 30% took 2.5 hours of 5: 60% at the reset, short of 80%.
+    expect(reachesAt(reading('fiveHour', 2.5 * HOUR, 30), 80, NOW)).toBeUndefined()
+  })
+
+  it('is none when the percent is already reached, when there is no pace, and when the reading is from before the reset', () => {
+    expect(reachesAt(reading('fiveHour', 2.5 * HOUR, 80), 80, NOW)).toBeUndefined()
+    expect(reachesAt(reading('fiveHour', 2.5 * HOUR, 90), 80, NOW)).toBeUndefined()
+    expect(reachesAt(reading('sevenDay', 1 * HOUR, 5), 80, NOW)).toBeUndefined()
+    expect(reachesAt({ ...reading('fiveHour', 2.5 * HOUR, 50), resetsAt: new Date(NOW - HOUR).toISOString() }, 80, NOW)).toBeUndefined()
   })
 })

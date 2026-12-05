@@ -1,6 +1,5 @@
 import { useI18n } from '../../i18n'
 import { IconButton } from '../../icons/IconButton'
-import { Summary } from './Summary'
 
 const Bar = ({ width, height = 14 }: { width: string; height?: number }) => <span className="skeleton" style={{ width, height }} aria-hidden="true" />
 
@@ -21,7 +20,7 @@ function CardShape({ lines, sub }: { lines: readonly string[]; sub: string }) {
 
 /**
  * What stands where the inbox will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
- * is the real one (a heading and the sentence, the search, the kinds, the groups of cards), and no count is drawn that was not given.
+ * is the real one (the heading, the search, the kinds, the groups of cards), and no count is drawn that was not given.
  */
 export function InboxSkeleton() {
   const { t } = useI18n()
@@ -32,7 +31,6 @@ export function InboxSkeleton() {
       <div className="inbox">
         <header className="inbox-head">
           <h1>{text.title}</h1>
-          <Summary requests={null} waiting={null} />
         </header>
         <div className="inbox-search">
           <input type="search" disabled placeholder={text.search} aria-label={text.search} />

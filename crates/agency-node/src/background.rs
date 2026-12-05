@@ -15,7 +15,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// How often each kind of work runs. The pause is counted from the end of a run, so a slow run never overlaps
-/// the next one of its own kind; the outbox's is the longest it waits for its bell.
+/// the next one of its own kind; except the outbox's, which is the longest it waits for its bell before it starts a
+/// pass, while an earlier pass may still be delivering (see `start`).
 #[derive(Clone, Copy, Debug)]
 pub struct Schedule {
     pub replicas: Duration,
@@ -42,7 +43,9 @@ const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
 /// Starts the schedules; each runs until the process ends. The outbox also runs as soon as a parcel is queued:
 /// the node rings its bell (`OutboxWake`), so a decision a client sent goes out at once, and `schedule.outbox` is only
-/// how long it waits at most to look for parcels whose retry is due.
+/// how long it waits at most to look for parcels whose retry is due. Each pass of the outbox is a task of its own and
+/// is not waited for: a pass that waits on a team's runtime or a node that does not answer holds that lane only
+/// (`deliver_due` leaves it to that pass), and the next pass delivers the others.
 pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     let wake = Arc::new(OutboxWake::default());
     node.set_outbox_bell(wake.clone());
@@ -58,7 +61,7 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     crate::conversation_reads::start(node.clone(), logger.clone());
     tokio::spawn(async move {
         loop {
-            outbox(node.clone(), logger.clone()).await;
+            tokio::spawn(outbox(node.clone(), logger.clone()));
             wake.wait(schedule.outbox).await;
         }
     });
@@ -79,6 +82,18 @@ where
 
 async fn replicas(node: Arc<Node>, logger: Logger) {
     // Expired held changes are dropped, and a held join's invite freed, even when nobody looks.
+    // A signing that stopped between its published version and the claim's mark is finished here, whoever confirmed.
+    match agency_core::claims::mark_hosted_claims(&node).await {
+        Ok(marked) => {
+            for (org, seat) in marked {
+                logger.warn(
+                    "claims",
+                    &format!("marked the claim of seat {seat} in {org} confirmed: its member was already published"),
+                );
+            }
+        }
+        Err(error) => logger.warn("claims", &format!("marking claims failed: {error}")),
+    }
     if let Err(error) = agency_core::pending_root::waiting(&node) {
         logger.warn("root", &format!("sweeping held changes failed: {error}"));
     }

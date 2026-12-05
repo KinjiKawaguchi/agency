@@ -143,6 +143,7 @@ pub async fn finish(node: &Node, org: &Id, words_key: &AccountKey) -> Result<Sig
         pending: None,
         sequencer: None,
         delegations: vec![],
+        agent_delegations: vec![],
     };
     let doc = sign_with_recovery(&current, body, words_key)?;
     take_and_send(node, &doc).await?;
