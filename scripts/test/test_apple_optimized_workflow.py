@@ -26,8 +26,7 @@ def commands(job: dict) -> list[str]:
 class ThePullRequestRunsTheDebugBuildOnly(unittest.TestCase):
     def test_the_package_job_of_apple_yml_runs_one_swift_test_and_not_the_optimized_one(self) -> None:
         found = commands(load('apple.yml')['jobs']['apple-package'])
-        self.assertEqual(found[-1], 'swift test')
-        self.assertEqual(found.count('swift test'), 1)
+        self.assertEqual([command for command in found if 'swift test' in command], ['swift test'])
         self.assertNotIn('-c release', ' '.join(found))
 
     def test_the_size_of_the_fuzz_is_chosen_before_swift_test_from_the_event_and_the_base_of_the_pull_request(self) -> None:

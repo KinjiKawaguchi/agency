@@ -1,8 +1,9 @@
 # Workflows
 
-Every file in this folder has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_readme.py`
-fails for a workflow with no row, a row for a file that is not here, and a row whose triggers are not the file's, so a change to a workflow's triggers
-changes this file in the same pull request.
+Every file of `.github/workflows/` has a row in the table below: its triggers (the events that start it) and what it does. `scripts/test/test_workflows_table.py`
+fails for a workflow with no row, a row for a file that is not there, and a row whose triggers are not the file's, so a change to a workflow's triggers
+changes this file in the same pull request. This file is not in `.github/workflows/` because a change there needs a token with the workflow scope, which the
+merge daemon's runner does not have: a table of every workflow, edited by every change that adds one, would keep trains from merging.
 
 How they fit together:
 
@@ -19,7 +20,7 @@ How they fit together:
 - **A release** is made by `release-please.yml`: it keeps the release pull request open, and merging it tags the release and calls the release workflows
   with the tag. `docs/releasing.md` says how.
 - **Setup that jobs share** is in the composite actions of `.github/actions/`.
-- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds) when the repository variable `LINUX_RUNNER`
+- **Runners**: a job that `docs/ci-runners.md` allows on the runners on freccia has a `runs-on` that is `freccia-linux` (or `freccia-small`, for the jobs that run seconds, or `agency-mutants`, for the shards of the mutants and the web mutants) when the repository variable `LINUX_RUNNER`
   says `freccia-linux` and the run is not a pull request from a fork, and its own GitHub-hosted label otherwise (the variable unset, empty or any other value, a fork's
   pull request, or one whose head repository is not known). Every other job names its hosted runner and nothing else. `scripts/test/test_runner_variable.py` holds
   the expression and says what it gives for each kind of run.
@@ -31,7 +32,7 @@ How they fit together:
 | `android-play-internal.yml` | `workflow_dispatch` | By hand: verifies the signed checksums of an `android-release` run of a release tag and publishes its AAB to the internal test track of Google Play. |
 | `android-protocol.yml` | `push`, `workflow_call`, `workflow_dispatch` | The native protocol library of the Android app: its Rust checks, both APK variants, their size and alignment, and a run on an emulator with 16 KB memory pages. |
 | `android-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the Android app (AAB and APK), its start-up gate on an emulator and checksums signed with Sigstore; called by `release-please.yml` with a tag. |
-| `apple.yml` | `workflow_call`, `workflow_dispatch` | The iPhone app's Swift package and its release scripts, tested on Linux (`apple-package` in the debug build, `apple-scripts`). |
+| `apple.yml` | `workflow_call`, `workflow_dispatch` | The iPhone app's Swift package and its release scripts, tested on Linux (`apple-package` in the debug build, with the build of `main` kept in a cache and the files that did not change given back their times, and `apple-scripts`). |
 | `apple-optimized.yml` | `push`, `schedule`, `workflow_dispatch` | The Swift package's tests in the optimizer's build, off pull requests and merge trains: after a push to `main` that changes the package or what its tests read, each night, and by hand. A failed run on `main` opens an issue (`area:apple`) or comments on the open one. |
 | `approve-release-checks.yml` | `workflow_run` | Approves the held `pr.yml` run of a release pull request's newest commit, so that `pr-result` can report. |
 | `ci.yml` | `merge_group`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows after each push to `main`, whatever the change: the merge daemon reads this run to know whether `main` is red. |
@@ -45,11 +46,12 @@ How they fit together:
 | `desktop-windows-installer.yml` | `workflow_call`, `workflow_dispatch` | The Windows installer built and run on a hosted Windows runner, with a stand-in for the app; called by `desktop-windows.yml`. |
 | `e2e.yml` | `workflow_call`, `workflow_dispatch` | The end-to-end runs: the web client in a browser against the mock node (`browser`), and against real nodes (`nodes`). |
 | `flaky-weekly.yml` | `schedule`, `workflow_dispatch` | Every Monday, posts the tests that passed only on a retry on the standing issue. |
-| `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes; it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
+| `macos.yml` | `push`, `schedule`, `workflow_call`, `workflow_dispatch` | The Rust tests inside `agency-node` and `agency-adapters` (`--lib`) on macOS, where `cfg(target_os = "macos")` code is compiled (advisory). A pull request runs it as the `macos` area when a file named in `MACOS_CODE` (`scripts/ci/pick-checks.py`) changes, or when a changed file under `crates/` adds or removes a line that names `target_os = "macos"` or `target_vendor = "apple"` (the picker reads the changed lines for it, `LINE_RULES`); it also runs after each merge to `main` (a newer push replaces the run of the one before) and every Monday. |
 | `mutation-rust.yml` | `workflow_call` | Mutation testing of the Rust lines a pull request changes, in the root workspace (shards) and in `crates/agency-client-protocol` (`client-protocol`): a survivor makes the check red, and it is advisory. |
 | `mutation-web.yml` | `workflow_call` | Mutation testing of the web lines a pull request changes (advisory). |
 | `pr-changes.yml` | `pull_request` | Reports recent reversals and the areas that carry no label (advisory). A body edit or a label other than `area:` runs nothing and repeats the newest earlier result. |
 | `pr.yml` | `pull_request`, `workflow_dispatch` | `changes` picks the areas, each picked area calls its workflow, and `pr-result`, the one required check, says whether every picked area passed and whether the title is one a release can be made from. By hand it picks every area and counts only on a snapshot branch (`test/keep-data-vX.Y.Z`), where `release-snapshot.yml` runs it. An edit of the title or body runs no area and cancels nothing: `pr-result` follows the areas of the newest earlier result of the commit and checks the title as it is now. |
+| `prune-caches.yml` | `schedule`, `workflow_dispatch` | Keeps the newest two entries of each Rust cache and deletes the older ones (`scripts/ci/prune_caches.py`), so that the churn of `Cargo.lock` does not fill the 10 GB of caches with generations nobody reads. Each night and by hand, from `main` only. |
 | `proto-kani.yml` | `workflow_call`, `workflow_dispatch` | The Kani proofs of the protocol crate's acceptance gates (`docs/proto-proofs.md`), counted by `pr-result` when a change picks the proofs. |
 | `release-please.yml` | `push` | Keeps the release pull request open on `main`, tags a merged one and calls the release workflows with the tag. |
 | `release-snapshot.yml` | `workflow_call`, `workflow_dispatch` | Keeps what a node release wrote under `testdata/releases/` and opens the pull request for it. |
