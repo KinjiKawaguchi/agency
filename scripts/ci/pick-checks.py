@@ -87,9 +87,11 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/test/mutants-second-pass/**', 'scripts/test/test_mutants_open_live.py'), ('mutation', 'repo'), 'the second pass of the Rust mutants, run with the real cargo-mutants'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
+    (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
+    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'proofs', 'repo') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
     (('crates/agency-proto/**', 'crates/agency-client-protocol/**'), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
     (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
@@ -127,19 +129,23 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
     (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
+    (('web/README.md',), ('web', 'repo'), 'a test of the end-to-end workflow reads the names of the artifacts it gives'),
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
     (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
     (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'repo'), 'Swift words that the word check reads'),
+    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'web', 'repo'), "Apple words that the word check reads and the web's test of the push alert's words compares"),
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
     (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
+    (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
+    (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
-    (('desktop/tools/**',), ('desktop', 'desktop-words'), "the desktop's word generator and its check"),
+    (('desktop/tools/**',), ('desktop', 'desktop-words', 'repo'), "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads"),
     (('desktop/crates/**', 'desktop/ci/mutants.py', 'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py'), ('desktop', 'desktop-mutants'),
      "the desktop client's code and its deciding-line mutants (advisory)"),
     (('desktop/**',), ('desktop',), 'the desktop client'),
@@ -147,7 +153,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Documents and the model of the protocol.
     (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
     (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
-    (('docs/compatibility.md', 'docs/data.md', 'docs/protocol.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
+    (('docs/protocol.md',), ('rust', 'web', 'repo'), 'read by Rust tests and by the web test of the age after which a decision is not sent'),
+    (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
 
