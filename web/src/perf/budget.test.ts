@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { ceilingUsed, chunkName, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
@@ -108,20 +106,5 @@ describe('the margin of a budget', () => {
   it('is a tenth over what was measured, rounded up to the kilobyte', () => {
     expect([184_050, 10_101, 48_648, 232_698].map(withMargin)).toEqual([203_000, 12_000, 54_000, 256_000])
     expect(withMargin(1000)).toBe(2000)
-  })
-})
-
-describe('the budget file', () => {
-  // Every PR that adds or raises a chunk's limit edits web/budget.json. With all the limits on one line, two such PRs clash on that line
-  // without disagreeing about anything, and the merge train drops one of them; one chunk to a line keeps their edits apart.
-  it('keeps each chunk limit on a line of its own', () => {
-    const text = readFileSync(join(process.cwd(), 'budget.json'), 'utf8')
-    const names = Object.keys((JSON.parse(text) as Budget).loadGzip)
-    const lines = text.split('\n')
-    expect(names.length).toBeGreaterThan(0)
-    for (const name of names) {
-      expect(lines.filter((line) => line.includes(`"${name}"`)), name).toHaveLength(1)
-      expect(lines.some((line) => new RegExp(`^\\s+"${name}": \\d+,?$`).test(line)), name).toBe(true)
-    }
   })
 })

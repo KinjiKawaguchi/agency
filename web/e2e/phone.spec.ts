@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // The flows a first-time person goes through on a phone, at the width of one.
 const DIRECTORY = 'e2e-screenshots'
@@ -72,7 +72,7 @@ test('an empty desk says nothing waits, with no blank paper', async ({ page, req
 for (const theme of ['light', 'dark'] as const) {
   test(`phone screenshots of the first run in ${theme}`, async ({ page, request }) => {
     await resetNode(request)
-    const shoot = (name: string) => page.screenshot({ path: `${DIRECTORY}/phone-${name}-${theme}.png`, fullPage: true, animations: 'disabled' })
+    const shoot = (name: string) => screenshot(page, { path: `${DIRECTORY}/phone-${name}-${theme}.png`, fullPage: true, animations: 'disabled' })
 
     await page.goto(`/desk?theme=${theme}`)
     await expect(page.locator('.device-notice')).toBeVisible()

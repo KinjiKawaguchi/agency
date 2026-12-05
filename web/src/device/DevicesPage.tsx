@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/context'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
@@ -16,6 +15,8 @@ import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
 import { enrollmentOf, requestsFromOthers } from './enrollment'
 import { KeyKeepingNotes } from './KeyKeepingNotes'
 import { useKeyKeeping, type KeyKeeping } from './keyKeeping'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
 import { useDeviceKey } from './useDeviceKey'
@@ -108,11 +109,13 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const me = useQuery(meQuery(api))
+  const me = useRead(meQuery(api))
+  // The node's account and what it holds, once read; an approval waits for it.
+  const viewer = completeOf(me)
   const pendingWords = `${t.devicesPage.pendingRoot[0]}agency root-sign${t.devicesPage.pendingRoot[1]}`
   const [heldHere, setHeld] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this card; the node's own answer is read from `Me` below */
   // What this click was told, or else what the node says it holds: so that a reload does not offer the same approval again.
-  const held = heldHere.length > 0 ? heldHere : me.data !== undefined && isHeldFor(me.data, request) ? [pendingWords] : []
+  const held = heldHere.length > 0 ? heldHere : viewer !== undefined && isHeldFor(viewer, request) ? [pendingWords] : []
   const confirm = useMutation({
     mutationFn: () =>
       approveRequest({
@@ -120,7 +123,8 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
         request,
         deviceKey,
         list,
-        account: me.data?.account.id,
+        // Stryker disable next-line OptionalChaining: the button is disabled until the account is read, so a click cannot come without it; the chain only types the value.
+        account: viewer?.account.id,
         words: { accountUnknown: t.devicesPage.accountUnknown, claimsUnknown: t.deviceCustody.claimsUnknown, nowhereToAdd: t.devicesPage.nowhereToAdd, pending: pendingWords },
         onWaiting: setHeld,
       }),
@@ -147,7 +151,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
           ))}
         </div>
       )}
-      <button className="btn primary" type="button" disabled={confirm.isPending || me.data === undefined || held.length > 0 || claimOf(request).status === 'unknown'} onClick={() => confirm.mutate()}>
+      <button className="btn primary" type="button" disabled={confirm.isPending || viewer === undefined || held.length > 0 || claimOf(request).status === 'unknown'} onClick={() => confirm.mutate()}>
         {confirm.isPending ? t.devicesPage.confirming : t.devicesPage.confirm}
       </button>
     </li>
@@ -198,9 +202,9 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   const { t } = useI18n()
   const api = useApi()
   // While this screen is open the list is read every few seconds (not in a hidden tab), so a device that asks to be added, or that was approved, shows up by itself.
-  const devices = useQuery(devicesQuery(api, DEVICES_LIVE_MS))
+  const devices = useRead(devicesQuery(api, DEVICES_LIVE_MS))
   // Until the node has given the list, the card of the devices is drawn with a bar for each: the heading is a fixed word. A failed read is the row's (settings/rows/browsers.tsx).
-  if (devices.data === undefined) {
+  if (devices.status !== 'complete') {
     return (
       <section className="device-card">
         <h2 className="sub-head">{t.devicesPage.yourDevices}</h2>
@@ -211,14 +215,14 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
       </section>
     )
   }
-  const enrollment = enrollmentOf(deviceKey.publicKey, devices.data)
+  const enrollment = enrollmentOf(deviceKey.publicKey, devices.value)
   return (
     <>
-      <ThisDevice deviceKey={deviceKey} list={devices.data} />
+      <ThisDevice deviceKey={deviceKey} list={devices.value} />
       {enrollment.status === 'enrolled' ? (
         <>
-          <YourDevices deviceKey={deviceKey} list={devices.data} />
-          <Requests deviceKey={deviceKey} list={devices.data} />
+          <YourDevices deviceKey={deviceKey} list={devices.value} />
+          <Requests deviceKey={deviceKey} list={devices.value} />
         </>
       ) : null}
     </>

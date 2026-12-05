@@ -40,11 +40,12 @@ def build():
 
 
 def smoke_without(name, file, deciding, replacement):
-    """With the line changed, --smoke must end with status 1 at its deadline."""
+    """With the line changed, --smoke must still be running 10 seconds after its start: a working app shows its frame
+    and exits in under one, and smoke.py stops the run there rather than at the app's own 30-second deadline."""
     try:
         with changed(root / "crates" / "agency-desktop" / "src" / file, deciding, replacement):
             build()
-            run(name, [sys.executable, "ci/smoke.py", name], "no frame was shown within 30 seconds")
+            run(name, [sys.executable, "ci/smoke.py", name, "10"], "ended with status timeout")
     finally:
         build()
 

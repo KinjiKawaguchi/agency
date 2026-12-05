@@ -48,12 +48,12 @@ struct SignInExchangeTests {
     @Test("the start URL carries state, challenge and the transport, and nothing else; the verifier is not in it")
     func startURL() throws {
         let link = try exchange("node.example.com")
-        #expect(link.startURL.absoluteString == "https://node.example.com/app/handoff?state=\(state)&challenge=\(challenge)&via=link")
+        #expect(link.startURL?.absoluteString == "https://node.example.com/app/handoff?state=\(state)&challenge=\(challenge)&via=link")
         let scheme = try exchange("other.example.org")
-        #expect(scheme.startURL.absoluteString == "https://other.example.org/app/handoff?state=\(state)&challenge=\(challenge)&via=scheme")
-        #expect(!scheme.startURL.absoluteString.contains(verifier))
+        #expect(scheme.startURL?.absoluteString == "https://other.example.org/app/handoff?state=\(state)&challenge=\(challenge)&via=scheme")
+        #expect(scheme.startURL?.absoluteString.contains(verifier) == false)
         let ported = try exchange("https://node.example.net:8443")
-        #expect(ported.startURL.absoluteString == "https://node.example.net:8443/app/handoff?state=\(state)&challenge=\(challenge)&via=scheme")
+        #expect(ported.startURL?.absoluteString == "https://node.example.net:8443/app/handoff?state=\(state)&challenge=\(challenge)&via=scheme")
     }
 
     @Test("a host the build has an associated domain for gets the universal link, and any other the custom scheme", arguments: [
@@ -198,7 +198,7 @@ struct SignInExchangeTests {
         let redeemer = Redeemer(token: "a.b.c")
         #expect(try await one.redeem(code: code, using: redeemer) == "a.b.c")
         #expect(redeemer.calls == [Redeemer.Call(code: code, verifier: verifier)])
-        #expect(!one.startURL.absoluteString.contains(verifier))
+        #expect(one.startURL?.absoluteString.contains(verifier) == false)
     }
 }
 
