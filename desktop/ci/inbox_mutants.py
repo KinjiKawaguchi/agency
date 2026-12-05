@@ -125,6 +125,15 @@ cases = [
      "only_the_protocols_one_form_is_read"),
     ("time-fraction", "time.rs", 'format!("{digits:0<3}")', 'format!("{digits:0>3}")',
      "a_node_time_is_its_milliseconds_since_the_epoch"),
+    ("step-groups", "steps.rs", "[Group::Decision, Group::Question]", "Group::ALL",
+     "the_order_is_the_lists_decisions_then_questions_without_held_changes"),
+    ("step-folded", "steps.rs", ".filter(|group| self.expanded(*group))", ".filter(|_| true)",
+     "a_folded_group_and_rows_the_conditions_hide_are_not_stepped_into"),
+    ("step-first", "steps.rs", "(None, _) => Some(0),", "(None, _) => Some(1),",
+     "with_nothing_open_either_step_opens_the_first_request"),
+    ("step-start", "steps.rs", "(Some(at), Step::Previous) => at.checked_sub(1),",
+     "(Some(at), Step::Previous) => Some(at.saturating_sub(1)),",
+     "a_step_goes_to_the_next_or_the_one_before_and_stops_at_both_ends"),
 ]
 
 
