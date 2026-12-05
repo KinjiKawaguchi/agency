@@ -42,9 +42,11 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.15'
+      # The desktop workspace builds into CARGO_TARGET_DIR, outside the checkout: the cache is told where, and is saved by a run on main (a pull
+      # request restores it).
       - uses: ./.github/actions/setup-rust
         with:
-          cache: 'false'
+          workspaces: desktop -> ../desktop-target
           components: rustfmt, clippy
       - name: Install Linux build and display dependencies
         if: runner.os == 'Linux'
@@ -77,7 +79,10 @@ jobs:
       - name: Lint the workspace
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The merge train's draft pull requests (`train/...`) run the required checks and skip this step, the longest of the Windows leg: the author's own
+      # pull request runs it, and so does a push to main that changes the desktop client.
       - name: Run deciding-line mutants
+        if: ${{ success() && !startsWith(github.head_ref, 'train/') }}
         run: python ci/mutants.py
       - name: Capture Linux rendering
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
