@@ -4,7 +4,7 @@ import Foundation
 extension Ja {
     /// A funding source and its usage windows, from the web client's Japanese (`costs` in `ja/costs.ts`).
     public enum Funding {
-        public static let unknownUsage = "この資金源の使用状況は読み取れませんでした。"
+        public static let unknownUsage = "この契約の使用状況は読み取れませんでした。"
 
         public static func kind(_ kind: AgencyAPI.Funding.Kind) -> String {
             switch kind {
@@ -34,7 +34,7 @@ extension Ja {
             switch status {
             case .waste: "このペースでは、リセットまでに使い切れません。重い仕事をここに寄せられます。"
             case .ok: "このペースなら、リセットのころに使い切ります。"
-            case .overrun: "リセットの前に上限に届き、届くとこの資金源のエージェントはすべて止まります。"
+            case .overrun: "リセットの前に上限に届き、届くとこの契約のエージェントはすべて止まります。"
             }
         }
 
