@@ -94,7 +94,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
 
     # Scripts.
     (('scripts/check-bindings.sh',), ('rust', 'repo'), 'compares the generated bindings with the Rust types'),
-    (('scripts/ci/nextest-retry.sh', 'scripts/ci/nextest_flaky.py', '.config/nextest.toml'), ('rust', 'repo'), 'the test runner of Rust on Linux (nextest) and its settings'),
+    (('scripts/ci/nextest-retry.sh', 'scripts/ci/nextest_flaky.py', 'scripts/ci/rust_test_parts.py', '.config/nextest.toml'), ('rust', 'repo'),
+     'the test runner of Rust on Linux (nextest), its settings and the parts it runs in'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh', 'scripts/ci/mutants_open.py'), ('mutation', 'repo'), 'runs the Rust mutants'),
     (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
