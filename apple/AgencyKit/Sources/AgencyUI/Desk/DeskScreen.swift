@@ -62,13 +62,16 @@ public struct DeskScreen: View {
         }
         .onChange(of: openItemID, initial: true) { _, id in
             guard let id else { return }
-            open.select(id)
+            open.select(id, among: store.items)
             openItemID = nil
         }
-        // What is open is dropped when the request leaves the inbox (decided, or no longer the owner's).
-        .onChange(of: store.items) { _, items in
-            open.keep(among: items)
+        // A request a notification names may be newer than what the desk last read: the desk is read again, when that is not already under way.
+        .onChange(of: openItemID) { _, id in
+            if id != nil, open.isAbsent(from: store.items), store.hasReadEnded { Task { await reload() } }
         }
+        // What is open is dropped when the request leaves the inbox (decided, or no longer the owner's), or when a read has ended without it.
+        .onChange(of: store.items) { keepOpen() }
+        .onChange(of: store.loading) { keepOpen() }
         .task {
             await pairing?.refresh()
             await store.refresh()
@@ -84,7 +87,11 @@ public struct DeskScreen: View {
 
     /// A decision of the open item is kept: the next item opens at once, or the pile shows when no other waits for the owner.
     private func moveOn(to next: String?) {
-        open.select(next)
+        open.select(next, among: store.items)
+    }
+
+    private func keepOpen() {
+        open.keep(among: store.items, isReadEnded: store.hasReadEnded)
     }
 
     // MARK: One column
@@ -165,7 +172,7 @@ public struct DeskScreen: View {
         )
     }
 
-    private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0) }) }
+    private var openBinding: Binding<String?> { Binding(get: { open.itemID }, set: { open.select($0, among: store.items) }) }
 
     private var needsAnotherRead: Bool {
         switch pairing?.status {
