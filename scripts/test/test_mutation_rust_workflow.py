@@ -67,10 +67,10 @@ class MutationRustWorkflow(unittest.TestCase):
 
     def test_the_share_and_the_most_shards_are_set_in_one_place(self) -> None:
         env = next(step for step in self.jobs['plan']['steps'] if step.get('id') == 'shards')['env']
-        self.assertEqual((env['MUTANTS_PER_SHARD'], env['MUTANTS_MAX_SHARDS']), (2, 12))
+        self.assertEqual((env['MUTANTS_PER_SHARD'], env['MUTANTS_MAX_SHARDS']), (5, 12))
         shard_env = next(step for step in self.jobs['mutation-rust']['steps'] if 'mutants-in-diff.sh' in step.get('run', ''))['env']
         self.assertEqual(shard_env['MUTANTS_SHARD'], '${{ matrix.shard }}')
-        self.assertEqual(shard_env['MUTANTS_MINUTES'], 20)
+        self.assertEqual(shard_env['MUTANTS_MINUTES'], 38)
 
     def test_the_plan_and_the_shards_are_set_up_alike_and_both_leave_out_the_trains(self) -> None:
         for name in ('plan', 'mutation-rust'):

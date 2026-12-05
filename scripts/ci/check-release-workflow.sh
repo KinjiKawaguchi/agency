@@ -207,14 +207,14 @@ require "the 'checks' job of release-please.yml does not check in the answer tha
 require "the 'checks' job of release-please.yml does not check in the answer that the run is of the branch's newest commit (.head_sha == \$sha): the query's head_sha is only a parameter, which GitHub ignores when it is not one it knows." "$checks_job" '.head_sha == $sha'
 # The script of the job reads what release-please said from the environment, never from an expression written into it: a ${{ }} in the script is
 # replaced before the shell reads it, so a value with a quote or a $( ) in it would run as shell with the job's token.
-checks_run="$(printf '%s\n' "$checks_job" | awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }')"
+checks_run="$(awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }' <<<"$checks_job")"
 [ -n "$checks_run" ] || { echo "the 'checks' job of release-please.yml has no run script to read" >&2; failures=$((failures + 1)); }
 # shellcheck disable=SC2016  # the text of the workflow
 lacks "the script of the 'checks' job of release-please.yml holds a \${{ }} expression: a value from release-please would be put into the shell script, and must come through env instead." "$checks_run" '${{'
 require "the 'checks' job of release-please.yml does not wait for 'cargo-lock': the approval would be for a commit that the lock file's commit then replaces." "$checks_job" "needs: [release-please, cargo-lock]"
 # The job's permissions are exactly actions: write (approving a run) and contents: read (the branch's newest commit): the lines of its permissions
 # block, with blank and comment-only lines inside a block mapping skipped, as YAML skips them, so they cannot hide a scope after them.
-checks_permissions="$(printf '%s\n' "$checks_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | sort | tr '\n' ';')"
+checks_permissions="$(awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$checks_job" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | sort | tr '\n' ';')"
 if [ "$checks_permissions" != "actions: write;contents: read;" ]; then
   echo "the 'checks' job of release-please.yml has permissions other than exactly 'actions: write' and 'contents: read' (found: $checks_permissions): it only approves a run." >&2
   failures=$((failures + 1))
@@ -239,14 +239,14 @@ if [ "$approve_if" != "    if: startsWith(github.event.workflow_run.head_branch,
   echo "the 'approve' job of approve-release-checks.yml has an if other than the branch-name prefix (startsWith(github.event.workflow_run.head_branch, 'release-please--branches--main')), or none (found: '${approve_if# }'): a run of another branch must take no runner, and a job skipped by a condition on the event's own words about the run (its conclusion, event or repository) never approved a held run; the run is decided from the API's answer in the script." >&2
   failures=$((failures + 1))
 fi
-approve_permissions="$(printf '%s\n' "$approve_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//' | tr -d ' ' | tr '\n' ';')"
+approve_permissions="$(awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$approve_job" | sed 's/[[:space:]]*#.*$//' | tr -d ' ' | tr '\n' ';')"
 if [ "$approve_permissions" != "actions:write;contents:read;" ]; then
   echo "the 'approve' job of approve-release-checks.yml has permissions other than exactly 'actions: write' and 'contents: read' (found: $approve_permissions): it only approves a run." >&2
   failures=$((failures + 1))
 fi
 lacks "the 'approve' job of approve-release-checks.yml checks out the repository: it has no need of it, and holds a write token." "$approve_job" "actions/checkout"
 lacks "the 'approve' job of approve-release-checks.yml dispatches a workflow (gh workflow run): the checks of a dispatched run are not the pull request's, and the ruleset does not count them." "$approve_job" "gh workflow run"
-approve_run="$(printf '%s\n' "$approve_job" | awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }')"
+approve_run="$(awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }' <<<"$approve_job")"
 [ -n "$approve_run" ] || { echo "the 'approve' job of approve-release-checks.yml has no run script to read" >&2; failures=$((failures + 1)); }
 # shellcheck disable=SC2016  # the text of the workflow
 lacks "the script of the 'approve' job of approve-release-checks.yml holds a \${{ }} expression: the branch name is put into the shell script before the shell reads it, and must come through env instead." "$approve_run" '${{'
@@ -337,7 +337,7 @@ require "the 'sign-windows' job of desktop-release.yml does not wait for the sig
 require "the 'sign-windows' job of desktop-release.yml does not run on a GitHub-hosted Linux runner: SignPath Foundation needs every job up to the signing request to run on GitHub-hosted runners." "$desktop_sign_windows" "runs-on: ubuntu-24.04"
 # The job that gets the SignPath token has exactly contents: read (the lines of its permissions block; blank and comment-only lines
 # inside a block mapping are skipped, as YAML skips them, so they cannot hide a scope after them). Nothing in it writes to the repository.
-sign_windows_permissions="$(printf '%s\n' "$desktop_sign_windows" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
+sign_windows_permissions="$(awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$desktop_sign_windows" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
 if [ "$sign_windows_permissions" != "contents: read" ]; then
   echo "the 'sign-windows' job of desktop-release.yml has permissions other than exactly 'contents: read' (found: $(printf '%s' "$sign_windows_permissions" | tr '\n' ';')): it holds the SignPath token, and signs nothing with the workflow's identity." >&2
   failures=$((failures + 1))
@@ -400,7 +400,7 @@ require "the 'checks' job of release-snapshot.yml does not run each workflow on 
 require "the 'checks' job of release-snapshot.yml does not run pr.yml (for workflow in pr.yml): the required check, pr-result, comes from it, and the pull request would have none." "$snapshot_checks_job" 'for workflow in pr.yml; do'
 # The two jobs' permissions are exactly their scopes (the lines of their permissions blocks; blank and comment-only lines inside a block mapping are
 # skipped, as YAML skips them, so they cannot hide a scope after them), not a list of what is refused.
-permissions_of() { printf '%s\n' "$1" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | tr '\n' ';'; }
+permissions_of() { awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$1" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | tr '\n' ';'; }
 if [ "$(permissions_of "$snapshot_job")" != "contents: write;pull-requests: write;" ]; then
   echo "the 'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write' (found: $(permissions_of "$snapshot_job")): the job that writes the branch must not also start workflows or hold another scope." >&2
   failures=$((failures + 1))

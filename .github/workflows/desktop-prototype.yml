@@ -40,9 +40,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.15'
+      # The desktop workspace builds into CARGO_TARGET_DIR, outside the checkout: the cache is told where (the cache joins the target to the workspace
+      # directory, `desktop`, so `../../desktop-target` is the `desktop-target` beside the checkout), and is saved by a run on main (a pull request
+      # restores it).
       - uses: ./.github/actions/setup-rust
         with:
-          cache: 'false'
+          workspaces: desktop -> ../../desktop-target
           components: rustfmt, clippy
       - name: Install Linux build and display dependencies
         if: runner.os == 'Linux'
@@ -75,10 +78,14 @@ jobs:
       - name: Lint the workspace
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # The merge train's draft pull requests (`train/...`) run the required checks and skip this step, the longest of the Windows leg, and the capture
+      # of the rendering below: the author's own pull request runs them, and so does a push to main that changes the desktop client.
       - name: Run deciding-line mutants
+        if: ${{ success() && !startsWith(github.head_ref, 'train/') }}
         run: python ci/mutants.py
+      # Pictures for people to look at: a train's draft does not make them.
       - name: Capture Linux rendering
-        if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' && !startsWith(github.head_ref, 'train/') }}
         run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' bash ci/screenshots.sh
       # After the prototype's captures, so that a runner whose software Vulkan draws nothing shows there first.
       - name: Check the app's icon is the web's

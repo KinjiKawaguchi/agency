@@ -28,14 +28,14 @@ echo '{"total_count":1288,"workflow_runs":[
 echo '{"total_count":1,"workflow_runs":[
  {"id":13,"head_branch":"main","html_url":"https://example.test/runs/13"}]}' > "$work/runs-${today}T00.json"
 # The runs before the checks became reusable workflows name their jobs rust, web and e2e; the later ones `rust / test`, `web / test` and
-# `e2e / browser` (and `e2e / nodes`, which writes no flaky report).
+# `e2e / browser`, in parts since the suite is cut into four (`e2e / browser (2)`), (and `e2e / nodes`, which writes no flaky report).
 for id in 11 13 14; do
   cat > "$work/jobs-$id.json" <<JSON
 {"jobs":[{"id":${id}1,"name":"rust"},{"id":${id}2,"name":"web"},{"id":${id}3,"name":"e2e"},{"id":${id}4,"name":"words"}]}
 JSON
 done
 cat > "$work/jobs-12.json" <<JSON
-{"jobs":[{"id":121,"name":"rust / test"},{"id":122,"name":"web / test"},{"id":123,"name":"e2e / browser"},{"id":124,"name":"words"},{"id":125,"name":"e2e / nodes"}]}
+{"jobs":[{"id":121,"name":"rust / test"},{"id":122,"name":"web / test"},{"id":123,"name":"e2e / browser (2)"},{"id":124,"name":"words"},{"id":125,"name":"e2e / nodes"}]}
 JSON
 echo "[$(annotation 'e2e: never-read-nodes')]" > "$work/annotations-125.json"
 echo "[$(annotation 'rust: alpha::first'),{\"title\":\"something else\",\"message\":\"x\"}]" > "$work/annotations-111.json"
@@ -67,7 +67,7 @@ for flaky in 'rust: in-a-pull-request' 'web: src/b.test.tsx > in a pull request'
   case "$output" in *"| \`$flaky\` | 1 | feat/d |"*) ;; *) fail "a flaky test of a pull request's run of pr.yml is not listed ($flaky): $output" ;; esac
 done
 case "$output" in *'`x`'*) fail "an annotation that is not a flaky test was listed" ;; esac
-expect "the most frequent test comes first" "$(printf '%s\n' "$output" | grep -m1 '^| `' | cut -d'|' -f2)" ' `rust: alpha::first` '
+expect "the most frequent test comes first" "$(grep -m1 '^| `' <<<"$output" | cut -d'|' -f2)" ' `rust: alpha::first` '
 [ ! -e "$work/posted.md" ] || fail "a dry run posted a comment"
 for ago in 7 6 5 4 3 2 1 0; do
   day="$(date -u -d "$ago days ago" +%F)"

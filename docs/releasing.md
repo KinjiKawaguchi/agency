@@ -113,7 +113,7 @@ Merging one of them tags `android-vX.Y.Z` or `desktop-vX.Y.Z` and makes the GitH
 
 Nothing of it is attached to a GitHub Release, and `scripts/ci/check-release-workflow.sh` fails a change that makes the workflow do so, or that lets it sign before the gate has run. To check a download of the artifact, use the commands of "Checking a release" with the identity `android-release.yml@refs/heads/main`.
 
-The gate script and the alignment check are tested against stand-ins for `adb` and the ELF tools in the `linux-scripts` job (`android/release/test/run.sh`): each way a start can fail has a case, so removing the line that looks for it fails there.
+The gate script and the alignment check are tested against stand-ins for `adb` and the ELF tools in the `linux-packaging-scripts` job (`android/release/test/run.sh`): each way a start can fail has a case, so removing the line that looks for it fails there.
 
 
 ### Publishing to the internal test track
@@ -143,7 +143,7 @@ The owner sets these in Settings, Environments, `play-internal` (with **Required
 | Variable | `GCP_SERVICE_ACCOUNT` | the service account's email (not secret); it holds only the permission to release to the internal track in Play Console |
 | Variable | `ANDROID_APPLICATION_ID` | the application id registered in Play |
 
-The publish script and the signing script are tested against stand-ins for `curl`, `jarsigner` and the others in the `linux-scripts` job (`android/release/test/play.sh`, `android/release/test/sign.sh`): each step Play can refuse and each way signing can fail has a case. `scripts/ci/check-release-workflow.sh` fails a change that lets the workflow run on anything but a hand-started run, publish before `verify`, keep a key file, attach a file to a GitHub Release, or use a secret before the owner's approval.
+The publish script and the signing script are tested against stand-ins for `curl`, `jarsigner` and the others in the `linux-packaging-scripts` job (`android/release/test/play.sh`, `android/release/test/sign.sh`): each step Play can refuse and each way signing can fail has a case. `scripts/ci/check-release-workflow.sh` fails a change that lets the workflow run on anything but a hand-started run, publish before `verify`, keep a key file, attach a file to a GitHub Release, or use a secret before the owner's approval.
 
 ### The desktop build
 
@@ -159,7 +159,7 @@ What the app gives the packaging is in `desktop/packaging/`: the desktop entry, 
 
 Nothing of it is attached to a GitHub Release, and `scripts/ci/check-release-workflow.sh` fails a change that makes the workflow do so, that lets it sign before the smoke test has run, or that lets a step fail without failing the job. To check a download of the artifact, use the commands of "Checking a release" with the identity `desktop-release.yml@refs/heads/main`.
 
-The packaging scripts are tested in the `linux-scripts` job (`desktop/release/test/run.sh`) with a stand-in app (a program that exits 0) and stand-ins for the AppImage tool, `curl` and `apt`: each rule has a case that must fail when the line that holds it is removed. The start inside a container is exercised only by the workflow, once the app exists.
+The packaging scripts are tested in the `linux-packaging-scripts` job (`desktop/release/test/run.sh`) with a stand-in app (a program that exits 0) and stand-ins for the AppImage tool, `curl` and `apt`: each rule has a case that must fail when the line that holds it is removed. The start inside a container is exercised only by the workflow, once the app exists.
 
 ### The Windows installer
 

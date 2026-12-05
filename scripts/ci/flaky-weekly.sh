@@ -61,8 +61,8 @@ while IFS=$'\t' read -r id branch url total window; do
   [ -n "$id" ] || continue
   [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
   # The jobs that write a flaky report: named for the job of ci.yml alone before the checks became reusable workflows, `<job of ci.yml> / <job>` since,
-  # and `<job of pr.yml> / <job>` in a pull request's run.
-  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | IN("rust", "web", "e2e", "rust / test", "web / test", "e2e / browser", "area-rust / test", "area-web / test", "area-e2e / browser")) | .id')"
+  # and `<job of pr.yml> / <job>` in a pull request's run. A job in parts (`e2e / browser (2)`) is one of its parts.
+  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | test("^(rust|web|e2e)$|^(area-)?(rust / test|web / test|e2e / browser)( \\([^)]*\\))?$")) | .id')"
   for job in $jobs; do
     gh api "repos/$repo/check-runs/$job/annotations" --paginate \
       | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"
