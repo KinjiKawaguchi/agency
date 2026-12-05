@@ -33,7 +33,7 @@ class ConversationScreenTest {
         compose.setContent { InboxTheme { ConversationScreen(state, {}, {}, {}) } }
         compose.onNodeWithText(words.text("reading")).assertExists()
         compose.onNodeWithText(words.text("nothingWritten")).assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(conversation = answer.copy(entries = emptyList(), readAt = null), reading = false) }
+        compose.runOnIdle { state = state.copy(conversation = answer.copy(entries = emptyList(), readAt = null), read = agency.android.client.reading.Reading.Unreadable(emptyList())) }
         compose.onNodeWithText(words.text("reading")).assertExists()
         compose.onNodeWithText(words.text("nothingWritten")).assertDoesNotExist()
         compose.runOnIdle { state = state.copy(conversation = answer.copy(entries = emptyList())) }
@@ -41,7 +41,7 @@ class ConversationScreenTest {
     }
 
     @Test fun `authored text stays plain and held text is replaced by the app mark`() {
-        show(ConversationState(conversation = answer, reading = false))
+        show(ConversationState(conversation = answer, read = agency.android.client.reading.Reading.Unreadable(emptyList())))
         compose.onNodeWithText("<b>My words</b>").assertExists()
         compose.onNodeWithText("A reply").assertExists()
         compose.onNodeWithText("must not appear").assertDoesNotExist()
@@ -57,7 +57,7 @@ class ConversationScreenTest {
         var active by mutableStateOf(true)
         var seen = emptySet<String>()
         compose.setContent { InboxTheme { ConversationScreen(
-            ConversationState(conversation = answer.copy(entries = long), reading = false), {}, {},
+            ConversationState(conversation = answer.copy(entries = long), read = agency.android.client.reading.Reading.Unreadable(emptyList())), {}, {},
             { seen = it }, active = active, scrollToEnd = false) } }
         compose.waitForIdle()
         compose.runOnIdle { assertTrue(seen.isNotEmpty()); assertFalse("r14" in seen); assertFalse("r1" in seen) }
@@ -69,14 +69,14 @@ class ConversationScreenTest {
     }
 
     @Test fun `reread failure retains entries and uses the shared last read sentence`() {
-        show(ConversationState(conversation = answer, reading = false, problem = ConversationProblem.READ))
+        show(ConversationState(conversation = answer, read = agency.android.client.reading.Reading.Unreadable(emptyList()), problem = ConversationProblem.READ))
         compose.onNodeWithText(words.text("conversation.readFailed")).assertExists()
         compose.onNodeWithText("A reply").assertExists()
         compose.onNodeWithContentDescription(words.text("retry")).assertIsEnabled()
     }
 
     @Test fun `not found has no entries and earlier reveals the folded rows`() {
-        var state by mutableStateOf(ConversationState(reading = false, problem = ConversationProblem.NOT_FOUND))
+        var state by mutableStateOf(ConversationState(read = agency.android.client.reading.Reading.Unreadable(emptyList()), problem = ConversationProblem.NOT_FOUND))
         compose.setContent { InboxTheme { ConversationScreen(state, {}, {}, {}, scrollToEnd = false) } }
         compose.onNodeWithText(words.text("notFound")).assertExists()
         compose.onNodeWithTag("talk-thread").assertDoesNotExist()
