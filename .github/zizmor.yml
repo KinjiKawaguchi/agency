@@ -7,9 +7,3 @@ rules:
     ignore:
       # #1752 until 2027-03-31: workflow_run is how a late held run is approved.
       - approve-release-checks.yml
-  excessive-permissions:
-    ignore:
-      # #1753 until 2027-03-31: the write scope of the whole workflow (contents), to be given to each job.
-      - release-please.yml:11
-      # #1753 until 2027-03-31: the write scope of the whole workflow (pull-requests), to be given to each job.
-      - release-please.yml:12

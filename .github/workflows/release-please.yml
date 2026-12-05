@@ -7,9 +7,8 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-  pull-requests: write
+# No scope for the workflow: each job names the ones it needs.
+permissions: {}
 
 concurrency:
   group: release-please
@@ -17,6 +16,10 @@ concurrency:
 jobs:
   release-please:
     runs-on: ubuntu-26.04
+    # The action tags and makes the release (contents) and opens and updates the release pull requests (pull-requests).
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -40,6 +43,9 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.prs != ''
     runs-on: ubuntu-26.04
+    # The one write is the push of the lock file's commit to the release branch.
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
