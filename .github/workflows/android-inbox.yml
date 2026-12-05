@@ -102,7 +102,7 @@ jobs:
       # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
       - name: Cache the Robolectric runtime
         id: robolectric-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
           key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
