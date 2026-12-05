@@ -54,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { component: agency, manifests: 'Cargo.toml crates/agency-client-protocol/Cargo.toml', locks: 'Cargo.lock crates/agency-client-protocol/Cargo.lock' }
+          - { component: agency, manifests: 'Cargo.toml crates/agency-client-protocol/Cargo.toml desktop/Cargo.toml', locks: 'Cargo.lock crates/agency-client-protocol/Cargo.lock desktop/Cargo.lock' }
           - { component: desktop, manifests: desktop/Cargo.toml, locks: desktop/Cargo.lock }
     steps:
       # The release pull requests are one for the node, one for the Apple apps, and one each for the Android and
@@ -82,8 +82,8 @@ jobs:
         env:
           MANIFESTS: ${{ matrix.manifests }}
         run: |
-          # The crate of the client protocol is a workspace of its own, with a lock file that names the version of agency-proto: a lock file that is not
-          # brought up to date makes every `cargo build --locked` of it fail on the release pull request.
+          # The crate of the client protocol and the desktop app are workspaces of their own, with lock files that name the version of agency-proto: a lock
+          # file that is not brought up to date makes every `cargo build --locked` of it fail on the release pull request.
           read -ra manifests <<<"$MANIFESTS"
           for manifest in "${manifests[@]}"; do
             cargo update --workspace --manifest-path "$manifest"
