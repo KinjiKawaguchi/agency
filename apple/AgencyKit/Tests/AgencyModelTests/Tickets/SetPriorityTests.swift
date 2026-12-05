@@ -35,7 +35,7 @@ private final class Signer: DeskSigner, @unchecked Sendable {
         if let fails { throw fails }
         lock.withLock { seen.append(decision) }
         let id = String(format: "%032x", lock.withLock { seen.count })
-        let envelope = decision.envelope(id: id, account: "alice", at: "2026-11-24T12:00:00Z")
+        let envelope = decision.envelope(id: id, account: "alice", at: Timestamp.string(from: Date()))
         try envelope.validate()
         return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
     }

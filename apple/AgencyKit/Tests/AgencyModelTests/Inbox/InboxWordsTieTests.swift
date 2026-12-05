@@ -54,7 +54,7 @@ struct InboxWordsTieTests {
             ("confirm.label", [], I.confirmLabel), ("confirm.title", [], I.confirmTitle), ("confirm.commentOnly", [], I.commentOnly), ("confirm.chose", ["Yes"], I.chose("Yes")),
             ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
             ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard),
-            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote), ("decided.signInEnded", [], I.decidedSignInEnded),
+            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote), ("decided.signInEnded", [], I.decidedSignInEnded), ("decided.expired", [], I.decidedExpired),
             // A decision being tried again says when the next try is, in the words of a message kept on the device (the same sentence in the Talk outbox).
             ("decided.retryingAt", ["5 分後"], Ja.Talk.Kept.retrying(nextInSeconds: 300)), ("decided.retryingNow", [], Ja.Talk.Kept.retrying(nextInSeconds: 0)),
             ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
@@ -75,8 +75,8 @@ struct InboxWordsTieTests {
         "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
         "explanation.mockDrawing", "explanation.mockNotDrawn", "via.agentKey", "via.revokedAgentKey", "via.agentKeyTitle", "via.revokedAgentKeyTitle",
-        // The states of a decision that did not get through that the iPhone does not draw with the web's words yet (#1431): the Android app's stopped row, the seven days (the iPhone sends a decision of any age and the node refuses it, which the row says as a refusal), and the result not confirmed (never on the web or the iPhone).
-        "decided.notReached", "decided.expired", "decided.unconfirmed",
+        // The states of a decision that did not get through that the iPhone does not draw with the web's words (#1431): the Android app's stopped row, and the result not confirmed (never on the web or the iPhone).
+        "decided.notReached", "decided.unconfirmed",
     ]
 
     @Test("each word of the list is the web's, read from the web's file")
