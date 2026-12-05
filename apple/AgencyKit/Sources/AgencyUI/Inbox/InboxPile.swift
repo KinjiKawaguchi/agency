@@ -13,6 +13,8 @@ struct InboxPile: View {
     /// What the owner decided lately, and why that could not be read: the inbox's last group, which the same conditions narrow.
     var decided: [DecidedRow] = []
     var recentFailure: String?
+    /// Whether every team has been read, so that the count of all the requests is the node's and not only what was read.
+    var isTotalKnown = true
     var onSendAgain: (String) -> Void = { _ in }
     var onDiscard: (String) -> Void = { _ in }
     var groups = InboxKindGroups.standard
@@ -29,7 +31,7 @@ struct InboxPile: View {
     enum Part { case all, top, list }
 
     init(
-        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil,
+        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil, isTotalKnown: Bool = true,
         onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in },
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
         isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
@@ -40,6 +42,7 @@ struct InboxPile: View {
         self.now = now
         self.decided = decided
         self.recentFailure = recentFailure
+        self.isTotalKnown = isTotalKnown
         self.onSendAgain = onSendAgain
         self.onDiscard = onDiscard
         self.groups = groups
@@ -79,7 +82,7 @@ struct InboxPile: View {
     private func top(_ list: InboxList) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
-            InboxFilterBand(query: $controller.query, matchCount: list.matchCount, totalCount: list.totalCount, isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
+            InboxFilterBand(query: $controller.query, line: list.appliedLine(isTotalKnown: isTotalKnown), isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
             if controller.isFilterOpen { InboxFilterPanel(query: $controller.query, places: places, drafters: drafters) }
             InboxKindChips(filter: $controller.filter, groups: groups)
         }

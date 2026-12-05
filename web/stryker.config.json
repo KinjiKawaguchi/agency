@@ -10,6 +10,7 @@
   "tempDirName": ".stryker-tmp",
   "cleanTempDir": true,
   "concurrency": 4,
+  "dryRunTimeoutMinutes": 20,
   "timeoutMS": 20000,
   "timeoutFactor": 2,
   "disableBail": false
