@@ -102,7 +102,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('Cargo.toml', 'Cargo.lock'), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
-    (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ model of the held owner change stands for'),
+    (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ models of the held owner change and of a seat\'s claim stand for'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
