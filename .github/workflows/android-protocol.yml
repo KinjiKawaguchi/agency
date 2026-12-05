@@ -84,7 +84,8 @@ jobs:
         run: |
           python3 tools/measure.py
           python3 tools/test_measure.py
-          shellcheck tools/runtime.sh
+          shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
+          tools/test_install_retry.sh
       - name: Enable KVM on the disposable hosted runner
         run: |
           test -c /dev/kvm

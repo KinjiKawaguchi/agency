@@ -20,7 +20,8 @@ jobs:
     # The daemon's train drafts run the required checks and nothing else.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # The first run of all the web tests (web/stryker.config.json: dryRunTimeoutMinutes) comes before any mutant, which then take as long again.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
