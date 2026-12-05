@@ -27,12 +27,18 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
         val richRequests = "richRequests" in about().capabilities
         val me = me()
         val teams = me.orgs.flatMap { org -> org.teams.map { team ->
-            runCatching {
+            try {
                 decode<TeamSnapshot>(get("/api/orgs/${pathId(org.id)}/teams/${pathId(team.id)}/view"))
                     .also { requireNode(it.view.org == org.id && it.view.team == team.id) }
                     .let { snapshot -> if (richRequests) snapshot else snapshot.copy(view = snapshot.view.copy(
                         requests = snapshot.view.requests.map { it.copy(explanation = null) })) }
-            }.getOrElse { unreadableTeam(org, team, it) }
+            } catch (failure: NodeFailure) {
+                if (failure.reason in setOf(Failure.TRANSPORT, Failure.NOT_ADMITTED, Failure.REJECTED)) {
+                    unreadableTeam(org, team, failure)
+                } else {
+                    throw failure
+                }
+            }
         } }
         return InboxSnapshot(me, teams)
     }
