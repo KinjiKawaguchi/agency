@@ -44,7 +44,7 @@
   },
   "packageRules": [
     {
-      "description": "Compose BOM 2026.12.00 requires Android Gradle Plugin 9.1.0 and compile SDK 37.1; hold this update until the coordinated Android toolchain migration is ready.",
+    "description": "Compose BOM 2026.12.00 requires Android Gradle Plugin 9.1.0 and compile SDK 37.1; see agency#2541 for the coordinated Android toolchain migration before enabling this update.",
       "matchPackageNames": [
         "androidx.compose:compose-bom"
       ],
