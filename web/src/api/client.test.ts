@@ -99,6 +99,19 @@ describe('the write token, which changes each time the node starts', () => {
     expect(calls).toEqual(['POST /api/push/tokens', 'GET /api/session', 'POST /api/push/tokens'])
   })
 
+  it('fails as the node not answering when the token it is given is not one, and does not send the write again', async () => {
+    for (const session of [null, 'text', [], {}, { writeToken: 7 }]) {
+      const calls: string[] = []
+      const api = createApiClient((request) => {
+        const path = new URL(request.url, 'http://mock.local').pathname
+        calls.push(`${request.method} ${path}`)
+        return Promise.resolve(path === '/api/session' ? new Response(JSON.stringify(session), { status: 200 }) : new Response(JSON.stringify({ error: 'missing or wrong write token' }), { status: 403 }))
+      })
+      await expect(api.registerPushToken(PUSH)).rejects.toMatchObject({ name: 'ApiError', status: 503, message: expect.stringContaining('The node’s answer has a bad session') })
+      expect(calls).toEqual(['POST /api/push/tokens', 'GET /api/session'])
+    }
+  })
+
   it('does not ask again for a refusal that is not about the token, or an answer that is not a 403', async () => {
     for (const [status, message] of [[403, 'this account is not the owner'], [409, 'missing or wrong write token'], [400, 'bad body']] as const) {
       const calls: string[] = []

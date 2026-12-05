@@ -247,7 +247,7 @@ describe('removing one of the account’s devices', () => {
       asked.push(url.search)
       const log = (await reply.json()) as { entries: Array<{ id: string; state: { kind: string } }> }
       const [first] = log.entries
-      const many = Array.from({ length: 200 }, (_, index) => ({ ...first, id: `e-${index}`, state: { kind: 'queued', attempts: 1 } }))
+      const many = Array.from({ length: 200 }, (_, index) => ({ ...first, id: `e-${index}`, state: { kind: 'queued', attempts: 1, nextAt: '2026-11-24T12:05:00Z' } }))
       return new Response(JSON.stringify({ entries: many }), { headers: { 'content-type': 'application/json' } })
     })
     renderApp({ path: '/devices', node, client, enrolled: true })
@@ -267,7 +267,7 @@ describe('removing one of the account’s devices', () => {
         const log = (await reply.json()) as { entries: Array<Record<string, unknown>> }
         const [first] = log.entries
         const { signer: _none, ...sample } = first ?? {}
-        const entries = held.map((one, index) => ({ ...sample, id: `e-${index}`, ...(one.org === undefined ? {} : { org: one.org }), ...(one.signer === undefined ? {} : { signer: one.signer }), state: one.state ?? { kind: 'queued', attempts: 1 } }))
+        const entries = held.map((one, index) => ({ ...sample, id: `e-${index}`, ...(one.org === undefined ? {} : { org: one.org }), ...(one.signer === undefined ? {} : { signer: one.signer }), state: one.state ?? { kind: 'queued', attempts: 1, nextAt: '2026-11-24T12:05:00Z' } }))
         return new Response(JSON.stringify({ entries }), { headers: { 'content-type': 'application/json' } })
       })
     const open = async (held: readonly Held[], name: 'Remove Work laptop' | 'Remove Browser') => {
