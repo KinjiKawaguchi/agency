@@ -94,9 +94,24 @@ fn issue_is_a_repo_and_a_number_and_blocks_are_at_most_twenty_short_names() {
         "a/b/c#1",
         "a b#1",
         "acme/#1",
+        // A part that is a path step is no name, as in any repository name.
+        "..#1",
+        ".#1",
+        "../app#1",
+        "acme/..#1",
+        "./app#1",
+        "acme/.#1",
     ] {
         assert!(!is_issue_label(bad), "{bad}");
     }
+    // The repository of `owner/name` is the one rule of every repository name, its length included.
+    let longest = format!("{}/{}#1", "o".repeat(39), "n".repeat(100));
+    assert!(is_issue_label(&longest));
+    assert!(!is_issue_label(&format!(
+        "{}/{}#1",
+        "o".repeat(40),
+        "n".repeat(100)
+    )));
     let mut ask = question("t");
     ask.issue = Some("agency".into());
     assert!(ask.check().is_err());
