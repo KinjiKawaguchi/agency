@@ -91,7 +91,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
     // Robolectric 4.16's Android 35 runtime; keep in step with the interaction test's @Config.
-    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     screenshotTestImplementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha17")
