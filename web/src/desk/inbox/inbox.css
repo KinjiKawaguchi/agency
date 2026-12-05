@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-/* The page starts with the count line: the heading is for screen readers only. */
+/* The heading is for screen readers only: the list's groups say what it holds. */
 .inbox-head h1 {
   position: absolute;
   width: 1px;
@@ -14,20 +14,6 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-.inbox-summary {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
-.inbox-number {
-  display: inline-block;
-  width: 1.5em;
-  height: 0.85em;
-  margin: 0 1px;
-  vertical-align: -0.08em;
 }
 
 .inbox-top {
