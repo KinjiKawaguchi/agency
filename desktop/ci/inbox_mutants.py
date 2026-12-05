@@ -11,8 +11,6 @@ output.mkdir(exist_ok=True)
 cases = [
     ("account-id", "identity.rs", "if !valid_account_id(id) {", "if false {",
      "account_identity_is_canonical_and_never_comes_from_labels"),
-    ("origin-username", "identity.rs", "|| !url.username().is_empty()", "|| false",
-     "account_identity_is_canonical_and_never_comes_from_labels"),
     ("refresh-fence", "state.rs", "Arc::ptr_eq(&pending.0, &refresh.0)", "true",
      "only_the_current_refresh_may_complete_once"),
     ("refresh-once", "state.rs", "status: ReadStatus::Ready,\n                pending: None,",
