@@ -123,7 +123,6 @@ jobs:
           path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
           key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
       - name: Fetch the Robolectric runtime that is not cached
-        if: steps.robolectric-cache.outputs.cache-hit != 'true'
         env:
           VERSION: ${{ steps.robolectric-version.outputs.version }}
         run: |
@@ -132,6 +131,9 @@ jobs:
           name="android-all-instrumented-$VERSION.jar"
           pin="$PWD/android/gradle/robolectric-sdk.sha256"
           mkdir -p "$directory"
+          if [[ -f "$directory/$name" ]] && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+            exit 0
+          fi
           # Maven Central, then Google's mirror of it: Central answers HTTP 429 to a runner address that asks too often, the mirror does not. A jar counts only
           # when it is the pinned one, so where it came from does not matter.
           for repository in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
@@ -147,7 +149,6 @@ jobs:
       - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
         env:
           VERSION: ${{ steps.robolectric-version.outputs.version }}
-          CACHE_HIT: ${{ steps.robolectric-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
           directory="$GRADLE_USER_HOME/robolectric-sdk"
@@ -155,7 +156,7 @@ jobs:
           test "$(wc -l < "$pin")" -eq 1
           (cd "$directory" && sha256sum --check --strict "$pin")
           printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
-          printf 'Robolectric runtime %s, checked against the pinned checksum: %s\n' "$VERSION" "$([ "$CACHE_HIT" = true ] && echo 'from the cache, no request to Maven Central' || echo 'fetched')" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'Robolectric runtime %s, checked against the pinned checksum.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
