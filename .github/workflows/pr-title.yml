@@ -1,7 +1,8 @@
 name: pr-title
 
 # A pull request's title is the commit title of its squash merge, and releases are made from those titles
-# (docs/releasing.md). The title can change after the pull request is opened, so this runs again when it is
+# (docs/releasing.md). The owner line of the body is how the merge daemon reaches the agent that owns the pull
+# request. Both can change after the pull request is opened, so this runs again when they are
 # edited, which ci.yml cannot do without cancelling its own runs. Only ci.yml listens to merge_group, so this
 # check is shown on the pull request and cannot be a required check of the merge queue.
 on:
@@ -30,3 +31,16 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/ci/check-pr-title.sh
+
+  owner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The body is text that anyone can write: it comes in the environment, never in the script's text.
+      - name: Check that the body names the agent that owns the pull request
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: scripts/ci/check-pr-owner.sh
