@@ -256,13 +256,13 @@ jobs:
       actions: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Go to the default branch of the merge commit
-        run: git checkout -q --detach HEAD^1
+      # No action runs here: the job holds a token that writes to the pull request, and this file comes from the pull request. The repository is public,
+      # so git needs no credentials to read the merge commit, whose first parent is the default branch.
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
       - name: Label the branch and say what failed
         env:
           GH_TOKEN: ${{ github.token }}

@@ -31,12 +31,13 @@ from github_api import Gh  # noqa: E402
 from pr_result import JUDGED_JOBS  # noqa: E402
 
 STOP_LABEL = 'stop-updating'
-WORKFLOW_NAME = 'pr'
+WORKFLOW_PATH = '.github/workflows/pr.yml'
 SHOWN_LINES = 5
 SHOWN_JOBS = 5
 SHOWN_WIDTH = 220
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
-CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f  ]')
+# Control characters, line and paragraph separators, and the bidirectional controls (which change how a line reads).
+CONTROL = re.compile(r'[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]')
 # What a failed job's log says first, in the order of how plainly it says it: Gradle's own heading, a compiler's or a tool's error line, a failed test.
 ERROR_LINES = (
     re.compile(r'^\* What went wrong:'),
@@ -114,9 +115,18 @@ def comment_for(stopped: list[Failure], errors: dict[int, list[str]], run_url: s
     return '\n'.join(parts)
 
 
-def previous_run(runs: list[dict], head_sha: str) -> dict | None:
-    """The newest finished run of the workflow for another head of the branch (the run of the previous push)."""
-    earlier = [run for run in runs if run['name'] == WORKFLOW_NAME and run['status'] == 'completed' and run['head_sha'] != head_sha]
+def is_own_run(run: dict, repo: str, pull: str) -> bool:
+    """A run of this repository's own pr.yml for this pull request."""
+    return (
+        (run.get('head_repository') or {}).get('full_name') == repo
+        and run.get('path') == WORKFLOW_PATH
+        and any(str(named.get('number')) == pull for named in run.get('pull_requests') or [])
+    )
+
+
+def previous_run(runs: list[dict], head_sha: str, repo: str, pull: str) -> dict | None:
+    """The newest finished run of pr.yml for another head of this pull request (the run of the previous push)."""
+    earlier = [run for run in runs if is_own_run(run, repo, pull) and run['status'] == 'completed' and run['head_sha'] != head_sha]
     return max(earlier, key=lambda run: run['created_at'], default=None)
 
 
@@ -131,7 +141,7 @@ def run(gh: Gh, repo: str, pull: str, run_id: str, branch: str, head_sha: str) -
     if not current:
         return 'no judged job failed in this run'
     runs = gh.get(f'repos/{repo}/actions/runs?event=pull_request&branch={quote(branch, safe="")}&per_page=50')['workflow_runs']
-    earlier = previous_run(runs, head_sha)
+    earlier = previous_run(runs, head_sha, repo, pull)
     if earlier is None:
         return 'a first push: nothing to compare with'
     previous = failures_of(gh.pages(f"repos/{repo}/actions/runs/{earlier['id']}/jobs?per_page=100", 'jobs'))
