@@ -1,9 +1,9 @@
 // reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { ApiError } from '../api/client'
-import { useApi } from '../api/context'
-import { meQuery, outcomesQuery } from '../api/queries'
-import { guestOf } from '../guest/provisional'
+import { ApiError } from '../../../api/client'
+import { useApi } from '../../../api/context'
+import { meQuery, outcomesQuery } from '../../../api/queries'
+import { guestOf } from '../../../guest/provisional'
 
 /** The days the first read asks for, and the page opens on: a monthly figure usually has no number in 14 days. */
 export const DEFAULT_DAYS = 90
