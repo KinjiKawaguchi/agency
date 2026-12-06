@@ -17,6 +17,8 @@ struct UnitsPage: View {
     let tickets: TicketsStore
     /// The owner's numbers, which the 成果 tab draws and which says whether the tab is offered; `nil` offers none.
     var outcomes: OutcomesStore?
+    /// The weekly budget of each unit, which the 予算 tab draws and which says whether the tab is offered; `nil` offers none.
+    var budgets: UnitBudgetsStore?
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
@@ -44,7 +46,7 @@ struct UnitsPage: View {
     ///   - tab: the tab of its page asked for, as an address would name it; `nil` opens the first the viewer has.
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
-        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
+        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetsStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
         onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
@@ -52,6 +54,7 @@ struct UnitsPage: View {
         self.store = store
         self.tickets = tickets
         self.outcomes = outcomes
+        self.budgets = budgets
         self.talk = talk
         self.toOpen = toOpen
         self.onSignInAgain = onSignInAgain
@@ -152,6 +155,8 @@ struct UnitsPage: View {
                 chart: chart, chosen: chosen, isSplit: isSplit
             )
         }
+        // Whether the 予算 tab is offered is known only after the node has answered for this org.
+        .task(id: org) { await budgets?.refresh(org: org) }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
             opened = nil
@@ -194,7 +199,8 @@ struct UnitsPage: View {
         case .state: .available
         case .tasks: tickets.access(of: org)
         case .results: outcomes?.resultsAccess(of: org) ?? .none
-        case .budget, .goal: .none
+        case .budget: budgets?.access(of: org) ?? .none
+        case .goal: .none
         }
     }
 
@@ -212,7 +218,9 @@ struct UnitsPage: View {
             if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
         case .results:
             if let outcomes { UnitResultsTab(store: outcomes, org: org, onSignInAgain: onSignInAgain) }
-        case .budget, .goal:
+        case .budget:
+            if let unit, let budgets { UnitBudgetTab(store: budgets, org: org, unit: unit.id, onSignInAgain: onSignInAgain) }
+        case .goal:
             EmptyView()
         }
     }
