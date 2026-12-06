@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,7 +24,7 @@ NDK = 'ndk;'
 
 # What the two jobs check, each by the Gradle task or command that checks it, with the job it runs in.
 CHECKS = {
-    'node android/tools/inbox-words.mjs': 'compose-inbox',
+    'node android/tools/inbox-words.mjs': 'compose-previews',
     ':inbox:assembleDebug': 'compose-inbox',
     ':inbox:testDebugUnitTest': 'compose-inbox',
     ':app:testDebugUnitTest': 'compose-inbox',
@@ -83,10 +84,46 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
+    def test_the_test_job_sets_up_no_node(self) -> None:
+        # Node is there for the words check alone, which runs in compose-previews.
+        self.assertFalse([step for step in jobs()['compose-inbox']['steps'] if 'setup-web' in step.get('uses', '')])
+        self.assertTrue([step for step in jobs()['compose-previews']['steps'] if 'setup-web' in step.get('uses', '')])
+
     def test_the_jobs_keep_their_reports_under_their_own_names(self) -> None:
         names = [step['with']['name'] for name in JOBS for step in jobs()[name]['steps'] if 'upload-artifact' in step.get('uses', '')]
         self.assertEqual(len(names), len(set(names)))
         self.assertIn('android-inbox-previews', names)
+
+
+class TheCompilePackages(unittest.TestCase):
+    """The runner image has the compile packages: sdkmanager, which takes ten seconds to find nothing to do, runs only when one is missing."""
+
+    PACKAGES = ('platforms/android-36', 'build-tools/36.0.0')
+
+    def run_install(self, name: str, present: tuple[str, ...]) -> list[str]:
+        step = next(step for step in jobs()[name]['steps'] if step.get('name') == 'Install the Android compile packages the image lacks')
+        with tempfile.TemporaryDirectory() as home:
+            tools = Path(home) / 'cmdline-tools' / 'latest' / 'bin'
+            tools.mkdir(parents=True)
+            calls = Path(home) / 'calls'
+            (tools / 'sdkmanager').write_text(f'#!/bin/sh\necho "$@" >> {calls}\n')
+            (tools / 'sdkmanager').chmod(0o755)
+            for package in present:
+                (Path(home) / package).mkdir(parents=True)
+                (Path(home) / package / 'source.properties').write_text('Pkg.Revision=1\n')
+            subprocess.run(['bash', '-e', '-c', step['run']], env={**os.environ, 'ANDROID_HOME': home}, check=True, capture_output=True)
+            return calls.read_text().splitlines() if calls.exists() else []
+
+    def test_with_both_packages_nothing_is_installed(self) -> None:
+        for name in JOBS:
+            with self.subTest(name):
+                self.assertEqual(self.run_install(name, self.PACKAGES), [])
+
+    def test_a_missing_package_installs_both(self) -> None:
+        for name in JOBS:
+            for present in ((), self.PACKAGES[:1], self.PACKAGES[1:]):
+                with self.subTest(name, present=present):
+                    self.assertEqual(self.run_install(name, present), ['platforms;android-36 build-tools;36.0.0'])
 
 
 class TheLibraryForThisMachine(unittest.TestCase):
