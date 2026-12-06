@@ -18,7 +18,6 @@ import { lazyPage } from './lazyPage'
 const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
 const OverviewPage = lazyPage(() => import('../overview/OverviewPage').then((page) => ({ default: page.OverviewPage })))
 const PeoplePage = lazyPage(() => import('../people/PeoplePage').then((page) => ({ default: page.PeoplePage })))
-const CostsPage = lazyPage(() => import('../costs/CostsPage').then((page) => ({ default: page.CostsPage })))
 const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').then((page) => ({ default: page.EvaluationPage })))
 const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((page) => ({ default: page.OutcomesPage })))
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
@@ -145,7 +144,8 @@ const unitsRoute = createRoute({
     throw redirect({ to: '/org/{-$org}/{-$unit}', params: address.params, search: address.search, replace: true })
   },
 })
-const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
+// The address of the former costs page opens the Budget tab of the first org's units: the amounts are there and the subscriptions are in the settings.
+const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: () => <Navigate to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} search={{ tab: 'budget' }} replace /> })
 
 const evaluationRoute = createRoute({
   getParentRoute: () => rootRoute,

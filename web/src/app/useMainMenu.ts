@@ -26,6 +26,6 @@ export function useMainMenu(): MainMenu {
   const pagesOf = (group: Group): Group['pages'] => group.pages.filter((page) => isShown(page.to /* shown-ok(route): a path */))
   // Until the node has said who the viewer is, no entry is shown: a guest is not offered the owner's pages for a moment.
   const groups = standing.status === 'guest' ? GUEST_GROUPS : standing.status === 'loading' ? [] : GROUPS
-  const current = groups.find((group) => pagesOf(group).some((page) => isOn(path, page.to /* shown-ok(route): a path */)))
+  const current = groups.find((group) => [...pagesOf(group).map((page) => page.to), ...group.unlisted].some((to) => isOn(path, to /* shown-ok(route): a path */)))
   return { groups, current, pagesOf }
 }

@@ -101,14 +101,6 @@ describe('a screen before the node has answered', () => {
     expect(document.querySelector('.lv-bins')).not.toBeNull()
   })
 
-  it('has a placeholder for a team of the costs page that has not answered', async () => {
-    const { release } = await held('/costs', [TEAM_VIEW])
-    await screen.findByRole('heading', { level: 1 })
-    await waitFor(() => expect(document.querySelector('[aria-busy="true"] .skeleton.box')).not.toBeNull())
-    await release()
-    await waitFor(() => expect(document.querySelector('[aria-busy="true"] .skeleton.box')).toBeNull())
-  })
-
   it('has a placeholder for the lead time and the day until the evaluation has answered, then the numbers', async () => {
     const { release } = await held('/live', ['/evaluation'], { activity: true, evaluation: true })
     await screen.findByRole('heading', { level: 1 })

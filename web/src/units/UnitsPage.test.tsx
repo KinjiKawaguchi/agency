@@ -16,6 +16,14 @@ describe('the units page', () => {
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
   })
 
+  it('sends the address of the costs page that is gone to the units page, on the Budget tab', async () => {
+    const { history } = renderApp({ path: '/costs', node: createTestNode({ chart: 'sample' }), enrolled: true })
+    const tree = await screen.findByRole('group', { name: 'Tree of units' })
+    expect(history.location.pathname).toBe('/org')
+    expect(history.location.search).toBe('?tab=budget')
+    expect(tree).toBeInTheDocument()
+  })
+
   it('takes an org the address leaves empty for none named, and draws the account’s first', async () => {
     renderApp({ path: '/org?org=', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()

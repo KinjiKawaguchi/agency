@@ -256,13 +256,14 @@ describe('evaluation', () => {
     renderApp({ path: '/evaluation', evaluation: true, locale: 'ja' })
     expect(await screen.findByRole('heading', { level: 2, name: 'Appチーム' })).toBeInTheDocument()
     expect(screen.getAllByText('マージしたプルリクエスト').length).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: '評価' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '評価' })).toBeInTheDocument()
   })
 
-  it('is in the menu of the organization, after the costs', async () => {
+  it('is in no menu, and the organization stays the entry it is on', async () => {
     renderApp({ path: '/evaluation', evaluation: true })
-    const links = within(await screen.findByRole('navigation', { name: 'Organization pages' })).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Units', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
+    const section = await screen.findByRole('navigation', { name: 'Organization pages' })
+    expect(within(section).getAllByRole('link').map((link) => link.textContent)).toEqual(['Units', 'Participants and work', 'Overview', 'Live'])
+    expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Organization' })).toHaveAttribute('aria-current', 'page')
   })
 })
 

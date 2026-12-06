@@ -59,7 +59,7 @@ describe('the owner’s outcomes page', () => {
   it('is in the menu of the organization once the owner’s read has answered, and not before', async () => {
     const node = createTestNode({ outcomes: true })
     const { client, release } = heldNode(node, ['/outcomes'])
-    renderApp({ path: '/costs', node, client, enrolled: true })
+    renderApp({ path: '/evaluation', node, client, enrolled: true })
     await screen.findByRole('navigation', { name: 'Organization pages' })
     expect(outcomesTab()).not.toBeInTheDocument()
     release()

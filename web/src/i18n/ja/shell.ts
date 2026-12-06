@@ -33,8 +33,6 @@ export const nav: Messages['nav'] = {
   org: '単位',
   organization: '組織',
   section: (group) => `${group}のページ`,
-  costs: '費用',
-  evaluation: '評価',
   live: 'ライブ',
   outcomes: 'KPI',
   settings: '設定',

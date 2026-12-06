@@ -2,6 +2,7 @@ import type { Funding, UsageWindow } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { forecastWindow } from '../funding/forecast'
 import '../i18n/areas/costs'
+import './fundingCard.css'
 
 type WindowName = UsageWindow['name']
 

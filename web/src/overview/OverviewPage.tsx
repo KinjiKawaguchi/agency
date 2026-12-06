@@ -1,5 +1,5 @@
 import { useSuspenseTeamStates } from '../api/queries'
-import { FundingCard } from '../costs/FundingCard'
+import { FundingCard } from './FundingCard'
 import { useI18n } from '../i18n'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'

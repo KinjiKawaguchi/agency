@@ -33,8 +33,6 @@ export const nav = {
   org: 'Units',
   organization: 'Organization',
   section: (group: string) => `${group} pages`,
-  costs: 'Costs',
-  evaluation: 'Evaluation',
   live: 'Live',
   outcomes: 'Outcomes',
   settings: 'Settings',
