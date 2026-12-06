@@ -129,6 +129,10 @@ fn remove(
     // Read before the version is signed: a node that cannot read its guests removes nothing, instead of a member whose
     // sign-in records stay behind.
     let guests = node.store().guests()?;
+    // The seats that return are new in the definition: a link made for one of them before is of an earlier seat.
+    for seat in &replacement.seats {
+        crate::claims::end_for_seat(node, org, &seat.id)?;
+    }
     let doc = amend(node, org, |body| {
         let keys: Vec<_> = body
             .people
@@ -153,9 +157,6 @@ fn remove(
         Ok(())
     })?;
     forget_hosted(node, org, member, &guests)?;
-    for seat in &replacement.seats {
-        node.store().remove_claim_for_seat(org, &seat.id)?;
-    }
     Ok((doc, replacement))
 }
 
