@@ -81,6 +81,9 @@ pub struct RootChangeRef {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub changes: Vec<String>,
+    /// The custodies a `setTalkCustody` lets write to the agents of `team`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custody: Option<Vec<crate::org::Custody>>,
     /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
     pub what: String,
     pub received_at: String,
@@ -115,6 +118,9 @@ pub enum RootChangeKind {
     /// delegation allows (docs/protocol.md, "An agent-held delegation"): `member` is the holder, and `unit`, `after`
     /// and `changes` say what.
     UnitChange,
+    /// The owner's app says which devices may write to a team's agents (docs/protocol.md, "Who may write, from the
+    /// owner's client"): `member` is the owner, and `team` and `custody` say what.
+    SetTalkCustody,
 }
 
 /// The body of `POST /api/orgs/<org>/teams/<team>/aims` and `…/aims/clear`: a project's aim, as the team's plan
@@ -207,6 +213,27 @@ pub struct UnitBudgetHeld {
 pub struct TargetChanged {
     pub org: Id,
     pub unit: Id,
+    #[ts(type = "number")]
+    pub version: u64,
+}
+
+/// The body of `POST /api/orgs/<org>/teams/<team>/talk-custody`: the custodies that may write to the team's agents,
+/// `["hardware"]` or `["hardware", "browser"]` (`team_talk::check_talk_custody`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct TalkCustodyInput {
+    pub custody: Vec<crate::org::Custody>,
+}
+
+/// The answer to a change of who may write to a team's agents that the root's key signed at once: the version that
+/// carries it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TalkCustodyChanged {
+    pub org: Id,
+    pub team: Id,
     #[ts(type = "number")]
     pub version: u64,
 }
