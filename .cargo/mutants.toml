@@ -15,6 +15,11 @@ exclude_re = [
   # The bits carried are shifted left by the width of a character before its value joins them, and a value never takes more bits than that
   # width, so `|` and `^` give the same bits (agency-core secrets/encoded.rs, agency#2026).
   "secrets/encoded\\.rs:.*replace \\| with \\^ in decoded",
+  # `may_need_a_capability` says which owner changes are checked against the org's nodes before they are signed
+  # (`check_before_signing`). That check refuses only what the new version uses and the current one does not, and a change that
+  # takes something out never adds a use, so for those it passes whether it runs or not: answering true for them asks for the
+  # same result.
+  'owner_changes\.rs:.*may_need_a_capability -> bool with true',
   # Decides only on a kernel built without the list of a process's children (CONFIG_PROC_CHILDREN), where the reaper could
   # not end what a command left and so the command is not run; every kernel CI and the runner's tests run on has it.
   'plugin_runner/reaper\.rs:.*can_list_children',

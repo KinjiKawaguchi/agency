@@ -4,7 +4,8 @@ import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { flakyNode } from '../test/flakyNode'
 import { heldNode } from '../test/heldNode'
 import { currentQueryClient, renderApp } from '../test/render'
-import { createTestNode, TEST_DEVICE } from '../test/testDevice'
+import { createMockNode } from '../mock/node'
+import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
 import { act } from '@testing-library/react'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
@@ -114,6 +115,31 @@ describe('the counts on the entries', () => {
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await screen.findByRole('heading', { level: 1, name: 'Units' })
     expect(badgeOf(entry(main, 'Settings'))).toBeNull()
+    const key = await deviceKeyOf(await generateKeyPair())
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
+    window.dispatchEvent(new Event('visibilitychange'))
+    const link = await within(main).findByRole('link', { name: 'Settings, 1 waiting to be approved' })
+    expect(badgeOf(link)?.textContent).toBe('1')
+  })
+
+  it('shows a placeholder, not a warning, on Settings while the waiting devices are read', async () => {
+    const node = createTestNode()
+    const { client, release } = heldNode(node, ['/api/devices'])
+    renderApp({ path: '/org', node, client, enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    await waitFor(() => expect(entry(main, 'Settings').querySelector('.nav-count.skeleton-count')).not.toBeNull())
+    expect(badgeOf(entry(main, 'Settings'))?.classList.contains('nav-unreadable')).toBe(false)
+    await act(() => release())
+    await waitFor(() => expect(entry(main, 'Settings').querySelector('.skeleton-count')).toBeNull())
+  })
+
+  it('does not count the request of this browser itself among those waiting to be approved', async () => {
+    // This browser is added in one org of two, so its request to be added in the other is still waiting, and is not one for this browser to approve.
+    const node = createMockNode({ moreOrgs: true, deviceOrgs: ['acme', 'lab'], devices: [{ id: TEST_DEVICE_ID, label: 'Browser', publicKey: TEST_DEVICE.publicKey, in: ['acme'] }] })
+    renderApp({ path: '/org', node, enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'This browser again', publicKey: TEST_DEVICE.publicKey })
     const key = await deviceKeyOf(await generateKeyPair())
     await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
     window.dispatchEvent(new Event('visibilitychange'))

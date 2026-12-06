@@ -5,6 +5,7 @@ import type { TabProps } from '..'
 import type { UnitBudgets } from '../../../api/clientApi'
 import { useApi } from '../../../api/context'
 import { ApiError } from '../../../api/errors'
+import { writeFailureTail } from '../../../api/writeFailure'
 import { MalformedAnswer } from '../../../api/malformedAnswer'
 import { useI18n } from '../../../i18n'
 import { budgetAmount, budgetChangeCalls, type BudgetChangeAnswer } from './budgetChanges'
@@ -70,9 +71,7 @@ function BudgetFailure({ error }: { error: Error | null }) {
   const { t } = useI18n()
   if (error === null) return null
   if (error instanceof ApiError && error.status === 503) return <p role="status" className="muted">{t.unitBudgetEditor.budgetBusy}</p>
-  const message = error instanceof ApiError && error.status >= 400 && error.status < 500
-    ? t.unitBudgetEditor.budgetRefused(error.message) : error.message
-  return <p role="alert">{message}</p>
+  return <p role="alert">{writeFailureTail(t, error)}</p>
 }
 
 function BudgetHint({ chart, budgets, unit, amount, id }: Props & { amount: number | undefined; id: string }) {

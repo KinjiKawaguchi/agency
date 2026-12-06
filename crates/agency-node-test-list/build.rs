@@ -41,8 +41,17 @@ fn is_module_name(stem: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// The part a file is in: its name's 64-bit FNV-1a hash, modulo `PARTS`.
+/// Files that stand in a part chosen by hand, not by their name. A test that alone runs for tens of seconds sets how long the job of its part takes
+/// (the tests of a part run at once, so the job lasts as long as its longest test), and the hash can put it in the part whose build is already the
+/// longest. `message_replay_window.rs` is a loop of 33 million steps, 50 s in a debug build, and stands in part 1, the part that otherwise ends first
+/// (`scripts/ci/rust_test_parts.py` says which job runs it).
+const PINNED: &[(&str, u64)] = &[("message_replay_window.rs", 1)];
+
+/// The part a file is in: the part it is pinned to, or else its name's 64-bit FNV-1a hash, modulo `PARTS`.
 fn part_of(name: &str) -> u64 {
+    if let Some((_, part)) = PINNED.iter().find(|(pinned, _)| *pinned == name) {
+        return *part;
+    }
     let hash = name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     });
@@ -51,7 +60,7 @@ fn part_of(name: &str) -> u64 {
 
 /// The macro's arms, one a part, each declaring that part's files, and the files they declare: `FILES` is that list,
 /// so that the check sees what the parts hold and not what they were meant to.
-fn arms(tests: &Path, files: &[String]) -> (String, Vec<String>) {
+fn arms(tests: &Path, files: &[String]) -> (String, Vec<(String, u64)>) {
     let mut parts = vec![String::new(); PARTS as usize];
     let mut declared = Vec::new();
     for name in files {
@@ -64,7 +73,7 @@ fn arms(tests: &Path, files: &[String]) -> (String, Vec<String>) {
             "        #[path = {:?}]\n        mod {stem};\n",
             tests.join(name)
         );
-        declared.push(name.clone());
+        declared.push((name.clone(), part_of(name)));
     }
     let arms = parts
         .iter()
@@ -88,8 +97,9 @@ fn main() {
         .filter(|name| !own.contains(name))
         .collect();
     let (arms, declared) = arms(&tests, &files);
+    let names: Vec<&str> = declared.iter().map(|(name, _)| name.as_str()).collect();
     let code = format!(
-        "/// Declares the test files of one part of agency-node's integration tests as modules.\n#[macro_export]\nmacro_rules! node_tests {{\n{arms}}}\n\n/// The test files `node_tests!` declares, over all parts.\npub const FILES: &[&str] = &{declared:?};\n\n/// How many parts, each a test binary.\npub const PARTS: usize = {PARTS};\n"
+        "/// Declares the test files of one part of agency-node's integration tests as modules.\n#[macro_export]\nmacro_rules! node_tests {{\n{arms}}}\n\n/// The test files `node_tests!` declares, over all parts.\npub const FILES: &[&str] = &{names:?};\n\n/// Each of those files with the part it is in.\npub const PART_OF: &[(&str, u64)] = &{declared:?};\n\n/// How many parts, each a test binary.\npub const PARTS: usize = {PARTS};\n"
     );
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("node_tests.rs");
     if std::fs::read_to_string(&out).ok().as_deref() != Some(code.as_str()) {

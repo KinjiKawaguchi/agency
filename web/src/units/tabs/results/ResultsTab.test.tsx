@@ -6,7 +6,10 @@ import { ApiProvider } from '../../../api/context'
 import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
 import { I18nProvider } from '../../../i18n'
 import type { Locale } from '../../../i18n/locale'
+import { warmUnitPages } from '../../../test/warmPages'
 import ResultsTab from './ResultsTab'
+
+beforeAll(warmUnitPages)
 
 const measured: KpiSeries = {
   kpi: { id: 'shipped', label: 'Features shipped', kind: 'delivery', unit: 'count' },
