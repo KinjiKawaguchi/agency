@@ -55,6 +55,7 @@ fn at(usage: &mut Usage, id: &str, used: u32) {
         length_hours: 168,
         utilization: used,
         resets_at: stamp(RESET),
+        forecast: None,
     };
     usage
         .windows
@@ -353,6 +354,78 @@ fn works_out_how_many_sessions_fit_from_the_ones_running() {
         (sessions.percent_per_hour, sessions.can_carry, sessions.more),
         (1.3, 5, 1),
         "1.25 is shown to a tenth, and 70 over 12.5 is 5.6"
+    );
+}
+
+fn counted(pairs: &[(&str, u32)]) -> Option<BTreeMap<String, u32>> {
+    Some(
+        pairs
+            .iter()
+            .map(|(source, count)| ((*source).to_owned(), *count))
+            .collect(),
+    )
+}
+
+#[test]
+fn the_runtimes_count_fills_in_the_sources_the_caller_gave_no_count_for() {
+    let sources = [claude("a", None), claude("b", None)];
+    let ask = Ask {
+        running: BTreeMap::from([("a".to_owned(), 7)]),
+        ..Ask::default()
+    };
+    let merged = ask_with(&ask, counted(&[("a", 2), ("b", 3)]), &sources);
+    assert_eq!(
+        merged.running,
+        BTreeMap::from([("a".to_owned(), 7), ("b".to_owned(), 3)]),
+        "the caller's count for a wins, the runtimes' for b stands"
+    );
+}
+
+#[test]
+fn a_source_this_node_does_not_have_is_left_out_of_what_the_runtimes_counted() {
+    // A member that runs on another node's source is named in the list; asking for it would refuse the forecast.
+    let merged = ask_with(
+        &Ask::default(),
+        counted(&[("a", 1), ("elsewhere", 4)]),
+        &[claude("a", None)],
+    );
+    assert_eq!(merged.running, BTreeMap::from([("a".to_owned(), 1)]));
+    assert!(forecast(
+        &[claude("a", None)],
+        &rising(50),
+        &merged,
+        clock::parse(NOW).unwrap()
+    )
+    .is_ok());
+}
+
+#[test]
+fn no_count_from_the_runtimes_leaves_what_the_caller_gave_as_it_is() {
+    let ask = Ask {
+        running: BTreeMap::from([("a".to_owned(), 7)]),
+        ..Ask::default()
+    };
+    let merged = ask_with(&ask, None, &[claude("a", None), claude("b", None)]);
+    assert_eq!(merged.running, ask.running);
+}
+
+#[test]
+fn the_runtimes_are_asked_only_when_a_source_has_no_count_of_the_caller() {
+    let sources = [claude("a", None), claude("b", None)];
+    let mut ask = Ask::default();
+    assert!(needs_the_runtimes(&ask, &sources), "no source has a count");
+    ask.running.insert("a".to_owned(), 1);
+    assert!(needs_the_runtimes(&ask, &sources), "b has none");
+    ask.running.insert("b".to_owned(), 1);
+    assert!(
+        !needs_the_runtimes(&ask, &sources),
+        "the caller counted both"
+    );
+    let mut unread = claude("c", None);
+    unread.collector = None;
+    assert!(
+        !needs_the_runtimes(&ask, &[claude("a", None), unread]),
+        "a source with no collector has no forecast to count for"
     );
 }
 

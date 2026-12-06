@@ -1,0 +1,89 @@
+// What the bars of the projects say (#2029): each project of the unit with how far it moved in the windows the node counted, joined with the
+// projects of the tickets by team and item reference. Nothing here counts progress; the node did (docs/protocol.md, "Progress by project").
+import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgress'
+import { keyOf, projectRows, shortTitle, type Project } from '../taskModel'
+
+/**
+ * How long a project may go without a progress item before its row says so (the amber time and ring). The node gives the windows but not this: it is
+ * the client's, named here once.
+ */
+export const STALLED_HOURS = 3
+const HOUR_SECONDS = 3600
+
+export interface ProgressRow {
+  key: string
+  team: string
+  ref: string
+  title: string
+  /** One count for each window, the most recent first; nothing when its team's progress could not be read. */
+  counts: readonly number[] | undefined
+  total: number
+  /** How long ago the last item was, by the node's clock; nothing when there was none in the windows, or the team was not read. */
+  sinceSeconds: number | undefined
+  /** Read, and nothing for `STALLED_HOURS` or more. */
+  isStalled: boolean
+  /** The open pull requests of the project and its tasks. */
+  waiting: number
+}
+
+/** What the owner picked on the bars: one window, or the projects that stalled. */
+export type Picked = { kind: 'window'; index: number } | { kind: 'stalled' }
+
+const openPullRequests = (project: Project): number => {
+  const all = [project.epic, ...project.epic.children].flatMap((ticket) => ticket.pullRequests.map((one) => `${one.repo}#${one.number}`))
+  return new Set(all).size
+}
+
+/**
+ * The rows, in the order the owner reads them: the projects that moved, the most recent first, then the others in the order of the project list (state,
+ * then priority). A project the answer does not list moved in none of the windows: the node lists only the ones that did.
+ */
+export function progressRows(projects: readonly Project[], answer: ProjectsProgress): readonly ProgressRow[] {
+  const unread = new Set(answer.unavailable.map((one) => one.team))
+  const moved = new Map(answer.projects.map((one) => [keyOf(one.team, one.project), one]))
+  const generated = Date.parse(answer.generatedAt)
+  const rows = projectRows(projects).map((project): ProgressRow => {
+    const found = moved.get(project.key)
+    const isRead = !unread.has(project.team)
+    // A project the node does not list had no item in any window: its zeros are the node's answer, not a stand-in.
+    const counts = !isRead ? undefined : found === undefined ? answer.windowHours.map(() => 0) : found.counts
+    const sinceSeconds = found === undefined ? undefined : Math.max(0, Math.round((generated - Date.parse(found.lastAt)) / 1000))
+    return {
+      key: project.key,
+      team: project.team,
+      ref: project.epic.ref,
+      title: shortTitle(project.epic.title),
+      counts,
+      total: counts === undefined ? 0 : counts.reduce((sum, one) => sum + one, 0),
+      sinceSeconds,
+      isStalled: isRead && (sinceSeconds === undefined || sinceSeconds >= STALLED_HOURS * HOUR_SECONDS),
+      waiting: openPullRequests(project),
+    }
+  })
+  const lastOf = (row: ProgressRow): number => (row.sinceSeconds === undefined ? Infinity : row.sinceSeconds)
+  // A stable sort: rows that did not move keep the order of the project list.
+  return [...rows].sort((one, other) => lastOf(one) - lastOf(other))
+}
+
+/** The longest total of the rows, which every bar is drawn against so that lengths compare; at least 1, so that an empty bar has a scale. */
+export const scaleOf = (rows: readonly ProgressRow[]): number => Math.max(1, ...rows.map((row) => row.total))
+
+/** Whether a row is in what was picked: it has items in the picked window, or it stalled. Everything is in when nothing is picked. */
+export function isInPicked(row: ProgressRow, picked: Picked | undefined): boolean {
+  if (picked === undefined) return true
+  if (picked.kind === 'stalled') return row.isStalled
+  return row.counts !== undefined && (row.counts[picked.index] as number) > 0
+}
+
+/** What a picked window holds over the rows that were read: its items and the projects that have any. A row whose team was not read adds nothing. */
+export function windowSum(rows: readonly ProgressRow[], index: number): { items: number; projects: number } {
+  const inWindow = rows.flatMap((row) => {
+    const counted = row.counts?.[index]
+    return counted === undefined ? [] : [counted]
+  })
+  return { items: inWindow.reduce((sum, one) => sum + one, 0), projects: inWindow.filter((one) => one > 0).length }
+}
+
+/** The windows as spans of hours before the answer, the most recent first: [0, 1], [1, 3], ... from the ends the node gave. */
+export const spansOf = (windowHours: readonly number[]): ReadonlyArray<readonly [number, number]> =>
+  windowHours.map((end, index) => [index === 0 ? 0 : (windowHours[index - 1] as number), end] as const)

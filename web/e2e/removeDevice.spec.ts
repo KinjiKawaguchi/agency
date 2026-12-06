@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -30,7 +30,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('group', { name: 'Remove Work laptop?' })
       await expect(panel.getByText('Work laptop (pairing code dbc2-9825-1c51) can never sign again.')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/remove-device-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/remove-device-${theme}-${viewport.name}.png`, animations: 'disabled' })
       await panel.getByRole('button', { name: 'Remove this device' }).click()
       await expect(page.getByText('Work laptop is removed. It can never sign again.')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Remove Work laptop' })).toHaveCount(0)

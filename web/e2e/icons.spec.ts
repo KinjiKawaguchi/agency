@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // The icon set is one sprite in the page and one drawing for each icon (design/icons). These specs run it in a real browser, under the page's policy, and keep a catalog of the 28 icons and the
 // three state marks in light and dark, at the size a control draws them, as the screenshot a reviewer looks at.
@@ -60,6 +60,6 @@ for (const theme of ['light', 'dark'] as const) {
     const empty = await page.evaluate(() => Array.from(document.querySelectorAll('#catalog button svg.icon')).filter((svg) => (svg.querySelector('use') as SVGUseElement).getBBox().width === 0).length)
     expect(empty).toBe(0)
     await page.waitForTimeout(300)
-    await page.screenshot({ path: `${DIRECTORY}/icons-${theme}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/icons-${theme}.png`, animations: 'disabled' })
   })
 }

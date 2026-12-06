@@ -39,7 +39,7 @@ export function ClaimPage() {
       {view.step === 'failed' ? (
         <>
           <h1 className="claim-title">{t.claim.title}</h1>
-          <ClaimProblem problem={view.problem} message={view.message} signOutPlace={view.signOut} onTryAgain={retry} />
+          <ClaimProblem failure={view} onTryAgain={retry} />
         </>
       ) : null}
       {view.step !== 'waiting' && view.step !== 'in' && view.step !== 'failed' ? <Standing view={view} /> : null}

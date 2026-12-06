@@ -55,7 +55,13 @@ fn joined_constants(source: &str) -> Vec<String> {
 }
 
 /// What other adapters write directly under the data directory through other paths than the ones scanned.
-const ELSEWHERE: [&str; 4] = ["logs/", "metrics/", "usage/", "web-push-vapid.key"];
+const ELSEWHERE: [&str; 5] = [
+    "logs/",
+    "metrics/",
+    "usage/",
+    "diagnostics/",
+    "web-push-vapid.key",
+];
 
 #[test]
 fn every_name_the_store_writes_under_the_data_directory_is_in_the_document() {

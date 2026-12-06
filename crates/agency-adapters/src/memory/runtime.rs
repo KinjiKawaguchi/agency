@@ -52,6 +52,8 @@ pub struct MemoryRuntimeState {
     /// asked for are in `participant_asks`.
     pub participants: Option<agency_proto::participant_metrics::ParticipantMetrics>,
     pub participant_asks: Vec<(u32, i32)>,
+    /// What `members` answers for a team, by its id; a team not named answers 404, like a runtime without `members`.
+    pub members: BTreeMap<Id, Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError>>,
     /// The usage it reports, with `days` set to the range asked for; `None` answers 404 like a runtime
     /// without `tokenUsage`.
     pub usage: Option<TokenUsage>,
@@ -99,6 +101,8 @@ pub struct MemoryRuntimeState {
     /// Every `ask`, `reply` and `talkReply` it was run for, by op and agent, refused or not: what a test reads to
     /// know the runtime was never run.
     pub agent_calls: Vec<(String, String)>,
+    /// The teams whose view it never answers, as a harness that hangs: by team id.
+    pub views_stalled: Vec<agency_proto::Id>,
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
@@ -216,6 +220,7 @@ fn talk_reply_entry(
         message: None,
         in_reply_to: vec![reply.in_reply_to.clone()],
         text: (!held).then(|| reply.text.clone()),
+        refused_because: None,
     })
 }
 
@@ -284,6 +289,17 @@ fn pending_decision(item: &str, title: &str, to: Option<&String>, at: &Timestamp
 
 impl MemoryRuntime {
     /// The view, with the requests whose turn is the team's only when `with_team_turn`, as a harness lists them.
+    /// Never done for a team in `views_stalled`.
+    async fn stall_if_asked(&self, team: &HostedTeam) {
+        let is_stalled = self
+            .0
+            .lock()
+            .is_ok_and(|state| state.views_stalled.contains(&team.team));
+        if is_stalled {
+            std::future::pending::<()>().await;
+        }
+    }
+
     fn team_view(&self, team: &HostedTeam, with_team_turn: bool) -> Result<TeamView, RuntimeError> {
         let state = self.0.lock().map_err(|_| poisoned())?;
         let at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|error| RuntimeError {
@@ -320,11 +336,26 @@ impl MemoryRuntime {
 #[async_trait]
 impl TeamRuntime for MemoryRuntime {
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.stall_if_asked(team).await;
         self.team_view(team, false)
     }
 
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.stall_if_asked(team).await;
         self.team_view(team, true)
+    }
+
+    async fn members(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError> {
+        let state = self.0.lock().map_err(|_| poisoned())?;
+        state.members.get(&team.team).cloned().unwrap_or_else(|| {
+            Err(RuntimeError {
+                status: 404,
+                message: "the team runtime does not report its members".into(),
+            })
+        })
     }
 
     async fn prioritize(

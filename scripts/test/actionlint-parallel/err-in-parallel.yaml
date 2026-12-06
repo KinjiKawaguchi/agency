@@ -1,0 +1,12 @@
+# expect: "wait" step is not allowed inside a "parallel" group
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - id: server
+        run: echo start
+        background: true
+      - parallel:
+          - run: echo one
+          - wait: server

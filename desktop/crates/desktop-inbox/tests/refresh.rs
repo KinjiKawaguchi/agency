@@ -130,9 +130,10 @@ fn partial_client_reads_are_not_published_as_complete() {
         team("acme", "other", "Missing", vec![]),
     ];
     let (loading, token) = initial.begin_refresh();
-    let partial = read(me_for(&teams), vec![teams[0].clone()]);
-    assert!(matches!(partial, Err(Error::Transport)));
-    let failed = loading.finish_refresh(&token, partial, root_title);
+    let partial = read(me_for(&teams), vec![teams[0].clone()]).unwrap();
+    assert!(!partial.is_complete());
+    assert_eq!(partial.failed_teams()[0].error, Error::Transport);
+    let failed = loading.finish_refresh(&token, Ok(partial), root_title);
     assert_eq!(failed.status(), ReadStatus::Failed(Error::Transport));
     assert_eq!(failed.visible().unwrap().len(), 1);
     assert_eq!(failed.visible().unwrap()[0].title(), "Kept");

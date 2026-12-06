@@ -10,6 +10,17 @@ struct Composer: View {
     let access: TalkAccess
     /// Speaking into the field; `nil` offers no voice button. The words it hears go into the field to be read, and are sent with the button as typed words are.
     var voice: VoiceInputStore?
+    /// Whether the field has the keyboard: the screen sets it to `false` to take the keyboard away (a drag of the list, a tap outside the composer), and it is `true` while the
+    /// person writes. What is written is the store's draft and is not touched by either.
+    @Binding var isFieldFocused: Bool
+    @FocusState private var isFocused: Bool
+
+    init(store: ConversationStore, access: TalkAccess, voice: VoiceInputStore? = nil, isFieldFocused: Binding<Bool> = .constant(false)) {
+        self.store = store
+        self.access = access
+        self.voice = voice
+        _isFieldFocused = isFieldFocused
+    }
 
     var body: some View {
         if let words = access.words {
@@ -49,6 +60,9 @@ struct Composer: View {
                 }
             }
             .accessibilityLabel(Ja.Talk.Composer.field(store.label))
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in isFieldFocused = focused }
+            .onChange(of: isFieldFocused) { _, focused in isFocused = focused }
     }
 
     /// How many characters are written against the limit: said only near it, where it is something to act on.

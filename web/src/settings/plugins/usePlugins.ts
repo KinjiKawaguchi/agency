@@ -5,6 +5,7 @@ import { aboutQuery, meQuery } from '../../api/queries'
 import type { ShownPlugin } from '../../api/pluginsAnswers'
 import { guestOf } from '../../guest/provisional'
 import { useRead } from '../../reading/useRead'
+import { pluginsCalls } from '../../api/calls/plugins'
 
 /** The key of the plugin list in the cache: the read, the switches that change one entry of it (the pane is given it), and a read made again after a failure. */
 export const PLUGINS_KEY = ['plugins'] as const
@@ -33,7 +34,7 @@ export function usePlugins(): PluginsAccess {
   const isGuest = me.status === 'complete' && guestOf(me.value) !== undefined
   const about = useRead({ ...aboutQuery(api), enabled: me.status === 'complete' && !isGuest })
   const hasPlugins = about.status === 'complete' && about.value.capabilities.includes('plugins')
-  const list = useRead({ queryKey: PLUGINS_KEY, queryFn: () => api.plugins(), enabled: hasPlugins && !isGuest })
+  const list = useRead({ queryKey: PLUGINS_KEY, queryFn: () => api.calls(pluginsCalls).plugins(), enabled: hasPlugins && !isGuest })
   if (me.status === 'unreadable') return { status: 'unknown', error: errorOf(me.failures) }
   if (me.status !== 'complete') return { status: 'loading' }
   // Stryker disable next-line all: a hosted member's `about` is never asked, so without this line they would wait for ever, which leaves the row out the same way; this says why

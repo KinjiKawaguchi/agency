@@ -316,12 +316,13 @@ describe('claiming a seat by link', () => {
     }
   })
 
-  it('says why the seat could not be taken, with the node’s own words, when the refusal is none of the known ones', async () => {
+  it('says the seat could not be taken, and what happened in the app’s words, when the refusal is none of the known ones', async () => {
     const node = createMockNode({ claim: SEAT })
     window.sessionStorage.setItem('agency.claimCode', CODE)
-    const client = createApiClient(async () => new Response(JSON.stringify({ error: 'the store is full' }), { status: 500 }))
+    const client = createApiClient(async () => new Response(JSON.stringify({ error: 'the store is full' }), { status: 422 }))
     renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
-    expect(await screen.findByRole('alert')).toHaveTextContent('The seat could not be taken: the store is full')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The seat could not be taken. The node did not accept it.')
+    expect(screen.queryByText(/the store is full/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expectFlat()
   })

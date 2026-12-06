@@ -20,7 +20,7 @@ export interface ConversationsCalls {
   conversation: (org: string, team: string, talkWith: string) => Promise<ConversationAnswer>
 }
 
-// The readers of conversations are fetched with the Talk page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
+// What the shell reads of conversations: the list the badge counts, one conversation, and a message that is sent. The Talk page's own calls are `talk.ts`. The readers of conversations are fetched with the Talk page's code, not with the script every page loads: nothing reads an answer before the page is asked for.
 export const conversationsCalls = ({ get, post }: Transport): ConversationsCalls => ({
   sendMessage: (org, team, input) => post<MessageResult>(at('POST /api/orgs/{org}/teams/{team}/messages', { org, team }), input),
   conversations: async () => {

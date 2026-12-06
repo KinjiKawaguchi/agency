@@ -54,31 +54,65 @@ fn a_guard_that_is_not_the_harnesss_or_not_there_fails() {
 }
 
 #[test]
-fn the_settings_files_follow_the_harnesss_configuration() {
+fn the_settings_files_follow_the_teams_environment_then_the_harnesss_configuration() {
     let home = Path::new("/home/alice");
-    let default = settings_files(&json!({}), None, Some(home));
+    let none = SettingsEnv::default();
+    let default = settings_files(&json!({}), none, Some(home));
     assert_eq!(default, [home.join(".claude/settings.json")]);
-    let listed = settings_files(
-        &json!({ "claudeConfigDirs": ["~/.claude-a", "/srv/b"] }),
-        None,
-        Some(home),
-    );
+    let listed_config = json!({ "claudeConfigDirs": ["~/.claude-a", "/srv/b"] });
     assert_eq!(
-        listed,
+        settings_files(&listed_config, none, Some(home)),
         [
             home.join(".claude-a/settings.json"),
             PathBuf::from("/srv/b/settings.json")
         ]
     );
-    let one = settings_files(
-        &json!({ "claudeConfigDirs": ["/srv/b"] }),
-        Some("/srv/settings.json"),
-        Some(home),
+    let dir = SettingsEnv {
+        settings: None,
+        config_dir: Some("~/.claude-accounts/work"),
+    };
+    assert_eq!(
+        settings_files(&listed_config, dir, Some(home)),
+        [home.join(".claude-accounts/work/settings.json")],
+        "the directory the team's members run under replaces the list"
+    );
+    let absolute = SettingsEnv {
+        settings: None,
+        config_dir: Some("/srv/members"),
+    };
+    assert_eq!(
+        settings_files(&json!({}), absolute, Some(home)),
+        [PathBuf::from("/srv/members/settings.json")]
+    );
+    let both = SettingsEnv {
+        settings: Some("/srv/settings.json"),
+        config_dir: Some("/srv/members"),
+    };
+    assert_eq!(
+        settings_files(&listed_config, both, Some(home)),
+        [PathBuf::from("/srv/settings.json")],
+        "SCRUM_SETTINGS replaces the directory and the list"
+    );
+}
+
+#[test]
+fn an_empty_claude_config_dir_says_nothing_and_the_list_is_used() {
+    let home = Path::new("/home/alice");
+    let empty = SettingsEnv {
+        settings: None,
+        config_dir: Some(""),
+    };
+    assert_eq!(
+        settings_files(
+            &json!({ "claudeConfigDirs": ["/srv/b"] }),
+            empty,
+            Some(home)
+        ),
+        [PathBuf::from("/srv/b/settings.json")]
     );
     assert_eq!(
-        one,
-        [PathBuf::from("/srv/settings.json")],
-        "SCRUM_SETTINGS replaces the list"
+        settings_files(&json!({}), empty, Some(home)),
+        [home.join(".claude/settings.json")]
     );
 }
 

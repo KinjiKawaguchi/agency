@@ -37,7 +37,7 @@ class DecisionResultInteractionTest {
     private fun show(onDiscard: suspend (DecisionCommand) -> Unit = {}, submit: suspend (DecisionAttempt) -> DecisionResult) {
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(scope, false, {}, submit, clock, { signInRequests++ }, onDiscard)
-            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
+            DecisionInboxScreen(session, DecisionInboxRead(scope, inboxReading(decisionSnapshot(item))), true, {}, {})
         } }
         compose.runOnIdle {
             session.change(session.state.open(item).edit(item, draft))
@@ -173,7 +173,7 @@ class DecisionResultInteractionTest {
         compose.setContent {
             val jobs = rememberCoroutineScope()
             session = remember { DecisionSession(queued, jobs, { error("Expired decision submitted") }, {}, clock) }
-            InboxTheme { DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {}) }
+            InboxTheme { DecisionInboxScreen(session, DecisionInboxRead(scope, inboxReading(decisionSnapshot(item))), true, {}, {}) }
         }
         compose.onNodeWithText("This decision was signed more than seven days ago. Discard it and decide again.").assertExists()
         compose.onNodeWithContentDescription("Send again: Release the update?").assertDoesNotExist()

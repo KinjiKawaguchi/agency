@@ -28,7 +28,8 @@ const templates = {
   'decided.retryingAt': ['{when}'],
   'explanation.caution': ['{author}'],
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
-  'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'card.from': ['{name}'], 'card.hit': ['{who}'],
+  'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'applied.matching': ['{shown}'],
+  'card.from': ['{name}'], 'card.hit': ['{who}'],
   'detail.from': ['{name}', '{when}'], 'box.commentLabel': ['{from}'],
   'box.decideWith': ['{option}'], 'box.replyWith': ['{option}'],
   'thread.showOlder': ['{count}'], 'thread.chose': ['{choice}'], 'thread.readDocument': ['{characters}'],
@@ -88,6 +89,7 @@ for (const locale of ['en', 'ja']) {
     ['paper.noteLabelOpen', desk.match(/noteLabelOpen: '([^']+)'/)?.[1]],
     ...keys.map(key => [key, lookup(inbox, key)]),
     ...Object.entries(templates).map(([key, args]) => [key, lookup(inbox, key)(...args)]),
+    ['applied.matching.one', inbox.applied.matching(1)],
     ...['posts', 'newReplies', 'waiting'].flatMap(key => [
       [`card.${key}.one`, inbox.card[key](1)], [`card.${key}.many`, inbox.card[key]('{count}')],
     ]),

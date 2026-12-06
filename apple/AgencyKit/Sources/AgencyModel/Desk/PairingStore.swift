@@ -43,8 +43,24 @@ public final class PairingStore {
         case failed(String)
     }
 
+    /// The orgs of the account that do not hold this phone's key while others do (agency#2733): what is missing, whether the node already
+    /// keeps a request for it, and where it gets approved.
+    public struct Lacking: Equatable, Sendable {
+        public let orgs: [String]
+        public let isAsked: Bool
+        public let approval: ApprovalWay
+
+        public init(orgs: [String], isAsked: Bool, approval: ApprovalWay) {
+            self.orgs = orgs
+            self.isAsked = isAsked
+            self.approval = approval
+        }
+    }
+
     public private(set) var status: Status = .checking
     public private(set) var isAsking = false
+    /// Set only while `status` is `ready` and some org of the account lacks this key.
+    public private(set) var lacking: Lacking?
 
     @ObservationIgnored private let client: any PairingClient
     @ObservationIgnored private let key: DevicePublicKey
@@ -134,8 +150,13 @@ public final class PairingStore {
     private func apply(_ list: DeviceList) {
         let mine = key.string
         let orgs = list.orgs.filter { $0.devices.contains { $0.publicKey == mine } }.map(\.org)
+        lacking = nil
         if !orgs.isEmpty {
             status = .ready(orgs: orgs)
+            let missing = DeviceFacts.orgsLacking(list, key: mine)
+            if !missing.isEmpty {
+                lacking = Lacking(orgs: missing, isAsked: list.requests.contains { $0.publicKey == mine }, approval: Self.approval(in: list, among: missing))
+            }
         } else if let request = list.requests.first(where: { $0.publicKey == mine }) {
             status = .waiting(code: request.pairingCode, approval: Self.approval(in: list))
         } else {
@@ -144,9 +165,12 @@ public final class PairingStore {
     }
 
     /// The person's devices, whatever the number of orgs each is in, oldest first: the places to approve from.
-    static func approval(in list: DeviceList) -> ApprovalWay {
+    static func approval(in list: DeviceList) -> ApprovalWay { approval(in: list, among: list.orgs.map(\.org)) }
+
+    /// How a request that waits only for the orgs in `orgs` gets approved: from the devices that are added in them, or at the node when none is.
+    static func approval(in list: DeviceList, among orgs: [String]) -> ApprovalWay {
         var seen = Set<String>()
-        let devices = list.orgs.flatMap(\.devices).sorted { $0.addedAt < $1.addedAt }.filter { seen.insert($0.id).inserted }
+        let devices = list.orgs.filter { orgs.contains($0.org) }.flatMap(\.devices).sorted { $0.addedAt < $1.addedAt }.filter { seen.insert($0.id).inserted }
         return devices.isEmpty ? .atTheNode(command: command(in: list)) : .fromDevices(labels: devices.map(\.label))
     }
 
@@ -161,7 +185,7 @@ public final class PairingStore {
         return command
     }
 
-    /// Asks the node to add this phone.
+    /// Asks the node to add this phone: in every org when it is in none, and in the orgs that lack it when it is in others.
     public func requestAdd() async {
         guard !isAsking else { return }
         isAsking = true
@@ -171,6 +195,11 @@ public final class PairingStore {
             // The list says how it gets approved; without it, the node's machine is the way that always works.
             let list = try? await client.devices()
             generation += 1
+            if isReady {
+                // Already a device of some orgs: it stays one. The request is for the orgs that lack it.
+                if let list { apply(list) } else if let current = lacking { lacking = Lacking(orgs: current.orgs, isAsked: true, approval: current.approval) }
+                return
+            }
             status = .waiting(code: request.pairingCode, approval: list.map(Self.approval(in:)) ?? .atTheNode(command: Self.defaultCommand))
         } catch where DeskStore.isCancelled(error) {
             // The screen went away while the request was sent: what the node says is read again when it is back.

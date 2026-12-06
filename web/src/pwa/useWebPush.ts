@@ -56,13 +56,17 @@ const AGENT_MESSAGES = 'agentMessages'
 /** The capability of a node that tells a team's node gone for 24 hours, and back. A node without it refuses the kind `teamNode`. */
 const TEAM_NODE_NOTICES = 'teamNodeNotices'
 
-/** What a registration may say that depends on the node: the device it names (`pushDevice`), whether it asks to hear replies (`agentMessages`), and whether it asks to hear of a team's node (`teamNodeNotices`). */
+/** The capability of a node that tells the owner of a version an agent's unit key signed. A node without it refuses the kind `unit`. */
+const UNIT_NOTICES = 'unitNotices'
+
+/** What a registration may say that depends on the node: the device it names (`pushDevice`), whether it asks to hear replies (`agentMessages`), whether it asks to hear of a team's node (`teamNodeNotices`), and whether it asks to hear of an agent's unit key (`unitNotices`). */
 async function whatTheNodeTakes(api: Api, device: string | undefined): Promise<NodeTakes> {
   const about = await api.about().catch(() => undefined)
   return {
     device: device !== undefined && about?.capabilities.includes(PUSH_DEVICE) === true ? device : undefined,
     hearsReplies: about?.capabilities.includes(AGENT_MESSAGES) === true,
     hearsTeamNodes: about?.capabilities.includes(TEAM_NODE_NOTICES) === true,
+    hearsUnits: about?.capabilities.includes(UNIT_NOTICES) === true,
   }
 }
 

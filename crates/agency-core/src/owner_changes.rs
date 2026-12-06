@@ -52,6 +52,13 @@ pub enum OwnerChange {
     },
     /// The weekly budget of `unit` is taken away.
     ClearUnitBudget { by: Id, unit: Id },
+    /// `team` takes messages to its agents from devices of these custodies (docs/protocol.md, "Who may write, from the
+    /// owner's client").
+    SetTalkCustody {
+        by: Id,
+        team: Id,
+        custody: Vec<agency_proto::Custody>,
+    },
 }
 
 /// What the owner's desk shows of a held owner change beside its words (`RootChangeRef`).
@@ -65,6 +72,7 @@ pub(crate) struct DeskFields {
     pub value: Option<agency_proto::target::TargetValue>,
     pub by: Option<agency_proto::timestamp::Date>,
     pub weekly_budget_usd: Option<u32>,
+    pub custody: Option<Vec<agency_proto::Custody>>,
 }
 
 impl OwnerChange {
@@ -76,7 +84,8 @@ impl OwnerChange {
             | Self::SetTarget { by, .. }
             | Self::ClearTarget { by, .. }
             | Self::SetUnitBudget { by, .. }
-            | Self::ClearUnitBudget { by, .. } => by,
+            | Self::ClearUnitBudget { by, .. }
+            | Self::SetTalkCustody { by, .. } => by,
         }
     }
 
@@ -88,6 +97,7 @@ impl OwnerChange {
             Self::ClearTarget { .. } => RootChangeKind::ClearTarget,
             Self::SetUnitBudget { .. } => RootChangeKind::SetUnitBudget,
             Self::ClearUnitBudget { .. } => RootChangeKind::ClearUnitBudget,
+            Self::SetTalkCustody { .. } => RootChangeKind::SetTalkCustody,
         }
     }
 
@@ -123,6 +133,20 @@ impl OwnerChange {
             Self::ClearUnitBudget { unit, .. } => {
                 crate::unit_budget_changes::apply(body, unit, None)
             }
+            Self::SetTalkCustody { team, custody, .. } => {
+                crate::talk_custody_changes::apply(body, team, custody)
+            }
+        }
+    }
+
+    /// Whether the change waits for `agency root-sign` even where the root key signs without asking: one that lets
+    /// browsers write to a team's agents, judged against `current`, the org's definition now.
+    pub(crate) fn needs_presence(&self, current: &OrgDefinition) -> bool {
+        match self {
+            Self::SetTalkCustody { team, custody, .. } => {
+                crate::talk_custody_changes::needs_presence(current, team, custody)
+            }
+            _ => false,
         }
     }
 
@@ -130,7 +154,10 @@ impl OwnerChange {
     /// needs a field a node may not read.
     pub(crate) fn may_need_a_capability(&self) -> bool {
         match self {
-            Self::SetAim { .. } | Self::SetTarget { .. } | Self::SetUnitBudget { .. } => true,
+            Self::SetAim { .. }
+            | Self::SetTarget { .. }
+            | Self::SetUnitBudget { .. }
+            | Self::SetTalkCustody { .. } => true,
             Self::ClearAim { .. } | Self::ClearTarget { .. } | Self::ClearUnitBudget { .. } => {
                 false
             }
@@ -189,6 +216,9 @@ impl OwnerChange {
             Self::ClearUnitBudget { unit, .. } => {
                 crate::unit_budget_changes::words(unit, None, current)
             }
+            Self::SetTalkCustody { team, custody, .. } => {
+                crate::talk_custody_changes::words(team, custody, current)
+            }
         }
     }
 
@@ -238,6 +268,11 @@ impl OwnerChange {
             },
             Self::ClearUnitBudget { unit, .. } => DeskFields {
                 unit: Some(unit.clone()),
+                ..DeskFields::default()
+            },
+            Self::SetTalkCustody { team, custody, .. } => DeskFields {
+                team: Some(team.clone()),
+                custody: Some(custody.clone()),
                 ..DeskFields::default()
             },
         }
@@ -292,7 +327,9 @@ pub(crate) fn request(
     let mut trial = OrgDefinition::successor_of(&current, node.now_text());
     change.apply(&mut trial)?;
     crate::capabilities::check_before_signing(node, &current.body, &trial)?;
-    if !must_hold(node, &current) {
+    // A change that lets browsers write is held whatever the root key asks (`needs_presence`): this line is what keeps
+    // a browser key from widening who writes to agents.
+    if !must_hold(node, &current) && !change.needs_presence(&current.body) {
         let doc = crate::orgs::amend_with_held(
             node,
             org,

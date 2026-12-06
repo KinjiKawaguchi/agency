@@ -229,6 +229,12 @@ pub struct TeamRef {
     /// The viewer's name in the team runtime. Absent when the team does not address the viewer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewer: Option<String>,
+    /// The team's repository on github.com, written `owner/name`, so that a client links a bare `#123` in the team's
+    /// text to its issue or pull request. Given only for a team on this node that has exactly one repository and no
+    /// other GitHub host; absent for one with none or several, for a GitHub Enterprise Server, for a team on
+    /// another node (this node does not know where it delivers from), and in a guest's `Me`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -347,7 +353,7 @@ pub enum FundingKind {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export)]
+#[ts(export, optional_fields)]
 pub struct UsageWindow {
     pub name: UsageWindowName,
     /// The window's length: 5 for `fiveHour`, 168 for `sevenDay`.
@@ -355,6 +361,36 @@ pub struct UsageWindow {
     /// Percent of the window used, rounded to an integer.
     pub utilization: u32,
     pub resets_at: Timestamp,
+    /// Where the window is going, as the node's own client answer gives it (`Me.funding`); left out of what a node
+    /// tells another node, and when the window's reset has passed (the reading is out of date).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forecast: Option<WindowForecast>,
+}
+
+/// What a window's use so far says of its reset (docs/protocol.md, "Where a window is going").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct WindowForecast {
+    /// Percent of the window used at its reset if the pace so far holds, rounded to an integer; it can pass 100.
+    pub projected_at_reset: u32,
+    /// When the window is full at that pace, when that is before its reset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub full_at: Option<Timestamp>,
+    pub status: WindowStatus,
+}
+
+/// Whether the use of a window will leave some of it unused, will use it, or will pass it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum WindowStatus {
+    /// The window will end with a good part of it unused.
+    Unused,
+    /// The window will be used about as it is meant to be.
+    OnPace,
+    /// The window will be full before it resets.
+    WillRunOut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -603,6 +639,9 @@ pub enum PushEvent {
     /// A team's node has not answered this node for 24 hours, or answers again after a notice of that. The notice
     /// names the org and the team by id, how many teams wait on the node, and never what the node said.
     TeamNode,
+    /// An agent's key signed a version of the org that the root's node took (`GET /api/orgs/<org>/history?by=agent`
+    /// lists them): the owner is told, in words the node wrote from the difference and never in the agent's.
+    Unit,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

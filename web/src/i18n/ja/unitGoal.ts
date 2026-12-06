@@ -12,4 +12,6 @@ export const unitGoal: Messages['unitGoal'] = {
   aboutAbove: '上の単位の目標は、参考として出します。下の単位が受け継ぐものではありません。',
   wholeOrg: '組織全体',
   numbersUnread: 'KPI の数字を読み込めませんでした。',
+  readingsUnread: '読み取りを読み込めませんでした。',
+  readingsNone: 'この単位のどのチームにも、まだ狙いがないため、読み取る対象がありません。',
 }
