@@ -1,4 +1,4 @@
-name: sbom
+name: release-sbom
 
 # What the node is made of: its Rust crates and the npm packages of the web client it embeds, as CycloneDX
 # lists (SBOMs). The script fails on a list with no components. The release workflow calls this for a release
@@ -13,7 +13,7 @@ on:
         default: ''
         type: string
       sha:
-        description: The commit of the release, named by resolve-ref.yml; empty to take the commit of the run.
+        description: The commit of the release, named by release-resolve-ref.yml; empty to take the commit of the run.
         required: false
         default: ''
         type: string
@@ -22,7 +22,7 @@ on:
       - Cargo.lock
       - web/package-lock.json
       - scripts/release/sbom.sh
-      - .github/workflows/sbom.yml
+      - .github/workflows/release-sbom.yml
 
 permissions:
   contents: read

@@ -41,6 +41,11 @@ def workflow(name: str) -> dict:
 
 def evaluate(expression: str, action: str | None, changes: dict | None = None, label: str | None = None) -> bool:
     """The `${{ }}` expression of a condition, for the part of the language these workflows use, against an event with this action, `changes` and label."""
+    return bool(value_of(expression, action, changes, label))
+
+
+def value_of(expression: str, action: str | None, changes: dict | None = None, label: str | None = None) -> object:
+    """What the expression says, not only whether it is true (`a && '-edit' || ''` is a string)."""
     text = expression.strip()
     match = re.fullmatch(r'\$\{\{(.*)\}\}', text, re.S)
     text = (match.group(1) if match else text).strip()
@@ -51,7 +56,7 @@ def evaluate(expression: str, action: str | None, changes: dict | None = None, l
     text = text.replace('always()', 'True')
     # `changed` is true for a property that is there, even an empty object, and false for one that is absent (null).
     namespace = {'action': action, 'label_name': label, 'changed': lambda key: key in (changes or {}), 'starts_with': lambda value, prefix: (value or '').startswith(prefix)}
-    return bool(eval(text, {'__builtins__': {}}, namespace))  # noqa: S307 - a condition of this repository's own workflow, with no builtins
+    return eval(text, {'__builtins__': {}}, namespace)  # noqa: S307 - a condition of this repository's own workflow, with no builtins
 
 
 PLAIN = "github.event.action == 'edited' && !github.event.changes.base"
@@ -75,12 +80,20 @@ class PrYmlEdits(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(self.runs_checks('edited', changes))
 
-    def test_only_a_plain_edit_waits_for_the_run_in_flight_and_every_other_event_cancels_it(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, cancels in (('synchronize', None, True), ('opened', None, True), ('reopened', None, True), (None, None, True), ('edited', {'base': {}}, True),
-                                         ('edited', {'body': {}}, False), ('edited', {'title': {}}, False)):
+    def test_only_a_plain_edit_has_a_group_of_its_own_so_that_it_never_takes_the_place_of_a_push_that_waits(self) -> None:
+        group = self.document['concurrency']['group']
+        suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
+        self.assertTrue(group.startswith('pr-${{ github.event.pull_request.number || github.ref }}'))
+        for action, changes, own in (('synchronize', None, False), ('opened', None, False), ('reopened', None, False), (None, None, False), ('edited', {'base': {}}, False),
+                                     ('edited', {'body': {}}, True), ('edited', {'title': {}}, True)):
             with self.subTest(action=action, changes=changes):
-                self.assertEqual(evaluate(expression, action, changes), cancels)
+                self.assertEqual(value_of(suffix, action, changes), '-edit' if own else '')
+
+    def test_every_event_cancels_the_run_before_it_in_its_group(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+
+    def test_a_plain_edit_may_wait_for_the_run_it_follows_as_long_as_the_wait_is_and_a_judging_run_takes_seconds(self) -> None:
+        self.assertEqual(self.jobs['pr-result']['timeout-minutes'] * 60 > RESULT.WAIT_SECONDS, True)
 
     def test_the_areas_follow_changes_and_pr_result_is_never_skipped(self) -> None:
         for name, job in self.jobs.items():
@@ -104,7 +117,7 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(follow['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
         self.assertEqual(follow['env']['RUN_ID'], '${{ github.run_id }}')
         self.assertNotIn('CHECK', follow['env'], 'the default check is pr-result')
-        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
+        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read', 'pull-requests': 'read'})
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
         checkout = self.jobs['pr-result']['steps'][0]

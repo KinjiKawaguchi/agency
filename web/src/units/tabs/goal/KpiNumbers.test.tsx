@@ -4,6 +4,9 @@ import { createApiClient } from '../../../api/client'
 import type { Outcomes } from '../../../api/outcomesApi'
 import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
+import { warmUnitPages } from '../../../test/warmPages'
+
+beforeAll(warmUnitPages)
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 
@@ -81,7 +84,7 @@ describe('entering a number', () => {
   it.each([
     [409, 'This measure already has 5,000 numbers, the most the node keeps.'],
     [403, 'Only the owner can enter numbers.'],
-    [400, 'The node refused it: not a day'],
+    [400, 'The node did not accept it: “not a day”'],
   ])('says the node’s refusal %s in the old page’s words', async (status, says) => {
     const user = userEvent.setup()
     open({ answer: () => Response.json({ error: 'not a day' }, { status }) })

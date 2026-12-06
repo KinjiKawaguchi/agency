@@ -346,19 +346,30 @@ impl Opened {
     /// Reads every plugin attachment that is due (see `agency_core::plugins::read_due`), to its end, and answers how
     /// many it read.
     pub async fn read_plugins(&self) -> agency_core::error::Result<usize> {
-        agency_core::plugins::read_due(&self.node, self.plugins.as_ref()).await
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        agency_core::plugins::read_due(&self.node, &runner).await
     }
 
-    /// Reads the attachments that are due, again and again, `PLUGIN_TICK` after each pass has ended. A pass that cannot
-    /// read the switches and attachments is said in the log once, until one can again.
+    /// Starts a read of each plugin attachment that is due and not being read, each as a task of its own (see
+    /// `agency_core::plugins::start_due`), and answers how many it started. A read that cannot keep what it read is
+    /// said in the log.
+    pub fn start_due_plugin_reads(&self) -> agency_core::error::Result<usize> {
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        let log = Arc::new(self.logger.sink(LogLevel::Warn, "plugins"));
+        spawn_due_plugin_reads(&self.node, &runner, &log)
+    }
+
+    /// Starts the reads that are due, `PLUGIN_TICK` apart, without waiting for those started before: a slow plugin
+    /// holds back only its own attachments. A pass that cannot read the switches and attachments is said in the log
+    /// once, until one can again.
     pub fn start_plugin_reads(&self) {
-        let node = self.node.clone();
-        let plugins = Arc::clone(&self.plugins);
-        let log = self.logger.sink(LogLevel::Warn, "plugins");
+        let node = Arc::clone(&self.node);
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        let log = Arc::new(self.logger.sink(LogLevel::Warn, "plugins"));
         tokio::spawn(async move {
             let mut said = false;
             loop {
-                match agency_core::plugins::read_due(&node, plugins.as_ref()).await {
+                match spawn_due_plugin_reads(&node, &runner, &log) {
                     Ok(_) => said = false,
                     Err(error) if !said => {
                         log(&format!("the plugins could not be read: {error}"));
@@ -571,4 +582,23 @@ async fn strict_transport(mut response: axum::response::Response) -> axum::respo
         axum::http::HeaderValue::from_static(STRICT_TRANSPORT_SECURITY),
     );
     response
+}
+
+/// `start_due` of the plugin reads, each read spawned as a task of its own; answers how many it started.
+fn spawn_due_plugin_reads(
+    node: &Arc<Node>,
+    runner: &Arc<dyn agency_core::ports::PluginRunner>,
+    log: &Arc<agency_adapters::Log>,
+) -> agency_core::error::Result<usize> {
+    let started = agency_core::plugins::start_due(node, runner)?;
+    let count = started.len();
+    for read in started {
+        let log = Arc::clone(log);
+        tokio::spawn(async move {
+            if let Err(error) = read.await {
+                log(&format!("a plugin read could not be kept: {error}"));
+            }
+        });
+    }
+    Ok(count)
 }

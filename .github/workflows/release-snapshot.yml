@@ -32,9 +32,9 @@ concurrency:
   group: release-snapshot-${{ inputs.tag }}
 
 jobs:
-  # The commit of the tag, named once (resolve-ref.yml), so that a branch with the name of the tag is never taken for it.
+  # The commit of the tag, named once (release-resolve-ref.yml), so that a branch with the name of the tag is never taken for it.
   resolve:
-    uses: ./.github/workflows/resolve-ref.yml
+    uses: ./.github/workflows/release-resolve-ref.yml
     with:
       tag: ${{ inputs.tag }}
 
