@@ -45,7 +45,7 @@ jobs:
   # signature against, and only while the release has no file, so that no build replaces files that were already
   # downloaded and checked. With no tag there is nothing to check.
   unattached:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
