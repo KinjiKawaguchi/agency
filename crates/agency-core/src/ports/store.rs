@@ -194,6 +194,10 @@ pub trait OutboxStore {
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
     /// Parcels the receiver refused, or an error when the folder or a file in it cannot be read.
     fn refused_parcels(&self) -> Result<Vec<Parcel>>;
+    /// Deletes the refused parcels that were refused more than `keep_days` days before `now`, and nothing else: not the
+    /// outbox, not a file in the refused folder that is not a parcel. Every one is tried; the first that could not be
+    /// deleted is the error.
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
