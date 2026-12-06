@@ -149,6 +149,12 @@ public actor NodeClient {
         try await get("/api/metrics?days=\(days)" + (hourBuckets ? "&hourBuckets=1" : ""))
     }
 
+    /// How this week's spend stands against the weekly budget of every unit of an org, and what each unit has given to the units below it, as the node works it out. A node that does
+    /// not list `unitBudgets` answers 404; an answerer of the org is told 403.
+    public func unitBudgets(org: String) async throws -> UnitBudgets {
+        try await get("/api/orgs/\(Self.segment(org))/budget")
+    }
+
     /// Where this week's spend of a team stands against its plan's weekly budget, as the node works it out. A node without the capability
     /// `budget` answers 404; an answerer of the org is told 403.
     public func budget(org: String, team: String) async throws -> BudgetStatus {

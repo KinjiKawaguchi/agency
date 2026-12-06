@@ -1,5 +1,7 @@
 package agency.android.app.admission.browser
 
+import kotlinx.coroutines.flow.*
+
 import agency.android.app.FakeNode
 import agency.android.app.admission.*
 import agency.android.app.admission.credentials.*
@@ -130,6 +132,7 @@ class AdmittedOrganizationsTest {
 }
 
 private class OrganizationNode(private val discover: () -> Organizations) : HomeNode by FakeNode(), OrganizationHomeNode {
+    override val organizationSession: StateFlow<Any> = MutableStateFlow<Any>(Any()).asStateFlow()
     var discoveries = 0
     override fun organizations(): Organizations { discoveries++; return discover() }
 }
