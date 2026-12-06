@@ -21,6 +21,7 @@ struct UnitBudgetTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 weekly
+                allocation
                 breakdown
             }
             .padding(.horizontal, Theme.gutter)
@@ -52,6 +53,20 @@ struct UnitBudgetTab: View {
             case .failed(let reason): region(Ja.UnitBudget.weekly) { FailedRegion(what: Ja.UnitBudget.weekly, why: reason) { Task { await refreshSpend() } } }
             case .ready(let readings):
                 region(Ja.UnitBudget.weekly) { UnitSpendTotalView(spend: UnitSpend.of(readings), labels: labels, onTryAgain: { Task { await refreshSpend() } }) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var allocation: some View {
+        if !tree.childrenOf(unit).isEmpty, budgets.access(of: org) != .none {
+            region(Ja.UnitBudget.allocation) {
+                switch budgets.allocation(of: unit, in: tree, org: org) {
+                case .loading: UnitBudgetLoading()
+                case .allocation(let allocation): UnitAllocationView(allocation: allocation, onOpen: onOpenUnit)
+                case .failed(let reason): FailedRegion(what: Ja.UnitBudget.allocation, why: reason) { Task { await budgets.refresh(org: org) } }
+                case .signInEnded: signInEnded
+                }
             }
         }
     }
