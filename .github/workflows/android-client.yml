@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       # A run of main saves the Gradle caches and every other run restores them: the cache that setup-java keeps (`cache: gradle`) is saved by each pull request's
       # merge ref, 317 MB each, and filled the repository's 10 GB (agency#2400).
       - name: Cache the Gradle dependencies and wrapper

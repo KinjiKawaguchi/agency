@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       - name: Cache Compose dependencies
         uses: ./.github/actions/cache-on-main
         with:
@@ -202,7 +202,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       # The entry of compose-inbox, under the same key: one entry of over a gigabyte, not two, in the repository's 10 GB. On main the job that ends first
       # saves it and the other one's save is skipped. Both start from the entry restored before, which holds what both fetch; what one of them fetches new
       # after a change of the build files is fetched by it again in each run until the next change saves a new entry.
@@ -256,7 +256,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
       - name: Use disposable build outputs
         run: |
           printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
