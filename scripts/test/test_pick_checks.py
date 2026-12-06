@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,12 +32,13 @@ EXAMPLES = {
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
-    'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
+    'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-rust.yml', {'mutation', 'workflows', 'repo'}),
     "the Python mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-python.yml', {'mutation-python', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
     'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
-    'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
+    "the Kani proofs' workflow: it runs, and is linted": ('.github/workflows/proto-kani.yml', {'kani', 'workflows', 'repo'}),
+    "the TLA+ models' workflow: it runs, and is linted": ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
@@ -46,11 +48,12 @@ EXAMPLES = {
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
     'cuts the end-to-end browser tests into the parts of equal time': ('scripts/ci/e2e-shards.py', {'e2e', 'repo', 'mutation-python'}),
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
+    'the groups the Kani proofs run in, and the script that reads them': ('scripts/ci/kani-groups.json', {'kani', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
-    'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)':
-        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop', 'android-protocol'} | CLIENTS),
-    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs', 'android-protocol'} | CLIENTS),
-    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo', 'android-protocol'} | CLIENTS),
+    'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it), and which the Kani proofs prove':
+        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'kani', 'desktop', 'android-protocol'} | CLIENTS),
+    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'android-protocol'} | CLIENTS),
+    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'repo', 'android-protocol'} | CLIENTS),
     'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'android', 'desktop'}),
     'the test vectors, which the native protocol library is tested against': ('testdata/vectors.json', {'rust', 'repo', 'android-protocol'} | CLIENTS),
     'the list of the test vectors that changed': ('testdata/vectors-changed.txt', {'rust', 'repo'} | CLIENTS),
@@ -59,9 +62,9 @@ EXAMPLES = {
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
     'design assets': ('design/icons/seal.svg', CLIENTS),
     'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it':
-        ('Cargo.toml', {'rust', 'mutation', 'proofs', 'android', 'android-protocol', 'desktop'}),
-    'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android', 'android-protocol'}),
-    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android', 'android-protocol'}),
+        ('Cargo.toml', {'rust', 'mutation', 'kani', 'android', 'android-protocol', 'desktop'}),
+    'the dependencies of the workspace, which the Kani proofs build': ('Cargo.lock', {'rust', 'mutation', 'kani', 'android', 'android-protocol'}),
+    'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs': ('.cargo/config.toml', {'rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
@@ -214,8 +217,40 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'mutation-python'}, 'the desktop builds agency-proto (desktop-decide)')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'mutation-python', 'proofs'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
+
+    def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):
+        for path in ('crates/agency-proto/src/proofs/succession.rs', 'crates/agency-proto/Cargo.toml', 'Cargo.lock', 'Cargo.toml', '.cargo/config.toml',
+                     'scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py', '.github/workflows/proto-kani.yml', '.github/actions/setup-rust/action.yml'):
+            with self.subTest(path=path):
+                self.assertIn('kani', selected(path))
+        for path in ('spec/owner-changes/HeldOwnerChange.tla', '.github/workflows/tla-model.yml', 'scripts/ci/check_tla.py', 'docs/proto-proofs.md',
+                     'crates/agency-core/src/claims.rs', 'crates/agency-client-protocol/src/lib.rs', 'web/src/app/shell.ts', 'docs/install.md',
+                     'android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', 'scripts/test/test_kani_groups.py'):
+            with self.subTest(path=path):
+                self.assertNotIn('kani', selected(path))
+
+    def test_the_tla_models_run_for_their_own_inputs_and_not_for_the_protocol_crate(self):
+        self.assertIn('proofs', selected('spec/owner-changes/HeldOwnerChange.tla'))
+        self.assertIn('proofs', selected('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt'))
+        self.assertNotIn('proofs', selected('crates/agency-proto/src/envelope.rs'))
+
+    def test_the_protocol_crate_reads_no_other_crate_of_the_workspace_so_that_the_proofs_need_no_other_path(self):
+        manifest = (ROOT / 'crates' / 'agency-proto' / 'Cargo.toml').read_text()
+        dependencies = manifest.split('[dependencies]')[1].split('\n[')[0]
+        self.assertEqual(re.findall(r'^agency[-\w]*', dependencies, re.MULTILINE), [], 'a crate that agency-proto reads is an input of the Kani proofs: select kani for its files')
+
+    def test_a_merge_train_runs_the_kani_proofs_whatever_it_changes(self):
+        flags, chosen = PICK.pick(['docs/install.md'], train=True)
+        self.assertTrue(flags['kani'])
+        self.assertIn('a merge train', chosen['kani'][0])
+        flags, _ = PICK.pick(['docs/install.md'])
+        self.assertFalse(flags['kani'])
+        self.assertTrue(PICK.is_train('train/2026-12-07-0500'))
+        for branch in ('', 'feat/train/x', 'trains/x', 'Train/x', 'docs/train'):
+            with self.subTest(branch=branch):
+                self.assertFalse(PICK.is_train(branch))
 
     def test_every_crate_the_desktop_builds_from_outside_desktop_runs_the_desktop_checks(self):
         # Read from the manifests, so that a new path dependency cannot leave the desktop out of the checks of the code it builds.
@@ -362,8 +397,9 @@ class RulesTest(unittest.TestCase):
             'android-protocol': ('android-protocol',),
             'desktop': ('desktop-prototype', 'desktop-windows-installer'),
             'desktop-words': ('desktop-words',),
-            'mutation': ('mutation-rust', 'mutation-web'),
-            'proofs': ('proto-kani', 'tla-model'),
+            'mutation': ('mutation-rust',),
+            'kani': ('proto-kani',),
+            'proofs': ('tla-model',),
         }.items():
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
@@ -635,6 +671,18 @@ class ChangeTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines()[:3], ['rust=false', 'web=false', 'e2e=false'])
         self.assertIn('repo: docs/b.md (documents: their translations and words are checked)', err)
+
+    def test_the_branch_of_a_train_in_the_environment_selects_the_kani_proofs_of_a_change_that_would_not(self):
+        self.write('README.md')
+        base = self.commit('base')
+        self.write('docs/b.md')
+        head = self.commit('docs')
+        for branch, wanted in (('train/2026-12-07-0500', 'true'), ('docs/b', 'false'), ('', 'false')):
+            with self.subTest(branch=branch):
+                with unittest.mock.patch.dict(os.environ, {'HEAD_REF': branch}):
+                    code, out, _ = self.run_main(base, head)
+                self.assertEqual(code, 0)
+                self.assertIn(f'kani={wanted}', out.splitlines())
 
     def test_all_selects_every_area_without_reading_a_repository(self):
         out = io.StringIO()

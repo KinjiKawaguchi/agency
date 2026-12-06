@@ -5,5 +5,7 @@ interface Organizations {
     val account: String
     val isGuest: Boolean
     val organizations: List<OrganizationRef>
+    /** Absent only for an adapter that cannot yet supply unit pages. */
+    val unitStates: agency.android.client.organization.state.UnitStates? get() = null
     fun chart(org: String): ChartRead
 }

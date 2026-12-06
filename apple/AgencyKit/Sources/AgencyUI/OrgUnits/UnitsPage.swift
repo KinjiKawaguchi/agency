@@ -207,15 +207,15 @@ struct UnitsPage: View {
         }
     }
 
-    /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; the タスク tab needs the owner's read of the org's tickets; each other tab says what it needs
-    /// when its own slice comes (agency#1578), and until then it is not offered.
+    /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; the タスク tab needs the owner's read of the org's tickets; the 目標 tab is every reader's, since the targets are in
+    /// the chart (its numbers are the owner's and come with the 成果 read); each other tab says what it needs when its own slice comes (agency#1578), and until then it is not offered.
     private func access(of tab: UnitTab, org: String, unit: String?) -> TabAccess {
         switch tab {
         case .state: .available
         case .tasks: tickets.access(of: org)
         case .results: outcomes?.resultsAccess(of: org) ?? .none
         case .budget: unit.flatMap { unit in budgets?.access(org: org, unit: unit) } ?? .none
-        case .goal: .none
+        case .goal: .available
         }
     }
 
@@ -241,7 +241,7 @@ struct UnitsPage: View {
                 )
             }
         case .goal:
-            EmptyView()
+            if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org) }
         }
     }
 

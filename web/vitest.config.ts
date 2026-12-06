@@ -30,6 +30,9 @@ export default defineConfig({
     // Several agents share this machine and its load can be far above its cores; a test that is only slow
     // should not fail. A test that is wrong still fails, only later.
     testTimeout: 20_000,
+    // A hook gets the same time as a test: a file that imports the pages it draws in a `beforeAll` (src/test/warmPages.ts) puts there what its first test would have spent inside its own 20 s,
+    // and at the start of a run every worker does that at once with nothing transformed yet (on CI, one test of the same run took 21 s, the file of a hook that timed out at 10 s began in those seconds).
+    hookTimeout: 20_000,
     // On CI a failing test is run twice more, and one that then passes is written down (see
     // src/test/flakyReporter.ts) and shown in the summary of the run, so a flake does not stop a merge
     // but does not go unseen either.

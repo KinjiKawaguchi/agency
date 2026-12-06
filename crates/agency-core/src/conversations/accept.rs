@@ -35,16 +35,17 @@ pub async fn accept_message(
 ) -> Result<Accepted> {
     let (hosted, doc, person) = checked(node, org, team, &signed)?;
     let message = &signed.body;
-    if node.store().is_message_taken(&message.id) {
+    if crate::strict_records::is_message_taken(node, &message.id)? {
         return Ok(Accepted::Duplicate);
     }
     check_agent(node, &hosted, &message.to).await?;
     {
         let _guard = node.write_lock().lock().await;
-        if node.store().is_message_taken(&message.id) {
+        if crate::strict_records::is_message_taken(node, &message.id)? {
             return Ok(Accepted::Duplicate);
         }
-        check_rate(node, &node.store().conversation(org, team), &person.id)?;
+        let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
+        check_rate(node, &kept, &person.id)?;
         node.store()
             .record_message_taken(&message.id, &node.now_text())?;
         keep(node, org, team, &person.id, message)?;
@@ -70,7 +71,7 @@ fn settle_refusal(
     error: &Error,
 ) -> Result<()> {
     let is_final = matches!(error.kind, ErrorKind::BadRequest | ErrorKind::NotFound);
-    let kept = node.store().conversation(org, team);
+    let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
     let records = if is_final {
         with_state(
             kept,
@@ -258,7 +259,7 @@ fn handed(
 
 /// Keeps the message as `queued` in its conversation, and drops what is past the limits.
 fn keep(node: &Node, org: &Id, team: &Id, member: &Id, message: &Message) -> Result<()> {
-    let kept = node.store().conversation(org, team);
+    let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
     let record = ConversationRecord {
         member: member.clone(),
         participant: message.to.clone(),

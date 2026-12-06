@@ -7,7 +7,7 @@ import { renderApp } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
 import { warmUnitPages } from '../../test/warmPages'
 
-beforeAll(warmUnitPages)
+beforeAll(() => warmUnitPages())
 
 const isView = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/view'
 

@@ -1,4 +1,4 @@
-"""A mutation job whose pull request was closed or merged while it waited, or whose head has moved on, ends in seconds (the `wanted` step of mutation-rust.yml and mutation-web.yml).
+"""A mutation job whose pull request was closed or merged while it waited, or whose head has moved on, ends in seconds (the `wanted` step of mutation-rust.yml).
 
 The three runners of the label `agency-mutants` serve the shards of every pull request. A shard that starts for a pull request that is gone judges lines nobody reads and
 holds a runner for up to 38 minutes while the shards of the open ones wait, so the first step asks the API and the steps after it read its answer.
@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 # The jobs that run on the runners of the mutation jobs and do the work of a mutation run.
-JOBS = (('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'), ('mutation-web.yml', 'mutation-web'))
+JOBS = (('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'))
 HEAD = 'a' * 40
 MOVED = 'b' * 40
 
