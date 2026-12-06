@@ -4,6 +4,7 @@
 //! hour is pushed, later ones of that hour are in the history only, and a version that removes something is told apart
 //! from the others of the hour. The words are the node's own, written from the difference, never the agent's `note`.
 use crate::audit::recent_agent_entries;
+use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::push::Candidate;
@@ -88,22 +89,18 @@ fn candidate(
 
 /// The agents' versions of the orgs this node's account is the root of, by the key of their unit, hour and kind: the first
 /// of each group.
-pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
     let account = node.account();
     let since = node.now() - Duration::hours(WITHIN_HOURS);
     let mut told = BTreeSet::new();
     let mut found = vec![];
     for doc in node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.root.account == account)
     {
-        let Ok(entries) = recent_agent_entries(node, &doc.body.org, VERSIONS_CONSIDERED, since)
-        else {
-            continue;
-        };
-        for entry in entries {
+        for entry in recent_agent_entries(node, &doc.body.org, VERSIONS_CONSIDERED, since)? {
             if let Some(one) = candidate(&doc.body, &entry, is_hidden) {
                 if told.insert(one.key.clone()) {
                     found.push(one);
@@ -111,7 +108,7 @@ pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
             }
         }
     }
-    found
+    Ok(found)
 }
 
 #[cfg(test)]
