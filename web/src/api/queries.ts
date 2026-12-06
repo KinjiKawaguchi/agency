@@ -167,7 +167,14 @@ export const numberHistoryQuery = (api: ApiClient, org: string, kpi: string) =>
   queryOptions({ queryKey: ['number-history', org, kpi], queryFn: () => api.numberHistory(org, kpi, NUMBER_HISTORY), staleTime: 0 })
 
 export const readingsQuery = (api: ApiClient, org: string) =>
-  queryOptions({ queryKey: ['readings', org], queryFn: () => api.readings(org), staleTime: 2 * POLL_MS })
+  queryOptions({
+    queryKey: ['readings', org],
+    queryFn: () => api.readings(org),
+    staleTime: 2 * POLL_MS,
+    // The readings are the owner's, as the numbers are: a viewer refused them is not asked again when the window comes back.
+    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
+    refetchOnReconnect: (query) => isNotRefused(query.state.error),
+  })
 
 /** A team's weekly budget as the node computes it. */
 export const budgetQuery = (api: ApiClient, org: string, team: string) =>
