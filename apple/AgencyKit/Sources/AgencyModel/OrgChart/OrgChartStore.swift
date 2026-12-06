@@ -55,6 +55,8 @@ public final class OrgChartStore {
     private var statesPending: Set<String> = []
     /// The `org/team` keys that have been read once, with any outcome.
     private var statesAsked: Set<String> = []
+    /// Why the last read of a team failed, by `org/team`. It is said only while the team has no answer (`teamRead`): a team that was read keeps its last answer.
+    private var teamFailures: [String: TeamFailure] = [:]
     /// What is known of each org's chart of people and agents; an org with no entry has not been asked.
     var chartStates: [String: ChartState] = [:]
     /// The units each org's chart draws folded; an org with no entry has the default fold until a unit is folded or opened.
@@ -97,6 +99,19 @@ public final class OrgChartStore {
     /// once, even to a failure, is not waited for again.
     public func isReadingStates(of org: String) -> Bool {
         statesPending.contains { $0.hasPrefix(org + "/") }
+    }
+
+    /// What is known of one team's view, for the unit page's state tab: its last answer once it was read (a copy included), why it could not be read when it never was, and still being
+    /// read before that. `nil` for a team the account does not list, which is none of the viewer's.
+    public func teamRead(org: String, team: String) -> TeamRead? {
+        guard hasListed(org: org, team: team) else { return orgs.isEmpty && !hasAnswered ? .loading : nil }
+        let key = TeamReader.key(org: org, team: team)
+        if let read = teams[key] { return .ready(read) }
+        return teamFailures[key].map(TeamRead.failed) ?? .loading
+    }
+
+    private func hasListed(org: String, team: String) -> Bool {
+        orgs.first { $0.id == org }?.teams.contains { $0.id == team } == true
     }
 
     /// The chart of the one org drawn, when its definition has been read.
@@ -156,6 +171,7 @@ public final class OrgChartStore {
             teams = teams.filter { keys.contains($0.key) }
             memberStates = memberStates.filter { keys.contains($0.key) }
             statesAsked = statesAsked.intersection(keys)
+            teamFailures = teamFailures.filter { keys.contains($0.key) }
             statesPending = keys.subtracting(teams.keys).subtracting(statesAsked)
             definitions = definitions.filter { id, _ in me.orgs.contains { $0.id == id } }
             teamsLoading = keys.subtracting(teams.keys)
@@ -187,6 +203,7 @@ public final class OrgChartStore {
                 teams[key] = Team(snapshot: snapshot)
                 memberStates[key] = UnitMembers.states(from: [snapshot])
             case .failure(let error):
+                teamFailures[key] = TeamFailure(error: error)
                 // A team that was read keeps its last answer until it can be read again.
                 if TeamFailure(error: error).signInEnded { needsSignIn = true }
             }

@@ -79,7 +79,7 @@ public struct OrganizationScreen: View {
                 case .orgChart:
                     OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks, onSignInAgain: onSignInAgain)
                 case .units:
-                    UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)
+                    UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry, toOpen: $unitToOpen, onOpenTeamDesk: onOpenTeamDesk, onSignInAgain: onSignInAgain)
                 case .tickets:
                     TicketsPage(store: tickets, onSignInAgain: onSignInAgain)
                 case .people:

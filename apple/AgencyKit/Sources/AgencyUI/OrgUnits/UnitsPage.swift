@@ -19,6 +19,8 @@ struct UnitsPage: View {
     var outcomes: OutcomesStore?
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
+    /// Opens the requests of one team, from the count of the ones that wait for the viewer on the 状態 tab.
+    let onOpenTeamDesk: (TeamScope) -> Void
     let onSignInAgain: () -> Void
     /// The unit a link names (the router's), until this page has taken it.
     private let toOpen: Binding<UnitRoute?>
@@ -39,13 +41,14 @@ struct UnitsPage: View {
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
         store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
-        onSignInAgain: @escaping () -> Void
+        onOpenTeamDesk: @escaping (TeamScope) -> Void = { _ in }, onSignInAgain: @escaping () -> Void
     ) {
         self.store = store
         self.tickets = tickets
         self.outcomes = outcomes
         self.talk = talk
         self.toOpen = toOpen
+        self.onOpenTeamDesk = onOpenTeamDesk
         self.onSignInAgain = onSignInAgain
         _selected = State(initialValue: selected)
         _tab = State(initialValue: tab)
@@ -129,7 +132,7 @@ struct UnitsPage: View {
                 ),
                 page: { unit in
                     UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org) }, requested: $tab) { tab in
-                        frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
+                        frame(of: tab, unit: unit, chart: chart, tree: tree, org: org)
                     }
                 },
                 chart: chart, chosen: chosen, isSplit: isSplit
@@ -174,11 +177,15 @@ struct UnitsPage: View {
     }
 
     @ViewBuilder
-    private func frame(of tab: UnitTab, unit: ChartUnit?, chart: OrgChartAnswer, tree: UnitTree, states: MemberStates, org: String) -> some View {
+    private func frame(of tab: UnitTab, unit: ChartUnit?, chart: OrgChartAnswer, tree: UnitTree, org: String) -> some View {
         switch tab {
         case .state:
             if let unit {
-                UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org))
+                let teams = UnitSubtree.teamsUnder(unit.id, org: org, in: tree)
+                UnitStateTab(
+                    participants: UnitParticipants.make(teams: teams) { store.teamRead(org: $0.org, team: $0.team) }, talk: talk, onOpenTeamDesk: onOpenTeamDesk,
+                    onTryAgain: { Task { await store.refresh() } }
+                )
             }
         case .tasks:
             if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }

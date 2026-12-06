@@ -82,8 +82,9 @@ struct UnitsPageCaptureTests {
 
     // MARK: A made-up org
 
-    private func unit(_ id: String, _ label: String, parent: String? = nil, head: String? = nil) -> String {
-        #"{"id":"\#(id)","label":"\#(label)","parent":\#(parent.map { "\"\($0)\"" } ?? "null"),"head":\#(head.map { "\"\($0)\"" } ?? "null"),"holds":{"people":1,"agents":2}}"#
+    private func unit(_ id: String, _ label: String, parent: String? = nil, head: String? = nil, isTeam: Bool = false) -> String {
+        let team = isTeam ? #","team":{"node":"https://node.example"}"# : ""
+        return #"{"id":"\#(id)","label":"\#(label)","parent":\#(parent.map { "\"\($0)\"" } ?? "null"),"head":\#(head.map { "\"\($0)\"" } ?? "null")\#(team),"holds":{"people":1,"agents":2}}"#
     }
 
     private func member(_ id: String, _ label: String, _ kind: String, unit: String?, team: String? = nil) -> String {
@@ -103,6 +104,14 @@ struct UnitsPageCaptureTests {
                 member("lead", "Lead", "agent", unit: "app"), member("swe", "Swe", "agent", unit: "product"), member("qa", "Qa", "agent", unit: "app"),
                 member("ann", "Ann", "person", unit: "product", team: "app"), member("bob", "Bob", "person", unit: "platform", team: "app"),
             ]
+        )
+    }
+
+    /// Product, which no harness runs, over App, which one does: the 状態 tab of Product tells the participants of App's team.
+    private var staffed: OrgChartAnswer {
+        chart(
+            units: [unit("product", "Product", head: "lead"), unit("app", "App", parent: "product", head: "lead", isTeam: true)],
+            members: [member("lead", "Lead", "agent", unit: "app"), member("swe", "Swe", "agent", unit: "product"), member("qa", "Qa", "agent", unit: "app")]
         )
     }
 
@@ -250,30 +259,32 @@ struct UnitsPageCaptureTests {
         }
     }
 
-    @Test("the state tab lists the agents under the unit, with the states the teams gave and with the words that say none was read")
+    @Test("the state tab draws the participants of the unit's teams by what they are doing, and a team that could not be read says so")
     func stateTab() async {
-        let with = await store(people, states: true)
-        let without = await store(people, states: false)
+        let with = await store(staffed, states: true)
+        let without = await store(staffed, states: false)
         for scheme in schemes {
             let beside = capture("units-state-tab", page(with, selected: "product"), scheme: scheme, width: 760, height: 640)
-            #expect(isDrawn(beside, x: 380...740, y: 170...300), "the agents of the unit are listed beside the tree (\(scheme))")
+            #expect(isDrawn(beside, x: 380...740, y: 170...300), "the participants of the unit are drawn beside the tree (\(scheme))")
             let pushed = capture("units-state-tab-pushed", page(with, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
-            #expect(isDrawn(pushed, x: 10...380, y: 170...300), "the agents are listed on a phone (\(scheme))")
+            #expect(isDrawn(pushed, x: 10...380, y: 170...300), "the participants are drawn on a phone (\(scheme))")
             let unread = capture("units-state-tab-unread", page(without, selected: "product"), scheme: scheme, width: 760, height: 640)
-            #expect(isDrawn(unread, x: 380...740, y: 170...300), "an agent no team named says its state cannot be read (\(scheme))")
+            #expect(isDrawn(unread, x: 380...740, y: 170...300), "a team that could not be read says so (\(scheme))")
             let unreadPushed = capture("units-state-tab-unread-pushed", page(without, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
             #expect(isDrawn(unreadPushed, x: 10...380, y: 170...300), "and on a phone (\(scheme))")
         }
     }
 
-    @Test("while the teams are read, the agents' names stand and only their states are bars")
+    @Test("while a team is read, its name stands and only its counts are a bar")
     func stateTabWhileReading() {
-        let agents = people.members.filter { $0.kind == .agent }
-        let rows = UnitAgentList.rows(of: agents, states: MemberStates())
+        let place = UnitTeam(org: "acme", team: "app", label: "App")
+        let participants = UnitParticipants.make(teams: [place]) { _ in .loading }
         for scheme in schemes {
             for width in widths {
-                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true), scheme: scheme, width: width, height: 360)
-                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the names and the bars are drawn at \(Int(width)) (\(scheme))")
+                let rep = capture(
+                    "units-state-tab-loading", UnitStateTab(participants: participants, onOpenTeamDesk: { _ in }, onTryAgain: {}), scheme: scheme, width: width, height: 360
+                )
+                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the name and the bar are drawn at \(Int(width)) (\(scheme))")
             }
         }
     }

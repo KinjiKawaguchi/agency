@@ -73,7 +73,7 @@ struct TalkWiringGuardTests {
         ("Shared/Shell/ShellScreen.swift", "if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }", "the link is offered only once the page of units is, and leads to the router's unit"),
         ("Shared/Shell/ShellScreen.swift", "seeInOrg: seeInOrg", "the talk is given the link"),
         ("Shared/Shell/ShellScreen.swift", "unitToOpen: Bindable(model.router).unitToOpen,", "the organization screen is given the unit it is asked to open on"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)", "the page of units takes the unit the link names"),
+        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry, toOpen: $unitToOpen, onOpenTeamDesk: onOpenTeamDesk, onSignInAgain: onSignInAgain)", "the page of units takes the unit the link names"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "set: { unitToOpen = nil; page = $0 }", "the viewer's own choice of a page forgets a link that was not taken"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", ".notice(Theme.warning)", "an agent that is not running is a notice with a rule at its left, not a box"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "EntryDivider(isDashed: isKept)", "an entry kept on this device has a dashed line under it"),

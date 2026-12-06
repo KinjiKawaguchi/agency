@@ -35,6 +35,7 @@ private final class FakeUnits: OrgChartSource, @unchecked Sendable {
 
     func set(_ snapshot: TeamSnapshot, for key: String) { lock.withLock { snapshots[key] = snapshot } }
     func fail(_ key: String) { lock.withLock { failing.insert(key) } }
+    func recover(_ key: String) { lock.withLock { _ = failing.remove(key) } }
     func set(chart: OrgChartAnswer, for org: String) { lock.withLock { charts[org] = chart } }
     func chartFails(_ org: String, _ fails: Bool) { lock.withLock { if fails { failingCharts.insert(org) } else { failingCharts.remove(org) } } }
 
@@ -151,6 +152,45 @@ struct OrgChartStoreStatesTests {
         await gate.open()
         await read.value
         #expect(!store.isReadingStates(of: "acme") && !store.isReadingStates(of: "lab"))
+    }
+
+    @Test("a team's read is still being read until it answers, then the view; a team that never answered says why, and one the account does not list has no read")
+    func teamRead() async throws {
+        let source = source()
+        let gate = Gate()
+        source.gate = gate
+        let store = OrgChartStore(source: source, retry: .never)
+        #expect(store.teamRead(org: "acme", team: "app") == .loading, "nothing is known of the account's teams yet")
+        let read = Task { await store.refresh() }
+        var waited = 0
+        while !store.isReadingStates(of: "acme") && waited < 300 {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 1
+        }
+        #expect(store.teamRead(org: "acme", team: "app") == .loading, "listed and not yet answered")
+        await gate.open()
+        await read.value
+        guard case .ready(let team)? = store.teamRead(org: "acme", team: "app") else { Issue.record("the team was read"); return }
+        #expect(team.view.team == "app")
+        #expect(store.teamRead(org: "acme", team: "gone") == nil, "the account lists no such team")
+        #expect(store.teamRead(org: "none", team: "app") == nil, "nor such an org")
+    }
+
+    @Test("a team that cannot be read and was never read is a failure with the client's own reason; a team that was read keeps its answer, and one that answers again is read")
+    func teamReadFailure() async {
+        let source = source()
+        source.fail("acme/site")
+        let store = OrgChartStore(source: source, retry: .never)
+        await store.refresh()
+        let expected = TeamFailure(error: NodeError.http(status: 500, message: nil))
+        #expect(store.teamRead(org: "acme", team: "site") == .failed(expected))
+        #expect(!expected.reason.isEmpty)
+        source.fail("acme/app")
+        await store.refresh()
+        guard case .ready? = store.teamRead(org: "acme", team: "app") else { Issue.record("a team that was read keeps its last answer"); return }
+        source.recover("acme/site")
+        await store.refresh()
+        guard case .ready? = store.teamRead(org: "acme", team: "site") else { Issue.record("a team that answers again is read"); return }
     }
 
     @Test("a team the account no longer has leaves no state behind")
