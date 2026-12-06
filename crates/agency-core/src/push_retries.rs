@@ -55,6 +55,10 @@ async fn send_again(
             else {
                 return Ok(None);
             };
+            let mut devices = crate::push_devices::CurrentDevices::new(node);
+            if !devices.holds(None, found.device.as_ref())? {
+                return Ok(None);
+            }
             let answer = node.notifier().send(&found, notice).await;
             record_token_sends(node, &[(token.clone(), answer.clone())])?;
             if answer == Err(PushError::Gone) {
@@ -63,7 +67,7 @@ async fn send_again(
             Ok(Some(answer))
         }
         Destination::Browser(id) => {
-            let Some(found) = wanting(node, notice, None)
+            let Some(found) = wanting(node, notice, None)?
                 .into_iter()
                 .find(|one| &one.id == id)
             else {

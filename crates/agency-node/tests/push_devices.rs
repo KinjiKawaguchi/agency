@@ -4,6 +4,7 @@
 mod common;
 
 use agency_core::devices::add_device;
+use agency_core::push::notify_waiting;
 use agency_proto::client::VapidKey;
 use agency_proto::{AccountKey, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
 use common::{alice, body, get, id, joined_bob, post, Running, T0, TOKEN};
@@ -334,4 +335,98 @@ async fn a_removal_the_roots_node_returns_drops_the_registrations_here_too() {
     change(&bob, "bob", lost, &laptop).await;
     assert!(tokens(&bob).await.is_empty());
     assert!(browsers(&bob).await.is_empty());
+}
+
+/// Every kind of notice, which a token names so that a device request reaches it.
+async fn register_for_devices(running: &Running, token: &str, device: &str) {
+    let input = json!({
+        "token": token, "environment": "sandbox", "label": "iPhone",
+        "device": device, "events": ["device"],
+    });
+    assert_eq!(send(running, "/api/push/tokens", &input).await.0, 200);
+}
+
+async fn subscribe_for_devices(running: &Running, endpoint: &str, device: &str) {
+    let input = json!({
+        "endpoint": endpoint, "p256dh": P256DH, "auth": AUTH, "label": "Firefox",
+        "device": device, "events": ["device"],
+    });
+    assert_eq!(send(running, "/api/push/subscriptions", &input).await.0, 200);
+}
+
+fn sent_to(running: &Running) -> Vec<String> {
+    let sent = running.notifier.0.lock().unwrap().sent.clone();
+    sent.into_iter().map(|(token, _)| token).collect()
+}
+
+#[tokio::test]
+async fn a_push_goes_only_to_devices_the_orgs_list_now_also_after_a_read_of_the_orgs_failed() {
+    let (alice, _) = alice().await;
+    with_web_push(&alice);
+    let (phone, laptop) = with_two_devices(&alice, "alice").await;
+    let (phone_id, laptop_id) = (device_id(&phone), device_id(&laptop));
+    register_for_devices(&alice, TOKEN_HEX, &phone_id).await;
+    register_for_devices(&alice, OTHER_TOKEN_HEX, &laptop_id).await;
+    subscribe_for_devices(&alice, ENDPOINT, &phone_id).await;
+    subscribe_for_devices(&alice, OTHER_ENDPOINT, &laptop_id).await;
+    let laptops_browser = alice
+        .node
+        .store()
+        .web_subscriptions()
+        .into_iter()
+        .find(|one| one.device.as_ref().is_some_and(|device| device.as_str() == laptop_id))
+        .unwrap()
+        .id;
+    notify_waiting(&alice.node).await.unwrap();
+
+    // The phone is removed while another org's file cannot be read: the version is taken, and the node cannot say which
+    // registrations are of a device that is gone.
+    let orgs = alice.data_dir().join("orgs");
+    std::fs::write(orgs.join("other.json"), "{ not an org").unwrap();
+    let lost = DeviceOp::Remove {
+        device: phone.public().device_id(),
+    };
+    let signed = Signed::sign(
+        Kind::Device,
+        device_change("alice", lost),
+        laptop.public().device_id(),
+        &laptop,
+    )
+    .unwrap();
+    send(&alice, "/api/devices/changes", &json!(signed)).await;
+    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let devices = current.body.member(&id("alice")).unwrap().devices.clone();
+    assert!(
+        devices.iter().all(|one| one.id.as_str() != phone_id),
+        "the removal was taken"
+    );
+    let stored = |running: &Running| {
+        let store = running.node.store();
+        (store.push_tokens().len(), store.web_subscriptions().len())
+    };
+    assert_eq!(stored(&alice), (2, 2), "the phone's registrations are still stored");
+
+    // The file is mended and a notice that both tokens want comes up.
+    std::fs::remove_file(orgs.join("other.json")).unwrap();
+    let key = AccountKey::from_seed([21; 32]).public();
+    let asked = json!({ "label": "Tablet", "publicKey": key.encoded() });
+    assert_eq!(send(&alice, "/api/devices/requests", &asked).await.0, 200);
+    notify_waiting(&alice.node).await.unwrap();
+
+    assert_eq!(
+        sent_to(&alice),
+        [OTHER_TOKEN_HEX.to_owned()],
+        "only the laptop's token is sent to"
+    );
+    let browsers: Vec<String> = alice
+        .notifier
+        .0
+        .lock()
+        .unwrap()
+        .sent_web
+        .iter()
+        .map(|(id, _)| id.clone())
+        .collect();
+    assert_eq!(browsers, [laptops_browser], "only the laptop's browser is sent to");
+    assert_eq!(stored(&alice), (1, 1), "the phone's registrations are dropped by the pass");
 }

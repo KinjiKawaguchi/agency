@@ -356,10 +356,15 @@ async fn send_to_tokens(
     pass: &mut Pass,
 ) -> Result<Outcome> {
     let all = node.store().push_tokens();
-    let wanting: Vec<&PushToken> = all
-        .iter()
-        .filter(|token| token.guest.as_ref() == whose && notice.is_wanted_by(&token.events))
-        .collect();
+    let mut devices = crate::push_devices::CurrentDevices::new(node);
+    let mut wanting: Vec<&PushToken> = vec![];
+    for token in &all {
+        let is_wanted = token.guest.as_ref() == whose && notice.is_wanted_by(&token.events);
+        // A registration of a device the orgs no longer list gets nothing, whether or not it was dropped yet.
+        if is_wanted && devices.holds(whose, token.device.as_ref())? {
+            wanting.push(token);
+        }
+    }
     let mut outcome = Outcome {
         wanting: wanting.len(),
         ..Outcome::default()
@@ -381,7 +386,7 @@ async fn send_to_browsers(
     whose: Option<&GuestRef>,
     pass: &mut Pass,
 ) -> Result<Outcome> {
-    let wanting = crate::web_push::wanting(node, notice, whose);
+    let wanting = crate::web_push::wanting(node, notice, whose)?;
     let mut outcome = Outcome {
         wanting: wanting.len(),
         ..Outcome::default()
@@ -647,6 +652,7 @@ async fn send_fresh(
 /// Notifies the owner of whatever started waiting since the last pass, and each guest with a destination
 /// here of its own requests (`guest_push`).
 pub async fn notify_waiting(node: &Node) -> Result<Pass> {
+    crate::push_devices::drop_removed_devices(node)?;
     let mut pass = notify_owner(node).await?;
     crate::guest_push::notify_guests(node, &mut pass).await?;
     Ok(pass)

@@ -54,6 +54,38 @@ pub(crate) fn keep_org(node: &Node, doc: &SignedOrg) -> Result<()> {
     drop_removed_devices(node)
 }
 
+/// The devices that are current for each owner of a registration (the account's, and each guest's), read once each, the
+/// first time they are asked for. A registration that names no device is of no device that can go.
+pub(crate) struct CurrentDevices<'a> {
+    node: &'a Node,
+    read: Vec<(Option<GuestRef>, Vec<Id>)>,
+}
+
+impl<'a> CurrentDevices<'a> {
+    pub(crate) fn new(node: &'a Node) -> Self {
+        Self {
+            node,
+            read: Vec::new(),
+        }
+    }
+
+    /// Whether a registration of `device` by `whose` is of a device that is current now.
+    pub(crate) fn holds(&mut self, whose: Option<&GuestRef>, device: Option<&Id>) -> Result<bool> {
+        let Some(device) = device else {
+            return Ok(true);
+        };
+        let at = match self.read.iter().position(|(one, _)| one.as_ref() == whose) {
+            Some(at) => at,
+            None => {
+                self.read
+                    .push((whose.cloned(), device_ids_of(self.node, whose)?));
+                self.read.len() - 1
+            }
+        };
+        Ok(self.read[at].1.contains(device))
+    }
+}
+
 /// What was dropped for one device: how many APNs tokens and how many browsers' subscriptions.
 #[derive(Default)]
 struct Dropped {
@@ -61,21 +93,12 @@ struct Dropped {
     subscriptions: Vec<String>,
 }
 
-fn drop_removed_devices(node: &Node) -> Result<()> {
-    // The devices of each owner of a registration, read once: the account's, and each guest's.
-    let mut current: Vec<(Option<GuestRef>, Vec<Id>)> = Vec::new();
+/// Drops the registrations of every device that is not current any more.
+pub(crate) fn drop_removed_devices(node: &Node) -> Result<()> {
+    let mut devices = CurrentDevices::new(node);
     let mut removed = |whose: Option<GuestRef>, device: Option<Id>| -> Result<Option<Id>> {
-        let Some(device) = device else {
-            return Ok(None);
-        };
-        if !current.iter().any(|(one, _)| *one == whose) {
-            let ids = device_ids_of(node, whose.as_ref())?;
-            current.push((whose.clone(), ids));
-        }
-        let is_current = current
-            .iter()
-            .any(|(one, ids)| *one == whose && ids.contains(&device));
-        Ok((!is_current).then_some(device))
+        let is_current = devices.holds(whose.as_ref(), device.as_ref())?;
+        Ok(device.filter(|_| !is_current))
     };
     let mut dropped: BTreeMap<Id, Dropped> = BTreeMap::new();
     for one in node.store().push_tokens() {
