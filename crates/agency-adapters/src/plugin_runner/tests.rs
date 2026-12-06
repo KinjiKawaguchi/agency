@@ -613,22 +613,27 @@ async fn on_linux_a_command_can_add_at_most_the_bound_of_tasks_to_the_accounts()
 #[tokio::test]
 async fn a_timed_out_command_is_reaped_before_the_call_returns() {
     let bench = bench();
-    // It ignores TERM, so that it is still there when the grace ends and only the group's KILL ends it.
-    let script = "trap '' TERM\necho $$ > leader\nexec sleep 30\n";
+    // The process the node started, which writes its number: on Linux the reaper (the command's parent), which the
+    // command stops, so that only the node's KILL after the reaper's grace ends it; elsewhere the command, which
+    // ignores TERM, so that only the group's KILL ends it.
+    #[cfg(target_os = "linux")]
+    let script = "echo $PPID > started\nkill -STOP $PPID\nexec sleep 30\n";
+    #[cfg(not(target_os = "linux"))]
+    let script = "trap '' TERM\necho $$ > started\nexec sleep 30\n";
     let plugin = bench.plugin("stubborn", script, &[]);
     let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(read.unwrap_err(), PluginFailure::TimedOut);
-    let leader: i32 = std::fs::read_to_string(bench.working("stubborn").join("leader"))
+    let started: i32 = std::fs::read_to_string(bench.working("stubborn").join("started"))
         .unwrap()
         .trim()
         .parse()
         .unwrap();
-    // Asked at once: a command killed and not yet reaped is still in the process table, so a slot is given back only
+    // Asked at once: a process killed and not yet reaped is still in the process table, so a slot is given back only
     // after the reap.
-    let leader = rustix::process::Pid::from_raw(leader).unwrap();
+    let started = rustix::process::Pid::from_raw(started).unwrap();
     assert!(
-        rustix::process::test_kill_process(leader).is_err(),
-        "the command is not reaped when the call returns"
+        rustix::process::test_kill_process(started).is_err(),
+        "the process the node started is not reaped when the call returns"
     );
 }
 
