@@ -219,6 +219,21 @@ async fn an_unreadable_record_of_approvals_taken_refuses_the_approval() {
     assert!(devices_in(&alice, "beta").is_empty());
 }
 
+/// The check and the record of an approval are made under the device requests' lock: while another holds it (a
+/// command of the CLI), the node that serves takes nothing and says to try again, so two copies sent at once are
+/// never both taken.
+#[tokio::test]
+async fn an_approval_is_not_taken_while_another_holds_the_requests_lock() {
+    let (alice, phone, _, laptop) = ready().await;
+    let held = alice.node.store().lock_device_requests(true).unwrap();
+    let approved = approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true);
+    let error = approve_first_device(&alice.node, approved.clone()).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unavailable, "{error:?}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    drop(held);
+    approve_first_device(&alice.node, approved).await.unwrap();
+}
+
 async fn call(running: &Running, email: &str, body: &Value) -> (u16, Value) {
     let response = reqwest::Client::new()
         .post(format!("{}/api/devices/first", running.url()))

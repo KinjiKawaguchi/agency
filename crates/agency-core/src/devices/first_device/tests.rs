@@ -153,6 +153,22 @@ fn is_taken(case: &Case) -> bool {
 }
 
 fn run(case: &Case) -> (std::result::Result<Device, Refused>, Device) {
+    let (mut uses, added) = uses_of(case, &[], &[now()]);
+    (uses.remove(0), added)
+}
+
+/// The keys a test may put in the target org's revoked list, by index.
+fn known_keys() -> [AccountKey; 4] {
+    [3, 4, 5, 6].map(|seed| AccountKey::from_seed([seed; 32]))
+}
+
+/// The case's approval checked at each of `times`, in the target org with `revoked` added to its revoked keys. Each
+/// use the check passes is recorded as taken before the next, as `take` records it.
+fn uses_of(
+    case: &Case,
+    revoked: &[agency_proto::PublicKey],
+    times: &[OffsetDateTime],
+) -> (Vec<std::result::Result<Device, Refused>>, Device) {
     let phone = AccountKey::from_seed([3; 32]);
     let stranger = AccountKey::from_seed([4; 32]);
     let new_key = AccountKey::from_seed([5; 32]);
@@ -171,7 +187,8 @@ fn run(case: &Case) -> (std::result::Result<Device, Refused>, Device) {
     } else {
         vec![]
     };
-    let target = org("work", vec![person("alice", target_devices)]);
+    let mut target = org("work", vec![person("alice", target_devices)]);
+    target.revoked = revoked.to_vec();
     let rooted: Vec<&OrgDefinition> = if case.approver_org_rooted_here {
         vec![&home, &target]
     } else {
@@ -222,19 +239,28 @@ fn run(case: &Case) -> (std::result::Result<Device, Refused>, Device) {
     // Another approval is always taken already, so that the check is seen to tell this one from it.
     let this = approval_digest(&approval).unwrap();
     let other = "0".repeat(64);
-    let taken: BTreeMap<String, String> = [(other, NOW.to_owned())]
+    let first: BTreeMap<String, String> = [(other, NOW.to_owned())]
         .into_iter()
-        .chain(case.already_taken.then(|| (this, NOW.to_owned())))
+        .chain(case.already_taken.then(|| (this.clone(), NOW.to_owned())))
         .collect();
-    let check = FirstDeviceCheck {
-        account: &id("alice"),
-        target: &target,
-        rooted_here: &rooted,
-        requests: &requests,
-        taken: &taken,
-        now: now(),
-    };
-    (check.check(&approval), added)
+    let (uses, _) = times.iter().fold((vec![], first), |(uses, taken), &at| {
+        let check = FirstDeviceCheck {
+            account: &id("alice"),
+            target: &target,
+            rooted_here: &rooted,
+            requests: &requests,
+            taken: &taken,
+            now: at,
+        };
+        let checked = check.check(&approval);
+        let taken = if checked.is_ok() {
+            keep_taken(taken, this.clone(), at)
+        } else {
+            taken
+        };
+        (uses.into_iter().chain([checked]).collect::<Vec<_>>(), taken)
+    });
+    (uses, added)
 }
 
 proptest! {
@@ -384,5 +410,49 @@ proptest! {
             "{:?}", kept
         );
         prop_assert!(kept.contains_key("next"));
+    }
+}
+
+proptest! {
+    /// A signed body is taken at most once: after a first use the check passes, any second use of it is refused, at
+    /// any later time and whatever keys the org has revoked. Single use rests on the record of approvals taken, not on
+    /// the revoked list.
+    #[test]
+    fn a_second_use_of_the_same_signed_body_is_refused_whatever_the_revoked_list_holds(
+        signed in -agency_proto::message::MAX_AHEAD_SECONDS..=agency_proto::message::MAX_AGE_SECONDS,
+        later in 0i64..2 * agency_proto::message::REPLAY_WINDOW_SECONDS,
+        revoked in prop::collection::vec(any::<bool>(), 4),
+    ) {
+        let case = Case {
+            approver_custody: Some(Custody::Hardware),
+            approver_is_alices: true,
+            approver_org_rooted_here: true,
+            target_has_device: false,
+            for_alice: true,
+            is_add: true,
+            has_request: true,
+            request_is_a_guests: false,
+            request_custody: Some(Custody::Browser),
+            id_is_pairing_code: true,
+            added_custody: Some(Custody::Browser),
+            signed_by_approver: true,
+            seconds_ago: signed,
+            already_taken: false,
+        };
+        let revoked: Vec<agency_proto::PublicKey> = known_keys()
+            .iter()
+            .zip(&revoked)
+            .filter(|(_, is_revoked)| **is_revoked)
+            .map(|(key, _)| key.public())
+            .collect();
+        let second = now() + agency_proto::clock::Duration::seconds(later);
+        let (uses, _) = uses_of(&case, &revoked, &[now(), second]);
+        prop_assert!(uses[0].is_ok(), "the first use: {:?}", uses[0]);
+        prop_assert!(
+            matches!(uses[1], Err(Refused::Taken | Refused::NotFresh)),
+            "the second use, {later} s later, with {} keys revoked: {:?}",
+            revoked.len(),
+            uses[1]
+        );
     }
 }
