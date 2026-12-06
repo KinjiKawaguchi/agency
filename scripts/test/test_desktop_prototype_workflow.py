@@ -63,6 +63,15 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
         self.assertIn('workflow_call', triggers(MUTANTS))
 
+    def test_the_run_of_main_builds_the_packages_the_mutants_test_so_that_the_cache_holds_them(self) -> None:
+        warm = step('Build what each deciding-line mutant tests')
+        self.assertEqual(warm['run'], 'python ci/warm_mutants.py')
+        self.assertIn("github.ref == 'refs/heads/main'", warm['if'], 'a pull request does not save the cache, so it would only spend the time')
+        self.assertIn("runner.os == 'Linux'", warm['if'], 'the mutants run on Linux')
+        names = [candidate.get('name') for candidate in INBOX['steps']]
+        self.assertLess(names.index('Test behavior and GPUI interactions'), names.index(warm['name']))
+        self.assertEqual(step('Check the build for the mutants names each package they test')['run'], 'python ci/test_warm_mutants.py')
+
     def test_the_captures_run_by_hand_only(self) -> None:
         self.assertEqual(triggers(CAPTURES), {'workflow_dispatch'})
         self.assertIn('screenshots.sh', runs(CAPTURES))
