@@ -3,7 +3,7 @@
 //! "not found" to the caller is logged here with its real reason (see `agency_core::unseen`).
 mod agent_calls;
 
-use crate::peers::{ACCOUNT, AUDIENCE, DATE, SIGNATURE};
+use crate::peers::{ACCOUNT, AUDIENCE, DATE, INVITE_CODE, SIGNATURE};
 use crate::refusal_log::RefusalLog;
 use agency_core::about::read_about;
 use agency_core::activity::{hosted_activity, Asked};
@@ -13,7 +13,7 @@ use agency_core::effort::hosted_effort;
 use agency_core::evaluation::hosted_evaluation;
 use agency_core::funding_read::read_funding;
 use agency_core::invites::accept_join;
-use agency_core::orgs::{read_definition, read_versions, receive_posted};
+use agency_core::orgs::{definition_code, read_definition, read_versions, receive_posted};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
 use agency_core::routes;
@@ -149,7 +149,13 @@ async fn get_definition(
         read_definition(
             &fed.node,
             &org,
-            query.get("code").map(String::as_str),
+            definition_code(
+                &fed.node,
+                headers
+                    .get(INVITE_CODE)
+                    .and_then(|value| value.to_str().ok()),
+                query.get("code").map(String::as_str),
+            ),
             &read_auth(&headers),
             uri.path(),
         )
