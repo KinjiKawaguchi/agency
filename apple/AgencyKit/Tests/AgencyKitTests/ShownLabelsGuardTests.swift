@@ -60,6 +60,8 @@ struct ShownLabelsGuardTests {
     /// Strings inside the cases of an enum the node's words are read into (`case refused(message: String)`) are text too, and are shown where
     /// the enum is decoded or made: named here with where, since a `let` or `var` is all the scan above sees.
     private static let allowedPayloads: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:NodeFunding.case unreachable.reason":
+            "the home node's own fixed words for why a node could not be read, shown where `NodeFunding` is decoded (`NodeLabel.shown`); a screen says only that it could not be read",
         "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case mock.title":
             "the mock's title, shown where the part is decoded (`Shown`); its page is the author's as written and is drawn only in the sandbox of \"Mocks\", and its fallback is shown as text (`ShownText`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:KpiObservation.case connector.name":
@@ -140,6 +142,14 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:NodeFunding.public let origin: String":
+            "the origin of a node, which is its identity: matched with the origins of the teams' nodes, never drawn (its label is)",
+        "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:FundingSource.public let origin: String":
+            "the origin of the node a same subscription is on: matched with the nodes' origins, and drawn only through `NodeLabel.shown` when no node of the answer has it (`UnitSubscriptions.same`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:FundingSource.public let source: String":
+            "the id of the source a same subscription is: matched with the sources of that node, and drawn only through `NodeLabel.shown` when none has it (`UnitSubscriptions.same`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:SourceThreshold.public let source: String":
+            "the id of a source of the home node, matched with the source's id, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Decisions.swift:DecisionEntry.public let choice: String?":
             "the key of the option the owner chose, which the app sent: never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Outcomes.swift:AimReading.public let epic: String":

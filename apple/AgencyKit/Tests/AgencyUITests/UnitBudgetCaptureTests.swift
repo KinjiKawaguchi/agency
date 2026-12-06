@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && os(macOS)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import AppKit
 import SwiftUI
 import Testing
@@ -11,12 +12,12 @@ import Testing
 @MainActor
 @Suite("The budget tab, rendered", .serialized)
 struct UnitBudgetCaptureTests {
-    private final class Source: UnitBudgetsSource, TeamBudgetSource, @unchecked Sendable {
+    private final class Source: UnitBudgetsSource, TeamBudgetSource, OrgFundingSource, @unchecked Sendable {
         let rows: [UnitBudget]
         let isDown: Bool
         let weeks: [String: String]
         let capabilities: [String]
-        init(rows: [UnitBudget], isDown: Bool = false, weeks: [String: String] = [:], capabilities: [String] = ["unitBudgets", "budget"]) {
+        init(rows: [UnitBudget], isDown: Bool = false, weeks: [String: String] = [:], capabilities: [String] = ["unitBudgets", "budget", "orgProgress"]) {
             (self.rows, self.isDown, self.weeks, self.capabilities) = (rows, isDown, weeks, capabilities)
         }
 
@@ -24,6 +25,20 @@ struct UnitBudgetCaptureTests {
         func unitBudgets(org: String) async throws -> UnitBudgets {
             if isDown { throw NodeError.http(status: 503, message: "The node is not answering.") }
             return UnitBudgets(org: org, weekStart: "2026-11-30", total: UnitBudget(unit: nil, capUsd: nil, spentUsd: 0, state: nil), units: rows)
+        }
+        func orgFunding(org: String) async throws -> OrgFunding {
+            if isDown { throw NodeError.http(status: 503, message: "The node is not answering.") }
+            func at(_ hours: Double) -> String { Timestamp.string(from: Date().addingTimeInterval(hours * 3600)) }
+            func window(_ used: Int, resetsInHours: Double) -> String { #"{"name":"sevenDay","lengthHours":168,"utilization":\#(used),"resetsAt":"\#(at(resetsInHours))"}"# }
+            func node(_ origin: String, _ label: String, home: Bool = false, _ state: String) -> String {
+                #"{"node":{"origin":"\#(origin)","label":"\#(label)"},"isHome":\#(home),\#(state)}"#
+            }
+            let home = #""state":"read","sources":[{"id":"max","label":"Max","kind":"subscription","windows":[\#(window(62, resetsInHours: 72))],"sameAs":[{"origin":"https://b.example","source":"pro"}]},{"id":"key","label":"Team key","kind":"apiKey","windows":[],"sameAs":[]}]"#
+            let other = #""state":"read","sources":[{"id":"pro","label":"Pro","kind":"subscription","windows":[\#(window(30, resetsInHours: 120))],"sameAs":[{"origin":"https://node.example","source":"max"}]}]"#
+            let json = #"{"funding":{"nodes":[\#(node("https://node.example", "This machine", home: true, home)),\#(node("https://b.example", "Studio", other)),"#
+                + #"\#(node("https://c.example", "Office", #""state":"notShown""#)),\#(node("https://d.example", "Garage", #""state":"unreachable","reason":"no answer""#)),"#
+                + #"\#(node("https://e.example", "Annex", #""state":"notOffered","release":"0.7.0""#))]},"thresholds":[{"source":"max","sevenDayThreshold":80}]}"#
+            return try JSONDecoder().decode(OrgFunding.self, from: Data(json.utf8))
         }
         func budget(org: String, team: String) async throws -> BudgetStatus {
             if isDown || team == "unreadable" { throw NodeError.http(status: 503, message: "The node is not answering.") }
@@ -33,14 +48,15 @@ struct UnitBudgetCaptureTests {
         }
     }
 
-    private static func unit(_ id: String, _ label: String, parent: String? = nil, isTeam: Bool = true) -> ChartUnit {
-        ChartUnit(id: id, label: label, parent: parent, team: isTeam ? ChartTeam(node: "https://node.example") : nil, holds: ChartHolds(people: 0, agents: 0))
+    private static func unit(_ id: String, _ label: String, parent: String? = nil, node: String = "https://node.example") -> ChartUnit {
+        ChartUnit(id: id, label: label, parent: parent, team: ChartTeam(node: node), holds: ChartHolds(people: 0, agents: 0))
     }
 
     /// `top` holds two units, `dev` (with `app` under it) and `ops`; `within`, `warning`, `over`, `none` and `partial` are single units for the weekly region.
     private static let tree = UnitTree(units: [
-        unit("top", "Top"), unit("dev", "Dev", parent: "top"), unit("app", "App", parent: "dev"), unit("ops", "Ops", parent: "top"), unit("unreadable", "Unreadable", parent: "top"),
-        unit("pool", "Pool"), unit("p1", "Pool one", parent: "pool"), unit("p2", "Pool two", parent: "pool"), unit("within", "Within"), unit("warning", "Warning"), unit("over", "Over"), unit("none", "None"), unit("partial", "Partial"),
+        unit("top", "Top"), unit("dev", "Dev", parent: "top"), unit("app", "App", parent: "dev", node: "https://b.example"), unit("ops", "Ops", parent: "top", node: "https://c.example"),
+        unit("unreadable", "Unreadable", parent: "top", node: "https://d.example"),
+        unit("pool", "Pool"), unit("p1", "Pool one", parent: "pool", node: "https://e.example"), unit("p2", "Pool two", parent: "pool"), unit("within", "Within"), unit("warning", "Warning"), unit("over", "Over"), unit("none", "None"), unit("partial", "Partial"),
     ])
 
     private static let rows = [
@@ -59,13 +75,14 @@ struct UnitBudgetCaptureTests {
         UnitBudget(unit: "p2", capUsd: 150, spentUsd: 40, state: .ok),
     ]
 
-    private func kit(_ source: Source, refreshed: Bool = true, unit: String) async -> (UnitBudgetsStore, TeamSpendStore) {
-        let (budgets, spend) = (UnitBudgetsStore(source: source), TeamSpendStore(source: source))
+    private func kit(_ source: Source, refreshed: Bool = true, unit: String) async -> UnitBudgetKit {
+        let kit = UnitBudgetKit(budgets: UnitBudgetsStore(source: source), spend: TeamSpendStore(source: source), funding: OrgFundingStore(source: source))
         if refreshed {
-            await budgets.refresh(org: "acme")
-            await spend.refresh(org: "acme", unit: unit, teams: UnitTasksScope.teams(of: unit, in: Self.tree))
+            await kit.budgets.refresh(org: "acme")
+            await kit.spend.refresh(org: "acme", unit: unit, teams: UnitTasksScope.teams(of: unit, in: Self.tree))
+            await kit.funding.refresh(org: "acme")
         }
-        return (budgets, spend)
+        return kit
     }
 
     private var schemes: [ColorScheme] { Snapshot.outputDirectory == nil ? [.light] : [.light, .dark] }
@@ -106,7 +123,7 @@ struct UnitBudgetCaptureTests {
         let full = Source(rows: Self.rows)
         let oldNode = Source(rows: Self.rows, capabilities: ["budget"])
         let differing = Source(rows: Self.rows, weeks: ["ops": "2026-11-23"])
-        var kinds: [(String, String, (UnitBudgetsStore, TeamSpendStore))] = []
+        var kinds: [(String, String, UnitBudgetKit)] = []
         for unit in ["within", "warning", "over", "none", "partial"] { kinds.append(("budget-\(unit)", unit, await kit(full, unit: unit))) }
         kinds.append(("budget-breakdown", "top", await kit(full, unit: "top")))
         kinds.append(("budget-allocation-over", "pool", await kit(full, unit: "pool")))
@@ -116,9 +133,25 @@ struct UnitBudgetCaptureTests {
         kinds.append(("budget-failed", "top", await kit(Source(rows: [], isDown: true), unit: "top")))
         for scheme in schemes {
             for width in widths {
-                for (name, unit, stores) in kinds {
-                    let tab = UnitBudgetTab(budgets: stores.0, spend: stores.1, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
+                for (name, unit, kit) in kinds {
+                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
                     let rep = capture("units-\(name)", tab, scheme: scheme, width: width, height: 640)
+                    #expect(isDrawn(rep, x: 16...(Int(width) - 16), y: 16...300), "\(name) at \(Int(width)) (\(scheme))")
+                }
+            }
+        }
+    }
+
+    @Test("the subscriptions of the nodes a unit's teams run on: the home node with its line to watch, another node, one that is not shown, one that cannot be reached, one that does not offer it; and the tab with none")
+    func subscriptions() async {
+        let full = Source(rows: Self.rows)
+        let cases: [(String, String, Source)] = [("budget-subscriptions", "top", full), ("budget-subscriptions-offer", "pool", full), ("budget-subscriptions-down", "top", Source(rows: Self.rows, isDown: true))]
+        for scheme in schemes {
+            for width in widths {
+                for (name, unit, source) in cases {
+                    let kit = await kit(source, unit: unit)
+                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
+                    let rep = capture("units-\(name)", tab, scheme: scheme, width: width, height: 1_700)
                     #expect(isDrawn(rep, x: 16...(Int(width) - 16), y: 16...300), "\(name) at \(Int(width)) (\(scheme))")
                 }
             }
