@@ -1,8 +1,8 @@
 import type { PriorityChoice } from '../../../api/clientApi'
 import type { ShownTicket } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
-import { sourceOf } from '../../../tickets/order'
-import { usePrioritySender } from '../../../tickets/usePrioritySender'
+import { sourceOf } from './order'
+import { usePrioritySender } from './usePrioritySender'
 import { PriorityIcon, priorityWord } from './icons'
 import '../../../i18n/areas/unitTasks'
 

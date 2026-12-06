@@ -1,6 +1,6 @@
 import type { ActivityEvent } from '../api/activityApi'
 import { edgesOf, guestsOf, keyOf, motionOf, placeAgents, resolverOf, settle, step, type Agent } from './graph'
-import type { TaggedEvent } from './stream'
+import type { TaggedEvent } from '../activity/stream'
 
 const SIZE = { width: 800, height: 600 }
 const agent = (id: string, team = 'app'): Agent => ({ id, team, org: 'acme', label: id })

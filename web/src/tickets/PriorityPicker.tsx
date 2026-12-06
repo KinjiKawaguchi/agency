@@ -2,8 +2,8 @@ import type { PriorityChoice } from '../api/clientApi'
 import type { ShownTicket } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
 import '../i18n/areas/tickets'
-import { PRIORITY_CHOICES, type TicketScope } from './priorityDecision'
-import { usePrioritySender } from './usePrioritySender'
+import { PRIORITY_CHOICES, type TicketScope } from '../units/tabs/tasks/priorityDecision'
+import { usePrioritySender } from '../units/tabs/tasks/usePrioritySender'
 
 /**
  * Where the owner sets a ticket's priority on the screen of all the work: only on a ticket that has `prioritizeWith` and only when the node says it takes

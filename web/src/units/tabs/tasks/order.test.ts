@@ -1,5 +1,5 @@
-import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
-import { readTickets, type ShownTicket } from '../api/ticketsAnswers'
+import sample from '../../../../../testdata/client/tickets.json' with { type: 'json' }
+import { readTickets, type ShownTicket } from '../../../api/ticketsAnswers'
 import { epicsOf, grouped, isFinished, looseOf, progressOf, sourceOf, splitDone, splitFinished, type Placed } from './order'
 
 const answer = readTickets(sample)
