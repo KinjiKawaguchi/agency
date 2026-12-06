@@ -13,6 +13,8 @@ const SCALARS: BudgetFiles = {
   'totalJsGzip.json': '160000\n',
   'firstDeskColdMs.json': '3000\n',
   'firstDeskWarmMs.json': '1500\n',
+  'growthInitialJsGzip.json': '2000\n',
+  'growthLoadGzip.json': '5000\n',
 }
 
 describe('the budget read from its files', () => {
@@ -25,6 +27,7 @@ describe('the budget read from its files', () => {
       loadDefaultGzip: 20_000,
       totalJsGzip: 160_000,
       firstDeskMs: { cold: 3000, warm: 1500 },
+      growth: { initialJsGzip: 2000, loadGzip: 5000 },
     })
   })
 
