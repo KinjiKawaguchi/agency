@@ -10,7 +10,7 @@ test.beforeEach(async ({ request }) => {
 
 /** Loads the page until the worker controls it: a browser offers an install only to a page its worker has taken. */
 async function controlledPage(page: Page): Promise<void> {
-  await page.goto('/costs')
+  await page.goto('/settings')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })

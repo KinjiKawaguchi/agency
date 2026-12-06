@@ -46,8 +46,8 @@ describe('the menus', () => {
     expect(screen.queryByRole('navigation', { name: /pages$/ })).not.toBeInTheDocument()
   })
 
-  it.each(['/costs', '/evaluation'])('keeps the organization current on %s, which has no menu item, and draws no menu of its pages', async (path) => {
-    renderApp({ path })
+  it('keeps the organization current on the evaluation page, which has no menu item, and draws no menu of its pages', async () => {
+    renderApp({ path: '/evaluation' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     expect(within(main).getByRole('link', { name: 'Organization' })).toHaveAttribute('aria-current', 'page')
     expect(within(main).getByRole('link', { name: 'Settings' })).not.toHaveAttribute('aria-current')

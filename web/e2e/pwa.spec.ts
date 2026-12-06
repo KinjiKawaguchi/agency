@@ -25,7 +25,7 @@ test('serves the manifest and the icons it names, as what they are', async ({ pa
 })
 
 test('registers the worker, which takes control and keeps built files only', async ({ page }) => {
-  await page.goto('/costs')
+  await page.goto('/settings')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -43,7 +43,7 @@ test('registers the worker, which takes control and keeps built files only', asy
 })
 
 test('does not keep the page the node answers for a built file it does not have', async ({ page }) => {
-  await page.goto('/costs')
+  await page.goto('/settings')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -65,22 +65,22 @@ test('does not keep the page the node answers for a built file it does not have'
 })
 
 test('shows an offline page, and never a page it kept, when the node cannot be reached', async ({ page, context }) => {
-  await page.goto('/costs')
+  await page.goto('/settings')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
   await page.reload()
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
   await context.setOffline(true)
-  await page.goto('/costs').catch(() => undefined)
+  await page.goto('/settings').catch(() => undefined)
   await expect(page.getByRole('heading', { name: 'The node cannot be reached' })).toBeVisible()
   await context.setOffline(false)
-  await page.goto('/costs')
-  await expect(page.getByRole('heading', { level: 1, name: 'Costs' })).toBeVisible()
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 })
 
 test('forgets the built files it kept when it is told the viewer signed out', async ({ page, request }) => {
-  await page.goto('/costs')
+  await page.goto('/settings')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })

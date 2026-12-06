@@ -80,14 +80,6 @@ describe('a screen before the node has answered', () => {
     await waitFor(() => expect(document.querySelector('.ev-team .card .skeleton')).toBeNull())
   })
 
-  it('has a placeholder for a team of the costs page that has not answered', async () => {
-    const { release } = await held('/costs', [TEAM_VIEW])
-    await screen.findByRole('heading', { level: 1 })
-    await waitFor(() => expect(document.querySelector('[aria-busy="true"] .skeleton.box')).not.toBeNull())
-    await release()
-    await waitFor(() => expect(document.querySelector('[aria-busy="true"] .skeleton.box')).toBeNull())
-  })
-
   it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
     const { release } = await held('/talk', [/\/api\/conversations$/], { conversations: true })
     await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())
