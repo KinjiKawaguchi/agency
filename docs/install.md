@@ -965,6 +965,8 @@ An agent key lets one agent use its own tools without being you: on a machine th
    ```
 
    It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` gives a member is refused: a key is never a person.
+
+   Give `--from` with the address the agent's machine calls from (`203.0.113.7`) or its network (`203.0.113.0/24`), once for each, and the key works from there only: a copy of the file used anywhere else is refused. Without `--from` it works from anywhere. `agency agent-key list` shows the address each key was last used from, which is the one to give.
 3. **The agent's MCP configuration** names the key, and the node's URL when the agent is on another machine:
 
    ```json

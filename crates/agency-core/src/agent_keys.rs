@@ -43,6 +43,9 @@ pub struct AgentKeyGrant {
     /// somewhere unexpected is something the owner can see.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_caller: Option<String>,
+    /// The addresses and networks the grant takes calls from (`agency agent-key add --from`), as `CallerRange` writes them; none: from anywhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub callers: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +96,8 @@ pub struct NewGrant {
     pub participant: String,
     pub public_key: PublicKey,
     pub days: u32,
+    /// The addresses and networks the grant takes calls from; empty for anywhere.
+    pub callers: Vec<String>,
 }
 
 /// The fingerprints of the keys a grant holds at `now`: neither revoked nor expired.
@@ -122,8 +127,9 @@ pub fn kept(grants: &[AgentKeyGrant], now: OffsetDateTime) -> Vec<AgentKeyGrant>
 }
 
 /// The grants with `new` added, and the grant made: refused for a team this node does not run, a name no agent has,
-/// a key that is not Ed25519, a number of days out of 1 to `MAX_DAYS`, a key the grants still hold, and a key that was
-/// ever revoked. A key whose grant expired without a revoke may be granted again.
+/// a key that is not Ed25519, a number of days out of 1 to `MAX_DAYS`, an address it would accept calls from that does
+/// not parse or more than `MAX_CALLERS` of them, a key the grants still hold, and a key that was ever revoked. A key
+/// whose grant expired without a revoke may be granted again.
 pub fn add(
     config: &NodeConfig,
     grants: &[AgentKeyGrant],
@@ -157,6 +163,7 @@ pub fn add(
             "a grant lasts 1 to {MAX_DAYS} days"
         )));
     }
+    let callers = callers::normalized(&new.callers)?;
     let kept = kept(grants, now);
     if let Some(revoked) = kept
         .iter()
@@ -196,6 +203,7 @@ pub fn add(
         revoked_at: None,
         last_used_at: None,
         last_caller: None,
+        callers,
     };
     let grants = kept.into_iter().chain([grant.clone()]).collect();
     Ok((grants, grant))
@@ -294,10 +302,12 @@ pub fn revoke_grant(
 
 mod admission;
 mod asks;
+mod callers;
 mod calls;
 mod removed;
 pub use admission::{admit, Call, CallAuth};
 pub use asks::{marked, note_ask, AgentAsk, Filed};
+pub use callers::{accepts, CallerRange, MAX_CALLERS};
 pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
 pub use removed::{mapping_here, mapping_of, Mapping};
 
