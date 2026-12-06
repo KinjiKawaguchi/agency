@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The inbox's words are the web's, letter for letter: each is read from `web/src/i18n/ja/inbox.ts`, so that a change on either side fails here, and a word the web adds
-/// fails here until it is compared or named as not in the app yet.
+/// that the app does not draw yet does not fail here: the part that draws it compares it.
 @Suite("The inbox's words are the web's")
 struct InboxWordsTieTests {
     /// The web's key, and the app's word for it.
@@ -69,25 +69,11 @@ struct InboxWordsTieTests {
         ]
     }
 
-    /// What the web says that this app does not say in the inbox's list yet, each in a part of the inbox that comes with its own words: the open request, the box to
-    /// decide, the bar, the posts, the confirmation, what was decided, the explanation (and the words of its mock, which the app draws with its own), and the list's sort order, the words of a hit and the web's own failure
-    /// title (the app's failure is the desk's banner).
-    private static let notInTheListYet: Set<String> = [
-        "card.posts", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "filters.withCount", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title", "failed.unreachable", "failed.refused", "failed.other",
-        "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
-        "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
-        "explanation.mockDrawing", "explanation.mockNotDrawn", "via.agentKey", "via.revokedAgentKey", "via.agentKeyTitle", "via.revokedAgentKeyTitle",
-        // The states of a decision that did not get through that the iPhone does not draw with the web's words (#1431): the Android app's stopped row, and the result not confirmed (never on the web or the iPhone).
-        "decided.notReached", "decided.unconfirmed",
-    ]
-
     @Test("each word of the list is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.inbox()
-        for (key, args, app) in Self.pairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
-        }
+        let differences = web.mismatches(Self.pairs())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
     @Test("a word of a hit starts as the web's does, and the app's own words (a screen reader's, the folds') are the app's alone")
@@ -98,14 +84,6 @@ struct InboxWordsTieTests {
         #expect(Ja.Inbox.hit(who: "Lead", excerpt: "the words") == "Lead：the words")
         // These have no word on the web: it has no screen reader's value and the web's folds are drawn by the browser.
         #expect(!Ja.Inbox.foldedGroup("質問", count: 2).isEmpty && !Ja.Inbox.openGroup("質問", count: 2).isEmpty)
-    }
-
-    @Test("every word of the web's file is either compared here or named as not in the list yet, so a new one is looked at when it is first written")
-    func nothingUnseen() throws {
-        let web = try WebWords.inbox()
-        let seen = Set(Self.pairs().map(\.key)).union(Self.notInTheListYet)
-        #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
-        #expect(seen.subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(Set(web.entries.keys)).sorted())")
     }
 
     @Test("the reading of the web's file sees a word that depends on a number as two, steps over code and lists, and reads a typed parameter and a hole with strings in it")

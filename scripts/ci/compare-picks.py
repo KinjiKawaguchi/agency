@@ -46,6 +46,7 @@ AREA_JOBS = {
     "mutation": ("mutation-rust", "mutation-web"),
     "proofs": ("proofs-kani", "proofs-tla"),
     "macos": ("macos",),
+    "apple-build": ("apple-build",),
 }
 PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of the old ci.yml, and those every run of pr.yml has
 # The old workflows that a path filter starts, by the area the picker has for them.

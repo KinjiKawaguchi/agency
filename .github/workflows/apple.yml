@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   # The package behind the iPhone app (address validation and the navigation allow list) has no UIKit,
-  # so it is tested on Linux. The app itself needs Xcode, and the one macOS job (macos.yml) runs Rust tests only.
+  # so it is tested on Linux. The apps themselves need Xcode: apple-build.yml builds them on a Mac runner.
   apple-package:
     runs-on: ubuntu-latest
     container: swift:6.4

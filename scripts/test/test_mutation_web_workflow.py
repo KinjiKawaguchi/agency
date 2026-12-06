@@ -20,5 +20,11 @@ class TheJobOutlastsTheFirstRun(unittest.TestCase):
         self.assertGreaterEqual(job['timeout-minutes'], stryker['dryRunTimeoutMinutes'] + MINUTES_FOR_MUTANTS)
 
 
+    def test_a_run_by_hand_is_judged_against_the_default_branch(self):
+        job = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-web.yml').read_text())['jobs']['mutation-web']
+        step = next(step for step in job['steps'] if 'MUTATION_BASE' in step.get('env', {}))
+        self.assertEqual(step['env']['MUTATION_BASE'], 'origin/${{ github.base_ref || github.event.repository.default_branch }}')
+
+
 if __name__ == '__main__':
     unittest.main()
