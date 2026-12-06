@@ -580,6 +580,13 @@
         "what": "a part with no type"
       },
       {
+        "answer": "{\"parts\":[{\"type\":\"table\",\"title\":\"t\",\"columns\":\"a\",\"rows\":[]}],\"measures\":[]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "a part of a type the node knows that does not parse"
+      },
+      {
         "answer": "{\"parts\":[{\"type\":\"text\",\"title\":\"t\\nu\",\"text\":\"a\\r\\nb\\tc\"},{\"type\":\"caution\",\"text\":\"x\\ny\"},{\"type\":\"source\",\"text\":\"s\\nt\"}],\"measures\":[]}",
         "result": {
           "read": {
