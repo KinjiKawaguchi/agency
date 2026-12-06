@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ExplanationView(explanation: Explanation, author: String, words: InboxWords, wide: Boolean) {
     Column(Modifier.fillMaxWidth().testTag("rich-explanation"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (explanation.summary.isNotBlank()) Text(explanation.summary, style = MaterialTheme.typography.bodyLarge)
+        if (explanation.summary.isNotBlank()) ExplanationText(explanation.summary, style = MaterialTheme.typography.bodyLarge)
         BackgroundView(explanation.background, words)
         explanation.partRows(wide).forEachIndexed { index, parts ->
             Row(Modifier.fillMaxWidth().testTag("explanation-row:$index"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -37,7 +37,13 @@ private fun BackgroundView(background: Background, words: InboxWords) {
         }
         if (background.terms.isNotEmpty()) {
             BackgroundHeading(words.text("explanation.terms"))
-            background.terms.forEach { BackgroundRow(it.term, it.meaning) }
+            background.terms.forEach {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // A term is drawn as the other background headings are, muted; it may hold an address, so it is linked text.
+                    ExplanationText(it.term, style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
+                    ExplanationText(it.meaning, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }
@@ -46,7 +52,7 @@ private fun BackgroundView(background: Background, words: InboxWords) {
 private fun BackgroundRow(heading: String, text: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         BackgroundHeading(heading)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
+        ExplanationText(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -61,10 +67,15 @@ internal fun PartHeading(text: String?) {
 }
 
 @Composable
+internal fun ExplanationHeading(text: String?, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge) {
+    if (!text.isNullOrBlank()) ExplanationText(text, style = style.copy(fontWeight = FontWeight.Medium))
+}
+
+@Composable
 private fun PartView(part: Part, author: String, words: InboxWords) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (part) {
-            is Part.Text -> { PartHeading(part.title); Text(part.text, style = MaterialTheme.typography.bodyMedium) }
+            is Part.Text -> { ExplanationHeading(part.title); ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium) }
             is Part.Delta -> DeltaView(part, words)
             is Part.Table -> TableView(part, words)
             is Part.Bars -> BarsView(part)
@@ -75,11 +86,11 @@ private fun PartView(part: Part, author: String, words: InboxWords) {
             is Part.Checklist -> ChecklistView(part, words)
             is Part.Caution -> {
                 PartHeading(words.text("explanation.caution", "author" to author))
-                Text(part.text, style = MaterialTheme.typography.bodyMedium)
+                ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium)
             }
             is Part.Source -> {
                 PartHeading(words.text("explanation.source"))
-                Text(part.text, style = MaterialTheme.typography.bodySmall)
+                ExplanationText(part.text, modifier = Modifier.testTag("explanation-source"), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

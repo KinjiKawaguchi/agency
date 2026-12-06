@@ -52,7 +52,7 @@ export const notices: Messages['notices'] = {
     cancel: 'キャンセル',
     stopping: '止めています…',
     stopped: (label) => `${label}への通知を止めました。`,
-    stopFailed: (reason) => `通知を止められませんでした: ${reason}`,
+    stopFailed: '通知を止められませんでした。',
   },
   os: {
     title: 'このブラウザの通知',
