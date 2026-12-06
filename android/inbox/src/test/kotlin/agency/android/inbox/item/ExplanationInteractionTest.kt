@@ -70,8 +70,9 @@ class ExplanationInteractionTest {
         compose.onNodeWithText("Background").assertDoesNotExist()
         val source = compose.onNodeWithTag("explanation-source").fetchSemanticsNode()
         val text = source.config[SemanticsProperties.Text].single()
-        assertEquals(2, text.getStringAnnotations("explanation-url", 0, text.length).size)
-        assertEquals("https://example.com", text.getStringAnnotations("explanation-url", 0, text.length).first().item)
+        // The raw address is a link; a Markdown link stays as it was written, its target in sight (as on Apple and the web).
+        assertEquals("https://example.com", text.getStringAnnotations("explanation-url", 0, text.length).single().item)
+        assertTrue(text.text.contains("[source](https://example.com)"))
         assertFalse(source.config.contains(SemanticsActions.OnClick))
     }
 
