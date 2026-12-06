@@ -14,7 +14,8 @@ rm -rf "$ANDROID_OUTPUT_DIR"
 The tests read [shared Client API fixtures](../testdata/client), including a
 loopback HTTP server bound only in ports 4700–4799. They cover compatibility,
 origin and redirect boundaries, complete reads, owner turns, unknown fields and
-kinds, guest restrictions, enrollment identity and one-time token refresh.
+kinds, guest restrictions, enrollment identity and one-time token refresh. They also read the answers
+that earlier releases kept ([`testdata/releases/`](../testdata/releases)) with today's readers.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
 
 Android CI calls `tools/gradle_retry.py` around each Gradle invocation. A dependency
