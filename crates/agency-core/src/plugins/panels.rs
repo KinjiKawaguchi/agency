@@ -10,7 +10,7 @@ use crate::node::Node;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::org::OrgDefinition;
 use agency_proto::plugin::{
-    evaluate, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState, PluginAttachment,
+    evaluate, OnBroken, OrgAttachment, OrgPlugins, Panel, PanelRule, PanelState, PluginAttachment,
     ReadAnswer, RuleSpec, RuleState, UnitPlugins, UnreadableReason,
 };
 use agency_proto::target::TargetValue;
@@ -43,8 +43,9 @@ pub fn unit_plugins(node: &Node, org: &Id, unit: &Id) -> Result<UnitPlugins> {
     })
 }
 
-/// `GET /api/orgs/<org>/plugins`: each shown attachment of the org, with its panel's state and how many of its rules
-/// are broken and unknown, for the org tree's marks.
+/// `GET /api/orgs/<org>/plugins`: each shown attachment of the org, with its panel's state, how many of its rules are
+/// broken and unknown, and whether the org tree marks its unit: only when a rule is broken and its `onBroken` holds
+/// `mark`.
 pub fn org_plugins(node: &Node, org: &Id) -> Result<OrgPlugins> {
     let definition = in_units(node, org)?;
     let state = node.store().plugin_state()?;
@@ -56,12 +57,14 @@ pub fn org_plugins(node: &Node, org: &Id) -> Result<OrgPlugins> {
                 let rules = panel.rules.iter().filter(|rule| rule.state == wanted);
                 u32::try_from(rules.count()).unwrap_or(u32::MAX)
             };
+            let broken = count(RuleState::Broken);
             OrgAttachment {
                 unit: attachment.unit.clone(),
                 plugin: attachment.plugin.clone(),
                 state: panel.state,
-                broken: count(RuleState::Broken),
+                broken,
                 unknown: count(RuleState::Unknown),
+                marked: Some(broken > 0 && attachment.on_broken.contains(&OnBroken::Mark)),
             }
         })
         .collect();

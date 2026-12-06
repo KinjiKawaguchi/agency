@@ -2,7 +2,7 @@
 //! before its first read, shows the kept answer and the state of each rule the node evaluates, is stale after a failed
 //! read (the age of three intervals is pinned in `agency_core::plugins::panels`, since a test's sign-in lasts ten
 //! minutes), and says the node's own reason when there is nothing to show; a unit shows the panels attached above it; the org's list
-//! counts broken and unknown rules; and the node lists the capability `plugins`.
+//! counts broken and unknown rules and marks a unit only for a broken rule whose attachment says `mark`; and the node lists the capability `plugins`.
 mod common;
 
 use common::plugin_reads::*;
@@ -165,7 +165,7 @@ async fn a_unit_shows_the_panels_attached_above_it_and_the_org_marks_each_shown_
     assert_eq!(status, 200, "{marks}");
     assert_eq!(
         marks,
-        json!({ "org": "acme", "attachments": [{ "unit": "product", "plugin": "deps", "state": "ok", "broken": 1, "unknown": 0 }] })
+        json!({ "org": "acme", "attachments": [{ "unit": "product", "plugin": "deps", "state": "ok", "broken": 1, "unknown": 0, "marked": false }] })
     );
     owner(&alice, Method::POST, "/api/plugins/deps/off", None).await;
     assert_eq!(
@@ -177,6 +177,35 @@ async fn a_unit_shows_the_panels_attached_above_it_and_the_org_marks_each_shown_
         owner(&alice, Method::GET, MARKS, None).await.1["attachments"],
         json!([])
     );
+}
+
+/// The answer holds 2 critical. With every `onBroken` the owner can send (left out, none, `mark`) and a limit that the 2
+/// breaks or keeps, the org marks the unit exactly when a rule is broken and `onBroken` holds `mark`; the counts stay
+/// the panel's either way.
+#[tokio::test]
+async fn the_org_marks_a_unit_only_for_a_broken_rule_whose_attachment_says_mark() {
+    for (on_broken, limit, is_broken, is_marked) in [
+        (None, "0", true, false),
+        (Some(json!([])), "0", true, false),
+        (Some(json!(["mark"])), "0", true, true),
+        (None, "5", false, false),
+        (Some(json!(["mark"])), "5", false, false),
+    ] {
+        let (alice, _dir) = with_plugin(deps).await;
+        let mut body = json!({ "settings": { "repos": ["acme/app"] }, "limits": [{ "rule": "critical", "limit": limit }] });
+        if let Some(on_broken) = &on_broken {
+            body["onBroken"] = on_broken.clone();
+        }
+        let (status, made) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
+        assert_eq!(status, 200, "{made}");
+        alice.read_plugins().await;
+        let (status, marks) = owner(&alice, Method::GET, MARKS, None).await;
+        assert_eq!(status, 200, "{marks}");
+        let one = &marks["attachments"][0];
+        let case = format!("onBroken {on_broken:?}, limit {limit}");
+        assert_eq!(one["broken"], json!(u32::from(is_broken)), "{case}");
+        assert_eq!(one["marked"], json!(is_marked), "{case}");
+    }
 }
 
 #[tokio::test]
