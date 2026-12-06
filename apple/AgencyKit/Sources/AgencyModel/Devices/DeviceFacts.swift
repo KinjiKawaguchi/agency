@@ -43,6 +43,10 @@ public enum DeviceFacts {
 
         public var adds: [String] { targets.map(\.org) }
         public var addsFirst: [String] { firsts.map(\.org) }
+        /// Whether this plan adds the key to the same orgs as `other`, each kind apart: an approval is for what the person was shown, not for what a later list makes of it.
+        public func addsTheOrgs(of other: AddPlan) -> Bool {
+            Set(adds) == Set(other.adds) && Set(addsFirst) == Set(other.addsFirst)
+        }
         /// Whether approving here adds the key anywhere.
         public var canApprove: Bool { !targets.isEmpty || !firsts.isEmpty }
     }
@@ -52,7 +56,9 @@ public enum DeviceFacts {
         var targets: [AddPlan.Target] = []
         var firsts: [AddPlan.Target] = []
         var waits: [String] = []
-        // The id this device has in the first org that lists it: it signs a first device's approval as that, in whichever org it is listed.
+        // This device's id in the first org that lists it, looked up by its key and never derived from it. A key has one id in every org (the node writes a device under its
+        // key's own id, `Device::new(public_key.device_id(), …)` in `devices.rs`, and refuses another for a first device), and a key that came from a move is promoted only once every org
+        // that listed the earlier key lists it (`KeyMover`), so the id the list gives here is the one the home node takes from an org whose root key it holds.
         let ownAnywhere = list.orgs.lazy.compactMap { deviceID(in: list, key: ownKey, org: $0.org) }.first
         for org in orgsLacking(list, key: key) {
             if let signer = deviceID(in: list, key: ownKey, org: org) {

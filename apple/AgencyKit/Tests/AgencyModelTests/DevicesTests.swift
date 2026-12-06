@@ -451,17 +451,20 @@ private final class FakeSource: DevicesSource, @unchecked Sendable {
     }
 }
 
-private final class FakeAdder: DeviceAdder, @unchecked Sendable {
+private final class FakeAdder: DeviceApprover, @unchecked Sendable {
     private let lock = NSLock()
     var result: Result<[DeviceChangeResult], Error> = .success([DeviceChangeResult(outcome: .applied, message: nil)])
     private var _added: [DeviceRequest] = []
+    private var _shown: [DeviceFacts.AddPlan] = []
+    /// The plans the store passed, one for each approval.
+    var shown: [DeviceFacts.AddPlan] { lock.withLock { _shown } }
     var gate: CheckedContinuation<Void, Never>?
     var holds = false
     var added: [DeviceRequest] { lock.withLock { _added } }
     var isHolding: Bool { lock.withLock { gate != nil } }
     func release() { lock.withLock { let waiting = gate; gate = nil; return waiting }?.resume() }
-    func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] {
-        lock.withLock { _added.append(request) }
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] {
+        lock.withLock { _added.append(request); _shown.append(shown) }
         if lock.withLock({ holds }) { await withCheckedContinuation { c in lock.withLock { gate = c } } }
         return try lock.withLock { try result.get() }
     }
@@ -627,6 +630,36 @@ struct DevicesStoreTests {
         #expect(store.loadFailure == nil, "a cancellation says nothing about the node")
         #expect(store.rows.count == 1)
         #expect(store.isLoaded)
+    }
+
+    @Test("confirming passes the plan the screen showed for the request, so that the approval adds the key to those orgs only")
+    func confirmPassesTheShownPlan() async throws {
+        let source = FakeSource(.success(waiting))
+        let adder = FakeAdder()
+        let store = store(source, adder)
+        await store.refresh()
+        let asked = store.requests[0]
+        let shown = try #require(store.plans[asked.publicKey])
+        // The list moves on after the screen was drawn; what is passed is still what the person saw.
+        source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#))
+        await store.confirm(asked)
+        #expect(adder.shown == [shown])
+    }
+
+    @Test("an approval that signed nothing because the orgs changed says so, and the list is read again so that the screen shows the new plan")
+    func planChangedReadsAgain() async throws {
+        let source = FakeSource(.success(waiting))
+        let adder = FakeAdder()
+        adder.result = .failure(DeviceChangeSenderError.planChanged)
+        let store = store(source, adder)
+        await store.refresh()
+        let asked = store.requests[0]
+        #expect(store.plans[asked.publicKey]?.adds == ["acme"])
+        source.result = .success(list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]},{"org":"beta","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}"#))
+        await store.confirm(asked)
+        #expect(store.confirmFailures[asked.publicKey] == Ja.Devices.planChanged)
+        #expect(store.plans[asked.publicKey]?.adds == ["acme", "beta"], "the screen reads the list again and shows the orgs an approval would add the key to now")
+        #expect(store.confirmed.isEmpty && store.held.isEmpty)
     }
 
     @Test("confirming adds the device, says so, and the list is read again")

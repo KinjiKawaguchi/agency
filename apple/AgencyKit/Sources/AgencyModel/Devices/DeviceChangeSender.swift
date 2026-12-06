@@ -30,6 +30,8 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
     case nowhereToRemove
     /// The home node refused to add the account's first device in this org from this device (`POST /api/devices/first`): the status it answered.
     case firstDeviceRefused(org: String, status: Int)
+    /// The node's list has changed since the screen showed which orgs an approval adds the key to: nothing was signed.
+    case planChanged
 
     public var errorDescription: String? {
         switch self {
@@ -39,6 +41,7 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
         case .unknownCustody: Ja.Devices.unknownCustody
         case .nowhereToRemove: Ja.Devices.Remove.cannotHere
         case .firstDeviceRefused(let org, let status): Ja.Devices.FirstDevice.refused(status: status, org: org)
+        case .planChanged: Ja.Devices.planChanged
         }
     }
 }
@@ -67,8 +70,21 @@ public struct DeviceChangeSender: Sendable {
         try await add(request, lowering: nil)
     }
 
+    /// Adds the key to the orgs that list this device, with no screen that showed which: what a move of this app's own key does. An org where the account has no
+    /// device yet is never one of them.
     /// - Parameter lowering: a custody lower than the one the device asked for, which is signed instead; one that is not lower is ignored.
     public func add(_ request: DeviceRequest, lowering: Custody?) async throws -> [DeviceChangeResult] {
+        try await send(request, lowering: lowering, shown: nil)
+    }
+
+    /// Adds the key to the orgs the screen showed, and to no other: the plan is made again from the node's list at the time of the tap, and an approval adds the key only
+    /// where the person was told it would. A list that has changed since, so that the plan adds to another org (or to fewer), signs nothing and says so, and the screen reads again.
+    /// - Throws: `DeviceChangeSenderError.planChanged` when the orgs the key would be added to are not the ones shown.
+    public func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan, lowering: Custody? = nil) async throws -> [DeviceChangeResult] {
+        try await send(request, lowering: lowering, shown: shown)
+    }
+
+    private func send(_ request: DeviceRequest, lowering: Custody?, shown: DeviceFacts.AddPlan?) async throws -> [DeviceChangeResult] {
         let key = try verified(request)
         // What the device said of where its key is kept is signed as it said it, or lower, never higher; a word this app does not know is no
         // word it can vouch for. The node holds the add for the root's presence when this device keeps its own key less well (docs/protocol.md).
@@ -77,7 +93,9 @@ public struct DeviceChangeSender: Sendable {
         let me = try await poster.me()
         let list = try await poster.devices()
         let own = signer.publicKey.string
-        let plan = DeviceFacts.addPlan(list, key: key.string, ownKey: own, offersFirst: try await offersFirstDevices())
+        let offersFirst = shown == nil ? false : try await offersFirstDevices()
+        let plan = DeviceFacts.addPlan(list, key: key.string, ownKey: own, offersFirst: offersFirst)
+        if let shown, !plan.addsTheOrgs(of: shown) { throw DeviceChangeSenderError.planChanged }
         guard plan.canApprove else { throw DeviceChangeSenderError.nowhereToAdd }
         var results: [DeviceChangeResult] = []
         for (target, isFirst) in plan.targets.map({ ($0, false) }) + plan.firsts.map({ ($0, true) }) {

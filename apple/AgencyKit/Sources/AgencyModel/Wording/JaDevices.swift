@@ -62,6 +62,7 @@ extension Ja {
             }
         }
 
+        public static let planChanged = "承認できる組織が、画面に出したあとで変わりました。何も署名していません。表示を読み直したので、確かめてから、もう一度承認してください。"
         public static let unknownCustody = "追加を求めたブラウザやアプリが知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。"
 
         /// What the home node answers when it refuses the approval of an account's first device in an org (`POST /api/devices/first`).

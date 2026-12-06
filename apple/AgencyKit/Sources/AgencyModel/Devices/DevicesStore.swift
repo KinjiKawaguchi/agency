@@ -24,6 +24,17 @@ public protocol DeviceAdder: Sendable {
 
 extension DeviceChangeSender: DeviceAdder {}
 
+/// Approves a device for the orgs the screen showed, and for no other.
+public protocol DeviceApprover: Sendable {
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult]
+}
+
+extension DeviceChangeSender: DeviceApprover {
+    public func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] {
+        try await approve(request, shown: shown, lowering: nil)
+    }
+}
+
 /// The devices screen: the person's devices, the devices waiting to be added, and confirming one.
 @MainActor
 @Observable
@@ -63,7 +74,7 @@ public final class DevicesStore {
     public private(set) var didRemoveThisDevice = false
 
     @ObservationIgnored private let source: any DevicesSource
-    @ObservationIgnored private let adder: any DeviceAdder
+    @ObservationIgnored private let adder: any DeviceApprover
     @ObservationIgnored private let ownKey: String
     /// Whether this device's key is kept in hardware, which a first device's approval needs (the node refuses any other).
     @ObservationIgnored private let isKeyInHardware: Bool
@@ -83,7 +94,7 @@ public final class DevicesStore {
         DevicesStore(source: NoDevices(), adder: NoDevices(), ownKey: nil)
     }
 
-    private init(source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey?) {
+    private init(source: any DevicesSource, adder: any DeviceApprover, ownKey: DevicePublicKey?) {
         self.source = source
         self.adder = adder
         self.ownKey = ownKey?.string ?? ""
@@ -99,7 +110,7 @@ public final class DevicesStore {
     ///     (this device, or an earlier key of it that was made again), or that cannot be read now. A device is not removed while any are,
     ///     since removing its key would make each of them fail for good.
     public init(
-        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, isKeyInHardware: Bool = false, earlierKey: DevicePublicKey? = nil,
+        source: any DevicesSource, adder: any DeviceApprover, ownKey: DevicePublicKey, isKeyInHardware: Bool = false, earlierKey: DevicePublicKey? = nil,
         remover: (any DeviceRemover)? = nil, keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
     ) {
         self.isKeyInHardware = isKeyInHardware
@@ -237,16 +248,21 @@ public final class DevicesStore {
     /// Adds the device that asked, after the person compared the codes. One request at a time.
     public func confirm(_ request: DeviceRequest) async {
         let key = request.publicKey
-        guard !confirming.contains(key) else { return }
+        // A request is listed with the plan the screen showed for it, and the approval is for the orgs that plan names: a request with no plan was never shown one.
+        guard !confirming.contains(key), let shown = plans[key] else { return }
         confirming.insert(key)
         confirmFailures[key] = nil
         defer { confirming.remove(key) }
         do {
-            say(try await adder.add(request), for: request)
+            say(try await adder.approve(request, shown: shown), for: request)
             await refresh()
         } catch let partly as DeviceChangePartlyAnswered {
             say(partly.answered, for: request)
             confirmFailures[key] = DeskStore.reason(partly.cause)
+        } catch DeviceChangeSenderError.planChanged {
+            // The list is read again, so that the screen shows what an approval would add the key to now.
+            confirmFailures[key] = Ja.Devices.planChanged
+            await refresh()
         } catch {
             confirmFailures[key] = DeskStore.reason(error)
         }
@@ -274,9 +290,9 @@ public final class DevicesStore {
     }
 }
 
-private struct NoDevices: DevicesSource, DeviceAdder {
+private struct NoDevices: DevicesSource, DeviceApprover {
     func about() async throws -> About { About(capabilities: []) }
     func devices() async throws -> DeviceList { throw NodeError.notSignedIn }
     func heldChanges() async throws -> [RootChangeRef] { throw NodeError.notSignedIn }
-    func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }
 }

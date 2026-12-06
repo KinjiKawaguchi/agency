@@ -64,6 +64,20 @@ private final class Poster: DeviceChangePoster, @unchecked Sendable {
     }
 }
 
+/// A signer that counts how many times it was asked to sign.
+private final class Signed: DeviceSigner, @unchecked Sendable {
+    private let lock = NSLock()
+    private var signs = 0
+    let inner = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0b, count: 32))
+    var count: Int { lock.withLock { signs } }
+    var publicKey: DevicePublicKey { inner.publicKey }
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
+    func sign(_ text: Data, reason: String) async throws -> Data {
+        lock.withLock { signs += 1 }
+        return try await inner.sign(text, reason: reason)
+    }
+}
+
 private struct Signer: DeviceSigner {
     let word: Custody
     let inner = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0b, count: 32))
@@ -78,6 +92,17 @@ struct FirstDeviceApprovalTests {
 
     private func sender(_ poster: Poster, keptIn word: Custody = .hardware) -> DeviceChangeSender {
         DeviceChangeSender(poster: poster, signer: Signer(word: word))
+    }
+
+    private func sender(_ poster: Poster, signer: Signed) -> DeviceChangeSender { DeviceChangeSender(poster: poster, signer: signer) }
+
+    /// The plan the screen shows for the request from this list and what the node lists.
+    private func shown(_ list: DeviceList, offersFirst: Bool = true) -> DeviceFacts.AddPlan {
+        DeviceFacts.addPlan(list, key: request.publicKey, ownKey: Scene.own.string, offersFirst: offersFirst)
+    }
+
+    private func approve(_ poster: Poster, keptIn word: Custody = .hardware, offersFirst: Bool = true) async throws -> [DeviceChangeResult] {
+        try await sender(poster, keptIn: word).approve(request, shown: shown(poster.devices, offersFirst: offersFirst))
     }
 
     @Test("the plan adds a key to an org with no device through the home node only when it is offered, signed as this device's id in the org that lists it")
@@ -113,7 +138,7 @@ struct FirstDeviceApprovalTests {
     @Test("a hardware device adds the key to the org that lists it, and to the org without a device through the first-device route")
     func sendsBoth() async throws {
         let poster = Poster(Scene.list())
-        let results = try await sender(poster).add(request)
+        let results = try await approve(poster)
         #expect(results.count == 2)
         #expect(poster.changes.map(\.change.org) == ["acme"] && poster.changes.map(\.signer) == ["d-own"])
         #expect(poster.firsts.map(\.change.org) == ["beta"])
@@ -127,14 +152,14 @@ struct FirstDeviceApprovalTests {
     @Test("a node that does not list the capability is not sent the first device: the org waits as before")
     func notOffered() async throws {
         let poster = Poster(Scene.list(), capabilities: ["deviceCustody"])
-        _ = try await sender(poster).add(request)
+        _ = try await approve(poster, offersFirst: false)
         #expect(poster.firsts.isEmpty && poster.changes.map(\.change.org) == ["acme"])
     }
 
     @Test("a key that is not kept in hardware does not approve a first device, whatever the node lists", arguments: [Custody.browser, .file])
     func notHardware(word: Custody) async throws {
         let poster = Poster(Scene.list())
-        _ = try await sender(poster, keptIn: word).add(request)
+        _ = try await approve(poster, keptIn: word, offersFirst: false)
         #expect(poster.firsts.isEmpty && poster.changes.map(\.change.org) == ["acme"])
     }
 
@@ -142,11 +167,11 @@ struct FirstDeviceApprovalTests {
     func aboutFailures() async throws {
         let older = Poster(Scene.list())
         older.aboutFails = NodeError.http(status: 404, message: nil)
-        _ = try await sender(older).add(request)
+        _ = try await approve(older, offersFirst: false)
         #expect(older.firsts.isEmpty)
         let down = Poster(Scene.list())
         down.aboutFails = NodeError.http(status: 502, message: nil)
-        await #expect(throws: NodeError.http(status: 502, message: nil)) { _ = try await sender(down).add(request) }
+        await #expect(throws: NodeError.http(status: 502, message: nil)) { _ = try await approve(down) }
         #expect(down.changes.isEmpty && down.firsts.isEmpty, "nothing is signed when it is not known what to sign")
     }
 
@@ -154,7 +179,7 @@ struct FirstDeviceApprovalTests {
     func nowhere() async throws {
         let onlyBeta = try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"beta","devices":[]}],"requests":[]}"#.utf8))
         let poster = Poster(onlyBeta)
-        await #expect(throws: DeviceChangeSenderError.nowhereToAdd) { _ = try await sender(poster).add(request) }
+        await #expect(throws: DeviceChangeSenderError.nowhereToAdd) { _ = try await approve(poster) }
         #expect(poster.firsts.isEmpty && poster.changes.isEmpty)
     }
 
@@ -162,7 +187,7 @@ struct FirstDeviceApprovalTests {
     func refusals(status: Int) async throws {
         let poster = Poster(Scene.list())
         poster.firstResults = [.failure(NodeError.http(status: status, message: "no"))]
-        let error = await #expect(throws: DeviceChangePartlyAnswered.self) { _ = try await sender(poster).add(request) }
+        let error = await #expect(throws: DeviceChangePartlyAnswered.self) { _ = try await approve(poster) }
         #expect(error?.answered.count == 1, "the add in acme was answered before")
         #expect(error?.cause as? DeviceChangeSenderError == .firstDeviceRefused(org: "beta", status: status))
         #expect((error?.cause as? DeviceChangeSenderError)?.errorDescription == Ja.Devices.FirstDevice.refused(status: status, org: "beta"))
@@ -173,7 +198,7 @@ struct FirstDeviceApprovalTests {
         let onlyFirst = try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"acme","devices":[\#(Scene.device("d-own", Scene.own.string)),\#(Scene.device(request.deviceId, request.publicKey))]},{"org":"beta","devices":[]}],"requests":[]}"#.utf8))
         let poster = Poster(onlyFirst)
         poster.firstResults = [.failure(NodeError.http(status: 409, message: "no"))]
-        await #expect(throws: DeviceChangeSenderError.firstDeviceRefused(org: "beta", status: 409)) { _ = try await sender(poster).add(request) }
+        await #expect(throws: DeviceChangeSenderError.firstDeviceRefused(org: "beta", status: 409)) { _ = try await approve(poster) }
     }
 
     @Test("a status the route does not document, and a failure of the connection, are not turned into a refusal")
@@ -181,7 +206,69 @@ struct FirstDeviceApprovalTests {
         let onlyFirst = try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"acme","devices":[\#(Scene.device("d-own", Scene.own.string)),\#(Scene.device(request.deviceId, request.publicKey))]},{"org":"beta","devices":[]}],"requests":[]}"#.utf8))
         let busy = Poster(onlyFirst)
         busy.firstResults = [.failure(NodeError.http(status: 503, message: nil))]
-        await #expect(throws: NodeError.http(status: 503, message: nil)) { _ = try await sender(busy).add(request) }
+        await #expect(throws: NodeError.http(status: 503, message: nil)) { _ = try await approve(busy) }
+    }
+
+    @Test("an approval adds the key only to the orgs the screen showed: an org that has no device by the time of the tap is not added to, and nothing is signed")
+    func newOrgWithoutDevice() async throws {
+        let shownList = Scene.list(beta: false)
+        let poster = Poster(Scene.list(beta: true))
+        let signed = Signed()
+        await #expect(throws: DeviceChangeSenderError.planChanged) {
+            _ = try await sender(poster, signer: signed).approve(request, shown: shown(shownList))
+        }
+        #expect(poster.firsts.isEmpty && poster.changes.isEmpty)
+        #expect(signed.count == 0, "no Face ID is asked for what was not shown")
+    }
+
+    @Test("an org this device is listed in by the time of the tap, which the screen did not show, is not added to either")
+    func newOrgListingTheDevice() async throws {
+        let shownList = Scene.list(beta: false)
+        let later = try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"acme","devices":[\#(Scene.device("d-own", Scene.own.string))]},{"org":"delta","devices":[\#(Scene.device("d-own", Scene.own.string))]}],"requests":[]}"#.utf8))
+        let poster = Poster(later)
+        await #expect(throws: DeviceChangeSenderError.planChanged) { _ = try await sender(poster).approve(request, shown: shown(shownList)) }
+        #expect(poster.firsts.isEmpty && poster.changes.isEmpty)
+    }
+
+    @Test("an org the screen showed that can no longer be added to is no reason to sign for the others: the approval is for what was shown")
+    func fewerOrgs() async throws {
+        let shownList = Scene.list()
+        let later = try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"acme","devices":[\#(Scene.device("d-own", Scene.own.string))]},{"org":"beta","devices":[\#(Scene.device("d-x", "p256:x"))]}],"requests":[]}"#.utf8))
+        let poster = Poster(later)
+        await #expect(throws: DeviceChangeSenderError.planChanged) { _ = try await sender(poster).approve(request, shown: shown(shownList)) }
+        #expect(poster.firsts.isEmpty && poster.changes.isEmpty)
+    }
+
+    @Test("an add that no screen showed, as a move of this app's own key makes, never adds a first device, whatever the node lists")
+    func addWithoutAScreenAddsNoFirstDevice() async throws {
+        let poster = Poster(Scene.list())
+        _ = try await sender(poster).add(request, lowering: nil)
+        #expect(poster.firsts.isEmpty && poster.changes.map(\.change.org) == ["acme"])
+    }
+
+    @Test("the plan that is shown is the one that is sent to, down to the org of each kind")
+    func sameOrgsAreSent() async throws {
+        let list = Scene.list()
+        let poster = Poster(list)
+        _ = try await sender(poster).approve(request, shown: shown(list))
+        #expect(poster.changes.map(\.change.org) == ["acme"] && poster.firsts.map(\.change.org) == ["beta"])
+        #expect(shown(list).addsTheOrgs(of: shown(list)))
+        #expect(!shown(list).addsTheOrgs(of: shown(list, offersFirst: false)), "an org added as a first device is not the same as one that waits")
+    }
+
+    @Test("the same number of orgs is not the same orgs: an approval for beta is not one for delta")
+    func otherOrgSameCount() async throws {
+        let shownList = Scene.list(beta: false)
+        let later = try JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[{"org":"acme","devices":[\#(Scene.device("d-own", Scene.own.string)),\#(Scene.device(request.deviceId, request.publicKey))]},{"org":"delta","devices":[\#(Scene.device("d-own", Scene.own.string))]}],"requests":[]}"#.utf8))
+        let poster = Poster(later)
+        await #expect(throws: DeviceChangeSenderError.planChanged) { _ = try await sender(poster).approve(request, shown: shown(shownList)) }
+        #expect(poster.firsts.isEmpty && poster.changes.isEmpty)
+    }
+
+    @Test("the words of a changed plan say that nothing was signed, and are the error's own")
+    func planChangedWords() {
+        #expect(DeviceChangeSenderError.planChanged.errorDescription == Ja.Devices.planChanged)
+        #expect(Ja.Devices.planChanged.contains("何も署名していません"))
     }
 
     @Test("each refusal has its own words, and the org is named")
@@ -210,8 +297,8 @@ private final class Source: DevicesSource, @unchecked Sendable {
     }
 }
 
-private struct Adder: DeviceAdder {
-    func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] { [] }
+private struct Adder: DeviceApprover {
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] { [] }
 }
 
 @MainActor

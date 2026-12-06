@@ -202,8 +202,8 @@ private final class ListSource: DevicesSource, @unchecked Sendable {
     func about() async throws -> About { About(capabilities: []) }
 }
 
-private struct NoAdd: DeviceAdder {
-    func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }
+private struct NoAdd: DeviceApprover {
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }
 }
 
 private final class ScriptedRemover: DeviceRemover, @unchecked Sendable {
