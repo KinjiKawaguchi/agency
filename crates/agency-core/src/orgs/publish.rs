@@ -4,6 +4,7 @@ use crate::error::Result;
 use crate::node::Node;
 use crate::outbox::{enqueue, Parcel, ParcelBody};
 use crate::push_devices::keep_org;
+use crate::team_moves::is_same_origin;
 use agency_proto::org::{SignedOrg, TeamPlace};
 use agency_proto::OrgDefinition;
 
@@ -33,13 +34,16 @@ pub(crate) fn publish(node: &Node, doc: &SignedOrg) -> Result<()> {
 }
 
 /// The nodes that lost a team between `previous` and `next`, other than `me`: the node of each team of `previous` that
-/// `next` places on another node or lists no more.
+/// `next` places on another node (an origin written another way is the same node) or lists no more.
 fn former_nodes(previous: &OrgDefinition, next: &OrgDefinition, me: &str) -> Vec<String> {
     previous
         .teams()
-        .filter(|team| next.team(&team.id).is_none_or(|now| now.node != team.node))
+        .filter(|team| {
+            next.team(&team.id)
+                .is_none_or(|now| !is_same_origin(&now.node, &team.node))
+        })
         .map(|team| team.node)
-        .filter(|url| url != me)
+        .filter(|url| !is_same_origin(url, me))
         .collect()
 }
 
