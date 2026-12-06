@@ -48,5 +48,15 @@
         "IF live THEN 0 ELSE delegate"
       ]
     ]
+  },
+  {
+    "break": "retain old session notification on renewal",
+    "invariant": "PublishedSessionTracksRenewal",
+    "edits": [
+      [
+        "publishedEpoch' = epoch'",
+        "publishedEpoch' = publishedEpoch"
+      ]
+    ]
   }
 ]
