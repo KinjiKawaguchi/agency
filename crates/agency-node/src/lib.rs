@@ -27,6 +27,7 @@ use agency_adapters::metrics::calls::{TimedGh, TimedNotifier, TimedPeers, TimedR
 use agency_adapters::metrics::serve::record_request;
 use agency_adapters::metrics::Recorder;
 use agency_adapters::peers::HttpPeers;
+use agency_adapters::plugin_runner::CommandPlugins;
 use agency_adapters::refusal_log::RefusalLog;
 use agency_adapters::root_keys::FileRootKeys;
 use agency_adapters::runtime::CommandRuntime;
@@ -173,6 +174,8 @@ pub struct Opened {
     launch: Option<Launch>,
     logger: Logger,
     recorder: Recorder,
+    /// Runs the commands of `plugins` of `config.json`, one plugin at a time and a few at once.
+    plugins: Arc<CommandPlugins>,
 }
 
 /// A node signs people in from outside in one way, `access` or `oidc`, never both, and with a setting that is
@@ -289,6 +292,10 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         node.set_build(build);
     }
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
+    let plugins = Arc::new(CommandPlugins::new(
+        &data_dir,
+        logger.sink(LogLevel::Warn, "plugins"),
+    ));
     Ok(Opened {
         node,
         data_dir,
@@ -298,6 +305,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         launch,
         logger,
         recorder,
+        plugins,
     })
 }
 
@@ -322,6 +330,14 @@ impl Opened {
     /// The node's log.
     pub fn logger(&self) -> &Logger {
         &self.logger
+    }
+
+    /// Describes every plugin of `config.json` (see `agency_core::plugins::describe_all`). `Err` names the entry whose
+    /// settings its plugin does not take, and then the node does not start.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        agency_core::plugins::describe_all(&self.node, self.plugins.as_ref())
+            .await
+            .map_err(anyhow::Error::msg)
     }
 
     /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
