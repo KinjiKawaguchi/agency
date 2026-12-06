@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
 import agency.android.app.*
 import agency.android.app.admission.Admission
 import agency.android.app.enrollment.Enrollment
@@ -32,7 +33,7 @@ class HostModelTest {
         assertEquals(0, keys.reads)
         model.connect("http://127.0.0.1:4700")
         advanceUntilIdle()
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertTrue(keys.created.isEmpty())
     }
 
@@ -92,7 +93,7 @@ class HostModelTest {
         keys.fail = true
         model.requestDevice("Android")
         advanceUntilIdle()
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertEquals(EnrollmentRead.Failed(HostProblem.HARDWARE), model.state.value.enrollment)
         assertEquals(0, node.requests)
     }
