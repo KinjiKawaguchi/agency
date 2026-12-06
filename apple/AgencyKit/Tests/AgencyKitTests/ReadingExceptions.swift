@@ -19,7 +19,6 @@ enum ReadingExceptions {
         Entry(file: "AgencyKit/Sources/AgencyModel/Desk/DeskStore.swift", until: expiry, issue: "#2058", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Outcomes/OutcomesStore.swift", until: expiry, issue: "#2059", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Costs/CostsStore.swift", until: expiry, issue: "#2063", why: why),
-        Entry(file: "AgencyKit/Sources/AgencyModel/OrgChart/OrgChartStore.swift", until: expiry, issue: "#2064", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Talk/ConversationStore.swift", until: expiry, issue: "#2065", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Talk/TalkStore.swift", until: expiry, issue: "#2066", why: why),
     ]
