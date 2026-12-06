@@ -46,6 +46,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The run is named by whoever starts this workflow: only a run of this repository's main that builds and signs the
+      # Android release is taken, and its signature is checked against the same repository and ref below.
+      - name: Take only a run of this repository's main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run-id }}
+        run: android/release/check-run.sh "$RUN_ID"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: agency-android-*
@@ -63,7 +71,9 @@ jobs:
           cd dist
           cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
             --certificate-identity "https://github.com/$REPOSITORY/.github/workflows/release-android.yml@refs/heads/main" \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$REPOSITORY" \
+            --certificate-github-workflow-ref refs/heads/main
           sha256sum --check --strict SHA256SUMS
       - name: Take the one AAB
         id: aab
