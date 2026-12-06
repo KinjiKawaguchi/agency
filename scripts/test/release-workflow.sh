@@ -114,6 +114,7 @@ spawn broken "the macOS build is not started" release.yml '/^  macos:/,/^  sbom:
 spawn broken "the macOS build is packed for Intel" release.yml '/^  macos:/,/^  sbom:/ s|macos arm64 dist|macos x86_64 dist|' "does not package the build for macOS on Apple silicon"
 spawn broken "the macOS files are not uploaded" release.yml '/^  macos:/,/^  sbom:/ s|actions/upload-artifact|actions/cache|' "'macos' job of release.yml does not upload its files"
 spawn broken "the macOS checkout keeps the token" release.yml '/^  macos:/,/^  sbom:/ s|persist-credentials: false|persist-credentials: true|' "'macos' job does not set persist-credentials: false"
+# shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the macOS build checks out another commit" release.yml '/^  macos:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'macos' job of release.yml does not check out the commit"
 spawn broken "the checksums are not written" release.yml 's|scripts/release/checksums.sh|true|' "does not write the checksums"
 spawn broken "the checksums are not signed" release.yml 's|cosign sign-blob|true|' "does not sign SHA256SUMS"
