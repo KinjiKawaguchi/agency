@@ -13,13 +13,13 @@ internal data class OrganizationTreeSource(val organizations: List<OrganizationR
 
 /** Each admitted client owns its read scope. Cancellation prevents an old account's completion from being drawn. */
 @Composable
-fun OrganizationTreeRoute(client: NodeClient, onSelect: (String, String) -> Unit) {
+fun OrganizationTreeRoute(client: NodeClient, onSelect: ((String, String) -> Unit)?) {
     OrganizationTreeRoute(client, client::organizations, onSelect)
 }
 
 /** The host changes session when its admission is replaced or disconnected. `reads` is where the blocking reads run. */
 @Composable
-fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: (String, String) -> Unit,
+fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: ((String, String) -> Unit)?,
     reads: CoroutineContext = Dispatchers.IO) {
     key(session) {
         OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect, reads)
@@ -27,7 +27,7 @@ fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: (St
 }
 
 @Composable
-internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, onSelect: (String, String) -> Unit,
+internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, onSelect: ((String, String) -> Unit)?,
     reads: CoroutineContext = Dispatchers.IO) {
     val scope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
