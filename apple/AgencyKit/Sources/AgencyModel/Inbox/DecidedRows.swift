@@ -36,7 +36,7 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     /// None for a row that was refused, and for one that did not fail.
     public func waitingLine(at now: Date) -> String? {
         guard case .failed(_, canSendAgain: true, canDiscard: false) = outcome else { return nil }
-        let seconds = retryAt.map { Int($0.timeIntervalSince(now).rounded(.up)) } ?? 0
+        let seconds = retryAt.map { WireNumber.rounded($0.timeIntervalSince(now), .up) } ?? 0
         return Ja.Talk.Kept.retrying(nextInSeconds: max(seconds, 0))
     }
 

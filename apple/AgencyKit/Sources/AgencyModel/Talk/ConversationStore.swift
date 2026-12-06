@@ -240,7 +240,7 @@ public final class ConversationStore {
     private func keptLine(_ pending: PendingMessage) -> String {
         if let failure = pending.failure, failure.isFinal { return Ja.Talk.Kept.failed(failure.reason) }
         guard pending.failure != nil || pending.nextAttemptAt != nil else { return Ja.Talk.Kept.sending }
-        let seconds = pending.nextAttemptAt.map { Int($0.timeIntervalSince(now()).rounded(.up)) } ?? 0
+        let seconds = pending.nextAttemptAt.map { WireNumber.rounded($0.timeIntervalSince(now()), .up) } ?? 0
         return Ja.Talk.Kept.retrying(nextInSeconds: max(seconds, 0))
     }
 

@@ -12,6 +12,8 @@ on:
       - 'crates/agency-proto/**'
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/config.toml'
       - 'testdata/vectors.json'
       - '.github/actions/**'
   workflow_dispatch:
@@ -21,10 +23,10 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
-  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
-  # the group, and the newer one replaces the one that waits.
-  group: android-protocol-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # A new push to a pull request cancels its older run. After a push to main one run goes on and one waits: a train's commits in between are replaced by the
+  # newest, and the run that has started is not cancelled, since it saves the caches of main at its end. A merge group, a run by hand and a call by another
+  # workflow are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: android-protocol-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'android-protocol' && 'main' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -61,36 +63,56 @@ jobs:
           key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-
-      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It is told where cargo builds (the cache joins
-      # the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's), and a run of main saves it.
+      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It names the crate's own workspace, since the
+      # cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
+      # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's); a run of main saves it.
       - uses: ./.github/actions/setup-rust
         with:
           shared-key: android-native
-          workspaces: . -> ../../_temp/android-native/cargo
+          workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
           components: rustfmt,clippy
-      - name: Install Android build and runtime packages
+      - name: Install Android build packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' \
-            'emulator' 'system-images;android-35;google_apis_ps16k;x86_64'
-      - name: Check the Rust boundary and build both APK variants
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      # The emulator and its 16 KB system image are for the runtime test at the end only: they download while Rust builds, the step after that waits
+      # for them and fails if their install did, and the emulator boots while Gradle builds the APKs.
+      - name: Start installing the emulator and its system image
+        run: |
+          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: its exit status is what the status file holds
+          nohup setsid bash -c '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;google_apis_ps16k;x86_64" \
+            > "$RUNNER_TEMP/emulator-install.log" 2>&1; echo $? > "$RUNNER_TEMP/emulator-install.status"' > /dev/null 2>&1 &
+      - name: Check the Rust boundary and build the native libraries
         run: |
           cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check
           cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features
           cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
-          python3 tools/build.py all
-      - name: Check size, ELF and ZIP alignment, and rejection tests
+          python3 tools/build.py native
+      - name: Wait for the emulator and its system image
         run: |
-          python3 tools/measure.py
-          python3 tools/test_measure.py
-          shellcheck tools/runtime.sh
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/emulator-install.status" ]; do sleep 2; done'
+          tr '\r' '\n' < "$RUNNER_TEMP/emulator-install.log" | grep -v '^\[' | tail -n 5
+          test "$(cat "$RUNNER_TEMP/emulator-install.status")" = 0
       - name: Enable KVM on the disposable hosted runner
         run: |
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
+      - name: Test the host bindings
+        run: python3 tools/build.py host
+      # It boots on one core while Gradle builds the APKs on the others: two cores of four for the boot slowed every Gradle task by half.
+      - name: Start the 16 KB emulator
+        run: tools/runtime.sh boot
+      - name: Build both APK variants
+        run: python3 tools/build.py android
+      - name: Check size, ELF and ZIP alignment, and rejection tests
+        run: |
+          python3 tools/measure.py
+          python3 tools/test_measure.py
+          shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
+          tools/test_install_retry.sh
       - name: Load and call JNA and Rust on 16 KB Android
-        run: tools/runtime.sh
+        run: tools/runtime.sh test
       - name: Keep measurements and test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

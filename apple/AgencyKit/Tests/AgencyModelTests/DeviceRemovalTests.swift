@@ -142,7 +142,15 @@ struct DeviceRemovalSenderTests {
             let text = try signedText(kind: .device, body: sent.change.json)
             #expect(Keys.own.publicKey.verifies(try #require(Data(base64Encoded: sent.signature)), over: text))
         }
-        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone"], "one confirmation for what the confirmation listed, not one for each org")
+        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone（2 つの組織で、まとめて署名します）"], "one confirmation for what the confirmation listed, not one for each org, and it says how many it signs")
+    }
+
+    @Test("the sheet names no count for a removal in one org")
+    func oneOrgSaysNoCount() async throws {
+        let devices = list([("acme", both)])
+        let signer = ReasonSigner()
+        _ = try await DeviceChangeSender(poster: RemovalPoster(devices), signer: signer).remove(try plan(for: Keys.phone, in: devices))
+        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone"])
     }
 
     @Test("a removal that cannot be made signs nothing and asks for nothing")

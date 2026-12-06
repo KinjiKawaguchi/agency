@@ -1,4 +1,4 @@
-"""scripts/ci/nextest-retry.sh runs the tests with cargo-nextest, records the flaky ones and then runs the doc tests (agency#2400), against a stand-in for cargo."""
+"""scripts/ci/nextest-retry.sh runs the tests with cargo-nextest, and records the flaky ones (agency#2400; the doc tests are a step of rust.yml, agency#2506), against a stand-in for cargo."""
 
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ case "$1 $2" in
       fail) printf '%s' "$FLAKY_JUNIT" > "$FAKE_STATE/work/target/nextest/ci/junit.xml"; exit 100;;
       build) exit 101;;
     esac;;
-  "test --doc") [ "$FAKE_MODE" != doctest-fails ] || exit 101; exit 0;;
 esac
 """
 
@@ -65,23 +64,17 @@ class TheRun(unittest.TestCase):
         (self.folder / 'flaky.txt').write_text('web: earlier\n')
         self.assertEqual(self.run_script('flaky')[1], 'web: earlier\nrust: a::flaky\n')
 
-    def test_a_test_that_failed_twice_fails_the_run_without_the_doc_tests(self) -> None:
-        status, _, calls = self.run_script('fail')
-        self.assertEqual(status, 100)
-        self.assertFalse(any(call.startswith('test --doc') for call in calls))
+    def test_a_test_that_failed_twice_fails_the_run(self) -> None:
+        self.assertEqual(self.run_script('fail')[0], 100)
 
     def test_a_build_that_fails_fails_the_run_and_leaves_the_stale_report_unread(self) -> None:
         status, report, _ = self.run_script('build')
         self.assertEqual((status, report), (101, ''))
 
-    def test_the_doc_tests_run_after_the_tests_with_the_same_arguments(self) -> None:
-        _, _, calls = self.run_script('ok')
-        self.assertEqual(calls, ['nextest run --profile ci --workspace --locked', 'test --doc --workspace --locked'])
-        self.assertEqual(self.run_script('ok', '-p', 'agency-core')[2][-2:], ['nextest run --profile ci -p agency-core', 'test --doc -p agency-core'])
-
-    def test_a_doc_test_that_fails_fails_the_run(self) -> None:
-        self.assertEqual(self.run_script('doctest-fails')[0], 101)
-
+    def test_the_run_is_nextest_alone_with_the_arguments_given(self) -> None:
+        # A part of rust.yml chooses its test targets; `cargo test --doc` refuses those, so the doc tests are a step of their own there.
+        self.assertEqual(self.run_script('ok')[2], ['nextest run --profile ci --workspace --locked'])
+        self.assertEqual(self.run_script('ok', '--workspace', '--test', 'a')[2][-1:], ['nextest run --profile ci --workspace --test a'])
 
 if __name__ == '__main__':
     unittest.main()

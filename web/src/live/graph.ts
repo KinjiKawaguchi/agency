@@ -2,7 +2,7 @@
 // other lately. The layout is a small force simulation (points push each other apart, lines pull their ends
 // together, each team gathers around a place of its own), written as pure steps so that a layout is the same
 // from the same input and can be tested.
-import type { TaggedEvent } from './stream'
+import type { TaggedEvent } from '../activity/stream'
 import { printable } from '../shared/printable'
 
 export interface Agent {

@@ -1,3 +1,4 @@
+import { at } from '../routes'
 import { CALL_MODULES, featureCalls } from './index'
 import type { Transport } from './transport'
 
@@ -23,5 +24,27 @@ describe('the calls of the features', () => {
     await calls.registerPushSubscription({ endpoint: 'https://push.example.com/a', p256dh: 'k', auth: 'a', label: 'Browser' } as never)
     await calls.removePushSubscription('abc')
     expect(sent).toEqual(['GET /api/push/vapid', 'POST /api/push/subscriptions', 'DELETE /api/push/subscriptions/{id}'])
+  })
+
+  it('ask the talk list to search with the words in the body and never in the address, and to move a read mark with the entry in the body', async () => {
+    const sent: Array<{ route: string; path: string; body: unknown }> = []
+    const recording: Transport = {
+      get: () => Promise.reject(new Error('not sent')),
+      post: <T,>(target: { route: string; path: string }, body?: unknown) => (sent.push({ route: target.route, path: target.path, body }), Promise.resolve(({ agents: [], unavailable: [], unread: 2 }) as T)),
+      remove: () => Promise.reject(new Error('not sent')),
+    }
+    const calls = featureCalls(recording)
+    await calls.searchConversations('the sign-in & more?')
+    expect(await calls.markConversationRead('acme', 'app', 'lead', 'c-0002')).toBe(2)
+    const search = at('POST /api/conversations/search')
+    const mark = at('POST /api/orgs/{org}/teams/{team}/conversations/{target}/read', { org: 'acme', team: 'app', target: 'lead' })
+    expect(sent).toEqual([
+      { ...search, body: { q: 'the sign-in & more?' } },
+      { ...mark, body: { through: 'c-0002' } },
+    ])
+    // The words are in the body: the path is the template's, with nothing of them in it.
+    expect(search.path).toBe(search.route.slice('POST '.length))
+    await expect(calls.markConversationRead('acme', 'app', '..', 'c-1')).rejects.toMatchObject({ status: 404 })
+    expect(sent).toHaveLength(2)
   })
 })

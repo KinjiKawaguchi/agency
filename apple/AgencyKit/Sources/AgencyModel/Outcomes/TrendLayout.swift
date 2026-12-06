@@ -1,3 +1,4 @@
+import AgencyAPI
 import Foundation
 
 /// Where the numbers of a KPI sit in a small plot of its period: across by the day each is as of, so that a day without a
@@ -38,6 +39,6 @@ enum OutcomeDay {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
-        return Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
+        return WireNumber.rounded(date.timeIntervalSince1970 / 86_400, .down)
     }
 }

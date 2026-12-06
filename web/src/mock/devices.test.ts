@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { addChangeFor, signChange } from '../device/changes'
 import { removeChangeFor } from '../device/removal'
 import { deviceKeyOf, generateKeyPair, type DeviceKey } from '../device/deviceKey'
