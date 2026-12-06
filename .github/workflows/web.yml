@@ -11,10 +11,18 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # The tests in two parts, each on a runner of its own (vitest --shard): the suite takes 3.5 minutes on one, and the job was the slowest of a pull request in
+    # 8 of the last 28 runs (agency#2400). The build and the weight check run in part 1 only.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     steps:
+      # Two commits deep: the checkout of a pull request is its merge commit, and its first parent is the base the growth is judged against.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
       - id: web
         name: Check for the web client
@@ -25,12 +33,22 @@ jobs:
           install: auto
       # On CI vitest runs a failing test twice more and writes down the ones that then pass (vitest.config.ts).
       - if: steps.web.outputs.present == 'true'
+        name: Run the tests of part ${{ matrix.part }}
         working-directory: web
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-web.txt
-        run: |
-          npm test
-          npm run build
+          PART: ${{ matrix.part }}
+        run: npm test -- --shard="${PART}/2"
+      - if: steps.web.outputs.present == 'true' && matrix.part == 1
+        name: Build the client
+        working-directory: web
+        run: npm run build
+      # What this pull request adds, against its base (web/README.md, Weight): the ceilings of `npm run build` are for what many pull requests add up
+      # to, and two pull requests that each fit them can be over them together; this holds each to its own growth, which no other pull request changes.
+      # A train draft is a pull request too: it is judged against the first parent of its own merge commit.
+      - if: steps.web.outputs.present == 'true' && matrix.part == 1 && github.event_name == 'pull_request'
+        name: Check what the pull request adds to the weight of the client
+        run: bash web/scripts/growth-against-base.sh
       - if: steps.web.outputs.present == 'true'
         name: Check that the tests left the tree as it was
         run: |

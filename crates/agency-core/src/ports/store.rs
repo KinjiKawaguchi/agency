@@ -2,6 +2,7 @@
 use super::{ConfigStore, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
+use crate::deprecated_handoffs::DeprecatedHandoffs;
 use crate::devices::DeviceRequestRecord;
 use crate::error::Result;
 use crate::invites::InviteRecord;
@@ -21,10 +22,12 @@ use std::collections::{BTreeMap, BTreeSet};
 /// another org's owner (`pending_root`).
 pub trait PendingRootStore {
     fn put_pending_root(&self, change: &crate::pending_root::PendingRootChange) -> Result<()>;
-    fn pending_roots(&self) -> Vec<crate::pending_root::PendingRootChange>;
+    /// Every root change held, or an error when the folder or a file in it cannot be read: nothing is left out silently.
+    fn pending_roots(&self) -> Result<Vec<crate::pending_root::PendingRootChange>>;
     fn remove_pending_root(&self, id: &str) -> Result<()>;
     fn put_waiting_join(&self, join: &crate::pending_root::WaitingJoin) -> Result<()>;
-    fn waiting_joins(&self) -> Vec<crate::pending_root::WaitingJoin>;
+    /// Every join that waits, or an error when the folder or a file in it cannot be read.
+    fn waiting_joins(&self) -> Result<Vec<crate::pending_root::WaitingJoin>>;
     fn remove_waiting_join(&self, org: &Id) -> Result<()>;
 }
 
@@ -57,7 +60,9 @@ pub trait OrgStore {
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
-    fn orgs(&self) -> Vec<SignedOrg>;
+    /// Every org of the node, or an error when the orgs cannot all be read: nothing is left out silently. A node with
+    /// no orgs yet has none.
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>>;
     /// One version of an org's definition, from the history this node kept.
     fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;
     /// Notes when this node took a version that starts a recovery, by its own clock.
@@ -169,12 +174,13 @@ pub trait AppliedLog {
 
 pub trait OutboxStore {
     fn put_parcel(&self, parcel: &Parcel) -> Result<()>;
-    fn pending_parcels(&self) -> Vec<Parcel>;
+    /// Every parcel in the outbox, or an error when the folder or a file in it cannot be read.
+    fn pending_parcels(&self) -> Result<Vec<Parcel>>;
     fn remove_parcel(&self, id: &str) -> Result<()>;
     /// Moves a parcel the receiver refused out of the outbox, keeping it for people to read.
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
-    /// Parcels the receiver refused.
-    fn refused_parcels(&self) -> Vec<Parcel>;
+    /// Parcels the receiver refused, or an error when the folder or a file in it cannot be read.
+    fn refused_parcels(&self) -> Result<Vec<Parcel>>;
 }
 
 /// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
@@ -313,8 +319,8 @@ pub trait GuestStore {
     fn guest(&self, email: &str) -> Option<crate::guests::Guest>;
     fn put_guest(&self, guest: &crate::guests::Guest) -> Result<()>;
     fn remove_guest(&self, email: &str) -> Result<()>;
-    /// Every guest record this node keeps.
-    fn guests(&self) -> Vec<crate::guests::Guest>;
+    /// Every guest record this node keeps, or an error when the folder or a file in it cannot be read.
+    fn guests(&self) -> Result<Vec<crate::guests::Guest>>;
     /// The keys of the requests a guest was told of, like `notified` for the owner; `None` before its first pass.
     fn guest_notified(&self, guest: &agency_proto::client::GuestRef) -> Option<Vec<String>>;
     fn save_guest_notified(
@@ -330,6 +336,12 @@ pub trait GuestStore {
 pub trait ClientsSeenStore {
     fn clients_seen(&self) -> ClientsSeen;
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
+}
+
+/// How often the deprecated form of the app handoff was used (`deprecated_handoffs`), kept in the data directory.
+pub trait DeprecatedHandoffStore {
+    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs>;
+    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()>;
 }
 
 pub trait ReplicaStore {
@@ -354,6 +366,20 @@ pub trait PluginStore {
     /// read, which must never be written over.
     fn plugin_state(&self) -> Result<crate::plugins::PluginState>;
     fn save_plugin_state(&self, state: &crate::plugins::PluginState) -> Result<()>;
+    /// The last good answer of an attachment, none when none is kept, and an error when one is kept that cannot be
+    /// read.
+    fn plugin_answer(
+        &self,
+        attachment: &crate::plugins::AttachmentOf,
+    ) -> Result<Option<crate::plugins::KeptAnswer>>;
+    /// Keeps it in place of the one before, which a reader sees whole until the new one is.
+    fn save_plugin_answer(
+        &self,
+        attachment: &crate::plugins::AttachmentOf,
+        kept: &crate::plugins::KeptAnswer,
+    ) -> Result<()>;
+    /// Takes it away; none kept is no error.
+    fn remove_plugin_answer(&self, attachment: &crate::plugins::AttachmentOf) -> Result<()>;
 }
 
 pub trait Store:
@@ -375,6 +401,7 @@ pub trait Store:
     + AboutStore
     + BoundReaderStore
     + ClientsSeenStore
+    + DeprecatedHandoffStore
     + OwnOriginStore
     + GuestStore
     + AuditStore
@@ -403,6 +430,7 @@ impl<
             + AboutStore
             + BoundReaderStore
             + ClientsSeenStore
+            + DeprecatedHandoffStore
             + OwnOriginStore
             + GuestStore
             + AuditStore

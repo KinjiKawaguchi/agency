@@ -3,10 +3,12 @@
   "description": [
     "Dependency updates for this repository (Cargo, npm, GitHub Actions, Swift packages, XcodeGen packages).",
     "Ordinary updates wait 3 days after a release and come grouped by ecosystem. For Cargo and npm an update whose registry gives no release time waits to be offered, instead of skipping the wait.",
-    "A patch or minor update is merged by Renovate itself once the required checks pass (not GitHub's auto-merge, which this repository does not enable). A person reads and merges the rest: a major update, a minor update of a crate before 1.0 (it may break its interface), the build tools that write the web page, the rust-toolchain action, the actions the release workflows use, and the weekly lock file refresh.",
+    "A patch or minor update is merged by the merge queue, as every pull request is: where Renovate would have merged it (the rules below), it puts the label merge-by-queue on it (automergeType label), and pr.yml (job renovate-go, scripts/ci/renovate_go.py) gives the go once the required checks pass. Renovate does not merge, and GitHub's auto-merge is not enabled: a merge made outside the queue moves main under the pull requests being tested together. A person reads and merges the rest: a major update, a minor update of a crate before 1.0 (it may break its interface), the build tools that write the web page, the rust-toolchain action, the actions the release workflows use, and the weekly lock file refresh.",
     "The RustCrypto crates come in one pull request, since they move to the same traits together and fail to build one by one.",
     "A security fix skips the wait and is labeled security, but a person reads it before it merges; none merges by itself.",
-    "Every GitHub Action stays pinned to a commit SHA with its tag in a comment. A branch that Renovate merges itself (a patch or minor update) is rebased when it falls behind main, so that what it merges was tested on today's main. The branches a person merges are rebased only when they conflict, since the merge daemon tests each of them on today's main before it merges."
+    "Every GitHub Action stays pinned to a commit SHA with its tag in a comment. A branch is rebased only when it conflicts: the merge daemon tests each pull request on today's main before it merges, and a rebase by Renovate would only void the go.",
+    "A branch of Renovate that fails the same judged job in the same step on two pushes in a row, while main is not red, is labeled stop-updating by pr.yml (job renovate-stop, scripts/ci/renovate_stop.py) with a comment that says what failed: Renovate stops rebasing it, since a bump that needs a change in the repository does not pass by being rebased. Removing the label (after the fix is on main) lets Renovate update it again; nothing removes it by itself.",
+    "The go is not given to a pull request with the label hold or stop-updating, nor to one with a commit that is not Renovate's. To let Renovate merge its pull requests itself again, remove automergeType and automergeLabel, set rebaseWhen to auto, and remove the job renovate-go and the workflow renovate-go.yml."
   ],
   "extends": [
     "config:recommended",
@@ -23,7 +25,10 @@
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "automergeStrategy": "squash",
   "platformAutomerge": false,
-  "rebaseWhen": "auto",
+  "rebaseWhen": "conflicted",
+  "automergeType": "label",
+  "automergeLabel": "merge-by-queue",
+  "stopUpdatingLabel": "stop-updating",
   "prConcurrentLimit": 6,
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
@@ -41,6 +46,50 @@
     "automerge": false
   },
   "packageRules": [
+    {
+    "description": "Compose BOM 2026.12.00 requires Android Gradle Plugin 9.1.0 and compile SDK 37.1; see agency#2541 for the coordinated Android toolchain migration before enabling this update.",
+      "matchPackageNames": [
+        "androidx.compose:compose-bom"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2680 (and agency#2541 for the Compose BOM) for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
+      "matchPackageNames": [
+        "androidx.lifecycle:**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The Robolectric android-all-instrumented jar follows the Robolectric release SDK table; do not offer it alone, because its version and checksum pin must change with a compatible Robolectric bump.",
+      "matchPackageNames": [
+        "org.robolectric:android-all-instrumented"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "A major JDK update fails every Android job, because the Gradle wrapper (8.14) cannot run on Java 25; see agency#2680 for the migration to Gradle 9.1 or newer before enabling this update.",
+      "matchPackageNames": [
+        "java-jdk"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The Kotlin Gradle plugins (android, jvm, compose, serialization, and the Kotlin Gradle plugin itself) are released together at one version: one pull request moves them all, so the four lines in android/build.gradle.kts never differ. The kotlinx libraries have their own versions and are not in it.",
+      "matchPackageNames": [
+        "org.jetbrains.kotlin.**",
+        "org.jetbrains.kotlin:kotlin-gradle-plugin"
+      ],
+      "groupName": "Kotlin Gradle plugins",
+      "groupSlug": "kotlin"
+    },
     {
       "description": "A patch or minor update merges when the required checks pass. The rules below that say otherwise (a crate before 1.0, the web build tools, the release actions) come later and win.",
       "matchUpdateTypes": [
@@ -238,6 +287,19 @@
         "ubuntu"
       ],
       "allowedVersions": "/^22\\.04$/"
+    },
+    {
+      "description": "The desktop app keeps libc below 0.2.190 (the `=0.2.183` pin in desktop/crates/inbox-prototype/Cargo.toml): GPUI, at the zed revision the desktop builds, brings async-tar 0.5, whose xattr 0.2 uses the Linux ENOATTR alias that libc 0.2.190 removed, so a newer libc does not build. It ends when GPUI moves to zed a1230fc5847e or later (async-tar 0.6, xattr 1.6), agency#2561: then the pin and this rule go together (scripts/test/test_desktop_libc_hold.py fails until they do).",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchFileNames": [
+        "desktop/**"
+      ],
+      "matchPackageNames": [
+        "libc"
+      ],
+      "allowedVersions": "<0.2.190"
     }
   ]
 }

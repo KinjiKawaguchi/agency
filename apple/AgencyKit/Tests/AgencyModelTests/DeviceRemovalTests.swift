@@ -81,7 +81,8 @@ struct DeviceRemovalPlanTests {
         #expect(Ja.Devices.Remove.button == "外す" && Ja.Devices.Remove.buttonFor("Old phone") == "Old phoneを外す")
         #expect(Ja.Devices.Remove.confirm == "このアプリを外す" && Ja.Devices.Remove.cancel == "キャンセル" && Ja.Devices.Remove.removing == "外しています…")
         #expect(Ja.Devices.Remove.removed("Old phone") == "Old phoneを外しました。二度と署名できません。")
-        #expect(Ja.Devices.Remove.failed("no") == "ブラウザやアプリを外せませんでした: no")
+        #expect(Ja.Devices.Remove.failed == "ブラウザやアプリを外せませんでした。")
+        #expect(Ja.Devices.Remove.failed(because: "no") == "ブラウザやアプリを外せませんでした。no", "what happened follows the sentence with no colon of its own")
         #expect(Ja.Devices.Remove.pendingRoot(command: "agency root-sign") == "ここでは外すことをリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。")
     }
 }
@@ -142,7 +143,15 @@ struct DeviceRemovalSenderTests {
             let text = try signedText(kind: .device, body: sent.change.json)
             #expect(Keys.own.publicKey.verifies(try #require(Data(base64Encoded: sent.signature)), over: text))
         }
-        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone"], "one confirmation for what the confirmation listed, not one for each org")
+        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone（2 つの組織で、まとめて署名します）"], "one confirmation for what the confirmation listed, not one for each org, and it says how many it signs")
+    }
+
+    @Test("the sheet names no count for a removal in one org")
+    func oneOrgSaysNoCount() async throws {
+        let devices = list([("acme", both)])
+        let signer = ReasonSigner()
+        _ = try await DeviceChangeSender(poster: RemovalPoster(devices), signer: signer).remove(try plan(for: Keys.phone, in: devices))
+        #expect(signer.reasons == ["ブラウザやアプリを外す: Old phone"])
     }
 
     @Test("a removal that cannot be made signs nothing and asks for nothing")
@@ -342,6 +351,27 @@ struct DeviceRemovalStoreTests {
         #expect(!failedStore.didRemoveThisDevice && failedStore.removalFailures.count == 1)
     }
 
+    @Test("a failed removal says what the node answered in the web's words, and quotes its reason only for a refusal of the change")
+    func failureByTheNodesAnswer() async throws {
+        let twoOrgs = list([("acme", both)])
+        let cases: [(Error, String)] = [
+            (NodeError.http(status: 409, message: "a change is held"), Ja.Devices.Remove.failed + Ja.Failure.Write.refused("a change is held")),
+            (NodeError.http(status: 403, message: "not yours"), Ja.Devices.Remove.failed + Ja.Failure.Write.forbidden),
+            (NodeError.http(status: 502, message: "bad gateway"), Ja.Devices.Remove.failed + Ja.Failure.Write.couldNotAnswer),
+            (NodeError.busy(status: 429, message: "slow down", retryAfter: 5), Ja.Devices.Remove.failed + Ja.Failure.Write.busy),
+            (URLError(.notConnectedToInternet), Ja.Devices.Remove.failed + Ja.Failure.Write.unreachable),
+        ]
+        for (error, line) in cases {
+            let remover = ScriptedRemover()
+            remover.set(.failure(error))
+            let store = store(ListSource(twoOrgs), remover)
+            await store.refresh()
+            let target = try row(store, Keys.phone)
+            await store.remove(target)
+            #expect(store.removalFailures[target.id] == line, "\(error)")
+        }
+    }
+
     @Test("a removal the root's node holds is said as asked and kept on the device's row, and is not asked for again")
     func pending() async throws {
         let source = ListSource(list([("acme", both)]))
@@ -398,10 +428,10 @@ struct DeviceRemovalStoreTests {
         await store.refresh()
         let target = try row(store, Keys.phone)
         await store.remove(target)
-        #expect(store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした: no such device" && store.removedNotice == nil)
+        #expect(store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした。ノードが受け付けませんでした: 「no such device」" && store.removedNotice == nil)
         remover.set(.failure(DeviceChangePartlyAnswered(answered: [DeviceChangeResult(outcome: .pending, message: nil)], cause: NodeError.http(status: 403, message: "refused"))))
         await store.remove(target)
-        #expect(store.removalNotes[target.id] != nil && store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした: refused")
+        #expect(store.removalNotes[target.id] != nil && store.removalFailures[target.id] == "ブラウザやアプリを外せませんでした。このノードでは、この操作は許されていません。", "a 403 says it is not allowed, and does not quote the node")
     }
 
     @Test("a removal the client does not make is refused in words and nothing is asked of the node")

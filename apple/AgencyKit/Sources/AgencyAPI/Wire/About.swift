@@ -52,6 +52,12 @@ public struct About: Decodable, Equatable, Sendable {
         case teamNodeNotices
         /// A request may carry an `explanation` (what a reader who knows nothing of the team needs to decide, as parts the app draws); `context` says the same as text.
         case richRequests
+        /// The node serves the weekly budget of every unit and what each has given to the units below it (`GET /api/orgs/<org>/budget`).
+        case unitBudgets
+        /// The node keeps a read mark for each conversation and counts the new replies (`unread`; `POST .../conversations/<target>/read`).
+        case conversationUnread
+        /// The node searches the names, the teams and the kept messages of the conversations (`POST /api/conversations/search`).
+        case conversationSearch
     }
 }
 

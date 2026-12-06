@@ -46,7 +46,8 @@ internal class HostDecisions(
     private val outbox = DecisionOutbox(scope, initial.session, store, current, ::authorized, ::sign,
         { checked -> withContext(io) { node.sendDecision(checked.submission) } }, clock, io)
     val session = DecisionSession(initial, jobs, ::submit, saveConfirmation, clock,
-        onDiscard = { command -> outbox.discard(command) })
+        onDiscard = { command -> outbox.discard(command) },
+        canSendNow = { command -> current() && command.response.key.org in readyOrgs })
 
     suspend fun inspectDisconnect(complete: (Set<String>?) -> Unit) = outbox.inspectDisconnect { kept ->
         val unfinished = session.state.recent.filter { it.result == null }.map { it.command.id }
@@ -68,6 +69,7 @@ internal class HostDecisions(
         requireCurrent()
         session.change(session.state.copy(recent = session.state.recent.filterNot { it.command.id in removed }))
         readyOrgs = contexts.keys.toSet()
+        session.wake()
         val waiting = session.state.recent.filter { it.command.response.key.org in readyOrgs &&
             (it.result as? DecisionResult.Retryable)?.kind == RetryKind.SIGN_IN }
         signedIn = signedIn + waiting.map { it.command.id }

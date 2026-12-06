@@ -1,13 +1,14 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Navigate, useNavigate } from '@tanstack/react-router'
 import { useApi } from '../api/context'
-import { aboutQuery, meQuery, orgChartQuery } from '../api/queries'
+import { aboutQuery, meQuery } from '../api/queries'
+import { orgChartQuery } from '../api/lazyQueries/chart'
 import { useI18n } from '../i18n'
 import { Region } from '../shared/Region'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { INDENT } from './unitModel'
 import { PersonPage } from './person/PersonPage'
-import { UnitPage } from './UnitPage'
+import { UnitPage, type AskedTask } from './UnitPage'
 import { UnitTree } from './UnitTree'
 import { tabOf, type UnitTab } from './unitTabs'
 import { useAgentStates } from './useAgentStates'
@@ -30,6 +31,10 @@ interface Props {
   assignee?: unknown
   /** The member whose page is open, if the address names one. */
   person?: unknown
+  /** The task the tasks tab opens with (`?task=`), the member who holds it and whose page asked for it (`?heldBy=`) and the unit that page was opened from (`?via=`). */
+  task?: unknown
+  heldBy?: unknown
+  via?: unknown
 }
 
 /** The shape of the tree while it is read: only the count is a value, so only it is a bar; the rows are bars of the real shape, a level apart. */
@@ -50,7 +55,7 @@ function UnitsSkeleton() {
   )
 }
 
-function UnitsOfOrg({ org, unit, tab, person, assignee }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined }) {
+function UnitsOfOrg({ org, unit, tab, person, assignee, asked }: { org: string; unit: string | undefined; tab: UnitTab; person: string | undefined; assignee: string | undefined; asked: AskedTask }) {
   const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
@@ -72,7 +77,7 @@ function UnitsOfOrg({ org, unit, tab, person, assignee }: { org: string; unit: s
         <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
       </div>
       <div className="units-detail">
-        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} />}
+        {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />}
       </div>
     </div>
   )
@@ -107,7 +112,7 @@ function OrgSelect({ orgs, value }: { orgs: ReadonlyArray<{ id: string; label: s
 }
 
 /** The org screen: the tree of units of an org, the left side, and the page of the unit that is open, the right side (agency#1514). */
-export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person: namedPerson, assignee: namedAssignee }: Props) {
+export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person: namedPerson, assignee: namedAssignee, task, heldBy, via }: Props) {
   const org = textOf(named)
   const tab = tabOf(namedTab)
   const { t } = useI18n()
@@ -128,7 +133,7 @@ export function UnitsPage({ org: named, unit, tab: namedTab, legacyUnit, person:
             <p className="muted">{t.orgUnits.empty.text}</p>
           </div>
         ) : about.capabilities.includes('orgChart') ? (
-          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} />
+          <UnitsOfOrg org={chosen} unit={unit} tab={tab} person={textOf(namedPerson)} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} />
         ) : (
           <OldNode />
         )}

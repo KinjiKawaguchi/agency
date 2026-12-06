@@ -27,6 +27,7 @@ use agency_adapters::metrics::calls::{TimedGh, TimedNotifier, TimedPeers, TimedR
 use agency_adapters::metrics::serve::record_request;
 use agency_adapters::metrics::Recorder;
 use agency_adapters::peers::HttpPeers;
+use agency_adapters::plugin_runner::CommandPlugins;
 use agency_adapters::refusal_log::RefusalLog;
 use agency_adapters::root_keys::FileRootKeys;
 use agency_adapters::runtime::CommandRuntime;
@@ -173,6 +174,8 @@ pub struct Opened {
     launch: Option<Launch>,
     logger: Logger,
     recorder: Recorder,
+    /// Runs the commands of `plugins` of `config.json`, one plugin at a time and a few at once.
+    plugins: Arc<CommandPlugins>,
 }
 
 /// A node signs people in from outside in one way, `access` or `oidc`, never both, and with a setting that is
@@ -223,15 +226,16 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .map_err(anyhow::Error::msg)?;
     agency_core::config::check_plugins(&config.plugins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
-    // A team's talk setting that is wrong turns messages off for that team only; the node starts and says why.
+    // A team's talk setting that is wrong turns messages off for that team only, while the org's definition sets none
+    // (`agency status` reads both); the node starts and says why.
     for problem in config
         .teams
         .iter()
-        .filter_map(agency_core::config::HostedTeam::talk_problem)
+        .filter_map(|team| team.talk_problem(None))
     {
         logger.warn(
             "talk",
-            &format!("the owner's messages to its agents are off: {problem}"),
+            &format!("the owner's messages to its agents are off unless the org's definition sets the team's talk: {problem}"),
         );
     }
     let recorder = Recorder::new(data_dir.join("metrics"), clock.clone());
@@ -288,6 +292,10 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         node.set_build(build);
     }
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
+    let plugins = Arc::new(CommandPlugins::new(
+        &data_dir,
+        logger.sink(LogLevel::Warn, "plugins"),
+    ));
     Ok(Opened {
         node,
         data_dir,
@@ -297,11 +305,15 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         launch,
         logger,
         recorder,
+        plugins,
     })
 }
 
 /// How long the delivery connectors wait before looking again at a day that is not settled.
 const CONNECTOR_RETRY: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long after a pass of plugin reads the node looks again for one that is due. Every attachment is read at most
+/// every 300 seconds, so this is how late a due read may start.
+const PLUGIN_TICK: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The built web client (`web/dist`), embedded at compile time. Empty when it was not built.
 #[derive(rust_embed::RustEmbed)]
@@ -321,6 +333,42 @@ impl Opened {
     /// The node's log.
     pub fn logger(&self) -> &Logger {
         &self.logger
+    }
+
+    /// Describes every plugin of `config.json` (see `agency_core::plugins::describe_all`). `Err` names the entry whose
+    /// settings its plugin does not take, and then the node does not start.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        agency_core::plugins::describe_all(&self.node, self.plugins.as_ref())
+            .await
+            .map_err(anyhow::Error::msg)
+    }
+
+    /// Reads every plugin attachment that is due (see `agency_core::plugins::read_due`), to its end, and answers how
+    /// many it read.
+    pub async fn read_plugins(&self) -> agency_core::error::Result<usize> {
+        agency_core::plugins::read_due(&self.node, self.plugins.as_ref()).await
+    }
+
+    /// Reads the attachments that are due, again and again, `PLUGIN_TICK` after each pass has ended. A pass that cannot
+    /// read the switches and attachments is said in the log once, until one can again.
+    pub fn start_plugin_reads(&self) {
+        let node = self.node.clone();
+        let plugins = Arc::clone(&self.plugins);
+        let log = self.logger.sink(LogLevel::Warn, "plugins");
+        tokio::spawn(async move {
+            let mut said = false;
+            loop {
+                match agency_core::plugins::read_due(&node, plugins.as_ref()).await {
+                    Ok(_) => said = false,
+                    Err(error) if !said => {
+                        log(&format!("the plugins could not be read: {error}"));
+                        said = true;
+                    }
+                    Err(_) => {}
+                }
+                tokio::time::sleep(PLUGIN_TICK).await;
+            }
+        });
     }
 
     /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
@@ -448,6 +496,13 @@ impl Opened {
     ) -> anyhow::Result<Router> {
         // A node that answers requests never waits on a command's lock of an org's versions.
         self.node.serves();
+        // A node that serves counts the uses of the deprecated app handoff from now on (`agency status` shows them).
+        if let Err(error) = agency_core::deprecated_handoffs::start_counting(&self.node) {
+            self.logger.warn(
+                "start",
+                &format!("the deprecated handoffs are not counted: {error}"),
+            );
+        }
         let access = self.access()?;
         let is_public = access.is_some();
         let api = ClientApi {
@@ -462,6 +517,9 @@ impl Opened {
             client_notes: Default::default(),
             handoff: handoff::Codes::default(),
             claim_attempts: Default::default(),
+            diagnostics: Arc::new(agency_adapters::diagnostics::FileDiagnostics::new(
+                &self.data_dir,
+            )),
         };
         let refusals = RefusalLog::new(self.logger.sink(LogLevel::Warn, "refused"));
         let app = server::router_with_log(self.node.clone(), refusals)

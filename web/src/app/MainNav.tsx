@@ -1,13 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect } from 'react'
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
 import { useWaiting } from '../desk/useWaitingCount'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { Face } from '../people/Face'
+import { useRead } from '../reading/useRead'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
@@ -36,10 +35,11 @@ function nameOf(group: Group, count: NavCount | undefined, t: Messages): string 
 /** The viewer's face at the foot of the rail: it opens the account's row of the settings. */
 export function AccountFace() {
   const api = useApi()
-  const me = useQuery(meQuery(api)).data
-  return me === undefined ? null : (
-    <Link className="me-face" to="/settings" search={{ item: 'account' }} aria-label={me.account.label} title={me.account.label}>
-      <Face label={me.account.label} kind="human" size="sm" />
+  const me = useRead(meQuery(api))
+  // Only an answer has a face to show: while the read is made, or when it failed, the foot of the rail is empty.
+  return me.status !== 'complete' ? null : (
+    <Link className="me-face" to="/settings" search={{ item: 'account' }} aria-label={me.value.account.label} title={me.value.account.label}>
+      <Face label={me.value.account.label} kind="human" size="sm" />
     </Link>
   )
 }

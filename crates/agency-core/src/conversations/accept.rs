@@ -4,6 +4,7 @@
 //! that the team runs here; its freshness; that the member is the team's owner; that its id was not taken before; the
 //! rate; and that the team's runtime offers that agent now. Only then is the runtime given its words.
 use super::{refusal, store, with_state, ConversationRecord, MessageState, RecordEntry};
+use crate::agent_keys::mapping_here;
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -12,7 +13,7 @@ use crate::unseen;
 use crate::views;
 use agency_proto::clock::Duration;
 use agency_proto::conversation::RuntimeMessage;
-use agency_proto::org::{printable, Person, SignedOrg};
+use agency_proto::org::{printable, OrgDefinition, Person, SignedOrg};
 use agency_proto::view::PersonKind;
 use agency_proto::{Custody, Id, Kind, Message, Signed, Timestamp};
 
@@ -113,7 +114,7 @@ fn checked(
         return Err(Error::bad_request(refusal::NOT_FRESH));
     }
     check_owner(&hosted, &person.id)?;
-    check_custody(&hosted, custody)?;
+    check_custody(&hosted, &doc.body, custody)?;
     Ok((hosted, doc, person))
 }
 
@@ -149,10 +150,11 @@ fn signer<'a>(
     }
 }
 
-/// Only a device whose key is kept as the team takes (`talk.custody`, the hardware only by default) writes to its
-/// agents: no key a file holds, whoever's it is. The owner is told why, so they write from a device that may.
-fn check_custody(hosted: &HostedTeam, custody: Custody) -> Result<()> {
-    let taken = hosted.talk_custody().map_err(|why| {
+/// Only a device whose key is kept as the team takes (`talk.custody`, the org's definition's when it sets it, the
+/// hardware only by default) writes to its agents: no key a file holds, whoever's it is. The owner is told why, so they
+/// write from a device that may. The definition is read at each message, so a change of it needs no restart.
+fn check_custody(hosted: &HostedTeam, definition: &OrgDefinition, custody: Custody) -> Result<()> {
+    let taken = hosted.talk_custody(Some(definition)).map_err(|why| {
         Error::new(
             ErrorKind::Forbidden,
             format!("{}: {why}", refusal::TAKES_NONE),
@@ -216,6 +218,9 @@ fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<(
 
 /// The team's runtime offers that agent now: a participant of kind `agent` whose `talkWith` is the message's `to`.
 pub(crate) async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
+    if mapping_here(node, &hosted.org, &hosted.team, to).is_removed() {
+        return Err(Error::not_found(refusal::NO_AGENT));
+    }
     let view = views::runtime_view(node, hosted).await?;
     let is_offered = view
         .people

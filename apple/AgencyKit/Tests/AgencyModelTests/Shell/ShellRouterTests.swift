@@ -15,12 +15,12 @@ struct ShellRouterTests {
         try #require(NotificationLink(userInfo: ["agency": keys]))
     }
 
-    @Test("it starts on the desk, with nothing to open, on the chart page")
+    @Test("it starts on the desk, with nothing to open, on the page of units")
     func start() {
         let router = ShellRouter(standing: .member)
         #expect(router.tab == .desk)
         #expect(router.openItemID == nil)
-        #expect(router.organizationPage == .orgChart)
+        #expect(router.organizationPage == .units)
     }
 
     @Test("a push for a held root change opens the desk, from any screen, and opens no request")
@@ -141,7 +141,7 @@ struct ShellRouterTests {
         let router = ShellRouter(standing: .member)
         router.open(try link(["type": "root", "org": "acme", "id": "h-1"]))
         router.open(try link(["org": "acme", "team": "app", "request": "r-1"]))
-        #expect(router.openConversation == nil && router.organizationPage == .orgChart)
+        #expect(router.openConversation == nil && router.organizationPage == .units)
     }
 
     @Test("a banner for a request opens that request on the desk, from any screen")
@@ -163,13 +163,13 @@ struct ShellRouterTests {
         #expect(router.openItemID == nil)
     }
 
-    @Test("a banner for a participant or blocked work opens the participants page of the organization tab, whichever page was open")
-    func peopleBanner() {
+    @Test("a banner for a participant or blocked work opens that unit on the page of units, whichever page was open")
+    func unitBanner() {
         let router = ShellRouter(standing: .member)
-        router.organizationPage = .orgChart
-        router.open(banner(.participant, .people))
+        router.organizationPage = .costs
+        router.open(banner(.participant, .unit(UnitRoute(org: "acme", unit: "app"))))
         #expect(router.tab == .organization)
-        #expect(router.organizationPage == .people)
+        #expect(router.organizationPage == .units && router.unitToOpen == UnitRoute(org: "acme", unit: "app"))
     }
 
     @Test("a banner for a device opens the devices row of the settings entry, from whatever screen is open")
@@ -217,7 +217,7 @@ struct ShellRouterTests {
         }
         #expect(AppTab.allCases == [.desk, .talk, .organization, .settings])
         #expect(AppTab.allCases.map(\.title) == ["インボックス", "会話", "組織", "設定"])
-        #expect(OrganizationPage.allCases.map(\.title) == [Ja.Tabs.orgChart, Ja.OrgUnits.title, Ja.Tabs.tickets, Ja.Tabs.people, Ja.Tabs.overview, Ja.Tabs.results])
+        #expect(OrganizationPage.allCases.map(\.title) == [Ja.OrgUnits.title, Ja.Tabs.costs])
     }
 
     @Test("the settings entry is the settings: it opens on the list, closes to the inbox, and forgets the row that was open")
@@ -276,29 +276,10 @@ struct ShellRouterTests {
     func clearDeskScope() {
         let router = ShellRouter(standing: .member)
         router.openDesk(on: TeamScope(org: "acme", team: "web"))
-        router.organizationPage = .people
+        router.organizationPage = .costs
         #expect(router.deskScope != nil, "a page of another tab does not clear it while it is not the desk's")
         router.clearDeskScope()
         #expect(router.deskScope == nil && router.tab == .desk)
-    }
-
-    @Test("a viewer who does not have the results is taken to the desk by a link to them, and no org is kept for the day they have them")
-    func resultsForAGuest() {
-        let router = ShellRouter(standing: .guest(GuestRef(member: "erin", org: "acme")))
-        router.openResults(of: "acme")
-        #expect(router.tab == .desk && router.resultsOrg == nil)
-        router.standing = .member
-        #expect(router.resultsOrg == nil && router.tab == .desk)
-    }
-
-    @Test("the results opened on an org: the results page of the organization and the org, and the org stays until the results have taken it")
-    func openResultsOnAnOrg() {
-        let router = ShellRouter(standing: .member)
-        router.tab = .desk
-        router.openResults(of: "acme")
-        #expect(router.tab == .organization && router.organizationPage == .results && router.resultsOrg == "acme")
-        router.tab = .desk
-        #expect(router.resultsOrg == "acme", "going elsewhere first does not take it: the results screen does")
     }
 
     @Test("a unit opened from a link: the page of units of the organization and the unit, and the unit stays until the page has taken it")

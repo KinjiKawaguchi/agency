@@ -31,6 +31,7 @@ pub async fn org_progress(node: &Node, org: &Id, days: Option<u32>) -> Result<Or
     )
     .await;
     let evaluation = evaluation?;
+    let funding = funding?;
     let config = node.config();
     let thresholds = config
         .funding

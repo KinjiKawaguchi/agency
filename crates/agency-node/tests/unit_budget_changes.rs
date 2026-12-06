@@ -9,6 +9,7 @@ use agency_core::unit_budget_changes::{self, UnitBudgetAnswer, UnitBudgetChange}
 use agency_core::units::set_budgets;
 use agency_core::ErrorKind;
 use agency_proto::org::{Allocation, TeamPlan};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::Id;
 use common::access::{access_token, PUBLIC_HOST};
@@ -233,9 +234,11 @@ async fn a_request_the_definition_cannot_take_is_refused_at_once_with_its_reason
     let refused = |change| request(&alice, change).unwrap_err();
     let same = refused(set("web", 300));
     assert_eq!(same.kind, ErrorKind::Conflict, "the budget it has");
+    assert_eq!(same.code, Some(RefusalCode::BudgetAlreadySet));
     assert!(same.message.contains("already has"), "{}", same.message);
     let none = refused(clear("studio"));
     assert_eq!(none.kind, ErrorKind::Conflict, "no budget to take away");
+    assert_eq!(none.code, Some(RefusalCode::BudgetNotSet));
     assert!(
         none.message.contains("has no weekly budget"),
         "{}",
@@ -294,7 +297,7 @@ async fn a_held_change_is_checked_again_when_it_is_signed() {
 
 /// The held change `handle` as its file is.
 fn held_file(alice: &Running, handle: &str) -> pending_root::PendingRootChange {
-    let all = alice.node.store().pending_roots();
+    let all = alice.node.store().pending_roots().unwrap();
     all.into_iter().find(|one| one.id == handle).unwrap()
 }
 
@@ -440,7 +443,7 @@ async fn budget_changes_share_the_limit_of_the_owners_app() {
         refused.message
     );
     let key = agency_proto::AccountKey::from_seed([0x41; 32]);
-    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await;
+    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await.unwrap();
     assert_eq!(
         held_ids(&alice).len(),
         MOST_HELD_AIMS_PER_ORG + 1,
@@ -635,22 +638,23 @@ async fn the_route_refuses_what_the_request_refuses_with_the_status_the_protocol
         "not whole"
     );
     assert_eq!(post(SET, json!({})).await.0, 400, "no budget");
+    let (status, above) = post(SET, json!({ "weeklyBudgetUsd": 1_000_001 })).await;
+    assert_eq!(status, 400, "above the most");
+    assert_eq!(above["code"], "budgetAboveLimit");
     assert_eq!(
-        post(SET, json!({ "weeklyBudgetUsd": 1_000_001 })).await.0,
-        400,
-        "above the most"
+        post(SET, json!({})).await.1["code"],
+        "invalid",
+        "a body that is no budget"
     );
     assert_eq!(
         post(CLEAR, json!({ "weeklyBudgetUsd": 1 })).await.0,
         400,
         "nothing in a clear"
     );
-    assert_eq!(
-        post(CLEAR, json!({})).await.0,
-        409,
-        "no budget to take away"
-    );
-    let (status, _) = call(
+    let (status, none) = post(CLEAR, json!({})).await;
+    assert_eq!(status, 409, "no budget to take away");
+    assert_eq!(none["code"], "budgetNotSet");
+    let (status, answer) = call(
         &alice,
         "/api/orgs/acme/units/app/budget",
         OWNER,
@@ -658,6 +662,10 @@ async fn the_route_refuses_what_the_request_refuses_with_the_status_the_protocol
     )
     .await;
     assert_eq!(status, 409, "a unit with a plan");
+    assert_eq!(
+        answer["code"], "conflict",
+        "a refusal with no reason of its own in the list says the generic code"
+    );
     for path in [
         "/api/orgs/acme/units/nonesuch/budget",
         "/api/orgs/nonesuch/units/web/budget",

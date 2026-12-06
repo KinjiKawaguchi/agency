@@ -95,7 +95,7 @@ pub async fn record_all(node: &Node) -> Result<()> {
     let account = node.account();
     for doc in node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.member(&account).is_some())
     {

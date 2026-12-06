@@ -1,5 +1,7 @@
 package agency.android.organization
 
+import agency.android.client.reading.*
+
 import agency.android.client.organization.ChartRead
 import agency.android.client.text.shownLabel
 import androidx.compose.foundation.background
@@ -73,8 +75,15 @@ private fun RowScope.TreeUnitName(line: TreeLine.Node, words: OrganizationWords,
 private fun TreeNotice(line: TreeLine.Notice, words: OrganizationWords, onRetry: () -> Unit) {
     Column(Modifier.padding(vertical = 8.dp)) {
         when (val state = line.read) {
-            OrganizationBranchRead.Loading -> TreeLoading(words, "org-loading-${line.org.id}")
-            is OrganizationBranchRead.Answer -> when (state.chart) {
+            Reading.Loading -> TreeLoading(words, "org-loading-${line.org.id}")
+            is Reading.Partial -> when (state.readSoFar) {
+                is ChartRead.Ready -> TreeEmpty(words)
+                ChartRead.Unsupported -> { Text(words.text("oldNode.title")); Text(words.text("oldNode.text")) }
+                is ChartRead.Failed -> TreeFailure(words, onRetry)
+                ChartRead.Denied -> Unit
+            }
+            is Reading.Unreadable -> TreeFailure(words, onRetry)
+            is Reading.Complete -> when (state.value) {
                 is ChartRead.Ready -> TreeEmpty(words)
                 ChartRead.Unsupported -> { Text(words.text("oldNode.title")); Text(words.text("oldNode.text")) }
                 is ChartRead.Failed -> TreeFailure(words, onRetry)

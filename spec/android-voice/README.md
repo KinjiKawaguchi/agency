@@ -58,7 +58,7 @@ Android lifecycle/permission events as gate changes or Stop/Close; it assumes
 they are delivered on the UI dispatcher and does not model the OS scheduler.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-voice --module VoiceCapture
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```
 
 Service consent is computed for the current package before entering this model's

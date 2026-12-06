@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** `retryAfterSeconds`: the wait the node asked for in its `Retry-After` header, when it gave whole seconds (at most an hour of it). */
 internal data class NodeResponse(val status: Int, val body: String, val retryAfterSeconds: Long? = null)
 internal fun interface NodeTransport {
     fun exchange(path: String, headers: Map<String, String>, body: String?): NodeResponse

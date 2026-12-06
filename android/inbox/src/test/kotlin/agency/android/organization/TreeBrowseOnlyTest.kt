@@ -1,6 +1,7 @@
 package agency.android.organization
 
 import agency.android.client.organization.*
+import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,8 +17,8 @@ import org.robolectric.annotation.Config
 class TreeBrowseOnlyTest {
     @get:Rule val compose = createComposeRule()
     @Test fun namesHaveNoActionAndOnlyTheChevronFolds() {
-        val ready = OrganizationTreeRead.Ready(listOf(OrganizationBranch(OrganizationRef("one", "One"),
-            OrganizationBranchRead.Answer(ChartRead.Ready(chart("one"))))))
+        val ready: OrganizationTreeRead = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("one", "One"),
+            Reading.Complete(ChartRead.Ready(chart("one"))))))
         compose.setContent { InboxTheme { OrganizationTreeScreen(ready, {}, null) } }
         compose.onNodeWithText("Product").assertHasNoClickAction().performTouchInput { click() }
         compose.onNodeWithText("App").assertExists().assertHasNoClickAction()

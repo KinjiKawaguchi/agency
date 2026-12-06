@@ -31,7 +31,7 @@ struct DeviceCustodyGuardTests {
 
     /// What the compiler does not guarantee about the enclave's claim: that it is made from the key the signer signs with. A signer that holds an enclave key
     /// and signs with another would still say `hardware`, and a claim is of one key (`covers`), so the public key and the claim have to come from the same one.
-    private static let enclaveInit = "init(handle: Data) throws { let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle) self.handle = handle publicKey = try DevicePublicKey(p256X963: key.publicKey.x963Representation) custody = .hardware(of: key) }"
+    private static let enclaveInit = "init(handle: Data, protection: KeyProtection) throws { let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle) self.handle = handle self.protection = protection publicKey = try DevicePublicKey(p256X963: key.publicKey.x963Representation) custody = .hardware(of: key) }"
 
     @Test("the Secure Enclave's signer makes its claim and its public key from the same key, and makes the claim once")
     func claimIsOfTheSigningKey() throws {

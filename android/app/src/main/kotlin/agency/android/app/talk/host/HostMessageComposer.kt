@@ -1,6 +1,7 @@
 package agency.android.app.talk.host
 
 import agency.android.app.talk.outbox.MessagePhase
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.talk.TalkWords
 import agency.android.talk.composer.*
@@ -23,7 +24,7 @@ internal fun hostMessageWriting(host: HostMessages, conversation: Conversation, 
     val draft by editor.state.collectAsState()
     val field = remember(editor) { MessageEditor(editor.state.value.composition) }
     val voice = rememberHostVoice(host, editor, field, visible, onNavigation)
-    val entries = (kept as? KeptMessagesRead.Ready)?.entries?.filter { it.content().key == conversation.key }
+    val entries = (kept as? Reading.Complete)?.value?.filter { it.content().key == conversation.key }
     val rows = entries?.map { entry ->
         val content = entry.content()
         ConversationEntry(content.id, content.at, "message", content.text)
@@ -49,10 +50,10 @@ internal fun hostMessageWriting(host: HostMessages, conversation: Conversation, 
                 draftSaveFailed = draft.saveFailed, draftUnreadable = draft.unreadable,
                 signInNotice = words.text("host.signIn").takeIf { entries?.any { it.phase == MessagePhase.SIGN_IN } == true })
             voice?.Feedback()
-            if (kept == KeptMessagesRead.Unreadable)
+            if (kept is Reading.Unreadable)
                 TextButton(onClick = onRead, enabled = interactive) { Text(words.text("retry")) }
         }
-    }, showEmpty = kept is KeptMessagesRead.Ready)
+    }, showEmpty = kept is Reading.Complete)
 }
 
 private fun custodyNote(agent: TalkableAgent?, readiness: MessageReadiness, words: TalkWords, language: String): String? {

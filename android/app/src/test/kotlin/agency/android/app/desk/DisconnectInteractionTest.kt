@@ -39,8 +39,10 @@ class DisconnectInteractionTest {
         val f = OutboxFixture()
         val store = MemoryDecisionStore().apply { entries = listOf(f.kept) }
         val keys = FakeKeys().apply { existing = PairingIdentity(f.publicKey, "local", "code") }
+        // An answer the app cannot read (1xx) leaves the kept decision unconfirmed: still kept and counted, and not sent again by itself.
         val node = FakeNode().apply {
             devices = DeviceList(listOf(OrgDevices("acme", listOf(Device("approved-android", f.publicKey, "Android app")))), emptyList())
+            send = { agency.android.client.node.DecisionReply(100, null) }
         }
         val factory = HostDecisionFactory(store, keys, SigningFixture().keys, DecisionAuthentication { _, _ -> error("No signing") },
             { true }, {}, f.clock, Dispatchers.Main)

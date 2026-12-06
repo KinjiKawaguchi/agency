@@ -6,6 +6,7 @@ use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
 use agency_core::data_format::{is_unknown_setting, unknown_setting};
 use agency_core::decisions::DecisionRecord;
+use agency_core::deprecated_handoffs::DeprecatedHandoffs;
 use agency_core::devices::DeviceRequestRecord;
 use agency_core::guests::Guest;
 use agency_core::invites::InviteRecord;
@@ -14,9 +15,9 @@ use agency_core::peer_about::PeerAbout;
 use agency_core::pending_root::{PendingRootChange, WaitingJoin};
 use agency_core::ports::{
     AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConfigStore,
-    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxStore,
-    OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore, ShipLedger,
-    ShipRecord,
+    DecisionLogStore, DeprecatedHandoffStore, DeviceRequestStore, GuestStore, InviteStore,
+    OrgStore, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore,
+    ShipLedger, ShipRecord,
 };
 use agency_core::push_retries::Retry;
 use agency_core::views::Replica;
@@ -52,15 +53,11 @@ pub fn temp_path(path: &Path) -> PathBuf {
     path.with_extension(format!("tmp-{}-{thread}", std::process::id()))
 }
 
+/// Writes `value` as the whole contents of `path`, synced, so that a power loss leaves the old file or the new one
+/// (`durable_write`).
 pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
-    let dir = path
-        .parent()
-        .ok_or_else(|| io_error(path, "no parent directory"))?;
-    fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-    let tmp = temp_path(path);
     let text = serde_json::to_string_pretty(value).map_err(|error| io_error(path, error))? + "\n";
-    fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
-    fs::rename(&tmp, path).map_err(|error| io_error(path, error))
+    crate::durable_write::write_synced(path, &text)
 }
 
 /// Reads every `.json` file in a directory, in name order, skipping files that do not parse.
@@ -368,8 +365,10 @@ impl OrgStore for DataDir {
         write_json(&path, &all)
     }
 
-    fn orgs(&self) -> Vec<SignedOrg> {
-        read_all(&self.dir("orgs"))
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>> {
+        // An org's file is `<org id>.json`; the folder holds other files too (`<org id>.unit-marks.json`, `<org id>.history/`,
+        // `<org id>.lock`), and those are not orgs.
+        crate::strict_read::read_all_strict(&self.dir("orgs"), |stem| Id::parse(stem).is_ok())
     }
 
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()> {
@@ -386,8 +385,8 @@ impl PendingRootStore for DataDir {
         write_json(&self.pending_root_path(&change.id), change)
     }
 
-    fn pending_roots(&self) -> Vec<PendingRootChange> {
-        read_all(&self.dir("pending-root"))
+    fn pending_roots(&self) -> Result<Vec<PendingRootChange>> {
+        crate::strict_read::read_all_strict(&self.dir("pending-root"), |_| true)
     }
 
     fn remove_pending_root(&self, id: &str) -> Result<()> {
@@ -401,8 +400,8 @@ impl PendingRootStore for DataDir {
         )
     }
 
-    fn waiting_joins(&self) -> Vec<WaitingJoin> {
-        read_all(&self.dir("waiting-joins"))
+    fn waiting_joins(&self) -> Result<Vec<WaitingJoin>> {
+        crate::strict_read::read_all_strict(&self.dir("waiting-joins"), |_| true)
     }
 
     fn remove_waiting_join(&self, org: &Id) -> Result<()> {
@@ -529,8 +528,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn pending_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("outbox"))
+    fn pending_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("outbox"), |_| true)
     }
 
     fn remove_parcel(&self, id: &str) -> Result<()> {
@@ -544,8 +543,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn refused_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("refused"))
+    fn refused_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
     }
 }
 
@@ -564,8 +563,8 @@ impl GuestStore for DataDir {
     }
 
     /// The records in `guests/`, one file each (the notified lists are in a directory of their own).
-    fn guests(&self) -> Vec<Guest> {
-        read_all(&self.dir("guests"))
+    fn guests(&self) -> Result<Vec<Guest>> {
+        crate::strict_read::read_all_strict(&self.dir("guests"), |_| true)
     }
 
     /// `guests/notified/<sha256 of org/member>.json`.
@@ -590,6 +589,17 @@ impl ClientsSeenStore for DataDir {
 
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()> {
         write_json(&self.0.join("clients-seen.json"), seen)
+    }
+}
+
+impl DeprecatedHandoffStore for DataDir {
+    /// `deprecated-handoffs.json`: a count and a time, no account and no device.
+    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs> {
+        read_json(&self.0.join("deprecated-handoffs.json"))
+    }
+
+    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()> {
+        write_json(&self.0.join("deprecated-handoffs.json"), counted)
     }
 }
 

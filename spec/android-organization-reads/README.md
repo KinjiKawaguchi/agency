@@ -36,5 +36,5 @@ new reader and ignores late results or denials from the old route. A failed
 credential installation does not publish a generation.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --module OrganizationReads
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```

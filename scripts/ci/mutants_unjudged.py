@@ -55,8 +55,10 @@ the added lines reads), and `--relative` the same files with that part of their 
 diff by paths relative to it. Only the file headers are rewritten, never a line of code. A `<directory>` that is not the name of a directory below the
 top is an error.
 
-A blank line and a line that is only a `//` comment are not code and are left out. What it does not take in is a line outside every function
-(a `use`, a `struct`, an `impl` header, an attribute): those go to a reviewer too, as the safe side.
+A blank line and a line that is only a `//` comment are not code and are left out, and so is a line of pure syntax that is only added (`rust-items` says
+where they are, and declarations.rs there says which, and which it leaves out; a line of a file whose diff removes a line is named, since it may replace one, and a
+`use` or a `mod name;` only when the file removes one). The diff is read with rename detection (`git diff -M`): the lines a moved file keeps are not added lines.
+What it does not take in is any other line outside every function: those go to a reviewer too, as the safe side.
 """
 from __future__ import annotations
 
@@ -70,6 +72,19 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import testfiles  # noqa: E402  (the one definition of which files are tests)
 
+# A line that starts a `use` or a `mod name;` (or `mod name {`): the removal of one is what an added import may be the replacement of.
+IMPORT_START = re.compile(r"^\s*(?:pub(?:\((?:crate|super|self|in\s+[\w:]+)\))?\s+)?(?:use|mod)\b")
+
+# Lines that no mutation tool can mutate and that hold no expression, so that nothing could be asked of them: an attribute alone on its line,
+# a line of closing or opening brackets, a lone `else`, and the header of a `struct` (unit, tuple or braced) whose generics and fields are names. Narrow on
+# purpose: a line with an expression, a `where` clause, a bound (`T: Clone`), an array length, a number or a macro is none of these and stays named.
+# An attribute that names `mutants` (or a test attribute that is not on an item) is read from rust-items first and stays named whatever this says.
+VISIBILITY = r"(?:pub(?:\((?:crate|super|self|in\s+[\w:]+)\))?\s+)?"
+TYPE_TOKENS = r"(?:[A-Za-z_]\w*|::|[<>,&'() ])*"
+CLOSING_ONLY = re.compile(r"^[})\]]+[;,]?$")
+OPENING_ONLY = re.compile(r"^\{$")
+LONE_ELSE = re.compile(r"^(?:\}\s*)?else\s*\{$")
+STRUCT_HEADER = re.compile(rf"^{VISIBILITY}struct\s+[A-Za-z_]\w*(?:<{TYPE_TOKENS}>)?(?:\({TYPE_TOKENS}\))?\s*[;{{]?$")
 HUNK_START = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 NEW_FILE = re.compile(r"^\+\+\+ (?:b/)?(.+)$")
 OLD_FILE = re.compile(r"^--- (?:a/)?(.+)$")
@@ -79,18 +94,31 @@ class Added(NamedTuple):
     path: str
     line: int
     text: str
+    replaces: bool = False  # the diff of its file also removes a line: it may stand where another one was
+    replaces_import: bool = False  # the diff of its file also removes a line that starts a `use` or a `mod`: an import may stand where another was
 
 
 def added_lines(diff: str) -> list[Added]:
-    """Every line the diff adds to a Rust file, with its line number in the new file."""
+    """Every line the diff adds to a Rust file, with its line number in the new file, and whether the diff of that file removes a line too."""
     found: list[Added] = []
     path: str | None = None
     number = 0
     in_hunk = False
+    file_first = 0  # where in `found` the lines of the file being read start
+    removes = False
+    removes_import = False
+
+    def close_file() -> None:
+        # A removal in one hunk and the line that replaces it in another (a `use` moved down and changed) are one replacement: it is the file's.
+        if removes:
+            found[file_first:] = [added._replace(replaces=True, replaces_import=removes_import) for added in found[file_first:]]
+
     for row in diff.split("\n"):  # git counts lines by \n alone: splitlines() also cuts at \r, \x0b, \x0c, \x85 and more
         if row.startswith("diff --git "):
             path, in_hunk = None, False
         elif not in_hunk and (header := NEW_FILE.match(row)):
+            close_file()
+            removes, removes_import, file_first = False, False, len(found)
             # Git ends the name with a tab when it holds a space, and writes it in quotes when it holds a character it escapes.
             path = header.group(1).rstrip("\t")
             if path.startswith('"'):
@@ -101,8 +129,12 @@ def added_lines(diff: str) -> list[Added]:
             if path is not None and path.endswith(".rs"):
                 found.append(Added(path, number, row[1:]))
             number += 1
+        elif in_hunk and row.startswith("-"):
+            removes = True
+            removes_import = removes_import or bool(IMPORT_START.match(row[1:]))
         elif in_hunk and row.startswith(" "):
             number += 1
+    close_file()
     return found
 
 
@@ -119,11 +151,14 @@ class Item(NamedTuple):
 
 class FileItems(NamedTuple):
     """What rust-items says of a file: the items nested in a function body, the spans an attribute naming `mutants` (or a test attribute that is
-    not on an item) is on, and the spans of code compiled for tests only (a test attribute on an item or on the file)."""
+    not on an item) is on, the spans of code compiled for tests only (a test attribute on an item or on the file), and the spans of pure
+    syntax (a `use` with no `as` and no `*`, a field or a variant with a name and a type, a plain header, a closing brace)."""
 
     nested: list[Item]
     marked: list[Span]
     tests: list[Span]
+    declarations: list[Span]
+    imports: list[Span] = []  # the part of `declarations` that is a `use` or a `mod name;`
 
 
 class Listing(NamedTuple):
@@ -159,6 +194,8 @@ def items_by_file(raw: dict) -> dict[str, FileItems]:
             [Item(item["kind"], (position(item["start"]), position(item["end"]))) for item in entry["nested"]],
             [(position(mark["start"]), position(mark["end"])) for mark in entry["marked"]],
             [(position(mark["start"]), position(mark["end"])) for mark in entry["tests"]],
+            [(position(mark["start"]), position(mark["end"])) for mark in entry["declarations"]],
+            [(position(mark["start"]), position(mark["end"])) for mark in entry.get("imports", [])],
         )
         for path, entry in raw.items()
     }
@@ -183,6 +220,34 @@ def innermost_items(items: list[Item], line: int) -> list[Item]:
     """The items that hold the line and hold no other, smaller item that holds it: where the line is written, once nesting is taken out."""
     holding = [item for item in items if holds_line(item.span, line)]
     return [item for item in holding if not any(other.span != item.span and inside(other.span, item.span) for other in holding)]
+
+
+def is_attribute_only(text: str) -> bool:
+    """A line that is one attribute, `#[...]` or `#![...]`, closed on the line and followed by nothing (`#[derive(Default)]`)."""
+    stripped = text.strip()
+    if not stripped.startswith(("#[", "#![")) or "mutants" in stripped:
+        return False  # an attribute naming `mutants` is an exclusion: it is named, whatever rust-items says of it
+    depth, in_string, escaped = 0, False, False
+    for at in range(stripped.index("["), len(stripped)):
+        char = stripped[at]
+        if in_string:
+            escaped, in_string = (not escaped and char == "\\"), not (char == '"' and not escaped)
+        elif char == '"':
+            in_string = True
+        elif char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth == 0:
+                return at == len(stripped) - 1
+    return False
+
+
+def is_syntax_only(text: str) -> bool:
+    """A line no mutation tool can mutate and that holds no expression: a lone attribute, closing brackets, an opening brace, a lone `else`, a
+    plain `struct` header. See the patterns above for how narrow each is."""
+    stripped = text.strip()
+    return is_attribute_only(stripped) or any(pattern.match(stripped) for pattern in (CLOSING_ONLY, OPENING_ONLY, LONE_ELSE, STRUCT_HEADER))
 
 
 def is_code(text: str) -> bool:
@@ -313,6 +378,21 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
     A line inside a node that an attribute naming `mutants` is on is named whatever the listing says: cargo-mutants makes no mutant of a
     function, a statement or an expression it marks, and which kinds of node it reads the mark on is its own business.
 
+    A line that is pure syntax (`declarations`, which `rust-items` reads: a `use` with no `as` and no `*`, a field or a variant that is a name and a
+    type, the header of an item with no attribute, no `where` clause and no default parameter, a closing brace) is no unjudged line either:
+    cargo-mutants makes no mutant of it, and it holds nothing a test could be asked about. It is checked after the marks, so that one naming
+    `mutants` on a field, a `use` or an `impl` is still named. It is skipped only where it is added and nothing is taken away: a line of a file whose
+    diff also removes a line (in any hunk) may replace one (`strict::check` for `lenient::check`, `u32` for `u8`, `Wrapper<Strict>` for `Wrapper<Lenient>`), which
+    changes what the program does though it is still only syntax. The exception is a `use` or a `mod name;` (`imports`, which `rust-items` reads): it
+    is a replacement only of another one, so it is named only when the diff of its file also removes a line that starts a `use` or a `mod`. Whatever
+    can change what the program does stays named: an `as` or a glob, a discriminant, an array length, an `unsafe impl`, an impl with no member, a
+    header with a `where` clause, a `const`, a `static`, a `type` and a macro.
+
+    A line that no mutation tool can mutate and that holds no expression is no unjudged line either, wherever it is (`is_syntax_only`): an attribute
+    alone on its line (`derive`, `serde`, `cfg`, `repr`, `path`; one naming `mutants` is read from the marks above and from its own text, and is named), a
+    line of closing brackets, an opening brace, a lone `else`, and the header of a plain `struct`. Each is a narrow pattern, written above with
+    why.
+
     A line takes a mutant's span, or the span of the function of one. The span of a function takes in the items written in its body, which
     cargo-mutants may have made nothing of (a nested function under `mutants::skip`, the body of a `macro_rules!`): of the items that hold the
     line, each innermost one must have mutants of its own.
@@ -331,6 +411,13 @@ def judge(diff: str, mutants: list[dict], config: dict, items: dict[str, FileIte
         if any(holds_line(span, added.line) for span in in_file.marked):
             found.append(added)
             continue
+        if is_syntax_only(added.text):
+            continue
+        if any(holds_line(span, added.line) for span in in_file.declarations):
+            # A `use` or a `mod name;` is a replacement only of another one; any other pure syntax of a file that removes a line may replace one.
+            is_import = any(holds_line(span, added.line) for span in in_file.imports)
+            if not (added.replaces_import if is_import else added.replaces):
+                continue
         nested = innermost_items(in_file.nested, added.line)
         every_nested_item_judged = all(is_judged_item(item, added.line, listing) for item in nested)
         in_a_span = any(holds_line(span, added.line) for span in [*listing.mutant_spans, *listing.function_spans])

@@ -6,7 +6,8 @@
 //! rules. Every text is made of pieces of the key: the key itself, the key with one of its characters (its `?` among
 //! them) or every `?` turned into a hidden character, its halves, `\r\n`, and short runs of letters and hidden
 //! characters. A number a `bars` part holds (an item's `value`, its `max`) is the key's own when the key is digits,
-//! the key's with a digit before it, or a small one. A third of the bytes are then cut short or have one byte changed or inserted, so that answers that
+//! the key's with a digit before it, or a small one. A quarter of the answers are written with every character of every text
+//! as a `\u` escape (a surrogate pair for `𝄞`), and a quarter are cut short or have one byte changed or inserted, so that answers that
 //! are not JSON, or are JSON of another shape, are read as well.
 //!
 //! What is assumed: one key at a time (`tripped` looks for each key alone, so two keys are two such runs), and a
@@ -18,8 +19,9 @@ use proptest::sample::{select, Index};
 use serde::Serialize;
 use serde_json::{json, Value};
 
-/// The characters a key is made of: `?` is the one a hidden character becomes when a text is made printable.
-const KEY_CHARS: [char; 7] = ['a', 'b', '?', '-', '_', 'é', '1'];
+/// The characters a key is made of: `?` is the one a hidden character becomes when a text is made printable, and `𝄞`
+/// is outside the Basic Multilingual Plane, so that an escaped answer writes it as a surrogate pair.
+const KEY_CHARS: [char; 8] = ['a', 'b', '?', '-', '_', 'é', '1', '𝄞'];
 /// Characters that a text made printable changes: to `?`, or a line break kept or folded.
 const HIDDEN: [char; 9] = [
     '\t', '\r', '\n', '\u{7}', '\u{7f}', '\u{85}', '\u{200b}', '\u{202e}', '\u{2066}',
@@ -172,6 +174,7 @@ fn bytes(answer: Value) -> impl Strategy<Value = Vec<u8>> {
     let at = any::<Index>();
     prop_oneof![
         2 => Just(written.clone()),
+        1 => Just(escaped(&answer).into_bytes()),
         1 => (at.clone(), 0..3u8).prop_map({
             let written = written.clone();
             move |(at, how)| {
@@ -186,6 +189,33 @@ fn bytes(answer: Value) -> impl Strategy<Value = Vec<u8>> {
             }
         }),
     ]
+}
+
+/// `value` as JSON with every character of every text and member name written as a `\u` escape (two for a character
+/// outside the Basic Multilingual Plane), so that a key is in the answer only once its escapes are undone.
+fn escaped(value: &Value) -> String {
+    let text = |text: &str| -> String {
+        let units: String = text
+            .encode_utf16()
+            .map(|unit| format!("\\u{unit:04x}"))
+            .collect();
+        format!("\"{units}\"")
+    };
+    match value {
+        Value::String(one) => text(one),
+        Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(escaped).collect::<Vec<_>>().join(",")
+        ),
+        Value::Object(members) => {
+            let written: Vec<String> = members
+                .iter()
+                .map(|(name, member)| format!("{}:{}", text(name), escaped(member)))
+                .collect();
+            format!("{{{}}}", written.join(","))
+        }
+        other => other.to_string(),
+    }
 }
 
 /// Every text, member name and number (as its decimal text) in `value`.
@@ -237,8 +267,46 @@ fn describe_case() -> impl Strategy<Value = (String, Vec<u8>)> {
     })
 }
 
+/// An answer written whole, as it is or with every character escaped: its bytes, and whether a text, member name or
+/// number of it holds the key as read.
+fn whole(key: &str, answer: &Value, is_escaped: bool) -> (Vec<u8>, bool) {
+    let bytes = if is_escaped {
+        escaped(answer)
+    } else {
+        answer.to_string()
+    };
+    let holds = texts(answer).iter().any(|text| text.contains(key));
+    (bytes.into_bytes(), holds)
+}
+
+fn whole_read_case() -> impl Strategy<Value = (String, Value, bool)> {
+    key().prop_flat_map(|key| (Just(key.clone()), read(key), any::<bool>()))
+}
+
+fn whole_describe_case() -> impl Strategy<Value = (String, Value, bool)> {
+    key().prop_flat_map(|key| (Just(key.clone()), describe(key), any::<bool>()))
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(4096))]
+
+    /// The refusal is of the answer as a whole: a key anywhere in it as read, in a member the node would leave out too,
+    /// and written with its characters escaped, makes it `badAnswer`, never a kept answer without that member.
+    #[test]
+    fn a_read_answer_holding_a_key_anywhere_is_refused_as_a_whole((key, answer, is_escaped) in whole_read_case()) {
+        let (bytes, holds) = whole(&key, &answer, is_escaped);
+        if holds {
+            prop_assert!(matches!(read_answer(&bytes, &[&key]), Err(BadAnswer::KeyInAnswer)));
+        }
+    }
+
+    #[test]
+    fn a_describe_holding_a_key_anywhere_is_refused_as_a_whole((key, answer, is_escaped) in whole_describe_case()) {
+        let (bytes, holds) = whole(&key, &answer, is_escaped);
+        if holds {
+            prop_assert!(matches!(read_describe(&bytes, &[&key]), Err(BadAnswer::KeyInAnswer)));
+        }
+    }
 
     #[test]
     fn no_read_answer_of_any_bytes_keeps_or_words_a_key((key, bytes) in read_case()) {

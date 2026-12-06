@@ -12,6 +12,7 @@ use crate::routes;
 use agency_proto::about::Capability;
 use agency_proto::clock;
 use agency_proto::org::{OrgDefinition, SignedOrg, TeamPlace};
+use agency_proto::reason::ReasonCode;
 use agency_proto::view::FederatedView;
 use agency_proto::Id;
 
@@ -19,6 +20,7 @@ use agency_proto::Id;
 /// be the release this node read it as).
 struct FetchFailure {
     message: String,
+    code: ReasonCode,
     is_not_found: bool,
 }
 
@@ -43,10 +45,12 @@ async fn fetch_view(
         .await
         .map_err(|error| FetchFailure {
             is_not_found: matches!(error, PeerError::Status { status: 404, .. }),
+            code: error.code(),
             message: error.to_string(),
         })?;
     let other = |message: String| FetchFailure {
         message,
+        code: ReasonCode::BadAnswer,
         is_not_found: false,
     };
     let (fetched, tag) = match read {
@@ -98,6 +102,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             fetched_at: Some(now.clone()),
             tried_at: now,
             error: None,
+            error_code: None,
             view: Some(fetched.view),
             viewer: fetched.viewer,
             answers_for: fetched.answers_for,
@@ -107,6 +112,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             person_parties: fetched.person_parties,
             failures: 0,
             failing_since: None,
+            is_not_found: false,
             tag,
         },
         // The view this node holds is still the answer: nothing to keep but that it was read just now, and that the
@@ -115,8 +121,10 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             fetched_at: Some(now.clone()),
             tried_at: now,
             error: None,
+            error_code: None,
             failures: 0,
             failing_since: None,
+            is_not_found: false,
             ..previous
         },
         Err(failure) => {
@@ -128,6 +136,8 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
                 failing_since: previous.failing_since.clone().or_else(|| Some(now.clone())),
                 tried_at: now,
                 error: Some(failure.message),
+                error_code: Some(failure.code),
+                is_not_found: failure.is_not_found,
                 ..previous
             }
         }
@@ -183,10 +193,10 @@ async fn refresh_definition(node: &Node, doc: &SignedOrg) {
 
 /// What `agency status` says of the teams whose node is being waited for: one line each, with since when its reads
 /// fail, how many failed, and when it is read next.
-pub fn waiting_lines(node: &Node) -> Vec<String> {
+pub fn waiting_lines(node: &Node) -> Result<Vec<String>> {
     let account = node.account();
     let mut lines = vec![];
-    for doc in node.store().orgs() {
+    for doc in node.store().read_orgs()? {
         if doc.body.member(&account).is_none() || !reads_teams(&doc.body, &account) {
             continue;
         }
@@ -212,7 +222,7 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
             ));
         }
     }
-    lines
+    Ok(lines)
 }
 
 /// Whether this node reads the teams on other nodes in `definition`: not when its account only hosts teams. Such an
@@ -275,7 +285,7 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
     let account = node.account();
     let orgs: Vec<SignedOrg> = node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.member(&account).is_some())
         .collect();

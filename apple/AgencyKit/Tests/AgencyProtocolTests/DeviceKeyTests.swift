@@ -132,4 +132,23 @@ struct DeviceKeyTests {
         let ed = try DevicePublicKey(string: vectors.devicePublicKey.base64EncodedString())
         #expect(!ed.verifies(vectors.p256.commentSignature, over: commentText))
     }
+
+    // MARK: Nothing that can trap
+
+    @Test("a key CryptoKit made is the same key whether it is read from its string or taken as it is, and the software signer holds it")
+    func keyOfCryptoKit() throws {
+        let key = P256.Signing.PrivateKey()
+        let taken = DevicePublicKey(p256: key.publicKey)
+        #expect(taken == (try DevicePublicKey(p256X963: key.publicKey.x963Representation)))
+        #expect(taken == (try DevicePublicKey(string: taken.string)))
+        #expect(SoftwareP256Signer(key: key).publicKey == taken)
+    }
+
+    @Test("an Ed25519 text that is not 32 bytes is refused before its bytes are read, and each value of small order is 32 bytes")
+    func ed25519Length() {
+        #expect(throws: DeviceKeyError.malformedKey) { try Ed25519Points.check(Data(count: 31)) }
+        #expect(throws: DeviceKeyError.malformedKey) { try Ed25519Points.check(Data()) }
+        #expect(Ed25519Points.smallOrderY.count == 5)
+        #expect(Ed25519Points.smallOrderY.allSatisfy { $0.count == 32 }, "a digit of a hex constant that is none would leave a byte out")
+    }
 }

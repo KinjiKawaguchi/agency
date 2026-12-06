@@ -16,6 +16,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
+/** The route reads on `Dispatchers.IO`, real threads: a loaded machine takes seconds, so a wait is long and still ends a hung read. */
+private const val READ_WAIT_MS = 20_000L
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
 class OrganizationTreeRouteTest {
@@ -25,10 +28,10 @@ class OrganizationTreeRouteTest {
         compose.setContent { InboxTheme { OrganizationTreeRouteContent({
             reads.incrementAndGet(); throw NodeFailure(Failure.INVALID_INPUT)
         }, { _, _ -> }) } }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("This page could not be loaded.").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("This page could not be loaded.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Nothing yet").assertDoesNotExist()
         compose.onNodeWithText("Read again").performClick()
-        compose.waitUntil(5000) {
+        compose.waitUntil(READ_WAIT_MS) {
             compose.onAllNodesWithText("This page could not be loaded.").fetchSemanticsNodes().isNotEmpty() && reads.get() >= 2
         }
         assertEquals(2, reads.get())
@@ -58,7 +61,7 @@ class OrganizationTreeRouteTest {
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.runOnIdle { session = 1 }
-            compose.waitUntil(5000) {
+            compose.waitUntil(READ_WAIT_MS) {
                 compose.onAllNodesWithText("Current organization").fetchSemanticsNodes().isNotEmpty()
             }
             release.countDown()
@@ -79,13 +82,11 @@ class OrganizationTreeRouteTest {
             }
         }
         compose.setContent { InboxTheme { OrganizationTreeRouteContent({ source }, { _, _ -> }) } }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Read again").fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("Read again").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Read again").performClick()
-        compose.waitUntil(5000) {
-            compose.onAllNodesWithText("App").fetchSemanticsNodes().size == 2 &&
-                compose.onAllNodesWithText("denied").fetchSemanticsNodes().isEmpty()
-        }
+        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("App").fetchSemanticsNodes().size == 2 }
+        // Each organization is read on its own: the denied one may answer after the retried one, and its header leaves then.
+        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("denied").fetchSemanticsNodes().isEmpty() }
         assertEquals(1, good.get()); assertEquals(2, bad.get()); assertEquals(1, denied.get())
-        compose.onNodeWithText("denied").assertDoesNotExist()
     }
 }

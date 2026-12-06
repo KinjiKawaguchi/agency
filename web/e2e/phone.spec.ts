@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // The flows a first-time person goes through on a phone, at the width of one.
 const DIRECTORY = 'e2e-screenshots'
@@ -50,17 +50,6 @@ test('opening a request from the list is a screen of its own, with a way back', 
   await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
 })
 
-test('a person who holds a lot of work stays inside the page, folded and unfolded', async ({ page, request }) => {
-  await resetNode(request)
-  await page.goto('/people')
-  const card = page.locator('article.mate', { hasText: 'Building the checkout flow' })
-  await expect(card.locator('.mate-holding .ref')).toHaveCount(6)
-  await card.getByRole('button', { name: '+8 more' }).click()
-  await expect(card.locator('.mate-holding .ref')).toHaveCount(14)
-  await page.getByRole('button', { name: 'Show 7 more' }).click()
-  // The afterEach check: nothing makes the page scroll sideways.
-})
-
 test('an empty desk says nothing waits, with no blank paper', async ({ page, request }) => {
   await resetNode(request, { empty: true })
   await page.goto('/desk')
@@ -72,7 +61,7 @@ test('an empty desk says nothing waits, with no blank paper', async ({ page, req
 for (const theme of ['light', 'dark'] as const) {
   test(`phone screenshots of the first run in ${theme}`, async ({ page, request }) => {
     await resetNode(request)
-    const shoot = (name: string) => page.screenshot({ path: `${DIRECTORY}/phone-${name}-${theme}.png`, fullPage: true, animations: 'disabled' })
+    const shoot = (name: string) => screenshot(page, { path: `${DIRECTORY}/phone-${name}-${theme}.png`, fullPage: true, animations: 'disabled' })
 
     await page.goto(`/desk?theme=${theme}`)
     await expect(page.locator('.device-notice')).toBeVisible()

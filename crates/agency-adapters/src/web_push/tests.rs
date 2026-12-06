@@ -408,6 +408,39 @@ async fn the_client_of_a_real_node_does_not_connect_to_a_name_that_resolves_insi
     );
 }
 
+/// A listener that counts the connections made to it, and answers none.
+async fn counting() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let connections = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = Arc::clone(&connections);
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+    (url, connections)
+}
+
+#[tokio::test]
+async fn the_client_connects_through_no_proxy_it_is_given() {
+    let (url, seen) = stand_in().await;
+    let (proxy, through_proxy) = counting().await;
+    // A builder that names a proxy, as the environment of the node's process may: the client does not use it.
+    let builder = reqwest::Client::builder().proxy(reqwest::Proxy::all(&proxy).unwrap());
+    let http = client(builder, true).unwrap();
+
+    assert!(http.post(format!("{url}/other")).send().await.is_ok());
+
+    assert_eq!(seen.lock().unwrap().len(), 1, "the stand-in was reached");
+    assert_eq!(
+        through_proxy.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "the proxy was used"
+    );
+}
+
 #[test]
 fn keys_are_checked_to_be_a_browsers() {
     let browser = Browser::new();

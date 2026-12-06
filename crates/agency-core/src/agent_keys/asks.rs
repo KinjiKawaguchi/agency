@@ -291,6 +291,7 @@ mod red_revoke_then_note {
             revoked_at: Some("2026-12-03T12:00:00Z".into()),
             last_used_at: None,
             last_caller: None,
+            callers: Vec::new(),
         };
         let store = Store {
             grants: vec![revoked_grant],

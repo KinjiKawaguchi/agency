@@ -24,6 +24,9 @@ use agency_proto::{
 };
 use serde::{Deserialize, Serialize};
 
+mod first_device;
+pub use first_device::{approve_first_device, FirstDeviceCheck, Refused as FirstDeviceRefused};
+
 /// How long a device request waits to be added.
 pub const REQUEST_SECONDS: i64 = 60 * 60;
 /// The most device requests kept; older ones are dropped.
@@ -47,22 +50,26 @@ pub struct DeviceRequestRecord {
     pub via: Option<RequestVia>,
 }
 
-/// The orgs this node's account belongs to.
-fn my_orgs(node: &Node) -> Vec<SignedOrg> {
+/// The orgs this node's account belongs to, or the error when the node's orgs cannot all be read: an answer made from the
+/// orgs of the account must never be made from a shorter list.
+fn my_orgs(node: &Node) -> Result<Vec<SignedOrg>> {
     let account = node.account();
-    let orgs = node.store().orgs().into_iter();
-    orgs.filter(|doc| doc.body.member(&account).is_some())
-        .collect()
+    Ok(node
+        .store()
+        .read_orgs()?
+        .into_iter()
+        .filter(|doc| doc.body.member(&account).is_some())
+        .collect())
 }
 
 /// The ids of the devices the account has now: those of its entry in any org it belongs to.
-pub(crate) fn current_device_ids(node: &Node) -> Vec<Id> {
+pub(crate) fn current_device_ids(node: &Node) -> Result<Vec<Id>> {
     let account = node.account();
-    my_orgs(node)
+    Ok(my_orgs(node)?
         .iter()
         .flat_map(|doc| my_devices(&doc.body, &account))
         .map(|device| device.id.clone())
-        .collect()
+        .collect())
 }
 
 pub(crate) fn my_devices<'a>(definition: &'a OrgDefinition, account: &Id) -> &'a [Device] {
@@ -82,25 +89,45 @@ fn is_added_everywhere(orgs: &[SignedOrg], account: &Id, key: &PublicKey) -> boo
 
 /// Whether a request has not expired and its device is not yet added: in every org of the node's account
 /// for the owner's, and in its org for a guest's hosted member.
-fn is_waiting(node: &Node, record: &DeviceRequestRecord) -> bool {
+fn is_waiting(node: &Node, record: &DeviceRequestRecord) -> Result<bool> {
     let is_recent = clock::parse(&record.requested_at)
         .is_some_and(|at| node.now() - at <= Duration::seconds(REQUEST_SECONDS));
+    if !is_recent {
+        return Ok(false);
+    }
     let is_added = match &record.guest {
-        None => is_added_everywhere(&my_orgs(node), &node.account(), &record.public_key),
+        None => is_added_everywhere(&my_orgs(node)?, &node.account(), &record.public_key),
         Some(guest) => node
             .store()
             .load_org(&guest.org)
             .is_some_and(|doc| is_added_everywhere(&[doc], &guest.member, &record.public_key)),
     };
-    is_recent && !is_added
+    Ok(!is_added)
 }
 
 /// The waiting requests of one scope: the owner's (`None`), or one guest's.
-fn open_requests(node: &Node, scope: &Option<GuestRef>) -> Vec<DeviceRequestRecord> {
-    let records = node.store().device_requests().into_iter();
-    records
-        .filter(|record| &record.guest == scope && is_waiting(node, record))
-        .collect()
+fn open_requests(node: &Node, scope: &Option<GuestRef>) -> Result<Vec<DeviceRequestRecord>> {
+    waiting_among(
+        node,
+        node.store()
+            .device_requests()
+            .into_iter()
+            .filter(|record| &record.guest == scope),
+    )
+}
+
+/// Of `records`, the ones still waiting to be added.
+fn waiting_among(
+    node: &Node,
+    records: impl Iterator<Item = DeviceRequestRecord>,
+) -> Result<Vec<DeviceRequestRecord>> {
+    let mut waiting = vec![];
+    for record in records {
+        if is_waiting(node, &record)? {
+            waiting.push(record);
+        }
+    }
+    Ok(waiting)
 }
 
 fn to_request(record: DeviceRequestRecord) -> Result<DeviceRequest> {
@@ -172,7 +199,7 @@ pub fn request_device_as(
             "the device requests are being changed by a command on this node; try again in a moment",
         ));
     };
-    let own = open_requests(node, &scope);
+    let own = open_requests(node, &scope)?;
     let first = own.iter().find(|one| one.public_key == input.public_key);
     let record = DeviceRequestRecord {
         label,
@@ -184,34 +211,37 @@ pub fn request_device_as(
         }),
         via: first.map_or(via, |first| first.via.clone()),
     };
-    let elsewhere = node
-        .store()
-        .device_requests()
-        .into_iter()
-        .filter(|one| one.guest != scope && is_waiting(node, one));
+    let elsewhere = waiting_among(
+        node,
+        node.store()
+            .device_requests()
+            .into_iter()
+            .filter(|one| one.guest != scope),
+    )?;
     let own = own
         .into_iter()
         .filter(|one| one.public_key != record.public_key);
     let mut mine: Vec<DeviceRequestRecord> = own.collect();
     mine.push(record.clone());
     let start = mine.len().saturating_sub(MAX_REQUESTS);
-    let kept: Vec<DeviceRequestRecord> = elsewhere.chain(mine.drain(start..)).collect();
+    let kept: Vec<DeviceRequestRecord> = elsewhere.into_iter().chain(mine.drain(start..)).collect();
     node.store().save_device_requests(&kept)?;
     to_request(record)
 }
 
 /// The account's devices in each of its orgs, and the devices waiting to be added. `node` is left for the
-/// Client API to add, because it depends on who asks and on the running program.
+/// Client API to add, because it depends on who asks and on the running program. It covers every org of the node or
+/// fails: the orgs that cannot be read are an error, never a list that leaves one out.
 pub fn device_list(node: &Node) -> Result<DeviceList> {
     let account = node.account();
-    let orgs = my_orgs(node)
+    let orgs = my_orgs(node)?
         .into_iter()
         .map(|doc| OrgDevices {
             devices: my_devices(&doc.body, &account).to_vec(),
             org: doc.body.org,
         })
         .collect();
-    let requests = open_requests(node, &None)
+    let requests = open_requests(node, &None)?
         .into_iter()
         .map(to_request)
         .collect::<Result<_>>()?;
@@ -371,7 +401,7 @@ fn check_not_raised(
     let DeviceOp::Add { device } = &signed.body.op else {
         return Ok(());
     };
-    let asked = open_requests(node, &caller.guest_of())
+    let asked = open_requests(node, &caller.guest_of())?
         .into_iter()
         .find(|record| record.public_key == device.public_key);
     let Some(asked) = asked else {
@@ -476,14 +506,15 @@ fn add_signer<'a>(
 }
 
 /// Adds a device from the node's terminal (`agency device-add`), in every org the account belongs to.
-/// The account key signs only a first device; after that, the CLI device signs, if it was added. No
-/// Client API route signs with the account key or the CLI device.
+/// The account key signs only a first device; after that, the CLI device signs, if it was added. The one
+/// Client API route that has the account key sign is a first device approved from a hardware device of the
+/// account in an org whose root key is on this node (`approve_first_device`); none signs with the CLI device.
 pub async fn add_device(
     node: &Node,
     label: &str,
     public_key: &PublicKey,
     cli: Option<&DeviceSigner<'_>>,
-) -> Vec<(Id, Added)> {
+) -> Result<Vec<(Id, Added)>> {
     add_device_kept(node, label, public_key, None, cli).await
 }
 
@@ -495,9 +526,9 @@ pub async fn add_device_kept(
     public_key: &PublicKey,
     custody: Option<agency_proto::Custody>,
     cli: Option<&DeviceSigner<'_>>,
-) -> Vec<(Id, Added)> {
+) -> Result<Vec<(Id, Added)>> {
     let mut results = vec![];
-    for doc in my_orgs(node) {
+    for doc in my_orgs(node)? {
         let org = doc.body.org.clone();
         let Some((signer, key)) = add_signer(node, &doc.body, cli) else {
             results.push((org, Added::NeedsDevice));
@@ -512,7 +543,7 @@ pub async fn add_device_kept(
         };
         results.push((org, outcome));
     }
-    results
+    Ok(results)
 }
 
 /// Adds a device that asked to be added (`request`), as it asked: its label, its key and the custody it stated, which
@@ -521,7 +552,7 @@ pub async fn add_requested_device(
     node: &Node,
     request: &DeviceRequest,
     cli: Option<&DeviceSigner<'_>>,
-) -> Vec<(Id, Added)> {
+) -> Result<Vec<(Id, Added)>> {
     add_device_kept(
         node,
         &request.label,
@@ -567,7 +598,7 @@ fn add_change(
 
 /// Open requests, for the terminal to list.
 pub fn pending_requests(node: &Node) -> Result<Vec<DeviceRequest>> {
-    open_requests(node, &None)
+    open_requests(node, &None)?
         .into_iter()
         .map(to_request)
         .collect()
@@ -575,7 +606,7 @@ pub fn pending_requests(node: &Node) -> Result<Vec<DeviceRequest>> {
 
 /// The devices of a guest's hosted member that wait to be added: its own requests, never the owner's.
 pub fn guest_requests(node: &Node, guest: &GuestRef) -> Result<Vec<DeviceRequest>> {
-    open_requests(node, &Some(guest.clone()))
+    open_requests(node, &Some(guest.clone()))?
         .into_iter()
         .map(to_request)
         .collect()
