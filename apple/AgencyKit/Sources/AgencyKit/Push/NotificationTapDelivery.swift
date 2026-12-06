@@ -12,7 +12,7 @@ public enum NotificationTapDelivery {
     public static func deliver(
         _ tap: NotificationTap, open: @escaping @MainActor (NotificationTap) -> Void, finish: @escaping @MainActor () -> Void
     ) -> Task<Void, Never> {
-        Task { @MainActor in
+        SystemCallback.hop {
             open(tap)
             finish()
         }

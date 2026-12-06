@@ -1,6 +1,7 @@
 name: tla-model
 
-# TLC checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims) and of the move of a device key (spec/key-move), and that
+# TLC checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the plugin runner's slots (spec/plugin-slots) and of the move of a
+# device key (spec/key-move), and that
 # each deliberate break of a model is caught (scripts/ci/check_tla.py). pr.yml calls it when a change picks the proofs area, and pr-result counts it (agency#2013).
 on:
   workflow_call:

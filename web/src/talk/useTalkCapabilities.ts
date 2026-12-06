@@ -1,7 +1,5 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
-import { useApi } from '../api/context'
-import { aboutQuery } from '../api/queries'
+import { completeOf } from '../reading/reading'
+import { useCapability } from '../reading/useCapability'
 
 /** What the node can do for the talk list, as it lists it in `about`: a thing it does not list is not asked of it, and is never an empty answer standing for "not supported". */
 export interface TalkCapabilities {
@@ -12,7 +10,6 @@ export interface TalkCapabilities {
 }
 
 export function useTalkCapabilities(): TalkCapabilities {
-  const about = useQuery(aboutQuery(useApi()))
-  const listed = about.data?.capabilities ?? [] // stand-in-ok(optional): a node whose capabilities are not read yet offers nothing of this until they are
-  return { canSearch: listed.includes('conversationSearch'), canCountUnread: listed.includes('conversationUnread') }
+  // A node that has not yet said what it lists, or could not, offers nothing of this: only an answer that lists a thing offers it.
+  return { canSearch: completeOf(useCapability('conversationSearch')) === true, canCountUnread: completeOf(useCapability('conversationUnread')) === true }
 }

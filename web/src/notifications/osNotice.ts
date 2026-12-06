@@ -6,8 +6,9 @@ const ICON = '/icons/icon-192.png'
 /** The page a target opens, as the router is told it: one request is opened on the desk by its key. */
 export const navigationOf = (
   target: NoticeTarget,
-): { to: '/desk'; search: { item: string } } | { to: '/talk/$org/$team/$talkWith'; params: { org: string; team: string; talkWith: string } } | { to: '/desk' | '/people' | '/devices' | '/talk' } => {
+): { to: '/desk'; search: { item: string } } | { to: '/talk/$org/$team/$talkWith'; params: { org: string; team: string; talkWith: string } } | { to: '/org/{-$org}/{-$unit}'; params: { org: string; unit: string }; search: { tab: 'state' } } | { to: '/desk' | '/devices' | '/talk' } => {
   if (target.to === '/desk' /* shown-ok(route): a path */ && target.item !== undefined) return { to: '/desk', search: { item: target.item } }
+  if (target.to === '/org' /* shown-ok(route): a path */) return { to: '/org/{-$org}/{-$unit}', params: { org: target.org, unit: target.unit }, search: { tab: 'state' } }
   if (target.to === '/talk' /* shown-ok(route): a path */ && target.conversation !== undefined) return { to: '/talk/$org/$team/$talkWith', params: target.conversation }
   return { to: target.to /* shown-ok(route): a path */ }
 }

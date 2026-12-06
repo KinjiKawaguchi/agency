@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useApi } from '../api/context'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { DEVICES_KEY, DEVICES_LIVE_MS, devicesQuery, meQuery } from '../api/queries'
+import { writeFailureText } from '../api/writeFailure'
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
 import { approvalPlanOf, approveRequest } from './approve'
@@ -12,6 +13,7 @@ import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { ApprovalSteps } from './ApprovalSteps'
 import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
+import { deviceWriteFailure } from './deviceWriteFailure'
 import { enrollmentOf, requestsFromOthers } from './enrollment'
 import { KeyKeepingNotes } from './KeyKeepingNotes'
 import { useKeyKeeping, type KeyKeeping } from './keyKeeping'
@@ -25,9 +27,8 @@ import { useDeviceKey } from './useDeviceKey'
 import './device.css'
 import '../i18n/areas/deviceCustody'
 import '../i18n/areas/devicesPage'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
-
-const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
 function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk: () => void; lead: string }) {
   const { t } = useI18n()
@@ -35,7 +36,7 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
   const queryClient = useQueryClient()
   const [label, setLabel] = useState(t.devices.defaultLabel)
   const ask = useMutation({
-    mutationFn: () => api.requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
+    mutationFn: () => api.calls(deviceChangeCalls).requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
@@ -53,7 +54,7 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
       }}>
         {ask.isPending ? t.devicesPage.asking : t.devicesPage.ask}
       </button>
-      {ask.error === null ? null : <p className="device-invalid" role="alert">{t.devicesPage.askFailed(messageOf(ask.error))}</p>}
+      {ask.error === null ? null : <p className="device-invalid" role="alert">{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</p>}
     </>
   )
 }
@@ -158,7 +159,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   const confirm = useMutation({
     mutationFn: () =>
       approveRequest({
-        api,
+        api: api.calls(deviceChangeCalls),
         request,
         deviceKey,
         list,
@@ -171,7 +172,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
     onSuccess: (waiting) => {
       if (waiting.length === 0) toast(t.devicesPage.confirmed(request.label))
     },
-    onError: (failure) => toast(t.devicesPage.confirmFailed(messageOf(failure)), 'error'),
+    onError: (failure) => toast(deviceWriteFailure(t, t.devicesPage.confirmFailed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (

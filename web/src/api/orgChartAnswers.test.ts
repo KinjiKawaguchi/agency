@@ -15,6 +15,17 @@ describe('reading the org chart the node answers', () => {
     expect(chart.viewer, 'the member the reader is').toBe('bob')
   })
 
+  it('reads who may write to a team’s agents as the org says it, and nothing where it says nothing, which is not the hardware only', () => {
+    const team = (chart: ReturnType<typeof readOrgChart>, id: string) => chart.units.find((unit) => unit.id === id)?.team
+    const chart = readOrgChart(sample)
+    expect(team(chart, 'app')?.talkCustody).toEqual(['hardware', 'browser'])
+    expect(team(chart, 'app-ios')?.talkCustody).toEqual(['hardware'])
+    expect(team(chart, 'web')).toEqual({ node: 'https://node.example.com' })
+    const later = copy()
+    later.units[2]!.team = { node: 'https://node.example.com', talkCustody: ['browser', 'passkey', 'hardware'] }
+    expect(readOrgChart(later).units[2]!.team?.talkCustody, 'a custody this client does not know is left out, the rest in rank order').toEqual(['hardware', 'browser'])
+  })
+
   it('reads each person’s role as the node says it, and none where the node leaves it out: an agent, or a node older than the field', () => {
     const chart = readOrgChart(sample)
     const role = (id: string) => chart.members.find((member) => member.id === id)?.role
@@ -70,6 +81,8 @@ describe('reading the org chart the node answers', () => {
     refuse((chart) => (chart.units[1]!.waiting = 1.5), 'a waiting that is not a whole number')
     refuse((chart) => (chart.units[1]!.runtimeLead = { party: 'carol' }), 'a runtime lead with no name')
     refuse((chart) => (chart.units[1]!.team = {}), 'a team with no node')
+    refuse((chart) => (chart.units[1]!.team = { node: 'https://node.example.com', talkCustody: 'hardware' }), 'a talk custody that is not a list')
+    refuse((chart) => (chart.units[1]!.team = { node: 'https://node.example.com', talkCustody: [1] }), 'a talk custody that names no custody')
   })
 
   it('keeps a shape the node does not say left out, which a screen reads as the older chart', () => {

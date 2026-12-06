@@ -1,6 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmTalkPages } from '../test/warmPages'
+
+beforeAll(warmTalkPages)
 
 // All the drafts of a tab sit under one key. A value there that cannot be read (not one that is missing) is said under an empty field, quietly: the stored value is left as it is until the
 // person writes, and the first write that works replaces it and takes the line away. Typing and sending are never held back.
@@ -54,7 +57,8 @@ describe.each(fields)('a stored draft that cannot be read, in $name', ({ path, f
     await screen.findByText(UNREADABLE_EN)
     expect(box).toBeEnabled()
     fireEvent.change(box, { target: { value: 'Go.' } })
-    expect(send()).toBeEnabled()
+    // Sending waits for this device's key, which is made when the page opens: the button is enabled once it is there.
+    await waitFor(() => expect(send()).toBeEnabled())
   })
 
   it('keeps the line while the write that would replace it fails, and says the draft is not kept once text stands in the field', async () => {

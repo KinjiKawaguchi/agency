@@ -18,6 +18,9 @@ use async_trait::async_trait;
 /// those with a default body too, or the node would run the default instead of the adapter.
 #[async_trait]
 pub trait TeamRuntime: Send + Sync {
+    /// The org's definition this node holds now (the root's latest version), offered before a read of a team, for
+    /// the runtime to be handed with its next `view` (agency#2834). A runtime that takes none ignores it.
+    fn offer_definition(&self, _definition: std::sync::Arc<agency_proto::org::SignedOrg>) {}
     /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A

@@ -11,6 +11,7 @@ import { OrgProgress } from './progress/OrgProgress'
 import { ParticipantLanes } from './ParticipantLanes'
 import { participantsOf } from './participants'
 import { TeamLines } from './TeamLines'
+import { TalkCustodyActions } from './talk/TalkCustodyActions'
 import './state.css'
 import '../../../i18n/areas/unitParticipants'
 import '../../../i18n/areas/unitState'
@@ -19,7 +20,8 @@ import '../../../i18n/areas/unitState'
  * The 状態 tab: what is happening in the unit's teams now. The people and agents of those teams by state, what each team says of itself and its blocked work (from the
  * team views), and the stream of what happened, read as the live page reads it (from the teams of the unit and of the units under it).
  */
-export default function StateTab({ chart, unit }: TabProps) {
+export default function StateTab(props: TabProps) {
+  const { chart, unit } = props
   const { t } = useI18n()
   const teams = useMemo(() => teamsUnder(chart, unit), [chart, unit])
   const stream = useActivityStream(teams)
@@ -48,6 +50,7 @@ export default function StateTab({ chart, unit }: TabProps) {
           <TeamLines lines={participants.teams} />
           <ParticipantLanes participants={participants} isTeamShown={participants.teams.length > 1} />
           <BlockedWork rows={participants.blocked} />
+          <TalkCustodyActions {...props} />
         </div>
         <FlowFeed events={stream.events} teamLabels={teamLabels} isReading={isReading} unread={unread} />
       </div>

@@ -27,6 +27,7 @@
   "nav.inbox": "インボックス",
   "nav.talk": "会話",
   "conversation.readFailed": "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。",
+  "composer.hidden": "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。",
   "conversationWith": "{label}との会話",
   "awayTitle": "{label}は起動していません。",
   "waitingFor": "{label}の返信を待っています",

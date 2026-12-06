@@ -191,6 +191,10 @@ mod tests {
                 ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),
                 (
+                    "POST /api/devices/first".to_owned(),
+                    "only the node's owner approves a first device with the account key"
+                ),
+                (
                     "POST /api/diagnostics".to_owned(),
                     "only the node's owner may send diagnostics"
                 ),

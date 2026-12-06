@@ -1,19 +1,21 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../../../api/client'
 import { useApi } from '../../../api/context'
 import { failureText } from '../../../api/failure'
 import type { KpiInfo } from '../../../api/outcomesApi'
-import { numberHistoryQuery } from '../../../api/queries'
+import { numberHistoryQuery } from '../../../api/lazyQueries/outcomes'
 import { useI18n } from '../../../i18n'
 import { IconButton } from '../../../icons/IconButton'
+import { errorOf } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { formatKpiValue } from '../results/format'
 import { checkNumber, replacedIn, type Problem } from '../../../outcomes/numberInput'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { useToast } from '../../../shared/Toasts'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
+import { outcomesCalls } from '../../../api/calls/outcomes'
 
 /**
  * The line where the owner enters a number of a KPI for a day: the number, the day (the node's today unless changed), close, and save. The write is the owner's
@@ -28,7 +30,7 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
   const [form, setForm] = useState({ date: today, value: '', note: '' })
   const [problem, setProblem] = useState<Problem | undefined>(undefined)
   const save = useMutation({
-    mutationFn: (input: Parameters<typeof api.enterNumber>[1]) => api.enterNumber(org, input),
+    mutationFn: (input: Parameters<ReturnType<typeof outcomesCalls>['enterNumber']>[1]) => api.calls(outcomesCalls).enterNumber(org, input),
     onSuccess: (entry) => {
       toast(text.saved(formatKpiValue(entry.value, kpi, locale, t.durationUnits), entry.date))
       setForm((now) => ({ ...now, value: '' }))
@@ -77,11 +79,10 @@ export function History({ org, kpi }: { org: string; kpi: KpiInfo }) {
   const { t, fmt, locale } = useI18n()
   const text = t.outcomes.history
   const api = useApi()
-  const history = useQuery(numberHistoryQuery(api, org, kpi.id))
-  const entries = history.data
-  if (entries === undefined) {
-    return history.error === null ? <Loading quiet><Skeleton /></Loading> : <p className="muted" role="alert">{failureText(t, history.error)}</p>
-  }
+  const history = useRead(numberHistoryQuery(api, org, kpi.id))
+  if (history.status === 'unreadable') return <p className="muted" role="alert">{failureText(t, errorOf(history.failures))}</p>
+  if (history.status !== 'complete') return <Loading quiet><Skeleton /></Loading>
+  const entries = history.value
   if (entries.length === 0) return <p className="muted">{text.empty}</p>
   const replaced = replacedIn(entries)
   return (

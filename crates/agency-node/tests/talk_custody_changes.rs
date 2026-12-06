@@ -121,6 +121,9 @@ async fn send(alice: &Running, key: &AccountKey) -> Result<Accepted, ErrorKind> 
 async fn a_team_switched_to_browsers_takes_a_browser_signed_message_without_a_restart() {
     let (alice, phone, browser) = ready().await;
     assert_eq!(send(&alice, &browser).await, Err(ErrorKind::Forbidden), "hardware only at first");
+    let (_, chart) = call(&alice, "/api/orgs/acme/chart", OWNER, None).await;
+    assert!(chart.to_string().contains("\"team\":{\"node\""), "{chart}");
+    assert!(!chart.to_string().contains("talkCustody"), "the org says nothing yet: {chart}");
     alice.root_keys.ask_presence(true);
     assert!(matches!(set(&alice, &BROWSERS), Ok(RootAnswer::Pending(_))));
     assert_eq!(written_by(&alice), None, "nothing changes before root-sign");
@@ -129,6 +132,13 @@ async fn a_team_switched_to_browsers_takes_a_browser_signed_message_without_a_re
     assert_eq!(run.signed.len(), 1, "{run:?}");
     assert_eq!(written_by(&alice), Some(BROWSERS.to_vec()));
     assert_eq!(send(&alice, &browser).await, Ok(Accepted::Applied), "the same node, no restart");
+    let (status, chart) = call(&alice, "/api/orgs/acme/chart", OWNER, None).await;
+    assert_eq!(status, 200, "{chart}");
+    let app = chart["units"]
+        .as_array()
+        .and_then(|units| units.iter().find(|one| one["id"] == "app"))
+        .unwrap_or_else(|| panic!("{chart}"));
+    assert_eq!(app["team"]["talkCustody"], json!(["hardware", "browser"]), "the screen reads the org's setting");
     let (status, list) = call(&alice, "/api/conversations", OWNER, None).await;
     assert_eq!(status, 200, "{list}");
     let lead = list["agents"]

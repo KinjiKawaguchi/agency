@@ -49,7 +49,7 @@ export const notices = {
     cancel: 'Cancel',
     stopping: 'Stopping…',
     stopped: (label: string) => `${label} no longer gets notices.`,
-    stopFailed: (reason: string) => `Could not stop the notices: ${reason}`,
+    stopFailed: 'Could not stop the notices.',
   },
   os: {
     title: 'Notifications in this browser',
