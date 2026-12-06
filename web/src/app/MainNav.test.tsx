@@ -3,7 +3,7 @@ import { createApiClient } from '../api/client'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { flakyNode } from '../test/flakyNode'
 import { heldNode } from '../test/heldNode'
-import { renderApp } from '../test/render'
+import { currentQueryClient, renderApp } from '../test/render'
 import { createTestNode, TEST_DEVICE } from '../test/testDevice'
 import { act } from '@testing-library/react'
 
@@ -159,6 +159,14 @@ describe('the account face', () => {
       return found
     })
     expect(face).toHaveAttribute('href', '/settings?item=account')
+  })
+
+  it('is not drawn where the viewer could not be read: the foot of the rail is empty, not a face of nobody', async () => {
+    const { client } = flakyNode([{ match: '/api/me', exact: true }])
+    renderApp({ path: '/settings', client, enrolled: true })
+    await screen.findByRole('navigation', { name: 'Main menu' })
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0), { timeout: 8000 })
+    expect(document.querySelector('.me-face')).toBeNull()
   })
 
   it('is nowhere in the shell on a phone: it is the first row of the settings', async () => {
