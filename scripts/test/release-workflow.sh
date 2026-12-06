@@ -154,6 +154,7 @@ spawn broken "the setting has another value than false" release-sbom.yml 's|pers
 spawn broken "a second checkout, written as a named step, keeps the token" release.yml '/^  linux:/,/^  sbom:/ s|^      - name: Trust the checkout|      - name: Fetch again\n        uses: actions/checkout@v0\n      - name: Trust the checkout|' "'linux' job does not set persist-credentials: false"
 spawn broken "the caller gives no id-token" release-please.yml 's|id-token: write|id-token: none|' "does not give id-token: write"
 
+spawn broken "a change of the Gradle files does not start the Android release build" release-android.yml "/'android\\/gradle\\/\\*\\*'/d" "release-android.yml does not start on a pull request that changes android/gradle/**"
 spawn broken "the Android alignment is not checked" release-android.yml 's|android/release/check-alignment.sh|true|' "does not check the 16 KB alignment"
 spawn broken "the Android gate is not run" release-android.yml 's|android/release/emulator-gate.sh|true|' "does not run the start-up gate"
 spawn broken "the Android signing does not wait for the gate" release-android.yml 's|needs: \[resolve, build, gate\]|needs: build|' "does not wait for the 'gate' job"

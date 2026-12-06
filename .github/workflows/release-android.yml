@@ -24,6 +24,7 @@ on:
       - .github/workflows/release-android.yml
       - android/release/**
       - 'android/tools/*gradle*'
+      - 'android/gradle/**'
       - scripts/release/checksums.sh
 
 permissions:
