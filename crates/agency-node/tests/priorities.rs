@@ -148,6 +148,27 @@ async fn a_decision_older_than_the_last_applied_to_the_ticket_is_refused() {
 }
 
 #[tokio::test]
+async fn a_record_of_priorities_that_cannot_be_read_applies_nothing_and_is_not_written_over() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let newer = prioritize(&alice, &key, 6, "app#12", "high", T_LATE);
+    assert_eq!(accept(&alice, newer).await.unwrap(), Accepted::Applied);
+    let path = alice.data_dir().join("prioritized.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a record of tickets";
+    std::fs::write(&path, broken).unwrap();
+
+    let older = prioritize(&alice, &key, 7, "app#12", "low", T_EARLY);
+    let refused = accept(&alice, older.clone()).await.unwrap_err();
+
+    assert_eq!(refused.kind, ErrorKind::Unavailable, "not applied as if it were the latest");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(asked(&memory).len(), 1, "the runtime was not asked again");
+    std::fs::write(&path, good).unwrap();
+    assert_eq!(accept(&alice, older).await.unwrap_err().kind, ErrorKind::BadRequest);
+}
+
+#[tokio::test]
 async fn an_envelope_sent_twice_is_applied_once_and_a_refusing_runtime_records_nothing() {
     let (alice, memory) = alice().await;
     let key = device(&alice).await;

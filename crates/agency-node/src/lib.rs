@@ -10,6 +10,8 @@ pub mod mcp;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;
+pub mod said_once;
+pub mod store_files;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
 };
