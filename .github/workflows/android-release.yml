@@ -48,7 +48,7 @@ jobs:
     env:
       AGENCY_ANDROID_APP_LINK_HOST: ${{ vars.AGENCY_ANDROID_APP_LINK_HOST }}
     needs: resolve
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     outputs:
       name: ${{ steps.version.outputs.name }}
@@ -126,7 +126,7 @@ jobs:
   # The release APK is installed on an emulator and started cold, twice. The signing waits for it.
   gate:
     needs: [resolve, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,7 +162,7 @@ jobs:
   # What the gate passed is the release: its files, and for a tag the signed checksums. They are workflow artifacts.
   sign:
     needs: [resolve, build, gate]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       id-token: write

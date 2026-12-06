@@ -24,7 +24,7 @@ jobs:
   prune:
     # A run by hand from another branch would read that branch's script: the script is the default branch's.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       actions: write
