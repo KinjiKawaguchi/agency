@@ -52,7 +52,7 @@ fun TalkConversationHeld() = ShowConversation(chatState(chat.copy(entries = chat
 fun TalkConversationAway() = ShowConversation(chatState(chat.copy(state = "away", isAwaitingReply = true)))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkConversationLoading() = ShowConversation(ConversationState())
+fun TalkConversationLoading() = ShowConversation(ConversationState(asking = true))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkConversationEmpty() = ShowConversation(chatState(chat.copy(entries = emptyList())))
