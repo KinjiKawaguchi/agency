@@ -304,13 +304,12 @@ jobs:
           android/inbox/tools/mock-emulator.sh
       - name: Build the real WebView tests
         run: |
-          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
+          # A failed build says so to the script that waits for it, which ends its run at once: the wait below fails the job after it, and does not wait for the tests.
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain \
+            || { touch "$ANDROID_OUTPUT_DIR/tests-built.failed"; exit 1; }
           touch "$ANDROID_OUTPUT_DIR/tests-built"
       - name: Draw mocks and refuse external actions
         wait: mocks
-      # A build that failed leaves the script waiting for the file of the built tests: the emulator run ends here, and its trap keeps the log and the captures.
-      - name: Stop the emulator run
-        cancel: mocks
       - name: Keep real WebView captures and results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

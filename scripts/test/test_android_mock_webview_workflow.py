@@ -2,7 +2,7 @@
 
 The emulator and its image install and boot in a background step while Gradle builds the tests; the script inside it installs them when the build has
 made the file that says they are built. The step that draws the mocks is the wait for it: a failed install, boot or test fails the job there, and a build
-that failed does not leave the job waiting for a file that will not come.
+that failed makes a file of its own, which ends the script, so that the wait does not wait for tests that will not come.
 """
 from __future__ import annotations
 
@@ -11,7 +11,9 @@ from pathlib import Path
 
 import yaml
 
-WORKFLOW = Path(__file__).resolve().parents[2] / '.github' / 'workflows' / 'android-inbox.yml'
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / '.github' / 'workflows' / 'android-inbox.yml'
+EMULATOR = ROOT / 'android' / 'inbox' / 'tools' / 'mock-emulator.sh'
 
 
 def steps() -> list[dict]:
@@ -47,11 +49,18 @@ class MockWebViewJob(unittest.TestCase):
         self.assertNotIn('continue-on-error', steps()[wait])
         self.assertGreater(wait, start)
 
-    def test_a_failed_build_ends_the_run_of_the_emulator_before_its_files_are_kept(self) -> None:
-        cancel = self.one(lambda step: step.get('cancel') == 'mocks', 'the cancel of mocks')
-        keep = self.one(lambda step: str(step.get('uses', '')).startswith('actions/upload-artifact'), 'the upload of the captures')
-        self.assertLess(self.one(lambda step: step.get('wait') == 'mocks', 'the wait'), cancel)
-        self.assertLess(cancel, keep)
+    def test_a_failed_build_tells_the_script_so_and_the_wait_does_not_wait_for_the_tests(self) -> None:
+        # A `wait` runs after a failed step as well, so the script has to end by itself: it stops at the file `tests-built.failed`, in the boot and in the wait for the tests.
+        build = self.one(lambda step: ':inbox:assembleDebugAndroidTest' in step.get('run', ''), 'the build of the tests')
+        script = steps()[build]['run']
+        self.assertRegex(script, r'assembleDebugAndroidTest[^\n]*\\\n\s*\|\| \{ touch "\$ANDROID_OUTPUT_DIR/tests-built\.failed"; exit 1; \}')
+        self.assertLess(script.index('tests-built.failed'), script.index('touch "$ANDROID_OUTPUT_DIR/tests-built"\n'))
+        emulator = EMULATOR.read_text()
+        self.assertIn('build_failed() { [[ -n "${MOCK_TESTS_BUILT_FILE:-}" && -e "$MOCK_TESTS_BUILT_FILE.failed" ]]; }', emulator)
+        self.assertEqual(emulator.count('build_failed'), 3, 'defined once, asked in the boot and in the wait for the tests')
+        self.assertIn("build_failed && { echo 'The tests were not built'; exit 1; }", emulator)
+        self.assertIn('[[ -e "$MOCK_TESTS_BUILT_FILE" ]] && break; build_failed && break; sleep 1', emulator)
+        self.assertEqual(where(lambda step: 'cancel' in step), [], 'nothing cancels the step: it ends itself, and its exit trap keeps the log and the captures')
 
     def test_nothing_is_started_by_hand_or_waited_for_through_files(self) -> None:
         for step in steps():
