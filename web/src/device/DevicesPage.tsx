@@ -1,43 +1,47 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../api/context'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { DEVICES_KEY, DEVICES_LIVE_MS, devicesQuery, meQuery } from '../api/queries'
+import { writeFailureText } from '../api/writeFailure'
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
-import { approveRequest } from './approve'
+import { approvalPlanOf, approveRequest } from './approve'
 import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
 import { viaOf } from './via'
 import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { ApprovalSteps } from './ApprovalSteps'
 import { deviceKeyCapabilities, type DeviceKey } from './deviceKey'
+import { deviceWriteFailure } from './deviceWriteFailure'
 import { enrollmentOf, requestsFromOthers } from './enrollment'
 import { KeyKeepingNotes } from './KeyKeepingNotes'
 import { useKeyKeeping, type KeyKeeping } from './keyKeeping'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
+import { MISSING_ORGS_ID } from './missingOrgs'
+import { useOrgLabel } from './orgLabel'
 import { useDeviceKey } from './useDeviceKey'
 import './device.css'
 import '../i18n/areas/deviceCustody'
 import '../i18n/areas/devicesPage'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 
-const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
-
-function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () => void }) {
+function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk: () => void; lead: string }) {
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
   const [label, setLabel] = useState(t.devices.defaultLabel)
   const ask = useMutation({
-    mutationFn: () => api.requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
+    mutationFn: () => api.calls(deviceChangeCalls).requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
     <>
-      <p className="device-lead">{t.devicesPage.notAdded}</p>
+      <p className="device-lead">{lead}</p>
       <label className="device-field">
         <span>{t.devicesPage.labelField}</span>
         <input type="text" value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} />
@@ -50,13 +54,33 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
       }}>
         {ask.isPending ? t.devicesPage.asking : t.devicesPage.ask}
       </button>
-      {ask.error === null ? null : <p className="device-invalid" role="alert">{t.devicesPage.askFailed(messageOf(ask.error))}</p>}
+      {ask.error === null ? null : <p className="device-invalid" role="alert">{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</p>}
     </>
   )
 }
 
 function PairingCode({ code, label, large = false }: { code: string; label: string; large?: boolean }) {
   return <p className={`pairing-code${large ? ' large' : ''}`} aria-label={label}>{code}</p>
+}
+
+/** The orgs that do not hold this browser's key yet, where it can neither decide nor send: asking to be added there (one request, approved from a device of those orgs), or the wait for it. */
+function MissingOrgs({ deviceKey, list, orgs, isAsked, onAsk }: { deviceKey: DeviceKey; list: DeviceList; orgs: readonly string[]; isAsked: boolean; onAsk: () => void }) {
+  const { t } = useI18n()
+  const labelOf = useOrgLabel()
+  const names = orgs.map(labelOf).join(', ')
+  return (
+    <div id={MISSING_ORGS_ID} className="device-missing">
+      <h3 className="sub-head">{t.devicesPage.lacking.title}</h3>
+      {isAsked ? (
+        <>
+          <p className="device-lead" role="status">{t.devicesPage.lacking.waiting(names)}</p>
+          <ApprovalSteps list={list} publicKey={deviceKey.publicKey} />
+        </>
+      ) : (
+        <AskToBeAdded deviceKey={deviceKey} onAsk={onAsk} lead={t.devicesPage.lacking.lead(names)} />
+      )}
+    </div>
+  )
 }
 
 function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList }) {
@@ -68,7 +92,7 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
       <h2 className="sub-head">{t.devicesPage.thisDevice}</h2>
       <KeyKeepingNotes keeping={kept.keeping} isLost={kept.isLost} />
       <PairingCode code={deviceKey.pairingCode} label={t.devicesPage.codeLabel} large={enrollment.status === 'pending'} />
-      {enrollment.status === 'none' ? <AskToBeAdded deviceKey={deviceKey} onAsk={kept.ask} /> : null}
+      {enrollment.status === 'none' ? <AskToBeAdded deviceKey={deviceKey} onAsk={kept.ask} lead={t.devicesPage.notAdded} /> : null}
       {enrollment.status === 'pending' ? (
         <>
           <p className="device-lead" role="status">{t.devicesPage.waitingLead}</p>
@@ -81,6 +105,7 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
           {t.devicesPage.added} {t.devicesPage.addedAs(enrollment.deviceId)}
         </p>
       ) : null}
+      {enrollment.status === 'enrolled' && enrollment.lacking.length > 0 ? <MissingOrgs deviceKey={deviceKey} list={list} orgs={enrollment.lacking} isAsked={enrollment.request !== undefined} onAsk={kept.ask} /> : null}
     </section>
   )
 }
@@ -103,24 +128,43 @@ function CustodyClaim({ request, deviceKey, list }: { request: DeviceRequest; de
   )
 }
 
+/** Before the tap: the orgs this approval adds the device to, and the orgs where it will still wait for a device of theirs. */
+function ApprovalPlan({ list, request, deviceKey }: { list: DeviceList; request: DeviceRequest; deviceKey: DeviceKey }) {
+  const { t } = useI18n()
+  const labelOf = useOrgLabel()
+  const plan = approvalPlanOf(list, request, deviceKey.publicKey)
+  const names = (orgs: readonly string[]): string => orgs.map(labelOf).join(', ')
+  // One org holds no choice to tell: the plan is said when the account has several.
+  if (list.orgs.length < 2) return null
+  return (
+    <div className="device-claim">
+      {plan.adds.length === 0 ? null : <p>{t.devicesPage.plan.adds(names(plan.adds.map((one) => one.org)))}</p>}
+      {plan.waits.length === 0 ? null : <p>{t.devicesPage.plan.waits(names(plan.waits))}</p>}
+    </div>
+  )
+}
+
 function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; deviceKey: DeviceKey; list: DeviceList }) {
   const { t, fmt } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const me = useQuery(meQuery(api))
+  const me = useRead(meQuery(api))
+  // The node's account and what it holds, once read; an approval waits for it.
+  const viewer = completeOf(me)
   const pendingWords = `${t.devicesPage.pendingRoot[0]}agency root-sign${t.devicesPage.pendingRoot[1]}`
   const [heldHere, setHeld] = useState<readonly string[]>([]) /* stand-in-ok(device): what this click was told by the node, kept in this card; the node's own answer is read from `Me` below */
   // What this click was told, or else what the node says it holds: so that a reload does not offer the same approval again.
-  const held = heldHere.length > 0 ? heldHere : me.data !== undefined && isHeldFor(me.data, request) ? [pendingWords] : []
+  const held = heldHere.length > 0 ? heldHere : viewer !== undefined && isHeldFor(viewer, request) ? [pendingWords] : []
   const confirm = useMutation({
     mutationFn: () =>
       approveRequest({
-        api,
+        api: api.calls(deviceChangeCalls),
         request,
         deviceKey,
         list,
-        account: me.data?.account.id,
+        // Stryker disable next-line OptionalChaining: the button is disabled until the account is read, so a click cannot come without it; the chain only types the value.
+        account: viewer?.account.id,
         words: { accountUnknown: t.devicesPage.accountUnknown, claimsUnknown: t.deviceCustody.claimsUnknown, nowhereToAdd: t.devicesPage.nowhereToAdd, pending: pendingWords },
         onWaiting: setHeld,
       }),
@@ -128,7 +172,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
     onSuccess: (waiting) => {
       if (waiting.length === 0) toast(t.devicesPage.confirmed(request.label))
     },
-    onError: (failure) => toast(t.devicesPage.confirmFailed(messageOf(failure)), 'error'),
+    onError: (failure) => toast(deviceWriteFailure(t, t.devicesPage.confirmFailed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
@@ -140,6 +184,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
       <CustodyClaim request={request} deviceKey={deviceKey} list={list} />
       <p className="device-compare-note">{t.devicesPage.compare}</p>
       <p className="device-claim">{t.deviceCustody.codeIsTheCheck}</p>
+      <ApprovalPlan list={list} request={request} deviceKey={deviceKey} />
       {held.length === 0 ? null : (
         <div className="device-lead" role="status">
           {[...new Set(held)].map((message) => (
@@ -147,7 +192,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
           ))}
         </div>
       )}
-      <button className="btn primary" type="button" disabled={confirm.isPending || me.data === undefined || held.length > 0 || claimOf(request).status === 'unknown'} onClick={() => confirm.mutate()}>
+      <button className="btn primary" type="button" disabled={confirm.isPending || viewer === undefined || held.length > 0 || claimOf(request).status === 'unknown'} onClick={() => confirm.mutate()}>
         {confirm.isPending ? t.devicesPage.confirming : t.devicesPage.confirm}
       </button>
     </li>
@@ -198,9 +243,9 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   const { t } = useI18n()
   const api = useApi()
   // While this screen is open the list is read every few seconds (not in a hidden tab), so a device that asks to be added, or that was approved, shows up by itself.
-  const devices = useQuery(devicesQuery(api, DEVICES_LIVE_MS))
+  const devices = useRead(devicesQuery(api, DEVICES_LIVE_MS))
   // Until the node has given the list, the card of the devices is drawn with a bar for each: the heading is a fixed word. A failed read is the row's (settings/rows/browsers.tsx).
-  if (devices.data === undefined) {
+  if (devices.status !== 'complete') {
     return (
       <section className="device-card">
         <h2 className="sub-head">{t.devicesPage.yourDevices}</h2>
@@ -211,14 +256,14 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
       </section>
     )
   }
-  const enrollment = enrollmentOf(deviceKey.publicKey, devices.data)
+  const enrollment = enrollmentOf(deviceKey.publicKey, devices.value)
   return (
     <>
-      <ThisDevice deviceKey={deviceKey} list={devices.data} />
+      <ThisDevice deviceKey={deviceKey} list={devices.value} />
       {enrollment.status === 'enrolled' ? (
         <>
-          <YourDevices deviceKey={deviceKey} list={devices.data} />
-          <Requests deviceKey={deviceKey} list={devices.data} />
+          <YourDevices deviceKey={deviceKey} list={devices.value} />
+          <Requests deviceKey={deviceKey} list={devices.value} />
         </>
       ) : null}
     </>

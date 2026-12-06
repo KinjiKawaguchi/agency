@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 import { startNode, type TestNode } from './harness'
 
 // A browser that says its key is kept in `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"): the node holds the
-// add that the account key signed. The device is not added until then, and a node whose root key is in a file, as every node of this harness, does not
-// sign it, and says why. A run that needs a device able to decide asks without stating custody (`askWithoutStatingCustody`).
+// add that the account key signed. The device is not added until then, and a node whose root key is in a plain file, the harness's default, does not
+// sign it, and says why. This is the control of talk-reply.spec.ts, whose node keeps its root key under a passphrase and signs it. A run that needs a device able to decide asks without stating custody (`askWithoutStatingCustody`).
 let node: TestNode
 
 test.beforeAll(async () => {

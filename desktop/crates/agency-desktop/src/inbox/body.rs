@@ -58,6 +58,7 @@ impl InboxView {
                 rows,
                 failure,
                 rereading,
+                counted,
                 nothing,
                 ..
             } => div()
@@ -74,7 +75,7 @@ impl InboxView {
                             .child(self.failure(failure, "inbox-retry-kept", cx)),
                     )
                 })
-                .child(self.groups(&rows, cx))
+                .child(self.groups(&rows, counted, cx))
                 .when(rereading, |el| {
                     el.child(
                         div()

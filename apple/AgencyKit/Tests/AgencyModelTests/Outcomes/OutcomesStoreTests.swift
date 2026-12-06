@@ -108,7 +108,7 @@ struct OutcomesStoreTests {
             return try OutcomeSamples.outcomes()
         })
         await store.refresh()
-        #expect(store.loading == .loaded && store.hasAnswered && store.isAvailable)
+        #expect(store.read.whole != nil && store.failureReason == nil && store.isAvailable)
         #expect(store.orgs.map(\.id) == ["acme"], "the org the owner may not read is not there, and nothing says so")
         let acme = try #require(store.orgs.first)
         #expect(acme.cards.map(\.label) == ["Monthly revenue", "Activation", "Lead time of a feature"])
@@ -124,10 +124,10 @@ struct OutcomesStoreTests {
         source.set(outcomes: { _, _ in throw NodeError.http(status: 403, message: nil) })
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(!store.isReading && store.failureReason == nil)
         #expect(store.orgs.isEmpty)
         #expect(!store.isAvailable)
-        #expect(store.hasAnswered)
+        #expect(store.hasRead)
     }
 
     @Test("a node that does not know the org (404) is refused the same way, without a word")
@@ -135,17 +135,17 @@ struct OutcomesStoreTests {
         source.set(outcomes: { _, _ in throw NodeError.http(status: 404, message: nil) })
         let store = makeStore()
         await store.refresh()
-        #expect(!store.isAvailable && store.orgs.isEmpty && store.loading == .loaded)
+        #expect(!store.isAvailable && store.orgs.isEmpty && store.failureReason == nil)
     }
 
     @Test("before any answer the page is not offered, and a read that fails before one ever worked does not offer it")
     func notOfferedBeforeAnswer() async {
         let store = makeStore()
-        #expect(!store.isAvailable && !store.hasAnswered && store.loading == .idle)
+        #expect(!store.isAvailable && !store.hasRead && store.read == .loading && !store.isReading)
         source.set(outcomes: { _, _ in throw NodeError.http(status: 500, message: "broken") })
         await store.refresh()
-        #expect(store.loading == .failed("broken"))
-        #expect(!store.isAvailable && !store.hasAnswered)
+        #expect(store.failureReason == "broken")
+        #expect(!store.isAvailable && !store.hasRead)
     }
 
     @Test("once it worked the page stays: a later failure keeps what was read and says it failed")
@@ -155,8 +155,8 @@ struct OutcomesStoreTests {
         #expect(store.isAvailable && store.orgs.count == 2)
         source.set(outcomes: { _, _ in throw NodeError.http(status: 503, message: "down") })
         await store.refresh()
-        #expect(store.loading == .failed("down"))
-        #expect(store.isAvailable && store.hasAnswered && store.orgs.count == 2)
+        #expect(store.failureReason == "down")
+        #expect(store.isAvailable && store.hasRead && store.orgs.count == 2)
     }
 
     @Test("a refresh under way keeps the answer and the offer")
@@ -166,11 +166,11 @@ struct OutcomesStoreTests {
         source.holdNext()
         let refreshing = Task { await store.refresh() }
         await waitUntil { source.isHolding }
-        #expect(store.loading == .loading)
-        #expect(store.isAvailable && store.hasAnswered && !store.orgs.isEmpty)
+        #expect(store.isReading && store.failureReason == nil)
+        #expect(store.isAvailable && store.hasRead && !store.orgs.isEmpty)
         source.release()
         await refreshing.value
-        #expect(store.loading == .loaded)
+        #expect(!store.isReading && store.failureReason == nil)
     }
 
     @Test("when the owner is later refused everywhere the page is no longer offered")
@@ -226,10 +226,10 @@ struct OutcomesStoreTests {
     func cancelledKeepsTheAnswer() async {
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(!store.isReading && store.failureReason == nil)
         source.set(outcomes: { _, _ in throw CancellationError() })
         await store.refresh()
-        #expect(store.loading == .loaded && store.isAvailable && store.hasAnswered && !store.orgs.isEmpty)
+        #expect(store.failureReason == nil && store.isAvailable && store.hasRead && !store.orgs.isEmpty)
     }
 
     @Test("the same when it is the account's read that is cancelled")
@@ -238,7 +238,7 @@ struct OutcomesStoreTests {
         await store.refresh()
         source.set(me: .failure(CancellationError()))
         await store.refresh()
-        #expect(store.loading == .loaded && store.isAvailable && !store.orgs.isEmpty)
+        #expect(store.failureReason == nil && store.isAvailable && !store.orgs.isEmpty)
     }
 
     @Test("a first read that is cancelled stays as it was before it, not answered")
@@ -246,7 +246,7 @@ struct OutcomesStoreTests {
         source.set(outcomes: { _, _ in throw CancellationError() })
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .idle && !store.hasAnswered && !store.isAvailable)
+        #expect(store.read == .loading && !store.isReading && !store.hasRead && !store.isAvailable)
     }
 
     @Test("a session that ends in the middle of the read asks for the sign-in again, and is not a failure of the numbers")
@@ -256,14 +256,14 @@ struct OutcomesStoreTests {
         source.set(outcomes: { _, _ in throw NodeError.sessionExpired })
         await store.refresh()
         #expect(store.needsSignIn)
-        #expect(store.loading == .failed(Ja.Desk.signInEnded))
+        #expect(store.failureReason == Ja.Desk.signInEnded)
         #expect(store.isAvailable && !store.orgs.isEmpty, "what was read stays")
         source.set(outcomes: { _, _ in throw NodeError.notSignedIn })
         await store.refresh()
         #expect(store.needsSignIn)
         source.set(outcomes: { _, _ in try OutcomeSamples.outcomes() })
         await store.refresh()
-        #expect(!store.needsSignIn && store.loading == .loaded)
+        #expect(!store.needsSignIn && store.failureReason == nil)
     }
 
     // MARK: Entering a number
@@ -376,7 +376,7 @@ struct OutcomesStoreTests {
         source.set(me: .success(try JSONDecoder().decode(Me.self, from: Data(none.utf8))))
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded && store.hasAnswered && !store.isAvailable)
+        #expect(store.failureReason == nil && store.hasRead && !store.isAvailable)
     }
 
     // MARK: The cost of the same days
@@ -400,7 +400,7 @@ struct OutcomesStoreTests {
         #expect(store.costs.isEmpty, "not read yet is not a cost of nothing")
         await store.refresh()
         await store.waitForCosts()
-        #expect(store.loading == .loaded && store.orgs.count == 2)
+        #expect(store.failureReason == nil && store.orgs.count == 2)
         #expect(Set(source.evaluationsAsked.map(\.org)) == ["acme", "lab"] && source.evaluationsAsked.allSatisfy { $0.days == 14 })
         guard case .ready(let cost)? = store.costs["acme"] else { Issue.record("no cost"); return }
         #expect(cost.days.count == 14 && cost.days.first?.date == "2026-11-11" && cost.days.last?.date == "2026-11-24")
@@ -413,7 +413,7 @@ struct OutcomesStoreTests {
         source.set(evaluation: { _, _ in throw NodeError.http(status: 503, message: "busy") })
         await store.refresh()
         await store.waitForCosts()
-        #expect(store.loading == .loaded && store.orgs.count == 2 && store.costs["acme"] == .unavailable)
+        #expect(store.failureReason == nil && store.orgs.count == 2 && store.costs["acme"] == .unavailable)
         let asked = source.evaluationsAsked.count
         source.set(evaluation: { _, _ in try CostSamples.evaluation(teams: [(from: "2026-11-11", until: "2026-11-24", byDay: [])]) })
         await store.refresh()
@@ -457,7 +457,7 @@ struct OutcomesStoreTests {
         source.set(evaluation: { _, _ in throw CancellationError() })
         await store.refresh()
         await store.waitForCosts()
-        #expect(store.costs.isEmpty && store.loading == .loaded)
+        #expect(store.costs.isEmpty && store.failureReason == nil)
     }
 
     @Test("a slow evaluation does not hold the numbers back: the refresh is over and the numbers are there while the cost is still being read")
@@ -465,7 +465,7 @@ struct OutcomesStoreTests {
         let store = costStore()
         source.holdEvaluations()
         await store.refresh()
-        #expect(store.loading == .loaded && store.orgs.count == 2 && store.costs.isEmpty)
+        #expect(store.failureReason == nil && store.orgs.count == 2 && store.costs.isEmpty)
         await waitUntil { source.heldEvaluations >= 2 }
         source.releaseEvaluations()
         await store.waitForCosts()

@@ -1,5 +1,6 @@
 package agency.android.app.desk
 
+import agency.android.client.reading.Reading
 import agency.android.app.*
 import agency.android.app.admission.*
 import agency.android.app.enrollment.Enrollment
@@ -37,7 +38,7 @@ class AdmissionLifecycleTest {
         opening = { node.onInbox = null }
         model.refresh(); advanceUntilIdle()
         assertEquals(2, openings)
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertEquals(entry.key, model.state.value.selected)
         assertTrue(forgotten.isEmpty())
     }
@@ -62,7 +63,7 @@ class AdmissionLifecycleTest {
         node.onInbox = { throw NodeFailure(Failure.TRANSPORT) }
         model.refresh(); advanceUntilIdle()
         assertEquals(1, openings)
-        assertTrue(model.state.value.read is InboxRead.Failed)
+        assertTrue(model.state.value.read is Reading.Unreadable)
         assertTrue(forgotten.isEmpty())
     }
 

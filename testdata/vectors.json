@@ -468,6 +468,11 @@
     "digest": "a50e79711f2c3cd76fde9b585f900893178566f1ed0c026542b1a19bac7325a9",
     "signature": "+Srll0xKvWvTfNdrBqx5LR/PKRvwtbz3B7YwFehBbsZKmOGl72XFka1lrt6zj73NB7nVhRfbDaqIgHS18rnbAg=="
   },
+  "orgWithTeamTalk": {
+    "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"dev\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"},{\"account\":\"host\",\"id\":\"host\",\"kind\":\"node\",\"label\":\"Host\",\"publicKey\":\"Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\",\"role\":\"member\"}],\"prev\":\"bad73e43d6802ad31373265f99dc92b497a3d6888b20f57ffe85d20cd824d6c9\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"seats\":[{\"id\":\"designer\",\"label\":\"Designer\",\"unit\":\"app\"}],\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"}},{\"id\":\"ios\",\"label\":\"iOS\",\"parent\":\"app\",\"plan\":{\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":200},\"team\":{\"node\":\"https://host.example\",\"talk\":{\"custody\":[\"hardware\",\"browser\"]}}}],\"version\":4}",
+    "digest": "b75505991a66e59a602373f6b7fc6325bcd356329d4dfbb76f68f3659c7fb17d",
+    "signature": "scMTgSRSlKD+9QTf1XDxCfzjVBKlVSEUlskapTya444ZfdkEaOyKrr/Zp9ECZ77MSfXa+MXcZloZPYib2wXoBw=="
+  },
   "orgWithUnitBudgets": {
     "canonical": "{\"agents\":[{\"id\":\"lead\",\"label\":\"Lead\",\"unit\":\"dev\"}],\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[],\"head\":\"lead\",\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\",\"unit\":\"dev\"},{\"account\":\"host\",\"id\":\"host\",\"kind\":\"node\",\"label\":\"Host\",\"publicKey\":\"Zr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\",\"role\":\"member\"}],\"prev\":\"bad73e43d6802ad31373265f99dc92b497a3d6888b20f57ffe85d20cd824d6c9\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"seats\":[{\"id\":\"designer\",\"label\":\"Designer\",\"unit\":\"app\"}],\"shape\":2,\"teams\":[],\"units\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\",\"weeklyBudgetUsd\":500},{\"head\":\"lead\",\"id\":\"app\",\"label\":\"app\",\"parent\":\"dev\",\"team\":{\"node\":\"https://alice.example\"},\"weeklyBudgetUsd\":300},{\"id\":\"ios\",\"label\":\"iOS\",\"parent\":\"app\",\"plan\":{\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":200},\"team\":{\"node\":\"https://host.example\"}}],\"version\":4}",
     "digest": "1fa4ff9a88473a2c43188efddae86d878e28c9071abe787084fde752c144d552",
@@ -660,6 +665,13 @@
     "signer": "laptop"
   },
   "publicKey": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+  "reasonCodes": [
+    "couldNotReach",
+    "refused",
+    "notServed",
+    "badAnswer",
+    "notAsked"
+  ],
   "richOrgMovedToUnits": {
     "before": {
       "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"},{\"head\":\"owner\",\"id\":\"mobile\",\"label\":\"Mobile\",\"parent\":\"dev\"}],\"externals\":[{\"id\":\"counsel\",\"label\":\"Counsel\",\"relays\":[\"owner\"]}],\"kpis\":[{\"goodWhen\":\"higher\",\"id\":\"activation\",\"kind\":\"business\",\"label\":\"Activation\",\"unit\":\"percent\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"4fc964ae7a88afca590badef4f367bae2c002aed7b42cc0986c70f434140a3d4\",\"revoked\":[\"C1E62bSSQBXKCQLtB5BE06xdvsIwbwaUjBDajrbjny0=\"],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\"},\"seats\":[{\"askAbout\":[\"screens\"],\"department\":\"mobile\",\"id\":\"designer\",\"label\":\"Designer\",\"relays\":[\"owner\"]}],\"teams\":[{\"department\":\"mobile\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\",\"plan\":{\"aims\":[{\"epic\":\"app#10\",\"kpi\":\"activation\"}],\"allocation\":{\"debt\":15,\"improvement\":20,\"incident\":5,\"maintenance\":20,\"newFeature\":40},\"weeklyBudgetUsd\":500}}],\"version\":2}",

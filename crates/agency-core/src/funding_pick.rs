@@ -315,6 +315,7 @@ mod tests {
             length_hours: name.length_hours(),
             utilization: used,
             resets_at: Timestamp::parse(resets_at).unwrap(),
+            forecast: None,
         }
     }
 

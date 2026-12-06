@@ -20,6 +20,7 @@ fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 mkdir -p "$work/bin"
 cat > "$work/bin/cargo" <<'FAKE'
 #!/bin/bash
+printf '%s\n' "$*" > "${FAKE_ARGS:-/dev/null}"
 mkdir -p bindings
 printf '%s\n' "${FAKE_A:-export type A = string}" > bindings/A.ts
 [ -n "${FAKE_NO_B:-}" ] || printf 'export type B = number\n' > bindings/B.ts
@@ -43,14 +44,23 @@ fresh_repo() {
   git add -A && git commit -qm "chore: base"
   cd - >/dev/null
 }
-# run <env assignments...>: runs the script in the repository; sets status and output.
+# run <env assignments...> [-- <arguments of the script>]: runs the script in the repository; sets status and output.
 run() {
   status=0
-  output="$(cd "$work/repo" && env PATH="$work/bin:$PATH" "$@" scripts/check-bindings.sh 2>&1)" || status=$?
+  local assignments=() arguments=()
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do assignments+=("$1"); shift; done
+  [ $# -eq 0 ] || { shift; arguments=("$@"); }
+  output="$(cd "$work/repo" && env PATH="$work/bin:$PATH" FAKE_ARGS="$work/args" "${assignments[@]}" scripts/check-bindings.sh "${arguments[@]}" 2>&1)" || status=$?
 }
 
 fresh_repo; run
 [ "$status" -eq 0 ] || fail "bindings as committed fail the check: $output"
+[ "$(cat "$work/args")" = "test --quiet -p agency-proto export_bindings" ] || fail "with no arguments, cargo is not asked for agency-proto alone: $(cat "$work/args")"
+
+# The packages CI builds the tests of are passed on to cargo in place of agency-proto alone.
+fresh_repo; run -- --workspace --lib
+[ "$status" -eq 0 ] || fail "bindings as committed fail the check with packages given: $output"
+[ "$(cat "$work/args")" = "test --quiet --workspace --lib export_bindings" ] || fail "the packages given are not what cargo is asked for: $(cat "$work/args")"
 
 fresh_repo; run FAKE_A='export type A = number'
 [ "$status" -eq 1 ] || fail "a changed type: wanted 1, got $status"

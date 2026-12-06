@@ -6,6 +6,7 @@ import { createMockNode } from '../mock/node'
 import { memoryKeyStore, refreshQueries, renderApp } from '../test/render'
 import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair, type DeviceKey } from './deviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const handleOf = (node: ReturnType<typeof createMockNode>) => createApiClient((request) => node.handle(request))
 
@@ -16,7 +17,7 @@ const nodeWithBrowser = (custody?: Custody) =>
 /** What another device does: asks the node to add it, saying where it keeps its key (or nothing). */
 async function otherDeviceAsks(node: ReturnType<typeof createMockNode>, label: string, custody?: Custody): Promise<DeviceKey> {
   const key = await deviceKeyOf(await generateKeyPair())
-  await handleOf(node).requestDevice({ label, publicKey: key.publicKey, ...(custody === undefined ? {} : { custody }) })
+  await handleOf(node).calls(deviceChangeCalls).requestDevice({ label, publicKey: key.publicKey, ...(custody === undefined ? {} : { custody }) })
   return key
 }
 

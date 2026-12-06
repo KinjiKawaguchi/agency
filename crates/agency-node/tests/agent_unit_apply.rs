@@ -1,0 +1,136 @@
+//! An agent's unit key (agency#2024), on the node the agent runs from: the change is signed with the key the agent holds
+//! in a file, sent to the root's node, and kept as the root's node marks it; a version the root's node holds for its
+//! owner is answered with its handle; a key that is not the delegation's signs nothing.
+mod common;
+
+use agency_core::agent_unit_changes::apply_as_agent;
+use agency_core::reorganize::Reorganization;
+use agency_core::unit_changes::Sent;
+use agency_core::unit_delegations::suspend_delegations_of_key;
+use agency_core::ErrorKind;
+use agency_proto::AccountKey;
+use common::agent_unit::{acme, agent_key, current, delegated_on_two_nodes as delegated};
+use common::{id, Running};
+use serde_json::json;
+
+fn hire(name: &str) -> Reorganization {
+    serde_json::from_value(json!({ "agents": [{ "id": name, "label": name, "unit": "dev" }] }))
+        .unwrap()
+}
+
+async fn apply(
+    bob: &Running,
+    key: &AccountKey,
+    change: &Reorganization,
+) -> agency_core::Result<Sent> {
+    let note = Some("staffing".to_owned());
+    apply_as_agent(
+        &bob.node,
+        &acme(),
+        &id("dev"),
+        &id("scout"),
+        key,
+        note,
+        change,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn the_agents_node_signs_with_the_key_it_holds_and_keeps_what_the_root_marks() {
+    let (alice, bob) = delegated(5, 0).await;
+    let Sent::Marked(marked) = apply(&bob, &agent_key(), &hire("worker")).await.unwrap() else {
+        panic!("held");
+    };
+    assert_eq!(marked.unit, Some(id("dev")));
+    assert_eq!(marked.note.as_deref(), Some("staffing"));
+    assert!(marked.sequence.is_some(), "marked by the root's node");
+    let worker = marked
+        .body
+        .agents()
+        .iter()
+        .find(|one| one.id == id("worker"))
+        .unwrap();
+    assert_eq!(
+        worker.added_by(),
+        Some(&id("scout")),
+        "written as the agent's own"
+    );
+    assert_eq!(current(&bob), *marked, "kept on the agent's node");
+    assert_eq!(current(&alice), *marked, "and on the root's");
+}
+
+fn fire(name: &str) -> Reorganization {
+    serde_json::from_value(json!({ "remove": { "agents": [name] } })).unwrap()
+}
+
+#[tokio::test]
+async fn a_version_with_more_removals_than_the_delegation_allows_is_held_and_answered_with_its_handle(
+) {
+    let (alice, bob) = delegated(5, 0).await;
+    let Sent::Marked(hired) = apply(&bob, &agent_key(), &hire("w1")).await.unwrap() else {
+        panic!("held");
+    };
+    let Sent::Held(held) = apply(&bob, &agent_key(), &fire("w1")).await.unwrap() else {
+        panic!("marked");
+    };
+    assert!(!held.pending.is_empty());
+    assert_eq!(current(&alice), *hired, "nothing more was signed");
+    assert_eq!(current(&bob), *hired);
+}
+
+#[tokio::test]
+async fn past_the_hourly_limit_the_root_asks_it_to_try_again_later() {
+    let (alice, bob) = delegated(1, 0).await;
+    let Sent::Marked(first) = apply(&bob, &agent_key(), &hire("w1")).await.unwrap() else {
+        panic!("held");
+    };
+    let error = apply(&bob, &agent_key(), &hire("w2")).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TooMany);
+    assert_eq!(current(&alice), *first, "nothing more was signed");
+}
+
+#[tokio::test]
+async fn a_key_that_is_not_the_delegations_or_a_unit_with_none_signs_nothing() {
+    let (alice, bob) = delegated(5, 0).await;
+    let before = current(&alice).body.version;
+    let other = AccountKey::from_seed([0x73; 32]);
+    let error = apply(&bob, &other, &hire("worker")).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden);
+    let error = apply_as_agent(
+        &bob.node,
+        &acme(),
+        &id("top"),
+        &id("scout"),
+        &agent_key(),
+        None,
+        &hire("worker"),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NotFound);
+    let error = apply_as_agent(
+        &bob.node,
+        &acme(),
+        &id("dev"),
+        &id("nobody"),
+        &agent_key(),
+        None,
+        &hire("worker"),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden);
+    assert_eq!(current(&alice).body.version, before);
+}
+
+#[tokio::test]
+async fn a_revoke_on_another_node_than_the_roots_suspends_nothing_and_says_so() {
+    let (alice, bob) = delegated(5, 0).await;
+    let held = suspend_delegations_of_key(&bob.node, &agent_key().public()).unwrap();
+    assert_eq!(held.len(), 1);
+    assert!(!held[0].is_suspended, "the delegation goes on");
+    assert!(bob.node.store().suspended_unit_keys(&acme()).is_empty());
+    assert!(apply(&bob, &agent_key(), &hire("worker")).await.is_ok());
+    assert!(alice.node.store().suspended_unit_keys(&acme()).is_empty());
+}

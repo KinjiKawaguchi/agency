@@ -16,6 +16,6 @@
   ],
   "shortcuts": [
     { "name": "Decisions", "url": "/desk", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Overview", "url": "/overview", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Organization", "url": "/org", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

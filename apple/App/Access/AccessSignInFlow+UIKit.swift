@@ -1,3 +1,4 @@
+import AgencyKit
 import AuthenticationServices
 import UIKit
 
@@ -14,6 +15,6 @@ extension AccessSignInFlow: ASWebAuthenticationPresentationContextProviding {
     var hasPresentationWindow: Bool { presentationWindow != nil }
 
     nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated { presentationWindow ?? ASPresentationAnchor() }
+        SystemCallback.onMain { presentationWindow ?? ASPresentationAnchor() }
     }
 }

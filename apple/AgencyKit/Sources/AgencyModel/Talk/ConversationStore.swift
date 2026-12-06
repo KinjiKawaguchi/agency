@@ -70,25 +70,28 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
 @MainActor
 @Observable
 public final class ConversationStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
     public let org: String
     public let team: String
     public let talkWith: String
     /// The agent's label as the list gave it, until the conversation says it.
     public let agentLabel: String
 
-    public private(set) var loading: Loading = .idle
+    /// The conversation: `loading` until the first read has answered, then the conversation. A failed read keeps it (the same conversation with `refreshFailed`), and one that
+    /// fails before any has answered is `unreadable`.
+    public private(set) var read: Reading<ConversationAnswer, String> = .loading
     public private(set) var needsSignIn = false
     /// What was last read; `nil` when it was never read.
-    public private(set) var answer: ConversationAnswer?
+    public var answer: ConversationAnswer? { read.whole }
     /// Read before, and the last read failed: what is shown is the earlier one, said with a note.
-    public private(set) var isStale = false
+    public var isStale: Bool {
+        if case .complete(_, let refreshFailed) = read { return refreshFailed != nil }
+        return false
+    }
+    /// Why the conversation could not be read, in words, when there is none to show; `nil` otherwise.
+    public var unreadableReason: String? {
+        if case .unreadable(let failures) = read { return failures.first?.why }
+        return nil
+    }
     /// Why the last send was not kept, in words; `nil` when it was kept or none was made.
     public private(set) var sendFailure: String?
     public private(set) var isSigning = false
@@ -143,34 +146,24 @@ public final class ConversationStore {
     // MARK: Reading
 
     public func refresh() async {
-        let before = loading
-        if answer == nil { loading = .loading }
         do {
             let (source, retry, org, team, talkWith) = (source, retry, org, team, talkWith)
-            let read = try await retry.run { try await source.conversation(org: org, team: team, talkWith: talkWith) }
-            answer = read
-            isStale = false
+            let conversation = try await retry.run { try await source.conversation(org: org, team: team, talkWith: talkWith) }
+            read = .complete(conversation)
             needsSignIn = false
-            loading = .loaded
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            fail(Ja.Desk.signInEnded, before: before)
+            fail(Ja.Desk.signInEnded)
         } catch is CancellationError {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            fail(DeskStore.reason(error), before: before)
+            fail(DeskStore.reason(error))
         }
     }
 
     /// A failed read keeps what was read before, said as stale; with nothing before it, the failure is what there is to show.
-    private func fail(_ reason: String, before: Loading) {
-        if answer == nil {
-            loading = .failed(reason)
-        } else {
-            isStale = true
-            loading = before == .loading ? .loaded : before
-        }
+    private func fail(_ reason: String) {
+        read = answer.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
     }
 
     /// How soon to read again: soon while a reply is awaited (the answer's, or a message kept on this device that has not been taken), and less often when quiet.
@@ -193,6 +186,9 @@ public final class ConversationStore {
     public var thread: [ThreadEntry] {
         (answer?.entries ?? []).map { ThreadEntry(content: .item($0)) } + keptMessages.map { ThreadEntry(content: .kept($0)) }
     }
+
+    /// The id of the newest entry the node holds, which a read mark names (never a message that is only kept on this device: the node does not have it).
+    public var newestHeldEntryID: String? { answer?.entries.last?.id }
 
     /// How many of the newest entries show before the owner asks for the earlier ones.
     public static let shownAtFirst = 8
@@ -240,7 +236,7 @@ public final class ConversationStore {
     private func keptLine(_ pending: PendingMessage) -> String {
         if let failure = pending.failure, failure.isFinal { return Ja.Talk.Kept.failed(failure.reason) }
         guard pending.failure != nil || pending.nextAttemptAt != nil else { return Ja.Talk.Kept.sending }
-        let seconds = pending.nextAttemptAt.map { Int($0.timeIntervalSince(now()).rounded(.up)) } ?? 0
+        let seconds = pending.nextAttemptAt.map { WireNumber.rounded($0.timeIntervalSince(now()), .up) } ?? 0
         return Ja.Talk.Kept.retrying(nextInSeconds: max(seconds, 0))
     }
 

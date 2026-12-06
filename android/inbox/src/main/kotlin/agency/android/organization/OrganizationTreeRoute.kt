@@ -1,0 +1,57 @@
+package agency.android.organization
+
+import agency.android.client.reading.*
+
+import agency.android.client.node.NodeClient
+import agency.android.client.node.NodeFailure
+import agency.android.client.organization.*
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+
+internal data class OrganizationTreeSource(val organizations: List<OrganizationRef>, val chart: (String) -> ChartRead)
+
+/** Each admitted client owns its read scope. Cancellation prevents an old account's completion from being drawn. */
+@Composable
+fun OrganizationTreeRoute(client: NodeClient, onSelect: (String, String) -> Unit) {
+    key(client) {
+        OrganizationTreeRouteContent({ client.organizations().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect)
+    }
+}
+
+@Composable
+internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, onSelect: (String, String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var attempt by remember { mutableIntStateOf(0) }
+    var source by remember { mutableStateOf<OrganizationTreeSource?>(null) }
+    var read by remember { mutableStateOf<OrganizationTreeRead>(Reading.Loading) }
+    fun update(org: String, state: OrganizationBranchRead) {
+        val ready = read as? Reading.Complete ?: return
+        val branches = ready.value.map { branch ->
+            if (branch.org.id == org) branch.copy(state = state) else branch
+        }
+        read = Reading.Complete(branches)
+    }
+    suspend fun readOne(current: OrganizationTreeSource, org: String) {
+        val answer = withContext(Dispatchers.IO) { current.chart(org) }
+        update(org, Reading.Complete(answer))
+    }
+    LaunchedEffect(attempt) {
+        read = Reading.Loading
+        val current = try { withContext(Dispatchers.IO) { load() } }
+            catch (_: NodeFailure) { read = Reading.Unreadable(listOf(Failure("organization read failed"))); return@LaunchedEffect }
+        source = current
+        read = Reading.Complete(current.organizations.map { OrganizationBranch(it, Reading.Loading) })
+        current.organizations.forEach { org -> launch { readOne(current, org.id) } }
+    }
+    OrganizationTreeScreen(read, onRetry = { org ->
+        val current = source
+        if (current == null) attempt++
+        else if (org != null) {
+            val branch = (read as? Reading.Complete)?.value?.find { it.org.id == org }
+            if ((branch?.state as? Reading.Complete)?.value is ChartRead.Failed) {
+                update(org, Reading.Loading)
+                scope.launch { readOne(current, org) }
+            }
+        }
+    }, onSelect = onSelect)
+}

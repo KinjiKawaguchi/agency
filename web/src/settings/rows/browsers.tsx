@@ -1,11 +1,12 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../../api/context'
 import { devicesQuery } from '../../api/queries'
 import { BrowsersSettings } from '../../device/DevicesPage'
+import { errorOf } from '../../reading/reading'
+import { useRead } from '../../reading/useRead'
 import { ReadFailed } from '../ReadFailed'
 import { Skeleton } from '../../shared/Skeleton'
 import { alwaysOffered, type SettingsRow } from '../row'
+import { useReadAgain } from './ownerOffer'
 import { useI18n } from '../../i18n'
 import '../../i18n/areas/devicesPage'
 import '../../i18n/areas/settingsScreen'
@@ -13,17 +14,18 @@ import '../../i18n/areas/settingsScreen'
 /** The browsers and apps that sign: how many the account has, from the node's list. */
 function Value() {
   const { t } = useI18n()
-  const devices = useQuery(devicesQuery(useApi()))
-  if (devices.error !== null && devices.data === undefined) return <>{t.settingsScreen.values.unreadable}</>
-  if (devices.data === undefined) return <Skeleton kind="short" />
-  const ids = new Set(devices.data.orgs.flatMap((org) => org.devices.map((device) => device.id)))
+  const devices = useRead(devicesQuery(useApi()))
+  if (devices.status === 'unreadable') return <>{t.settingsScreen.values.unreadable}</>
+  if (devices.status !== 'complete') return <Skeleton kind="short" />
+  const ids = new Set(devices.value.orgs.flatMap((org) => org.devices.map((device) => device.id)))
   return <>{t.settingsScreen.values.count(ids.size)}</>
 }
 
 /** The list is read by the part that draws it too (the same query, so once); a failure of it is the row's own, with a way to read it again. */
 function Detail() {
-  const devices = useQuery(devicesQuery(useApi()))
-  if (devices.data === undefined && devices.error !== null) return <ReadFailed error={devices.error} onRetry={() => void devices.refetch()} />
+  const devices = useRead(devicesQuery(useApi()))
+  const readAgain = useReadAgain(['devices'])
+  if (devices.status === 'unreadable') return <ReadFailed error={errorOf(devices.failures)} onRetry={readAgain} />
   return <BrowsersSettings />
 }
 

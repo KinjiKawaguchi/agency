@@ -1,32 +1,57 @@
 #!/usr/bin/env python3
-"""Checks a named TLA+ model with TLC; the default is the held owner change (spec/owner-changes).
+"""Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
+plugin runner's slots (spec/plugin-slots), of the move of a device key (spec/key-move) and of the Android app's talk
+host (spec/android-*: drafts and their editor, signing, signed-message retention, delivery, admitted conversation
+calls, disconnect and voice capture) with TLC.
 
-1. TLC checks the model with every invariant of HeldOwnerChange.cfg, and must find no error.
-2. Each deliberate break of breaks.json (an edit that undoes one rule of the code) is applied to a copy of the model,
-   and TLC must find a counterexample to the invariant the break names: an invariant no break can violate would be one
-   that checks nothing.
-3. The two lists match: a break must name an invariant the configuration checks on the model (else taking that
-   invariant out of the configuration would leave it unchecked and every break still red), and every invariant the
-   configuration checks but `TypeOK` must have a break.
+For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
+the configuration is not the module's own):
+
+1. TLC checks the model with every invariant and every property of the configuration, and must find no error.
+2. Each deliberate break (an edit that undoes one rule of the code) is applied to a copy of the model, and TLC must find
+   a counterexample to the invariant or the property the break names: one that no break can violate would check
+   nothing.
+3. The two lists match: a break must name an invariant or a property the configuration checks on the model (else taking
+   it out of the configuration would leave it unchecked and every break still red), and every invariant and property
+   the configuration checks but `TypeOK` must have a break.
 
 The TLA+ tools are fetched once, at a pinned release, and checked against their SHA-256 before they run.
 
-    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--spec-dir PATH --module NAME]
+    scripts/ci/check_tla.py [--jar PATH] [--workers N] [--jobs N]
 """
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import pathlib
-import re
 import subprocess
 import sys
 import tempfile
 import urllib.request
+from typing import NamedTuple
 
 TLA_TOOLS_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
 TLA_TOOLS_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
-SPEC_DIR = pathlib.Path(__file__).resolve().parents[2] / "spec" / "owner-changes"
-MODULE = "HeldOwnerChange"
+SPEC_ROOT = pathlib.Path(__file__).resolve().parents[2] / "spec"
+# Each configuration checked: its directory under spec/, its module (MODULE.tla) and its configuration (CONFIG.cfg).
+# The claim's liveness property is checked in a configuration of its own, of one seat: the check follows every
+# behaviour, which the two seats of the other configuration make about a hundred times as many.
+MODELS = (
+    ("owner-changes", "HeldOwnerChange", "HeldOwnerChange"),
+    ("claims", "ClaimLifecycle", "ClaimLifecycle"),
+    ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
+    ("key-move", "KeyMove", "KeyMove"),
+    ("plugin-slots", "PluginSlots", "PluginSlots"),
+    ("android-drafts", "MessageDrafts", "MessageDrafts"),
+    ("android-drafts/editor", "DraftEditor", "DraftEditor"),
+    ("android-signing", "MessageSigning", "MessageSigning"),
+    ("android-message-store", "MessageRetention", "MessageRetention"),
+    ("android-message-delivery", "Delivery", "Delivery"),
+    ("android-talk-admission", "TalkAdmission", "TalkAdmission"),
+    ("android-disconnect", "Disconnect", "Disconnect"),
+    ("android-voice", "VoiceCapture", "VoiceCapture"),
+)
+SECTIONS = ("INVARIANTS", "PROPERTY")
 
 
 def tools(path: pathlib.Path) -> pathlib.Path:
@@ -41,22 +66,47 @@ def tools(path: pathlib.Path) -> pathlib.Path:
     return path
 
 
-def config_with(invariants: list[str], directory=None, name=MODULE) -> str:
-    """The selected configuration with its INVARIANTS section replaced by `invariants`."""
-    text = ((directory or SPEC_DIR) / f"{name}.cfg").read_text()
-    head = text.split("INVARIANTS", 1)[0]
-    return head + "INVARIANTS\n" + "".join(f"    {name}\n" for name in invariants)
+def read_config(path: pathlib.Path) -> tuple[str, list[str], list[str]]:
+    """A configuration file, as `read_config_text` reads it."""
+    return read_config_text(path.read_text())
 
 
-def tlc(jar: pathlib.Path, workers: int, module: str, config: str, name=MODULE) -> str:
-    """Runs TLC on `module` (the text of the model) with `config`, in a directory of its own, and gives its output."""
+def read_config_text(text: str) -> tuple[str, list[str], list[str]]:
+    """A configuration as its text before the INVARIANTS and PROPERTY sections, its invariants and its properties."""
+    head: list[str] = []
+    names: dict[str, list[str]] = {"INVARIANTS": [], "PROPERTY": []}
+    section = None
+    for line in text.splitlines():
+        word = line.strip()
+        if word in SECTIONS:
+            section = word
+        elif section is None:
+            head.append(line)
+        elif word:
+            names[section].append(word)
+    return "\n".join(head).rstrip("\n") + "\n\n", names["INVARIANTS"], names["PROPERTY"]
+
+
+def config_with(head: str, invariants: list[str], properties: list[str]) -> str:
+    """A configuration with `head` and these invariants and properties."""
+    invariant_text = "INVARIANTS\n" + "".join(f"    {name}\n" for name in invariants) if invariants else ""
+    property_text = "PROPERTY\n" + "".join(f"    {name}\n" for name in properties) if properties else ""
+    return head + property_text + invariant_text
+
+
+def tlc(jar: pathlib.Path, workers: int, name: str, module: str, config: str) -> str:
+    """Runs TLC on the model `name` (`module` is its text) with `config`, in a directory of its own (the temporary files of the JVM
+    included), and gives its output."""
     with tempfile.TemporaryDirectory() as work:
         place = pathlib.Path(work)
         (place / f"{name}.tla").write_text(module)
-        (place / f"{name}.cfg").write_text(config)
+        (place / "check.cfg").write_text(config)
+        # TLC writes the standard modules (Naturals.tla, TLC.tla, ...) into java.io.tmpdir and reads them from there: runs that go on at the
+        # same time must not share it, or one reads what another has half written.
+        (place / "tmp").mkdir()
         run = subprocess.run(
-            ["java", "-XX:+UseParallelGC", "-cp", str(jar), "tlc2.TLC", "-workers", str(workers), "-deadlock",
-             "-cleanup", "-metadir", str(place / "states"), "-config", f"{name}.cfg", f"{name}.tla"],
+            ["java", f"-Djava.io.tmpdir={place / 'tmp'}", "-XX:+UseParallelGC", "-cp", str(jar), "tlc2.TLC", "-workers", str(workers), "-deadlock",
+             "-cleanup", "-metadir", str(place / "states"), "-config", "check.cfg", f"{name}.tla"],
             cwd=place, capture_output=True, text=True, check=False,
         )
         return run.stdout + run.stderr
@@ -64,61 +114,118 @@ def tlc(jar: pathlib.Path, workers: int, module: str, config: str, name=MODULE) 
 
 def summary(output: str) -> str:
     """The lines of TLC's output that say what it found."""
-    wanted = ("Model checking completed", "is violated", "distinct states found", "Error:", "Finished in")
+    wanted = ("Model checking completed", "is violated", "were violated", "distinct states found", "Error:", "Finished in")
     return "\n".join(line for line in output.splitlines() if any(word in line for word in wanted))
 
 
-def unmatched(invariants: list[str], breaks: list[dict], name=MODULE) -> list[str]:
-    """What keeps the configuration's invariants and the breaks' from being the same list, but `TypeOK`."""
-    broken = {one["invariant"] for one in breaks}
-    unchecked = [f"break '{one['break']}' names {one['invariant']}, which {name}.cfg does not check"
-                 for one in breaks if one["invariant"] not in invariants]
-    unbroken = [f"{name}.cfg checks {invariant}, which no break shows to be live"
-                for invariant in invariants if invariant != "TypeOK" and invariant not in broken]
+def named(one: dict) -> str:
+    """The invariant or the property a break names."""
+    return one.get("invariant") or one["property"]
+
+
+def unmatched(config: str, checked: list[str], breaks: list[dict]) -> list[str]:
+    """What keeps the invariants and properties a configuration checks and the breaks' from being the same list, but
+    `TypeOK`."""
+    broken = {named(one) for one in breaks}
+    unchecked = [f"break '{one['break']}' names {named(one)}, which {config}.cfg does not check"
+                 for one in breaks if named(one) not in checked]
+    unbroken = [f"{config}.cfg checks {name}, which no break shows to be live"
+                for name in checked if name != "TypeOK" and name not in broken]
     return unchecked + unbroken
 
 
-def module_name(value: str) -> str:
-    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", value):
-        raise argparse.ArgumentTypeError("expected a TLA+ module identifier")
-    return value
+def is_caught(one: dict, output: str) -> bool:
+    """Whether TLC's output holds the counterexample to what the break names."""
+    if "invariant" in one:
+        return f"Invariant {one['invariant']} is violated" in output
+    return "Temporal properties were violated" in output
+
+
+class Check(NamedTuple):
+    """One run of TLC: the model itself (`one` is None), or one deliberate break of it."""
+    config: str
+    label: str
+    module_name: str
+    module: str
+    config_text: str
+    one: dict | None
+
+
+def plan_model(spec_dir: pathlib.Path, module_name: str, config: str) -> tuple[list[str], list[Check]]:
+    """What is wrong with the lists of one configuration of a model without running TLC (or a break whose edit no longer
+    matches), and the runs of TLC it needs: the model with every invariant and property, then each break with the one it
+    names."""
+    module = (spec_dir / f"{module_name}.tla").read_text()
+    head, invariants, properties = read_config(spec_dir / f"{config}.cfg")
+    breaks_file = "breaks.json" if config == module_name else f"{config}.breaks.json"
+    breaks = json.loads((spec_dir / breaks_file).read_text())
+    failed = [f"{config}: {one}" for one in unmatched(config, invariants + properties, breaks)]
+    label = f"{config}: every invariant ({', '.join(invariants)}) and property ({', '.join(properties) or 'none'})"
+    checks = [Check(config, label, module_name, module, config_with(head, invariants, properties), None)]
+    for one in breaks:
+        broken = module
+        for before, after in one["edits"]:
+            if broken.count(before) != 1:
+                failed.append(f"{config}: break '{one['break']}': its edit no longer matches the model once")
+                break
+            broken = broken.replace(before, after)
+        else:
+            what = named(one)
+            alone = config_with(head, [what] if "invariant" in one else [], [what] if "property" in one else [])
+            label = f"{config} break: {one['break']} -> {what} must be violated"
+            checks.append(Check(config, label, module_name, broken, alone, one))
+    return failed, checks
+
+
+def did_not_run(output: str) -> str | None:
+    """Why TLC checked nothing, or None when it did: TLC counts the states it found whatever it found, so a run without that line
+    stopped before the first state (the model did not parse, the JVM did not start), and says nothing of the model or the break."""
+    if "distinct states found" in output:
+        return None
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    return next((line for line in lines if any(word in line for word in ("rror", "ailure", "xception"))), lines[0] if lines else "no output")
+
+
+def verdict(check: Check, output: str) -> list[str]:
+    """What is wrong with the output of one run of TLC: it did not run, the model found an error, or a break was not caught."""
+    print(f"== {check.label}", flush=True)
+    print(summary(output), flush=True)
+    reason = did_not_run(output)
+    if reason is not None:
+        print(output)
+        what = "the model" if check.one is None else f"break '{check.one['break']}'"
+        return [f"{check.config}: {what}: TLC did not run: {reason}"]
+    if check.one is None:
+        if "Model checking completed. No error has been found." in output:
+            return []
+        print(output)
+        return [f"{check.config}: the model"]
+    if is_caught(check.one, output):
+        return []
+    return [f"{check.config}: break '{check.one['break']}': TLC found no counterexample to {named(check.one)}"]
+
+
+def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) -> list[list[str]]:
+    """The verdict of each run, in the order of `checks`, with `jobs` runs of TLC at a time. The models go first: they are
+    the longest, and the breaks fill in what is left of the cores."""
+    order = sorted(range(len(checks)), key=lambda index: checks[index].one is not None)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {index: pool.submit(tlc, jar, workers, checks[index].module_name, checks[index].module,
+                                      checks[index].config_text) for index in order}
+        return [verdict(check, futures[index].result()) for index, check in enumerate(checks)]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
-    parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--spec-dir", type=pathlib.Path, default=SPEC_DIR)
-    parser.add_argument("--module", type=module_name, default=MODULE)
+    parser.add_argument("--workers", type=int, default=4, help="the threads of each run of TLC")
+    parser.add_argument("--jobs", type=int, default=4, help="the runs of TLC that go on at the same time")
     args = parser.parse_args()
     jar = tools(args.jar)
-    module = (args.spec_dir / f"{args.module}.tla").read_text()
-    invariants = (args.spec_dir / f"{args.module}.cfg").read_text().split("INVARIANTS", 1)[1].split()
-    breaks = json.loads((args.spec_dir / "breaks.json").read_text())
-    failed = unmatched(invariants, breaks, args.module)
-
-    print(f"== {args.module}: every invariant ({', '.join(invariants)})", flush=True)
-    output = tlc(jar, args.workers, module, config_with(invariants, args.spec_dir, args.module), args.module)
-    print(summary(output), flush=True)
-    if "Model checking completed. No error has been found." not in output:
-        print(output)
-        failed.append("the model")
-
-    for one in breaks:
-        broken = module
-        for before, after in one["edits"]:
-            if broken.count(before) != 1:
-                failed.append(f"break '{one['break']}': its edit no longer matches the model once")
-                break
-            broken = broken.replace(before, after)
-        else:
-            invariant = one["invariant"]
-            print(f"== break: {one['break']} -> {invariant} must be violated", flush=True)
-            output = tlc(jar, args.workers, broken, config_with([invariant], args.spec_dir, args.module), args.module)
-            print(summary(output), flush=True)
-            if f"Invariant {invariant} is violated" not in output:
-                failed.append(f"break '{one['break']}': TLC found no counterexample to {invariant}")
-
+    planned = [plan_model(SPEC_ROOT / directory, module, config) for directory, module, config in MODELS]
+    failed = [problem for problems, _ in planned for problem in problems]
+    checks = [check for _, runs in planned for check in runs]
+    failed += [problem for problems in run_checks(jar, args.workers, args.jobs, checks) for problem in problems]
     for one in failed:
         print(f"FAILED: {one}")
     return 1 if failed else 0

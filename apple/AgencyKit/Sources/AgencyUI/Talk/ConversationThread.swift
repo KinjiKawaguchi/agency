@@ -75,13 +75,10 @@ struct ConversationThread: View {
     /// What the read and the agent say, each a thin rule at its left and never a box: the agent is not running, a read failed and the lines are the last ones read.
     @ViewBuilder
     private var notices: some View {
-        switch store.loading {
-        case .failed(let reason) where store.answer == nil:
+        if let reason = store.unreadableReason {
             FailedRegion(what: Ja.Talk.conversationWith(store.label), why: reason).padding(.top, Theme.spacing)
-        case .idle, .loading:
-            if store.answer == nil { ForEach(0..<2, id: \.self) { _ in SkeletonCard().padding(.top, Theme.spacing) } }
-        case .loaded, .failed:
-            EmptyView()
+        } else if store.answer == nil {
+            ForEach(0..<2, id: \.self) { _ in SkeletonCard().padding(.top, Theme.spacing) }
         }
         if store.answer?.state == .away {
             VStack(alignment: .leading, spacing: 2) {

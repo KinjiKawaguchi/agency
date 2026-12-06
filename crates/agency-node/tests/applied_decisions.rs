@@ -83,7 +83,7 @@ async fn second_device(running: &Running, first: &AccountKey) -> AccountKey {
     };
     let added =
         agency_core::devices::add_device(&running.node, "Second", &key.public(), Some(&signer))
-            .await;
+            .await.unwrap();
     assert!(
         added
             .iter()

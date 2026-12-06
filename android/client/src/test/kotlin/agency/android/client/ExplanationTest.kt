@@ -99,6 +99,7 @@ class ExplanationTest {
             return NodeClient(NodeTransport { path, _, _ -> NodeResponse(200, when (path) {
                 "/api/about" -> about.replace("deviceCustody", capabilities)
                 "/api/me" -> fixture("me")
+                "/api/decisions?limit=20" -> fixture("decision-log")
                 else -> snapshot.toString()
             }) }, release)
         }

@@ -80,13 +80,14 @@ final class AccessSignInFlow: NSObject {
         } else {
             throw SignInExchangeError.notTheCallback
         }
+        guard let startURL = exchange.startURL else { throw SignInExchangeError.cannotStart }
         // The session is refused when there is no window to present it in (the sign-in the launch asks for comes before the first one is on screen), so it starts when there is one.
         try await WaitUntil.ready { hasPresentationWindow }
         defer { session = nil }
         return try await withCheckedThrowingContinuation { continuation in
             // The completion handler and a `start()` that answers `false` can both report the same failure; the continuation takes the first.
             let once = ResumeOnce(continuation)
-            let session = ASWebAuthenticationSession(url: exchange.startURL, callback: callback) { url, error in
+            let session = ASWebAuthenticationSession(url: startURL, callback: callback) { url, error in
                 if let url {
                     once.resume(returning: url)
                 } else {

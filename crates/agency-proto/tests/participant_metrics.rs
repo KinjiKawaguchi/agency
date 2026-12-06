@@ -127,7 +127,7 @@ type Edit = fn(&mut ParticipantMetrics);
 
 #[test]
 fn refuses_a_report_that_is_not_well_formed() {
-    let edits: [(&str, Edit); 14] = [
+    let edits: [(&str, Edit); 16] = [
         ("an unnamed participant", |r| {
             r.participants[0].name = String::new()
         }),
@@ -171,6 +171,12 @@ fn refuses_a_report_that_is_not_well_formed() {
         }),
         ("a repository with a path", |r| {
             r.pull_requests[0].repo = "acme/app/extra".into()
+        }),
+        ("a repository whose owner is a path step", |r| {
+            r.pull_requests[0].repo = "../app".into()
+        }),
+        ("a repository whose name is a path step", |r| {
+            r.pull_requests[0].repo = "acme/..".into()
         }),
     ];
     for (name, edit) in edits {

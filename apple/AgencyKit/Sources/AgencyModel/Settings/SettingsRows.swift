@@ -64,12 +64,12 @@ public enum SettingsSpeed: Equatable, Sendable {
     case notMeasured
     case median(String)
 
-    public init(_ answer: NodeSpeedAnswer?) {
-        switch answer {
-        case nil: self = .unread
-        case .ready(let speed): self = speed.inNodeReads?.p50.map { .median(Ja.NodeSpeed.bound($0)) } ?? .notMeasured
-        case .unavailable: self = .notMeasured
-        case .couldNotAnswer, .failed: self = .unreadable
+    public init(_ reading: NodeSpeedReading) {
+        switch reading {
+        case .loading, .partial: self = .unread
+        case .complete(.ready(let speed), _): self = speed.inNodeReads?.p50.map { .median(Ja.NodeSpeed.bound($0)) } ?? .notMeasured
+        case .complete(.unavailable, _): self = .notMeasured
+        case .unreadable: self = .unreadable
         }
     }
 

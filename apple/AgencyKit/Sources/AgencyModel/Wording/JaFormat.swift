@@ -1,9 +1,10 @@
+import AgencyAPI
 import Foundation
 
 /// Numbers and times as the web client writes them in Japanese.
 public enum JaFormat {
     /// `62%` from 62.
-    public static func percent(_ value: Double) -> String { "\(Int(value.rounded()))%" }
+    public static func percent(_ value: Double) -> String { "\(WireNumber.rounded(value))%" }
 
     /// `1.2K`, `3.4M`, `5.67B`; a plain number below a thousand.
     public static func compact(_ value: Int) -> String {
@@ -16,7 +17,7 @@ public enum JaFormat {
 
     /// US dollars: cents under 10, whole dollars up to 1000, then grouped thousands.
     public static func money(_ usd: Double) -> String {
-        if usd >= 1000 { return "$" + (grouped(Int(usd.rounded()))) }
+        if usd >= 1000 { return "$" + (grouped(WireNumber.rounded(usd))) }
         return "$" + String(format: usd >= 10 ? "%.0f" : "%.2f", usd)
     }
 

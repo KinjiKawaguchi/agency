@@ -1,5 +1,5 @@
 import type { TabAccess, TabProps } from '..'
-import { useTicketsAccess } from '../../../tickets/useTicketsAccess'
+import { useTicketsAccess } from './useTicketsAccess'
 
 /**
  * Whether the viewer has the tasks tab of a unit of this org: the tasks are the owner's alone (`useTicketsAccess`), so a guest, a node that does not list the capability

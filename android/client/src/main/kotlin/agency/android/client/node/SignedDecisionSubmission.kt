@@ -22,7 +22,8 @@ class SignedDecisionSubmission(document: String, title: String? = null, choiceLa
 }
 
 /** Preserve the status and only the node's error sentence, never an entire response body. */
-class DecisionReply(val status: Int, val reason: String?) {
+/** `retryAfterSeconds`: how long the node asked to wait before trying again (`Retry-After`), when it said so in whole seconds. */
+class DecisionReply(val status: Int, val reason: String?, val retryAfterSeconds: Long? = null) {
     override fun toString(): String = "DecisionReply(status=$status)"
 }
 
