@@ -140,7 +140,7 @@ class Verdict(unittest.TestCase):
         import json
         script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
         def exit_code(needs: str | None, base: str | None = 'main', default: str | None = 'main') -> int:
-            env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+            env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH', 'GITHUB_EVENT_NAME', 'GITHUB_REF')}
             env.update({'BASE_REF': base, 'DEFAULT_BRANCH': default})
             if needs is not None:
                 env['NEEDS'] = needs
@@ -160,7 +160,7 @@ class Verdict(unittest.TestCase):
     def test_the_log_of_a_wrong_base_says_which_base_and_which_default_branch(self) -> None:
         import json
         script = str(ROOT / 'scripts' / 'ci' / 'pr_result.py')
-        env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH')}
+        env = {key: value for key, value in os.environ.items() if key not in ('NEEDS', 'BASE_REF', 'DEFAULT_BRANCH', 'GITHUB_EVENT_NAME', 'GITHUB_REF')}
         env.update({'NEEDS': json.dumps(run_needs({'web'})), 'BASE_REF': 'feat/other', 'DEFAULT_BRANCH': 'main'})
         done = subprocess.run([sys.executable, '-I', '-B', script, 'verdict'], env=env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 1)
