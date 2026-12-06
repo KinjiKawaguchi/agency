@@ -60,7 +60,7 @@ AREA_JOBS = {
 # and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
     'desktop-mutants': ('area-desktop-mutants',),
-    'mutation': ('area-mutation-rust', 'area-mutation-web'),
+    'mutation': ('area-mutation-rust',),
     'mutation-python': ('area-mutation-python',),
     'macos': ('area-macos',),
 }
