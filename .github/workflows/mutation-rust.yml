@@ -42,7 +42,7 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-mutants@27.1.0
       - name: Count the mutants and set the shards
@@ -58,7 +58,7 @@ jobs:
   mutation-rust:
     needs: plan
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -76,7 +76,7 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-mutants@27.1.0
       # The first share finds the added lines no mutant is made of by reading what this cargo-mutants lists (scripts/ci/mutants_unjudged.py): a
@@ -100,7 +100,7 @@ jobs:
   client-protocol:
     name: mutation-rust / client-protocol
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -128,7 +128,7 @@ jobs:
         with:
           cache: 'false'
       - if: ${{ steps.touched.outputs.any == 'true' }}
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-mutants@27.1.0
       - name: Put the changed lines wrong, one at a time

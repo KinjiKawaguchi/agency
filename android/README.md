@@ -177,6 +177,14 @@ origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
 
+Any bytes from the node are read into a value or refused with an error the client names, never an uncaught exception. `WireFuzzTest` (`client/src/test/kotlin/agency/android/client/fuzz`) runs
+every way the client reads a node's answer (`WireSurfaces.kt`: the real call, over a transport that answers with fixtures except where the bytes under test are) on the fixtures with
+fields dropped, values of the wrong type, huge numbers, text that is not JSON, deep nesting, long strings, lone surrogate escapes and bytes that are not UTF-8, and on random JSON; and
+on every value of every fixture at its edges. Only `NodeFailure`, `SignInFailure` and `ConversationHttpFailure` are caught errors: a number overflow, a `NumberFormatException`, an index out of
+range or a null where Kotlin expects a value fails the test, and the report names the case. A new `decode<Type>` in the client is added to `WireSurfaces.kt` with a fixture, or the test says so.
+The inputs come from a seeded generator, so a failure is made again with environment variables: `AGENCY_FUZZ_SEED=<hex>` (the default is fixed), `AGENCY_FUZZ_CASES=<n>` for each
+surface (400), and `AGENCY_FUZZ_TYPE=<surface>` with `AGENCY_FUZZ_CASE=<n>`. Gradle does not take them as inputs: run `:client:cleanTest :client:test` to run again with another seed.
+
 Android CI calls `tools/gradle_retry.py` around each Gradle invocation. A dependency
 or plugin resolution failure is retried once after ten seconds; the first output
 stays in the log and the retry outcome goes into the Actions job summary. The retry
@@ -368,8 +376,14 @@ android/gradlew -p android :inbox:testDebugUnitTest
 ```
 
 The unit tests include host-side Compose interactions with Robolectric. Its pinned
-Android 35 runtime is a Gradle dependency included in the CI cache; tests use
+Android 35 runtime is a Gradle dependency (`robolectricSdk`); tests use
 [offline runtime resolution](https://robolectric.org/configuring/#system-properties).
+CI keeps that jar in a cache of its own, keyed by its version, checks it against `android/gradle/robolectric-sdk.sha256` on every run, and hands the directory over with
+`-ProbolectricSdkDir`, so a run that finds it makes no request to Maven Central for it. A run that does not fetches it from Maven Central, or from Google's mirror of it when Central answers
+HTTP 429, and takes only the jar the pin names.
+When Renovate or a person changes the pinned version, the pin changes with it: write the new line with
+`sha256sum android-all-instrumented-<version>.jar > android/gradle/robolectric-sdk.sha256` on a jar that was fetched and read once by a person
+(Central serves a `.sha256` next to it to compare with), and `scripts/test/test_robolectric_runtime.py` fails until the two name the same version.
 The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
@@ -394,6 +408,11 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 `update_references` enabled, download the `android-inbox-previews` artifact, and
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
+
+When a step of the `compose-previews` job fails, the run also keeps the `android-inbox-screenshot-diffs`
+artifact for three days: the images the runner drew and their differences from the
+references (`preview/debug/rendered` and `preview/debug/diffs`). A local machine draws
+differently from the runner, so a failed comparison is judged from that artifact.
 
 ### Read-only talk list
 

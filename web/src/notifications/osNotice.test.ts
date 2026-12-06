@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { installFakeNotification, setPageVisibility, type FakeNotifications } from '../test/fakeNotification'
 import { isOsNoticeOn } from './osChoice'
 import { navigationOf, shouldTellOs, showOsNotice } from './osNotice'

@@ -67,7 +67,7 @@ struct AccessHandoffTests {
     @Test("the session starts on the handoff route of the node with the state")
     func startURL() throws {
         let handoff = try #require(make())
-        #expect(handoff.startURL.absoluteString == "https://node.example.com/app/handoff?state=\(handoff.state)")
+        #expect(handoff.startURL?.absoluteString == "https://node.example.com/app/handoff?state=\(handoff.state)")
         #expect(handoff.callbackHost == "node.example.com")
         #expect(handoff.callbackPath == "/app/callback")
     }

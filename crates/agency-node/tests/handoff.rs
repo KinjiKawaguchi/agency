@@ -330,6 +330,106 @@ async fn a_use_of_the_deprecated_form_is_one_dated_line_in_the_node_log_without_
     );
 }
 
+/// What `agency status` reads: the uses of the deprecated form the node counted, and since when.
+fn counted(running: &Running) -> Option<agency_core::deprecated_handoffs::DeprecatedHandoffs> {
+    agency_core::deprecated_handoffs::counted(&running.node)
+}
+
+#[tokio::test]
+async fn each_use_of_the_deprecated_form_is_counted_for_agency_status_and_nothing_else_is() {
+    let running = behind_access(Some(APP_ID)).await;
+    // A node that serves has begun to count, at its own time, from 0.
+    let began = counted(&running).unwrap();
+    assert_eq!(began.count, 0);
+    assert!(
+        began.since.starts_with(&common::T0[..13]),
+        "the node's clock: {}",
+        began.since
+    );
+
+    // Not a use: the code exchange, a refused owner, and a query of neither form.
+    assert_eq!(
+        status(handoff(
+            &running,
+            &query(VERIFIER, "link"),
+            "alice@example.com"
+        ))
+        .await,
+        303
+    );
+    assert_eq!(
+        status(handoff(
+            &running,
+            &format!("state={STATE}"),
+            "carol@example.com"
+        ))
+        .await,
+        403
+    );
+    assert_eq!(
+        status(handoff(
+            &running,
+            &format!("state={STATE}A"),
+            "alice@example.com"
+        ))
+        .await,
+        400
+    );
+    assert_eq!(counted(&running).unwrap().count, 0);
+
+    for _ in 0..3 {
+        assert_eq!(
+            status(handoff(
+                &running,
+                &format!("state={STATE}"),
+                "alice@example.com"
+            ))
+            .await,
+            303
+        );
+    }
+    assert_eq!(counted(&running).unwrap().count, 3);
+
+    // A node that starts again goes on from the count and the time it has.
+    agency_core::deprecated_handoffs::start_counting(&running.node).unwrap();
+    assert_eq!(
+        counted(&running).unwrap(),
+        agency_core::deprecated_handoffs::DeprecatedHandoffs { count: 3, ..began }
+    );
+
+    // Only a count and a time: no name, no address, no token, no state.
+    let text =
+        std::fs::read_to_string(running.data_dir().join("deprecated-handoffs.json")).unwrap();
+    let kept: Value = serde_json::from_str(&text).unwrap();
+    let mut keys: Vec<&str> = kept
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["count", "since"]);
+    assert!(!text.contains(STATE));
+}
+
+#[tokio::test]
+async fn uses_of_the_deprecated_form_at_once_are_all_counted() {
+    let running = behind_access(Some(APP_ID)).await;
+    let uses = (0..12).map(|_| async {
+        assert_eq!(
+            status(handoff(
+                &running,
+                &format!("state={STATE}"),
+                "alice@example.com"
+            ))
+            .await,
+            303
+        );
+    });
+    futures_util::future::join_all(uses).await;
+    assert_eq!(counted(&running).unwrap().count, 12);
+}
+
 #[tokio::test]
 async fn the_deprecated_form_keeps_its_old_exactness_and_makes_no_code() {
     let running = behind_access(Some(APP_ID)).await;

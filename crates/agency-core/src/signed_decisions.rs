@@ -14,6 +14,7 @@ use agency_proto::about::Capability;
 use agency_proto::client::RelayedFor;
 use agency_proto::device::envelope_signer;
 use agency_proto::org::{SignedOrg, TeamPlace};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, Kind, OrgDefinition, Payload, Signed};
 
 /// What a decision signed by one of this node's account's devices must be before the node keeps it: its
@@ -37,13 +38,15 @@ pub(crate) fn check_signed(
     if &envelope.org != org || &envelope.team != team {
         return Err(Error::bad_request(
             "the envelope's org and team differ from where it was sent",
-        ));
+        )
+        .with_code(RefusalCode::EnvelopeElsewhere));
     }
     envelope.validate().map_err(Error::bad_request)?;
     if !envelope.is_fresh(node.now()) {
-        return Err(Error::bad_request(
-            "the envelope expired, or its time is too far ahead",
-        ));
+        return Err(
+            Error::bad_request("the envelope expired, or its time is too far ahead")
+                .with_code(RefusalCode::EnvelopeExpired),
+        );
     }
     let doc = orgs::load(node, org).map_err(|_| Error::not_found("not found"))?;
     envelope_signer(&doc.body, signed).map_err(Error::unauthorized)?;

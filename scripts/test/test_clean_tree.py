@@ -128,7 +128,7 @@ class WorkflowStepsTest(unittest.TestCase):
 
     def test_each_job_runs_the_check_from_the_commit_with_git_and_bash_by_their_path(self):
         found = {name: (WORKFLOWS / name).read_text().count('check-clean-tree.sh" |') for name in ('rust.yml', 'web.yml', 'e2e.yml', 'repo.yml')}
-        self.assertEqual(found, {'rust.yml': 1, 'web.yml': 1, 'e2e.yml': 2, 'repo.yml': 3})
+        self.assertEqual(found, {'rust.yml': 1, 'web.yml': 1, 'e2e.yml': 3, 'repo.yml': 3})
         for name in found:
             with self.subTest(name):
                 self.assertEqual((WORKFLOWS / name).read_text().count(STEP), found[name])
