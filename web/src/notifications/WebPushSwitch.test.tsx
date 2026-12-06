@@ -71,6 +71,8 @@ describe('the switch for notifications with the app closed', () => {
     for (const [what, options, events] of [
       ['a node with the notices', { webPush: true, teamNodeNotices: true }, ['request', 'root', 'teamNode']],
       ['a node with the notices and conversations', { webPush: true, teamNodeNotices: true, conversations: true }, ['request', 'root', 'reply', 'teamNode']],
+      ['a node with the notices of an agent’s unit key', { webPush: true, unitNotices: true }, ['request', 'root', 'unit']],
+      ['a node with every notice', { webPush: true, unitNotices: true, teamNodeNotices: true, conversations: true }, ['request', 'root', 'reply', 'teamNode', 'unit']],
       ['a node without the notices', { webPush: true }, ['request', 'root']],
     ] as const) {
       const node = createTestNode(options)

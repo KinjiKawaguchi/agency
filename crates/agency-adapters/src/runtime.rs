@@ -16,10 +16,13 @@ use agency_proto::agent_tools::{
     TALK_REPLY_OP,
 };
 use agency_proto::clock;
-use agency_proto::conversation::{ConversationFeed, RuntimeMessage, MAX_FEED_LIMIT};
+use agency_proto::conversation::{
+    ConversationFeed, HandedDefinition, RuntimeMessage, MAX_FEED_LIMIT,
+};
 use agency_proto::create_ticket::{NewTicket, TicketCreated, CREATE_TICKET_OP};
 use agency_proto::envelope::EnvelopeKind;
 use agency_proto::metrics::SeriesKind;
+use agency_proto::org::SignedOrg;
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::{PriorityChoice, PRIORITIZE_OP};
 use agency_proto::runtime::{
@@ -204,6 +207,8 @@ pub const MAX_STALE: Duration = Duration::from_secs(60);
 /// the background can own it.
 struct Inner {
     described: Mutex<HashMap<(Id, Id), Describe>>,
+    /// The latest definition the node offered for each org, handed to the runtime with its `view` (agency#2834).
+    definitions: Mutex<HashMap<Id, Arc<SignedOrg>>>,
     views: Swr<TeamView>,
     usage: Shared<TokenUsage>,
     /// Participant metrics, kept for each range and time zone like usage.
@@ -275,6 +280,7 @@ impl CommandRuntime {
     pub fn with_log(log: Log) -> Self {
         let inner = Inner {
             described: Mutex::default(),
+            definitions: Mutex::default(),
             views: Swr::new(VIEW_KEPT, MAX_STALE),
             usage: Shared::new(USAGE_KEPT),
             participants: Shared::new(USAGE_KEPT),
@@ -389,6 +395,18 @@ impl Inner {
         }
     }
 
+    /// The definition handed with `view`: the latest one offered for the org, as long as it is that org's.
+    ///
+    /// It is passed with every `view` (about 9 KB, every 30 seconds for a team). When a definition grows past 100 KB,
+    /// pass it only when its version changes (agency#2834).
+    fn definition_for(&self, org: &Id) -> Option<Box<HandedDefinition>> {
+        let held = self.definitions.lock().ok()?;
+        let definition = held
+            .get(org)
+            .filter(|definition| &definition.body.org == org)?;
+        Some(Box::new(HandedDefinition(SignedOrg::clone(definition))))
+    }
+
     /// One run of the team's view, checked.
     async fn run_view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.run_view_within(team, TIMEOUT).await
@@ -404,7 +422,13 @@ impl Inner {
             self.ensure_described(team).await?;
             let view: TeamView = call_within(
                 &team.runtime,
-                &request(team, RuntimeCall::View { team_turn: true }),
+                &request(
+                    team,
+                    RuntimeCall::View {
+                        team_turn: true,
+                        definition: self.definition_for(&team.org),
+                    },
+                ),
                 timeout,
             )
             .await?;
@@ -613,6 +637,13 @@ use agent_ops::Written;
 
 #[async_trait]
 impl TeamRuntime for CommandRuntime {
+    fn offer_definition(&self, definition: Arc<SignedOrg>) {
+        let org = definition.body.org.clone();
+        if let Ok(mut held) = self.inner.definitions.lock() {
+            held.insert(org, definition);
+        }
+    }
+
     /// The team's TeamView, from memory when there is a usable one (see `Swr`). A view of another team is
     /// refused.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {

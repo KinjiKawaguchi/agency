@@ -27,6 +27,7 @@ import { useDeviceKey } from './useDeviceKey'
 import './device.css'
 import '../i18n/areas/deviceCustody'
 import '../i18n/areas/devicesPage'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 
 function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk: () => void; lead: string }) {
@@ -35,7 +36,7 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
   const queryClient = useQueryClient()
   const [label, setLabel] = useState(t.devices.defaultLabel)
   const ask = useMutation({
-    mutationFn: () => api.requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
+    mutationFn: () => api.calls(deviceChangeCalls).requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (
@@ -158,7 +159,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
   const confirm = useMutation({
     mutationFn: () =>
       approveRequest({
-        api,
+        api: api.calls(deviceChangeCalls),
         request,
         deviceKey,
         list,

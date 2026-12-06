@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
-import { aboutQuery, DESTINATIONS_KEY, devicesQuery, pushSubscriptionsQuery, pushTokensQuery } from '../api/queries'
+import { pushSubscriptionsQuery, pushTokensQuery } from '../api/lazyQueries/destinations'
+import { aboutQuery, DESTINATIONS_KEY, devicesQuery } from '../api/queries'
+import { destinationCalls } from '../api/calls/destinations'
 import { writeFailureText } from '../api/writeFailure'
 import { useI18n } from '../i18n'
 import { compareNewestFirst } from '../i18n/instant'
@@ -48,7 +50,7 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
     void queryClient.invalidateQueries({ queryKey: DESTINATIONS_KEY })
   }, [queryClient, thisBrowserNow])
   const stop = useMutation({
-    mutationFn: (destination: Destination) => (destination.kind === 'browser' ? api.removePushSubscription(destination.id) : api.removePushToken(destination.id)),
+    mutationFn: (destination: Destination) => (destination.kind === 'browser' ? api.removePushSubscription(destination.id) : api.calls(destinationCalls).removePushToken(destination.id)),
     onSuccess: (_done, destination) => {
       toast(text.stopped(destination.label))
       setAsking(undefined)

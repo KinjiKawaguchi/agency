@@ -4,13 +4,14 @@ import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
 import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const PROPOSAL = 'r-20261124-113000-c3d4'
 
 async function enrol(node: ReturnType<typeof createMockNode>, keyStore: ReturnType<typeof memoryKeyStore>): Promise<string> {
   const held = await settledDeviceKey(keyStore)
   if (held.status !== 'ready') throw new Error('no key')
-  await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
   node.addDeviceFromTerminal(held.key.pairingCode)
   return `d-${held.key.pairingCode.replaceAll('-', '')}`
 }

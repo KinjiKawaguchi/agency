@@ -1,11 +1,13 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import type { Funding, UsageWindow } from '../../api/clientApi'
 import { useApi } from '../../api/context'
 import { meQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
+import { errorOf } from '../../reading/reading'
+import { useRead } from '../../reading/useRead'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import { SubscriptionCard } from '../../funding/SubscriptionCard'
+import { ReadFailed } from '../ReadFailed'
+import { useReadAgain } from './ownerOffer'
 import '../../i18n/areas/unitBudget'
 
 /** Weekly first: it is the one that decides how much work fits. */
@@ -19,17 +21,24 @@ const windowsOf = (source: Funding): UsageWindow[] => ORDER.flatMap((name) => so
  */
 export function NodeSubscriptions() {
   const { t } = useI18n()
-  const me = useQuery(meQuery(useApi()))
+  const me = useRead(meQuery(useApi()))
+  const readAgain = useReadAgain(['me'])
   const now = Date.now()
   return (
     <section className="settings-subs">
       <h3 className="us-h">{t.unitBudget.subscriptions}</h3>
-      {me.data === undefined ? (
+      {me.status === 'unreadable' ? (
+        <ReadFailed error={errorOf(me.failures)} onRetry={readAgain} />
+      ) : me.status !== 'complete' ? (
         <Loading quiet>
           <Skeleton kind="line" />
           <Skeleton kind="short" />
         </Loading>
-      ) : me.data.funding.length === 0 ? <p className="muted">{t.unitBudget.noSubscriptions}</p> : me.data.funding.map((source) => <SubscriptionCard key={source.id} source={source} windows={windowsOf(source)} now={now} hasVerdict />)}
+      ) : me.value.funding.length === 0 ? (
+        <p className="muted">{t.unitBudget.noSubscriptions}</p>
+      ) : (
+        me.value.funding.map((source) => <SubscriptionCard key={source.id} source={source} windows={windowsOf(source)} now={now} hasVerdict />)
+      )}
     </section>
   )
 }

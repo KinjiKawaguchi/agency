@@ -9,7 +9,9 @@
     { "id": "c-0003", "at": "2026-11-29T12:20:00Z", "kind": "delivered", "member": "owner", "participant": "swe-1", "message": "0123456789abcdef0123456789abcdef" },
     { "id": "c-0004", "at": "2026-11-29T12:22:10Z", "kind": "held", "member": "owner", "participant": "swe-1",
       "inReplyTo": ["0123456789abcdef0123456789abcdef"] },
-    { "id": "c-0005", "at": "2026-11-29T14:00:00Z", "kind": "expired", "member": "owner", "participant": "swe-2", "message": "ffeeddccbbaa99887766554433221100" }
+    { "id": "c-0005", "at": "2026-11-29T14:00:00Z", "kind": "expired", "member": "owner", "participant": "swe-2", "message": "ffeeddccbbaa99887766554433221100" },
+    { "id": "c-0006", "at": "2026-11-29T14:30:00Z", "kind": "refused", "member": "owner", "participant": "lead", "message": "00112233445566778899aabbccddeeff",
+      "refusedBecause": "custody" }
   ],
   "cursor": "c5",
   "truncated": false

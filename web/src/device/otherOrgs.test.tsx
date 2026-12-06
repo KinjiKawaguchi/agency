@@ -5,6 +5,7 @@ import { createMockNode } from '../mock/node'
 import { refreshQueries, renderApp } from '../test/render'
 import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair } from './deviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const OTHER_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
 const browser = (inOrgs: readonly string[]) => ({ id: TEST_DEVICE_ID, label: 'Browser', publicKey: TEST_DEVICE.publicKey, in: inOrgs })
@@ -49,7 +50,7 @@ describe('approving from a device that belongs to some of the orgs', () => {
     // The new device asks; this browser is a device of Acme only, the phone of Lab only.
     const node = nodeWith([browser(['acme']), phone(['lab'])])
     const newKey = await deviceKeyOf(await generateKeyPair())
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Tablet', publicKey: newKey.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Tablet', publicKey: newKey.publicKey })
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
     await screen.findByLabelText('Pairing code of Tablet')
     expect(screen.getByText('Approving adds it in Acme.')).toBeInTheDocument()

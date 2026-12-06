@@ -1,5 +1,3 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
@@ -7,6 +5,8 @@ import { meQuery } from '../api/queries'
 import { evaluationQuery } from '../api/lazyQueries/evaluation'
 import { isStillReading } from '../api/stillReading'
 import { useI18n } from '../i18n'
+import { errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { printable } from '../shared/printable'
 import { NodeSpeedSection } from '../metrics/NodeSpeedSection'
 import { EffortSection } from './EffortSection'
@@ -30,10 +30,10 @@ interface PageProps {
 export function EvaluationPage({ org, days, onChange }: PageProps) {
   const { t } = useI18n()
   const api = useApi()
-  const { data: me, error } = useQuery(meQuery(api))
-  if (me === undefined) {
-    return <p className={error === null ? 'muted' : 'empty'} role={error === null ? undefined : 'alert'}>{error === null ? t.app.loading : failureText(t, error)}</p>
-  }
+  const reading = useRead(meQuery(api))
+  if (reading.status === 'unreadable') return <p className="empty" role="alert">{failureText(t, errorOf(reading.failures))}</p>
+  if (reading.status !== 'complete') return <p className="muted">{t.app.loading}</p>
+  const me = reading.value
   const chosen = me.orgs.find((one) => one.id === org) ?? me.orgs[0]
   const period = PERIODS.find((one) => one === days) ?? DEFAULT_DAYS
   const teamLabels = new Map((chosen?.teams ?? [] /* stand-in-ok(routing): names for the teams of the org chosen; used only where an org is chosen */).map((team) => [team.id, team.label]))
@@ -79,14 +79,14 @@ export function EvaluationPage({ org, days, onChange }: PageProps) {
 function OrgEvaluation({ org, days, teamLabels }: { org: string; days: number; teamLabels: ReadonlyMap<string, string> }) {
   const { t } = useI18n()
   const api = useApi()
-  const evaluation = useQuery(evaluationQuery(api, org, days))
-  const failure = evaluation.error instanceof ApiError ? evaluation.error : null
-  if (evaluation.data === undefined) {
-    if (evaluation.error === null) return <p className="muted">{t.evaluation.loading}</p>
-    if (failure?.status === 404) return <p className="empty">{t.evaluation.unavailable}</p>
-    return <p className="empty" role="alert">{failure?.status === 503 ? t.evaluation.couldNotAnswer(failureText(t, evaluation.error)) : failureText(t, evaluation.error)}</p>
+  const evaluation = useRead(evaluationQuery(api, org, days))
+  if (evaluation.status === 'unreadable') {
+    const failure = errorOf(evaluation.failures)
+    if (failure instanceof ApiError && failure.status === 404) return <p className="empty">{t.evaluation.unavailable}</p>
+    return <p className="empty" role="alert">{failure instanceof ApiError && failure.status === 503 ? t.evaluation.couldNotAnswer(failureText(t, failure)) : failureText(t, failure)}</p>
   }
-  const report = evaluation.data
+  if (evaluation.status !== 'complete') return <p className="muted">{t.evaluation.loading}</p>
+  const report = evaluation.value
   return (
     <>
       {report.teams.length === 0 && (report.unavailable ?? [] /* stand-in-ok(optional): the node leaves the list out when every team answered, in an answer that has come */).length === 0 ? <p className="empty">{t.evaluation.noTeams}</p> : null}

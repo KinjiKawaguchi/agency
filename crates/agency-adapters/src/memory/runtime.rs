@@ -220,6 +220,7 @@ fn talk_reply_entry(
         message: None,
         in_reply_to: vec![reply.in_reply_to.clone()],
         text: (!held).then(|| reply.text.clone()),
+        refused_because: None,
     })
 }
 
