@@ -47,6 +47,13 @@
   },
   "packageRules": [
     {
+    "description": "Compose BOM 2026.12.00 requires Android Gradle Plugin 9.1.0 and compile SDK 37.1; see agency#2541 for the coordinated Android toolchain migration before enabling this update.",
+      "matchPackageNames": [
+        "androidx.compose:compose-bom"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The Robolectric android-all-instrumented jar follows the Robolectric release SDK table; do not offer it alone, because its version and checksum pin must change with a compatible Robolectric bump.",
       "matchPackageNames": [
         "org.robolectric:android-all-instrumented"

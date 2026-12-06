@@ -28,7 +28,7 @@ How they fit together:
 | Workflow | Triggers | What it does |
 | --- | --- | --- |
 | `android-client.yml` | `push`, `workflow_call`, `workflow_dispatch` | The Kotlin client of the Android app: its Gradle build and unit tests. |
-| `android-inbox.yml` | `push`, `workflow_call`, `workflow_dispatch` | The Compose inbox and the app around it (`compose-inbox`): build, unit tests, the release admission check and the comparison of the previews; and the `mock-webview` job. |
+| `android-inbox.yml` | `push`, `workflow_call`, `workflow_dispatch` | The Compose inbox and the app around it, in two jobs side by side: `compose-inbox` builds and runs the unit tests and the release admission check, `compose-previews` compares the previews; and the `mock-webview` job. |
 | `android-play-internal.yml` | `workflow_dispatch` | By hand: verifies the signed checksums of an `android-release` run of a release tag and publishes its AAB to the internal test track of Google Play. |
 | `android-protocol.yml` | `push`, `workflow_call`, `workflow_dispatch` | The native protocol library of the Android app: its Rust checks, both APK variants, their size and alignment, and a run on an emulator with 16 KB memory pages. |
 | `android-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the Android app (AAB and APK), its start-up gate on an emulator and checksums signed with Sigstore; called by `release-please.yml` with a tag. |

@@ -30,7 +30,8 @@ public struct CachedNewsSource<Client: NewsSource>: NewsSource {
 public enum NewsDestination: Equatable, Sendable {
     /// The desk, with this item open when there is one (`<org>:<team>:<request>`).
     case desk(itemID: String?)
-    case people
+    /// The unit's page of an org: the unit of a team has the team's id.
+    case unit(UnitRoute)
     case devices
 }
 
@@ -156,7 +157,9 @@ public final class NewsStore {
         case .request:
             guard count == 1, let parts = Self.parts(of: event) else { return .desk(itemID: nil) }
             return .desk(itemID: DeskItem.key(org: parts.org, team: parts.team, request: parts.rest))
-        case .participant, .blocked: return .people
+        case .participant, .blocked:
+            guard let parts = Self.parts(of: event) else { return .desk(itemID: nil) }
+            return .unit(UnitRoute(org: parts.org, unit: parts.team))
         case .device: return .devices
         case .decision: return .desk(itemID: nil)
         }
