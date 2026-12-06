@@ -24,6 +24,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = TalkList.shown(store.agents, named: named, by: filter)", "the rows are the model's: the node's when it searched, and what the words and the teams leave here when it did not"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if isNodeSearch { TalkSearchLine(search: store.search) }", "a search under way or failed says so over the rows"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if let unread = words.unread { UnreadMark(count: unread) }", "a row draws the count the node gave, and none it did not"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".accessibilityLabel(words.spoken)", "a row shows the state by its mark alone, so a screen reader is told it in words"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "if point.isEndOnScreen, let newest = point.newest { onNewestSeen?(newest) }", "the read mark moves only once the end of the thread has been on the screen"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await talk.markRead(org: org, team: team, talkWith: talkWith, through: entry)", "the mark goes to the talk store, which sends it once for each newest entry"),
         ("Shared/Native/NativeSession.swift", "messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)", "the kept messages are in a file of the home node and go to its client"),
@@ -134,7 +135,7 @@ struct TalkWiringGuardTests {
 
     /// What no source of the talk screens may hold: a reply is the agent's own words, shown as written. A string that is read as Markdown makes its own links
     /// (`LinkedText` is the one place that decides what is a link), and a key is looked up in the app's strings instead of shown as it is.
-    static let forbidden = ["LocalizedStringKey", "AttributedString(markdown", "Text(.init("]
+    static let forbidden = ["LocalizedStringKey", "AttributedString(markdown", "Text(.init(", "if let state = words.state { Text(state) }"]
 
     static func hasForbidden(_ code: String) -> [String] { forbidden.filter { code.contains($0) } }
 
@@ -154,6 +155,7 @@ struct TalkWiringGuardTests {
         #expect(Self.hasForbidden(TicketsScreenGuardTests.code("Text(LocalizedStringKey(text))")) == ["LocalizedStringKey"])
         #expect(Self.hasForbidden(TicketsScreenGuardTests.code("let a = try AttributedString(markdown: text)")) == ["AttributedString(markdown"])
         #expect(Self.hasForbidden(TicketsScreenGuardTests.code("Text(.init(text))")) == ["Text(.init("])
+        #expect(Self.hasForbidden(TicketsScreenGuardTests.code("if let state = words.state { Text(state) }")) == ["if let state = words.state { Text(state) }"], "a row shows the state by its mark alone")
         #expect(Self.hasForbidden(TicketsScreenGuardTests.code("// Text(LocalizedStringKey(text))\nText(verbatim: text)")).isEmpty)
     }
 
