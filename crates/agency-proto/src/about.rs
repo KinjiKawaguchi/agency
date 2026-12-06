@@ -235,6 +235,7 @@ capabilities! {
     AgentMessageCopies "agentMessageCopies" Feature r#"The copy of the agent messages for the org's root (agency#1373): `GET /fed/v1/teams/<org>/<team>/agent-message-copies`, the agent messages the agents of a team on this node wrote and took in the last 7 days, with their text, to a signed read by the org's root account only (see "The copy for the root" in protocol.md). The root's node reads only the nodes that list it."#;
     AgentMessages "agentMessages" Feature r#"Conversations with agents: a device-signed message to a team's agent, the conversations the owner reads (`GET /api/conversations` and one conversation), and the push kind `reply` (see "Messages to agents" and "Push notifications" in protocol.md). A client offers "Talk to" and registers `reply` only toward a node that lists it; an older node refuses `reply` in `events` (400)."#;
     AgentTools "agentTools" Feature r#"An agent's tools on the node's own machine, which `agency mcp` calls over loopback: `POST /api/orgs/<org>/teams/<team>/agents/<name>/ask`, `reply` and `talk-reply`, and `GET .../requests` and `.../directory` (see "Agents' tools" in protocol.md). `agency mcp` refuses to start toward a node that does not list it."#;
+    AgentUnitKeys "agentUnitKeys" SignedField r#"An agent-held delegation: `root.agentDelegations` (a unit, the agent that holds its key, the key, the ids in its reach, `until`, the budget ceiling and the limits), `addedBy` on the units, agents and external parties the key adds, `retiredAgents`, and the `note` of the version it signs; the agent-key route `org-version`, the held `unitChange` and the `unit` notice (see "An agent-held delegation" in protocol.md). The root's node sets a delegation only when every node of the org lists it."#;
     AimChanges "aimChanges" Feature r#"The owner's app sets or takes out the aim of a project (`teams[].plan.aims`): `POST /api/orgs/<org>/teams/<team>/aims` and `POST …/aims/clear`, which the root's node holds for `agency root-sign` like a device change (see "An aim, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `orgAims`, which says that every node of the org reads aims in a version."#;
     AndroidAppLinks "androidAppLinks" Feature r#"The Android app's sign-in: `GET /.well-known/assetlinks.json` from `access.androidApp`, and the handoff's `via=link` for it (see "App sign-in" in protocol.md). It says the release knows them, not that the owner set `access.androidApp`: until then the file answers 404 and the link opens in the browser."#;
     AppliedDecisions "appliedDecisions" Feature r#"The lasting record of the decisions a team's node applied, for the node's owner: `GET /api/orgs/<org>/teams/<team>/applied-decisions`, the lines `agency decisions --json` prints (see "The decision record" in protocol.md)."#;
@@ -262,6 +263,7 @@ capabilities! {
     OrgSeats "orgSeats" SignedField r#"`seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`."#;
     Outcomes "outcomes" Feature r#"The owner's numbers and the readings of them."#;
     Prioritize "prioritize" Feature r#"A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
+    ProjectProgress "projectProgress" Feature r#"How far each project moved in the last 24 hours, in five windows, for the node's owner: `GET /api/orgs/<org>/progress/projects` (see "Progress by project" in protocol.md)."#;
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
     RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
@@ -312,6 +314,19 @@ impl Capability {
             used.insert(Capability::UnitTargets);
         }
         let root = &definition.root;
+        let has_added = definition.units.iter().any(|one| one.added_by().is_some())
+            || definition
+                .agents()
+                .iter()
+                .any(|one| one.added_by().is_some())
+            || definition
+                .externals
+                .iter()
+                .any(|one| one.added_by.is_some());
+        if !root.agent_delegations.is_empty() || !definition.retired_agents.is_empty() || has_added
+        {
+            used.insert(Capability::AgentUnitKeys);
+        }
         if root.sequencer.is_some() || !root.delegations.is_empty() {
             used.insert(Capability::UnitKeys);
         }
@@ -415,6 +430,39 @@ mod tests {
         ("kpis[].kind", Capability::OrgKpis),
         ("kpis[].label", Capability::OrgKpis),
         ("kpis[].unit", Capability::OrgKpis),
+        ("root.agentDelegations", Capability::AgentUnitKeys),
+        ("root.agentDelegations[].unit", Capability::AgentUnitKeys),
+        ("root.agentDelegations[].agent", Capability::AgentUnitKeys),
+        (
+            "root.agentDelegations[].publicKey",
+            Capability::AgentUnitKeys,
+        ),
+        ("root.agentDelegations[].under", Capability::AgentUnitKeys),
+        ("root.agentDelegations[].units", Capability::AgentUnitKeys),
+        ("root.agentDelegations[].agents", Capability::AgentUnitKeys),
+        (
+            "root.agentDelegations[].externals",
+            Capability::AgentUnitKeys,
+        ),
+        ("root.agentDelegations[].until", Capability::AgentUnitKeys),
+        (
+            "root.agentDelegations[].weeklyBudgetCeilingUsd",
+            Capability::AgentUnitKeys,
+        ),
+        ("root.agentDelegations[].perHour", Capability::AgentUnitKeys),
+        ("root.agentDelegations[].perDay", Capability::AgentUnitKeys),
+        (
+            "root.agentDelegations[].removalsPerVersion",
+            Capability::AgentUnitKeys,
+        ),
+        (
+            "root.agentDelegations[].removalsPerHour",
+            Capability::AgentUnitKeys,
+        ),
+        ("retiredAgents", Capability::AgentUnitKeys),
+        ("units[].addedBy", Capability::AgentUnitKeys),
+        ("agents[].addedBy", Capability::AgentUnitKeys),
+        ("externals[].addedBy", Capability::AgentUnitKeys),
         ("root.sequencer", Capability::UnitKeys),
         ("root.pending.sequencer", Capability::UnitKeys),
         ("root.delegations", Capability::UnitKeys),
@@ -743,6 +791,63 @@ mod tests {
                 Capability::OrgAims,
                 Capability::OrgKpis
             ])
+        );
+    }
+
+    /// Each thing an agent-held delegation leaves in a definition is enough on its own to need the capability: a
+    /// delegation, a retired agent id, and an `addedBy` on a unit, on an agent, and on an external party.
+    #[test]
+    fn each_trace_of_an_agent_held_delegation_alone_needs_its_capability() {
+        use crate::agent_unit_keys::AgentDelegation;
+        use crate::org_units::Agent;
+        use crate::seat::External;
+        use crate::{AccountKey, Id};
+        let id = |text: &str| Id::try_from(text.to_owned()).unwrap();
+        let in_units = || -> OrgDefinition {
+            let (_, body) = org_vectors()
+                .into_iter()
+                .find(|(one, _)| one == "orgInUnits")
+                .unwrap();
+            serde_json::from_value(body).unwrap()
+        };
+        let needs = |definition: &OrgDefinition| {
+            Capability::used_by(definition).contains(&Capability::AgentUnitKeys)
+        };
+        assert!(!needs(&in_units()), "an org with none of them");
+        let mut delegated = in_units();
+        delegated.root.agent_delegations = vec![AgentDelegation::new(
+            id("ops"),
+            id("scout"),
+            AccountKey::from_seed([1; 32]).public(),
+        )];
+        assert!(needs(&delegated), "a delegation");
+        assert!(
+            needs(&in_units().with_retired_agents(vec![id("old")])),
+            "a retired agent id"
+        );
+        let mut unit_added = in_units();
+        let first = unit_added
+            .units_mut()
+            .remove(0)
+            .with_added_by(Some(id("scout")));
+        unit_added.units_mut().insert(0, first);
+        assert!(needs(&unit_added), "a unit that was added by a key");
+        let agent = Agent::new(id("helper"), "Helper", None).with_added_by(Some(id("scout")));
+        assert!(
+            needs(&in_units().with_agents(vec![agent])),
+            "an agent that was added by a key"
+        );
+        let mut external_added = in_units();
+        external_added.externals.push(External {
+            id: id("courier"),
+            label: "Courier".into(),
+            ask_about: vec![],
+            relays: vec![id("alice")],
+            added_by: Some(id("scout")),
+        });
+        assert!(
+            needs(&external_added),
+            "an external party that was added by a key"
         );
     }
 

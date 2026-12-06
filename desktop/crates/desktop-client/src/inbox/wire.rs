@@ -62,6 +62,9 @@ pub struct Request {
     pub waiting: Option<String>,
     pub thread: Option<Vec<Post>>,
     pub document: Option<String>,
+    /// The structured explanation (protocol.md, "Rich requests"), as the node gave it and made printable: it is read
+    /// part by part where it is drawn, so that a part this app cannot read never fails the team's read.
+    pub explanation: Option<serde_json::Value>,
 }
 
 impl Request {

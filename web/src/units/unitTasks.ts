@@ -2,22 +2,6 @@
 // read from the answer of `GET /api/orgs/<org>/tickets` that the tasks screen reads too. A unit's team is the team of the same id (`ChartUnit.team`
 // is set on a unit a harness runs). Nothing is worked out here that the node or a team's runtime worked out: the order is theirs.
 import type { OrgTicketsAnswer, TeamTickets } from '../api/ticketsAnswers'
-import type { UnitTree } from './unitModel'
-
-/** The ids of the teams that run in `unit` and in every unit under it, in the order the definition gives the units (the unit first, then its children, deep first). */
-export function teamsOfUnit(tree: UnitTree, unit: string): readonly string[] {
-  const teams: string[] = []
-  const seen = new Set<string>()
-  const walk = (id: string): void => {
-    // A unit is walked once: a cycle in a chart that is not well formed does not loop.
-    if (seen.has(id)) return
-    seen.add(id)
-    if (tree.units.get(id)?.team !== undefined) teams.push(id)
-    for (const child of tree.childrenOf(id)) walk(child)
-  }
-  walk(unit)
-  return teams
-}
 
 /** A team of the unit whose tickets are not in the answer: with the reason the node gave, or none when the answer does not name the team at all. */
 export interface MissingTeam {

@@ -4,7 +4,7 @@ import type { Messages } from '../en'
 export const orgUnits: Messages['orgUnits'] = {
   title: '単位',
   treeLabel: '単位の木',
-  count: (units, members) => `単位 ${units} つ、メンバー ${members} 人`,
+  count: (units, participants) => `単位 ${units} つ、メンバー ${participants} 人`,
   above: '上の単位',
   moreAbove: (hidden) => `… ほか ${hidden} 段上まで`,
   showMore: (shown, rest) => `さらに ${shown} 件を表示（残り ${rest}）`,

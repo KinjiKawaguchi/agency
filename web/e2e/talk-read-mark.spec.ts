@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test'
+import { resetNode, trackErrors } from './helpers'
+
+// The read mark in a real browser, where the page really scrolls: it is sent once when the newest entry has been on the screen, and not while the end of the conversation is out of view
+// (jsdom has no observer, so only here is it seen). The sentinel that waits for the end takes no room of its own.
+
+let errors: () => string[]
+test.beforeEach(({ page }) => {
+  errors = trackErrors(page)
+})
+test.afterEach(() => {
+  expect(errors()).toEqual([])
+})
+
+const entry = (index: number) => ({ kind: index % 3 === 0 ? 'reply' : 'message', id: index.toString(16).padStart(32, '0'), at: new Date(Date.now() - (60 - index) * 3_600_000).toISOString(), text: `Entry ${index}`, ...(index % 3 === 0 ? { inReplyTo: [] } : { state: 'delivered' }) })
+const conversation = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', state: 'working', readAt: new Date().toISOString(), isAwaitingReply: false, entries: Array.from({ length: 40 }, (_, index) => entry(index + 1)) }
+const NEWEST = (40).toString(16).padStart(32, '0')
+
+test('sends the read mark once, for the newest entry, when the end of the conversation is on the screen, and not while it is out of view', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, conversationUnread: true, unreadCounts: { lead: 2 } })
+  await page.route('**/api/orgs/acme/teams/app/conversations/lead', (route) => route.fulfill({ json: conversation }))
+  // The page takes itself to the end when it opens: held back here, so that the end stays out of view until the test scrolls to it.
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')
+    if (own?.set === undefined) return
+    const set = own.set
+    Object.defineProperty(Element.prototype, 'scrollTop', { ...own, set(value: number) { if ((window as unknown as { __heldAtTop?: boolean }).__heldAtTop !== true) set.call(this, value) } })
+    ;(window as unknown as { __heldAtTop?: boolean }).__heldAtTop = true
+  })
+  const marks: string[] = []
+  page.on('request', (one) => {
+    if (one.method() === 'POST' && one.url().endsWith('/conversations/lead/read')) marks.push(one.postData() ?? '')
+  })
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('/talk/acme/app/lead')
+  await expect(page.getByRole('list', { name: 'Conversation with Lead' })).toBeVisible()
+  const state = () => page.evaluate(() => ({ top: document.scrollingElement?.scrollTop ?? -1, max: (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight }))
+  expect((await state()).top).toBe(0)
+  expect((await state()).max).toBeGreaterThan(300)
+  await page.waitForTimeout(1500)
+  // Scrolled off: nothing was sent.
+  expect(marks).toEqual([])
+  await page.evaluate(() => {
+    ;(window as unknown as { __heldAtTop?: boolean }).__heldAtTop = false
+    document.scrollingElement?.scrollTo(0, document.scrollingElement.scrollHeight)
+  })
+  await expect.poll(() => marks.length).toBe(1)
+  expect(JSON.parse(marks[0] ?? '{}')).toEqual({ through: NEWEST })
+  // Once for that newest entry, however the page moves after.
+  await page.evaluate(() => document.scrollingElement?.scrollTo(0, 0))
+  await page.evaluate(() => document.scrollingElement?.scrollTo(0, document.scrollingElement.scrollHeight))
+  await page.waitForTimeout(500)
+  expect(marks).toHaveLength(1)
+})
+
+test('takes no room: the end of the thread is a zero-height mark inside it, and the conversation sits where it did', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, conversationUnread: true })
+  await page.route('**/api/orgs/acme/teams/app/conversations/lead', (route) => route.fulfill({ json: conversation }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/talk/acme/app/lead')
+  await expect(page.getByRole('list', { name: 'Conversation with Lead' })).toBeVisible()
+  const sentinel = await page.locator('.talk-thread > .talk-end').boundingBox()
+  expect(sentinel?.height).toBe(0)
+  const last = await page.locator('.talk-thread > li:not(.talk-end)').last().boundingBox()
+  const thread = await page.locator('.talk-thread').boundingBox()
+  expect(Math.round((thread?.y ?? 0) + (thread?.height ?? 0))).toBe(Math.round((last?.y ?? 0) + (last?.height ?? 0)))
+})

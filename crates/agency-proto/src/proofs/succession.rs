@@ -41,15 +41,13 @@ fn unit_authority_is_never_root() {
     assert!(verify_root_successor(&current, &next).is_err());
 }
 
-#[kani::proof]
-#[kani::unwind(66)]
-#[kani::use_stub_set(gates)]
-fn chain_cannot_skip_a_version_or_signature_link() {
+// The chain proof is two harnesses, one for each value of whether the candidate's signer is the account of the current root, so that
+// each half has less for the solver to do and they run in jobs of their own. Every other input is as free in each as it is in the whole.
+fn check_chain(same_signer: bool) {
     let version: u8 = kani::any();
     let next_version: u16 = kani::any();
     let linked: bool = kani::any();
     let signed_by_current: bool = kani::any();
-    let same_signer: bool = kani::any();
     let same_org: bool = kani::any();
     let second_candidate_key: bool = kani::any();
     let current = document(u64::from(version) + 1, "p", None);
@@ -76,4 +74,18 @@ fn chain_cannot_skip_a_version_or_signature_link() {
             && same_signer
             && same_org,
     );
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn chain_cannot_skip_a_version_or_signature_link_signed_by_the_account() {
+    check_chain(true);
+}
+
+#[kani::proof]
+#[kani::unwind(66)]
+#[kani::use_stub_set(gates)]
+fn chain_cannot_skip_a_version_or_signature_link_signed_by_another() {
+    check_chain(false);
 }

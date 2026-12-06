@@ -66,24 +66,30 @@ public struct TeamUnavailableNote: Equatable, Sendable, Identifiable {
 @MainActor
 @Observable
 public final class EvaluationStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
     /// The periods to choose from, in days.
     public static let periods = [14, 30, 90]
     public static let defaultDays = 14
 
-    public private(set) var loading: Loading = .idle
-    /// Whether a read has finished at least once. Set once and never reset: a refresh under way, a failed one or a cancelled one
-    /// does not make the screen unread again, so an account with nothing in it keeps saying so instead of going back to bars.
-    public private(set) var hasAnswered = false
+    /// The orgs of the account: `loading` until the first read has answered, then the orgs. A refresh under way, a failed one or a cancelled one does not take them back
+    /// (a failed one is the same orgs with `refreshFailed`), so an account with nothing in it keeps saying so instead of going back to bars.
+    public private(set) var account: Reading<[OrgRef], String> = .loading
+    /// How many reads are under way, for `isReading`. It says nothing of what has been read: that is `account` and the states below.
+    @ObservationIgnored private var readsUnderWay = 0
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
-    public private(set) var orgs: [OrgRef] = []
+    public var orgs: [OrgRef] { account.whole ?? [] }
+
+    /// Whether a read of the account is under way now.
+    public private(set) var isReading = false
+
+    /// Why the last read of the account failed, in words: it has not been read, or it has and a refresh failed. `nil` when the last read worked.
+    public var failureReason: String? {
+        switch account {
+        case .unreadable(let failures): failures.first?.why
+        case .complete(_, let refreshFailed): refreshFailed
+        case .loading, .partial: nil
+        }
+    }
     /// The org shown: the one chosen, or the first of the account's orgs.
     public private(set) var org: OrgRef?
     /// The org the screen was asked to open on (a link of the chart) that the account does not have: the first org is shown, and the screen says so.
@@ -122,26 +128,32 @@ public final class EvaluationStore {
     // MARK: Reading
 
     public func refresh() async {
-        let before = loading
-        loading = .loading
+        readsUnderWay += 1
+        isReading = true
+        defer {
+            readsUnderWay -= 1
+            isReading = readsUnderWay > 0
+        }
         do {
             let me = try await source.me()
-            orgs = me.orgs
+            account = .complete(me.orgs)
             org = me.orgs.first { $0.id == chosenOrg } ?? me.orgs.first
             needsSignIn = false
             await readOrg()
-            hasAnswered = true
-            loading = .loaded
             startReadingBudgets()
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            account = failed(Ja.Desk.signInEnded)
         } catch where DeskStore.isCancelled(error) {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            loading = .failed(DeskStore.reason(error))
+            account = failed(DeskStore.reason(error))
         }
+    }
+
+    /// The account after a read that failed: the orgs that were read stay, with the reason, and an account never read is unreadable.
+    private func failed(_ reason: String) -> Reading<[OrgRef], String> {
+        account.whole.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
     }
 
     /// Opens the evaluation on `id`. An org the account does not have is not drawn empty: the first org is shown and `missingOrgID` says which was asked

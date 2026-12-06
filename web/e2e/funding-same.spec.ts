@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { budgetChart, sameFunding, teamBudget } from '../src/test/unitBudget'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const CASES = [
@@ -33,7 +33,7 @@ for (const one of CASES) {
     await expect(note).toBeVisible()
     expect(await pageScrollsSideways(page)).toBe(false)
     await note.evaluate(element => element.closest('section')?.scrollIntoView({ block: 'start' }))
-    await page.screenshot({ path: `${DIRECTORY}/funding-same-${one.locale}-${one.viewport.name}-${one.theme}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/funding-same-${one.locale}-${one.viewport.name}-${one.theme}.png`, animations: 'disabled' })
     expect(errors()).toEqual([])
   })
 }

@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
-import type { TaggedEvent } from '../../../live/stream'
+import type { TaggedEvent } from '../../../activity/stream'
 import { I18nProvider } from '../../../i18n'
 import { FlowFeed } from './FlowFeed'
 

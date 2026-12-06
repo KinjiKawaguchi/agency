@@ -1,94 +1,125 @@
 name: desktop-prototype
 
+# The desktop client's own checks: format, build, tests, lint, the start test and its mutants (the `inbox` job). Pull requests and the merge
+# train reach it through pr.yml (area-desktop-prototype), on Linux only. The same job runs on Windows from desktop-windows.yml (a push to main,
+# each night, and by hand) and from desktop-release.yml before a release; the lint runs on Linux only (desktop/ has no code that only Windows
+# compiles). The deciding-line mutants are desktop-mutants.yml (advisory, Linux), the words the desktop generates from the web desktop-words.yml,
+# and the rendering captures desktop-captures.yml (by hand only).
+#
+# Linux restores the build of the dependencies from the cache of main, keyed by desktop/Cargo.lock; a run on main saves it.
 on:
-  pull_request:
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
   push:
     branches: [main]
-    paths: ["desktop/**", "testdata/client/**", "testdata/about.sample.json", "web/src/i18n/en/*.ts", "web/src/i18n/ja/*.ts", "web/public/icons/seal.svg", ".github/workflows/desktop-prototype.yml", ".github/actions/**"]
+    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
+    paths:
+      - desktop/**
+      - testdata/client/**
+      - testdata/about.sample.json
+      - testdata/label-hidden-chars.json
+      - web/public/icons/seal.svg
+      - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
+      - crates/agency-proto/**
+      - Cargo.toml
+      - .github/workflows/desktop-prototype.yml
+      - .github/actions/**
+  # Each night on main, so that the cache follows a new stable toolchain (part of its key) before a pull request needs it.
+  schedule:
+    - cron: '17 18 * * *'
   workflow_call:
+    inputs:
+      os:
+        description: The runner to check on (ubuntu-24.04 or windows-2022).
+        required: false
+        default: ubuntu-24.04
+        type: string
+      ref:
+        description: The commit to check; empty checks the commit of the run.
+        required: false
+        default: ''
+        type: string
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
-  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
-  # the group, and the newer one replaces the one that waits.
-  group: desktop-prototype-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the
+  # newest holds the others. A merge group, a run by hand, a night's run and a call by another workflow (the Windows checks, a release) are verdicts on their commit:
+  # each has the commit's group, and two of them on one commit share it, the newer replacing the one that waits.
+  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-24.04' }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype' && 'main' || inputs.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype') }}
+
+env:
+  CARGO_TARGET_DIR: ${{ github.workspace }}/../desktop-target
+  CARGO_INCREMENTAL: '0'
 
 jobs:
   inbox:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # The runner is one of two literal hosted images (docs/ci-runners.md); the input leaves out the other.
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+        exclude:
+          - os: ${{ (inputs.os || 'ubuntu-24.04') == 'windows-2022' && 'ubuntu-24.04' || 'windows-2022' }}
     defaults:
       run:
         working-directory: desktop
         shell: bash
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/../desktop-target
-      CARGO_INCREMENTAL: '0'
-      CARGO_BUILD_JOBS: '2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      # The system packages install in the background while the toolchain and the build cache are restored and the checks that need no library run;
+      # the wait is before the build, the first step that needs them.
+      - name: Start installing the Linux build and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          # shellcheck disable=SC2016  # the inner shell expands $1
+          setsid nohup bash -c '{ sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools; }; echo $? > "$1"' _ "$RUNNER_TEMP/apt.status" > "$RUNNER_TEMP/apt.log" 2>&1 &
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
       - uses: ./.github/actions/setup-rust
         with:
-          cache: 'false'
+          cache: ${{ runner.os == 'Linux' }}
           components: rustfmt, clippy
-      - name: Install Linux build and display dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
-      # The wording is the same on every platform, so one runner checks it against the web.
-      - uses: ./.github/actions/setup-web
-        if: runner.os == 'Linux'
-        with:
-          install: none
-      - name: Check the inbox words against the web, with guard tests and mutants
-        if: runner.os == 'Linux'
-        run: |
-          node tools/inbox-words.mjs
-          node --test tools/inbox-words.test.mjs
-          node tools/wording-mutants.mjs
+          workspaces: desktop -> ../../desktop-target
+          shared-key: desktop-prototype
       - name: Format
         run: cargo fmt --all -- --check
       - name: Check official Git dependencies
         run: python ci/check-dependencies.py
       - name: Test dependency guard and mutants
         run: python ci/dependency_mutants.py
+      - name: Check the app's icon is the web's
+        run: cmp packaging/agency-desktop.svg ../web/public/icons/seal.svg
+      - name: Check the Windows import check on synthetic executables
+        if: runner.os == 'Linux'
+        run: python ci/test_windows_imports.py
+      - name: Check the smoke run's limit on stand-in runs
+        if: runner.os == 'Linux'
+        run: python ci/test_smoke.py
+      - name: Check the build for the mutants names each package they test
+        if: runner.os == 'Linux'
+        run: python ci/test_warm_mutants.py
+      - name: Wait for the Linux build and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          for _ in $(seq 1 600); do [ -s "$RUNNER_TEMP/apt.status" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          [ "$(cat "$RUNNER_TEMP/apt.status" 2>/dev/null)" = 0 ]
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
       - name: Test behavior and GPUI interactions
-        id: tests
         run: cargo test --workspace --locked
       - name: Lint the workspace
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Run deciding-line mutants
-        run: python ci/mutants.py
-      - name: Capture Linux rendering
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
-        run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' bash ci/screenshots.sh
-      # After the prototype's captures, so that a runner whose software Vulkan draws nothing shows there first.
-      - name: Check the app's icon is the web's
-        if: ${{ !cancelled() }}
-        run: cmp packaging/agency-desktop.svg ../web/public/icons/seal.svg
-      - name: Check the Windows import check on synthetic executables
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: python ci/test_windows_imports.py
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Check the packages of the libraries the app links
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: python ci/check_depends.py "$CARGO_TARGET_DIR/debug/agency-desktop"
@@ -109,3 +140,33 @@ jobs:
           path: desktop/artifacts/
           if-no-files-found: warn
           retention-days: 14
+
+  # A deciding-line mutant builds one package (`cargo test -p <package>`), with the features that package alone asks for, which are not the workspace's: its
+  # dependencies are built again for it, 112 of the 215 s of the mutants job. A run of main builds each package here, in a cache of its own that only
+  # desktop-mutants.yml restores (shared-key desktop-mutants): the entry of the `inbox` job, which every pull request restores, stays the build of the workspace.
+  warm-mutants:
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - uses: ./.github/actions/setup-rust
+        with:
+          workspaces: desktop -> ../../desktop-target
+          shared-key: desktop-mutants
+      - name: Install Linux build and display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
+      - name: Build what each deciding-line mutant tests
+        run: python ci/warm_mutants.py

@@ -1,0 +1,18 @@
+/* The owner's controls of a KPI on the Goal tab: the head line's chevron and add button, the one line that enters a number, and the numbers entered. */
+.unit-goal-head { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; }
+.unit-goal-kpi .unit-goal-head h4 { flex: 1; min-width: 0; margin: 0; }
+.unit-goal-chevron { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0; border: none; border-radius: var(--radius-control); background: none; color: var(--ink-3); cursor: pointer; }
+.unit-goal-chevron:hover { background: var(--hover); color: var(--ink); }
+.unit-goal-enter { margin-top: 12px; }
+.unit-goal-enter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.unit-goal-enter-line input { min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--panel); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+.unit-goal-enter-line input[inputmode='decimal'] { flex: 1 1 8em; }
+.unit-goal-enter-line input[aria-invalid='true'] { border-color: var(--seal); }
+.unit-goal-problem { color: var(--seal); }
+.unit-goal-history { margin: 12px 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.unit-goal-history li { padding: 6px 0; border-top: 1px solid var(--border); }
+.unit-goal-history li.is-replaced { color: var(--ink-3); }
+
+@media (max-width: 719px) {
+  .unit-goal-chevron { min-width: 44px; min-height: 44px; }
+}

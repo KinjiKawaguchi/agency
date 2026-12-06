@@ -1,4 +1,4 @@
-import { OUTCOMES_PERIODS } from '../outcomes/useOutcomesAccess'
+import { OUTCOMES_PERIODS } from '../units/tabs/results/useOutcomesAccess'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
@@ -34,9 +34,7 @@ const isClaimPath = (path: string): boolean => path === '/claim' || path.startsW
 function Shell() {
   const path = useRouterState({ select: (state) => state.location.pathname })
   return isClaimPath(path) ? (
-    <main className="page">
-      <Outlet />
-    </main>
+    <Outlet />
   ) : (
     <AppShell path={path} />
   )

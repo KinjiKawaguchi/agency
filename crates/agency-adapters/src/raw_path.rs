@@ -2,6 +2,7 @@
 //! backslash, or a dot segment (`.` or `..`, encoded or not). Each layer in front of the node (Cloudflare's
 //! rules, a proxy) and the router could resolve such a path differently, so a rule that lets one path
 //! through would let another; the node answers 400 before any route sees it.
+use agency_proto::refusal::Refusal;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::Next;
@@ -23,8 +24,13 @@ pub fn is_ambiguous(raw: &str) -> bool {
 /// Answers 400 to a request whose path `is_ambiguous`, before routing.
 pub async fn refuse_ambiguous_paths(request: Request, next: Next) -> Response {
     if is_ambiguous(request.uri().path()) {
-        let body = axum::Json(serde_json::json!({ "error": "the path is not one the node reads" }));
-        return (StatusCode::BAD_REQUEST, body).into_response();
+        let status = StatusCode::BAD_REQUEST;
+        let body = axum::Json(Refusal::of(
+            status.as_u16(),
+            "the path is not one the node reads",
+            None,
+        ));
+        return (status, body).into_response();
     }
     next.run(request).await
 }
