@@ -7,8 +7,7 @@
 The mock node keeps its state in memory, so the tests of one leg run one at a time and a file's tests are not split. A file is a piece of the cut, and its
 weight is the seconds its tests took (web/e2e/timings.json: the file name, relative to web/e2e, and the seconds). A file the table does not know takes the
 mean of the ones it does, so that a new test file needs no edit of the table to run once; the table is renewed with --measure when the legs have drifted.
-The files are placed longest first, each on the leg with the least time so far, and the first leg starts with the time of the tests of the other engines
-(e2e-browsers), which it runs after its own.
+The files are placed longest first, each on the leg with the least time so far.
 """
 from __future__ import annotations
 
@@ -22,8 +21,6 @@ TESTS = ROOT / 'web' / 'e2e'
 TIMINGS = TESTS / 'timings.json'
 # What playwright takes for a test file when its config sets no `testMatch`.
 TEST_FILE = re.compile(r'.*(\.spec|\.test)\.[cm]?[jt]sx?$')
-# Seconds that the first leg also spends: the install of Firefox and WebKit, and the tests in the three engines.
-BROWSERS_SECONDS = 25.0
 
 
 def test_files(directory: Path = TESTS) -> list[str]:
@@ -37,10 +34,10 @@ def weights(files: list[str], timings: dict[str, float]) -> dict[str, float]:
     return {name: float(timings.get(name, mean)) for name in files}
 
 
-def plan(files: list[str], timings: dict[str, float], legs: int, first_leg_extra: float = BROWSERS_SECONDS) -> list[list[str]]:
+def plan(files: list[str], timings: dict[str, float], legs: int) -> list[list[str]]:
     """The files of each leg: every file once, longest first on the leg with the least time so far."""
     weight = weights(files, timings)
-    loads = [first_leg_extra] + [0.0] * (legs - 1)
+    loads = [0.0] * legs
     cut: list[list[str]] = [[] for _ in range(legs)]
     for name in sorted(files, key=lambda name: (-weight[name], name)):
         leg = min(range(legs), key=lambda index: (loads[index], index))

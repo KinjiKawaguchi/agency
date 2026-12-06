@@ -19,7 +19,7 @@ TIMINGS = json.loads(SHARDS.TIMINGS.read_text())
 
 def spread(cut: list[list[str]], files: list[str], timings: dict[str, float]) -> list[float]:
     weight = SHARDS.weights(files, timings)
-    return [sum(weight[name] for name in leg) + (SHARDS.BROWSERS_SECONDS if index == 0 else 0) for index, leg in enumerate(cut)]
+    return [sum(weight[name] for name in leg) for leg in cut]
 
 
 class TheCut(unittest.TestCase):
@@ -39,14 +39,9 @@ class TheCut(unittest.TestCase):
         loads = spread(SHARDS.plan(files, TIMINGS, LEGS), files, TIMINGS)
         self.assertLess(max(loads) - min(loads), max(loads) * 0.1, loads)
 
-    def test_the_first_leg_is_given_the_time_of_the_tests_of_the_other_engines(self) -> None:
-        files = ['a.spec.ts', 'b.spec.ts', 'c.spec.ts']
-        cut = SHARDS.plan(files, {'a.spec.ts': 30, 'b.spec.ts': 30, 'c.spec.ts': 30}, 2)
-        self.assertEqual([len(leg) for leg in cut], [1, 2], 'the leg that also runs Firefox and WebKit takes fewer files')
-
     def test_the_longest_files_are_placed_first_on_the_leg_with_the_least_time(self) -> None:
         files = ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts']
-        cut = SHARDS.plan(files, {'a.spec.ts': 10, 'b.spec.ts': 9, 'c.spec.ts': 5, 'd.spec.ts': 4}, 2, first_leg_extra=0)
+        cut = SHARDS.plan(files, {'a.spec.ts': 10, 'b.spec.ts': 9, 'c.spec.ts': 5, 'd.spec.ts': 4}, 2)
         self.assertEqual(cut, [['a.spec.ts', 'd.spec.ts'], ['b.spec.ts', 'c.spec.ts']])
 
     def test_the_cut_is_the_same_each_time_it_is_asked(self) -> None:
@@ -96,7 +91,7 @@ class TheCommand(unittest.TestCase):
                 self.assertEqual(self.run_script(argument).returncode, 2)
 
     def test_more_legs_than_files_is_an_error_not_an_empty_run(self) -> None:
-        self.assertEqual(self.run_script(f'1/{len(SHARDS.test_files()) + 1}').returncode, 1, 'the first leg starts with the other engines, so it is the one left without a file')
+        self.assertEqual(self.run_script(f'{len(SHARDS.test_files()) + 1}/{len(SHARDS.test_files()) + 1}').returncode, 1)
 
 
 class TheTable(unittest.TestCase):

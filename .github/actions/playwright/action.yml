@@ -5,6 +5,10 @@ inputs:
   browsers:
     description: The browsers to install, separated by spaces.
     default: chromium-headless-shell
+  cache-name:
+    description: >-
+      The first part of the cache's key. Jobs that install different browsers use different names, since only the first save under a key is kept.
+    default: playwright
   cache:
     description: >-
       Whether to cache the browsers, keyed by web/package-lock.json (`true` or `false`). A job that installs browsers twice caches on the
@@ -18,7 +22,7 @@ runs:
       uses: ./.github/actions/cache-on-main
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+        key: ${{ inputs.cache-name }}-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
     - uses: ./.github/actions/apt-retries
     - name: Install the browsers
       shell: bash
