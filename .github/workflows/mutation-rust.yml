@@ -15,6 +15,11 @@ name: mutation-rust
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
   workflow_call:
+    inputs:
+      shards:
+        description: Whether to run the shards of the Rust crates; pr-advisory.yml gives false, since three runners cannot serve them in the time of a pull request.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -60,7 +65,7 @@ jobs:
 
   mutation-rust:
     needs: plan
-    if: ${{ !startsWith(github.head_ref, 'train/') }}
+    if: ${{ inputs.shards && !startsWith(github.head_ref, 'train/') }}
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:

@@ -36,7 +36,6 @@ WORKFLOW_OF = {
     'area-desktop-installer': 'desktop-words.yml',
     'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
-    'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
     'area-macos': 'macos.yml',
@@ -48,6 +47,10 @@ WORKFLOW_OF = {
 CONDITION_OF = {
     'area-proofs-kani': "needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')",
 }
+
+
+# What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
+INPUTS_OF = {'area-mutation-rust': {'with': {'shards': False}}}
 
 
 def run_needs(picked: set[str], results: dict[str, str] | None = None, changes: str = 'success') -> dict:
@@ -504,7 +507,8 @@ class PrAdvisoryYml(unittest.TestCase):
                     self.assertEqual(self.jobs[job]['needs'], 'pick-advisory')
                     self.assertEqual(self.jobs[job]['if'], f"needs.pick-advisory.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
-                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'})
+                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'} | set(INPUTS_OF.get(job, {})))
+                    self.assertEqual(self.jobs[job].get('with'), INPUTS_OF.get(job, {}).get('with'))
                     self.assertNotIn(job, self.pr, 'a job of pr.yml would hold its run open for the half hour the mutants take')
 
     def test_the_jobs_are_the_advisory_ones_and_the_picker(self) -> None:
