@@ -1373,6 +1373,7 @@ The node runs the `command` of an available plugin once per call, as it runs a t
     - No file it writes is longer than 256 MiB. Writing past that ends the command, and the call is `failed`.
     - It leaves no core file.
     - On Linux, its address space is at most 4 GiB, and a mapping past that fails. So a program that reserves more at its start (some JVMs and WebAssembly engines do) does not run as a plugin. macOS does not enforce that limit, so it is not set there.
+    - On Linux, it and what it starts can add at most 256 tasks (processes and threads) to those the account has when it starts; starting one more fails. The limit counts every task of the account but is checked only when a process that has it starts another, so it bounds the command and what it starts, never the node; a call that starts while the account itself starts many others can find its own forks refused, and is then `failed`.
   - **Processes.** When the command exits, or the call is stopped, what is left of its process group ends with it, so its output ends too.
     - On Linux, every process the command started ends with the call, also one that left its group or its session. The node's child is a subreaper: it starts the command, and when the command exits or is stopped, it kills its descendants that are left.
     - The subreaper runs with the same account as the command, so a command can kill it. The command then dies with it, but processes the command had already started outlive the call. This keeps a command from leaving processes behind; it does not hold one that sets out to escape.
@@ -1381,7 +1382,7 @@ The node runs the `command` of an available plugin once per call, as it runs a t
   - **Not bounded on either.**
     - CPU time: the timeout bounds how long a call takes, not what it uses meanwhile.
     - Memory in use, beyond the address space.
-    - The number of processes: that limit counts every process of the account, so it would bound the node as well.
+    - On macOS, the number of processes.
     - The network.
     - What the account can read and write.
 - **`describe`** (`{ "plugin": "agency-plugin/1", "op": "describe" }`) answers `{ "plugins": ["agency-plugin/1"], "version"?: <text of at most 64 characters>, "settings": [SettingSpec], "rules": [RuleSpec] }`. A node does not run a plugin whose `plugins` lacks `agency-plugin/1` (it is listed all the same, without `version`), and calls `describe` when it starts, when the entry changes and when a read fails. **When a later `describe` changes the specs, an attachment (or an entry's settings) that no longer fits them is not read**: its panel is `unreadable` with the reason `settingsChanged` until the owner attaches again (or corrects the entry), and a setting is never sent that its current spec does not take. `label` and `reads` are the entry's, never the command's.

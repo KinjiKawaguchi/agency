@@ -5,7 +5,9 @@
 //! it left of its group ends at once, so that its output ends with it. No descriptor reaches the command but its
 //! standard input, output and error, and it runs under the limits of `limits`.
 use agency_proto::plugin::MAX_ANSWER_BYTES;
-use rustix::process::{kill_process_group, Pid, Signal};
+#[cfg(not(target_os = "linux"))]
+use rustix::process::kill_process_group;
+use rustix::process::{Pid, Signal};
 use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
@@ -165,20 +167,68 @@ async fn drain(mut stderr: impl AsyncRead + Unpin) {
 }
 
 /// Ends what is left of the call's group and reaps the command. A call that ran out of time, or wrote too much, gets
-/// TERM and a grace first: on Linux the group is the reaper's alone, and the reaper passes TERM on, gives the grace
-/// and ends everything the command started before it exits, so it has its own longer grace. A group's id is not given
-/// to another process while any process of the group is left, so the KILL reaches this group's processes only.
+/// TERM and a grace first. On Linux the group is the reaper's alone, and the reaper passes TERM on, gives the grace and
+/// ends everything the command started before it exits, so it has its own longer grace; the reaper is signalled by its
+/// own pid and only while it is not reaped (`sent`). Elsewhere the group is signalled: a group's id is not given to
+/// another process while any process of the group is left, and what is assumed is that one is left when the group is
+/// signalled after the command has been reaped.
 async fn stop(child: &mut Child, group: Option<Pid>, ended: &Ended) {
     let Some(group) = group else {
         let _ = child.kill().await;
         return;
     };
     if matches!(ended, Ended::TimedOut | Ended::TooLarge) {
-        let _ = kill_process_group(group, Signal::TERM);
+        signal_what_is_left(child, group, Signal::TERM);
         let _ = tokio::time::timeout(grace(), child.wait()).await;
     }
-    let _ = kill_process_group(group, Signal::KILL);
+    signal_what_is_left(child, group, Signal::KILL);
     let _ = child.wait().await;
+}
+
+#[cfg(target_os = "linux")]
+fn signal_what_is_left(child: &Child, _group: Pid, signal: Signal) {
+    if let Some(reaper) = child.id().and_then(|id| Pid::from_raw(id as i32)) {
+        sent(child, reaper, signal);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn signal_what_is_left(_child: &Child, group: Pid, signal: Signal) {
+    let _ = kill_process_group(group, signal);
+}
+
+/// Sends `signal` to `to`, the reaper. `child.id()` is `None` once tokio has reaped it, and until then its pid is its
+/// own, alive or not yet waited for: a signal sent after the reap could reach a process that took the number.
+#[cfg(target_os = "linux")]
+fn sent(
+    // Read only by a test build, which records whether `to` had been reaped when it was signalled.
+    #[cfg_attr(not(test), allow(unused_variables))] child: &Child,
+    to: Pid,
+    signal: Signal,
+) {
+    #[cfg(test)]
+    signals_sent::record(to, signal, child.id().is_none());
+    let _ = rustix::process::kill_process(to, signal);
+}
+
+/// What a test reads: each signal the runner sent on this thread, with whether its process had been reaped then.
+#[cfg(all(test, target_os = "linux"))]
+pub(super) mod signals_sent {
+    use rustix::process::{Pid, Signal};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static SENT: RefCell<Vec<(Pid, Signal, bool)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub(in super::super) fn record(to: Pid, signal: Signal, was_reaped: bool) {
+        SENT.with(|sent| sent.borrow_mut().push((to, signal, was_reaped)));
+    }
+
+    /// The signals sent on this thread since the last call, and none kept.
+    pub(in super::super) fn taken() -> Vec<(Pid, Signal, bool)> {
+        SENT.with(|sent| sent.borrow_mut().drain(..).collect())
+    }
 }
 
 #[cfg(target_os = "linux")]

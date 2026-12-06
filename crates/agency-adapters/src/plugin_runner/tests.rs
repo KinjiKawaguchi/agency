@@ -359,6 +359,155 @@ async fn on_linux_a_command_that_kills_its_group_or_its_reaper_ends_and_leaves_n
 
 #[cfg(target_os = "linux")]
 #[tokio::test]
+async fn on_linux_the_runner_signals_its_reaper_only_before_the_reaper_is_reaped() {
+    use super::process::signals_sent::taken;
+    let bench = bench();
+    let _ = taken();
+    // The reaper has exited and been reaped when the call stops it: a signal now could reach another process.
+    for (id, script) in [
+        ("answers", format!("printf '%s' '{ANSWER}'\n")),
+        ("fails", "exit 3\n".to_owned()),
+    ] {
+        let plugin = bench.plugin(id, &script, &[]);
+        let _ = bench.runner.read(&plugin, &read_request()).await;
+        let sent = taken();
+        assert!(sent.is_empty(), "{id}: {sent:?}");
+    }
+    // Timed out, with TERM ignored: TERM reaches the reaper while it is there, and nothing after its reap.
+    let plugin = bench.plugin("stubborn", "trap '' TERM\nexec sleep 30\n", &[]);
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap_err(), PluginFailure::TimedOut);
+    let sent = taken();
+    assert!(!sent.is_empty(), "TERM was sent");
+    assert!(
+        sent.iter().all(|(_, _, was_reaped)| !was_reaped),
+        "{sent:?}"
+    );
+}
+
+/// Set on the copy of the test binary that runs inside the namespaces.
+#[cfg(target_os = "linux")]
+const IN_NAMESPACE: &str = "AGENCY_TEST_IN_PID_NAMESPACE";
+
+/// The command: a grandchild that writes its number as `/proc` gives it (the parent namespace's), so that it is left
+/// to the reaper when the command exits; the command exits once the test says its sibling is in place.
+#[cfg(target_os = "linux")]
+const LEAVES_A_NUMBER: &str = "sh -c 'read -r z _ < /proc/self/stat; echo \"$z\" > z.tmp; mv z.tmp z; exec sleep 30' </dev/null >/dev/null 2>&1 &\n\
+    while [ ! -e ready ]; do sleep 0.02; done\n";
+
+/// Runs the inner test in a new user and pid namespace that keeps the parent's `/proc` (no `--mount-proc`).
+#[cfg(target_os = "linux")]
+#[test]
+fn on_linux_a_proc_of_another_pid_namespace_never_has_the_sweep_kill_a_process_that_is_not_the_reapers(
+) {
+    let probe = std::process::Command::new("unshare")
+        .args(["-U", "-r", "-p", "-f", "true"])
+        .stderr(std::process::Stdio::null())
+        .status();
+    if !probe.is_ok_and(|status| status.success()) {
+        eprintln!("not run: no unprivileged user and pid namespace here");
+        return;
+    }
+    let status = std::process::Command::new("unshare")
+        .args(["-U", "-r", "-p", "-f", "--kill-child"])
+        .arg(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "plugin_runner::tests::inside_a_pid_namespace_with_the_parents_proc",
+            "--ignored",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(IN_NAMESPACE, "1")
+        .status()
+        .unwrap();
+    assert!(status.success(), "the run inside the namespace failed");
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "run only by the test above, inside the namespaces"]
+async fn inside_a_pid_namespace_with_the_parents_proc() {
+    assert!(
+        std::env::var_os(IN_NAMESPACE).is_some(),
+        "run it through the test above"
+    );
+    // The setup is the one meant: `/proc/self` names this process by another number than its own.
+    let seen: u32 = std::fs::read_link("/proc/self")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_ne!(
+        seen,
+        std::process::id(),
+        "`/proc` is this namespace's: the setup did not hold"
+    );
+
+    let bench = bench();
+    let answers = format!("{LEAVES_A_NUMBER}printf '%s' '{ANSWER}'\nexit 0\n");
+    let plugin = bench
+        .plugin("stranger", &answers, &[])
+        .with_timeout_seconds(5);
+    let working = bench.working("stranger");
+
+    // Beside the call: once the grandchild's number `z` is written, start a process of this namespace (a sibling of
+    // the reaper, never its child) whose number here is `z`, then let the command exit.
+    let placing = {
+        let working = working.clone();
+        tokio::task::spawn_blocking(move || {
+            let file = working.join("z");
+            let started = Instant::now();
+            while !file.exists() {
+                if started.elapsed() > Duration::from_secs(4) {
+                    // The command was not run: nothing to place.
+                    return None;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            let z: i32 = std::fs::read_to_string(&file)
+                .unwrap()
+                .trim()
+                .parse()
+                .unwrap();
+            std::fs::write("/proc/sys/kernel/ns_last_pid", (z - 1).to_string()).unwrap();
+            let sibling = std::process::Command::new("sleep")
+                .arg("30")
+                .spawn()
+                .unwrap();
+            assert_eq!(
+                sibling.id() as i32,
+                z,
+                "the sibling did not get the number (a fork in between)"
+            );
+            std::fs::write(working.join("ready"), "").unwrap();
+            Some(sibling)
+        })
+    };
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    let sibling = placing.await.unwrap();
+
+    match sibling {
+        // Where the command runs, the sweep leaves alone the sibling that has, in this namespace, the number `z`.
+        Some(mut sibling) => {
+            std::thread::sleep(Duration::from_millis(200));
+            let ended = sibling.try_wait().unwrap();
+            let _ = sibling.kill();
+            let _ = sibling.wait();
+            assert_eq!(
+                ended, None,
+                "the sweep killed a process that is not the reaper's child"
+            );
+            assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
+        }
+        // A `/proc` of another pid namespace means no run, as no subreaper does.
+        None => assert_eq!(read.unwrap_err(), PluginFailure::Failed),
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
 async fn on_linux_the_command_starts_with_no_signal_blocked() {
     let bench = bench();
     // No shell: a shell unblocks the signals itself when it starts.
@@ -418,6 +567,47 @@ async fn on_linux_a_command_that_maps_past_the_address_space_limit_fails() {
     let within = bench.plugin("small", &mapping(64 * 1024 * 1024), &[]);
     let read = bench.runner.read(&within, &read_request()).await;
     assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn on_linux_a_command_can_add_at_most_the_bound_of_tasks_to_the_accounts() {
+    /// How far the account's own count may move during one call for the call to be taken as a measure.
+    const STEADY: u64 = 64;
+    let bench = bench();
+    let script =
+        format!("grep '^Max processes' /proc/self/limits > nproc\nprintf '%s' '{ANSWER}'\n");
+    let plugin = bench.plugin("counter", &script, &[]);
+    // Other processes of the account start and end meanwhile: a call is measured again until the count held still.
+    for _ in 0..10 {
+        let before = limits::tasks_of_this_account();
+        let read = bench.runner.read(&plugin, &read_request()).await;
+        assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
+        let after = limits::tasks_of_this_account();
+        let line = std::fs::read_to_string(bench.working("counter").join("nproc")).unwrap();
+        let bounds: Vec<u64> = line
+            .split_whitespace()
+            .filter_map(|word| word.parse().ok())
+            .collect();
+        let [soft, hard] = bounds[..] else {
+            panic!("{line}");
+        };
+        assert_eq!(soft, hard, "the command cannot raise it");
+        if before.abs_diff(after) > STEADY {
+            continue;
+        }
+        let (low, high) = (
+            before.min(after).saturating_sub(STEADY),
+            before.max(after) + STEADY,
+        );
+        let counted = soft.checked_sub(limits::MAX_NEW_TASKS);
+        assert!(
+            counted.is_some_and(|counted| (low..=high).contains(&counted)),
+            "{soft} for {before} and {after} tasks"
+        );
+        return;
+    }
+    panic!("the account's count of tasks never held still for one call");
 }
 
 #[tokio::test]

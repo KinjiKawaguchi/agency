@@ -20,12 +20,37 @@ const SWEEP_ROUNDS: u32 = 2_000;
 /// margin.
 pub(super) const REAPER_GRACE: Duration = Duration::from_millis(TERM_GRACE_MS as u64 + 3_000);
 
-/// Has `command` start as a reaper of the command it then runs.
+/// Has `command` start as a reaper of the command it then runs. Where `/proc` is not a mount of the node's own pid
+/// namespace, the command is not run: the reaper's list of its children names them by the numbers of the mount's
+/// namespace, and `kill` takes the numbers of the reaper's, so the two would name different processes.
 pub(super) fn reaped(command: &mut Command) {
-    // The bound is read here, in the node's process, since between fork and exec only system calls are safe.
+    // The bound and the namespace are read here, in the node's process, since between fork and exec only system calls
+    // are safe.
     let bound = super::descriptors::descriptor_bound();
+    let is_own_namespace = std::fs::read_to_string("/proc/self/status")
+        .is_ok_and(|status| is_own_pid_namespace(&status, std::process::id()));
     // SAFETY: `become_reaper` makes only system calls and allocates nothing; the reaper never returns.
-    unsafe { command.pre_exec(move || become_reaper(bound)) };
+    unsafe {
+        command.pre_exec(move || {
+            if !is_own_namespace {
+                return Err(io::Error::from_raw_os_error(libc::EPERM));
+            }
+            become_reaper(bound)
+        })
+    };
+}
+
+/// Whether `status`, the text of `/proc/self/status`, comes from a `/proc` of the pid namespace of the process whose
+/// own pid is `pid`: its `NSpid` names exactly one number, and that number is `pid`. A mount of an outer namespace
+/// names the process once for each namespace from the mount's down to its own; a status without `NSpid` says nothing,
+/// and is taken as no.
+fn is_own_pid_namespace(status: &str, pid: u32) -> bool {
+    let Some(numbers) = status.lines().find_map(|line| line.strip_prefix("NSpid:")) else {
+        return false;
+    };
+    let mut numbers = numbers.split_whitespace();
+    let own = pid.to_string();
+    numbers.next() == Some(own.as_str()) && numbers.next().is_none()
 }
 
 /// In the node's child: returns in the command's process, which then execs, and never in the reaper.
@@ -194,8 +219,7 @@ fn swept(command: libc::pid_t) {
     }
 }
 
-/// Sends KILL to each child of the reaper its children file lists whole in one read: the kernel writes a space after
-/// each pid, so a pid with none after it was cut by the end of the read, and is left to the next round.
+/// Sends KILL to each child of the reaper its children file lists whole in one read (`each_whole_pid`).
 fn killed_children() {
     let mut list = [0u8; 4096];
     // SAFETY: a C string; the descriptor is closed below.
@@ -210,8 +234,18 @@ fn killed_children() {
     let Ok(read) = usize::try_from(read) else {
         return;
     };
+    each_whole_pid(&list[..read], |pid| {
+        // SAFETY: a child of the reaper.
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+    });
+}
+
+/// Calls `each` with every pid `list` holds whole. The kernel writes a space after each pid, so digits with none after
+/// them are a pid the end of the read cut short: never given, so that the next round reads it whole. Allocates
+/// nothing, as the reaper may not.
+fn each_whole_pid(list: &[u8], mut each: impl FnMut(libc::pid_t)) {
     let mut pid: libc::pid_t = 0;
-    for &byte in &list[..read] {
+    for &byte in list {
         if byte.is_ascii_digit() {
             pid = pid
                 .saturating_mul(10)
@@ -219,10 +253,69 @@ fn killed_children() {
             continue;
         }
         if pid > 0 {
-            // SAFETY: a child of the reaper.
-            unsafe { libc::kill(pid, libc::SIGKILL) };
+            each(pid);
         }
         pid = 0;
     }
-    // Digits with no separator after them are a pid the read cut short, never killed: the next round reads it whole.
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    #[test]
+    fn only_a_proc_of_the_processs_own_pid_namespace_is_its_own() {
+        let status =
+            |numbers: &str| format!("Name:\tagency\nPid:\t7\nNSpid:{numbers}\nNSpgid:\t7\n");
+        for (numbers, is_own) in [
+            ("\t7", true),
+            (" 7 ", true),
+            ("\t12345\t7", false),
+            ("\t7\t1", false),
+            ("\t12345", false),
+            ("\t70", false),
+            ("", false),
+        ] {
+            assert_eq!(
+                is_own_pid_namespace(&status(numbers), 7),
+                is_own,
+                "{numbers:?}"
+            );
+        }
+        assert!(
+            !is_own_pid_namespace("Name:\tagency\nPid:\t7\n", 7),
+            "no NSpid"
+        );
+    }
+
+    fn whole(list: &[u8]) -> Vec<libc::pid_t> {
+        let mut pids = Vec::new();
+        each_whole_pid(list, |pid| pids.push(pid));
+        pids
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1024))]
+
+        /// A list as the kernel writes it, cut at every point: exactly the pids whose space was read are given.
+        #[test]
+        fn a_list_cut_anywhere_gives_exactly_the_pids_read_whole(
+            pids in proptest::collection::vec(1..=4_194_304i32, 0..12)
+        ) {
+            let list: String = pids.iter().map(|pid| format!("{pid} ")).collect();
+            for cut in 0..=list.len() {
+                let read_whole: Vec<libc::pid_t> = pids
+                    .iter()
+                    .scan(0, |end, pid| {
+                        *end += pid.to_string().len() + 1;
+                        Some((*end, *pid))
+                    })
+                    .filter(|(end, _)| *end <= cut)
+                    .map(|(_, pid)| pid)
+                    .collect();
+                prop_assert_eq!(whole(&list.as_bytes()[..cut]), read_whole, "cut at {}", cut);
+            }
+        }
+    }
 }
