@@ -78,12 +78,8 @@ pub fn read(me: Value, teams: Vec<Value>) -> Result<InboxSnapshot> {
     impl ReadTransport for Fixtures {
         fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
             let body = match route {
-                ReadRoute::About => {
-                    return Ok(ReadResponse {
-                        status: 404,
-                        body: vec![],
-                    });
-                }
+                // A node that gives requests their explanation.
+                ReadRoute::About => json!({"capabilities": ["richRequests"]}),
                 ReadRoute::Me => self.me.clone(),
                 ReadRoute::TeamView { org, team } => self
                     .teams

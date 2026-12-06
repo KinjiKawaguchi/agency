@@ -1530,6 +1530,7 @@ dependencies = [
  "desktop-client",
  "regex",
  "serde_json",
+ "url",
 ]
 
 [[package]]
