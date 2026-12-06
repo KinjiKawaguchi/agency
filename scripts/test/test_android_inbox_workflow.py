@@ -76,6 +76,13 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(rust[0]['with']['shared-key'], 'android-native')
         self.assertEqual(rust[0]['with']['save-cache'], 'never')
 
+    def test_the_jobs_share_one_gradle_cache_entry(self) -> None:
+        # The repository's cache is over its 10 GB: an entry of its own for the previews (over a gigabyte) would evict others.
+        caches = [{key: step['with'][key] for key in ('path', 'key', 'restore-keys')}
+                  for name in JOBS for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies']
+        self.assertEqual(len(caches), 2)
+        self.assertEqual(caches[0], caches[1])
+
     def test_the_jobs_keep_their_reports_under_their_own_names(self) -> None:
         names = [step['with']['name'] for name in JOBS for step in jobs()[name]['steps'] if 'upload-artifact' in step.get('uses', '')]
         self.assertEqual(len(names), len(set(names)))
