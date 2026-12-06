@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import type { OrgChart } from '../../../api/clientApi'
 import { useApi } from '../../../api/context'
-import { ticketsQuery } from '../../../api/queries'
+import { ticketsQuery } from '../../../api/lazyQueries/tickets'
 import { useI18n } from '../../../i18n'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'

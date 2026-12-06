@@ -1,6 +1,4 @@
-import { isStillReading } from './stillReading'
-import { HOURS_UP_TO_DAYS } from './metricsApi'
-import { infiniteQueryOptions, queryOptions, skipToken, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { queryOptions, skipToken, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
 import { useApi } from './context'
 import type { Me, OrgRef, TeamRef } from './clientApi'
@@ -102,26 +100,6 @@ export const decisionsQuery = (api: ApiClient) =>
 export const orgDefinitionQuery = (api: ApiClient, org: string) =>
   queryOptions({ queryKey: ['org-definition', org], queryFn: () => api.orgDefinition(org), staleTime: POLL_MS })
 
-export const usageQuery = (api: ApiClient, org: string, team: string, days: number) =>
-  queryOptions({ queryKey: ['usage', org, team, days], queryFn: () => api.usage(org, team, days), staleTime: 2 * POLL_MS })
-
-/** How soon the evaluation asks again while a team is still being read. */
-export const READING_AGAIN_MS = 5_000
-
-export const evaluationQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({
-    queryKey: ['evaluation', org, days],
-    queryFn: () => api.evaluation(org, days),
-    staleTime: 2 * POLL_MS,
-    // A team the node is still reading is asked for again by itself, until its numbers are in.
-    refetchInterval: (query) => (query.state.data?.unavailable?.some((one) => isStillReading(one.reason)) === true ? (typeof query.meta?.evaluationReadingMs === 'number' ? query.meta.evaluationReadingMs : READING_AGAIN_MS) : false),
-  })
-
-/** An org's members, devices, open seats and what waits for the root key: the owner's. */
-export const membersQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['members', org], queryFn: () => api.orgMembers(org), staleTime: 2 * POLL_MS })
-/** An org's chart of people and agents, as the node works it out. */
-export const orgChartQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['org-chart', org], queryFn: () => api.orgChart(org), staleTime: 2 * POLL_MS })
-
 /** What every read of the owner's conversations with agents is keyed under. */
 export const CONVERSATIONS_KEY = ['conversations'] as const
 
@@ -134,64 +112,6 @@ export const conversationQuery = (api: ApiClient, org: string, team: string, tal
 
 /** What every read of the owner's tickets is keyed under, so that a decision that changes one makes them all read again. */
 export const TICKETS_KEY = ['tickets'] as const
-
-/** The owner's tickets of an org: every team's epics and tickets. The node keeps each team's answer for a minute, so a read more often asks nothing new. */
-export const ticketsQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: [...TICKETS_KEY, org], queryFn: () => api.orgTickets(org), staleTime: 60_000 })
-
-/** How many entries of an org's history one read asks for: the node's own default, so a page is what the node gives when asked for none. */
-export const HISTORY_PAGE = 200
-
-/** An org's change history, a page at a time from the oldest: the next page asks for the entries after the last version read, while the node says there are more. */
-export const historyQuery = (api: ApiClient, org: string) =>
-  infiniteQueryOptions({
-    queryKey: ['history', org],
-    queryFn: ({ pageParam }) => api.orgHistory(org, { ...(pageParam === undefined ? {} : { after: pageParam }), limit: HISTORY_PAGE }),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (last) => (last.more === true ? last.entries.at(-1)?.version : undefined),
-    staleTime: 2 * POLL_MS,
-  })
-
-/**
- * Whether a read ended in the node's refusal of the numbers to this viewer: 403 for anyone who is not the owner, 404 for an org that is not theirs. The answer is the same at every
- * read, so a window that comes back, or a connection that returns, does not ask again (a query that failed with no data is stale at once, so `staleTime` cannot say it). A read that
- * failed in another way, a node that is down for one, is asked again as before.
- */
-const isNotRefused = (error: unknown): boolean => !(error instanceof ApiError && (error.status === 403 || error.status === 404))
-
-export const outcomesQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({
-    queryKey: ['outcomes', org, days],
-    queryFn: () => api.outcomes(org, days),
-    staleTime: 2 * POLL_MS,
-    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
-    refetchOnReconnect: (query) => isNotRefused(query.state.error),
-  })
-
-/** The buckets of each hour are asked for with the hours (up to 7 days), which is what the trend draws from; a longer range has no hours. */
-export const metricsQuery = (api: ApiClient, days: number) =>
-  queryOptions({ queryKey: ['metrics', days], queryFn: () => api.metrics(days, days <= HOURS_UP_TO_DAYS), staleTime: 2 * POLL_MS })
-
-export const NUMBER_HISTORY = 100
-
-export const numberHistoryQuery = (api: ApiClient, org: string, kpi: string) =>
-  queryOptions({ queryKey: ['number-history', org, kpi], queryFn: () => api.numberHistory(org, kpi, NUMBER_HISTORY), staleTime: 0 })
-
-export const readingsQuery = (api: ApiClient, org: string) =>
-  queryOptions({
-    queryKey: ['readings', org],
-    queryFn: () => api.readings(org),
-    staleTime: 2 * POLL_MS,
-    // The readings are the owner's, as the numbers are: a viewer refused them is not asked again when the window comes back.
-    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
-    refetchOnReconnect: (query) => isNotRefused(query.state.error),
-  })
-
-/** A team's weekly budget as the node computes it. */
-export const budgetQuery = (api: ApiClient, org: string, team: string) =>
-  queryOptions({ queryKey: ['budget', org, team], queryFn: () => api.budget(org, team), staleTime: 2 * POLL_MS })
-
-export const effortQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({ queryKey: ['effort', org, days], queryFn: () => api.effort(org, days), staleTime: 2 * POLL_MS })
 
 /** A team whose read ended in a failure: which team, and why and when it gave up. */
 export interface UnreadTeam {
