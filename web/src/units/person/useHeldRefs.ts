@@ -1,7 +1,6 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../../api/context'
-import { ticketsQuery } from '../../api/queries'
+import { ticketsQuery } from '../../api/lazyQueries/tickets'
+import { useRead } from '../../reading/useRead'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
 import { heldRefs } from './heldRefs'
 
@@ -16,7 +15,7 @@ export function useHeldRefs(org: string, names: ReadonlyMap<string, string>): { 
   const api = useApi()
   const access = useTasksAccess({ org })
   const isEnabled = access === 'available' && names.size > 0
-  const tickets = useQuery({ ...ticketsQuery(api, org), enabled: isEnabled })
-  const refs = tickets.data === undefined || !isEnabled ? NOT_READ : heldRefs(tickets.data, names)
-  return { refs, isReading: access === 'loading' || (isEnabled && tickets.isPending) }
+  const tickets = useRead({ ...ticketsQuery(api, org), enabled: isEnabled })
+  const refs = tickets.status === 'complete' && isEnabled ? heldRefs(tickets.value, names) : NOT_READ
+  return { refs, isReading: access === 'loading' || (isEnabled && tickets.status === 'loading') }
 }

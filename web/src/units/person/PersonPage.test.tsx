@@ -89,7 +89,7 @@ describe('the page of a person or an agent', () => {
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/org/acme/app?person=app-lead', locale, node, client, enrolled: true })
+      return renderApp({ path: '/org/acme/app?person=app-lead', locale, node, client, enrolled: true })
     }
     const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -110,6 +110,23 @@ describe('the page of a person or an agent', () => {
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
       // The link says what it is for, in no sentence of its own: nothing else is in its line.
       expect(backlog.parentElement?.textContent).toBe('See 2 tasks in the backlog of App')
+    })
+
+    it('opens a task from its line on the tasks tab of its team, and the way back, named for them, returns to their page', async () => {
+      const user = userEvent.setup()
+      const { history } = openWith(ok(held))
+      const section = await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })
+      const line = await within(section).findByRole('link', { name: 'Ask for a passkey on the sign-in page' })
+      expect(line.getAttribute('href')).toContain('tab=tasks')
+      expect(line.getAttribute('href')).toContain('heldBy=app-lead')
+      expect(line.getAttribute('href')).toContain('via=app')
+      await user.click(line)
+      await waitFor(() => expect(history.location.search).toContain('task='))
+      const detail = await screen.findByRole('button', { name: '‹ App lead' })
+      await user.click(detail)
+      await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
+      expect(history.location.search).not.toContain('task=')
+      expect(await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })).toBeInTheDocument()
     })
 
     it('puts the moves of the tasks they hold in their recent activity, and the moves of no one else’s task', async () => {
