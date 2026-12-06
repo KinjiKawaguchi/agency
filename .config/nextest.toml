@@ -1,0 +1,18 @@
+# cargo-nextest, which runs the tests of the workspace in CI (scripts/ci/nextest-retry.sh): every test binary at once instead of one after the other,
+# each test in a process of its own.
+
+[profile.default]
+# On a developer's machine a test that fails fails.
+retries = 0
+
+[profile.ci]
+# A test that fails is run once more. One that then passes is a flake: the run stays green and the summary names it (scripts/ci/nextest_flaky.py reads
+# junit.xml for that), so it is seen and not left to come back.
+retries = 1
+fail-fast = false
+# More tests at once than the runner has CPUs: most of the slow ones wait on a clock or a timeout and use none. On 4 CPUs the run took
+# 125 s at 4 and 90 s at 16, for the same CPU time (about 290 s); the slowest test alone takes 33 s.
+test-threads = 16
+
+[profile.ci.junit]
+path = "junit.xml"

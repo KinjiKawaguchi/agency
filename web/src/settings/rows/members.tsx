@@ -1,11 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQueries } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../../api/context'
 import { lazyPage } from '../../app/lazyPage'
 import { membersQuery } from '../../api/queries'
 import { useI18n } from '../../i18n'
 import { useMembersAccess } from '../../members/useMembersAccess'
+import { countOf } from '../../reading/reading'
+import { useReadParts } from '../../reading/useReadParts'
 import { Skeleton } from '../../shared/Skeleton'
 import { ReadFailed } from '../ReadFailed'
 import type { SettingsContext, SettingsRow } from '../row'
@@ -21,11 +21,14 @@ function Value() {
   const api = useApi()
   const access = useMembersAccess()
   const orgs = access.status === 'available' ? access.orgs : []
-  const reads = useQueries({ queries: orgs.map((org) => membersQuery(api, org)) })
-  if (access.status === 'unknown' || reads.some((read) => read.data === undefined && read.error !== null)) return <>{t.settingsScreen.values.unreadable}</>
-  const lists = reads.flatMap((read) => (read.data === undefined ? [] : [read.data.members]))
-  if (access.status !== 'available' || lists.length < reads.length) return <Skeleton kind="short" />
-  return <>{t.settingsScreen.values.people(lists.reduce((sum, members) => sum + members.length, 0))}</>
+  const reads = useReadParts(orgs.map((org) => membersQuery(api, org)))
+  if (access.status === 'unknown') return <>{t.settingsScreen.values.unreadable}</>
+  const counts = reads.map((read) => countOf(read.reading, (answer) => answer.members.length))
+  // The orgs of an `available` access are those whose people it has read, so every count here is there; a number is drawn only from all of them.
+  // Stryker disable next-line ConditionalExpression,MethodExpression: every read of the available orgs is complete, so the check never decides
+  const isCounted = counts.every((count) => count !== undefined)
+  if (access.status !== 'available' || !isCounted) return <Skeleton kind="short" />
+  return <>{t.settingsScreen.values.people(counts.reduce((sum, count) => sum + count, 0))}</>
 }
 
 /** The org's people, for its owner: the picker of the org is this row's own state, starting at the org the address names. */

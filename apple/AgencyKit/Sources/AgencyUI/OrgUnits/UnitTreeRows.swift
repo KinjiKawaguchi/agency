@@ -4,7 +4,7 @@ import AgencyModel
 import SwiftUI
 
 /// A person or an agent under a unit: their icon with the state dot the team's view gives them (none when it did not give one, and never idle in its place), their name,
-/// 「責任者」 when they head the place and 「兼務」 when they are drawn here only because they head it, and, for an agent the node says may be written to, the talk bubble.
+/// and, for an agent the node says may be written to, the talk bubble. The row carries no role or affiliation tag: the head of a place is only its first row.
 struct UnitMemberRow: View {
     let member: UnitMember
     let depth: Int
@@ -16,8 +16,6 @@ struct UnitMemberRow: View {
         HStack(spacing: 8) {
             icon
             Text(member.member.label).font(.subheadline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            if member.isLead { Tag(text: Ja.OrgUnits.head) }
-            if member.isCopy { Tag(text: Ja.OrgUnits.also, color: .secondary) }
             Spacer(minLength: 0)
             if let agent = member.talk {
                 IconButton(name: .chat) { onTalk(agent) }

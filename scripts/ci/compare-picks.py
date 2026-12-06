@@ -7,7 +7,7 @@ For each head of each pull request that pr.yml ran on it prints one row of a Mar
 
   picked      the areas whose `area-<job>` jobs pr.yml ran (a skipped `area-<job>` is an area `changes` did not select). A run made before pr.yml
               called the android, desktop, mutation, proofs and macos workflows reports six areas, and only those six are compared for it
-  recomputed  the areas pick-checks.py selects today for the same change (all eleven)
+  recomputed  the areas pick-checks.py selects today for the same change (all of them)
   needed      the areas an old check says the change needed: a failing check of the old ci.yml jobs (`repo / ...`, `rust / ...`, ...), or a run
               of an old workflow that a path filter starts (android, desktop, mutation, proofs)
 
@@ -34,12 +34,15 @@ PICK = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = PICK
 _SPEC.loader.exec_module(PICK)
 
-# The jobs of pr.yml (`area-<job>`) of each area of the picker, in the order of the picker. Every run of pr.yml has the first six areas; the other
-# four were added to it later, so a run made before has none of their jobs.
+# The jobs of pr.yml (`area-<job>`) of each area of the picker, in the order of the picker. Every run of pr.yml has the first six areas; the others
+# were added to it later, so a run made before has none of their jobs. A run of the desktop also had `area-desktop-installer` until the Windows
+# checks left pull requests; it is not read, so that a run before and one after both say whether the desktop was picked.
 AREA_JOBS = {
     "repo": ("repo",), "rust": ("rust",), "apple": ("apple",), "web": ("web",), "e2e": ("e2e",), "workflows": ("workflows",),
     "android": ("android-client", "android-inbox", "android-protocol"),
-    "desktop": ("desktop-prototype", "desktop-installer"),
+    "desktop": ("desktop-prototype",),
+    "desktop-words": ("desktop-words",),
+    "desktop-mutants": ("desktop-mutants",),
     "mutation": ("mutation-rust", "mutation-web"),
     "proofs": ("proofs-kani", "proofs-tla"),
     "macos": ("macos",),

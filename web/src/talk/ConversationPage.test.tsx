@@ -1,7 +1,7 @@
 import sample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../api/client'
-import { refreshQueries, renderApp } from '../test/render'
+import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
 
@@ -86,6 +86,37 @@ describe('a conversation with an agent', () => {
     const down = answering(() => json({ error: 'The node is unavailable.' }, 503))
     renderApp({ path: PATH, node: down.node, client: down.client, enrolled: true })
     expect(await screen.findByRole('alert')).not.toHaveTextContent('no conversation with this agent')
+  })
+
+  it('does not say it could not read just now when every read worked', async () => {
+    const { node, client } = answering(() => json(sample))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    expect(await screen.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
+    await refreshQueries(['conversations'])
+    expect(screen.queryByText(/could not be read just now/)).not.toBeInTheDocument()
+  })
+
+  describe('how soon it reads the conversation again', () => {
+    /** The interval the page asks the read of this conversation to repeat at, worked out from what was read. */
+    const pollOf = (): number | false | undefined => {
+      const query = currentQueryClient().getQueryCache().findAll().find((one) => JSON.stringify(one.queryKey).includes('lead') && one.observers.length > 0)
+      const interval = query?.observers[0]?.options.refetchInterval
+      return typeof interval === 'function' ? interval(query as never) : interval
+    }
+
+    it('is soon while a reply is awaited', async () => {
+      const { node, client } = answering(() => json({ ...sample, isAwaitingReply: true }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await detail()
+      expect(pollOf()).toBe(3_000)
+    })
+
+    it('is less often when none is', async () => {
+      const { node, client } = answering(() => json({ ...sample, isAwaitingReply: false }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      await detail()
+      expect(pollOf()).toBe(15_000)
+    })
   })
 
   it('keeps what it read when a later read fails, and says so', async () => {

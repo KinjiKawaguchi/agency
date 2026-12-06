@@ -1,9 +1,8 @@
 //! An org's and its teams' reads, and the decisions a client sends to a team.
 use super::{
-    caller_of, json_body, json_response, parse_id, refuse, respond, Admitted, ClientApi, Route,
-    Shared,
+    caller_of, json_body, json_response, parse_id, refuse, refuse_error, respond, Admitted,
+    ClientApi, Route, Shared,
 };
-use crate::server::status_of;
 use agency_core::activity::team_activity;
 use agency_core::client::{org_definition, submit_signed_decision, team_snapshot};
 use agency_core::effort::org_effort;
@@ -189,7 +188,7 @@ async fn post_envelope(
             );
             response
         }
-        Err(error) => refuse(status_of(error.kind), &error.message),
+        Err(error) => refuse_error(&error),
     }
 }
 
@@ -224,7 +223,7 @@ async fn post_message(
             );
             response
         }
-        Err(error) => refuse(status_of(error.kind), &error.message),
+        Err(error) => refuse_error(&error),
     }
 }
 

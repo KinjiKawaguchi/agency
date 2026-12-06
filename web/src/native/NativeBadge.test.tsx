@@ -23,7 +23,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     renderApp()
     await waitFor(() => expect(counts(native)).toContain(3))
-    expect(screen.getByRole('link', { name: /Decisions/ })).toHaveTextContent('3')
+    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('3')
     expect(counts(native).every((count) => count === 3)).toBe(true)
   })
 
@@ -50,7 +50,7 @@ describe('the app icon’s badge', () => {
     }
     renderApp({ node, client, enrolled: true })
     await waitFor(() => expect(counts(native)).toContain(2))
-    expect(screen.getByRole('link', { name: /Decisions/ })).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('2')
     expect(counts(native).every((count) => count === 2)).toBe(true)
   })
 

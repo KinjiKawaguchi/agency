@@ -1,6 +1,8 @@
 //! The account's own reads: the session, what the node is, the account and its orgs, and its decisions.
-use super::{caller_of, is_owner_request, json_response, refuse, respond, Admitted, Route, Shared};
-use crate::server::status_of;
+use super::{
+    caller_of, is_owner_request, json_response, refuse, refuse_error, respond, Admitted, Route,
+    Shared,
+};
 use agency_core::about;
 use agency_core::client::{decision_entry, home_nodes, me};
 use agency_core::Error;
@@ -69,7 +71,7 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
         answer.home_nodes = (!listed.is_empty()).then_some(listed);
         let held = match agency_core::pending_root::waiting(&api.node) {
             Ok(held) => held,
-            Err(error) => return refuse(status_of(error.kind), &error.message),
+            Err(error) => return refuse_error(&error),
         };
         answer.root_changes =
             (!held.is_empty()).then(|| held.iter().map(|one| one.as_ref_for_desk()).collect());

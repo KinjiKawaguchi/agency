@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 // The list beside the open conversation in a real browser: wide, both panes; on a phone, one of them, with the way back to the list; and the space of the right pane is kept
 // while the list is read or cannot be.
@@ -41,7 +41,7 @@ for (const theme of ['light', 'dark'] as const) {
       if (isWide) await expect(page.getByText('Choose a conversation')).toBeVisible()
       else await expect(page.getByText('Choose a conversation')).toBeHidden()
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/talk-split-nothing-open-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-split-nothing-open-${theme}-${viewport.name}.png`, animations: 'disabled' })
 
       await page.getByRole('link', { name: 'Open the conversation with Lead' }).click()
       await expect(page.getByRole('heading', { level: 1, name: 'Lead' })).toBeVisible()
@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark'] as const) {
       }
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/talk-split-open-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-split-open-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
 
     test(`says the list could not be read, in its own pane, with the right pane's space kept, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
@@ -67,7 +67,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(alert.getByRole('button', { name: 'Read again' })).toBeVisible()
       await expect(page.getByText('Choose a conversation')).toBeHidden()
       if (viewport.width >= 720) expect((await box(page, '.talk-detail'))?.width ?? 0).toBeGreaterThan(400)
-      await page.screenshot({ path: `${DIRECTORY}/talk-split-unreadable-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-split-unreadable-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }
