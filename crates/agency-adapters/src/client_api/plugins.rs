@@ -1,6 +1,7 @@
 //! The owner's plugin routes ("Plugins" in docs/protocol.md, "The routes"): the list of what `config.json` makes
-//! available, the switches, the attachments to units, and the panels of a unit and the marks of an org. The owner's alone, a read too, since what a plugin reads
-//! is business data. A request names a plugin by its id; the use cases are `agency_core::plugins`.
+//! available, the switches, the attachments to units, and the panels of a unit and the marks of an org. The owner's
+//! alone, a read too, since what a plugin reads is business data. A request names a plugin by its id; the use cases are
+//! `agency_core::plugins`.
 use super::{json_body, parse_id, respond, ClientApi, Route, Shared};
 use agency_core::plugins;
 use agency_proto::plugin::{PluginAttachInput, MIN_KEY_CHARS};

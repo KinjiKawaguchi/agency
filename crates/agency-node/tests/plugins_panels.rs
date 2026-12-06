@@ -1,8 +1,9 @@
 //! The panels of a unit and the marks of an org ("The routes" in docs/protocol.md), from real reads: a panel waits
 //! before its first read, shows the kept answer and the state of each rule the node evaluates, is stale after a failed
 //! read (the age of three intervals is pinned in `agency_core::plugins::panels`, since a test's sign-in lasts ten
-//! minutes), and says the node's own reason when there is nothing to show; a unit shows the panels attached above it; the org's list
-//! counts broken and unknown rules and marks a unit only for a broken rule whose attachment says `mark`; and the node lists the capability `plugins`.
+//! minutes), and says the node's own reason when there is nothing to show; a unit shows the panels attached above it;
+//! the org's list counts broken and unknown rules and marks a unit only for a broken rule whose attachment says `mark`;
+//! and the node lists the capability `plugins`.
 mod common;
 
 use common::plugin_reads::*;
@@ -179,8 +180,8 @@ async fn a_unit_shows_the_panels_attached_above_it_and_the_org_marks_each_shown_
     );
 }
 
-/// The answer holds 2 critical. With every `onBroken` the owner can send (left out, none, `mark`) and a limit that the 2
-/// breaks or keeps, the org marks the unit exactly when a rule is broken and `onBroken` holds `mark`; the counts stay
+/// The answer holds 2 critical. With every `onBroken` the owner can send (left out, none, `mark`) and a limit that the
+/// 2 breaks or keeps, the org marks the unit exactly when a rule is broken and `onBroken` holds `mark`; the counts stay
 /// the panel's either way.
 #[tokio::test]
 async fn the_org_marks_a_unit_only_for_a_broken_rule_whose_attachment_says_mark() {
