@@ -253,6 +253,16 @@ async fn a_request_the_plan_cannot_take_is_refused_at_once_with_its_reason() {
         replaces: None,
     };
     assert_eq!(refused(unknown_team).kind, ErrorKind::NotFound);
+    let clears_in_unknown_team = AimChange::Clear {
+        team: id("nonesuch"),
+        epic: "app#10".into(),
+        kpi: id("activation"),
+    };
+    assert_eq!(
+        refused(clears_in_unknown_team).kind,
+        ErrorKind::NotFound,
+        "a team that is not there is not an aim that is not there"
+    );
     assert_eq!(
         refused(clear("app#10", "activation")).kind,
         ErrorKind::Conflict,
