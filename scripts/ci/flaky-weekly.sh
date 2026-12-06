@@ -82,7 +82,7 @@ trap 'rm -f "$rows" "$runs" "$body"' EXIT
     echo "| Test | Times | In | Handed to |"
     echo "|---|---|---|---|"
     cut -f1 "$rows" | sort | uniq -c | sort -rn | while read -r times test; do
-      where="$(awk -F'\t' -v t="$test" '$1 == t { print $2 }' "$rows" | sort -u | head -n 3 | paste -sd',' - | sed 's/,/, /g')"
+      where="$(awk -F'\t' -v t="$test" '$1 == t { print $2 }' "$rows" | sort -u | sed -n 1,3p | paste -sd',' - | sed 's/,/, /g')"
       echo "| \`$test\` | $times | $where | $(owner_of "$test") |"
     done
     echo
