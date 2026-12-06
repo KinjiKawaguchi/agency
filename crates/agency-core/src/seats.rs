@@ -95,6 +95,7 @@ pub fn change_seat(node: &Node, org: &Id, id: &Id, change: SeatChange) -> Result
 /// what to ask the member about (a text once; refused when that is more than the limit allows). Their
 /// department stays theirs.
 pub fn merge_seat(node: &Node, org: &Id, seat: &Id, into: &Id) -> Result<SignedOrg> {
+    crate::claims::end_for_seat(node, org, seat)?;
     amend(node, org, |body| {
         let taken = take_seat(body, seat).map_err(|_| not_found("seat", seat, org))?;
         let member = body
@@ -185,6 +186,7 @@ pub fn host_seat(
     email: &str,
 ) -> Result<SignedOrg> {
     let versions = crate::orgs::hold_versions(node, org)?;
+    crate::claims::end_for_seat(node, org, seat)?;
     host_seat_held(node, org, &versions, seat, device, email)
 }
 
@@ -213,7 +215,11 @@ pub(crate) fn host_seat_held(
     )
 }
 
+/// Removes the seat, and with it every claim link made for it: a link redeems the seat it was made for, and a seat
+/// added later under the same id is another one. The links end first: a removal that is signed always finds them gone,
+/// and one that fails leaves a seat whose owner makes a new link.
 pub fn remove_seat(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
+    crate::claims::end_for_seat(node, org, id)?;
     amend(node, org, |body| {
         let before = body.seats.len();
         body.seats.retain(|one| &one.id != id);

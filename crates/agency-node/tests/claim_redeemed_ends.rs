@@ -242,7 +242,14 @@ fn host_as_the_signing_does(alice: &Running, seat: &str, email: &str, key: &Acco
         Timestamp::parse(&alice.node.now_text()).unwrap(),
     )
     .with_custody(Custody::Browser);
+    // A signing run hosts the seat and leaves its claim as it was until it marks it. `host_seat` is the owner's own
+    // command and ends the links of the seat, so the claims are put back as the run leaves them.
+    let kept = alice.node.store().claims();
     seats::host_seat(&alice.node, &id("acme"), &id(seat), device, email).unwrap();
+    for (digest, record) in kept {
+        alice.node.store().save_claim(&digest, &record).unwrap();
+        alice.node.store().save_claim_for_seat(&record.org, &record.seat, &digest).unwrap();
+    }
 }
 
 fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
