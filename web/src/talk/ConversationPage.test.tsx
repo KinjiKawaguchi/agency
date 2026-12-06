@@ -100,7 +100,8 @@ describe('a conversation with an agent', () => {
     /** The interval the page asks the read of this conversation to repeat at, worked out from what was read. */
     const pollOf = (): number | false | undefined => {
       const query = currentQueryClient().getQueryCache().findAll().find((one) => JSON.stringify(one.queryKey).includes('lead') && one.observers.length > 0)
-      const interval = query?.observers[0]?.options.refetchInterval
+      // The page's own reader decides its pace from what it read; the notices' reader of an awaited conversation observes the same query at a fixed pace.
+      const interval = query?.observers.map((one) => one.options.refetchInterval).find((one) => typeof one === 'function')
       return typeof interval === 'function' ? interval(query as never) : interval
     }
 
