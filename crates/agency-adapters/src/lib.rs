@@ -38,6 +38,7 @@ pub mod public_address;
 mod push_facts;
 pub mod raw_path;
 pub mod refusal_log;
+mod refused_prune;
 pub mod root_key_seal;
 pub mod root_keys;
 pub mod runtime;
