@@ -79,6 +79,26 @@ pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<Tea
     Ok(crate::agent_keys::marked(view, &asks))
 }
 
+/// `runtime_view`, waiting at most `wait` for it: a runtime that does not answer by then is unavailable now, and the
+/// read it was asked is left to finish without this one (the runtime adapter keeps its answer for the next read).
+pub(crate) async fn runtime_view_within(
+    node: &Node,
+    hosted: &HostedTeam,
+    wait: std::time::Duration,
+) -> Result<TeamView> {
+    use futures_util::future::{select, Either};
+    match select(Box::pin(runtime_view(node, hosted)), node.sleep(wait)).await {
+        Either::Left((view, _)) => view,
+        Either::Right(_) => Err(Error::new(
+            ErrorKind::Unavailable,
+            format!(
+                "the team's runtime did not answer within {} seconds",
+                wait.as_secs()
+            ),
+        )),
+    }
+}
+
 /// The TeamView of a team this node hosts, for a signed read by a member of its org, with the reader's
 /// name in the team. `path` is the path the request was made to, which the signature covers.
 pub async fn hosted_view(
@@ -109,7 +129,7 @@ pub async fn hosted_view(
     let may_message = hosted.owner == reader.id;
     // A wrong `talk` setting takes none: messages to the team's agents are off, and the owner is told so.
     let takes_custody = match may_message {
-        true => hosted.talk_custody().unwrap_or_default(),
+        true => hosted.talk_custody(definition).unwrap_or_default(),
         false => vec![],
     };
     let agent_parties = definition.map_or_else(Vec::new, |definition| {

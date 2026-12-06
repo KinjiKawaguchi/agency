@@ -7,8 +7,8 @@ import SwiftUI
 /// while no condition is applied.
 struct InboxFilterBand: View {
     @Binding var query: InboxQuery
-    let matchCount: Int
-    let totalCount: Int
+    /// What is said under the chips while a condition is applied (`InboxList.appliedLine`).
+    let line: String
     @Binding var isFilterOpen: Bool
     var isEnabled = true
     /// Draws the words as text, for renderings that cannot draw an editable field.
@@ -37,7 +37,7 @@ struct InboxFilterBand: View {
             .accessibilityLabel(Ja.Inbox.conditionsLabel)
             if isFieldShown { field }
             if query.isActive {
-                Text(matchCount == 0 ? Ja.Inbox.noMatches : Ja.Inbox.matches(matchCount, of: totalCount)).font(.footnote).foregroundStyle(.secondary).wrapping()
+                Text(line).font(.footnote).foregroundStyle(.secondary).wrapping()
             }
         }
     }

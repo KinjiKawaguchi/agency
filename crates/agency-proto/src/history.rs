@@ -2,6 +2,7 @@
 //! signed it, and what it changed. `agency audit --json` prints one `HistoryEntry` per line and
 //! `GET /api/orgs/<org>/history` answers them as `OrgHistory`; both are worked out by the same function of the
 //! node, so the two never disagree.
+use crate::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -45,6 +46,17 @@ pub struct HistoryEntry {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "number")]
     pub compared_with: Option<u64>,
+    /// The unit whose key signed it, when a unit's key did (a person's or an agent's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
+    /// The agent that holds the key that signed it, when that key is an agent's: the version is the agent's, and the
+    /// owner can see and undo it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<Id>,
+    /// What the agent said it was asked, as it wrote it with the version (made printable): the words of whoever asked
+    /// the agent, which decide nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     /// What it changed, in words, from the version it is compared with.
     pub changes: Vec<String>,
     /// Whether this node keeps the version. One it does not keep is listed, so that a gap is never silent.
@@ -95,6 +107,29 @@ mod tests {
         assert!(!entries[1].is_kept && entries[1].at.is_none());
         assert_eq!(entries[2].signature, Some(SignatureCheck::NotChecked));
         assert_eq!(entries[2].compared_with, Some(1));
+    }
+
+    #[test]
+    fn an_agents_version_names_its_unit_agent_and_note_and_a_plain_one_names_none() {
+        let history: OrgHistory = serde_json::from_str(SAMPLE).unwrap();
+        let plain = serde_json::to_value(&history.entries[0]).unwrap();
+        for field in ["unit", "agent", "note"] {
+            assert!(plain.get(field).is_none(), "{field}");
+        }
+        let agents = HistoryEntry {
+            unit: Some(Id::parse("ops").unwrap()),
+            agent: Some(Id::parse("scout").unwrap()),
+            note: Some("hire a tester".into()),
+            ..history.entries[0].clone()
+        };
+        let written = serde_json::to_value(&agents).unwrap();
+        assert_eq!(written["unit"], "ops");
+        assert_eq!(written["agent"], "scout");
+        assert_eq!(written["note"], "hire a tester");
+        assert_eq!(
+            serde_json::from_value::<HistoryEntry>(written).unwrap(),
+            agents
+        );
     }
 
     #[test]

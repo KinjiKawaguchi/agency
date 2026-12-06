@@ -69,7 +69,7 @@ public enum HourTrend {
         let start = from.date
         let end = until.date
         guard end > start else { return [] }
-        let count = Int(((end.timeIntervalSince(start)) / hourSeconds).rounded())
+        let count = WireNumber.rounded((end.timeIntervalSince(start)) / hourSeconds)
         guard count > 0, count <= maxHours else { return [] }
         return (0..<count).map { start.addingTimeInterval(Double($0) * hourSeconds) }
     }

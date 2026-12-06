@@ -20,22 +20,51 @@ private final class Source: TicketsSource, @unchecked Sendable {
     }
 }
 
+/// A signing that stays open until `release()`, and no longer: the test waits on this event and not on a length of time.
+private final class SigningHold: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isReleased = false
+    private var waiting: CheckedContinuation<Void, Never>?
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            lock.lock()
+            if isReleased {
+                lock.unlock()
+                continuation.resume()
+            } else {
+                waiting = continuation
+                lock.unlock()
+            }
+        }
+    }
+
+    func release() {
+        lock.lock()
+        isReleased = true
+        let continuation = waiting
+        waiting = nil
+        lock.unlock()
+        continuation?.resume()
+    }
+}
+
 /// Signs nothing for real: the envelope of the decision, with a signer and a signature that stand in.
 private final class Signer: DeskSigner, @unchecked Sendable {
     private let lock = NSLock()
     private var seen: [PreparedDecision] = []
     var fails: Error?
-    /// How long a signing takes: Face ID is open for that long.
-    var delay: Duration?
+    /// Keeps a signing open until the test lets it end: Face ID is open for exactly as long as the test needs, whatever the load of the machine.
+    var hold: SigningHold?
 
     var decisions: [PreparedDecision] { lock.withLock { seen } }
 
     func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
-        if let delay { try await Task.sleep(for: delay) }
+        if let hold { await hold.wait() }
         if let fails { throw fails }
         lock.withLock { seen.append(decision) }
         let id = String(format: "%032x", lock.withLock { seen.count })
-        let envelope = decision.envelope(id: id, account: "alice", at: "2026-11-24T12:00:00Z")
+        let envelope = decision.envelope(id: id, account: "alice", at: Timestamp.string(from: Date()))
         try envelope.validate()
         return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
     }
@@ -118,11 +147,11 @@ struct SetPriorityTests {
         #expect(decision.answerWith == AnswerWith(kind: .prioritize, target: try #require(ticket.prioritizeWith)))
         #expect(decision.org == "acme" && decision.team == ticket.team && decision.text == "" && decision.choice == "low" && decision.isPriority)
         #expect(decision.choiceLabel == "低" && decision.title == ticket.title)
-        for _ in 0..<200 where submitter.sent.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { !submitter.sent.isEmpty }
         #expect(submitter.sent.count == 1)
         let sent = try #require(submitter.sent.first)
         #expect(sent.envelope.kind == .prioritize && sent.envelope.choice == "low" && sent.envelope.target == ticket.prioritizeWith)
-        for _ in 0..<200 where source.asked == before { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { source.asked > before }
         #expect(source.asked > before)
         #expect(store.priorityFailure == nil && store.settingPriority.isEmpty)
     }
@@ -147,7 +176,7 @@ struct SetPriorityTests {
         await store.refresh()
         let (ticket, _) = try lines(store)
         await store.setPriority(.clear, of: ticket)
-        for _ in 0..<200 where outbox.entries.first?.failure == nil { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { outbox.entries.first?.failure != nil }
         let entry = try #require(outbox.entries.first)
         #expect(entry.choice == "none" && entry.kind == "prioritize" && entry.isPriority)
         #expect(entry.itemID == PendingDecision.priorityItemID(org: "acme", team: ticket.team, target: try #require(ticket.prioritizeWith)))
@@ -162,7 +191,7 @@ struct SetPriorityTests {
         await store.refresh()
         let (ticket, _) = try lines(store)
         await store.setPriority(.high, of: ticket)
-        for _ in 0..<200 where outbox.entries.first?.failure == nil { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { outbox.entries.first?.failure != nil }
         let entry = try #require(outbox.entries.first)
         let failure = try #require(entry.failure)
         #expect(failure.isFinal && failure.status == 403)
@@ -176,7 +205,10 @@ struct SetPriorityTests {
     @Test("a second pick of a ticket while its Face ID is open signs nothing")
     func noSecondSignature() async throws {
         let outbox = outbox()
-        signer.delay = .milliseconds(150)
+        // A busy node keeps the pick in the outbox, so that what is kept can be counted whenever the background send ends.
+        submitter.answer = .failure(NodeError.http(status: 503, message: "busy"))
+        let hold = SigningHold()
+        signer.hold = hold
         let store = store(outbox)
         await store.refresh()
         let (ticket, _) = try lines(store)
@@ -184,6 +216,7 @@ struct SetPriorityTests {
         await waitUntil { store.settingPriority.contains(ticket.id) }
         #expect(store.settingPriority.contains(ticket.id))
         await store.setPriority(.low, of: ticket)
+        hold.release()
         await first.value
         #expect(signer.decisions.count == 1 && signer.decisions.first?.choice == "high")
         #expect(outbox.entries.count == 1 && store.settingPriority.isEmpty)
@@ -264,7 +297,7 @@ struct SetPriorityTests {
         await store.refresh()
         let (ticket, _) = try lines(store)
         await store.setPriority(.high, of: ticket)
-        for _ in 0..<200 where outbox.entries.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        await waitUntil { !outbox.entries.isEmpty }
         await store.setPriority(.low, of: ticket)
         #expect(store.priorityFailure == Ja.Tickets.alreadyKept)
         #expect(outbox.entries.count == 1 && outbox.entries.first?.choice == "high")

@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { staticImports, type Asset } from '../src/perf/budget.ts'
+import { lazyImports, staticImports, type Asset } from '../src/perf/budget.ts'
 
 export function weigh(dist: string): Asset[] {
   const index = readFileSync(join(dist, 'index.html'), 'utf8')
@@ -12,8 +12,8 @@ export function weigh(dist: string): Asset[] {
     .filter((file) => /\.(js|css)$/.test(file))
     .map((file) => {
       const bytes = readFileSync(join(dist, 'assets', file))
-      const imports = file.endsWith('.css') ? [] : staticImports(bytes.toString('utf8'))
-      return { file, kind: file.endsWith('.css') ? 'css' : 'js', isInitial: initial.has(file), imports, raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length } satisfies Asset
+      const source = file.endsWith('.css') ? '' : bytes.toString('utf8')
+      return { file, kind: file.endsWith('.css') ? 'css' : 'js', isInitial: initial.has(file), imports: staticImports(source), lazyImports: lazyImports(source), raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length } satisfies Asset
     })
     .sort((a, b) => Number(b.isInitial) - Number(a.isInitial) || b.gzip - a.gzip)
 }

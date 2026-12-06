@@ -23,6 +23,16 @@ export type TeamState = { status: 'loading' } | { status: 'failed'; error: Error
 /** What a read of a team answers: a team that could not be read is an answer, so that the others are still shown. */
 export type TeamResult = Exclude<TeamState, { status: 'loading' }>
 
+/**
+ * The node said the team is not there (404: a team the org lists that no node runs). That is its answer, the same at every read until the org
+ * changes: the poll does not read it again, and a team that could not be read says no time it will be tried again, only its button.
+ */
+export function isNotThere(state: TeamState | undefined): boolean {
+  // Stryker disable next-line all: it narrows the type; a state that is not failed has no error, so the line below answers false for it as well.
+  if (state?.status !== 'failed') return false
+  return state.error instanceof ApiError && state.error.status === 404
+}
+
 const retryDelaysOf = (meta: Record<string, unknown> | undefined): readonly number[] =>
   Array.isArray(meta?.retryDelays) ? (meta.retryDelays as number[]) : RETRY_DELAYS_MS
 
@@ -39,7 +49,7 @@ const FAILING_FROM = 3
  * One read of a team's view. A retryable failure (the node answers 503 while the view is not ready) is
  * tried again with backoff, and the query stays pending meanwhile: it is loading, not failed. When the
  * tries are used up the failure is the answer, unless there is an earlier view to keep showing; the next poll
- * tries again. An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
+ * tries again, unless the node said the team is not there (`isNotThere`). An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
  */
 export const teamQuery = (api: ApiClient, org: string, team: string) =>
   queryOptions({
@@ -62,7 +72,7 @@ export const teamQuery = (api: ApiClient, org: string, team: string) =>
     },
     // Fresh for half a poll: a region that has just suspended on this read must not read it again as it mounts.
     staleTime: POLL_MS / 2,
-    refetchInterval: POLL_MS,
+    refetchInterval: (query) => (isNotThere(query.state.data) ? false : POLL_MS),
     retry: false,
   })
 
@@ -167,7 +177,14 @@ export const numberHistoryQuery = (api: ApiClient, org: string, kpi: string) =>
   queryOptions({ queryKey: ['number-history', org, kpi], queryFn: () => api.numberHistory(org, kpi, NUMBER_HISTORY), staleTime: 0 })
 
 export const readingsQuery = (api: ApiClient, org: string) =>
-  queryOptions({ queryKey: ['readings', org], queryFn: () => api.readings(org), staleTime: 2 * POLL_MS })
+  queryOptions({
+    queryKey: ['readings', org],
+    queryFn: () => api.readings(org),
+    staleTime: 2 * POLL_MS,
+    // The readings are the owner's, as the numbers are: a viewer refused them is not asked again when the window comes back.
+    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
+    refetchOnReconnect: (query) => isNotRefused(query.state.error),
+  })
 
 /** A team's weekly budget as the node computes it. */
 export const budgetQuery = (api: ApiClient, org: string, team: string) =>
@@ -176,11 +193,24 @@ export const budgetQuery = (api: ApiClient, org: string, team: string) =>
 export const effortQuery = (api: ApiClient, org: string, days: number) =>
   queryOptions({ queryKey: ['effort', org, days], queryFn: () => api.effort(org, days), staleTime: 2 * POLL_MS })
 
+/** A team whose read ended in a failure: which team, and why and when it gave up. */
+export interface UnreadTeam {
+  org: string
+  team: string
+  label: string
+  failure: { error: Error; at: number }
+}
+
 export interface Teams {
   me: Me | undefined
   teams: readonly Team[]
   isLoading: boolean
+  /** The first failure of any read, the viewer's or a team's. */
   error: Error | null
+  /** The teams that could not be read, each said in its own place while the others are shown. */
+  unreadTeams: readonly UnreadTeam[]
+  /** What keeps every request from being shown: the viewer's read failed, or no team was read. */
+  listError: Error | null
   /** A read that has failed more than once and is still being tried again: the last error, or none. */
   failing: Error | null
 }
@@ -203,6 +233,9 @@ export function useTeams(): Teams {
   const results = useQueries({ queries: refs.map(({ org, team }) => teamQuery(api, org, team)) })
   const failed = results.find((result) => result.data?.status === 'failed')?.data
   const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
+  const isLoading = me.isPending || results.some((result) => result.isPending)
+  const error = me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null)
+  const isAnyTeamRead = results.some((result) => result.data?.status === 'ready')
   return {
     me: me.data,
     // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
@@ -212,8 +245,14 @@ export function useTeams(): Teams {
       const ref = refs[index]
       return ref !== undefined && result.data?.status === 'ready' ? [named(withoutDecided(result.data.team, hiddenKeys), ref.label)] : []
     }),
-    isLoading: me.isPending || results.some((result) => result.isPending),
-    error: me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null),
+    isLoading,
+    error,
+    unreadTeams: results.flatMap((result, index) => {
+      const ref = refs[index]
+      // A team's read never throws but for a cancel: what failed is its answer.
+      return ref !== undefined && result.data?.status === 'failed' ? [{ ...ref, failure: { error: result.data.error, at: result.data.at } }] : []
+    }),
+    listError: me.error ?? (isAnyTeamRead ? null : error),
   }
 }
 

@@ -33,9 +33,9 @@ struct ConversationStoreTests {
     @Test("it reads the whole conversation and is not read until then")
     func reads() async {
         let store = store()
-        #expect(store.answer == nil && store.loading == .idle && store.thread.isEmpty)
+        #expect(store.answer == nil && store.read == .loading && store.thread.isEmpty)
         await store.refresh()
-        #expect(store.loading == .loaded && store.thread.count == 6 && store.label == "Lead" && !store.isStale)
+        #expect(store.read.whole != nil && store.thread.count == 6 && store.label == "Lead" && !store.isStale)
     }
 
     @Test("a conversation the node has not read yet is being read, which is not empty")
@@ -51,12 +51,12 @@ struct ConversationStoreTests {
         node.conversationAnswer = .failure(NodeError.http(status: 503, message: "busy"))
         let store = store()
         await store.refresh()
-        #expect(store.loading == .failed("busy") && store.thread.isEmpty)
+        #expect(store.unreadableReason == "busy" && store.thread.isEmpty)
         node.conversationAnswer = .success(sample)
         await store.refresh()
         node.conversationAnswer = .failure(NodeError.http(status: 503, message: "down"))
         await store.refresh()
-        #expect(store.isStale && store.loading == .loaded && store.thread.count == 6)
+        #expect(store.isStale && store.unreadableReason == nil && store.thread.count == 6)
         node.conversationAnswer = .success(sample)
         await store.refresh()
         #expect(!store.isStale)

@@ -1,0 +1,10 @@
+/* A link in authored text is underlined, so that it reads as one among the words, and a long address breaks anywhere rather than widen the page. */
+.authored-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.authored-link:hover {
+  text-decoration-thickness: 2px;
+}

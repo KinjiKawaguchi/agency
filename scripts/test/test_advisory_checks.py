@@ -79,16 +79,25 @@ class AdvisoryChecksFile(unittest.TestCase):
         self.assertEqual([name for name in listed if re.search(r'[\t,]|  ', name)], [], 'a tab, a comma or a double space in a name')
 
 
-class WhileTheEntryRunsBeside(unittest.TestCase):
-    """pr.yml runs beside the per-area workflows, and nothing it reports is judged until it replaces them (agency#1823)."""
+def covers(listed: str, check: str) -> bool:
+    """What the merge daemon's matcher takes for a listed name: the check itself, its legs `name (`, and the jobs of a called workflow `name / `."""
+    return check == listed or check.startswith(listed + ' (') or check.startswith(listed + ' / ')
 
-    # Skipped on a pull request: its job runs for a release only.
-    NOT_ON_PULL_REQUESTS = {'area-repo / release-snapshot'}
 
-    def test_every_check_of_the_entry_is_listed(self) -> None:
+class TheEntryIsJudged(unittest.TestCase):
+    """pr-result is the one required check (agency#1837): what it stands for is judged, and only the mutants (the desktop's too), the macOS tests and the build of the Apple apps of pr.yml report beside it."""
+
+    ADVISORY_JOBS = {'area-mutation-rust', 'area-mutation-web', 'area-desktop-mutants', 'area-macos', 'area-apple-build'}
+
+    def test_only_the_checks_of_the_mutation_macos_and_apple_build_jobs_of_the_entry_are_advisory(self) -> None:
         produced = {name for name in check_names(WORKFLOWS) if name.startswith('area-') or name in ('changes', 'pr-result')}
-        listed = set(names_of(LIST.read_text()))
-        self.assertEqual(sorted(produced - listed - self.NOT_ON_PULL_REQUESTS), [], 'a check of pr.yml that is not advisory')
+        listed = names_of(LIST.read_text())
+        advisory = {name for name in produced if any(covers(entry, name) for entry in listed)}
+        self.assertEqual(advisory, {name for name in produced if name.split(' / ')[0] in self.ADVISORY_JOBS})
+        self.assertTrue(advisory, 'the mutants, the macOS tests and the Apple build are not listed by the names pr.yml gives them')
+
+    def test_pr_result_is_not_listed(self) -> None:
+        self.assertEqual([entry for entry in names_of(LIST.read_text()) if covers(entry, 'pr-result') or covers(entry, 'changes')], [])
 
 
 class WhatCountsAsACheck(unittest.TestCase):

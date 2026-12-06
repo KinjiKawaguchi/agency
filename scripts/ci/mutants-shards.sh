@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# How many shards a pull request's mutation run needs (agency#1900). One mutant takes 5 to 19 minutes (the workspace is built and tested again
-# for each) and a shard stops at its time limit, so a fixed number of shards judged 1 to 4 mutants of a large change and left the rest: the check
+# How many shards a pull request's mutation run needs (agency#1900). One mutant takes 10 to 200 seconds with the tests of its own crate, and 8 to 11 minutes
+# more when the tests of the whole workspace judge it again, and a shard stops at its time limit, so a fixed number of shards judged 1 to 4 mutants of a large change and left the rest: the check
 # was red and said nothing. This counts the mutants of the change, as scripts/ci/mutants-in-diff.sh will take them, and prints the shards that
 # judge them, one share each:
 #

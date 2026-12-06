@@ -1,0 +1,20 @@
+# Every key of GitHub's parallel steps, each used as the documentation of 2026-06-25 allows.
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - id: server
+        run: echo start
+        background: true
+      - id: database
+        uses: actions/checkout@v4
+        background: true
+      - run: echo work
+      - wait: server
+      - wait: [database]
+      - cancel: database
+      - parallel:
+          - run: echo one
+          - uses: actions/checkout@v4
+      - wait-all:

@@ -17,7 +17,7 @@ struct TalkPage: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Talk.title).font(.title3.weight(.semibold)).wrapping()
                 TalkBanner(store: store, onSignInAgain: onSignInAgain)
-                if store.hasAnswered { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }
+                if store.hasRead { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }
             }
             .padding(Theme.gutter)
         }
@@ -39,9 +39,9 @@ struct TalkBanner: View {
                 Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
             }
             .card()
-        } else if case .failed(let reason) = store.loading {
+        } else if let reason = store.failureReason {
             FailedRegion(what: Ja.Talk.title, why: reason) { Task { await store.refresh() } }.card()
-        } else if !store.hasAnswered {
+        } else if !store.hasRead {
             TalkRowsLoading()
         }
     }
@@ -104,7 +104,7 @@ struct TalkContent: View {
     @ViewBuilder
     private var list: some View {
         let shown = TalkList.filtered(store.agents, by: filter)
-        TalkListHead(agents: store.agents, shown: shown, filter: $filter, showsCounts: store.unavailable.isEmpty)
+        TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)
         if shown.isEmpty {
             Text(Ja.Talk.Head.noMatch).font(.subheadline).foregroundStyle(.secondary).wrapping()
         } else {

@@ -36,7 +36,9 @@ final class ShellModel {
     /// What the desk says is wrong with the versions, this device's key or the sign-in, if anything.
     var notice: String? {
         guard let session else { return nil }
-        let key = session.keyUnusable.map { _ in Ja.Key.Unusable.cannotDecide } ?? session.keyProblem.map { _ in Ja.Key.noKey(.platform) }
+        let key = session.keyUnusable.map { _ in Ja.Key.Unusable.cannotDecide }
+            ?? session.keyGone.map { _ in Ja.Key.Gone.cannotDecide }
+            ?? session.keyProblem.map { _ in Ja.Key.noKey(.platform) }
         return DeskNotice.first(
             compatibility: session.compatibility, isGuest: session.desk.standing.isGuest,
             then: [key, session.signInProblem]
@@ -66,9 +68,9 @@ final class ShellModel {
     @ObservationIgnored private var isLoadingKey = false
 
     /// The desk was read, or could not be.
-    func deskLoaded(_ loading: DeskStore.Loading) {
+    func deskLoaded(_ end: DeskStore.ReadEnd) {
         guard let session else { return }
-        switch loading {
+        switch end {
         case .loaded:
             push.noteSignedIn()
             checkNodeVersion()
@@ -83,8 +85,6 @@ final class ShellModel {
                 triedSignIn = true
                 Task { await session.signInAgain() }
             }
-        default:
-            break
         }
     }
 
@@ -228,6 +228,8 @@ final class ShellModel {
     private func replaceKey() -> Bool {
         do {
             try SecureEnclaveSigner.deleteKey(host: homeNode.host)
+            // The person chose a new key: the note of the key that was here is forgotten, so that the session makes one.
+            KeyNoteDefaults().forget(host: homeNode.host)
         } catch {
             SecureEnclaveVault.logger.error("The device key could not be deleted: \("\(error)", privacy: .public)")
             keyResetFailure = "\(error)"
