@@ -18,3 +18,15 @@
 .unit-goal-empty p { max-width: 32em; margin: 0; line-height: 1.8; }
 .unit-goal .ev-axis { min-width: 6em; }
 .unit-goal .ev-axis span { white-space: nowrap; }
+.unit-goal-readings { margin-top: 40px; }
+.unit-goal-readings > h3 { margin: 0; font-size: 16px; }
+.unit-goal-team { margin: 0 0 24px; }
+.unit-goal-team > h4 { margin: 0 0 4px; font-size: 15px; }
+.unit-goal-reading-list { margin: 0; padding: 0; list-style: none; }
+.unit-goal-reading { padding: 12px 0; border-top: 1px solid var(--border); }
+.unit-goal-reading h5 { margin: 0 0 2px; font-size: 14px; overflow-wrap: anywhere; }
+.unit-goal-reading p { margin: 4px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.unit-goal-move.is-better { color: var(--ok); }
+.unit-goal-move.is-worse { color: var(--seal); }
+.unit-goal-quality { margin-left: 8px; font-weight: 600; }
+.unit-goal-overlap { padding-left: 10px; border-left: 2px solid var(--border-strong); }

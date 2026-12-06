@@ -94,7 +94,7 @@ describe('the owner’s outcomes page', () => {
 
   it('reads in the order of the sample, with every state of a reading in plain words and numbers only for the ready ones', async () => {
     renderApp({ path: '/outcomes', node: createTestNode({ outcomes: true }), enrolled: true })
-    expect(await screen.findByRole('heading', { level: 2, name: 'Readings' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Readings' })).toBeInTheDocument()
     const text = document.body.textContent ?? ''
     expect(text).toContain('Before it shipped 40% (Oct 15) → after it 44% (Nov 10)')
     expect(text).toContain('Rose +4 points (+10%)')
@@ -108,8 +108,8 @@ describe('the owner’s outcomes page', () => {
     expect(text).toContain('Not enough numbers: 2 of 3 around the day it shipped.')
     expect(text, 'never "because" or "caused"').not.toMatch(/because|caused|cause of/i)
     // Only the two ready readings have the words that go with numbers.
-    expect(document.querySelectorAll('.oc-reading').length).toBe(8)
-    expect(document.querySelectorAll('.oc-reading .oc-move').length).toBe(2)
+    expect(document.querySelectorAll('.unit-goal-reading').length).toBe(8)
+    expect(document.querySelectorAll('.unit-goal-reading .unit-goal-move').length).toBe(2)
   })
 
   it('opens on 90 days, offers 30, and asks the node for the period chosen', async () => {
@@ -132,7 +132,7 @@ describe('the owner’s outcomes page', () => {
   it('reads in Japanese, with the wording of the glossary', async () => {
     renderApp({ path: '/outcomes', node: createTestNode({ outcomes: true }), enrolled: true, locale: 'ja' })
     expect(await screen.findByRole('heading', { level: 1, name: 'KPI' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { level: 2, name: '読み取り' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: '読み取り' })).toBeInTheDocument()
     expect(document.body.textContent).toContain('完了のあとで数値が動きました。この仕事が動かしたとは言えません。')
     expect(document.body.textContent).toContain('完了した日が分からないため、比べられません。')
     expect(document.body.textContent).toContain('完了の前後の数値が足りません: 2 / 3')
