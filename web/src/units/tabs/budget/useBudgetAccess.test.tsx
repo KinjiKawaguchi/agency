@@ -7,13 +7,15 @@ import { POLL_MS } from '../../../api/queries'
 import { budgetChart, budgetFunding, teamBudget } from '../../../test/unitBudget'
 import { useBudgetAccess } from './useBudgetAccess'
 
-function probe(options: { allocation?: number; budget?: number; owner?: number; funding?: number; capabilities?: readonly string[]; waitBudget?: Promise<void>; waitFunding?: Promise<void> } = {}) {
+function probe(options: { allocation?: number; budget?: number; owner?: number; funding?: number; about?: number | 'hangs'; capabilities?: readonly string[]; waitBudget?: Promise<void>; waitFunding?: Promise<void> } = {}) {
   const calls: string[] = []
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const api = createApiClient(async request => {
     const path = new URL(request.url).pathname
     calls.push(path)
     const answer = (data: unknown, status?: number) => status === undefined ? Response.json(data) : Response.json({ error: 'fixture refusal' }, { status })
+    if (path === '/api/about' && options.about === 'hangs') return new Promise<Response>(() => undefined)
+    if (path === '/api/about' && typeof options.about === 'number') return answer({}, options.about)
     if (path === '/api/about') return Response.json({ capabilities: options.capabilities ?? ['budget', 'orgProgress'] })
     if (path === '/api/funding') return answer(budgetFunding.funding, options.owner)
     if (path.endsWith('/progress')) {
@@ -94,6 +96,35 @@ describe('budget tab access per part', () => {
       client.clear()
     } finally { vi.useRealTimers() }
   })
+  it('is not known when the node would not say what it offers, and is being decided while it has not', async () => {
+    const failed = probe({ about: 503 })
+    await waitFor(() => expect(failed.result.current).toBe('unknown'))
+    failed.client.clear()
+    const waiting = probe({ about: 'hangs' })
+    await new Promise(settle => setTimeout(settle, 30))
+    expect(waiting.result.current).toBe('loading')
+    waiting.client.clear()
+  })
+
+  it('still reads the funding of an org when the owner probe failed, to say why it cannot be read', async () => {
+    const { result, client, calls } = probe({ budget: 403, owner: 503 })
+    await waitFor(() => expect(result.current).toBe('available'))
+    expect(calls.filter(path => path.endsWith('/progress'))).toHaveLength(1)
+    client.clear()
+  })
+
+  it('reads the allocation of a unit that has units under it, and not of one that has none', async () => {
+    const parent = probe({ capabilities: ['unitBudgets'] })
+    parent.rerender({ org: 'acme', chart: budgetChart, unit: 'design' })
+    await waitFor(() => expect(parent.result.current).toBe('available'))
+    parent.client.clear()
+    const leaf = probe({ capabilities: ['unitBudgets'] })
+    leaf.rerender({ org: 'acme', chart: budgetChart, unit: 'lab' })
+    await waitFor(() => expect(leaf.result.current).toBe('none'))
+    expect(leaf.calls).not.toContain('/api/orgs/acme/budget')
+    leaf.client.clear()
+  })
+
   it('does not infer budget access from an empty subtree', async () => {
     const { result, rerender, client } = probe({ owner: 403 })
     await waitFor(() => expect(result.current).toBe('available'))
