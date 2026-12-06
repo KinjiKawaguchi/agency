@@ -50,6 +50,18 @@ struct DeviceFactsTests {
         #expect(rows[1].label == "Laptop")
     }
 
+    @Test("the row of the key this app had before it was moved is named while the node lists it, and only that row")
+    func earlierKeyRow() {
+        let devices = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-1", "K1", label: "iPhone", at: "2026-11-23T12:00:00Z")),\(device("d-2", "K2", label: "iPhone", at: "2026-11-24T12:00:00Z")),\(device("d-3", "K3", label: "Laptop", at: "2026-11-22T12:00:00Z"))]}],"requests":[]}
+        """)
+        let rows = DeviceFacts.rows(devices, ownKey: "K2", earlierKey: "K1")
+        #expect(rows.filter(\.isEarlierKey).map(\.id) == ["d-1"])
+        #expect(rows.first { $0.isThisPhone }?.isEarlierKey == false)
+        #expect(DeviceFacts.rows(devices, ownKey: "K2").allSatisfy { !$0.isEarlierKey }, "with no earlier handle kept, no row is named")
+        #expect(DeviceFacts.rows(devices, ownKey: "K2", earlierKey: "gone").allSatisfy { !$0.isEarlierKey }, "a key the node does not list names nothing")
+    }
+
     @Test("a request for a key that is in some orgs: this device adds it where it is a device and the key lacks it, and the rest wait")
     func addPlan() {
         let devices = list("""
@@ -451,6 +463,18 @@ struct DevicesStoreTests {
 
     private var waiting: DeviceList {
         list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string))]}],"requests":[\#(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey)),\#(request("d-me", "x", own.string))]}"#)
+    }
+
+    @Test("a store told the key this app had before names the node's row of that key, and no other")
+    func namesTheEarlierKey() async throws {
+        let earlier = try SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0c, count: 32)).publicKey
+        let both = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-own", own.string)),\#(device("d-earlier", earlier.string))]}],"requests":[]}"#)
+        let named = DevicesStore(source: FakeSource(.success(both)), adder: FakeAdder(), ownKey: own, earlierKey: earlier)
+        await named.refresh()
+        #expect(named.rows.filter(\.isEarlierKey).map(\.id) == ["d-earlier"])
+        let plain = DevicesStore(source: FakeSource(.success(both)), adder: FakeAdder(), ownKey: own)
+        await plain.refresh()
+        #expect(plain.rows.allSatisfy { !$0.isEarlierKey })
     }
 
     @Test("the open screen asks again every few seconds, so a new request needs no reload")

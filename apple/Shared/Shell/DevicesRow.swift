@@ -19,8 +19,8 @@ struct DevicesRow: View {
             header: { SettingsHead(.devices) },
             footer: {
                 VStack(alignment: .leading, spacing: 16) {
-                    if session.keyMover != nil { KeyMoveRow(model: model) }
-                    resetKey
+                    // A key that takes Face ID alone and works is moved, not made again: making it again deletes it before the node's list has lost it.
+                    if session.keyMover != nil { KeyMoveRow(model: model) } else { resetKey }
                 }
             }
         )

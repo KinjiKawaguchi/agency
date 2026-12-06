@@ -38,7 +38,16 @@ struct KeyMoveWiringGuardTests {
         let session = try Self.collapsed("Shared/Native/NativeSession.swift")
         #expect(session.contains("guard let signer, let sender, protection.kind == .biometryAlone else { return nil }"))
         let row = try Self.collapsed("Shared/Shell/DevicesRow.swift")
-        #expect(row.contains("if session.keyMover != nil { KeyMoveRow(model: model) }"))
+        #expect(row.contains("if session.keyMover != nil { KeyMoveRow(model: model) } else { resetKey }"), "a working key that takes the biometry alone is moved, never deleted first: the reset is shown only where there is no move")
+    }
+
+    @Test("the node's row of the key this app had before is named only while its handle is kept next to a key of the kind made now, and the devices store is told it")
+    func earlierRow() throws {
+        let session = try Self.collapsed("Shared/Native/NativeSession.swift")
+        #expect(session.contains("let earlierKey = signer != nil && protection.kind != .biometryAlone ? SecureEnclaveSigner.earlierPublicKey(host: homeNode.host) : nil"))
+        #expect(session.contains("ownKey: signer.publicKey, earlierKey: earlierKey, remover: sender"))
+        let signer = try Self.collapsed(Self.signer)
+        #expect(signer.contains("try? service.read(account: KeyKind.biometryAlone.account(host: host))"), "the earlier key is read from the earlier kind's account, which only the move deletes")
     }
 
     @Test("the session starts again with the new key only when the move has made it the one in use, and decisions kept for the earlier key are the mover's to read")

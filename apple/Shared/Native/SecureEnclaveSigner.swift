@@ -119,6 +119,14 @@ struct SecureEnclaveSigner: DeviceSigner {
         try service.delete(account: stagedAccount(host: host))
     }
 
+    /// The public key of the earlier key's handle, while it is kept next to the key in use: the devices screen names the node's row of it. Reading a public key asks
+    /// the person for nothing; `nil` when no such handle is kept or it cannot be read.
+    static func earlierPublicKey(host: String) -> DevicePublicKey? {
+        guard let handle = try? service.read(account: KeyKind.biometryAlone.account(host: host)),
+              let key = try? SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: handle) else { return nil }
+        return try? DevicePublicKey(p256X963: key.publicKey.x963Representation)
+    }
+
     /// Deletes the earlier key's handle, the one of a key made to take the biometry alone.
     static func deleteEarlier(host: String) throws {
         try service.delete(account: KeyKind.biometryAlone.account(host: host))

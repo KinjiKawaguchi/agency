@@ -110,9 +110,13 @@ final class NativeSession {
         // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.
         let outbox = DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client)
         let sender = signer.map { DeviceChangeSender(poster: client, signer: $0) }
+        // A key of the kind made now, with the handle of a key that took the biometry alone still kept: the node's row of that one is named as this app's earlier key.
+        let earlierKey = signer != nil && protection.kind != .biometryAlone ? SecureEnclaveSigner.earlierPublicKey(host: homeNode.host) : nil
         devices = signer.flatMap { signer in
             sender.map { sender in
-                DevicesStore(source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) })
+                DevicesStore(
+                    source: client, adder: sender, ownKey: signer.publicKey, earlierKey: earlierKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
+                )
             }
         }
         keyMover = Self.mover(signer: signer, sender: sender, protection: protection, homeNode: homeNode, client: client, label: deviceLabel, outbox: outbox)

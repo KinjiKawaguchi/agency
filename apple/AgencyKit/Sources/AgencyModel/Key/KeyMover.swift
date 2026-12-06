@@ -28,6 +28,9 @@ public enum KeyMoveError: Error, Equatable, Sendable {
     case cannotMakeKey(String)
     /// The node did not take the new key's request to be added: why.
     case notAsked(String)
+    /// The earlier key could not sign the addition (a locked biometry): the new key's request waits at the node under this pairing code, for another added device or
+    /// the node's terminal to add it without the earlier key. Nothing is promoted, removed or deleted.
+    case earlierCannotSign(SigningFailure, code: String)
 }
 
 /// Moves this device's key to a new one of the kind made now (a key that takes the passcode) without a window in which the device cannot sign, and without a
@@ -72,13 +75,22 @@ public struct KeyMover {
             try await ask(new, in: list)
             list = try await node.devices()
             guard let request = list.requests.first(where: { $0.publicKey == new.publicKey.string }) else { throw KeyMoveError.notAsked(Ja.Key.Move.noRequest) }
-            _ = try await adder.add(request)
+            try await addWithEarlierKey(request)
             list = try await node.devices()
             // Only a list that holds the new key where the earlier one is says the node has taken it: an answer that says "held" or "queued" does not.
             guard Self.isListedWhereListed(new.publicKey, earlier: earlier, in: list) else { return .additionNotTaken }
         }
         try vault.promoteStagedKey(host: host)
         return await removeEarlier(in: list)
+    }
+
+    /// The earlier key signs the addition of the new one. A key that cannot sign (not a cancel, which says nothing) leaves the new key's code to be approved elsewhere.
+    private func addWithEarlierKey(_ request: DeviceRequest) async throws {
+        do {
+            _ = try await adder.add(request)
+        } catch let failure as SigningFailure where failure.words != nil {
+            throw KeyMoveError.earlierCannotSign(failure, code: request.pairingCode)
+        }
     }
 
     private func stagedKey() throws -> any DeviceSigner {
@@ -130,6 +142,7 @@ public struct KeyMover {
     public static func said(_ error: any Error) -> String? {
         switch error {
         case let failure as SigningFailure: failure.words
+        case KeyMoveError.earlierCannotSign(let failure, let code): [failure.words, Ja.Key.Move.fromAnother(code)].compactMap { $0 }.joined(separator: " ")
         case KeyMoveError.decisionsKept: Ja.Key.Move.decisionsKept
         case KeyMoveError.cannotMakeKey(let reason): Ja.Key.Move.cannotMake(reason)
         case KeyMoveError.notAsked(let reason): Ja.Key.Move.failed(reason)

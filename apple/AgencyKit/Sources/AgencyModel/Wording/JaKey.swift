@@ -82,6 +82,10 @@ extension Ja {
                 "新しい鍵に移しましたが、前の鍵を外せませんでした: \(reason)。前の鍵は一覧に残っています。一覧から外してください。"
             }
             public static let additionNotTaken = "新しい鍵の追加が、まだノードに受け取られていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまでは、いまの鍵を使います。"
+            /// Said after the earlier key could not sign: the new key's code, and the two ways to add it without the earlier key.
+            public static func fromAnother(_ code: String) -> String {
+                "新しい鍵の照合コードは \(code) です。追加済みの別のブラウザやアプリでこのコードを確かめて追加するか、ノードのマシンで「agency device-add」を実行すると、いまの鍵を使わずに追加できます。追加できたら、もう一度「鍵を移す」を押してください。"
+            }
             public static let decisionsKept = "送信待ちの決定が残っているため、まだ移せません。先に送り終えてください。"
             public static let removalNotTaken = "前の鍵を外す操作が、まだノードの一覧に反映されていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
             /// What the person is told of how the move came out.

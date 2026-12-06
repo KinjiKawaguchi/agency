@@ -264,12 +264,23 @@ struct KeyMoverTests {
     func lockedEarlierKeyIsResumable() async throws {
         let rig = rig { _, node in node.addError = SigningFailure.biometryLocked(.faceID, .iPhone) }
         do { _ = try await rig.mover.move(); Issue.record("a locked earlier key moved") } catch {
-            #expect(KeyMover.said(error) == Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPhone"))
+            let said = KeyMover.said(error)
+            #expect(said?.hasPrefix(Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPhone")) == true, "the signer's own words come first")
+            #expect(said?.hasSuffix(Ja.Key.Move.fromAnother("a652-124a-fda7")) == true, "then the new key's code, to add it from another device or at the node")
         }
         #expect(rig.journal.steps == ["stage", "request", "add"], "nothing is promoted, removed or deleted")
         rig.node.addError = nil
         #expect(try await rig.mover.move() == .moved)
         #expect(Array(rig.journal.steps.suffix(4)) == ["add", "promote", "remove", "deleteEarlier"])
+    }
+
+    @Test("a locked earlier key leaves the new key's request at the node, and the person is told its code and the two ways to add it without the earlier key")
+    func lockedEarlierKeyShowsTheCode() async {
+        let rig = rig { _, node in node.addError = SigningFailure.biometryLocked(.faceID, .iPhone) }
+        do { _ = try await rig.mover.move(); Issue.record("moved") } catch KeyMoveError.earlierCannotSign(_, let code) {
+            #expect(code == "a652-124a-fda7")
+        } catch { Issue.record("another error: \(error)") }
+        #expect(Ja.Key.Move.fromAnother("a652-124a-fda7").contains("a652-124a-fda7") && Ja.Key.Move.fromAnother("x").contains("agency device-add"))
     }
 
     @Test("a cancelled confirmation of the earlier key is no failure and says nothing, and keeps everything")
