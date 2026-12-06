@@ -384,6 +384,10 @@ pub struct WindowForecast {
     /// When the window is full at that pace, when that is before its reset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_at: Option<Timestamp>,
+    /// Whether the projection is from a pace: at least 2% of the window has passed and some of it is used. Without a
+    /// pace the window is taken to end where it stands. Left out by a node that does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has_pace: Option<bool>,
     pub status: WindowStatus,
 }
 

@@ -145,3 +145,28 @@ fn the_seven_day_window_is_taken_over_its_own_length() {
     assert_eq!(forecast.status, WindowStatus::Unused);
     assert_eq!(forecast.projected_at_reset, 84);
 }
+
+#[test]
+fn a_forecast_says_whether_its_projection_is_from_a_pace() {
+    let minimum = 5 * HOUR / 50;
+    assert_eq!(
+        five_hour(1, minimum - 1).unwrap().has_pace,
+        Some(false),
+        "too early"
+    );
+    assert_eq!(
+        five_hour(1, minimum).unwrap().has_pace,
+        Some(true),
+        "at the least"
+    );
+    assert_eq!(
+        five_hour(0, 2 * HOUR).unwrap().has_pace,
+        Some(false),
+        "nothing used"
+    );
+    assert_eq!(
+        five_hour(100, 2 * HOUR).unwrap().has_pace,
+        Some(true),
+        "a full window has one"
+    );
+}
