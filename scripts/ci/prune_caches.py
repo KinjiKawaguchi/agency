@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Keeps the newest entries of each Rust cache and deletes the older ones (agency#2400).
+"""Keeps the newest entry of each Rust and Gradle cache and deletes the older ones (agency#2400).
 
-    prune_caches.py --repo OWNER/NAME [--keep 2] [--dry-run]
+    prune_caches.py --repo OWNER/NAME [--keep 1] [--dry-run]
 
-rust-cache saves a new entry for each hash of the lock files and the environment, and never deletes the old ones: GitHub removes them only when the
-repository's caches pass 10 GB, oldest read first, and takes whatever is oldest, not what is of no use. A Cargo.lock that changes twice a day fills the limit
-with generations nobody reads. For each Rust cache (a key `v0-rust-<job>-<os>-<arch>-<hash>-<hash>`) on each ref, the newest `--keep` entries are kept; the
-rest are deleted. Other caches are not touched. A cache that is gone already (404) is not an error.
+rust-cache saves a new entry for each hash of the lock files and the environment, and the Gradle caches (`cache-on-main`, setup-java) a new one for each hash of the Gradle
+files; none of them deletes the old ones: GitHub removes them only when the repository's caches pass 10 GB, oldest read first, and takes whatever is oldest, not what is of no
+use. A Cargo.lock that changes twice a day fills the limit with generations nobody reads. A pull request or a train builds on a merge with today's main, so it restores the
+newest entry of its kind (its own key, or the newest of the key's prefix); the second one serves only a run on an older main. For each Rust cache (a key
+`v0-rust-<job>-<os>-<arch>-<hash>-<hash>`) and each Gradle cache (`android-<job>-gradle|wrapper-<os>-<arch>-<hash>`, `setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`) on each ref,
+the newest `--keep` entries are kept; the rest are deleted. Other caches are not touched. A cache that is gone already (404) is not an error.
 """
 from __future__ import annotations
 
@@ -21,15 +23,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from github_api import Gh  # noqa: E402
 
-KEEP = 2
+KEEP = 1
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
+GRADLE_KEY = re.compile(
+    r'^((?:android-(?:inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
+)
+KINDS = (RUST_KEY, GRADLE_KEY)
 
 
 def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
-    """The Rust caches to delete: on each ref, all but the `keep` newest of each kind (the key without its two hashes)."""
+    """The Rust and Gradle caches to delete: on each ref, all but the `keep` newest of each kind (the key without its hash)."""
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for cache in caches:
-        found = RUST_KEY.match(cache.get('key', ''))
+        found = next((match for kind in KINDS if (match := kind.match(cache.get('key', '')))), None)
         if found:
             groups[(found.group(1), cache.get('ref', ''))].append(cache)
     older = []
