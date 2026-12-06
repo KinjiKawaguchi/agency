@@ -171,7 +171,7 @@ fn check_decisions(
     }
     let written = parse_file(&path)?;
     let written = written.as_array().ok_or("decisions.json is not a list")?;
-    let read = store.recent_decisions(usize::MAX);
+    let read = store.recent_decisions(usize::MAX).unwrap_or_default();
     if read.len() != written.len() {
         return Err(format!(
             "decisions.json holds {} records and the node reads {}",
@@ -187,7 +187,7 @@ fn check_decisions(
     {
         let id: EnvelopeId = serde_json::from_value(Value::String(id.clone()))
             .map_err(|error| format!("applied.json: {error}"))?;
-        if !store.is_applied(&id) {
+        if !store.is_applied(&id).map_err(|error| error.to_string())? {
             return Err(format!(
                 "applied.json lists {}, which the node does not read",
                 id.as_str()
