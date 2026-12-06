@@ -92,8 +92,7 @@ async fn behind_oidc(oidc: OidcConfig, source: Arc<Provider>) -> Running {
     guests::keep(node, &Guest::new(GUEST, id("acme"), id("carol"))).unwrap();
     node.update_config(|config| *config = config.clone().with_oidc(oidc))
         .unwrap();
-    running.stop().await;
-    running.start().await;
+    running.restart().await;
     running
 }
 
