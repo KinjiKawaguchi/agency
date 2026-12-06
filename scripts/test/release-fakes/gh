@@ -1,9 +1,17 @@
 #!/bin/bash
-# A stand-in for gh: `release view` succeeds unless FAKE_NO_RELEASE is set; `release upload` notes what it
-# was given.
+# A stand-in for gh: `release view` succeeds unless FAKE_NO_RELEASE is set, and with --json assets it lists the names in
+# FAKE_ASSETS (one per line); `release upload` notes what it was given and, like gh, refuses a file that the release
+# already holds unless --clobber is given.
 state="${FAKE_STATE:?}"
 case "$1 $2" in
-  "release view") [ -z "${FAKE_NO_RELEASE:-}" ] ;;
-  "release upload") shift 2; echo "$*" >> "$state/uploads" ;;
+  "release view") [ -z "${FAKE_NO_RELEASE:-}" ] || exit 1
+    case "$*" in *"--json assets"*) [ -z "${FAKE_ASSETS:-}" ] || printf '%s\n' "$FAKE_ASSETS" ;; esac ;;
+  "release upload") shift 2; echo "$*" >> "$state/uploads"
+    case "$*" in *--clobber*) exit 0 ;; esac
+    for file in "$@"; do
+      case "$file" in -*|v*) continue ;; esac
+      grep -qxF "$(basename "$file")" <<<"${FAKE_ASSETS:-}" && { echo "gh stand-in: $(basename "$file") already exists" >&2; exit 1; }
+    done
+    exit 0 ;;
   *) echo "gh stand-in: unexpected $*" >&2; exit 64 ;;
 esac
