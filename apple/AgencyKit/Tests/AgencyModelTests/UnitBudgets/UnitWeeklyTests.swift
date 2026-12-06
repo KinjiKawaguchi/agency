@@ -30,6 +30,13 @@ struct UnitWeeklyTests {
         #expect(reading.excess == 100 && reading.remaining == nil)
     }
 
+    @Test("a spend is past the budget only when it is more than it, and a unit with none is never past it")
+    func pastBudget() {
+        #expect(weekly(cap: 400, spent: 400.01, state: .over).isSpentPastBudget)
+        #expect(!weekly(cap: 400, spent: 400, state: .over).isSpentPastBudget)
+        #expect(!weekly(cap: nil, spent: 9_999, state: nil).isSpentPastBudget)
+    }
+
     @Test("the state is the node's: a spend past the cap that the node does not call over is not told as over")
     func stateIsTheNodes() {
         let reading = weekly(cap: 400, spent: 500, state: .warning)

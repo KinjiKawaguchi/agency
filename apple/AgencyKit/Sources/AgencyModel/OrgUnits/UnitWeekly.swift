@@ -27,7 +27,16 @@ public struct UnitWeekly: Equatable, Sendable {
     public var spentFraction: Double { end.map { $0 > 0 ? spent / $0 : 0 } ?? 0 }
 
     /// Where the budget's 100% mark stands along the bar.
-    public var capFraction: Double { end.map { $0 > 0 ? Double(cap ?? 0) / $0 : 0 } ?? 0 }
+    public var capFraction: Double {
+        guard let cap, let end, end > 0 else { return 0 }
+        return Double(cap) / end
+    }
+
+    /// Whether the spend is more than the budget, which the bar is then made longer for.
+    public var isSpentPastBudget: Bool {
+        guard let cap else { return false }
+        return spent > Double(cap)
+    }
 
     /// What is left of the budget, shown for a spend that is within it and known to be whole.
     public var remaining: Double? {

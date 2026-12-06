@@ -81,7 +81,7 @@ struct UnitWeeklyView: View {
             fraction: weekly.spentFraction, fill: weekly.isOver ? Theme.danger : .accentColor,
             // The mark is named above the bar only when it stands inside it: at the end the words under the bar say the same.
             marks: [GaugeBar.Mark(fraction: weekly.capFraction, name: weekly.capFraction < 1 ? Ja.UnitBudget.capPercent(cap) : "", color: weekly.isOver ? Theme.danger : .primary)],
-            end: weekly.spent > Double(weekly.cap ?? 0) ? Ja.UnitBudget.spentTotal(spent) : Ja.UnitBudget.capPercent(cap),
+            end: weekly.isSpentPastBudget ? Ja.UnitBudget.spentTotal(spent) : Ja.UnitBudget.capPercent(cap),
             spoken: Ja.UnitBudget.spentAgainst(cap, spent)
         )
         if let excess = weekly.excess {
