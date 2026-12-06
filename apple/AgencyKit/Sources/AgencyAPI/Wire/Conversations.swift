@@ -238,20 +238,44 @@ public enum MessageState: String, OpenWireEnum {
 /// An entry of a conversation: the account's message with where it is, the agent's reply, or a reply held back.
 public enum ConversationItem: Equatable, Sendable, Identifiable {
     case message(id: String, at: Instant, text: String, state: MessageState, reason: String?)
-    /// `isWrittenAgain`: the agent wrote it after a held reply answered one of the owner's messages. Only `true` says it, as the web reads it.
-    case reply(id: String, at: Instant, text: String, inReplyTo: [String], isWrittenAgain: Bool)
+    case reply(Reply)
     /// A reply the agent's harness held back because it looked as if it held a secret: no text, and the screen says so in words of its own.
     case held(id: String, at: Instant, inReplyTo: [String])
 
+    /// The agent's reply, with where it stands in the thread. A field the node adds to a reply is one more property here.
+    public struct Reply: Equatable, Sendable, Decodable {
+        public let id: String
+        public let at: Instant
+        @ShownText public private(set) var text: String
+        /// The ids of the owner's messages it answers.
+        public let inReplyTo: [String]
+        /// The agent wrote it after a held reply answered one of the owner's messages. Only `true` says it, as the web reads it.
+        public let isWrittenAgain: Bool
+
+        private enum Keys: String, CodingKey { case id, at, text, inReplyTo, isWrittenAgain }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            id = try container.decode(String.self, forKey: .id)
+            at = try container.decode(Instant.self, forKey: .at)
+            _text = try container.decode(ShownText.self, forKey: .text)
+            inReplyTo = try container.decode([String].self, forKey: .inReplyTo)
+            // Any other value than `true` is no say, and the entry is kept.
+            isWrittenAgain = (try? container.decodeIfPresent(Bool.self, forKey: .isWrittenAgain)) == true
+        }
+    }
+
     public var id: String {
         switch self {
-        case .message(let id, _, _, _, _), .reply(let id, _, _, _, _), .held(let id, _, _): id
+        case .message(let id, _, _, _, _), .held(let id, _, _): id
+        case .reply(let reply): reply.id
         }
     }
 
     public var at: Instant {
         switch self {
-        case .message(_, let at, _, _, _), .reply(_, let at, _, _, _), .held(_, let at, _): at
+        case .message(_, let at, _, _, _), .held(_, let at, _): at
+        case .reply(let reply): reply.at
         }
     }
 
@@ -263,7 +287,7 @@ public enum ConversationItem: Equatable, Sendable, Identifiable {
             let kind = try decoder.container(keyedBy: Fields.self).decode(String.self, forKey: .kind)
             switch kind {
             case "message": item = try Message(from: decoder).item
-            case "reply": item = try Reply(from: decoder).item
+            case "reply": item = .reply(try Reply(from: decoder))
             case "held": item = try Held(from: decoder).item
             default: item = nil
             }
@@ -278,27 +302,6 @@ public enum ConversationItem: Equatable, Sendable, Identifiable {
             let state: MessageState
             @ShownIfPresent var reason: String?
             var item: ConversationItem { .message(id: id, at: at, text: text, state: state, reason: reason) }
-        }
-
-        private struct Reply: Decodable {
-            let id: String
-            let at: Instant
-            @ShownText var text: String
-            let inReplyTo: [String]
-            let isWrittenAgain: Bool
-            var item: ConversationItem { .reply(id: id, at: at, text: text, inReplyTo: inReplyTo, isWrittenAgain: isWrittenAgain) }
-
-            private enum Keys: String, CodingKey { case id, at, text, inReplyTo, isWrittenAgain }
-
-            init(from decoder: any Decoder) throws {
-                let container = try decoder.container(keyedBy: Keys.self)
-                id = try container.decode(String.self, forKey: .id)
-                at = try container.decode(Instant.self, forKey: .at)
-                _text = try container.decode(ShownText.self, forKey: .text)
-                inReplyTo = try container.decode([String].self, forKey: .inReplyTo)
-                // Any other value than `true` is no say, and the entry is kept.
-                isWrittenAgain = (try? container.decodeIfPresent(Bool.self, forKey: .isWrittenAgain)) == true
-            }
         }
 
         private struct Held: Decodable {
