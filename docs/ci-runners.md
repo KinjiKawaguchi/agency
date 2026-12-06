@@ -28,7 +28,7 @@ shell and Python tests), so that they never wait in the queue behind a Rust or a
 | `criteria-held` | `criteria.yml` |
 | `apple-scripts` | `apple.yml` |
 
-A third label, `agency-mutants`, is for the mutation jobs only (`client-protocol` and the shards of `mutation-rust`, which a pull request does not run any more, agency#3083): three runners on freccia carry it and no other label,
+A third label, `agency-mutants`, is for the mutation jobs only (`client-protocol`, and the nightly run of `mutation-nightly.yml`, which took over the shards of `mutation-rust` that a pull request does not run any more, agency#3083): three runners on freccia carry it and no other label,
 so that these advisory jobs run at most three at a time and never hold the runners the required jobs wait for. The runners that carry `freccia-linux` do not take them.
 Slots with `agency-mutants` have to be online before a job is moved to it, for the same reason as above.
 

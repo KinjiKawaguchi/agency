@@ -1,0 +1,212 @@
+name: mutation-nightly
+
+# The mutants of the lines that `main` changes, judged once a night instead of by shards on each pull request (agency#3083): the pool of three lab
+# runners could not give every pull request's shards a start inside the time its required checks take, and 42 of 244 shards had any work to do.
+#
+# One run a day at 18:00 UTC (03:00 JST), started by mutation-nightly-start.yml (a job on the lab runners is not started by `schedule`, docs/ci-runners.md),
+# at most 10 hours: the Rust lines `main` changed since the last run (scripts/ci/mutants_nightly.py orders the
+# files by what they decide, takes them while the 600-mutant budget lasts, and keeps the rest for the next night), in three shards, and the web
+# client's changed lines (100 of them, Stryker). A survivor becomes an issue for the pull request that changed its line, for the person on its
+# `Owner of this change` line (scripts/ci/mutants_survivors.py). The run reports and blocks nothing: no check of a pull request reads it.
+#
+# What a night leaves is one small file, `state.json`, an artifact of the run (30 days): the commit it judged up to, and the files it did not judge
+# with the commit their changes are judged from. A night with no such file (the first, or one after the 30 days) judges the last 24 hours.
+on:
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: 'Most Rust mutants to judge (the nightly default is 600)'
+        required: false
+        default: '600'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-nightly
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: mutation-nightly / plan
+    if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      head: ${{ steps.diffs.outputs.head }}
+      base: ${{ steps.diffs.outputs.base }}
+      any: ${{ steps.choose.outputs.any }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          save-cache: never
+          shared-key: rust
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-mutants@27.1.0
+      # The last run's state, from the newest run of this workflow that finished: a night that failed leaves none, and the next one judges from the
+      # state before it.
+      - name: Read what the last run left
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: scripts/ci/mutants-nightly-state.sh "${REPO}" state-in
+      - name: Find the Rust lines changed since then
+        id: diffs
+        run: |
+          head="$(git rev-parse HEAD)"
+          first_since="$(git rev-list -n 1 --before='24 hours ago' HEAD || true)"
+          python3 -I -B scripts/ci/mutants_nightly.py diffs --head "${head}" --state state-in/state.json --first-since "${first_since:-$(git rev-list --max-parents=0 HEAD | tail -n 1)}" --out plan | tee -a "$GITHUB_OUTPUT"
+          echo "head=${head}" >> "$GITHUB_OUTPUT"
+      - name: Count the mutants and choose the ones of the night
+        id: choose
+        env:
+          BUDGET: ${{ github.event.inputs.budget || '600' }}
+        run: |
+          if [ -s plan/combined.diff ]; then
+            cargo mutants --list --json --in-diff plan/combined.diff > plan/listed.json || echo '[]' > plan/listed.json
+          else
+            echo '[]' > plan/listed.json
+          fi
+          python3 -I -B scripts/ci/mutants_nightly.py choose --files plan/files.json --listed plan/listed.json --diff plan/combined.diff --budget "${BUDGET}" --out plan | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -s plan/judged.diff ]; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-nightly-plan
+          path: plan
+          retention-days: 3
+
+  rust:
+    name: mutation-nightly / rust (${{ matrix.shard }})
+    needs: plan
+    if: ${{ needs.plan.outputs.any == 'true' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    timeout-minutes: 540
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['0/3', '1/3', '2/3']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.head }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          save-cache: never
+          shared-key: rust
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-mutants@27.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-nightly-plan
+          path: plan
+      # The second pass (the mutants the tests of their crate let through, judged by the tests of the whole workspace) takes most of the night:
+      # the first pass is stopped at 280 minutes at the latest, and the second has what is left of the 520.
+      - name: Put the lines wrong, one at a time
+        env:
+          MUTANTS_SHARD: ${{ matrix.shard }}
+          MUTANTS_MINUTES: 520
+          MUTANTS_SECOND_PASS_MINUTES: 240
+          MUTANTS_DIFF: ${{ github.workspace }}/plan/judged.diff
+          MUTANTS_WORK: ${{ github.workspace }}/target/mutants-run
+          BASE: ${{ needs.plan.outputs.base }}
+        run: scripts/ci/mutants-in-diff.sh "${BASE}"
+      # What the shard answered, in the folder the state and the issues read: the merged outcomes when a second pass ran, else the first pass's.
+      - name: Keep the answers of the shard
+        if: ${{ !cancelled() }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: scripts/ci/mutants-nightly-answers.sh target/mutants-run "answers/${SHARD%%/*}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutants-nightly-rust-${{ strategy.job-index }}
+          path: answers
+          if-no-files-found: ignore
+          retention-days: 7
+
+  web:
+    name: mutation-nightly / web
+    needs: [plan, rust]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.head }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - name: Put the lines wrong, one at a time
+        working-directory: web
+        env:
+          MUTATION_BASE: ${{ needs.plan.outputs.base }}
+          MUTATION_MOST_LINES: 100
+        run: node scripts/mutate-diff.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutants-nightly-web
+          path: web/reports/mutation/mutation.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # It writes: issues for the survivors, and the state. A job that writes is on a hosted runner (docs/ci-runners.md).
+  report:
+    name: mutation-nightly / report
+    needs: [plan, rust, web]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.head }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-nightly-plan
+          path: plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants-nightly-rust-*
+          path: answers
+          merge-multiple: false
+        continue-on-error: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mutants-nightly-web
+          path: web-answers
+        continue-on-error: true
+      - name: The files left for the next night
+        run: |
+          shards=(); for folder in answers/*/*; do [ -d "${folder}" ] && shards+=("${folder}"); done
+          python3 -I -B scripts/ci/mutants_nightly.py state --selection plan/selection.json --files plan/files.json --head "${{ needs.plan.outputs.head }}" --shards "${shards[@]}" --out state.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: One issue for each pull request whose lines no test pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ needs.plan.outputs.head }}
+        run: |
+          shards=(); for folder in answers/*/*; do [ -d "${folder}" ] && shards+=("${folder}"); done
+          python3 -I -B scripts/ci/mutants_survivors.py issues --repo "${REPO}" --head "${HEAD}" --rust "${shards[@]}" --web web-answers/mutation.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-nightly-state
+          path: state.json
+          retention-days: 30

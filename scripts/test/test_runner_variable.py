@@ -33,7 +33,8 @@ SMALL = {
 # The advisory jobs that hold a runner for tens of minutes (the shards of the mutants, the web mutants): they move to slots of their own, so that a pull request's
 # six shards never hold the slots that the required checks of a train wait for.
 MUTANTS_LABEL = 'agency-mutants'
-MUTANTS = {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol')}
+MUTANTS = {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'),
+           ('mutation-nightly.yml', 'plan'), ('mutation-nightly.yml', 'rust'), ('mutation-nightly.yml', 'web')}
 # The jobs that carry the expression, and the hosted runner each had before: adding one is a decision (the check of which jobs may is test_self_hosted_routing.py).
 CARRIERS = {
     ('apple.yml', 'apple-scripts'): 'ubuntu-latest',
@@ -44,6 +45,7 @@ CARRIERS = {
     ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('repo.yml', 'linux-packaging-scripts'): 'ubuntu-latest', ('repo.yml', 'linux-release-scripts'): 'ubuntu-latest',
     ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'lint'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
+    ('mutation-nightly.yml', 'plan'): 'ubuntu-latest', ('mutation-nightly.yml', 'rust'): 'ubuntu-latest', ('mutation-nightly.yml', 'web'): 'ubuntu-latest',
 }
 REPO = 'acme/app'
 
@@ -128,7 +130,7 @@ class TheMutationJobs(unittest.TestCase):
         self.assertEqual(named, MUTANTS)
 
     def test_the_shards_the_client_protocol_and_the_web_mutants_are_on_it_and_no_job_that_a_check_requires_is(self):
-        self.assertEqual(MUTANTS, {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol')})
+        self.assertEqual(MUTANTS - {key for key in MUTANTS if key[0] == 'mutation-nightly.yml'}, {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol')})
         for key in (('rust.yml', 'test'), ('web.yml', 'test'), ('proto-kani.yml', 'proto-kani'), ('tla-model.yml', 'held-owner-change'), ('mutation-rust.yml', 'plan')):
             self.assertNotIn(key, MUTANTS)
 
