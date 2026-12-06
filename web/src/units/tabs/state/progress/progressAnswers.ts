@@ -1,6 +1,7 @@
 import type { MergedCounts } from '../../../../../../bindings/MergedCounts'
 import { MalformedAnswer } from '../../../../api/malformedAnswer'
 import { printable } from '../../../../shared/printable'
+import { peerText } from '../../../../shared/peerText'
 
 /** What the status tab draws of `GET /api/orgs/{org}/progress`: the delivery numbers, never the funding (the budget tab reads that part). */
 export interface OrgProgressRead {
@@ -78,6 +79,6 @@ export function readOrgProgress(value: unknown): OrgProgressRead {
     membersBusy: count(raw.membersBusy),
     costUsd: amount(raw.costUsd),
     ...(utilization === undefined ? {} : { utilization }),
-    unavailable: distinct(list(raw.unavailable).map((one) => ({ team: text(object(one).team), reason: text(object(one).reason) })), (one) => one.team),
+    unavailable: distinct(list(raw.unavailable).map((one) => ({ team: text(object(one).team), reason: peerText(text(object(one).reason)) })), (one) => one.team),
   }
 }

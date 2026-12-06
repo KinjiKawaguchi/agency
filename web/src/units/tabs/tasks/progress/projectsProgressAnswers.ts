@@ -3,6 +3,7 @@ import type { ProjectsProgress } from '../../../../../../bindings/ProjectsProgre
 import type { TeamUnavailable } from '../../../../../../bindings/TeamUnavailable'
 import { MalformedAnswer } from '../../../../api/malformedAnswer'
 import { printable } from '../../../../shared/printable'
+import { peerText } from '../../../../shared/peerText'
 
 // The node's answer to `GET /api/orgs/{org}/progress/projects` (docs/protocol.md, "Progress by project"), checked before the tab draws any of it:
 // a count the node did not give is never drawn, so an answer that is not what the route promises is a failed read.
@@ -50,7 +51,7 @@ function projectOf(value: unknown, windows: number): ProjectProgress {
 
 function unavailableOf(value: unknown): TeamUnavailable {
   const raw = object(value)
-  return { team: text(raw.team, 'team'), reason: text(raw.reason, 'reason') }
+  return { team: text(raw.team, 'team'), reason: peerText(text(raw.reason, 'reason')) }
 }
 
 export function readProjectsProgress(value: unknown): ProjectsProgress {
