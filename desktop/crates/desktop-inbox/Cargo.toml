@@ -9,3 +9,4 @@ publish.workspace = true
 desktop-client = { path = "../desktop-client" }
 regex = "1"
 serde_json = "1"
+url = "2"

@@ -3,7 +3,8 @@ import type { OrgChart } from '../api/clientApi'
 import { readTickets } from '../api/ticketsAnswers'
 import { epicsOf, looseOf } from './tabs/tasks/order'
 import { treeOf } from './unitModel'
-import { answerOfUnit, tasksOfUnit, teamsOfUnit } from './unitTasks'
+import { teamsOfUnit } from './unitModel'
+import { answerOfUnit, tasksOfUnit } from './unitTasks'
 
 type ChartUnit = OrgChart['units'][number]
 const chartOf = (units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acme', version: 1, shape: 2, units, members: [] })

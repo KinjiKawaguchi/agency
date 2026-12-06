@@ -137,7 +137,7 @@ struct TalkSnapshotTests {
         let signedOut = TalkStore(source: CannotRead(error: .sessionExpired), retry: .never)
         await down.refresh()
         await signedOut.refresh()
-        #expect(!down.hasAnswered && !down.needsSignIn && signedOut.needsSignIn)
+        #expect(!down.hasRead && !down.needsSignIn && signedOut.needsSignIn)
         for scheme in [ColorScheme.light, .dark] {
             for (name, store) in [("talk-list-failed", down), ("talk-list-signed-out", signedOut)] {
                 let view = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkBanner(store: store, onSignInAgain: {}) }
