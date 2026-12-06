@@ -24,6 +24,9 @@ on:
       - .github/workflows/release-android.yml
       - android/release/**
       - 'android/tools/*gradle*'
+      - 'android/*.gradle.kts'
+      - android/gradle.properties
+      - 'android/gradlew*'
       - 'android/gradle/**'
       - scripts/release/checksums.sh
 

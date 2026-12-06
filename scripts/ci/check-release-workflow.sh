@@ -173,8 +173,11 @@ require "the 'android-builds' job of release-please.yml does not call release-an
 require "the 'android-builds' job of release-please.yml does not give id-token: write to the workflow it calls; the call would be refused at the first release." "$android_call" "id-token: write"
 forbid "release-android.yml attaches a file to a GitHub Release (gh release): the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "gh release"
 forbid "release-android.yml uses an action that publishes a GitHub Release: the Android files stay workflow artifacts until the owner decides to publish." "$android_workflow" "action-gh-release"
-# The strict release build runs on a pull request that changes the Gradle files it reads: the checksums of the dependencies and the wrapper.
+# The strict release build runs on a pull request that changes the Gradle files it reads: the build scripts, the properties, the wrapper and the checksums of the dependencies.
 require "release-android.yml does not start on a pull request that changes android/gradle/** (the checksums of the dependencies, the version catalog, the wrapper): the strict release build would not run for it." "$(cat "$android_workflow")" "      - 'android/gradle/**'"
+for watched in "android/*.gradle.kts" "android/gradle.properties" "android/gradlew*"; do
+  require "release-android.yml does not start on a pull request that changes $watched (a file the release build reads): the strict release build would not run for it." "$(cat "$android_workflow")" "$watched"
+done
 
 require_no_kept_token "play verify" "$play_verify"
 require_no_kept_token "play publish" "$play_publish"
