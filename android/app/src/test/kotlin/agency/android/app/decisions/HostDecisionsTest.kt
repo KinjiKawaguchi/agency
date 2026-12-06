@@ -98,6 +98,63 @@ class HostDecisionsTest {
         assertEquals(DecisionResult.Accepted, second.session.state.recent.single().result)
     }
 
+    @Test fun aDecisionThatDidNotReachTheNodeIsSentAgainByItselfAfterTheWebsWaits() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        var times = emptyList<Long>()
+        f.node.send = { times = times + testScheduler.currentTime; throw NodeFailure(Failure.TRANSPORT) }
+        f.decide(host); runCurrent()
+        advanceTimeBy(680_001); runCurrent()
+        assertEquals(listOf(0L, 5_000L, 20_000L, 80_000L, 380_000L, 680_000L), times)
+        // The same signed decision each time: signed once, kept once.
+        assertEquals(1, f.prompts.size)
+        assertEquals(1, f.store.entries.size)
+        f.node.send = { DecisionReply(202, null) }
+        advanceTimeBy(300_001); runCurrent()
+        assertEquals(DecisionResult.Accepted, host.session.state.recent.single().result)
+        assertTrue(f.store.entries.isEmpty())
+        advanceTimeBy(3_600_000); runCurrent()
+        assertEquals(7, f.node.sent.size)
+    }
+
+    @Test fun aRetryAfterLongerThanTheStepIsWaitedOutUpToAnHour() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        var times = emptyList<Long>()
+        f.node.send = { times = times + testScheduler.currentTime; DecisionReply(503, "busy", 7_200) }
+        f.decide(host); runCurrent()
+        advanceTimeBy(3_599_999); runCurrent()
+        assertEquals(listOf(0L), times)
+        advanceTimeBy(1); runCurrent()
+        assertEquals(listOf(0L, 3_600_000L), times)
+    }
+
+    @Test fun aDecisionWaitingForTheSignInOrForItsOrgIsNotSentByItself() = runTest {
+        val f = Fixture()
+        val host = f.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        host.restore(); host.refresh(f.node.snapshot)
+        f.node.send = { DecisionReply(401, null) }
+        f.decide(host); runCurrent()
+        advanceTimeBy(3_600_000); runCurrent()
+        assertEquals(1, f.node.sent.size)
+
+        val g = Fixture()
+        val other = g.host(backgroundScope, StandardTestDispatcher(testScheduler))
+        other.restore(); other.refresh(g.node.snapshot)
+        g.node.send = { throw NodeFailure(Failure.TRANSPORT) }
+        g.decide(other); runCurrent()
+        other.unavailable()
+        advanceTimeBy(3_600_000); runCurrent()
+        assertEquals(1, g.node.sent.size)
+        // Once its org is read again, the decision is tried at its time (the clock here stands still at the first try's).
+        g.node.send = { DecisionReply(202, null) }
+        other.refresh(g.node.snapshot); advanceTimeBy(5_001); runCurrent()
+        assertEquals(2, g.node.sent.size)
+        assertEquals(DecisionResult.Accepted, other.session.state.recent.single().result)
+    }
+
     @Test fun bothSignInPathsWaitForAFreshSameAccountReadAndKeepTheSignature() = runTest {
         for (reply in listOf(DecisionReply(302, null), DecisionReply(401,
             "sign in again: this sign-in was made with a key the provider does not publish"))) {

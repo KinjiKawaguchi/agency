@@ -38,7 +38,8 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
                 .let { snapshot -> if (richRequests) snapshot else snapshot.copy(view = snapshot.view.copy(
                     requests = snapshot.view.requests.map { it.copy(explanation = null) })) }
         } }
-        return InboxSnapshot(me, teams)
+        val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
+        return InboxSnapshot(me, teams, refusedLater(log, me))
     }
 
     fun devices(): DeviceList = decode(get("/api/devices"))
@@ -76,7 +77,7 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun sendDecision(submission: SignedDecisionSubmission): DecisionReply {
         val first = writeRequest(submission.path, submission.body)
         val response = if (isStaleToken(first)) writeRequest(submission.path, submission.body) else first
-        return DecisionReply(response.status, nodeError(response.body))
+        return DecisionReply(response.status, nodeError(response.body), retryAfterSeconds(response.retryAfter))
     }
 
     private fun me(): Me {

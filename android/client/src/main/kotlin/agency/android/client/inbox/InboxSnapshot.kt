@@ -9,7 +9,8 @@ data class InboxRequest(val key: RequestKey, val orgLabel: String, val teamLabel
     val group: InboxGroup get() = if (request.kind == "question") InboxGroup.QUESTIONS else InboxGroup.DECISIONS
 }
 
-data class InboxSnapshot(val me: Me, val teams: List<TeamSnapshot>) {
+/** `refusedLater`: what the team's nodes refused after the home node took it, read with the inbox ([RefusedLater]). */
+data class InboxSnapshot(val me: Me, val teams: List<TeamSnapshot>, val refusedLater: List<RefusedLater> = emptyList()) {
     init {
         requireNode(me.orgs.map { it.id }.distinct().size == me.orgs.size)
         val expected = me.orgs.flatMap { org -> org.teams.map { org.id to it.id } }

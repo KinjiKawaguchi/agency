@@ -7,6 +7,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class InboxTest {
+    @Test fun theLogsRefusalsOfTheViewersTeamsAreReadAndNothingElse() {
+        fun entry(id: String, org: String, team: String, state: String, title: String? = "Ship it?") =
+            """{"id":"$id","org":"$org","team":"$team","kind":"answer","target":"r-1",${title?.let { "\"title\":\"$it\"," } ?: ""}"text":"","decidedAt":"2026-11-24T12:00:00Z","state":$state}"""
+        val refused = """{"kind":"refused","message":"not a member"}"""
+        val log = """{"entries":[${listOf(
+            entry("a1", "acme", "app", refused),
+            entry("a2", "acme", "app", refused, title = null),
+            entry("a3", "acme", "app", """{"kind":"applied"}"""),
+            entry("a4", "acme", "app", """{"kind":"queued","attempts":2,"nextAt":"2026-11-24T12:05:00Z","lastError":"down"}"""),
+            entry("a5", "acme", "app", """{"kind":"delivered"}"""),
+            entry("a6", "other", "app", refused),
+            entry("a7", "acme", "site", refused),
+            entry("a8", "acme", "app", """{"kind":"refused"}"""),
+            entry("a9", "acme", "app", """{"kind":"withdrawn","message":"a state this app does not know"}"""),
+        ).joinToString(",")}]}"""
+        val read = fixtureClient(decisions = log).inbox().refusedLater
+        assertEquals(listOf("a1", "a2"), read.map { it.id })
+        assertEquals(RefusedLater("a1", RequestKey("acme", "app", "r-1"), "Acme", "app", "Ship it?", "2026-11-24T12:00:00Z", "not a member"), read[0])
+        // A decision the log keeps no title for is named by what it answered, as the web names it.
+        assertEquals("r-1", read[1].title)
+        assertTrue(fixtureClient().inbox().refusedLater.isEmpty())
+        expectFailure(Failure.INVALID_RESPONSE) { fixtureClient(decisions = "{}").inbox() }
+    }
+
     @Test fun sharedSnapshotsUseTheNodesViewerLists() {
         val local = fixtureClient().inbox()
         assertEquals(listOf("r-1", "r-2"), local.requests.map { it.key.request })
