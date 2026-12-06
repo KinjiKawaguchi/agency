@@ -1,8 +1,11 @@
-import { focusManager } from '@tanstack/react-query'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../../../api/client'
+import { ApiProvider } from '../../../api/context'
+import { I18nProvider } from '../../../i18n'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
+import GoalTab from './GoalTab'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') => {
@@ -95,6 +98,26 @@ it('does not say anything about the numbers to a reader who is not the owner, an
   expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
   await screen.findByText('A target of an upper unit is shown as a reference. A unit does not inherit it.', undefined, { timeout: 5000 })
   expect(screen.queryByText(/could not be read|Last number entered|No number has been entered|whole org/)).not.toBeInTheDocument()
+})
+
+it('draws a bar for the numbers while they are read, beside the targets', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+  const chart = await node.handle(new Request('http://mock.local/api/orgs/acme/chart')).then((answer) => answer.json())
+  const api = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/outcomes') ? new Promise<Response>(() => undefined) : node.handle(request)))
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <I18nProvider initial="en">
+      <ApiProvider client={api}>
+        <QueryClientProvider client={queries}>
+          <GoalTab org="acme" chart={chart} unit="app" />
+        </QueryClientProvider>
+      </ApiProvider>
+    </I18nProvider>,
+  )
+  const activation = await card('Activation')
+  expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
+  expect(document.querySelector('.unit-goal-course[aria-busy="true"]')).not.toBeNull()
+  expect(screen.queryByText('The numbers of the KPIs could not be read.')).not.toBeInTheDocument()
 })
 
 it('says the numbers could not be read when the node failed, and keeps the targets', async () => {
