@@ -18,7 +18,7 @@ struct UnitsPage: View {
     /// The owner's numbers, which the 成果 tab draws and which says whether the tab is offered; `nil` offers none.
     var outcomes: OutcomesStore?
     /// The weekly budget of each unit, which the 予算 tab draws and which says whether the tab is offered; `nil` offers none.
-    var budgets: UnitBudgetsStore?
+    var budgets: UnitBudgetKit?
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
@@ -48,7 +48,7 @@ struct UnitsPage: View {
     ///   - tab: the tab of its page asked for, as an address would name it; `nil` opens the first the viewer has.
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
-        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetsStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
+        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
         onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
@@ -157,15 +157,20 @@ struct UnitsPage: View {
                 ),
                 member: heldStart == nil ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org) } : nil,
                 page: { unit in
-                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org) }, requested: $tab) { tab in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab) { tab in
                         frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
+                    }
+                    // Whether the 予算 tab is offered for a unit is known only after the node has answered for the teams under it.
+                    .task(id: unit?.id) {
+                        guard let unit else { return }
+                        await budgets?.spend.refresh(org: org, unit: unit.id, teams: UnitTasksScope.teams(of: unit.id, in: tree))
                     }
                 },
                 chart: chart, chosen: chosen, isSplit: isSplit
             )
         }
         // Whether the 予算 tab is offered is known only after the node has answered for this org.
-        .task(id: org) { await budgets?.refresh(org: org) }
+        .task(id: org) { await budgets?.budgets.refresh(org: org) }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
             opened = nil
@@ -204,12 +209,12 @@ struct UnitsPage: View {
 
     /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; the タスク tab needs the owner's read of the org's tickets; each other tab says what it needs
     /// when its own slice comes (agency#1578), and until then it is not offered.
-    private func access(of tab: UnitTab, org: String) -> TabAccess {
+    private func access(of tab: UnitTab, org: String, unit: String?) -> TabAccess {
         switch tab {
         case .state: .available
         case .tasks: tickets.access(of: org)
         case .results: outcomes?.resultsAccess(of: org) ?? .none
-        case .budget: budgets?.access(of: org) ?? .none
+        case .budget: unit.flatMap { unit in budgets?.access(org: org, unit: unit) } ?? .none
         case .goal: .none
         }
     }
@@ -229,7 +234,12 @@ struct UnitsPage: View {
         case .results:
             if let outcomes { UnitResultsTab(store: outcomes, org: org, onSignInAgain: onSignInAgain) }
         case .budget:
-            if let unit, let budgets { UnitBudgetTab(store: budgets, org: org, unit: unit.id, onSignInAgain: onSignInAgain) }
+            if let unit, let budgets {
+                UnitBudgetTab(
+                    budgets: budgets.budgets, spend: budgets.spend, org: org, unit: unit.id, tree: tree,
+                    onOpenUnit: { opened = nil; selected = $0; self.tab = .budget }, onSignInAgain: onSignInAgain
+                )
+            }
         case .goal:
             EmptyView()
         }

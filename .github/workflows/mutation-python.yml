@@ -1,0 +1,42 @@
+name: mutation-python
+
+# Mutation testing of the Python lines a pull request changes in `scripts/` (agency#2405): scripts/ci/mutants_python.py puts each added line wrong, one at a
+# time, and the tests of scripts/test/ that name the file must fail; the summary of the run names the mutants they let through. It reports and does not
+# block: no check here is required, and a survivor never stops a merge.
+#
+# This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-python-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation-python:
+    # The daemon's train drafts run the required checks and nothing else.
+    if: ${{ !startsWith(github.head_ref, 'train/') }}
+    runs-on: ubuntu-24.04
+    # Each mutant costs the tests that name its file (seconds); the run stops taking mutants after 25 minutes and the summary says how many it left.
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Put the changed Python lines wrong, one at a time
+        env:
+          BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+        run: |
+          set -o pipefail
+          git -c core.quotePath=false diff --no-color -U0 -M "${BASE_REF}...HEAD" -- '*.py' > "$RUNNER_TEMP/change.diff"
+          python3 -I -B scripts/ci/mutants_python.py run "$RUNNER_TEMP/change.diff" --limit 1500 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check that the mutants left the tree as they found it
+        run: |
+          set -o pipefail
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash

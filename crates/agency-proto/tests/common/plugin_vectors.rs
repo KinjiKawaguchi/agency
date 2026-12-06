@@ -146,3 +146,10 @@ pub fn plugin_kept_key() -> Value {
     };
     json!({ "key": KEPT_KEY, "answer": raw, "result": result })
 }
+
+/// `pluginMalformedKnownPart` of the vectors: a part of a type the node knows that does not parse (a table whose
+/// columns are not a list). Unlike a part of a type it does not know, it is not left out: the whole answer is bad.
+pub fn plugin_malformed_known_part() -> Value {
+    let raw = r#"{"parts":[{"type":"table","title":"t","columns":"a","rows":[]}],"measures":[]}"#;
+    json!({ "answer": raw, "result": result(raw) })
+}

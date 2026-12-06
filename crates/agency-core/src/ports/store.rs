@@ -2,7 +2,6 @@
 use super::{ConfigStore, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
-use crate::deprecated_handoffs::DeprecatedHandoffs;
 use crate::devices::DeviceRequestRecord;
 use crate::error::Result;
 use crate::invites::InviteRecord;
@@ -338,12 +337,6 @@ pub trait ClientsSeenStore {
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
 }
 
-/// How often the deprecated form of the app handoff was used (`deprecated_handoffs`), kept in the data directory.
-pub trait DeprecatedHandoffStore {
-    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs>;
-    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()>;
-}
-
 pub trait ReplicaStore {
     fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica>;
     fn save_replica(&self, org: &Id, team: &Id, replica: &Replica) -> Result<()>;
@@ -401,7 +394,6 @@ pub trait Store:
     + AboutStore
     + BoundReaderStore
     + ClientsSeenStore
-    + DeprecatedHandoffStore
     + OwnOriginStore
     + GuestStore
     + AuditStore
@@ -430,7 +422,6 @@ impl<
             + AboutStore
             + BoundReaderStore
             + ClientsSeenStore
-            + DeprecatedHandoffStore
             + OwnOriginStore
             + GuestStore
             + AuditStore

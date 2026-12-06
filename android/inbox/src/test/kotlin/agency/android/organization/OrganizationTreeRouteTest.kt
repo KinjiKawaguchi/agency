@@ -15,9 +15,15 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 
-/** The route reads on `Dispatchers.IO`, real threads: a loaded machine takes seconds, so a wait is long and still ends a hung read. */
-private const val READ_WAIT_MS = 20_000L
+/**
+ * Reads run in the composition's own test scheduler (`EmptyCoroutineContext`), so an idle composition has drawn every answer and each
+ * check reads the state once. Only the old discovery of [OrganizationTreeRouteTest.changingTheSessionDropsAnOldBlockedDiscovery] blocks on
+ * a thread of its own, since that is what it is about.
+ */
+private val SCHEDULED = EmptyCoroutineContext
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
@@ -27,13 +33,12 @@ class OrganizationTreeRouteTest {
         val reads = AtomicInteger()
         compose.setContent { InboxTheme { OrganizationTreeRouteContent({
             reads.incrementAndGet(); throw NodeFailure(Failure.INVALID_INPUT)
-        }, { _, _ -> }) } }
-        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("This page could not be loaded.").fetchSemanticsNodes().isNotEmpty() }
+        }, { _, _ -> }, SCHEDULED) } }
+        compose.onNodeWithText("This page could not be loaded.").assertExists()
         compose.onNodeWithText("Nothing yet").assertDoesNotExist()
         compose.onNodeWithText("Read again").performClick()
-        compose.waitUntil(READ_WAIT_MS) {
-            compose.onAllNodesWithText("This page could not be loaded.").fetchSemanticsNodes().isNotEmpty() && reads.get() >= 2
-        }
+        compose.waitForIdle()
+        compose.onNodeWithText("This page could not be loaded.").assertExists()
         assertEquals(2, reads.get())
         compose.onNodeWithText("Nothing yet").assertDoesNotExist()
     }
@@ -56,14 +61,12 @@ class OrganizationTreeRouteTest {
                     try { check(release.await(10, TimeUnit.SECONDS)); source("Old organization") }
                     finally { finished.countDown() }
                 } else source("Current organization")
-            }, { _, _ -> }) }
+            }, { _, _ -> }, if (current == 0) Dispatchers.IO else SCHEDULED) }
         }
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.runOnIdle { session = 1 }
-            compose.waitUntil(READ_WAIT_MS) {
-                compose.onAllNodesWithText("Current organization").fetchSemanticsNodes().isNotEmpty()
-            }
+            compose.onNodeWithText("Current organization").assertExists()
             release.countDown()
             assertTrue(finished.await(5, TimeUnit.SECONDS))
             compose.waitForIdle()
@@ -81,12 +84,13 @@ class OrganizationTreeRouteTest {
                 else -> { denied.incrementAndGet(); ChartRead.Denied }
             }
         }
-        compose.setContent { InboxTheme { OrganizationTreeRouteContent({ source }, { _, _ -> }) } }
-        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("Read again").fetchSemanticsNodes().size == 1 }
+        compose.setContent { InboxTheme { OrganizationTreeRouteContent({ source }, { _, _ -> }, SCHEDULED) } }
+        assertEquals(1, compose.onAllNodesWithText("Read again").fetchSemanticsNodes().size)
         compose.onNodeWithText("Read again").performClick()
-        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("App").fetchSemanticsNodes().size == 2 }
-        // Each organization is read on its own: the denied one may answer after the retried one, and its header leaves then.
-        compose.waitUntil(READ_WAIT_MS) { compose.onAllNodesWithText("denied").fetchSemanticsNodes().isEmpty() }
+        compose.waitForIdle()
+        assertEquals(2, compose.onAllNodesWithText("App").fetchSemanticsNodes().size)
+        compose.onNodeWithText("denied").assertDoesNotExist()
+        compose.onNodeWithText("Read again").assertDoesNotExist()
         assertEquals(1, good.get()); assertEquals(2, bad.get()); assertEquals(1, denied.get())
     }
 }

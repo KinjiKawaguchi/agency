@@ -85,6 +85,15 @@ struct DevicesSnapshotTests {
         expectFits(Snapshot.capture("devices-plan-adds-and-waits", content(pairing: .ready(orgs: ["acme"]), rows: rows, requests: requests, plans: [key: partly])), "adds and waits")
         let cannot = DeviceFacts.AddPlan(targets: [], waits: ["acme", "beta"])
         expectFits(Snapshot.capture("devices-plan-cannot", content(pairing: .ready(orgs: ["acme"]), rows: rows, requests: requests, plans: [key: cannot])), "cannot approve here")
+        // An org of the account with no device yet is added through the home node, beside the org this phone is in.
+        let first = DeviceFacts.AddPlan(
+            targets: [.init(org: "acme", signer: "d-o")], firsts: [.init(org: "beta", signer: "d-o")], waits: ["gamma"]
+        )
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(
+                Snapshot.capture("devices-plan-first", content(pairing: .ready(orgs: ["acme"]), rows: rows, requests: requests, plans: [key: first]), scheme: scheme), "adds a first device (\(scheme))"
+            )
+        }
     }
 
     @Test("the row of the key this app had before it was moved to a new one, while the node still lists it")
