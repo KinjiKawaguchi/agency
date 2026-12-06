@@ -13,7 +13,7 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
 
 The runners on freccia have three labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the web tests, the TLA+ models). `agency-mutants` is for
-the advisory jobs that hold a runner for tens of minutes, the shards of the Rust mutants and the web mutants, so that the twelve shards of one pull request never hold the slots
+the advisory jobs that hold a runner for tens of minutes, the shards of the Rust mutants and the web mutants, so that the six shards of one pull request never hold the slots
 that the required checks of a train wait for. `freccia-small` is for the jobs that run seconds to a few minutes and need little memory (they read the event or a small file, or run
 shell and Python tests), so that they never wait in the queue behind a Rust or a web job:
 

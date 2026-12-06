@@ -73,13 +73,16 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      # The system packages install in the background while the toolchain and the build cache are restored and the checks that need no library run;
-      # the wait is before the build, the first step that needs them.
-      - name: Start installing the Linux build and display dependencies
-        if: runner.os == 'Linux'
+      # The system packages install in a background step while the toolchain and the build cache are restored and the checks that need no library run;
+      # the wait is before the build, the first step that needs them. A `wait` takes no `if`, so the step is the same on Windows,
+      # where it ends at once.
+      - name: Install the Linux build and display dependencies
+        id: apt
+        background: true
         run: |
-          # shellcheck disable=SC2016  # the inner shell expands $1
-          setsid nohup bash -c '{ sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools; }; echo $? > "$1"' _ "$RUNNER_TEMP/apt.status" > "$RUNNER_TEMP/apt.log" 2>&1 &
+          [ "$RUNNER_OS" = Linux ] || exit 0
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
@@ -107,11 +110,7 @@ jobs:
         if: runner.os == 'Linux'
         run: python ci/test_warm_mutants.py
       - name: Wait for the Linux build and display dependencies
-        if: runner.os == 'Linux'
-        run: |
-          for _ in $(seq 1 600); do [ -s "$RUNNER_TEMP/apt.status" ] && break; sleep 1; done
-          cat "$RUNNER_TEMP/apt.log"
-          [ "$(cat "$RUNNER_TEMP/apt.status" 2>/dev/null)" = 0 ]
+        wait: apt
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
