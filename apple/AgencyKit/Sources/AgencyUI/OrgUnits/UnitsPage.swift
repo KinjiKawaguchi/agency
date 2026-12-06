@@ -100,7 +100,7 @@ struct UnitsPage: View {
             case .failed(let reason):
                 FailedRegion(what: Ja.OrgUnits.what, why: reason) { Task { await store.refresh() } }.padding(.horizontal, Theme.gutter)
             case .unavailable:
-                UnitsEmptyView()
+                OldNodeView()
             case .loading, nil:
                 UnitsLoadingView()
             }
@@ -178,7 +178,10 @@ struct UnitsPage: View {
         switch tab {
         case .state:
             if let unit {
-                UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org))
+                UnitStateTab(
+                    rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org),
+                    talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } }, onTalk: { open($0) }
+                )
             }
         case .tasks:
             if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
@@ -259,6 +262,18 @@ struct UnitsEmptyView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(Ja.OrgUnits.emptyTitle).font(.headline)
             Text(Ja.OrgUnits.emptyText).font(.subheadline).foregroundStyle(.secondary).wrapping()
+        }
+        .padding(Theme.gutter)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// What a node that does not give the chart of units says in place of the tree: it cannot give the org screen.
+struct OldNodeView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Ja.OrgUnits.oldNodeTitle).font(.headline)
+            Text(Ja.OrgUnits.oldNodeText).font(.subheadline).foregroundStyle(.secondary).wrapping()
         }
         .padding(Theme.gutter)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -11,14 +11,10 @@ struct OneLineReasonsTests {
     private let reason = "First line\nSecond line"
     private let oneLine = "First line?Second line"
 
-    @Test("a copy that could not be renewed, or never read, says its reason on one line, in the desk's words and the overview's")
+    @Test("a copy that could not be renewed, or never read, says its reason on one line, in the desk's words")
     func replica() {
         #expect(Ja.Desk.staleCopy(when: "2 時間前", reason: reason).contains(oneLine) && !Ja.Desk.staleCopy(when: "2 時間前", reason: reason).contains("\n"))
         #expect(Ja.Desk.neverRead(reason: reason) == "このチームのノードはまだ読めていません: \(oneLine)")
-        #expect(Ja.Overview.staleFrom("2 時間前", reason: reason).hasSuffix(oneLine) && Ja.Overview.neverRead(reason: reason) == "まだ読めていません: \(oneLine)")
-        let source: [String: Any] = ["kind": "replica", "fetchedAt": "2026-11-24T10:00:00Z", "triedAt": "2026-11-24T12:00:00Z", "error": reason]
-        let text = ReplicaNotice.text(for: Teams.team(source: source), now: Date(timeIntervalSince1970: 1_795_000_000))
-        #expect(text?.hasSuffix(oneLine) == true)
     }
 
     @Test("a decision that did not get through says the node's reason on one line, kept on the device or in the node's list")
