@@ -47,7 +47,7 @@ private struct ShellChrome: ViewModifier {
             .onChange(of: model.session?.notifications.preferences.pushKinds) { model.registerPush() }
             // These follow the desk whichever screen is open: the Mac's sidebar keeps only the open screen alive.
             .onChange(of: model.session?.desk.waitingCount) { _, count in if let count { model.nodes.recordWaiting(count, for: model.homeNode) } }
-            .onChange(of: model.session?.desk.loading) { _, loading in if let loading { model.deskLoaded(loading) } }
+            .onChange(of: model.session?.desk.readEnd) { _, end in if let end { model.deskLoaded(end) } }
             // Which screens are offered follows what the node says the viewer is.
             .onChange(of: model.session?.desk.standing, initial: true) { _, standing in if let standing { model.router.standing = standing } }
             // A device's own removal that took effect: its key can never sign again, so a new one is made.

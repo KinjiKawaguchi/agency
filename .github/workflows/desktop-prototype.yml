@@ -43,11 +43,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. A push to main is a verdict on its commit: it is never cancelled, and its group is the commit,
-  # so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share the group,
-  # and the newer one replaces the one that waits.
-  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-24.04' }}-${{ github.event_name == 'pull_request' && github.ref || inputs.ref || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the
+  # newest holds the others. A merge group, a run by hand, a night's run and a call by another workflow (the Windows checks, a release) are verdicts on their commit:
+  # each has the commit's group, and two of them on one commit share it, the newer replacing the one that waits.
+  group: desktop-prototype-${{ github.workflow }}-${{ inputs.os || 'ubuntu-24.04' }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype' && 'main' || inputs.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-prototype') }}
 
 env:
   CARGO_TARGET_DIR: ${{ github.workspace }}/../desktop-target
@@ -80,7 +80,7 @@ jobs:
         run: |
           # shellcheck disable=SC2016  # the inner shell expands $1
           setsid nohup bash -c '{ sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools; }; echo $? > "$1"' _ "$RUNNER_TEMP/apt.status" > "$RUNNER_TEMP/apt.log" 2>&1 &
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
       - uses: ./.github/actions/setup-rust
@@ -157,7 +157,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
       - uses: ./.github/actions/setup-rust

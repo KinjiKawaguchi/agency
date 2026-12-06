@@ -26,7 +26,7 @@ from github_api import Gh  # noqa: E402
 KEEP = 1
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
 GRADLE_KEY = re.compile(
-    r'^((?:android-(?:inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
+    r'^((?:android-(?:client|inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
 )
 KINDS = (RUST_KEY, GRADLE_KEY)
 

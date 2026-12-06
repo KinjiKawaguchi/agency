@@ -68,9 +68,9 @@ final class ShellModel {
     @ObservationIgnored private var isLoadingKey = false
 
     /// The desk was read, or could not be.
-    func deskLoaded(_ loading: DeskStore.Loading) {
+    func deskLoaded(_ end: DeskStore.ReadEnd) {
         guard let session else { return }
-        switch loading {
+        switch end {
         case .loaded:
             push.noteSignedIn()
             checkNodeVersion()
@@ -85,8 +85,6 @@ final class ShellModel {
                 triedSignIn = true
                 Task { await session.signInAgain() }
             }
-        default:
-            break
         }
     }
 
