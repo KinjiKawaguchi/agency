@@ -65,9 +65,16 @@ android {
         test.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)
         test.systemProperty("agency.captures", layout.buildDirectory.dir("captures").get().asFile.absolutePath)
         test.systemProperty("jna.library.path", rootProject.layout.buildDirectory.dir("../protocol-native/host-libs").get().asFile.absolutePath)
+        // The pinned runtime comes from -ProbolectricSdkDir (CI keeps it in a cache keyed by its version, so a run makes no request to Maven Central
+        // for it), or is resolved through Gradle when the property is not given.
         test.systemProperty("robolectric.offline", "true")
-        test.inputs.files(robolectricSdk)
-        test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parent) }
+        val sdkDirectory = providers.gradleProperty("robolectricSdkDir")
+        if (sdkDirectory.isPresent) {
+            test.systemProperty("robolectric.dependency.dir", sdkDirectory.get())
+        } else {
+            test.inputs.files(robolectricSdk)
+            test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parent) }
+        }
         test.testLogging { events("passed", "failed") }
     }
 }

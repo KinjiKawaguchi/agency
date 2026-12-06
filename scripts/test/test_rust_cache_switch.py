@@ -12,7 +12,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-STEPS = yaml.safe_load((ROOT / '.github' / 'actions' / 'setup-rust' / 'action.yml').read_text())['runs']['steps']
+ACTION = yaml.safe_load((ROOT / '.github' / 'actions' / 'setup-rust' / 'action.yml').read_text())
+STEPS = ACTION['runs']['steps']
+PROOFS = yaml.safe_load((ROOT / '.github' / 'workflows' / 'proto-kani.yml').read_text())['jobs']['proto-kani']['steps']
 
 
 def step(uses: str | None = None, step_id: str | None = None) -> dict:
@@ -46,6 +48,39 @@ class TheSwitch(unittest.TestCase):
     def test_the_switch_comes_before_the_cache_step(self) -> None:
         ids = [s.get('id') or s.get('uses', '').split('@')[0] for s in STEPS]
         self.assertLess(ids.index('runner'), ids.index('Swatinem/rust-cache'))
+
+
+class TheProofsCachesObeyIt(unittest.TestCase):
+    """The build of the Kani proofs (proto-kani.yml) is a cache of its own, and a runner that turns the Rust cache off turns it off too: on a freccia runner a
+    restore ran at about 3 MB/s (agency#2494)."""
+
+    CACHES = ('Restore the build of main',)
+
+    def cache_step(self, name: str) -> dict:
+        return next(s for s in PROOFS if s.get('name', '').startswith(name))
+
+    def test_the_action_hands_the_switch_on_as_its_output(self) -> None:
+        self.assertEqual(ACTION['outputs']['cache']['value'], '${{ steps.runner.outputs.cache }}')
+
+    def test_each_cache_runs_only_where_the_runner_keeps_the_cache(self) -> None:
+        setup = next(s for s in PROOFS if s.get('uses', '').startswith('./.github/actions/setup-rust'))
+        for name in self.CACHES:
+            with self.subTest(name):
+                self.assertEqual(self.cache_step(name)['if'], f"steps.{setup['id']}.outputs.cache == 'true'")
+                self.assertEqual(self.cache_step(name)['uses'], './.github/actions/cache-on-main')
+
+    def test_the_switch_is_set_before_either_cache(self) -> None:
+        names = [s.get('name') or s.get('uses') for s in PROOFS]
+        switch = next(i for i, s in enumerate(PROOFS) if s.get('uses', '').startswith('./.github/actions/setup-rust'))
+        for name in self.CACHES:
+            self.assertLess(switch, PROOFS.index(self.cache_step(name)), names)
+
+    def test_the_proof_step_does_not_depend_on_a_cache(self) -> None:
+        # With the cache off the job builds, as it did before it: nothing after them reads their outputs.
+        for name in self.CACHES:
+            self.assertNotIn('id', self.cache_step(name))
+        text = yaml.safe_dump([s for s in PROOFS if s.get('name', '').startswith(('Install', 'Prove'))])
+        self.assertNotIn('cache-hit', text)
 
 
 if __name__ == '__main__':

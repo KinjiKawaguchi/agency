@@ -42,7 +42,7 @@ CARRIERS = {
     ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest', ('proto-kani.yml', 'proto-kani'): 'ubuntu-24.04',
     ('repo.yml', 'conflict-markers'): 'ubuntu-latest', ('repo.yml', 'words'): 'ubuntu-latest', ('repo.yml', 'vectors-append-only'): 'ubuntu-latest',
     ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('repo.yml', 'linux-packaging-scripts'): 'ubuntu-latest', ('repo.yml', 'linux-release-scripts'): 'ubuntu-latest',
-    ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
+    ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'lint'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
 }
 REPO = 'acme/app'

@@ -7,11 +7,11 @@ import Testing
 @Suite("The list of agents one can talk to")
 struct TalkListTests {
     private static func agent(
-        _ label: String, _ team: String, org: String = "acme", state: String? = nil, isAwaitingReply: Bool = false, last: (kind: String, at: String)? = nil
+        _ label: String, _ team: String, org: String = "acme", state: String? = nil, isAwaitingReply: Bool = false, last: (kind: String, at: String)? = nil, unread: String? = nil
     ) throws -> TalkableAgent {
         let stateField = state.map { #","state":"\#($0)""# } ?? ""
         let lastField = last.map { #","last":{"at":"\#($0.at)","kind":"\#($0.kind)"}"# } ?? ""
-        let json = #"{"org":"\#(org)","team":"\#(team.lowercased())","teamLabel":"\#(team)","talkWith":"\#(label.lowercased())","label":"\#(label)","isAwaitingReply":\#(isAwaitingReply)\#(stateField)\#(lastField)}"#
+        let json = #"{"org":"\#(org)","team":"\#(team.lowercased())","teamLabel":"\#(team)","talkWith":"\#(label.lowercased())","label":"\#(label)","isAwaitingReply":\#(isAwaitingReply)\#(stateField)\#(lastField)\#(unread.map { #","unread":\#($0)"# } ?? "")}"#
         return try JSONDecoder().decode(TalkableAgent.self, from: Data(json.utf8))
     }
 
@@ -87,6 +87,35 @@ struct TalkListTests {
         let all = try Self.agents()
         #expect(TalkList.counts(all) == (4, 1))
         #expect(TalkList.counts([]) == (0, 0))
+    }
+
+    @Test("the node's count of replies not read is a whole number from 0, and anything else is no count, never 0")
+    func unreadIsTheNodes() throws {
+        #expect(try Self.agent("Lead", "App", unread: "2").unread == 2)
+        #expect(try Self.agent("Lead", "App", unread: "0").unread == 0)
+        #expect(try Self.agent("Lead", "App").unread == nil, "a node that keeps no marks says nothing, which is not 0")
+        for odd in ["-1", "1.5", #""2""#, "null", "true", "[]"] {
+            #expect(try Self.agent("Lead", "App", unread: odd).unread == nil, "\(odd)")
+        }
+    }
+
+    @Test("the head totals the replies not read over the whole list, only when every agent has a count and every team was read")
+    func totalUnread() throws {
+        let counted = [try Self.agent("Lead", "App", unread: "2"), try Self.agent("SWE 1", "App", unread: "1"), try Self.agent("Designer", "Web", unread: "0")]
+        #expect(TalkList.totalUnread(counted, unavailable: []) == 3)
+        // The list a search or a chosen team leaves does not change it: the total is asked of the whole list.
+        #expect(TalkList.filtered(counted, by: TalkListFilter(query: "lead")).count == 1 && TalkList.totalUnread(counted, unavailable: []) == 3)
+        // The largest counts a node can say add up without a trap.
+        let largest = try (1...3).map { try Self.agent("Agent \($0)", "App", unread: "9007199254740991") }
+        #expect(TalkList.totalUnread(largest, unavailable: []) == 3 * 9_007_199_254_740_991)
+        // One agent without a count: a partial sum is a floor, not the total.
+        let oneMissing = [try Self.agent("Lead", "App", unread: "2"), try Self.agent("SWE 1", "App")]
+        #expect(TalkList.totalUnread(oneMissing, unavailable: []) == nil)
+        // A team that could not be read: what is counted is a floor.
+        #expect(TalkList.totalUnread(counted, unavailable: [UnreadTeam(org: "acme", team: "ios")]) == nil)
+        #expect(TalkList.totalUnread(try Self.agents(), unavailable: []) == nil, "a node that gave none")
+        #expect(TalkList.totalUnread([], unavailable: []) == nil)
+        #expect(TalkList.totalUnread([try Self.agent("Lead", "App", unread: "0")], unavailable: []) == 0, "0 is a number; the head draws nothing for it")
     }
 
     @Test("a row says the name, the team, the state the team gives, a reply awaited and when it last moved, and a screen reader says all of it")

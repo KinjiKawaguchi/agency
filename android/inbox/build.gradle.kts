@@ -63,11 +63,17 @@ android {
     testOptions.unitTests.all {
         it.systemProperty("agency.captures", layout.buildDirectory.dir("captures").get().asFile.absolutePath)
         it.systemProperty("agency.fixtures", rootProject.file("../testdata").absolutePath)
-        // Resolve the pinned runtime through Gradle so CI caches it with the other dependencies.
+        // The pinned runtime comes from -ProbolectricSdkDir (CI keeps it in a cache keyed by its version, so a run makes no request to Maven Central
+        // for it), or is resolved through Gradle when the property is not given.
         val test = it
-        test.inputs.files(robolectricSdk)
         test.systemProperty("robolectric.offline", "true")
-        test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parent) }
+        val sdkDirectory = providers.gradleProperty("robolectricSdkDir")
+        if (sdkDirectory.isPresent) {
+            test.systemProperty("robolectric.dependency.dir", sdkDirectory.get())
+        } else {
+            test.inputs.files(robolectricSdk)
+            test.doFirst { test.systemProperty("robolectric.dependency.dir", robolectricSdk.singleFile.parent) }
+        }
         it.testLogging { events("passed", "failed") }
     }
 }

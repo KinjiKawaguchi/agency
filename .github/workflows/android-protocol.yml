@@ -73,25 +73,19 @@ jobs:
       - name: Install Android build packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-      # The emulator and its 16 KB system image are for the runtime test at the end only: they download while the build runs, and the step before the
-      # test waits for them and fails if their install did.
+      # The emulator and its 16 KB system image are for the runtime test at the end only: they download while Rust builds, the step after that waits
+      # for them and fails if their install did, and the emulator boots while Gradle builds the APKs.
       - name: Start installing the emulator and its system image
         run: |
           # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: its exit status is what the status file holds
           nohup setsid bash -c '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;google_apis_ps16k;x86_64" \
             > "$RUNNER_TEMP/emulator-install.log" 2>&1; echo $? > "$RUNNER_TEMP/emulator-install.status"' > /dev/null 2>&1 &
-      - name: Check the Rust boundary and build both APK variants
+      - name: Check the Rust boundary and build the native libraries
         run: |
           cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check
           cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features
           cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
-          python3 tools/build.py all
-      - name: Check size, ELF and ZIP alignment, and rejection tests
-        run: |
-          python3 tools/measure.py
-          python3 tools/test_measure.py
-          shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
-          tools/test_install_retry.sh
+          python3 tools/build.py native
       - name: Wait for the emulator and its system image
         run: |
           # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
@@ -102,8 +96,21 @@ jobs:
         run: |
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
+      - name: Test the host bindings
+        run: python3 tools/build.py host
+      # It boots on one core while Gradle builds the APKs on the others: two cores of four for the boot slowed every Gradle task by half.
+      - name: Start the 16 KB emulator
+        run: tools/runtime.sh boot
+      - name: Build both APK variants
+        run: python3 tools/build.py android
+      - name: Check size, ELF and ZIP alignment, and rejection tests
+        run: |
+          python3 tools/measure.py
+          python3 tools/test_measure.py
+          shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
+          tools/test_install_retry.sh
       - name: Load and call JNA and Rust on 16 KB Android
-        run: tools/runtime.sh
+        run: tools/runtime.sh test
       - name: Keep measurements and test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

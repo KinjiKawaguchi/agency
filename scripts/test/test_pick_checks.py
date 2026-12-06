@@ -11,6 +11,8 @@ import sys
 import tempfile
 import unittest
 
+ROOT = Path(__file__).resolve().parents[2]
+
 SCRIPT = Path(__file__).resolve().parents[1] / 'ci' / 'pick-checks.py'
 SPEC = importlib.util.spec_from_file_location('pick_checks', SCRIPT)
 PICK = importlib.util.module_from_spec(SPEC)
@@ -35,12 +37,15 @@ EXAMPLES = {
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
-    'the test runner of Rust on Linux (nextest) and its settings': ('.config/nextest.toml', {'rust', 'repo'}),
+    'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
+    'cuts the end-to-end browser tests into the parts of equal time': ('scripts/ci/e2e-shards.py', {'e2e', 'repo'}),
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
-    'the protocol': ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
+    'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)':
+        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop'} | CLIENTS),
+    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
     'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo'} | CLIENTS),
     'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'desktop'}),
     'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
@@ -48,6 +53,8 @@ EXAMPLES = {
     'test data that the tests of every area but the desktop read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
     'design assets': ('design/icons/seal.svg', CLIENTS),
+    'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it':
+        ('Cargo.toml', {'rust', 'mutation', 'proofs', 'android', 'desktop'}),
     'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
@@ -150,20 +157,39 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop', 'desktop-words', 'desktop-mutants'}, 'the desktop client depends on no protocol crate')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants'}, 'the desktop builds agency-proto (desktop-decide)')
+        self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
+
+    def test_every_crate_the_desktop_builds_from_outside_desktop_runs_the_desktop_checks(self):
+        # Read from the manifests, so that a new path dependency cannot leave the desktop out of the checks of the code it builds.
+        outside = set()
+        for manifest in (ROOT / 'desktop' / 'crates').glob('*/Cargo.toml'):
+            for target in re.findall(r'path\s*=\s*"([^"]+)"', manifest.read_text()):
+                crate = (manifest.parent / target).resolve()
+                if not crate.is_relative_to(ROOT / 'desktop'):
+                    outside.add(crate)
+        self.assertIn(ROOT / 'crates' / 'agency-proto', outside, 'the manifests are read')
+        for crate in sorted(outside):
+            relative = crate.relative_to(ROOT).as_posix()
+            with self.subTest(relative):
+                self.assertIn('desktop', selected(f'{relative}/src/lib.rs'))
+                self.assertIn('desktop', selected(f'{relative}/Cargo.toml'))
+                if '.workspace = true' in (crate / 'Cargo.toml').read_text():
+                    self.assertIn('desktop', selected('Cargo.toml'), 'it takes versions from the root workspace')
 
     def test_the_vectors_reach_every_client_but_the_desktop_one(self):
         self.assertTrue(CLIENTS <= selected('testdata/vectors.json'))
         self.assertNotIn('desktop', selected('testdata/vectors.json'))
 
-    # What the desktop client reads (a Cargo workspace of its own below desktop/, with no crate of the repository as a dependency), and what it does not.
+    # What the desktop client reads (a Cargo workspace of its own below desktop/, whose one crate of the repository is agency-proto), and what it does not.
     # The web's words it generates its own from run its word check instead (test_the_web_words_the_desktop_generates_from_run_only_its_word_check).
     DESKTOP_READS = (
         'desktop/crates/desktop-client/src/lib.rs', 'testdata/client/me.json', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json',
         'web/public/icons/seal.svg', 'apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', '.cargo/config.toml',
+        'crates/agency-proto/src/lib.rs', 'Cargo.toml',
     )
     DESKTOP_DOES_NOT_READ = (
-        'crates/agency-proto/src/lib.rs', 'crates/agency-client-protocol/src/lib.rs', 'testdata/vectors.json', 'testdata/secret-texts.json', 'design/icons/seal.svg',
+        'crates/agency-client-protocol/src/lib.rs', 'Cargo.lock', 'testdata/vectors.json', 'testdata/secret-texts.json', 'design/icons/seal.svg',
         'web/src/i18n/en/desk.ts', 'web/src/i18n/ja/budget.ts', 'web/src/i18n/unreachableSentence.test.ts', 'web/public/icons/mark.svg',
         'apple/AgencyKit/Sources/AgencyModel/Wording/JaFailure.swift', 'web/src/app/shell.ts',
     )
@@ -178,17 +204,18 @@ class RulesTest(unittest.TestCase):
 
     def test_the_desktop_builds_only_for_its_own_files_and_the_files_its_tests_read(self):
         for path in ('desktop/crates/desktop-client/src/lib.rs', '.github/workflows/desktop-prototype.yml', 'testdata/client/me.json',
-                     'testdata/about.sample.json', 'testdata/label-hidden-chars.json', 'web/public/icons/seal.svg', 'apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift'):
+                     'testdata/about.sample.json', 'testdata/label-hidden-chars.json', 'web/public/icons/seal.svg', 'apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',
+                     'crates/agency-proto/src/lib.rs'):
             with self.subTest(path):
                 self.assertIn('desktop', selected(path))
-        for path in ('crates/agency-proto/src/lib.rs', 'testdata/vectors.json', 'testdata/teamview.sample.json', 'design/icons/seal.svg',
+        for path in ('crates/agency-client-protocol/src/lib.rs', 'testdata/vectors.json', 'testdata/teamview.sample.json', 'design/icons/seal.svg',
                      'web/public/icons/inbox.svg', 'web/src/i18n/en/inbox.ts', 'web/src/i18n/ja/budget.ts', 'apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift'):
             with self.subTest(path):
                 self.assertNotIn('desktop', selected(path))
 
     def test_the_deciding_line_mutants_run_only_for_the_desktops_code_and_their_scripts(self):
         for path in ('desktop/crates/agency-desktop/src/main.rs', 'desktop/crates/desktop-inbox/tests/explanation.rs', 'desktop/ci/mutants.py',
-                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', '.github/workflows/desktop-mutants.yml'):
+                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py', '.github/workflows/desktop-mutants.yml'):
             with self.subTest(path):
                 self.assertIn('desktop-mutants', selected(path))
         for path in ('desktop/README.md', 'desktop/ci/smoke.py', 'desktop/ci/screenshots.sh', 'desktop/packaging/make.sh', 'desktop/tools/inbox-words.mjs',

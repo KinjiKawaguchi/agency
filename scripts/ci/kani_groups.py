@@ -2,12 +2,12 @@
 """The groups the Kani proofs of the protocol crate run in, one job each (agency#2484).
 
 `scripts/ci/kani-groups.json` names the harnesses of each group, as `proofs::<file>::<function>`: a suffix of the harness's path, which `cargo kani --harness`
-takes as a filter. The groups are set from the time each harness takes (a run of 12/05 on the self-hosted runner: 40, 23, 21, 16 and 5 seconds of proof, each
-with about 8 seconds of code generation, and one minute of set-up and compilation in each job), so that every job ends in about a hundred seconds there.
+takes as a filter. The harnesses are one group, run on parallel threads in one job, so that the set-up and the compile are paid once (docs/proto-proofs.md); the
+file can hold more groups, each a job of the matrix of `proto-kani.yml`.
 
   kani_groups.py check               fail unless the groups together name exactly the harnesses written in the crate, each once
   kani_groups.py harness-args GROUP  the arguments of cargo kani that select the group, one to a line
-  kani_groups.py verified GROUP      read the output of cargo kani on stdin; fail unless it verified exactly the harnesses of the group
+  kani_groups.py verified GROUP      read the output of cargo kani on stdin (one thread or several, `-j`); fail unless it checked and verified exactly the harnesses of the group, each once
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ GROUPS = ROOT / 'scripts' / 'ci' / 'kani-groups.json'
 
 PROOF = re.compile(r'^\s*#\[kani::proof\w*')
 FUNCTION = re.compile(r'^\s*(?:pub(?:\([^)]*\))?\s+)?fn\s+(\w+)')
+# `Checking harness keys::proofs::<module>::<function>...`, which a run on several threads (`-j`) prefixes with `Thread N: `.
+CHECKED = re.compile(r'^(?:Thread \d+: )?Checking harness (\S+?)\.\.\.$', re.MULTILINE)
 SUMMARY = re.compile(r'Complete - (\d+) successfully verified harnesses, (\d+) failures, (\d+) total')
 
 
@@ -67,15 +69,20 @@ def problems(groups: dict[str, list[str]], written: list[str]) -> list[str]:
     return found
 
 
-def verified_problems(output: str, expected: int) -> list[str]:
-    """What is wrong with a run's output: no summary, a failure, or not exactly the harnesses of the group."""
+def verified_problems(output: str, expected: list[str]) -> list[str]:
+    """What is wrong with a run's output: no summary, a failure, or not exactly the harnesses the group names (each checked once, whatever the thread)."""
     summary = SUMMARY.search(output)
     if summary is None:
         return ['the output has no summary line ("Complete - N successfully verified harnesses ...")']
     passed, failed, total = (int(number) for number in summary.groups())
     if failed != 0 or passed != total:
         return [f'{failed} of {total} harnesses failed']
-    return [] if total == expected else [f'verified {total} harnesses, the group names {expected}']
+    checked = CHECKED.findall(output)
+    found = [f'not checked: {harness}' for harness in expected if sum(path.endswith(f'::{harness}') for path in checked) != 1]
+    found += [f'checked, and the group does not name it: {path}' for path in checked if not any(path.endswith(f'::{harness}') for harness in expected)]
+    if total != len(expected):
+        found.append(f'verified {total} harnesses, the group names {len(expected)}')
+    return found
 
 
 def main(arguments: list[str]) -> int:
@@ -90,7 +97,7 @@ def main(arguments: list[str]) -> int:
         if command == 'harness-args':
             print('\n'.join(argument for harness in groups[rest[0]] for argument in ('--harness', harness)))
             return 0
-        found = verified_problems(sys.stdin.read(), len(groups[rest[0]]))
+        found = verified_problems(sys.stdin.read(), groups[rest[0]])
         for line in found:
             print(f'group {rest[0]}: {line}', file=sys.stderr)
         return 1 if found else 0

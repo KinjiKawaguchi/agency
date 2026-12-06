@@ -53,8 +53,8 @@ struct WireArithmeticGuardTests {
         Exception(file: "TextLinks/LinkTarget.swift", kind: "Int(_:)", snippet: "Int(label)", why: text),
         Exception(file: "TextLinks/LinkScanner.swift", kind: "Int(_:)", snippet: "Int(text[", why: text),
         Exception(file: "Evaluation/EvaluationSeries.swift", kind: "Int(_:)", snippet: "Int($0) }", why: text),
-        Exception(file: "People/Identity.swift", kind: "Int(_:)", snippet: "Int(hash % UInt32(hueCount))", why: "the remainder of a UInt32 by a small count, which fits an Int"),
-        Exception(file: "People/Identity.swift", kind: "Int(_:)", snippet: "UInt32(hueCount)", why: "the count of hues, a small constant"),
+        Exception(file: "Talk/Identity.swift", kind: "Int(_:)", snippet: "Int(hash % UInt32(hueCount))", why: "the remainder of a UInt32 by a small count, which fits an Int"),
+        Exception(file: "Talk/Identity.swift", kind: "Int(_:)", snippet: "UInt32(hueCount)", why: "the count of hues, a small constant"),
         Exception(file: "Telemetry/CallSample.swift", kind: "Int(_:)", snippet: "Int(max(0, milliseconds))", why: "an Int64 count of milliseconds of a local clock, which fits an Int on a 64-bit device"),
         Exception(file: "Costs/UsageChart.swift", kind: "fold", snippet: "reduce(0, +) }", why: doubles),
         Exception(file: "Costs/UsageChart.swift", kind: "fold", snippet: "reduce(0, +), values", why: doubles),
@@ -65,12 +65,8 @@ struct WireArithmeticGuardTests {
         Exception(file: "Evaluation/EvaluationCharts.swift", kind: "fold", snippet: "$0 + ($1 ?? 0)", why: doubles),
         Exception(file: "Evaluation/EvaluationCharts.swift", kind: "fold", snippet: "reduce(0, +) return ChartDay(", why: doubles),
         Exception(file: "Evaluation/TeamEffortReport.swift", kind: "fold", snippet: "reduce(0, +) }.max()", why: doubles),
-        Exception(file: "Overview/OverviewStore.swift", kind: "fold", snippet: "$1.costUsd }", why: doubles),
-        Exception(file: "Overview/OverviewStore.swift", kind: "fold", snippet: "reduce(0, +), counts.filter", why: lengths),
-        Exception(file: "Overview/TeamSummary.swift", kind: "fold", snippet: "$0 + $1.count }", why: lengths),
         Exception(file: "Inbox/InboxList.swift", kind: "fold", snippet: "$0 + $1.count }", why: lengths),
         Exception(file: "Widget/DeskReading.swift", kind: "fold", snippet: "$1.teams.count }", why: lengths),
-        Exception(file: "OrgChart/OrgTree.swift", kind: "fold", snippet: "$0 + $1.mine }", why: lengths),
     ]
 
     static func findings(in source: String, file: String) -> [Finding] {

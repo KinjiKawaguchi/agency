@@ -8,6 +8,7 @@ use crate::orgs::amend;
 use crate::owner_changes::{self, quoted, OwnerChange};
 use crate::units::require_units;
 use agency_proto::org::SignedOrg;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::target::{Target, MAX_TARGETS};
 use agency_proto::{Id, OrgDefinition};
@@ -54,14 +55,16 @@ pub(crate) fn put_target(body: &mut OrgDefinition, unit: &Id, target: Target) ->
         return Err(Error::new(
             ErrorKind::Conflict,
             format!("the org lists no KPI {}", target.kpi),
-        ));
+        )
+        .with_code(RefusalCode::KpiUnlisted));
     }
     let current = body.units_mut()[at].targets.clone();
     if current.contains(&target) {
         return Err(Error::new(
             ErrorKind::Conflict,
             format!("unit {unit} already has that target for {}", target.kpi),
-        ));
+        )
+        .with_code(RefusalCode::TargetExists));
     }
     let is_new = !current.iter().any(|one| one.kpi == target.kpi);
     let in_org: usize = body.units().map(|one| body.targets_of(&one.id).len()).sum();
@@ -69,7 +72,8 @@ pub(crate) fn put_target(body: &mut OrgDefinition, unit: &Id, target: Target) ->
         return Err(Error::new(
             ErrorKind::Conflict,
             format!("the org has {MAX_TARGETS} targets already"),
-        ));
+        )
+        .with_code(RefusalCode::TargetsFull));
     }
     let targets = if is_new {
         current.into_iter().chain([target]).collect()
@@ -96,7 +100,8 @@ pub(crate) fn drop_target(body: &mut OrgDefinition, unit: &Id, kpi: &Id) -> Resu
         return Err(Error::new(
             ErrorKind::Conflict,
             format!("unit {unit} has no target for {kpi}"),
-        ));
+        )
+        .with_code(RefusalCode::TargetMissing));
     }
     let kept = current.into_iter().filter(|one| &one.kpi != kpi).collect();
     let changed = body.units_mut()[at].clone().with_targets(kept);

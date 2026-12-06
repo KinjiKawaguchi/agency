@@ -1,0 +1,21 @@
+//! Deciding with the app's own device key: what is prepared from what the person reviewed, the one request the
+//! platform's key provider gets for it, and the document made only from a signature that verifies.
+//!
+//! No platform code lives here. The key provider is a port (`Provider`): the Windows adapter answers it with the
+//! person's presence check for each signature, and tests answer it with a recording fake. The order of the steps is
+//! `Deciding`, whose states and steps are the TLA+ model's in `spec/desktop-deciding`.
+//!
+//! The signed text and the check of the signature are `agency-proto`'s (`Signed::signing_text` and
+//! `Signed::completed`), so the bytes the key signs are the protocol's and never a copy of its rule.
+
+mod complete;
+mod deciding;
+mod prepare;
+mod provider;
+mod request;
+
+pub use complete::{NoDocument, complete, low_s};
+pub use deciding::{Deciding, Notice, SendFailure, Stage};
+pub use prepare::{NotPrepared, Prepared, prepare};
+pub use provider::{Outcome, Provider, SignRequest};
+pub use request::{Confirmation, Decidable, Draft, ExplanationKey, SendKind, Signer};

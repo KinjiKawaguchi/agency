@@ -27,6 +27,13 @@ inputs:
       path from the workspace's own directory (the cache joins the two).
     default: ''
 
+outputs:
+  cache:
+    description: >-
+      `false` on a runner that turns the build caches off (AGENCY_RUST_CACHE=off in its environment), `true` otherwise. A workflow that restores a cache of its own
+      (the proofs' build of the dependencies) reads it, so that the one switch covers them.
+    value: ${{ steps.runner.outputs.cache }}
+
 runs:
   using: composite
   steps:

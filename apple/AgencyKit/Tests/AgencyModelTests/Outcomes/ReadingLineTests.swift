@@ -92,7 +92,7 @@ struct ReadingLineTests {
             let line = line(index)
             return [line.headline, line.note, line.overlap].compactMap { $0 }
         } + [
-            Ja.Outcomes.note, Ja.Outcomes.readingsHeading, Ja.Outcomes.movement("上がった", change: "+1", ratio: "+10%", tone: Ja.Outcomes.better), Ja.Outcomes.noAims, Ja.Outcomes.noKpis, Ja.Outcomes.noNumber,
+            Ja.Outcomes.note, Ja.Outcomes.movement("上がった", change: "+1", ratio: "+10%", tone: Ja.Outcomes.better), Ja.Outcomes.noNumber,
             Ja.Outcomes.unreadable, Ja.Outcomes.rose, Ja.Outcomes.fell, Ja.Outcomes.unchanged, Ja.Outcomes.better, Ja.Outcomes.worse,
             Ja.Outcomes.lastEntered("x"), Ja.Outcomes.lastNumber("1", day: "x"), Ja.Outcomes.title,
         ]

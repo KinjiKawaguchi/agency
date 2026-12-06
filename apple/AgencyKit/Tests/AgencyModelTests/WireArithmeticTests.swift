@@ -10,24 +10,6 @@ struct WireArithmeticTests {
     private static let most = WireNumber.maxCount
     private static let hugeCosts: [Double] = [1e308, .greatestFiniteMagnitude, 1e19, 9.3e18, Double(Int.max)]
 
-    private func makeEpic(total: Int, done: Int, doing: Int, blocked: [Int]) throws -> EpicForecast {
-        let reasons = blocked.map { #"{"reason":"needsDecision","count":\#($0)}"# }.joined(separator: ",")
-        let json = #"{"ref":"app#1","title":"Epic","total":\#(total),"done":\#(done),"doing":\#(doing),"remainingPoints":0,"blocked":[\#(reasons)],"basis":""}"#
-        return try JSONDecoder().decode(EpicForecast.self, from: Data(json.utf8))
-    }
-
-    @Test("the bar of an epic whose counts are all the largest has no negative or trapped part")
-    func epicBar() throws {
-        let largest = try makeEpic(total: Self.most, done: Self.most, doing: Self.most, blocked: [Self.most, Self.most, Self.most])
-        let segments = Work.segments(of: largest)
-        #expect(segments.map(\.kind) == [.done, .doing, .blocked])
-        #expect(segments.allSatisfy { $0.count > 0 })
-        #expect(Work.blockedTotal(largest) == 3 * Self.most)
-        let past = try makeEpic(total: Int.max, done: Int.max, doing: Int.max, blocked: [Int.max, Int.max])
-        #expect(Work.blockedTotal(past) == Int.max, "a sum that passes Int.max stops there")
-        #expect(Work.segments(of: past).allSatisfy { $0.count > 0 })
-    }
-
     @Test("a cost that no Int holds is shown as a number, and so is a share or a time")
     func hugeAmounts() {
         for cost in Self.hugeCosts {
@@ -48,6 +30,9 @@ struct WireArithmeticTests {
         #expect(!Ago.text(from: .distantPast, now: now).isEmpty)
         #expect(!Ago.text(from: .distantFuture, now: now).isEmpty)
         #expect(!Ago.text(from: Date(timeIntervalSince1970: .greatestFiniteMagnitude), now: now).isEmpty)
+        #expect(!Ago.short(from: .distantPast, now: now).isEmpty)
+        #expect(!Ago.short(from: .distantFuture, now: now).isEmpty)
+        #expect(!Ago.short(from: Date(timeIntervalSince1970: .greatestFiniteMagnitude), now: now).isEmpty)
     }
 
     @Test("a percentile of buckets that hold the largest counts is read, and so are the rows of series added up")
