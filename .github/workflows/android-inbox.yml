@@ -62,6 +62,7 @@ jobs:
             printf 'ANDROID_OUTPUT_DIR=%s/android-inbox\n' "$RUNNER_TEMP"
             printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
             printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
+            printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
           } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -79,11 +80,42 @@ jobs:
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-      # The cache native-protocol-16k (android-protocol.yml) saves: the same crate built into the same directory. It names the crate's own workspace, since
-      # the cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
-      # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's). This job builds only
-      # the library for this machine and never saves: a save of its own under the shared key would leave out the Android targets the other job builds.
+      # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
       - uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      # What the Rust crates build into (the library for this machine and the Kotlin made from it) is the same for the same inputs (android/tools/native_key.py), and
+      # native-protocol-16k (android-protocol.yml) saves it on main, in a directory of the home that a cache is found by. This job only restores it, with the restore step
+      # itself: a step that saves would leave an entry without the file that says it is whole (`host/complete`), and a run that finds one without it builds as before.
+      - name: Name the native outputs
+        id: native
+        run: python3 android/tools/native_key.py >> "$GITHUB_OUTPUT"
+      - name: Restore the native outputs for this machine
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NATIVE_OUTPUT_DIR }}/host
+          key: android-native-host-${{ steps.native.outputs.key }}
+      # Gradle's protocol module is told that the outputs are there (ORG_GRADLE_PROJECT_protocolNativePrebuilt) and then does not run the Rust build.
+      - name: Use the native outputs that were cached
+        id: cached
+        env:
+          NATIVE_KEY: ${{ steps.native.outputs.key }}
+        run: |
+          if [ -e "$NATIVE_OUTPUT_DIR/host/complete" ]; then
+            mkdir -p "$ANDROID_OUTPUT_DIR/gradle/protocol-native"
+            cp -a "$NATIVE_OUTPUT_DIR/host/host-libs" "$NATIVE_OUTPUT_DIR/host/generated" "$ANDROID_OUTPUT_DIR/gradle/protocol-native/"
+            echo 'ORG_GRADLE_PROJECT_protocolNativePrebuilt=true' >> "$GITHUB_ENV"
+            echo 'hit=true' >> "$GITHUB_OUTPUT"
+            echo "The native outputs of $NATIVE_KEY come from the cache: no Rust build in this run." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'hit=false' >> "$GITHUB_OUTPUT"
+          fi
+      # The cache native-protocol-16k saves: the same crate built into the same directory. It names the crate's own workspace, since the cache keeps only the
+      # dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds (the cache joins the target
+      # to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's). This job builds only the library for this machine
+      # and never saves: a save of its own under the shared key would leave out the Android targets the other job builds.
+      - if: steps.cached.outputs.hit != 'true'
+        uses: ./.github/actions/setup-rust
         with:
           shared-key: android-native
           workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
