@@ -93,7 +93,8 @@ mentions "the binary is executable by everyone" "-rwxr-xr-x root/root" "$(printf
 expect "the package has no maintainer scripts" "$(dpkg-deb --ctrl-tarfile "$package" | tar -t | grep -vxE '\./|\./control' | wc -l | tr -d ' ')" 0
 mkdir -p "$work/unpacked"
 dpkg-deb --extract "$package" "$work/unpacked"
-if LC_ALL=C readelf --sections --wide "$work/unpacked/usr/bin/agency-desktop" | grep -q ' \.symtab '; then fail "the binary in the package is not stripped"; fi
+sections="$(LC_ALL=C readelf --sections --wide "$work/unpacked/usr/bin/agency-desktop")"
+if grep -q ' \.symtab ' <<<"$sections"; then fail "the binary in the package is not stripped"; fi
 rm -rf "$work/unpacked"
 desktop-file-validate "$work/repo/desktop/packaging/agency-desktop.desktop" || fail "the fixture's desktop entry is invalid"
 
