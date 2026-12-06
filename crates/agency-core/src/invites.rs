@@ -458,11 +458,11 @@ async fn chain_to(
     Ok(chain)
 }
 
-/// A version between the one the joiner checked and the one that adds it: the root key's, or a unit's key's
-/// (agency#684). A recovery in between is not taken while joining.
+/// A version between the one the joiner checked and the one that adds it: the root key's, or a unit's key's, a person's
+/// or an agent's (agency#684, agency#2024). A recovery in between is not taken while joining.
 fn verify_chained(last: &SignedOrg, version: &SignedOrg) -> Result<()> {
     match verify_successor(last, version).map_err(Error::bad_request)? {
-        Succession::Root | Succession::Unit { .. } => Ok(()),
+        Succession::Root | Succession::Unit { .. } | Succession::AgentUnit { .. } => Ok(()),
         _ => Err(Error::bad_request(
             "a recovery of the root key is under way: join again once it is finished",
         )),
