@@ -32,7 +32,7 @@ EXAMPLES = {
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
-    'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
+    'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-rust.yml', {'mutation', 'workflows', 'repo'}),
     "the Python mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-python.yml', {'mutation-python', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
     'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
@@ -397,7 +397,7 @@ class RulesTest(unittest.TestCase):
             'android-protocol': ('android-protocol',),
             'desktop': ('desktop-prototype', 'desktop-windows-installer'),
             'desktop-words': ('desktop-words',),
-            'mutation': ('mutation-rust', 'mutation-web'),
+            'mutation': ('mutation-rust',),
             'kani': ('proto-kani',),
             'proofs': ('tla-model',),
         }.items():
