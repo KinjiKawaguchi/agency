@@ -54,5 +54,17 @@ cp scripts/release/debian-package.sh "$release_repo/scripts/release/"
 release_package="$(find "$work/release-out" -name '*.deb' -print -quit)"
 expect "a release package uses its tag as its version" "$(dpkg-deb -f "$release_package" Version)" "$version"
 
+# A checkout of the commit alone, as a workflow's checkout of a commit is, has no tag: the release package is refused, and the
+# message says what is missing.
+untagged="$(
+  cd "$release_repo"
+  git -c tag.gpgsign=false tag -d "v$version" >/dev/null
+  scripts/release/debian-package.sh /bin/true x86_64 "$work/untagged-out" --release 2>&1 >/dev/null
+)" && fail "a release package was made from a commit with no tag"
+case "$untagged" in
+  *"HEAD is not at a release tag"*"fetch the tag"*) ;;
+  *) fail "a commit with no tag is refused without saying the tag is missing: $untagged" ;;
+esac
+
 [ "$failures" -eq 0 ] && echo "debian-package: ok"
 exit "$failures"

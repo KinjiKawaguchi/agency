@@ -56,6 +56,11 @@ lacks() {
   fi
 }
 
+# first_line <job block> <fixed text>: the number of the first line of the job that is not a comment and holds the text, or 0.
+first_line() {
+  awk -v text="$2" '!/^[[:space:]]*#/ && index($0, text) { print NR; found = 1; exit } END { if (!found) print 0 }' <<<"$1"
+}
+
 # require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config. Both
 # are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
 require_no_kept_token() {
@@ -186,6 +191,38 @@ require "the 'sbom' job of release.yml does not pass the commit that resolve-ref
 require "the 'sbom' job of sbom.yml does not check out the commit it was given." "$sbom" 'ref: ${{ inputs.sha || github.sha }}'
 require "the 'build' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_build" "needs: resolve"
 require "the 'gate' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_gate" "needs: [resolve, build]"
+
+# The Linux checkout is the commit alone, without its tag, and a release's Debian package takes its version from the tag at HEAD
+# (scripts/release/debian-package.sh): the job fetches the tag, from the environment, before it makes the package, and checks
+# that the tag names the commit it built. Without it, every release's Linux builds fail and the release gets no files.
+# shellcheck disable=SC2016  # the text of the workflow
+tag_fetch='git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"'
+fetch_at="$(first_line "$linux" "$tag_fetch")"
+debian_at="$(first_line "$linux" "scripts/release/debian-package.sh")"
+if [ "$debian_at" -eq 0 ]; then
+  echo "the 'linux' job of release.yml does not make the Debian package (scripts/release/debian-package.sh)." >&2
+  failures=$((failures + 1))
+elif [ "$fetch_at" -eq 0 ] || [ "$fetch_at" -gt "$debian_at" ]; then
+  echo "the 'linux' job of release.yml does not fetch the release's tag ($tag_fetch) before it makes the Debian package: the checkout is the commit alone, and a release package takes its version from the tag at HEAD." >&2
+  failures=$((failures + 1))
+fi
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'linux' job of release.yml does not check that the tag it fetched names the commit it built." "$linux" '[ "$tagged" = "$SHA" ]'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'linux' job of release.yml does not take the tag it fetches from the environment (TAG: \${{ inputs.tag }})." "$linux" 'TAG: ${{ inputs.tag }}'
+# shellcheck disable=SC2016  # the text of the workflow
+forbid "release.yml writes the tag into a ref of a script (refs/tags/\${{ ... }}): a value written into a script is replaced before the shell reads it; pass it through the environment." "$release" 'refs/tags/${{'
+
+# A release's files are attached once, by a run from main: a run with a tag goes on only from main, whose release.yml is the identity that
+# docs/releasing.md checks the signature against, and only while the release has no file. A run by hand takes the tag, so that the files
+# of a release whose build failed can be built again from main.
+unattached="$(job_block "$release" unattached)"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'unattached' job of release.yml does not refuse a run with a tag that is not from main: its signature would carry an identity that the release's check refuses." "$unattached" '[ "$REF" = refs/heads/main ]'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'unattached' job of release.yml does not refuse a release that already has files: a build would replace files that were already downloaded and checked." "$unattached" '[ "$files" -eq 0 ]'
+require "the 'resolve' job of release.yml does not wait for the 'unattached' job (needs), so a release's files could be built and attached again." "$release_resolve" "needs: unattached"
+require "release.yml's run by hand (workflow_dispatch) has no 'tag' input, so the files of a release whose build failed cannot be built again from main." "$(job_block "$release" workflow_dispatch)" "      tag:"
 
 # The release pull requests are opened by the workflow's own token, whose pull_request runs are held for approval. Only the checks of those
 # runs are attached to a pull request, which is what the ruleset's required check counts (a dispatched run of pr.yml reports on the same commit
@@ -363,6 +400,10 @@ require "the 'checks' job of release-snapshot.yml does not run pr.yml (for workf
 # The two jobs' permissions are exactly their scopes (the lines of their permissions blocks; blank and comment-only lines inside a block mapping are
 # skipped, as YAML skips them, so they cannot hide a scope after them), not a list of what is refused.
 permissions_of() { awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$1" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | tr '\n' ';'; }
+if [ "$(permissions_of "$unattached")" != "contents: read;" ]; then
+  echo "the 'unattached' job of release.yml has permissions other than exactly 'contents: read' (found: $(permissions_of "$unattached")): it only reads the release." >&2
+  failures=$((failures + 1))
+fi
 if [ "$(permissions_of "$snapshot_job")" != "contents: write;pull-requests: write;" ]; then
   echo "the 'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write' (found: $(permissions_of "$snapshot_job")): the job that writes the branch must not also start workflows or hold another scope." >&2
   failures=$((failures + 1))
