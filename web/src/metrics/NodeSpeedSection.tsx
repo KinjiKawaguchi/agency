@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../api/client'
 import { useApi } from '../api/context'
@@ -7,6 +6,8 @@ import { failureText } from '../api/failure'
 import type { LatencySeries, Metrics } from '../api/metricsApi'
 import { metricsQuery } from '../api/lazyQueries/metrics'
 import { useI18n } from '../i18n'
+import { errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { Skeleton } from '../shared/Skeleton'
 import { BudgetCard } from './BudgetCard'
 import { GroupTable } from './GroupTable'
@@ -30,11 +31,12 @@ export function NodeSpeedSection({ isInRow = false }: { isInRow?: boolean }) {
   const { t } = useI18n()
   const api = useApi()
   const [days, setDays] = useState<(typeof METRICS_PERIODS)[number]>(1)
-  const metrics = useQuery({ ...metricsQuery(api, days), placeholderData: keepPreviousData })
-  const failure = metrics.error instanceof ApiError ? metrics.error : null
+  // The numbers of the period before stay as `partial` while another period is asked: they are not this period's, and the section draws a skeleton for them.
+  const metrics = useRead({ ...metricsQuery(api, days), placeholderData: keepPreviousData })
+  const failure = metrics.status === 'unreadable' ? errorOf(metrics.failures) : undefined
   // The owner's own section is not there for anyone else: not an error, and nothing to say.
-  if (failure?.status === 403) return null
-  if (metrics.data === undefined && metrics.error === null) return <Skeleton kind="box" />
+  if (failure instanceof ApiError && failure.status === 403) return null
+  if (metrics.status === 'loading') return <Skeleton kind="box" />
   const text = t.metrics
   return (
     <section className="ev-team mt-section" {...(isInRow ? { 'aria-label': text.title } : { 'aria-labelledby': 'mt-title' })}>
@@ -47,8 +49,19 @@ export function NodeSpeedSection({ isInRow = false }: { isInRow?: boolean }) {
           </button>
         ))}
       </div>
-      {metrics.data === undefined ? <p className="empty" role={failure?.status === 404 ? undefined : 'alert'}>{failure?.status === 404 ? text.unavailable : failure?.status === 503 ? text.couldNotAnswer : failureText(t, metrics.error as Error)}</p> : metrics.isPlaceholderData ? <Skeleton kind="box" /> : <Report metrics={metrics.data} />}
+      {failure !== undefined ? <FailedReport failure={failure} /> : metrics.status === 'complete' ? <Report metrics={metrics.value} /> : <Skeleton kind="box" />}
     </section>
+  )
+}
+
+/** What a read that failed says: the node does not measure (404, not an alert), could not answer (503), or failed some other way. */
+function FailedReport({ failure }: { failure: Error }) {
+  const { t } = useI18n()
+  const status = failure instanceof ApiError ? failure.status : undefined
+  return (
+    <p className="empty" role={status === 404 ? undefined : 'alert'}>
+      {status === 404 ? t.metrics.unavailable : status === 503 ? t.metrics.couldNotAnswer : failureText(t, failure)}
+    </p>
   )
 }
 
