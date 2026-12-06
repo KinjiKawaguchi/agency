@@ -33,10 +33,10 @@ describe('the notice of a copy that could not be renewed', () => {
   })
 
   describe.each([
-    ['couldNotReach', 'The team’s node did not answer.', 'チームのノードから答えがありませんでした。'],
+    ['couldNotReach', 'This node could not get an answer from the team’s node.', 'このノードは、チームのノードから答えを得られませんでした。'],
     ['refused', 'The team’s node answered with an error.', 'チームのノードがエラーを返しました。'],
     ['notServed', 'The team’s node does not offer what was asked.', 'チームのノードは、求めたものを提供していません。'],
-    ['badAnswer', 'The answer of the team’s node could not be read.', 'チームのノードの答えを読めませんでした。'],
+    ['badAnswer', 'The team’s node gave an answer that could not be used.', 'チームのノードが返した答えは、使えませんでした。'],
     ['notAsked', 'This node has not asked the team’s node yet.', 'このノードは、まだチームのノードに問い合わせていません。'],
   ] as const)('with the code %s', (errorCode, english, japanese) => {
     it('says it in the web’s words after the line about the copy, and draws nothing the node wrote', () => {

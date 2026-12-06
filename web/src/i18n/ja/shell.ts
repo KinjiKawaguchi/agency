@@ -11,10 +11,10 @@ export const app: Messages['app'] = {
     neverReadFor: (cause) => `このチームは、まだ読めていません。${cause}`,
   },
   reasonCodes: {
-    couldNotReach: 'チームのノードから答えがありませんでした。',
+    couldNotReach: 'このノードは、チームのノードから答えを得られませんでした。',
     refused: 'チームのノードがエラーを返しました。',
     notServed: 'チームのノードは、求めたものを提供していません。',
-    badAnswer: 'チームのノードの答えを読めませんでした。',
+    badAnswer: 'チームのノードが返した答えは、使えませんでした。',
     notAsked: 'このノードは、まだチームのノードに問い合わせていません。',
     unknown: '理由は分かりません。',
   },

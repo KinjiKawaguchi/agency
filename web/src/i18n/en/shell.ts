@@ -13,10 +13,10 @@ export const app = {
   },
   /** Why a node could not give what another node holds, as each code of the protocol's list says it (docs/glossary.md, "Reason code"); each stands alone after the screen's own line. */
   reasonCodes: {
-    couldNotReach: 'The team’s node did not answer.',
+    couldNotReach: 'This node could not get an answer from the team’s node.',
     refused: 'The team’s node answered with an error.',
     notServed: 'The team’s node does not offer what was asked.',
-    badAnswer: 'The answer of the team’s node could not be read.',
+    badAnswer: 'The team’s node gave an answer that could not be used.',
     notAsked: 'This node has not asked the team’s node yet.',
     unknown: 'The reason is not known.',
   } satisfies Record<ReasonCode, string>,
