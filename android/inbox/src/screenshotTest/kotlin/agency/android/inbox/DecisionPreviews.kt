@@ -39,7 +39,7 @@ private fun ShowHeldExplanation() {
     }) }
     val words = InboxWords.forLanguage("ja")
     InboxTheme {
-        InboxLayoutScreen(true, list = { InboxScreen(InboxRead.Ready(snapshot), InboxListState(), {}, {}, {}) }, item = { layout ->
+        InboxLayoutScreen(true, list = { InboxScreen(inboxReading(snapshot), InboxListState(), {}, {}, {}) }, item = { layout ->
             ItemPresentation(item, decisionExample().draft(item), false, {}, {}, {}, {}, {}, layout,
                 listState = rememberLazyListState(if (layout.hasDecisionColumn) 1 else 2),
                 afterHeader = { ExplanationChanged(words, {}) })
@@ -63,7 +63,7 @@ private fun ShowRecentDecisions(problem: DecisionResult = DecisionResult.Retryab
     }) }
     InboxTheme {
         InboxLayoutScreen(false, list = {
-            InboxScreen(InboxRead.Ready(snapshot), InboxListState(), {}, {}, {}, recent = RecentDecisionGroup(entries, true, {}, {}))
+            InboxScreen(inboxReading(snapshot), InboxListState(), {}, {}, {}, recent = RecentDecisionGroup(entries, true, {}, {}))
         }, item = {})
     }
 }
