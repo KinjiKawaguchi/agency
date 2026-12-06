@@ -144,7 +144,7 @@ describe('deciding without waiting for the node', () => {
     expect(node.decisions()).toHaveLength(0)
   })
 
-  it('says only that the node refused it, and how to give the request back, when the node gave no reason: no empty line for it', async () => {
+  it('says that the node did not accept it, and how to give the request back, when the node gave no reason: no line of an empty reason', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => json(409, { error: '' }))
@@ -153,7 +153,7 @@ describe('deciding without waiting for the node', () => {
     await waitFor(() => expect(failedRow()).toBeDefined())
     const row = failedRow() as HTMLElement
     const lines = Array.from(row.querySelectorAll('.decided-detail')).map((line) => line.textContent)
-    expect(lines).toEqual(['The node refused the decision.', 'Discarding it puts the request back in the list, with what you wrote.'])
+    expect(lines).toEqual(['The node refused the decision.', 'The node did not accept it.', 'Discarding it puts the request back in the list, with what you wrote.'])
   })
 
   it('does not offer to send a refused decision again, and gives the request back to decide anew once it is discarded: nothing goes out a second time', async () => {

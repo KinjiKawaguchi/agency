@@ -58,6 +58,7 @@ export const desk: Messages['desk'] = {
     chose: (choice) => `「${choice}」を選びました。`,
     answeredFor: (label) => `${label} の代理回答をしました。`,
     underMinute: '1 分以内',
+    // Read by the Android and Apple apps, whose desk words come from this catalog; the web screen says a refusal with the shared write-failure words instead.
     refusedDetail: (reason) => `チームのノードが受け付けませんでした: ${reason}`,
     // タスクの優先度を決める決定: 依頼への回答ではないので、記録には決めた内容を書く。
     priorityNames: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し' },
@@ -72,13 +73,13 @@ export const desk: Messages['desk'] = {
     noteLabelOpen: '答え',
     needAnswer: '選択肢を選ぶか、答えを書いてください。',
     needDecision: '判断を書いてください。',
-    sendFailed: (reason) => `送れませんでした: ${reason}`,
+    sendFailed: '送れませんでした。',
+    refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
     cannotSign: {
       prompt: '決めたりコメントしたりするには、このブラウザを追加してください。書いた内容は残してあります。',
       promptIn: (org) => `${org} にこのブラウザを追加すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
       add: 'このブラウザを追加',
       unsupported: 'このブラウザでは、決定に署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
     },
-    refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
   },
 }
