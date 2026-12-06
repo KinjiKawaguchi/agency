@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n'
 import { IconButton } from '../../icons/IconButton'
 import { UnitName } from './UnitName'
 import '../../i18n/areas/settingsPlugins'
+import { pluginsCalls } from '../../api/calls/plugins'
 
 type FailureKind = 'refused' | 'unreachable' | 'couldNotAnswer'
 
@@ -22,7 +23,7 @@ function useSwitch(plugin: ShownPlugin, listKey: readonly string[]) {
   const api = useApi()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => api.switchPlugin(plugin.id, !plugin.isOn),
+    mutationFn: () => api.calls(pluginsCalls).switchPlugin(plugin.id, !plugin.isOn),
     onSuccess: (switched) => queryClient.setQueryData<readonly ShownPlugin[]>(listKey, (list) => list?.map((one) => (one.id === switched.id ? switched : one))),
     onError: (error) => {
       if (isGone(error)) void queryClient.invalidateQueries({ queryKey: listKey })

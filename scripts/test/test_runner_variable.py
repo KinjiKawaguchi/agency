@@ -26,17 +26,23 @@ MOVED = 'freccia-linux'
 # never queue behind a Gradle or Rust job.
 SMALL_LABEL = 'freccia-small'
 SMALL = {
-    ('apple.yml', 'apple-scripts'), ('criteria.yml', 'criteria-held'), ('pr-changes.yml', 'pr-changes'), ('pr.yml', 'changes'), ('pr.yml', 'pr-result'),
-    ('repo.yml', 'conflict-markers'), ('repo.yml', 'doc-translations'), ('repo.yml', 'vectors-append-only'), ('repo.yml', 'words'), ('workflows.yml', 'workflow-lint'),
+    ('apple.yml', 'apple-scripts'), ('criteria.yml', 'criteria-held'), ('pr-advisory.yml', 'pick-advisory'), ('pr-changes.yml', 'pr-changes'), ('pr.yml', 'changes'), ('pr.yml', 'pr-result'),
+    ('repo.yml', 'conflict-markers'), ('repo.yml', 'doc-translations'), ('repo.yml', 'linux-packaging-scripts'), ('repo.yml', 'linux-release-scripts'), ('repo.yml', 'linux-scripts'),
+    ('repo.yml', 'vectors-append-only'), ('repo.yml', 'words'), ('workflows.yml', 'workflow-lint'),
 }
+# The advisory jobs that hold a runner for tens of minutes (the shards of the mutants, the web mutants): they move to slots of their own, so that a pull request's
+# six shards never hold the slots that the required checks of a train wait for.
+MUTANTS_LABEL = 'agency-mutants'
+MUTANTS = {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'), ('mutation-web.yml', 'mutation-web')}
 # The jobs that carry the expression, and the hosted runner each had before: adding one is a decision (the check of which jobs may is test_self_hosted_routing.py).
 CARRIERS = {
     ('apple.yml', 'apple-scripts'): 'ubuntu-latest',
     ('criteria.yml', 'criteria-held'): 'ubuntu-24.04', ('mutation-rust.yml', 'plan'): 'ubuntu-latest', ('mutation-rust.yml', 'mutation-rust'): 'ubuntu-latest',
-    ('mutation-rust.yml', 'client-protocol'): 'ubuntu-latest', ('mutation-web.yml', 'mutation-web'): 'ubuntu-latest', ('pr-changes.yml', 'pr-changes'): 'ubuntu-latest',
-    ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest', ('proto-kani.yml', 'proto-kani'): 'ubuntu-24.04',
+    ('mutation-rust.yml', 'client-protocol'): 'ubuntu-latest', ('mutation-web.yml', 'mutation-web'): 'ubuntu-latest', ('pr-advisory.yml', 'pick-advisory'): 'ubuntu-latest', ('pr-changes.yml', 'pr-changes'): 'ubuntu-latest',
+    ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest',
     ('repo.yml', 'conflict-markers'): 'ubuntu-latest', ('repo.yml', 'words'): 'ubuntu-latest', ('repo.yml', 'vectors-append-only'): 'ubuntu-latest',
-    ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
+    ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('repo.yml', 'linux-packaging-scripts'): 'ubuntu-latest', ('repo.yml', 'linux-release-scripts'): 'ubuntu-latest',
+    ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'lint'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
 }
 REPO = 'acme/app'
@@ -52,7 +58,7 @@ def jobs() -> list[tuple[str, str, object]]:
 
 
 def expression(job: tuple[str, str], hosted: str) -> str:
-    return EXPRESSION % (SMALL_LABEL if job in SMALL else MOVED, hosted)
+    return EXPRESSION % (SMALL_LABEL if job in SMALL else MUTANTS_LABEL if job in MUTANTS else MOVED, hosted)
 
 
 def where(label: str, moved: str = MOVED, **context: str) -> object:
@@ -76,6 +82,12 @@ class TheJobsThatCarryTheVariable(unittest.TestCase):
                 self.assertRegex(str(value), r'^(ubuntu-(latest|\d\d\.\d\d)|windows-[\w.-]+|macos-[\w.-]+|\$\{\{ matrix\.(os|runner) \}\})$')
 
 
+class TheProofs(unittest.TestCase):
+    def test_the_kani_proofs_run_on_a_hosted_runner_whatever_the_variable_says(self):
+        runs_on = {(workflow, job): value for workflow, job, value in jobs()}[('proto-kani.yml', 'proto-kani')]
+        self.assertEqual(runs_on, 'ubuntu-24.04', 'it waited 64 to 90 s for a slot on freccia and proves as fast on a hosted runner (docs/ci-runners.md)')
+
+
 class TheSmallJobs(unittest.TestCase):
     def test_every_small_job_carries_the_expression_and_they_are_the_ones_that_name_the_small_label(self):
         self.assertLessEqual(SMALL, set(CARRIERS))
@@ -83,8 +95,8 @@ class TheSmallJobs(unittest.TestCase):
         self.assertEqual(named, SMALL)
 
     def test_the_long_jobs_stay_on_the_label_of_the_big_slots(self):
-        long = {key for key in CARRIERS if key not in SMALL}
-        self.assertTrue({('rust.yml', 'test'), ('mutation-rust.yml', 'mutation-rust'), ('mutation-web.yml', 'mutation-web'), ('web.yml', 'test')} <= long)
+        long = {key for key in CARRIERS if key not in SMALL and key not in MUTANTS}
+        self.assertTrue({('rust.yml', 'test'), ('mutation-rust.yml', 'plan'), ('web.yml', 'test'), ('tla-model.yml', 'held-owner-change')} <= long)
         for workflow, job, value in jobs():
             if (workflow, job) in long and 'LINUX_RUNNER' in str(value):
                 with self.subTest(workflow=workflow, job=job):
@@ -106,6 +118,35 @@ class TheSmallJobs(unittest.TestCase):
                 if value is not None:
                     context['vars.LINUX_RUNNER'] = value
                 self.assertEqual(where('ubuntu-latest', SMALL_LABEL, **context), 'ubuntu-latest')
+
+
+class TheMutationJobs(unittest.TestCase):
+    def test_they_carry_the_expression_and_are_the_ones_that_name_the_mutants_label(self):
+        self.assertLessEqual(MUTANTS, set(CARRIERS))
+        self.assertFalse(MUTANTS & SMALL)
+        named = {(workflow, job) for workflow, job, value in jobs() if MUTANTS_LABEL in str(value)}
+        self.assertEqual(named, MUTANTS)
+
+    def test_the_shards_the_client_protocol_and_the_web_mutants_are_on_it_and_no_job_that_a_check_requires_is(self):
+        self.assertEqual(MUTANTS, {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'), ('mutation-web.yml', 'mutation-web')})
+        for key in (('rust.yml', 'test'), ('web.yml', 'test'), ('proto-kani.yml', 'proto-kani'), ('tla-model.yml', 'held-owner-change'), ('mutation-rust.yml', 'plan')):
+            self.assertNotIn(key, MUTANTS)
+
+    def test_a_mutation_job_goes_to_its_label_under_the_same_condition_as_the_others(self):
+        for event in ('push', 'merge_group'):
+            self.assertEqual(where('ubuntu-latest', MUTANTS_LABEL, **{'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': event}), MUTANTS_LABEL)
+        context = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO}
+        self.assertEqual(where('ubuntu-latest', MUTANTS_LABEL, **context), MUTANTS_LABEL)
+
+    def test_a_mutation_job_stays_hosted_for_a_fork_and_when_the_variable_does_not_move_it(self):
+        fork = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': 'mallory/app'}
+        self.assertEqual(where('ubuntu-latest', MUTANTS_LABEL, **fork), 'ubuntu-latest')
+        for value in (None, '', 'ubuntu-latest', 'agency-mutants', 'freccia'):
+            with self.subTest(value=value):
+                context = {'github.event_name': 'push'}
+                if value is not None:
+                    context['vars.LINUX_RUNNER'] = value
+                self.assertEqual(where('ubuntu-latest', MUTANTS_LABEL, **context), 'ubuntu-latest')
 
 
 class JobsThatRunGradleStayHosted(unittest.TestCase):

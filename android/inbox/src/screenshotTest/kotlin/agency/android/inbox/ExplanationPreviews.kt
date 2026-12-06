@@ -23,7 +23,7 @@ private fun ShowExplanation(offsetDp: Int = 0) {
     val offset = with(LocalDensity.current) { offsetDp.dp.roundToPx() }
     InboxTheme {
         InboxLayoutScreen(true, list = { layout ->
-            InboxScreen(InboxRead.Ready(snapshot), ui, { ui = it }, {}, {}, showExcerpt = layout.isSplit)
+            InboxScreen(inboxReading(snapshot), ui, { ui = it }, {}, {}, showExcerpt = layout.isSplit)
         }, item = { layout ->
             ItemPresentation(item, draft, false, { draft = it }, {}, {}, {}, {}, layout,
                 listState = rememberLazyListState(if (layout.hasDecisionColumn) 1 else 2, offset))

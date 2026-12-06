@@ -19,7 +19,7 @@ cd "$1"
 
 fetch() { # fetch <url> <sha256> <file>
   curl --fail-with-body --silent --show-error --location --proto '=https' --tlsv1.2 --output "$3" "$1"
-  printf '%s  %s\n' "$2" "$3" | sha256sum --check --strict --status || {
+  sha256sum --check --strict --status <<<"$2  $3" || {
     echo "$3 is not the file that this script pins (SHA-256 $2)" >&2
     rm -f "$3"
     exit 1

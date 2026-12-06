@@ -1,9 +1,10 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { queryOptions } from '@tanstack/react-query'
 import type { ApiClient } from '../../../api/client'
 import { useApi } from '../../../api/context'
 import { checked } from '../../../api/calls/transport'
 import { at } from '../../../api/routes'
+import { completeOf } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { isNotReadable } from './access'
 import { readFunding } from './fundingAnswers'
 
@@ -26,7 +27,7 @@ const accessQuery = (api: ApiClient) => queryOptions({
 
 /** An outage does not mean no access: keep the tab reachable so its reads can explain the failure and offer retry. */
 export function useFundingAccess(enabled = true): 'loading' | 'available' | 'none' | 'unknown' {
-  const read = useQuery({ ...accessQuery(useApi()), enabled })
-  if (read.isPending) return 'loading'
-  return read.data ?? 'unknown'
+  const read = useRead({ ...accessQuery(useApi()), enabled })
+  if (read.status === 'loading') return 'loading'
+  return completeOf(read) ?? 'unknown'
 }

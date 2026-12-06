@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, waitOnClock } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot } from './helpers'
 
 // A tunnel serves the page under a named host, not the node's own address. `agency.localhost` reaches the
 // preview server as one while staying a secure context, which WebCrypto needs; `*.test` is mapped to this
@@ -123,6 +123,6 @@ for (const view of VIEWS) {
     expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
     await page.reload()
     await expect(page.locator('.signin-notice')).toBeVisible()
-    await page.screenshot({ path: `e2e-screenshots/signin-expired-${view.theme}-${view.name}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/signin-expired-${view.theme}-${view.name}.png`, animations: 'disabled' })
   })
 }

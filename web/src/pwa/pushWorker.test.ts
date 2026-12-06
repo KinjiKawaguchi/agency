@@ -171,6 +171,24 @@ describe('a notice pushed by the node', () => {
     expect([bad?.options.body, bad?.options.tag]).toEqual(['', undefined])
   })
 
+  it('shows a version an agent’s unit key signed by the node’s own title and body, tagged by its unit and kind', async () => {
+    const unit = { type: 'unit', org: 'acme', unit: 'dev', agent: 'scout', isRemoval: false }
+    const words = { title: 'Scout changed dev of acme', body: 'add agent w1. See agency audit for all of it.' }
+    expect((await pushed(payload({ agency: unit, ...words }))).shown[0]).toEqual({
+      title: words.title,
+      options: { body: words.body, icon: '/icons/icon-192.png', tag: 'unit/acme/dev/change', data: { url: '/desk' } },
+    })
+    expect((await pushed(payload({ agency: { ...unit, isRemoval: true }, ...words }))).shown[0]?.options.tag).toBe('unit/acme/dev/remove')
+    // Identifiers that are not plain make no tag, and words that are not there leave a plain Agency notice.
+    expect((await pushed(payload({ agency: { ...unit, unit: 'a/b' }, ...words }))).shown[0]?.options.tag).toBeUndefined()
+    expect((await pushed(payload({ agency: unit }))).shown[0]).toMatchObject({ title: 'Agency', options: { body: '' } })
+    // One of the two alone is not shown: a body with no title of the node's would stand under the app's name.
+    for (const half of [{ title: words.title }, { body: words.body }]) expect((await pushed(payload({ agency: unit, ...half }))).shown[0]).toMatchObject({ title: 'Agency', options: { body: '' } })
+    // A character that hides how a line reads becomes `?`, and a long title or body is cut.
+    const odd = (await pushed(payload({ agency: unit, title: 'Scout\u202Egnp.exe', body: 'B'.repeat(500) }))).shown[0]
+    expect([odd?.title, Array.from(odd?.options.body ?? '').length]).toEqual(['Scout?gnp.exe', 240])
+  })
+
   it('cuts a long title and body', async () => {
     const shown = (await pushed(payload({ ...request, label: 'T'.repeat(500), detail: 'B'.repeat(500) }))).shown[0]
     expect(shown?.title).toBe('A request for you')

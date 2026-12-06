@@ -1,5 +1,6 @@
 package agency.android.inbox.layout
 
+import agency.android.client.reading.Reading
 import agency.android.inbox.*
 import agency.android.inbox.item.*
 import androidx.compose.foundation.layout.*
@@ -29,7 +30,7 @@ class LayoutInteractionTest {
         var draft by mutableStateOf(ItemDraft(item.key))
         compose.setContent { InboxTheme {
             InboxLayoutScreen(selected, list = { layout ->
-                InboxScreen(InboxRead.Ready(fixtureInbox()), ui, { ui = it }, {}, { selected = true }, showExcerpt = layout.isSplit)
+                InboxScreen(inboxReading(fixtureInbox()), ui, { ui = it }, {}, { selected = true }, showExcerpt = layout.isSplit)
             }, item = { layout ->
                 InboxItemScreen(item, draft, true, { draft = it }, {}, { selected = false }, {}, {}, layout = layout)
             }, modifier = Modifier.width(width))
@@ -66,7 +67,7 @@ class LayoutInteractionTest {
         var ui by mutableStateOf(InboxListState())
         compose.setContent { InboxTheme {
             InboxLayoutScreen(true, list = { layout ->
-                InboxScreen(InboxRead.Ready(fixtureInbox()), ui, { ui = it }, {}, {}, showExcerpt = layout.isSplit)
+                InboxScreen(inboxReading(fixtureInbox()), ui, { ui = it }, {}, {}, showExcerpt = layout.isSplit)
             }, item = { layout ->
                 InboxItemScreen(item, ItemDraft(item.key), true, {}, {}, {}, {}, {}, layout = layout)
             }, modifier = Modifier.width(1000.dp), navigationBar = {
@@ -86,7 +87,7 @@ class LayoutInteractionTest {
 
     @Test fun anEmptySelectionDoesNotInventAnItemOrADeviceState() {
         compose.setContent { InboxTheme {
-            InboxLayoutScreen(false, list = { InboxScreen(InboxRead.Loading, InboxListState(), {}, {}, {}) },
+            InboxLayoutScreen(false, list = { InboxScreen(Reading.Loading, InboxListState(), {}, {}, {}) },
                 item = { error("There is no selection") }, modifier = Modifier.width(720.dp))
         } }
         compose.onNodeWithText("Open a request from the list.").assertIsDisplayed()
@@ -105,7 +106,7 @@ class LayoutInteractionTest {
         var ui by mutableStateOf(InboxListState())
         compose.setContent { InboxTheme {
             InboxLayoutScreen(selected, list = { layout ->
-                InboxScreen(InboxRead.Ready(snapshot), ui, { ui = it }, {}, { selected = true }, showExcerpt = layout.isSplit)
+                InboxScreen(inboxReading(snapshot), ui, { ui = it }, {}, { selected = true }, showExcerpt = layout.isSplit)
             }, item = { layout ->
                 InboxItemScreen(item, ItemDraft(item.key), true, {}, {}, { selected = false }, {}, {}, layout = layout)
             }, modifier = Modifier.width(390.dp))

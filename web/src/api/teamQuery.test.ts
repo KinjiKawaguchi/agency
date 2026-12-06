@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { sampleTeamView } from './teamview'
 import type { TeamSnapshot } from './clientApi'
 import { ApiError, type ApiClient } from './client'
-import { TEAM_FAILING_KEY, teamQuery, type TeamResult } from './queries'
+import { POLL_MS, TEAM_FAILING_KEY, TEAM_KEY, teamQuery, type TeamResult } from './queries'
 import { createQueryClient } from '../app/queryClient'
 
 const snapshot: TeamSnapshot = { view: sampleTeamView, viewer: 'owner', mine: [], waitingOnViewer: [], source: { kind: 'local' } }
@@ -74,4 +74,27 @@ describe('a team read', () => {
     await read(client, api)
     expect(client.getQueryData([...TEAM_FAILING_KEY, 'acme', 'app'])).toEqual({ error: null })
   })
+})
+
+describe('the poll of a team', () => {
+  /** How often the poll reads the team after a read that answered `status` (or the view). */
+  async function pollAfter(status: number | 'ok'): Promise<number | false | undefined> {
+    const client = createQueryClient([])
+    await read(client, apiAnswering([status]).api)
+    const query = client.getQueryCache().find({ queryKey: [...TEAM_KEY, 'acme', 'app'] })
+    const interval = teamQuery(apiAnswering(['ok']).api, 'acme', 'app').refetchInterval
+    if (typeof interval !== 'function' || query === undefined) throw new Error('the poll of a team is decided by what its read answered')
+    return interval(query as never)
+  }
+
+  it('reads again a team it read, and one whose failure may pass or may change', async () => {
+    expect(await pollAfter('ok')).toBe(POLL_MS)
+    expect(await pollAfter(503)).toBe(POLL_MS)
+    expect(await pollAfter(403)).toBe(POLL_MS)
+  })
+
+  it('does not read again a team the node said is not there', async () => {
+    expect(await pollAfter(404)).toBe(false)
+  })
+
 })

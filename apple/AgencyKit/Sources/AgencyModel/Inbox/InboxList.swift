@@ -128,6 +128,13 @@ public struct InboxList: Equatable, Sendable {
     }
     /// How many requests and changes to sign are shown (the requests of other people are not counted: they are not waiting for the owner).
     public var matchCount: Int { sections.filter { $0.key != .others }.reduce(0) { $0 + $1.count } }
+    /// The line under the conditions: none match, or how many do, and of how many in all. The total is the count of what the desk holds, so it is said only when every team
+    /// has been read (`isTotalKnown`); while a team could not be read, only the count that is known is said.
+    public func appliedLine(isTotalKnown: Bool) -> String {
+        if matchCount == 0 { return Ja.Inbox.noMatches }
+        return isTotalKnown ? Ja.Inbox.matches(matchCount, of: totalCount) : Ja.Inbox.matching(matchCount)
+    }
+
     /// Whether what the owner chose (a kind, words, a place, a drafter) is why nothing is shown: the screen then says so, and offers to take it off.
     public var isNarrowed: Bool { filter != .all || query.isActive }
 }

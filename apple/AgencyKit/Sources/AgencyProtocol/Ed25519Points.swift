@@ -10,7 +10,7 @@ import Foundation
 enum Ed25519Points {
     /// The values of `y` (little-endian, sign bit left out) of the eight points of small order, which are the 8-torsion points of the curve: `0` (the two of
     /// order 4), `1` (the identity), `p - 1` (the point of order 2) and `±c` (the four of order 8), with `p = 2^255 - 19`.
-    private static let smallOrderY: [[UInt8]] = [
+    static let smallOrderY: [[UInt8]] = [
         [UInt8](repeating: 0, count: 32),
         [1] + [UInt8](repeating: 0, count: 31),
         [0xec] + [UInt8](repeating: 0xff, count: 30) + [0x7f],
@@ -20,6 +20,7 @@ enum Ed25519Points {
 
     /// Refuses the 32 bytes of an Ed25519 key that a node refuses.
     static func check(_ key: Data) throws {
+        guard key.count == 32 else { throw DeviceKeyError.malformedKey }
         var y = [UInt8](key)
         y[31] &= 0x7f
         // `y` is at least `p` (`ed ff … ff 7f` and up): the curve's decoder reduces it, so the text is another way to write the point with `y - p`.
@@ -29,9 +30,9 @@ enum Ed25519Points {
         if isUnreduced { throw DeviceKeyError.notCanonical }
     }
 
+    /// The bytes a hex text writes; a digit that is none is left out, which the length of every constant above is tested against.
     private static func bytes(_ hex: String) -> [UInt8] {
-        stride(from: 0, to: hex.count, by: 2).map {
-            UInt8(hex[hex.index(hex.startIndex, offsetBy: $0)...][..<hex.index(hex.startIndex, offsetBy: $0 + 2)], radix: 16)!
-        }
+        let digits = Array(hex)
+        return stride(from: 0, to: digits.count - 1, by: 2).compactMap { UInt8(String(digits[$0...$0 + 1]), radix: 16) }
     }
 }

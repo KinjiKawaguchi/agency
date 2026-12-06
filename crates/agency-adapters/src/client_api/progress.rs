@@ -3,6 +3,7 @@
 //! says which nodes the owner works on.
 use super::{refuse, respond, ClientApi, Route, Shared};
 use agency_core::progress::org_progress;
+use agency_core::project_progress::projects_progress;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -12,13 +13,21 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 const PROGRESS: &str = "/api/orgs/{org}/progress";
+const BY_PROJECT: &str = "/api/orgs/{org}/progress/projects";
 
-pub(super) const ROUTES: &[Route] = &[Route::get(PROGRESS)
-    .reported()
-    .owner_only("only the node's owner may read the org's progress")];
+pub(super) const ROUTES: &[Route] = &[
+    Route::get(PROGRESS)
+        .reported()
+        .owner_only("only the node's owner may read the org's progress"),
+    Route::get(BY_PROJECT)
+        .reported()
+        .owner_only("only the node's owner may read the org's progress"),
+];
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
-    Router::new().route(PROGRESS, get(get_progress))
+    Router::new()
+        .route(PROGRESS, get(get_progress))
+        .route(BY_PROJECT, get(get_projects_progress))
 }
 
 /// The progress of an org over the last `days` days (default 7, at most 90).
@@ -37,6 +46,19 @@ async fn get_progress(
         let mut progress = org_progress(&api.node, &org, days).await?;
         crate::budget::plan_progress(&api.node, &org, &mut progress).await?;
         Ok(progress)
+    };
+    respond(result.await)
+}
+
+/// How far each project of the org moved in the last 24 hours, in five windows (docs/protocol.md, "Progress by
+/// project").
+async fn get_projects_progress(
+    axum::extract::State(api): Shared,
+    Path(org): Path<String>,
+) -> Response {
+    let result = async {
+        let org = super::parse_id(&org)?;
+        projects_progress(&api.node, &org).await
     };
     respond(result.await)
 }

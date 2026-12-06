@@ -19,6 +19,12 @@ pub fn key(seed: u8) -> AccountKey {
 /// Grants the key of `seed` to `name` of acme/`team` on `running`'s node, for 30 days, as `agency agent-key add` does,
 /// and moves its clock past the start, since a node takes no call signed less than `AHEAD_SECONDS` after it started.
 pub fn grant_in(running: &Running, team: &str, seed: u8, name: &str) {
+    grant_from(running, team, seed, name, &[]);
+}
+
+/// As `grant_in`, for a grant that takes calls only from `callers` (`agency agent-key add --from`), or from anywhere when
+/// it names none.
+pub fn grant_from(running: &Running, team: &str, seed: u8, name: &str, callers: &[&str]) {
     agent_keys::add_grant(
         &DataDir::new(running.data_dir()),
         NewGrant {
@@ -27,6 +33,7 @@ pub fn grant_in(running: &Running, team: &str, seed: u8, name: &str) {
             participant: name.into(),
             public_key: key(seed).public(),
             days: 30,
+            callers: callers.iter().map(|&caller| caller.to_owned()).collect(),
         },
         running.node.now(),
     )
