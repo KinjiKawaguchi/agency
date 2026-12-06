@@ -49,15 +49,37 @@ Without `--dir`, `agency` keeps its data in `$AGENCY_DIR`, or in `~/.agency` whe
 
 Instead of building from source, use a release build. Each release has a build for macOS on Apple silicon (`arm64`) only, and builds for Linux on `x86_64` and `arm64` (`uname -m` says `x86_64` or, on Linux, `aarch64` for arm64). A Mac with an Intel processor has no release build: [build from source](#build-from-source). Linux builds need glibc 2.34 or later; Debian 12 or later and Ubuntu 22.04 or later can install the Debian package. [releasing.md](releasing.md) says how releases are made.
 
+#### Check who built the file
+
+Each release lists the SHA-256 of every file it holds in `SHA256SUMS`, and the release workflow of this repository signs that list (Sigstore: no key is kept anywhere, and you check the signature with [cosign](https://docs.sigstore.dev/cosign/)). The `.sha256` file beside a download only tells you that the download is whole: whoever can change a file of a release can change that file too. The signed list tells you who built the file and that it is the one the release holds. Set the three values for what you downloaded (`<owner>/<repo>` is this repository), download the list and its signature with the file, and run the checks:
+
+```sh
+repo=<owner>/<repo>
+tag=v1.2.3                                  # the release
+file=agency-1.2.3-linux-x86_64.tar.gz       # the file you downloaded
+gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/release\.yml@refs/heads/main\$" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref refs/heads/main
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # shasum -a 256 -c on macOS
+```
+
+The check names this repository and its `main` as the run that signed, besides the workflow. A pass prints `Verified OK` (cosign), the line `# agency release v1.2.3` with your tag, and `<file>: OK`. If a command prints something else, prints nothing, or fails, do not install the file. The second line names the release the signed list was made for: it must be the version you downloaded, so that the list of an older release put beside the files of a newer one is found. cosign 2 needs `--new-bundle-format` on `verify-blob` ([releasing.md](releasing.md), "Checking a release").
+
+The macOS build is not made by the release workflow: it is not in `SHA256SUMS` and has no signature, and its `.sha256` only tells you that the download is whole. To know who built what you run on a Mac, [build from source](#build-from-source).
+
 #### Debian package (Linux)
 
 On Debian and its derivatives, install the package for your architecture first. It installs `agency` at `/usr/bin/agency` and these guides and licenses at `/usr/share/doc/agency/`; it does not install a system service or create a user.
 
-1. Download the `.deb` and its `.sha256` from the release. With the GitHub CLI: `gh release download <tag> --repo <this repository> --pattern 'agency_*_<arch>.deb*'`, where `<arch>` is `amd64` or `arm64`.
-2. Check and install it:
+1. Download the `.deb` from the release (the check above downloads it with the list: `file=agency_<version>_<arch>.deb`, where `<arch>` is `amd64` or `arm64`).
+2. Check it as above, then install it:
 
 ```sh
-sha256sum -c agency_*.deb.sha256
 sudo apt install ./agency_*.deb
 agency --version
 ```
@@ -67,11 +89,10 @@ Installing a newer downloaded package with `sudo apt install ./agency_*.deb` upg
 
 #### Tarball (macOS or Linux)
 
-1. Download the tarball for your machine and its `.sha256` from the release. With the GitHub CLI: `gh release download <tag> --repo <this repository> --pattern 'agency-*-<os>-<arch>.tar.gz*'`, where `<os>` is `macos` or `linux`.
-2. Check and unpack it, and install the binary the way the previous section does:
+1. Download the tarball for your machine from the release (the check above downloads it with the list: `file=agency-<version>-<os>-<arch>.tar.gz`, where `<os>` is `macos` or `linux`).
+2. Check it as above (for a Linux tarball), then unpack it and install the binary the way the previous section does:
 
 ```sh
-shasum -a 256 -c agency-*.tar.gz.sha256   # sha256sum -c on Linux
 tar xzf agency-*.tar.gz
 mkdir -p ~/.local/bin
 cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.local/bin/agency

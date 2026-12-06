@@ -221,6 +221,10 @@ unattached="$(job_block "$release" unattached)"
 require "the 'unattached' job of release.yml does not refuse a run with a tag that is not from main: its signature would carry an identity that the release's check refuses." "$unattached" '[ "$REF" = refs/heads/main ]'
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'unattached' job of release.yml does not refuse a release that already has files: a build would replace files that were already downloaded and checked." "$unattached" '[ "$files" -eq 0 ]'
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'unattached' job of release.yml does not refuse a tag that is not v<major>.<minor>.<patch>: the tags of the other apps would attach a node release's files, under the signature that the release's check accepts." "$unattached" '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'attach' job of release.yml does not give its tag to the checksums (scripts/release/checksums.sh dist \"\$TAG\"): the signed list would not say which release it was made for." "$attach" 'scripts/release/checksums.sh dist "$TAG"'
 require "the 'resolve' job of release.yml does not wait for the 'unattached' job (needs), so a release's files could be built and attached again." "$release_resolve" "needs: unattached"
 require "release.yml's run by hand (workflow_dispatch) has no 'tag' input, so the files of a release whose build failed cannot be built again from main." "$(job_block "$release" workflow_dispatch)" "      tag:"
 
