@@ -6,6 +6,7 @@ import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
 import { createTestNode, TEST_DEVICE } from '../test/testDevice'
 import { act } from '@testing-library/react'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 /** A browser whose window is as wide as the queries asked for say. */
 function stubMatchMedia(matching: readonly string[]): void {
@@ -114,7 +115,7 @@ describe('the counts on the entries', () => {
     await screen.findByRole('heading', { level: 1, name: 'Units' })
     expect(badgeOf(entry(main, 'Settings'))).toBeNull()
     const key = await deviceKeyOf(await generateKeyPair())
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
     window.dispatchEvent(new Event('visibilitychange'))
     const link = await within(main).findByRole('link', { name: 'Settings, 1 waiting to be approved' })
     expect(badgeOf(link)?.textContent).toBe('1')
@@ -184,9 +185,9 @@ describe('the approvals count', () => {
     renderApp({ path: '/org', node, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await screen.findByRole('heading', { level: 1, name: 'Units' })
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'This one', publicKey: TEST_DEVICE.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'This one', publicKey: TEST_DEVICE.publicKey })
     const other = await deviceKeyOf(await generateKeyPair())
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Laptop', publicKey: other.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: other.publicKey })
     window.dispatchEvent(new Event('visibilitychange'))
     await within(main).findByRole('link', { name: /^Settings, \d+ waiting to be approved$/ })
     expect(within(main).getByRole('link', { name: /^Settings, / }).getAttribute('aria-label')).toBe('Settings, 1 waiting to be approved')

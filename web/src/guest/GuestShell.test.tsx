@@ -8,6 +8,7 @@ import { currentQueryClient, memoryKeyStore, refreshQueries, renderApp } from '.
 import { settledDeviceKey } from '../device/useDeviceKey'
 import { guestOf } from './provisional'
 import { isGuestPage } from './useStanding'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const GUEST = { member: 'carol', label: 'Carol' }
 const PROPOSAL = 'Add a second frontend agent'
@@ -29,7 +30,7 @@ function guestNode() {
 async function enrol(node: ReturnType<typeof createMockNode>, keyStore: ReturnType<typeof memoryKeyStore>): Promise<string> {
   const held = await settledDeviceKey(keyStore)
   if (held.status !== 'ready') throw new Error('no key')
-  await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
   node.addDeviceFromTerminal(held.key.pairingCode)
   return `d-${held.key.pairingCode.replaceAll('-', '')}`
 }
