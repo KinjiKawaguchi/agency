@@ -93,6 +93,17 @@ class TheHit(unittest.TestCase):
         self.assertTrue(kept.rstrip().splitlines()[-1].startswith('touch '), 'the marker is the last thing the saving job writes')
         self.assertIn('"$NATIVE_OUTPUT_DIR/host/complete"', kept.rstrip().splitlines()[-1])
 
+    def test_what_the_probe_writes_beside_the_generated_kotlin_is_not_compiled_by_this_job(self) -> None:
+        # The entry holds the whole `generated` directory because the probe of native-protocol-16k reads its own vectors from it; the protocol module of this job
+        # compiles every file in it, and a file of the probe there does not compile without the probe's classes.
+        fixtures = (ROOT / 'android/protocol-probe/tools/fixtures.py').read_text()
+        written = re.search(r'output / "generated/(org/example/protocolprobe)/PublicVectors\.kt"', fixtures).group(1)
+        script = self.HIT['run']
+        removal = 'rm -rf "$ANDROID_OUTPUT_DIR/gradle/protocol-native/generated/%s"' % written
+        self.assertIn(removal, script)
+        self.assertLess(script.index('cp -a'), script.index(removal))
+        self.assertLess(script.index(removal), script.index("echo 'hit=true'"))
+
     def test_the_rust_cache_is_restored_only_on_a_miss_and_never_saved_by_this_job(self) -> None:
         build = next(one for one in INBOX if one.get('uses') == './.github/actions/setup-rust' and 'shared-key' in one['with'])
         self.assertEqual(build['if'], "steps.cached.outputs.hit != 'true'")

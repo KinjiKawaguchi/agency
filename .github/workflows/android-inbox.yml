@@ -104,6 +104,8 @@ jobs:
           if [ -e "$NATIVE_OUTPUT_DIR/host/complete" ]; then
             mkdir -p "$ANDROID_OUTPUT_DIR/gradle/protocol-native"
             cp -a "$NATIVE_OUTPUT_DIR/host/host-libs" "$NATIVE_OUTPUT_DIR/host/generated" "$ANDROID_OUTPUT_DIR/gradle/protocol-native/"
+            # The probe of the 16 KB job keeps its own test vectors beside the generated Kotlin (android/protocol-probe/tools/fixtures.py): they are not the protocol's.
+            rm -rf "$ANDROID_OUTPUT_DIR/gradle/protocol-native/generated/org/example/protocolprobe"
             echo 'ORG_GRADLE_PROJECT_protocolNativePrebuilt=true' >> "$GITHUB_ENV"
             echo 'hit=true' >> "$GITHUB_OUTPUT"
             echo "The native outputs of $NATIVE_KEY come from the cache: no Rust build in this run." | tee -a "$GITHUB_STEP_SUMMARY"
