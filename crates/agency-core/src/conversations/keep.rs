@@ -59,6 +59,7 @@ fn check_waiting(node: &Node, org: &Id, team: &Id) -> Result<()> {
     let waiting = node
         .store()
         .pending_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .filter(|parcel| matches!(&parcel.body, ParcelBody::Message(kept) if &kept.body.org == org && &kept.body.team == team))
         .count();
@@ -136,6 +137,7 @@ fn already_kept(
     let pending = node
         .store()
         .pending_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id);
     if let Some(parcel) = pending {
@@ -148,6 +150,7 @@ fn already_kept(
     let refused = node
         .store()
         .refused_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id);
     if let Some(parcel) = refused {

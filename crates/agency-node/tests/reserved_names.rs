@@ -58,7 +58,7 @@ async fn a_join_named_as_a_runtime_reserves_is_not_held_for_a_root_that_asks_for
     let refused = join(&owner.node, &link, |_| true).await;
     assert!(refused.is_err(), "{refused:?}");
     assert!(
-        alice.node.store().pending_roots().is_empty(),
+        alice.node.store().pending_roots().unwrap().is_empty(),
         "nothing waits for the root"
     );
 }

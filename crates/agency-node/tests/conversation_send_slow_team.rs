@@ -79,7 +79,7 @@ async fn a_message_is_handed_over_while_another_teams_runtime_holds_its_own() {
         "web's runtime still holds its own"
     );
     let is_waiting = |id: &agency_proto::EnvelopeId| {
-        pending(&alice.node).iter().any(
+        pending(&alice.node).unwrap().iter().any(
             |parcel| matches!(&parcel.body, ParcelBody::Message(signed) if signed.body.id == *id),
         )
     };
