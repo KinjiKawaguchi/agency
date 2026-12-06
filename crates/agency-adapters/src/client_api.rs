@@ -56,6 +56,7 @@ mod plugins;
 mod progress;
 mod push;
 mod route;
+mod talk_custody_changes;
 mod targets;
 mod telemetry;
 mod tickets;
@@ -173,7 +174,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 24] = [
+const PARTS: [&[Route]; 25] = [
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -198,6 +199,7 @@ const PARTS: [&[Route]; 24] = [
     plugins::ROUTES,
     targets::ROUTES,
     unit_budget_changes::ROUTES,
+    talk_custody_changes::ROUTES,
 ];
 
 /// Every route behind the guard, as declared.
@@ -273,6 +275,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(plugins::routes())
         .merge(targets::routes())
         .merge(unit_budget_changes::routes())
+        .merge(talk_custody_changes::routes())
         .merge(test_routes())
         // After routing, for every route above: a local agent's write reaches only a route that declares it.
         .route_layer(middleware::from_fn(admission::confirm_local_agent))

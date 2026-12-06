@@ -254,6 +254,7 @@ impl PendingRootChange {
             value: desk.value,
             by: desk.by,
             weekly_budget_usd: desk.weekly_budget_usd,
+            custody: desk.custody,
             what: self.what(),
             received_at: self.received_at.clone(),
         }
@@ -543,19 +544,20 @@ pub fn cannot_sign_here(
     current: &SignedOrg,
     one: &PendingRootChange,
 ) -> Option<&'static str> {
-    let needs_presence = match &one.change {
-        RootChange::Device { change } => {
-            agency_proto::device::custody_needs_presence(&current.body, change).is_some()
-        }
-        RootChange::Join { .. }
-        | RootChange::ClaimSeat { .. }
-        | RootChange::Owner(_)
-        | RootChange::Unit { .. } => false,
+    let why = match &one.change {
+        RootChange::Device { change } => agency_proto::device::custody_needs_presence(&current.body, change)
+            .map(|_| {
+                "it adds or removes a key held apart from files, which is signed only after the platform's presence check, \
+                 and this node signs its root versions without one: sign it where the org's root key is in the keychain"
+            }),
+        // A browser key must never widen who writes to agents: the same presence as a device's custody.
+        RootChange::Owner(change) => change.needs_presence(&current.body).then_some(
+            "it lets browsers write to a team's agents, which is signed only after the platform's presence check, and \
+             this node signs its root versions without one: sign it where the org's root key is in the keychain",
+        ),
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Unit { .. } => None,
     };
-    (needs_presence && !must_hold(node, current)).then_some(
-        "it adds or removes a key held apart from files, which is signed only after the platform's presence check, and this \
-         node signs its root versions without one: sign it where the org's root key is in the keychain",
-    )
+    why.filter(|_| !must_hold(node, current))
 }
 
 fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {
