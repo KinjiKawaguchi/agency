@@ -108,6 +108,12 @@ if mine; then
   [ "$status" -eq 0 ] || fail "a comment after the setting fails the check: $output"
 fi
 
+spawn broken "a Linux or macOS build of a run with no tag keeps the name of a release's file" release.yml '0,/pr-unverified-/s//unverified-/' "release.yml names 1 of its 2 installer uploads pr-unverified"
+spawn broken "the Android build of a run with no tag keeps the name of a release's file" release-android.yml 's/pr-unverified-/unverified-/' "release-android.yml names 0 of its 1 installer uploads pr-unverified"
+spawn broken "the desktop build of a run with no tag keeps the name of a release's file" release-desktop.yml 's/pr-unverified-/unverified-/' "release-desktop.yml names 0 of its 1 installer uploads pr-unverified"
+spawn broken "a Linux or macOS build of a run with no tag is kept 30 days" release.yml '0,/retention-days: .*inputs.tag/s//retention-days: 30 #/' "release.yml keeps 1 of its 2 installer uploads for one day"
+spawn broken "the Android build of a run with no tag is kept 30 days" release-android.yml 's/retention-days: \$.*inputs.tag.*/retention-days: 30/' "release-android.yml keeps 0 of its 1 installer uploads for one day"
+spawn broken "an upload of the desktop workflow is kept 30 days whatever the run" release-desktop.yml '0,/retention-days: 1$/s//retention-days: 30/' "release-desktop.yml keeps an upload for 30 days whatever the run"
 spawn broken "the SBOM script is not run" release-sbom.yml 's|scripts/release/sbom.sh|true|' "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh"
 spawn broken "the SBOM job is gone from the release workflow" release.yml '/^  sbom:/,/^  # Attaches the builds/{/^  sbom:/d;/^  # Attaches the builds/!d}' "release.yml has no job 'sbom'"
 spawn broken "the release workflow does not call release-sbom.yml" release.yml 's|uses: ./.github/workflows/release-sbom.yml|uses: ./.github/workflows/other.yml|' "release.yml has no job 'sbom' that calls release-sbom.yml"
