@@ -45,7 +45,7 @@ struct KeyMoveWiringGuardTests {
     func earlierRow() throws {
         let session = try Self.collapsed("Shared/Native/NativeSession.swift")
         #expect(session.contains("let earlierKey = signer != nil && protection.kind != .biometryAlone ? SecureEnclaveSigner.earlierPublicKey(host: homeNode.host) : nil"))
-        #expect(session.contains("ownKey: signer.publicKey, earlierKey: earlierKey, remover: sender"))
+        #expect(session.contains("ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, remover: sender"))
         let signer = try Self.collapsed(Self.signer)
         #expect(signer.contains("try? service.read(account: KeyKind.biometryAlone.account(host: host))"), "the earlier key is read from the earlier kind's account, which only the move deletes")
     }

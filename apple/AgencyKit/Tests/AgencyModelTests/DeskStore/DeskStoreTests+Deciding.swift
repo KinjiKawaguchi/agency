@@ -212,6 +212,8 @@ extension DeskStoreTests {
         await store.send(.answer("x"), for: first)
         #expect(store.needsSignIn)
         #expect(store.draft(for: first).text == "x")
+        #expect(store.sendFailures[first] == Ja.Outbox.signInEndedUnsent, "nothing was signed or kept, so it promises no send: the owner decides again")
+        #expect(store.outbox.entries.isEmpty, "nothing is kept to be sent after the sign-in")
     }
 
     @Test("a reply the request does not allow is refused before anything is signed")

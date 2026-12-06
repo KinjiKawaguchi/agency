@@ -1,5 +1,5 @@
 // Mutation testing of the lines a pull request changes in the client: Stryker runs on those lines only, and the survivors are named in the
-// summary of the run. Report only unless MUTATION_BLOCKING=1, which fails the run when a mutant survived.
+// summary of the run. With MUTATION_BLOCKING=1 (the pull request's run sets it) a survivor fails the run; without it a survivor is only reported.
 // MUTATION_BASE is the branch the pull request goes to (default: origin/$GITHUB_BASE_REF, else origin/main); MUTATION_MOST_LINES caps the run.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -21,7 +21,7 @@ const say = (text: string): void => {
 const diff = execFileSync('git', ['diff', '-U0', '--relative', '--no-color', `${base}...HEAD`, '--', 'src'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
 const selection = select(addedRanges(diff), mostLines)
 if (selection.mutate.length === 0) {
-  say("### Mutation testing of the web client's changed lines (report only)\n\nThis pull request changes no source line of the client that a test could pin.")
+  say("### Mutation testing of the web client's changed lines\n\nThis pull request changes no source line of the client that a test could pin.")
   process.exit(0)
 }
 

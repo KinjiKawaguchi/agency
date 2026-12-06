@@ -205,6 +205,68 @@ async fn a_list_the_rule_refuses_and_a_setting_the_org_has_are_refused_at_once()
     assert!(held_ids(&alice).is_empty());
 }
 
+#[tokio::test]
+async fn a_team_the_org_says_nothing_of_starts_from_the_hardware_whatever_this_node_says() {
+    let (alice, _, browser) = ready().await;
+    alice
+        .node
+        .update_config(|config| {
+            let team = config.teams[0].clone();
+            config.teams[0] = team.with_talk_custody(BROWSERS.to_vec());
+        })
+        .unwrap();
+    assert_eq!(send(&alice, &browser).await, Ok(Accepted::Applied), "the node's own is read while the org says nothing");
+    let answer = set(&alice, &BROWSERS).unwrap();
+    assert!(matches!(answer, RootAnswer::Pending(_)), "adding browsers to the default needs presence, not to this node's");
+    assert_eq!(held_ids(&alice).len(), 1);
+}
+
+fn status_of(alice: &Running) -> String {
+    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+fn talk_lines(status: &str) -> Vec<&str> {
+    status.lines().filter(|line| line.contains("talk.custody")).collect()
+}
+
+fn node_says(alice: &Running, custody: Vec<Custody>) {
+    alice
+        .node
+        .update_config(|config| {
+            let team = config.teams[0].clone();
+            config.teams[0] = team.with_talk_custody(custody.clone());
+        })
+        .unwrap();
+}
+
+#[tokio::test]
+async fn status_names_the_team_whose_setting_the_org_overrides_and_only_then() {
+    let (alice, _, _) = ready().await;
+    node_says(&alice, BROWSERS.to_vec());
+    assert_eq!(talk_lines(&status_of(&alice)), Vec::<&str>::new(), "the org says nothing: the node's is read");
+    set(&alice, &[Custody::Hardware]).unwrap();
+    assert_eq!(
+        talk_lines(&status_of(&alice)),
+        [r#"  teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]; take it out of config.json"#]
+    );
+    node_says(&alice, vec![Custody::Hardware]);
+    assert_eq!(talk_lines(&status_of(&alice)), Vec::<&str>::new(), "the two agree");
+}
+
+#[tokio::test]
+async fn status_says_why_messages_are_off_when_the_nodes_setting_is_wrong() {
+    let (alice, _, _) = ready().await;
+    node_says(&alice, vec![]);
+    let status = status_of(&alice);
+    let off: Vec<&str> = status.lines().filter(|line| line.starts_with("  The owner's messages to its agents are off: ")).collect();
+    assert_eq!(off.len(), 1, "{status}");
+    assert!(off[0].contains("custody is empty"), "{}", off[0]);
+    node_says(&alice, BROWSERS.to_vec());
+    assert!(!status_of(&alice).contains("messages to its agents are off"));
+}
+
 // The route.
 
 async fn call(running: &Running, path: &str, email: &str, body: Option<Value>) -> (u16, Value) {

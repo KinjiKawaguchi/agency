@@ -26,9 +26,9 @@ REMOTE_CALL = re.compile(r'([^/@]+/[^/@]+)/\.github/workflows/([^/@]+)@.+')
 FORBIDDEN_STEP_WORDS = ('docker', 'sudo', 'apt-get', 'apt ')
 READ_LEVELS = frozenset({'read', 'none'})
 # Release and publish: hosted whatever the rules above say. Whole workflows, and single jobs of workflows that also hold other jobs.
-NEVER_HOSTED_FILES = frozenset({'sbom.yml', 'resolve-ref.yml', 'release-snapshot.yml'})
+NEVER_HOSTED_FILES = frozenset({'release-sbom.yml', 'release-resolve-ref.yml', 'release-snapshot.yml'})
 NEVER_HOSTED_JOBS = frozenset({
-    ('android-release.yml', 'build'), ('desktop-release.yml', 'crate'), ('desktop-release.yml', 'sign-windows'),
+    ('release-android.yml', 'build'), ('release-desktop.yml', 'crate'), ('release-desktop.yml', 'sign-windows'),
     ('android-play-internal.yml', 'verify'), ('repo.yml', 'release-snapshot'),
 })
 LOCAL_CALL_PREFIX = './.github/workflows/'
