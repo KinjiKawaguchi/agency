@@ -12,8 +12,8 @@ const keys = [
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
-  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.failedNote',
-  'decided.retryingNow', 'decided.refusedLead', 'decided.notReached', 'decided.expired',
+  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote',
+  'decided.retryingNow', 'decided.refusedLead', 'decided.expired',
   'decided.unconfirmed', 'decided.signInEnded',
   'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
   'explanation.changed', 'explanation.changedRead',
@@ -33,15 +33,6 @@ const templates = {
   'detail.from': ['{name}', '{when}'], 'box.commentLabel': ['{from}'],
   'box.decideWith': ['{option}'], 'box.replyWith': ['{option}'],
   'thread.showOlder': ['{count}'], 'thread.chose': ['{choice}'], 'thread.readDocument': ['{characters}'],
-}
-// Native decision states without a shared web wording entry.
-const decisionWords = {
-  "en": {
-    "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
-  },
-  "ja": {
-    "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
-  }
 }
 // The count sentence above the list, which the web no longer draws (#2028): the app keeps it in these words until its own screen drops it.
 const nativeTemplates = {
@@ -82,7 +73,7 @@ for (const locale of ['en', 'ja']) {
     ...rootWords,
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],
-    ...Object.entries(decisionWords[locale]),
+    ['recent.underMinute', desk.match(/underMinute: '([^']+)'/)?.[1]],
     ['decided.refused', desk.match(/refusedDetail: [^\n]+=> `([^`]+)`/)?.[1]?.replace('${reason}', '{reason}')],
     // The same confirmation refers to this native app rather than the web browser.
     ['confirm.hint', inbox.confirm.hint.replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],

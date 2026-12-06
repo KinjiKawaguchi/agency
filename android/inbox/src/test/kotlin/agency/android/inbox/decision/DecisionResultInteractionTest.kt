@@ -57,7 +57,7 @@ class DecisionResultInteractionTest {
 
     @Test fun unreachableRetriesTheSameCommandButExpiresBeforeCallingTheHostAgain() {
         var calls = emptyList<DecisionAttempt>()
-        show { calls = calls + it; DecisionResult.Retryable(signedAt) }
+        show { calls = calls + it; DecisionResult.Retryable(signedAt, retryAfterSeconds = 3_600) }
         compose.onNodeWithContentDescription("Send again: Release the update?").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(2, calls.size); assertEquals(calls[0].command, calls[1].command) }
         compose.runOnIdle { now = signedAt.plusSeconds(DECISION_MAX_AGE_SECONDS + 1) }
@@ -130,7 +130,7 @@ class DecisionResultInteractionTest {
     @Test fun failedHostDiscardKeepsTheRowAndDraftUntilCleanupSucceeds() {
         var cleanupWorks = false
         var callbacks = 0
-        show(onDiscard = { callbacks++; if (!cleanupWorks) error("private storage detail") }) { DecisionResult.Retryable(signedAt) }
+        show(onDiscard = { callbacks++; if (!cleanupWorks) error("private storage detail") }) { decisionHttpFailure(409, "not allowed", signedAt) }
         compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, callbacks); assertEquals(1, session.state.recent.size); cleanupWorks = true }
         compose.onNodeWithText("private storage detail", substring = true).assertDoesNotExist()

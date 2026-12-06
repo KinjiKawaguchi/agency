@@ -101,7 +101,7 @@ class ReadableTimeCriteriaTest {
         val recent = RecentDecision(command, item, draft,
             result = DecisionResult.Refused(DecisionReason.fromNode(reason, 409)))
         val words = InboxWords.forLanguage("en")
-        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), false, words, true, {}, {}) } }
+        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), emptyList(), false, words, true, {}, {}) } }
         compose.onNodeWithText(words.text("decided.refusedLead")).assertExists()
         compose.onNodeWithText("First line?Second line").assertExists()
         absentFromSemantics(reason)
@@ -119,7 +119,7 @@ class ReadableTimeCriteriaTest {
             result = DecisionResult.Retryable(Instant.parse(valid), kind = RetryKind.SIGN_IN))
         val second = first.copy(command = command.copy(id = "decision-2"))
         val words = InboxWords.forLanguage("en")
-        compose.setContent { InboxTheme { RecentDecisions(listOf(first, second), false, words, true, {}, {}) } }
+        compose.setContent { InboxTheme { RecentDecisions(listOf(first, second), emptyList(), false, words, true, {}, {}) } }
         compose.onAllNodesWithText(words.text("decided.signInEnded")).assertCountEquals(1)
     }
 
@@ -132,7 +132,7 @@ class ReadableTimeCriteriaTest {
         val recent = RecentDecision(command, item, draft,
             result = DecisionResult.Retryable(Instant.parse(valid), DecisionReason.fromNode(reason, 503)))
         val words = InboxWords.forLanguage("en")
-        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), false, words, true, {}, {}) } }
+        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), emptyList(), false, words, true, {}, {}) } }
         compose.onNodeWithText("First line?Second line").assertExists()
         absentFromSemantics(reason)
         assertEquals(reason, (recent.result as DecisionResult.Retryable).reason?.text)

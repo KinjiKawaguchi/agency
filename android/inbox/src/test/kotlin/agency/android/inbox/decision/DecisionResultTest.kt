@@ -32,6 +32,23 @@ class DecisionResultTest {
         }
     }
 
+    @Test fun aDecisionThatDidNotReachTheNodeWaitsTheWebsStepsOrWhatTheNodeAskedUpToAnHour() {
+        assertEquals(listOf(5L, 15L, 60L, 300L, 300L, 300L), (1..6).map { retryWait(it, null).seconds })
+        assertEquals(30L, retryWait(1, 30).seconds)
+        assertEquals(60L, retryWait(3, 30).seconds)
+        assertEquals(3_600L, retryWait(1, 7_200).seconds)
+        assertEquals(5L, retryWait(1, 0).seconds)
+        val sent = sent()
+        val waiting = sent.state.complete(sent.attempt!!, decisionHttpFailure(503, "busy", at, 120), at).recent.single()
+        assertEquals(at.plusSeconds(120), waiting.nextTryAt)
+        assertEquals(at.plusSeconds(5), sent.state.complete(sent.attempt!!, DecisionResult.Retryable(at), at).recent.single().nextTryAt)
+        assertNull(sent.state.complete(sent.attempt!!, decisionHttpFailure(401, null, at), at).recent.single().nextTryAt)
+        assertNull(sent.state.complete(sent.attempt!!, decisionHttpFailure(409, "closed", at, 120), at).recent.single().nextTryAt)
+        val again = sent.state.complete(sent.attempt!!, DecisionResult.Retryable(at), at).retry(waiting.command.id, true, at)
+        assertNull(again.state.recent.single().nextTryAt)
+        assertEquals(at.plusSeconds(15), again.state.complete(again.attempt!!, DecisionResult.Retryable(at), at).recent.single().nextTryAt)
+    }
+
     @Test fun transientStatusesAndUnreachableKeepTheExactCommandForRetry() {
         val results = listOf(DecisionResult.Retryable(at)) + listOf(408, 425, 429, 500, 503, 599)
             .map { decisionHttpFailure(it, "Try later", at) }

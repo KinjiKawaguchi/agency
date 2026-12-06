@@ -100,12 +100,13 @@ class HttpTransportTest {
                     "/api/about" -> about
                     "/api/me" -> fixture("me")
                     "/api/orgs/acme/teams/app/view" -> fixture("team-snapshot-local")
+                    "/api/decisions" -> fixture("decision-log")
                     else -> error("Unexpected fixture path")
                 })
             }
             server.start()
             assertEquals(listOf("Make a key?", "Ship it?"), client.inbox().requests.map { it.request.title })
-            assertEquals(3, reads.get())
+            assertEquals(4, reads.get())
         }
     }
 
