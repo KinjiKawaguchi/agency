@@ -185,12 +185,12 @@ fn malformed_ids_agents_and_cursors_are_refused() {
 fn an_entry_of_a_kind_the_node_does_not_know_is_left_out_not_refused() {
     let mut newer = sample();
     newer["entries"].as_array_mut().unwrap().push(
-        json!({ "id": "c-0006", "at": "2026-11-29T14:00:01Z", "kind": "read",
+        json!({ "id": "c-0007", "at": "2026-11-29T14:30:01Z", "kind": "read",
         "member": "owner", "participant": "lead" }),
     );
     let newer = feed(newer);
     assert_eq!(newer.check(&id("acme"), &id("app"), 100), Ok(()));
-    assert_eq!(newer.known_entries().count(), 5);
+    assert_eq!(newer.known_entries().count(), 6);
 }
 
 fn agent(talk_with: Option<&str>, kind: PersonKind) -> PersonStatus {
