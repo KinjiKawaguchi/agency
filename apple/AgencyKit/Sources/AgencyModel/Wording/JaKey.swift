@@ -68,6 +68,42 @@ extension Ja {
             public static let cannotDecide = "このアプリの鍵がなくなったため、決定はできません。読むことはできます。新しい鍵を作ってください。"
         }
 
+        /// Moving a key made to take Face ID alone to one that takes Face ID or the passcode (`KeyMover`).
+        public enum Move {
+            public static let title = "鍵を、パスコードでも使える形に移す"
+            public static let explain = "いまの鍵は、Face ID だけで使う形です。Face ID かパスコードで使える新しい鍵を作り、いまの鍵でそれを追加してから、いまの鍵を外します。途中で、いまの鍵の確認が出ます。ノードに受け取られるまで、いまの鍵を使い続けます。"
+            public static let button = "鍵を移す"
+            public static let confirm = "移す"
+            public static let moving = "移しています…"
+            public static let otherKeyKept = "別の鍵がすでに保存されているため、移せません。アプリを開き直してください。"
+            public static let noRequest = "新しい鍵の追加の申し込みが、ノードの一覧に見当たりません"
+            public static let moved = "鍵を移しました。この鍵は、Face ID かパスコードで使えます。"
+            public static func earlierKept(_ reason: String) -> String {
+                "新しい鍵に移しましたが、前の鍵を外せませんでした: \(reason)。前の鍵は一覧に残っています。一覧から外してください。"
+            }
+            public static let additionNotTaken = "新しい鍵の追加が、まだノードに受け取られていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまでは、いまの鍵を使います。"
+            /// Said after the earlier key could not sign: the new key's code, and the two ways to add it without the earlier key.
+            public static func fromAnother(_ code: String) -> String {
+                "新しい鍵の照合コードは \(code) です。追加済みの別のブラウザやアプリでこのコードを確かめて追加するか、ノードのマシンで「agency device-add」を実行すると、いまの鍵を使わずに追加できます。追加できたら、もう一度「鍵を移す」を押してください。"
+            }
+            public static let decisionsKept = "送信待ちの決定が残っているため、まだ移せません。先に送り終えてください。"
+            public static let removalNotTaken = "前の鍵を外す操作が、まだノードの一覧に反映されていません。ルートの確認を待っているときは、確認してから、もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
+            public static let orgNotRead = "ノードの一覧に、前の鍵がある組織の一部が出てきませんでした。もう一度「鍵を移す」を押してください。それまで、前の鍵は消さずに残します。"
+            /// What the person is told of how the move came out.
+            public static func said(_ outcome: KeyMoveOutcome) -> String {
+                switch outcome {
+                case .moved: moved
+                case .movedEarlierKept(let reason): earlierKept(reason)
+                case .additionNotTaken: additionNotTaken
+                }
+            }
+
+            public static func cannotMake(_ reason: String) -> String { "新しい鍵を作れませんでした。いまの鍵はそのまま使えます: \(reason)" }
+            public static func failed(_ reason: String) -> String {
+                "鍵を移せませんでした。いまの鍵はそのまま使えます: \(reason)。もう一度「鍵を移す」を押すと、続きから進みます。"
+            }
+        }
+
         public static func noKey(_ protection: KeyProtection) -> String {
             switch protection {
             case .faceID: "このアプリでは、決定に署名する鍵を作れません。Face ID を設定してから、アプリを開き直してください。"
