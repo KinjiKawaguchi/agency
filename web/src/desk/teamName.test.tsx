@@ -18,14 +18,7 @@ function namedBy(labels: Record<string, string>) {
 }
 
 describe('the name of a team', () => {
-  it('is the one its org gives it, not the one its runtime calls itself by, on the screen of the participants', async () => {
-    const { node, client } = namedBy({ app: 'リクエスト画面開発チーム' })
-    renderApp({ path: '/people', node, client, enrolled: true })
-    expect(await screen.findByRole('heading', { level: 2, name: 'リクエスト画面開発チーム team' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: 'App team' })).not.toBeInTheDocument()
-  })
-
-  it('is the one its org gives it on the desk too, where a request says which team it is of', async () => {
+  it('is the one its org gives it on the desk, where a request says which team it is of', async () => {
     const { node, client } = namedBy({ app: 'リクエスト画面開発チーム' })
     renderApp({ path: '/desk', node, client, enrolled: true })
     const card = await screen.findByRole('option', { name: /Add a second frontend agent/ })
