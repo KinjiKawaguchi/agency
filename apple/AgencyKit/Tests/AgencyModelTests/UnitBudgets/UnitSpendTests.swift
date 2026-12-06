@@ -76,11 +76,17 @@ struct UnitSpendTests {
 
     @Test("the tab is offered when one part can be read, awaited when one is, and kept with the failure of another; else it is not")
     func access() {
-        #expect(UnitBudgetTabAccess.of(weekly: .none, spend: .available) == .available)
-        #expect(UnitBudgetTabAccess.of(weekly: .loading, spend: .available) == .available)
-        #expect(UnitBudgetTabAccess.of(weekly: .loading, spend: .none) == .loading)
-        #expect(UnitBudgetTabAccess.of(weekly: .unknown, spend: .none) == .unknown)
-        #expect(UnitBudgetTabAccess.of(weekly: .loading, spend: .unknown) == .loading)
-        #expect(UnitBudgetTabAccess.of(weekly: .none, spend: .none) == .none)
+        func of(_ weekly: TabAccess, _ spend: TabAccess, _ funding: TabAccess = .none) -> TabAccess {
+            UnitBudgetTabAccess.of(weekly: weekly, spend: spend, funding: funding)
+        }
+        #expect(of(.none, .available) == .available)
+        #expect(of(.loading, .available) == .available)
+        #expect(of(.none, .none, .available) == .available)
+        #expect(of(.loading, .none) == .loading)
+        #expect(of(.none, .none, .loading) == .loading)
+        #expect(of(.unknown, .none) == .unknown)
+        #expect(of(.none, .none, .unknown) == .unknown)
+        #expect(of(.loading, .unknown) == .loading)
+        #expect(of(.none, .none) == .none)
     }
 }

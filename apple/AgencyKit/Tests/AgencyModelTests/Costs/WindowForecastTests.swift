@@ -93,4 +93,16 @@ struct WindowForecastTests {
     func noLength() {
         #expect(WindowForecast(reading: window("fiveHour", hours: 0, utilization: 50, resetsAt: now.addingTimeInterval(Self.hour)), now: now) == nil)
     }
+
+    @Test("a pace is said only with enough of the window passed and some use; the time the pace reaches a percent is the web's")
+    func paceAndReach() throws {
+        let half = try #require(week(elapsed: 84 * Self.hour, 40))
+        #expect(half.hasPace && half.projectedAtReset == 80)
+        #expect(half.reaches(percent: 60) == now.addingTimeInterval(42 * Self.hour))
+        #expect(half.reaches(percent: 40) == nil && half.reaches(percent: 90) == nil)
+        let early = try #require(week(elapsed: 0.5 * Self.hour, 5))
+        #expect(!early.hasPace && early.reaches(percent: 50) == nil)
+        let unused = try #require(week(elapsed: 84 * Self.hour, 0))
+        #expect(!unused.hasPace)
+    }
 }

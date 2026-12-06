@@ -155,6 +155,17 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/budget")
     }
 
+    /// The funding of every node the account works on, the home node first. Owner only: 403 for anyone else; a node without it answers 404.
+    public func fundingOverview() async throws -> FundingOverview {
+        try await get("/api/funding")
+    }
+
+    /// The funding of every node and the thresholds of the home node's sources, from the org's progress answer (the rest of it is not read). Owner only, as `fundingOverview`; a node that
+    /// does not list `orgProgress` answers 404.
+    public func orgFunding(org: String) async throws -> OrgFunding {
+        try await get("/api/orgs/\(Self.segment(org))/progress?days=7")
+    }
+
     /// Where this week's spend of a team stands against its plan's weekly budget, as the node works it out. A node without the capability
     /// `budget` answers 404; an answerer of the org is told 403.
     public func budget(org: String, team: String) async throws -> BudgetStatus {

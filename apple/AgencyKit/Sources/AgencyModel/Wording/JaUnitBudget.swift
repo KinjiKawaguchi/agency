@@ -26,6 +26,22 @@ extension Ja {
         public static func share(_ amount: String, _ total: String) -> String { "合計 \(total) のうち \(amount) を使用" }
         /// Names joined as the web joins them (`Intl.ListFormat('ja')`).
         public static func names(_ names: [String]) -> String { names.joined(separator: "、") }
+        public static let subscriptions = "契約"
+        public static let allowance = "100%（枠の全部）"
+        public static func threshold(_ percent: String) -> String { "しきい値 \(percent)" }
+        public static func usageLabel(_ percent: String) -> String { "枠の \(percent) を使用" }
+        public static func thresholdLabel(_ used: String, _ threshold: String) -> String { "枠の \(used) を使用、しきい値は \(threshold)" }
+        public static let thisNode = "このノード"
+        public static let home = "ホーム"
+        public static let readableLess = "読めます（使用量とリセットだけ）"
+        public static let unreadable = "読めません"
+        public static let notShared = "共有されていません"
+        public static let notSupported = "対応していません"
+        public static let couldNotRead = "読み込めませんでした。"
+        public static let notShown = "このノードは、使用状況を見せない設定です。"
+        public static func cannotShare(_ release: String) -> String { "\(release) は、契約を共有できません。" }
+        public static let noSubscriptions = "このノードで表示する契約はありません。"
+        public static let unavailable = "このノードの契約を読み込めませんでした。"
         public static let allocation = "予算の配分"
         public static let notSet = "未設定"
         public static func unitCap(_ amount: String) -> String { "この単位の予算 \(amount)" }
