@@ -72,24 +72,27 @@ public struct OrgTickets: Equatable, Identifiable, Sendable {
 @MainActor
 @Observable
 public final class TicketsStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
-    public private(set) var loading: Loading = .idle
+    /// The orgs the owner reads the tickets of, in the account's order: `loading` until the first read has answered, then the orgs. A refresh under way, a failed one or a cancelled one
+    /// does not take them back (a failed one is the same orgs with `refreshFailed`), so a screen that was offered stays offered.
+    public private(set) var read: Reading<[OrgTickets], String> = .loading
+    /// Whether a read is under way now.
+    public private(set) var isReading = false
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
-    /// The orgs the owner reads the tickets of, in the account's order.
-    public private(set) var orgs: [OrgTickets] = []
+    public var orgs: [OrgTickets] { read.whole ?? [] }
     /// What the screen draws for each org, worked out when the orgs are set and not each time the page's body is: an org with thousands of tickets would
     /// otherwise be sorted and worded again at every redraw.
     public private(set) var contents: [String: TicketsScreenContent] = [:]
-    /// Whether a read has finished at least once: one in which an org was read, or in which every org refused. A first read that failed has
-    /// not answered. Set once and never reset: a refresh under way or a failed one does not make the screen unread again.
-    public private(set) var hasAnswered = false
+    /// Whether a read has finished at least once: one in which an org was read, or in which every org refused. A first read that failed has not answered.
+    public var hasRead: Bool { read.whole != nil }
+    /// Why the last read failed, in words: it never worked, or it did and a refresh failed. `nil` when the last read worked.
+    public var failureReason: String? {
+        switch read {
+        case .unreadable(let failures): failures.first?.why
+        case .complete(_, let refreshFailed): refreshFailed
+        case .loading, .partial: nil
+        }
+    }
     /// Whether the node has let the owner read the tickets of at least one org. Not while it loads, not on a refusal, not when the node
     /// does not list the capability, and not when the read failed before it ever worked.
     public private(set) var isAvailable = false
@@ -124,8 +127,8 @@ public final class TicketsStore {
         self.now = now
     }
 
-    private func setOrgs(_ next: [OrgTickets]) {
-        orgs = next
+    private func setOrgs(_ next: [OrgTickets], refreshFailed: String? = nil) {
+        read = .complete(next, refreshFailed: refreshFailed)
         contents = Dictionary(next.map { ($0.id, TicketsScreenContent($0)) }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -139,16 +142,16 @@ public final class TicketsStore {
     /// `tickets`), and the tab is not offered. An org that was read has its tab, and one whose read failed says so in the tab's frame.
     public func access(of org: String) -> TabAccess {
         if let read = orgs.first(where: { $0.id == org }) { return read.answer == nil ? .unknown : .available }
-        if hasAnswered { return .none }
-        if case .failed = loading { return .unknown }
+        if hasRead { return .none }
+        if failureReason != nil { return .unknown }
         return .loading
     }
 
     // MARK: Reading
 
     public func refresh() async {
-        let before = loading
-        loading = .loading
+        isReading = true
+        defer { isReading = false }
         do {
             let (source, retry) = (source, retry)
             let me = try await source.me()
@@ -159,8 +162,6 @@ public final class TicketsStore {
             guard about.capabilities.contains("tickets") else {
                 setOrgs([])
                 isAvailable = false
-                hasAnswered = true
-                loading = .loaded
                 return
             }
             let results = await withTaskGroup(of: (Int, OrgRead).self) { group in
@@ -171,16 +172,20 @@ public final class TicketsStore {
                 for await result in group { found.append(result) }
                 return found.sorted { $0.0 < $1.0 }.map(\.1)
             }
-            apply(zip(me.orgs, results).map { ($0, $1) }, before: before)
+            apply(zip(me.orgs, results).map { ($0, $1) })
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            read = failed(Ja.Desk.signInEnded)
         } catch is CancellationError {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            loading = .failed(DeskStore.reason(error))
+            read = failed(DeskStore.reason(error))
         }
+    }
+
+    /// The orgs after a read that failed: the orgs that were read stay, with the reason, and a read that never worked is unreadable.
+    private func failed(_ reason: String) -> Reading<[OrgTickets], String> {
+        read.whole.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
     }
 
     private enum OrgRead: Sendable {
@@ -212,7 +217,7 @@ public final class TicketsStore {
     /// Takes what was read, org by org in the account's order. An org that failed keeps what was read of it before, said with when; one never
     /// read says why; one that refused is left out. A read in which no org was read now says the failure, and a failed first read has not
     /// answered.
-    private func apply(_ results: [(OrgRef, OrgRead)], before: Loading) {
+    private func apply(_ results: [(OrgRef, OrgRead)]) {
         let stamp = now()
         var next: [OrgTickets] = []
         var failure: String?
@@ -230,26 +235,18 @@ public final class TicketsStore {
                 next.append(OrgTickets(id: org.id, label: org.label, answer: earlier?.answer, readAt: earlier?.readAt, failure: reason))
             case .signInEnded:
                 needsSignIn = true
-                loading = .failed(Ja.Desk.signInEnded)
+                read = failed(Ja.Desk.signInEnded)
                 return
             case .cancelled:
-                loading = before
                 return
             }
         }
-        let isFirstReadFailed = !hasAnswered && !isReadNow && failure != nil
-        if isFirstReadFailed, let failure {
-            loading = .failed(failure)
+        if !hasRead, !isReadNow, let failure {
+            read = failed(failure)
             return
         }
-        setOrgs(next)
+        setOrgs(next, refreshFailed: isReadNow ? nil : failure)
         isAvailable = next.contains { $0.answer != nil }
-        hasAnswered = true
-        if let failure, !isReadNow {
-            loading = .failed(failure)
-        } else {
-            loading = .loaded
-        }
     }
 
     // MARK: Setting a priority

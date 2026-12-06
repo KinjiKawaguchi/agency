@@ -16,7 +16,6 @@ enum ReadingExceptions {
 
     static let all: [Entry] = [
         Entry(file: "AgencyKit/Sources/AgencyModel/Metrics/NodeSpeedStore.swift", until: expiry, issue: "#2056", why: why),
-        Entry(file: "AgencyKit/Sources/AgencyModel/Tickets/TicketsStore.swift", until: expiry, issue: "#2057", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Desk/DeskStore.swift", until: expiry, issue: "#2058", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Evaluation/EvaluationStore.swift", until: expiry, issue: "#2061", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Costs/CostsStore.swift", until: expiry, issue: "#2063", why: why),
