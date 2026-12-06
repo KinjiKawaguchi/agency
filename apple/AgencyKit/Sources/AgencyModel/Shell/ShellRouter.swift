@@ -88,6 +88,12 @@ public final class ShellRouter {
         unitToOpen = UnitRoute(org: org, unit: unit)
     }
 
+    /// The desk on every team (the link of the owner's own page to the requests that wait for their answer).
+    public func openInbox() {
+        tab = .desk
+        deskScope = nil
+    }
+
     /// The desk, on one request (the link of a member's page that waits for the owner's answer): its key is `<org>:<team>:<request>`.
     public func openRequest(_ key: String) {
         tab = .desk
