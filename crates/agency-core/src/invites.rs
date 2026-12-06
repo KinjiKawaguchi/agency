@@ -482,7 +482,7 @@ pub enum Joined {
 /// they did. A join the root's node no longer knows (refused, or expired) is forgotten.
 pub async fn finish_joins(node: &Node) -> Result<Vec<Joined>> {
     let mut done = vec![];
-    for waiting in node.store().waiting_joins() {
+    for waiting in node.store().waiting_joins()? {
         let path = routes::held_join(&waiting.org, &waiting.pending);
         let answer = node.peers().get_join(&waiting.node, &path).await;
         let invite = Invite {

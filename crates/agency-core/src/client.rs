@@ -395,16 +395,16 @@ pub const DEFAULT_LOG_LIMIT: usize = 50;
 pub const MAX_LOG_LIMIT: usize = 200;
 
 /// The account's recent decisions in orgs it still belongs to, newest first, with where each one went.
-pub fn decision_log(node: &Node, limit: Option<usize>) -> DecisionLog {
+pub fn decision_log(node: &Node, limit: Option<usize>) -> Result<DecisionLog> {
     decision_log_of(node, &Caller::Owner, limit)
 }
 
 /// The caller's own recent decisions: the owner's, or a guest's, never one another's.
-pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> DecisionLog {
+pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> Result<DecisionLog> {
     let limit = limit.unwrap_or(DEFAULT_LOG_LIMIT).clamp(1, MAX_LOG_LIMIT);
     let (pending, refused) = (
-        node.store().pending_parcels(),
-        node.store().refused_parcels(),
+        node.store().pending_parcels()?,
+        node.store().refused_parcels()?,
     );
     // Read deep enough that the caller's own decisions fill the limit when others' are among them.
     let visible = node
@@ -414,19 +414,19 @@ pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> De
         .filter(|record| record.is_by(&caller.account(node), &node.account()))
         .filter(|record| membership_of(node, caller, &record.org).is_ok())
         .take(limit);
-    DecisionLog {
+    Ok(DecisionLog {
         entries: visible
             .filter_map(|record| entry_of(record, &pending, &refused))
             .collect(),
-    }
+    })
 }
 
 /// One logged decision of the account, with where it is now. Not found for an id the log does not hold
 /// (it keeps the last 500), and for a decision in an org the account no longer belongs to.
 pub fn decision_entry(node: &Node, id: &str) -> Result<DecisionEntry> {
     let (pending, refused) = (
-        node.store().pending_parcels(),
-        node.store().refused_parcels(),
+        node.store().pending_parcels()?,
+        node.store().refused_parcels()?,
     );
     node.store()
         .recent_decisions(usize::MAX)

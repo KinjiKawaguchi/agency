@@ -160,14 +160,19 @@ pub async fn status(node: &Node, data: &DataDir) {
     }
     warn_misplaced(node, |line| println!("{line}"));
     warn_unknown_addressees(node, |line| println!("{line}"));
-    for parcel in pending(node) {
-        println!(
-            "Outbox: {} -> {} ({} attempts, {})",
-            parcel.id,
-            parcel.to,
-            parcel.attempts,
-            parcel.last_error.unwrap_or_default()
-        );
+    match pending(node) {
+        Ok(parcels) => {
+            for parcel in parcels {
+                println!(
+                    "Outbox: {} -> {} ({} attempts, {})",
+                    parcel.id,
+                    parcel.to,
+                    parcel.attempts,
+                    parcel.last_error.unwrap_or_default()
+                );
+            }
+        }
+        Err(error) => println!("The outbox could not be read: {error}"),
     }
 }
 
