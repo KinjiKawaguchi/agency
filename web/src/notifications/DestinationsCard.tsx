@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useApi } from '../api/context'
 import { aboutQuery, DESTINATIONS_KEY, devicesQuery, pushSubscriptionsQuery, pushTokensQuery } from '../api/queries'
+import { writeFailureText } from '../api/writeFailure'
 import { useI18n } from '../i18n'
 import { compareNewestFirst } from '../i18n/instant'
 import type { WebPushControl } from '../pwa/useWebPush'
@@ -18,8 +19,6 @@ interface Destination {
   /** The device it names; none for a registration that names none. */
   device: string | undefined
 }
-
-const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
 /** The words of a failed read; nothing for one that is read or still being read. */
 function failureOf(reading: Reading<unknown>): string | undefined {
@@ -54,7 +53,7 @@ export function DestinationsCard({ webPush }: { webPush: WebPushControl }) {
       toast(text.stopped(destination.label))
       setAsking(undefined)
     },
-    onError: (failure) => toast(text.stopFailed(messageOf(failure)), 'error'),
+    onError: (failure) => toast(writeFailureText(t, text.stopFailed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DESTINATIONS_KEY }),
   })
   const browserList = completeOf(browsers)

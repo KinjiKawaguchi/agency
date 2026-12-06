@@ -148,7 +148,7 @@ describe('devices screen', () => {
     await otherDeviceAsks(node, 'Tablet')
     await refreshQueries()
     await user.click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
-    expect(await screen.findByText('Could not add the device: The device is already added.')).toBeInTheDocument()
+    expect(await screen.findByText('Could not add the device. The node did not accept it: “The device is already added.”')).toBeInTheDocument()
   })
 
   it('says so when this device is added to none of the orgs that lack the new one, and sends nothing', async () => {
@@ -169,7 +169,7 @@ describe('devices screen', () => {
     let sent = 0
     renderApp({ path: '/devices', node, keyStore, client: { ...real, devices, submitDeviceChange: (change) => { sent += 1; return real.submitDeviceChange(change) } } })
     await user.click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
-    expect(await screen.findByText(/Could not add the device: This device is not added to any organization that lacks the new one\./)).toBeInTheDocument()
+    expect(await screen.findByText(/^Could not add the device\. This device is not added to any organization that lacks the new one\./)).toBeInTheDocument()
     expect(sent).toBe(0)
   })
 

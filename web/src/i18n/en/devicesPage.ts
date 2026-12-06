@@ -26,7 +26,7 @@ export const devicesPage = {
   labelField: 'Name for this device',
   ask: 'Add this device',
   asking: 'Asking…',
-  askFailed: (reason: string) => `Could not ask the node: ${reason}`,
+  askFailed: 'Could not ask the node.',
   waitingLead: 'Waiting for you to approve this device. This page updates by itself once it is approved.',
   approval: {
     title: 'How it gets approved',
@@ -76,7 +76,7 @@ export const devicesPage = {
       'has-credentials': 'Leave any name and password out of the address.',
     },
   },
-  confirmFailed: (reason: string) => `Could not add the device: ${reason}`,
+  confirmFailed: 'Could not add the device.',
   remove: {
     button: 'Remove',
     buttonFor: (label: string) => `Remove ${label}`,
@@ -100,7 +100,7 @@ export const devicesPage = {
     removedFrom: (label: string, orgs: string) => `${label} is removed from ${orgs}. It can never sign there again.`,
     keptFirst: (count: number) => `${count === 1 ? '1 decision has' : `${count} decisions have`} not been sent yet, and removing this device would stop ${count === 1 ? 'it' : 'them'} for good. Send or discard ${count === 1 ? 'it' : 'them'} in the tray first.`,
     last: (label: string, orgs: string) => `${label} is your only device in ${orgs}, so it cannot be removed here: no device there could sign after it. Add another device first. On the machine that runs this node, agency device-add adds one.`,
-    failed: (reason: string) => `Could not remove the device: ${reason}`,
+    failed: 'Could not remove the device.',
     pendingRoot: ['Removal sent here; it takes effect once the root key’s node signs it: run ', ' there.'] satisfies Around,
   },
   pendingRoot: ['Approved here; it takes effect once the root key’s node signs it: run ', ' there.'] satisfies Around,
