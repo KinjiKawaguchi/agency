@@ -128,6 +128,13 @@ A member writes to one agent of a team from a client, and the agent's reply come
 ## How data moves
 
 - **Replica** (写し). A copy of a team's view, or of an org definition, that a node keeps of what another node writes. It is never edited, and says when it was read.
+- **Reason code** (理由の符号 *(proposed)*). A closed list of identifiers a node puts next to the sentence it wrote about why it could not read another node (`TeamSnapshot` `source.error`, a funding source that is unreachable, the `reason` of a team that could not report): `couldNotReach`, `refused`, `notServed`, `badAnswer`, `notAsked`, and `unknown` for a code a client does not know (a newer node's). A client says the code in its own words and draws no text of the node when there is a code; a reason with no code is drawn as plain text on one line, cut at 200 characters with an ellipsis. `timedOut` is not on the list until the node can tell it. The sentence of each code stands alone, after the screen's own line ("This team could not report its numbers.", "Showing a copy of this team from …"), which says nothing of the cause when a code is given:
+  - `couldNotReach`: "The team's node did not answer." (「チームのノードから答えがありませんでした。」)
+  - `refused`: "The team's node answered with an error." (「チームのノードがエラーを返しました。」)
+  - `notServed`: "The team's node does not offer what was asked." (「チームのノードは、求めたものを提供していません。」)
+  - `badAnswer`: "The answer of the team's node could not be read." (「チームのノードの答えを読めませんでした。」)
+  - `notAsked`: "This node has not asked the team's node yet." (「このノードは、まだチームのノードに問い合わせていません。」)
+  - `unknown`: "The reason is not known." (「理由は分かりません。」)
 - **Outbox**. A node's queue of envelopes, device changes, and org versions that are not delivered yet; it retries with backoff. A client's decision is put in it before the node answers, also for a team on the node itself, and a background task applies or sends it: the node says `queued` and never waits for a runtime or a peer. No UI name of its own; the decision log shows a decision it holds as `queued` (保存済み・未配達). It is not the client's list of kept decisions (see **Kept decision**).
 - **Federation** (連合). Nodes reading and writing each other's data through the `/fed/v1` routes, authenticated by signatures.
 - **Export** (書き出し). A directory of an org's records that `agency export` writes out of a node: the signed versions of the org, the node's decision log for it, and, on the owner's node, the owner's numbers, with a manifest of each file's SHA-256. It holds no key. It is read back with `agency export --verify`, which needs no node (see "Exporting an org's records" in the protocol).
