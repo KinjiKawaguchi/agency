@@ -17,7 +17,7 @@ struct TalkStoreTests {
         node.listAnswer = .success(sample)
         let store = store()
         await store.refresh()
-        #expect(store.isAvailable && store.hasAnswered && store.loading == .loaded)
+        #expect(store.isAvailable && store.hasRead && store.failureReason == nil)
         #expect(store.agents.map(\.talkWith) == ["lead", "swe-1", "designer"] && store.unavailable == [UnreadTeam(org: "acme", team: "ios")])
         #expect(store.readAt == Date(timeIntervalSince1970: 1_795_521_600))
         #expect(!store.saysNobodyTakesMessages, "a list with agents says nothing of nobody")
@@ -39,7 +39,7 @@ struct TalkStoreTests {
         node.capabilities = ["tickets"]
         let store = store()
         await store.refresh()
-        #expect(!store.isAvailable && store.hasAnswered && !node.calls.contains("conversations"))
+        #expect(!store.isAvailable && store.hasRead && !node.calls.contains("conversations"))
     }
 
     @Test("a member the node hosts is never asked for anything of it, what it says of itself included")
@@ -57,7 +57,7 @@ struct TalkStoreTests {
         node.listAnswer = .failure(NodeError.http(status: status, message: "no"))
         let store = store()
         await store.refresh()
-        #expect(!store.isAvailable && store.hasAnswered && store.loading == .loaded && store.list == nil)
+        #expect(!store.isAvailable && store.hasRead && store.failureReason == nil && store.list == nil)
     }
 
     @Test("a node that is down fails the read with its reason, and a read that failed after one that worked does not take the screen away")
@@ -65,12 +65,12 @@ struct TalkStoreTests {
         node.listAnswer = .failure(NodeError.http(status: 503, message: "busy"))
         let store = store()
         await store.refresh()
-        #expect(store.loading == .failed("busy") && !store.isAvailable && !store.hasAnswered)
+        #expect(store.failureReason == "busy" && !store.isAvailable && !store.hasRead)
         node.listAnswer = .success(sample)
         await store.refresh()
         node.listAnswer = .failure(NodeError.http(status: 503, message: "down"))
         await store.refresh()
-        #expect(store.isAvailable && store.hasAnswered && store.loading == .failed("down") && store.agents.count == 3)
+        #expect(store.isAvailable && store.hasRead && store.failureReason == "down" && store.agents.count == 3)
     }
 
     @Test("an ended sign-in is told as such, and asks for the sign-in again")
@@ -78,7 +78,7 @@ struct TalkStoreTests {
         node.readFailure = NodeError.sessionExpired
         let store = store()
         await store.refresh()
-        #expect(store.needsSignIn && store.loading == .failed(Ja.Desk.signInEnded))
+        #expect(store.needsSignIn && store.failureReason == Ja.Desk.signInEnded)
     }
 
     @Test("an org's agent finds its conversation, in its own org only")
