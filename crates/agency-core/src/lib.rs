@@ -88,6 +88,7 @@ pub mod secrets;
 pub mod ships;
 pub mod signed_decisions;
 pub mod talk_check;
+pub mod talk_custody_changes;
 pub mod targets;
 pub(crate) mod team_moves;
 pub mod teams;
