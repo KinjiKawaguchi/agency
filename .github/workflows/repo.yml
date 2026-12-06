@@ -137,7 +137,8 @@ jobs:
           shellcheck -x scripts/release/fetch-cosign.sh scripts/test/fetch-cosign.sh scripts/test/cosign-fakes/curl scripts/test/release-signature.sh
           scripts/test/fetch-cosign.sh
           scripts/release/fetch-cosign.sh "$RUNNER_TEMP/cosign"
-          PATH="$RUNNER_TEMP/cosign:$PATH" scripts/test/release-signature.sh
+          export PATH="$RUNNER_TEMP/cosign:$PATH"
+          scripts/test/release-signature.sh
       - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
         run: |
           shellcheck -x scripts/test/open-snapshot-pr.sh scripts/test/snapshot-pr-fakes/* scripts/test/snapshot-checks-job.sh
