@@ -39,6 +39,7 @@ MACOS_MARKER = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"'
 MACOS_CODE = (
     'crates/agency-adapters/Cargo.toml',
     'crates/agency-adapters/src/keychain_root_keys.rs', 'crates/agency-adapters/src/keychain_sequencer_keys.rs', 'crates/agency-adapters/src/org_versions.rs',
+    'crates/agency-adapters/src/plugin_runner/descriptors.rs',
     'crates/agency-adapters/src/sequencer_keys.rs', 'crates/agency-adapters/src/usage_collector/claude_login.rs',
     'crates/agency-node/src/key_file.rs', 'crates/agency-node/src/lib.rs',
 )
