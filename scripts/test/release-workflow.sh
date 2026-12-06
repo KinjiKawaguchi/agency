@@ -211,6 +211,9 @@ spawn broken "a run with a tag from another branch goes on" release.yml 's|\[ "$
 spawn broken "a release that has files is built again" release.yml 's|\[ "$files" -eq 0 \]|true|' "does not refuse a release that already has files"
 spawn broken "the release check may write" release.yml '/^  unattached:/,/^  resolve:/ s|contents: read|contents: write|' "'unattached' job of release.yml has permissions other than exactly 'contents: read'"
 # shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release check takes any tag" release.yml 's|\[\[ "\$TAG" =~ \^v\[0-9\]+\\.\[0-9\]+\\.\[0-9\]+\$ \]\]|true|' "does not refuse a tag that is not v<major>.<minor>.<patch>"
+# shellcheck disable=SC2016  # $TAG is the text of the workflow
+spawn broken "the checksums are made without the tag" release.yml 's|checksums.sh dist "\$TAG"|checksums.sh dist|' "does not give its tag to the checksums"
 spawn broken "the Play verify takes any run" android-play-internal.yml 's|android/release/check-run.sh|true|' "does not take only a run of this repository's main"
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the Play signature is not checked for a repository" android-play-internal.yml 's|--certificate-github-workflow-repository|--certificate-oidc-issuer|' "does not check the repository the signature was made for"
