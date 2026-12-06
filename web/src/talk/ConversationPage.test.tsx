@@ -35,7 +35,7 @@ describe('a conversation with an agent', () => {
     const expected = sample.entries.map((entry) => {
       if (entry.kind === 'held') return 'This reply was held, because it looked as if it held a secret. Its words are not shown.'
       if (entry.kind === 'reply') return 'The sign-in page is in review (app#12).'
-      return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered: it expired', refused: 'Not delivered. The node did not accept it.' }[entry.state as 'delivered']
+      return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered. It expired before the agent took it.', refused: 'Not delivered. The team’s node did not take it.' }[entry.state as 'delivered']
     })
     items.forEach((item, index) => expect(item).toHaveTextContent(expected[index] ?? ''))
     const textOf = (index: number) => sample.entries[index]?.text
@@ -274,10 +274,10 @@ describe('a conversation with an agent', () => {
     }
     const lineOf = (text: string) => screen.getByText(text).closest('li')
 
-    it('says that the node did not accept a refused message, with or without a reason of its own, and what it does not know of a state it has no word for', async () => {
+    it('says that the team’s node did not take a refused message, with or without a reason that is none of its own words, and what it does not know of a state it has no word for', async () => {
       await shown([message(A, 1, 'Refused, no reason', 'refused'), message(B, 1, 'From a later release', 'sleeping'), message('c0b1c2d3e4f5061728394a5b6c7d8e9f', 1, 'Refused, with reason', 'refused', { reason: 'only the owner writes' })])
-      expect(lineOf('Refused, no reason')).toHaveTextContent('Not delivered. The node did not accept it.')
-      expect(lineOf('Refused, with reason')).toHaveTextContent('Not delivered. The node did not accept it.')
+      expect(lineOf('Refused, no reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
+      expect(lineOf('Refused, with reason')).toHaveTextContent('Not delivered. The team’s node did not take it.')
       expect(document.body).not.toHaveTextContent('only the owner writes')
       expect(lineOf('From a later release')).toHaveTextContent('Where it is is not known')
       expect(lineOf('From a later release')?.querySelector('.talk-status')).toHaveTextContent('Where it is is not known')
@@ -286,7 +286,7 @@ describe('a conversation with an agent', () => {
     it('says it in Japanese, and never in the node’s words', async () => {
       const { node, client } = answering(() => json({ ...sample, entries: [message(A, 1, 'Was refused', 'refused', { reason: 'only the owner writes' })] }))
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
-      expect(await screen.findByText('届きませんでした。ノードが受け付けませんでした。')).toBeInTheDocument()
+      expect(await screen.findByText(/チームのノードが受け付けませんでした。/)).toHaveTextContent('届きませんでした。チームのノードが受け付けませんでした。')
       expect(document.body).not.toHaveTextContent('only the owner writes')
     })
 
