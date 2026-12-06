@@ -2,10 +2,11 @@
 //!
 //! Proved here, over every combination of the parts below: `FirstDeviceCheck::check` takes an approval exactly when it
 //! is for this account, adds a device to an org where the account has none, names an open request's key by its pairing
-//! code without raising its custody, is fresh, and is signed by a device of this account whose key is kept in hardware
-//! and that is listed in another org whose root key is on this node; and then it adds the device the approval names.
-//! Assumed: `rooted_here` holds only the orgs whose root key this node holds (`is_root`, used by
-//! `approve_first_device`), and the requests are this node's open ones (`open_requests`).
+//! code without raising its custody, is fresh, was not taken before, and is signed by a device of this account whose
+//! key is kept in hardware and that is listed in another org whose root key is on this node; and then it adds the
+//! device the approval names. Assumed: `rooted_here` holds only the orgs whose root key this node holds (`holds_root`,
+//! used by `approve_first_device`), the requests are this node's open ones (`open_requests`), and `taken` holds every
+//! approval taken while it is fresh (`take`, and `a_taken_approval_is_kept_while_it_is_fresh`).
 use super::*;
 use agency_proto::org::{Person, Root};
 use agency_proto::{AccountKey, Timestamp};
@@ -64,6 +65,7 @@ struct Case {
     added_custody: Option<Custody>,
     signed_by_approver: bool,
     seconds_ago: i64,
+    already_taken: bool,
 }
 
 fn custody() -> impl Strategy<Value = Option<Custody>> {
@@ -109,7 +111,7 @@ fn case() -> impl Strategy<Value = Case> {
             custody(),
             mostly(0.15),
         ),
-        (mostly(0.85), custody(), mostly(0.85), age()),
+        (mostly(0.85), custody(), mostly(0.85), age(), mostly(0.15)),
     )
         .prop_map(|(a, b, c)| Case {
             approver_custody: a.0,
@@ -125,6 +127,7 @@ fn case() -> impl Strategy<Value = Case> {
             added_custody: c.1,
             signed_by_approver: c.2,
             seconds_ago: c.3,
+            already_taken: c.4,
         })
 }
 
@@ -146,6 +149,7 @@ fn is_taken(case: &Case) -> bool {
         && case.approver_org_rooted_here
         && case.signed_by_approver
         && (-300..=3_600).contains(&case.seconds_ago)
+        && !case.already_taken
 }
 
 fn run(case: &Case) -> (std::result::Result<Device, Refused>, Device) {
@@ -215,11 +219,19 @@ fn run(case: &Case) -> (std::result::Result<Device, Refused>, Device) {
         &stranger
     };
     let approval = Signed::sign(Kind::Device, change, phone.public().device_id(), key).unwrap();
+    // Another approval is always taken already, so that the check is seen to tell this one from it.
+    let this = approval_digest(&approval).unwrap();
+    let other = "0".repeat(64);
+    let taken: BTreeMap<String, String> = [(other, NOW.to_owned())]
+        .into_iter()
+        .chain(case.already_taken.then(|| (this, NOW.to_owned())))
+        .collect();
     let check = FirstDeviceCheck {
         account: &id("alice"),
         target: &target,
         rooted_here: &rooted,
         requests: &requests,
+        taken: &taken,
         now: now(),
     };
     (check.check(&approval), added)
@@ -253,6 +265,7 @@ fn a_browser_or_a_file_never_approves_and_the_refusal_says_so() {
         added_custody: Some(Custody::Browser),
         signed_by_approver: true,
         seconds_ago: 0,
+        already_taken: false,
     };
     assert!(run(&base).0.is_ok());
     for custody in [Some(Custody::Browser), Some(Custody::File), None] {
@@ -286,9 +299,90 @@ fn every_refusal_is_a_fixed_sentence_without_a_key_or_an_id() {
         Refused::Raised,
         Refused::NotTrusted,
         Refused::NotFresh,
+        Refused::Taken,
     ];
     for one in all {
         let words = one.words();
         assert!(!words.contains("d-") && !words.contains('{'), "{words}");
+    }
+}
+
+#[test]
+fn the_same_body_is_the_same_approval_whatever_signs_it_and_another_body_is_not() {
+    let base = || {
+        run(&Case {
+            approver_custody: Some(Custody::Hardware),
+            approver_is_alices: true,
+            approver_org_rooted_here: true,
+            target_has_device: false,
+            for_alice: true,
+            is_add: true,
+            has_request: true,
+            request_is_a_guests: false,
+            request_custody: Some(Custody::Browser),
+            id_is_pairing_code: true,
+            added_custody: Some(Custody::Browser),
+            signed_by_approver: true,
+            seconds_ago: 0,
+            already_taken: true,
+        })
+    };
+    assert_eq!(base().0, Err(Refused::Taken));
+    let key = AccountKey::from_seed([3; 32]);
+    let change = DeviceChange {
+        org: id("work"),
+        account: id("alice"),
+        op: DeviceOp::Remove {
+            device: id("d-one"),
+        },
+        at: at(0),
+    };
+    let signed = Signed::sign(Kind::Device, change.clone(), id("d-two"), &key).unwrap();
+    let resigned = Signed::sign(
+        Kind::Device,
+        change.clone(),
+        id("d-three"),
+        &AccountKey::from_seed([9; 32]),
+    )
+    .unwrap();
+    assert_eq!(
+        approval_digest(&signed),
+        approval_digest(&resigned),
+        "the signature is not part of it"
+    );
+    let later = DeviceChange {
+        at: at(1),
+        ..change
+    };
+    let other = Signed::sign(Kind::Device, later, id("d-two"), &key).unwrap();
+    assert_ne!(
+        approval_digest(&signed),
+        approval_digest(&other),
+        "a body that differs is another approval"
+    );
+}
+
+proptest! {
+    /// An approval fresh when it was taken, at `signed` seconds before it, is still kept at a later write while it is
+    /// fresh; once the replay window is over it is dropped, so the file stays bounded.
+    #[test]
+    fn a_taken_approval_is_kept_while_it_is_fresh(
+        signed in -agency_proto::message::MAX_AHEAD_SECONDS..=agency_proto::message::MAX_AGE_SECONDS,
+        later in 0i64..3 * agency_proto::message::REPLAY_WINDOW_SECONDS,
+    ) {
+        let taken_at = now();
+        let approval_at = agency_proto::clock::format(taken_at - agency_proto::clock::Duration::seconds(signed));
+        let written_at = taken_at + agency_proto::clock::Duration::seconds(later);
+        let first = keep_taken(BTreeMap::new(), "this".into(), taken_at);
+        let kept = keep_taken(first, "next".into(), written_at);
+        if is_fresh_at(&approval_at, written_at) {
+            prop_assert!(kept.contains_key("this"), "{approval_at} at {written_at}: {kept:?}");
+        }
+        prop_assert_eq!(
+            kept.contains_key("this"),
+            later <= agency_proto::message::REPLAY_WINDOW_SECONDS,
+            "{:?}", kept
+        );
+        prop_assert!(kept.contains_key("next"));
     }
 }
