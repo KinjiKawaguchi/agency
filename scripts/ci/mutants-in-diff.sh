@@ -131,6 +131,10 @@ unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges no
 test_code_text="$(printf '**Added lines in code compiled for tests only** (`#[cfg(test)]`, `#[test]`): no mutant can be made of them, so the run says nothing of them and is not red for them. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${test_code}" | sed 's/^/- `/; s/$/`/')")"
 # What the run says beside its count: the added lines it did not judge, the lines of test code, and the files it does not reach.
 notes() {
+  # A run that blocks and is red for these lines alone says so: the count above it may read "every mutant that compiled was caught".
+  if blocked_by_unjudged; then
+    printf '\n%s\n' "**This share is red for the added lines below, not for a mutant:** every mutant it judged is counted above, and a run blocks on a line that no mutant is made of."
+  fi
   [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"
   [ -z "${test_code}" ] || printf '\n%s\n' "${test_code_text}"
   [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"
