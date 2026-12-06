@@ -37,7 +37,7 @@ class TheSuiteInParts(unittest.TestCase):
         self.assertEqual(runs.count('npm run e2e:browsers'), 1)
         action = next(candidate for candidate in engines['steps'] if candidate.get('uses') == './.github/actions/playwright')
         self.assertEqual(action['with']['browsers'], 'chromium firefox webkit')
-        self.assertNotEqual(action['with']['cache-name'], 'playwright', 'a cache of its own: only the first save under a key is kept')
+        self.assertEqual(action['with']['cache'], 'false', 'the repository\'s caches are nearly full: the three browsers are not cached')
         for candidate in JOB['steps']:
             with self.subTest(step=candidate.get('name')):
                 self.assertNotIn('e2e:browsers', candidate.get('run', ''))

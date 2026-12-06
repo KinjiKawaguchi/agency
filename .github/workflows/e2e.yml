@@ -23,15 +23,15 @@ jobs:
   # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
   # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
   #
-  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into five parts, each in a job of its own with its
+  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into four parts, each in a job of its own with its
   # own mock node. scripts/ci/e2e-shards.py gives each part the test files whose measured times add up to the same, so that the checks end together after
-  # a fifth of the test time plus one set-up. A test file that is not in web/e2e/timings.json takes the mean time and still runs once.
+  # a quarter of the test time plus one set-up. A test file that is not in web/e2e/timings.json takes the mean time and still runs once.
   browser:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +55,7 @@ jobs:
         working-directory: web
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
-          SHARD: ${{ matrix.shard }}/5
+          SHARD: ${{ matrix.shard }}/4
           E2E_SCREENSHOTS: ${{ inputs.screenshots && '1' || '0' }}
         run: |
           listing="$(python3 -I -B ../scripts/ci/e2e-shards.py "$SHARD")"
@@ -90,7 +90,8 @@ jobs:
           retention-days: 14
 
   # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine). A job of its own: it installs the
-  # three browsers, which the parts of `browser` do not need, and its own cache of them.
+  # three browsers, which the parts of `browser` do not need. The browsers are not cached: the repository's caches are nearly full, and a copy of the three
+  # browsers would push out ones that runs use.
   engines:
     runs-on: ubuntu-latest
     steps:
@@ -101,7 +102,7 @@ jobs:
       - uses: ./.github/actions/playwright
         with:
           browsers: chromium firefox webkit
-          cache-name: playwright-engines
+          cache: 'false'
       - name: Type-check the browser tests
         working-directory: web
         run: npx tsc --noEmit -p e2e-browsers

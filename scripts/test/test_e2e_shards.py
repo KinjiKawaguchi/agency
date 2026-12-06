@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location('e2e_shards', ROOT / 'scripts' / 'ci' / 'e2e-shards.py')
 SHARDS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SHARDS)
-LEGS = 5  # the matrix of e2e.yml (held by test_e2e_workflow.py)
+LEGS = 4  # the matrix of e2e.yml (held by test_e2e_workflow.py)
 TIMINGS = json.loads(SHARDS.TIMINGS.read_text())
 
 
@@ -86,7 +86,7 @@ class TheCommand(unittest.TestCase):
         self.assertEqual(sorted(printed), sorted(SHARDS.filter_of(name) for name in SHARDS.test_files()))
 
     def test_a_leg_that_is_not_one_of_the_legs_is_refused(self) -> None:
-        for argument in ('0/5', '6/5', '1', 'a/b', '1/0'):
+        for argument in ('0/4', '5/4', '1', 'a/b', '1/0'):
             with self.subTest(argument=argument):
                 self.assertEqual(self.run_script(argument).returncode, 2)
 
