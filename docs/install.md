@@ -367,7 +367,7 @@ On the root's node, make a claim link for one unclaimed seat and one email:
 agency seat-invite --org acme --seat finance --email carol@example.com
 ```
 
-It prints the email to add to the Access policy by hand, then a seven-day link. The node never calls Cloudflare and keeps the email only on this node. With Access the link uses the public host; without it, use the local link on this machine only. A newer link for the same seat replaces the old one.
+It prints the email to add to the Access policy by hand, then a seven-day link. The node never calls Cloudflare and keeps the email only on this node. With Access the link uses the public host; without it, use the local link on this machine only. A newer link for the same seat replaces the old one, and removing the seat ends every link made for it.
 
 When the person has opened the link, signed in with that email and let their browser make its key, the claim waits for you on the root's node. Compare the pairing code on their screen with the one the node holds, and confirm or refuse it at the terminal:
 

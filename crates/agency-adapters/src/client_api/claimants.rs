@@ -2,6 +2,7 @@
 //! link, before they are a guest. The routes declared `for_claimants` (the claim routes) and the web client's
 //! own pages, and nothing else: every other route answers 403.
 use super::{json_body, refuse, respond, Admitted, ClientApi, Route, Shared};
+use crate::attempts::Attempts;
 use agency_proto::claim::{ClaimInput, ClaimRefused};
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, Extension, Request, State};
@@ -11,7 +12,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 const CLAIM: &str = "/api/claim";
 
@@ -80,6 +81,15 @@ pub(super) async fn with_sign_out(State(api): Shared, request: Request, next: Ne
 /// How many redeems of a claim link one client address may try in a minute.
 const CLAIM_TRIES_PER_MINUTE: usize = 20;
 
+/// Counts one try of `client` in the table. A lock that a panic left poisoned is taken as it is: the table holds counts
+/// only, and a limit that stopped counting would let a code be guessed without limit until the node restarts.
+fn count_try(table: &Mutex<Attempts>, now: time::OffsetDateTime, client: &str) -> Result<(), i64> {
+    table
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .try_once(now, client, CLAIM_TRIES_PER_MINUTE)
+}
+
 /// Where the claim of the person who signed in with the address of a claim link stands.
 async fn get_claim(State(api): Shared, Extension(admitted): Extension<Admitted>) -> Response {
     let Admitted::Claimant(email) = &admitted else {
@@ -103,9 +113,7 @@ async fn post_claim(
         return refuse(StatusCode::NOT_FOUND, "no claim");
     };
     let client = crate::handoff::client_of(peer, &headers);
-    let tried = api.claim_attempts.lock().map_or(Ok(()), |mut table| {
-        table.try_once(api.node.now(), &client, CLAIM_TRIES_PER_MINUTE)
-    });
+    let tried = count_try(&api.claim_attempts, api.node.now(), &client);
     if let Err(seconds) = tried {
         let mut limited = refuse(StatusCode::TOO_MANY_REQUESTS, "too many tries");
         if let Ok(value) = HeaderValue::from_str(&seconds.to_string()) {
@@ -137,6 +145,24 @@ async fn post_claim(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_table_a_panic_poisoned_still_counts_the_tries() {
+        let table = Mutex::new(Attempts::default());
+        let now = time::OffsetDateTime::UNIX_EPOCH;
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _held = table.lock().unwrap();
+            panic!("a thread died holding the table");
+        }));
+        assert!(poisoned.is_err() && table.is_poisoned());
+        for tried in 1..=CLAIM_TRIES_PER_MINUTE {
+            assert_eq!(count_try(&table, now, "203.0.113.7"), Ok(()), "try {tried}");
+        }
+        assert!(
+            count_try(&table, now, "203.0.113.7").is_err(),
+            "the next one is limited"
+        );
+    }
 
     #[test]
     fn a_claimant_reaches_the_claim_and_the_pages_and_nothing_else() {

@@ -213,15 +213,19 @@ pub(crate) fn host_seat_held(
     )
 }
 
+/// Removes the seat, and with it every claim link made for it: a link redeems the seat it was made for, and a seat
+/// added later under the same id is another one.
 pub fn remove_seat(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
-    amend(node, org, |body| {
+    let doc = amend(node, org, |body| {
         let before = body.seats.len();
         body.seats.retain(|one| &one.id != id);
         if body.seats.len() == before {
             return Err(not_found("seat", id, org));
         }
         Ok(())
-    })
+    })?;
+    crate::claims::end_for_seat(node, org, id)?;
+    Ok(doc)
 }
 
 pub fn add_external(node: &Node, org: &Id, external: External) -> Result<SignedOrg> {
