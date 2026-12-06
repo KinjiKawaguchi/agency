@@ -12,7 +12,8 @@ export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, ta
   return Object.entries(views).filter(([path]) => tabs === undefined || tabs.some((tab) => path.includes(`/tabs/${tab}/`))).map(([, load]) => load)
 }
 
-/** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs the file draws (all of them when it names none). */
+/** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs the file draws (all of them when it names none).
+ * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
 export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
   await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
 }

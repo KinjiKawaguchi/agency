@@ -4,7 +4,7 @@ import { renderApp, currentQueryClient } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
 import { warmUnitPages } from '../../test/warmPages'
 
-beforeAll(warmUnitPages)
+beforeAll(() => warmUnitPages())
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
