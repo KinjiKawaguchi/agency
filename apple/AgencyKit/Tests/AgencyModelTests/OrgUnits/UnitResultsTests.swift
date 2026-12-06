@@ -57,35 +57,33 @@ struct UnitResultsTests {
 
     @Test("while the first read is awaited the tab is loading, and an answer with no KPI is the empty state")
     func bodies() throws {
-        #expect(UnitResults.body(of: nil, loading: .loading, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.body(of: nil, loading: .idle, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.body(of: answered([]), loading: .loaded, needsSignIn: false, hasAnswered: true) == .empty)
+        #expect(UnitResults.body(of: nil, failureReason: nil, needsSignIn: false) == .loading)
+        #expect(UnitResults.body(of: answered([]), failureReason: nil, needsSignIn: false) == .empty)
         let one = try card([("2026-11-20", 7)])
-        guard case .kpis(let rows) = UnitResults.body(of: answered([one]), loading: .loaded, needsSignIn: false, hasAnswered: true) else {
+        guard case .kpis(let rows) = UnitResults.body(of: answered([one]), failureReason: nil, needsSignIn: false) else {
             Issue.record("no KPIs")
             return
         }
         #expect(rows.map(\.id) == ["k"])
         // A refresh under way keeps the numbers read before.
-        #expect(UnitResults.body(of: answered([one]), loading: .loading, needsSignIn: false, hasAnswered: true) != .loading)
+        #expect(UnitResults.body(of: answered([one]), failureReason: nil, needsSignIn: false) != .loading)
     }
 
     @Test("a read that failed shows the failure and no numbers, as the web does; an ended sign-in says that")
     func failures() throws {
         let one = try card([("2026-11-20", 7)])
-        #expect(UnitResults.body(of: answered([one]), loading: .failed("down"), needsSignIn: false, hasAnswered: true) == .failed("down"))
-        #expect(UnitResults.body(of: nil, loading: .failed("down"), needsSignIn: false, hasAnswered: false) == .failed("down"))
-        #expect(UnitResults.body(of: answered([one]), loading: .failed(Ja.Desk.signInEnded), needsSignIn: true, hasAnswered: true) == .signInEnded)
+        #expect(UnitResults.body(of: answered([one]), failureReason: "down", needsSignIn: false) == .failed("down"))
+        #expect(UnitResults.body(of: nil, failureReason: "down", needsSignIn: false) == .failed("down"))
+        #expect(UnitResults.body(of: answered([one]), failureReason: Ja.Desk.signInEnded, needsSignIn: true) == .signInEnded)
     }
 
     @Test("the tab is the owner's alone: an org the node refused takes the tab away, a read that failed or is awaited keeps its place")
     func access() {
-        #expect(UnitResults.access(hasOrg: true, loading: .loaded, needsSignIn: false, hasAnswered: true) == .available)
-        #expect(UnitResults.access(hasOrg: false, loading: .loaded, needsSignIn: false, hasAnswered: true) == .none, "refused or not the account's: no tab, no word")
-        #expect(UnitResults.access(hasOrg: false, loading: .loading, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.access(hasOrg: false, loading: .idle, needsSignIn: false, hasAnswered: false) == .loading)
-        #expect(UnitResults.access(hasOrg: false, loading: .failed("down"), needsSignIn: false, hasAnswered: false) == .unknown, "a failure is not a refusal")
-        #expect(UnitResults.access(hasOrg: false, loading: .failed("down"), needsSignIn: false, hasAnswered: true) == .unknown, "an org that a partial failure left out is not refused")
-        #expect(UnitResults.access(hasOrg: false, loading: .failed(Ja.Desk.signInEnded), needsSignIn: true, hasAnswered: false) == .unknown)
+        #expect(UnitResults.access(hasOrg: true, failureReason: nil, needsSignIn: false, hasAnswered: true) == .available)
+        #expect(UnitResults.access(hasOrg: false, failureReason: nil, needsSignIn: false, hasAnswered: true) == .none, "refused or not the account's: no tab, no word")
+        #expect(UnitResults.access(hasOrg: false, failureReason: nil, needsSignIn: false, hasAnswered: false) == .loading)
+        #expect(UnitResults.access(hasOrg: false, failureReason: "down", needsSignIn: false, hasAnswered: false) == .unknown, "a failure is not a refusal")
+        #expect(UnitResults.access(hasOrg: false, failureReason: "down", needsSignIn: false, hasAnswered: true) == .unknown, "an org that a partial failure left out is not refused")
+        #expect(UnitResults.access(hasOrg: false, failureReason: Ja.Desk.signInEnded, needsSignIn: true, hasAnswered: false) == .unknown)
     }
 }

@@ -1,16 +1,17 @@
+import AgencyAPI
 import Foundation
 
 /// A span of time as the web client writes it in Japanese: 分 under an hour, 時間 under two days, 日 above.
 public enum DurationFormat {
     /// One decimal under ten, none above, and no trailing ".0": 0.5, 1.2, 12.
     static func tidy(_ value: Double) -> String {
-        if value >= 10 { return String(Int(value.rounded())) }
+        if value >= 10 { return String(WireNumber.rounded(value)) }
         let tenths = (value * 10).rounded() / 10
-        return tenths == tenths.rounded() ? String(Int(tenths)) : String(tenths)
+        return tenths == tenths.rounded() ? String(WireNumber.rounded(tenths)) : String(tenths)
     }
 
     public static func text(_ seconds: Double) -> String {
-        if seconds < EvaluationSeries.secondsPerHour { return "\(Int((seconds / EvaluationSeries.secondsPerMinute).rounded()))分" }
+        if seconds < EvaluationSeries.secondsPerHour { return "\(WireNumber.rounded(seconds / EvaluationSeries.secondsPerMinute))分" }
         if seconds < 2 * EvaluationSeries.secondsPerDay { return tidy(seconds / EvaluationSeries.secondsPerHour) + "時間" }
         return tidy(seconds / EvaluationSeries.secondsPerDay) + "日"
     }

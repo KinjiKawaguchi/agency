@@ -1,9 +1,8 @@
 //! Where the node sends its notices: the APNs tokens and the browsers' Web Push subscriptions of the owner
 //! or of a guest, and the node's VAPID key a browser subscribes with.
 use super::{
-    caller_of, json_body, json_response, refuse, respond, Admitted, ClientApi, Route, Shared,
+    caller_of, json_body, json_response, refuse_error, respond, Admitted, ClientApi, Route, Shared,
 };
-use crate::server::status_of;
 use agency_core::push::{push_tokens_of, register_push_token_as, remove_push_token_as};
 use agency_core::web_push::{
     register_subscription_as, remove_subscription_as, subscriptions_of, vapid_key,
@@ -73,7 +72,7 @@ async fn delete_push_token(
 ) -> Response {
     match remove_push_token_as(&api.node, &caller_of(&admitted), &token) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(error) => refuse(status_of(error.kind), &error.message),
+        Err(error) => refuse_error(&error),
     }
 }
 
@@ -108,6 +107,6 @@ async fn delete_push_subscription(
 ) -> Response {
     match remove_subscription_as(&api.node, &caller_of(&admitted), &id) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(error) => refuse(status_of(error.kind), &error.message),
+        Err(error) => refuse_error(&error),
     }
 }

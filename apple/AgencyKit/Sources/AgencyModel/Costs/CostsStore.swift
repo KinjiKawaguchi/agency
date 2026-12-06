@@ -44,24 +44,29 @@ public struct CostsTeam: Equatable, Sendable, Identifiable {
 @MainActor
 @Observable
 public final class CostsStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
     /// The periods to choose from, in days.
     public static let periods = [7, 14, 30]
 
-    public private(set) var loading: Loading = .idle
-    /// Whether a read has finished at least once. Set once and never reset: a refresh under way, a failed one or a cancelled one
-    /// does not make the screen unread again, so an account with nothing in it keeps saying so instead of going back to bars.
-    public private(set) var hasAnswered = false
+    /// The funding sources of the account: `loading` until the first read has answered, then the sources. A refresh under way, a failed one or a cancelled one does not
+    /// take them back (a failed one is the same sources with `refreshFailed`), so an account with nothing in it keeps saying so instead of going back to bars.
+    public private(set) var account: Reading<[Funding], String> = .loading
+    /// How many reads are under way, for `isReading`. It says nothing of what has been read: that is `account` and the teams.
+    @ObservationIgnored private var readsUnderWay = 0
+    /// Whether a read of the account is under way now.
+    public private(set) var isReading = false
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
     public private(set) var days = 14
-    public private(set) var funding: [Funding] = []
+    public var funding: [Funding] { account.whole ?? [] }
+
+    /// Why the last read of the account failed, in words: it has not been read, or it has and a refresh failed. `nil` when the last read worked.
+    public var failureReason: String? {
+        switch account {
+        case .unreadable(let failures): failures.first?.why
+        case .complete(_, let refreshFailed): refreshFailed
+        case .loading, .partial: nil
+        }
+    }
     public private(set) var teams: [CostsTeam] = []
 
     @ObservationIgnored private let source: any OverviewSource
@@ -88,11 +93,15 @@ public final class CostsStore {
     }
 
     private func reload() async {
-        let before = loading
-        loading = .loading
+        readsUnderWay += 1
+        isReading = true
+        defer {
+            readsUnderWay -= 1
+            isReading = readsUnderWay > 0
+        }
         do {
             let me = try await source.me()
-            funding = me.funding
+            account = .complete(me.funding)
             refs = me.orgs.flatMap { org in org.teams.map { (TeamReader.key(org: org.id, team: $0.id), org.id, $0.id) } }
             var read = lastRead.filter { key, _ in refs.contains { $0.key == key } }
             var endedMidway = false
@@ -107,17 +116,19 @@ public final class CostsStore {
             usage = usage.filter { key, _ in read[key] != nil }
             publish()
             await readUsage()
-            hasAnswered = true
-            loading = .loaded
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            account = failed(Ja.Desk.signInEnded)
         } catch where DeskStore.isCancelled(error) {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            loading = .failed(DeskStore.reason(error))
+            account = failed(DeskStore.reason(error))
         }
+    }
+
+    /// The account after a read that failed: the sources that were read stay, with the reason, and an account never read is unreadable.
+    private func failed(_ reason: String) -> Reading<[Funding], String> {
+        account.whole.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
     }
 
     /// Reads every team's usage again for another period.

@@ -66,7 +66,7 @@ extension TicketsStore {
     public func keptPriorityLine(of task: UnitTask, in org: String, now: Date) -> String? {
         guard let target = task.ticket.prioritizeWith, let entry = keptDecision(org: org, team: task.team, target: target) else { return nil }
         if entry.isFinallyRefused { return Ja.Tickets.notSent }
-        if !isSending(entry), let next = entry.nextAttemptAt, next > now { return Ja.Outbox.retrying(nextInSeconds: Int(next.timeIntervalSince(now).rounded(.up))) }
+        if !isSending(entry), let next = entry.nextAttemptAt, next > now { return Ja.Outbox.retrying(nextInSeconds: WireNumber.rounded(next.timeIntervalSince(now), .up)) }
         return Ja.Outbox.sending
     }
 }

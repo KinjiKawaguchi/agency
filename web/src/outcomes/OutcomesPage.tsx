@@ -8,8 +8,8 @@ import { meQuery, outcomesQuery, readingsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { KpiCard } from './KpiCard'
-import { ReadingsSection } from './ReadingsSection'
-import { DEFAULT_DAYS, OUTCOMES_PERIODS, useOutcomesAccess } from './useOutcomesAccess'
+import { ReadingsSection } from '../units/tabs/goal/ReadingsSection'
+import { DEFAULT_DAYS, OUTCOMES_PERIODS, useOutcomesAccess } from '../units/tabs/results/useOutcomesAccess'
 import './outcomes.css'
 import '../i18n/areas/outcomes'
 import '../theme/flat.css'
@@ -120,7 +120,7 @@ function OrgOutcomes({ org, days, teamLabels }: { org: string; days: number; tea
       {readings.data === undefined ? (
         readings.error === null ? <Loading quiet><Skeleton kind="box" /></Loading> : <p className="empty" role="alert">{failureText(t, readings.error)}</p>
       ) : (
-        <ReadingsSection readings={readings.data} kpis={series.map((one) => one.kpi)} teamLabels={teamLabels} />
+        <ReadingsSection readings={readings.data} kpis={series.map((one) => one.kpi)} teamLabels={teamLabels} none={t.outcomes.readings.none} />
       )}
     </>
   )

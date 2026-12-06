@@ -1,4 +1,4 @@
-import { ceilingUsed, chunkName, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
+import { ceilingNotes, ceilingOf, chunkName, lazyImports, loadOf, overBudget, staticImports, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
 const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, firstDeskMs: { cold: 3000, warm: 1500 } }
@@ -78,6 +78,39 @@ describe('the weight of the client', () => {
   })
 })
 
+describe('what loading a chunk asked for by another takes', () => {
+  // A unit page (lazy) asks for its tabs with import(); each tab imports the modules the tabs share, which the build puts in the page's chunk.
+  const index = asset('index-AbCdEfGh.js', 1_000, true)
+  const asking = (file: string, gzip: number, imports: string[], asks: string[]): Asset => ({ ...asset(file, gzip, false, 'js', imports), lazyImports: asks })
+  const loadIn = (parts: readonly Asset[], file: string) => loadOf(parts.find((one) => one.file === file) as Asset, new Map(parts.map((one) => [one.file, one])))
+
+  it('does not charge a tab for the page that asked for it and what that page needs: they are in the browser first', () => {
+    const parts = [index, asking('Page-12345678.js', 12_000, ['model-12345678.js'], ['Tab-12345678.js']), asset('model-12345678.js', 1_000), asset('Tab-12345678.js', 3_000, false, 'js', ['Page-12345678.js', 'model-12345678.js', 'own-12345678.js']), asset('own-12345678.js', 500)]
+    expect(loadIn(parts, 'Tab-12345678.js')).toEqual({ gzip: 3_500, files: ['Tab-12345678.js', 'own-12345678.js'] })
+    expect(overBudget(parts.map((one) => (one.file === 'Page-12345678.js' ? { ...one, gzip: 19_000 } : one)), budget)).toEqual([])
+  })
+
+  it('takes off only what every chunk that asks for it needs, when more than one does', () => {
+    const parts = [index, asking('A-12345678.js', 1_000, ['s1-12345678.js', 's2-12345678.js'], ['T-12345678.js']), asking('B-12345678.js', 1_000, ['s1-12345678.js'], ['T-12345678.js']), asset('s1-12345678.js', 2_000), asset('s2-12345678.js', 4_000), asset('T-12345678.js', 3_000, false, 'js', ['s1-12345678.js', 's2-12345678.js'])]
+    expect(loadIn(parts, 'T-12345678.js')).toEqual({ gzip: 7_000, files: ['T-12345678.js', 's2-12345678.js'] })
+  })
+
+  it('takes off nothing more than the script every page has when a chunk loaded with every page asks for it', () => {
+    const parts = [{ ...index, lazyImports: ['T-12345678.js'] }, asking('Page-12345678.js', 9_000, [], ['T-12345678.js']), asset('T-12345678.js', 3_000, false, 'js', ['Page-12345678.js'])]
+    expect(loadIn(parts, 'T-12345678.js').gzip).toBe(12_000)
+  })
+
+  it('charges a chunk that asks for itself all it needs: the first load has nothing of it yet', () => {
+    const parts = [index, asking('T-12345678.js', 3_000, ['s-12345678.js'], ['T-12345678.js']), asset('s-12345678.js', 2_000)]
+    expect(loadIn(parts, 'T-12345678.js').gzip).toBe(5_000)
+  })
+
+  it('counts a chunk itself even where the one that asks for it also imports it', () => {
+    const parts = [index, asking('Page-12345678.js', 9_000, ['T-12345678.js'], ['T-12345678.js']), asset('T-12345678.js', 3_000)]
+    expect(loadIn(parts, 'T-12345678.js').gzip).toBe(3_000)
+  })
+})
+
 describe('the files a script needs', () => {
   it('are the ones it imports statically, in the forms a build writes, once each, and not those it asks for later', () => {
     const source = 'import{a as b}from"./x-AbCdEfGh.js";import"./side-12345678.js";export*from"./x-AbCdEfGh.js";const l=()=>import("./lazy-12345678.js");import{c}from"./y.js";'
@@ -89,9 +122,48 @@ describe('the files a script needs', () => {
   })
 })
 
-describe('the ceiling on all the script', () => {
-  it('says how much of it the script uses, styles left out', () => {
-    expect(ceilingUsed([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_000), asset('x-12345678.css', 90_000, false, 'css')], budget)).toBe(0.9)
+describe('the files a script asks for later', () => {
+  it('are the ones of its import(), in the quotes a build writes, once each, and not those it imports statically', () => {
+    const source = 'const a=()=>import(`./Tab-AbCdEfGh.js`);const b=()=>import("./Sheet-12345678.js");const c=()=>import( \'./x.js\' );import{d}from"./static-12345678.js";const e=()=>import(`./Tab-AbCdEfGh.js`)'
+    expect(lazyImports(source)).toEqual(['Tab-AbCdEfGh.js', 'Sheet-12345678.js', 'x.js'])
+  })
+
+  it('leave out a file of another folder and any text that is not an import()', () => {
+    expect(lazyImports('import(`../up.js`);import("https://x/y.js");const s="import(./x.js)";myimport(`./z.js`)')).toEqual([])
+  })
+})
+
+describe('the ceilings that a release looks at', () => {
+  const none = [asset('index-AbCdEfGh.js', 80_000, true), asset('index-AbCdEfGh.css', 8_000, true, 'css'), asset('Markdown-12345678.js', 40_000)]
+
+  it('are none for a client with room everywhere', () => {
+    expect(ceilingNotes(none, budget)).toEqual([])
+  })
+
+  it('name the script every page loads when less than 1 kB of room is left, and not at exactly 1 kB', () => {
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 99_000, true)], budget)).toEqual([])
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 99_001, true)], budget)).toEqual(['The script every page loads is 99.0 kB gzipped; its ceiling is 100.0 kB, 1.0 kB of room left.'])
+  })
+
+  it('name the style, and a chunk against its own limit or the default, in that order', () => {
+    const found = ceilingNotes([asset('index-AbCdEfGh.js', 99_500, true), asset('index-AbCdEfGh.css', 9_500, true, 'css'), asset('Markdown-12345678.js', 49_500), asset('Other-12345678.js', 19_500)], budget)
+    expect(found).toHaveLength(5)
+    expect(found[0]).toContain('script every page loads')
+    expect(found[1]).toContain('style every page loads')
+    expect(found[2]).toMatch(/chunk Markdown is 49\.5 kB gzipped; its ceiling is 50\.0 kB, 0\.5 kB of room left/)
+    expect(found[3]).toMatch(/chunk Other is 19\.5 kB gzipped; its ceiling is 20\.0 kB/)
+    expect(found[4]).toContain('All the script is 105% of its ceiling')
+  })
+
+  it('count what a chunk needs, as the limit does, and show no negative room for a ceiling that is passed', () => {
+    const found = ceilingNotes([asset('Tab-12345678.js', 19_000, false, 'js', ['Part-12345678.js']), asset('Part-12345678.js', 1_500)], budget)
+    expect(found.some((one) => one.includes('chunk Tab is 20.5 kB') && one.includes('0.0 kB of room left'))).toBe(true)
+  })
+
+  it('name all the script when it is past 90% of its ceiling, and not at 90%', () => {
+    const roomy: Budget = { ...budget, loadDefaultGzip: 1_000_000 }
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_000), asset('x-12345678.css', 90_000, false, 'css')], roomy)).toEqual([])
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_001)], roomy)).toEqual(['All the script is 90% of its ceiling (144.0 kB of 160.0 kB).'])
   })
 })
 
@@ -102,9 +174,18 @@ describe('the name of a chunk', () => {
   })
 })
 
-describe('the margin of a budget', () => {
-  it('is a tenth over what was measured, rounded up to the kilobyte', () => {
-    expect([184_050, 10_101, 48_648, 232_698].map(withMargin)).toEqual([203_000, 12_000, 54_000, 256_000])
-    expect(withMargin(1000)).toBe(2000)
+describe('the ceiling for a weight', () => {
+  it('is room for as much growth again, at least 2 kB, rounded up to 100 B', () => {
+    expect(ceilingOf(49_124, 296)).toBe(51_200)
+    expect(ceilingOf(28_042, 5_003)).toBe(33_100)
+    expect(ceilingOf(5_161, 148)).toBe(7_200)
+    expect(ceilingOf(6_307, 1_246)).toBe(8_400)
+    expect(ceilingOf(4_243, 0)).toBe(6_300)
+  })
+
+  it('is exact when the sum is a multiple of 100, and takes the growth when it is the larger room', () => {
+    expect(ceilingOf(1_000, 0)).toBe(3_000)
+    expect(ceilingOf(1_000, 2_000)).toBe(3_000)
+    expect(ceilingOf(1_000, 2_001)).toBe(3_100)
   })
 })

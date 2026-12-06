@@ -1,6 +1,6 @@
 import type { ActivityEvent } from '../../../api/activityApi'
 import { useI18n } from '../../../i18n'
-import type { TaggedEvent } from '../../../live/stream'
+import type { TaggedEvent } from '../../../activity/stream'
 import { printable } from '../../../shared/printable'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import '../../../i18n/areas/unitState'

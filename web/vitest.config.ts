@@ -1,5 +1,7 @@
 import react from '@vitejs/plugin-react'
+import { availableParallelism } from 'node:os'
 import { defineConfig } from 'vitest/config'
+import { maxWorkersOf } from './src/test/maxWorkers'
 
 // Kept apart from vite.config.ts so tests do not load the dev-server mock node plugin.
 /** A number from the run's id, so that every run has its own order and a rerun the same; without one (another CI), from the time. */
@@ -10,12 +12,21 @@ export default defineConfig({
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
   server: { fs: { allow: ['.', '../design/icons'] } },
   test: {
-    environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     // mutation/ is the tooling that reads the lines a pull request changes (scripts/mutate-diff.ts); it is not the app.
-    include: ['src/**/*.test.{ts,tsx}', 'mutation/**/*.test.ts'],
+    // A test of a screen (.test.tsx) draws it in jsdom, which costs about a third of a second each time it is made: a quarter of all the work of the suite. A test of
+    // logic (.test.ts) has no page, so it runs in plain Node; one that does need a page says so in its first line: // @vitest-environment jsdom.
+    projects: [
+      { extends: true, test: { name: 'screens', environment: 'jsdom', include: ['src/**/*.test.tsx'] } },
+      { extends: true, test: { name: 'logic', environment: 'node', include: ['src/**/*.test.ts', 'mutation/**/*.test.ts'] } },
+    ],
+    // Workers: VITEST_MAX_WORKERS if set, else the cores the machine shows, up to eight (src/test/maxWorkers.ts). A self-hosted runner shows 32 cores and may run on 4,
+    // and vitest starts a worker per core it sees, which then fight over the few it has. The whole suite under a 4-CPU limit, median of three runs, wall time:
+    //   32 workers (the default) 155 s | 4 workers 125 s | 6 workers 110 s | 8 workers 111 s | 12 workers 112 s
+    // so eight is on the flat part, and it is the cap that costs a machine with more cores the least.
+    maxWorkers: maxWorkersOf(process.env.VITEST_MAX_WORKERS, availableParallelism()),
     // Several agents share this machine and its load can be far above its cores; a test that is only slow
     // should not fail. A test that is wrong still fails, only later.
     testTimeout: 20_000,

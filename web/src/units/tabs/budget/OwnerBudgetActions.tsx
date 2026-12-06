@@ -1,12 +1,13 @@
 import '../../../i18n/areas/unitBudgetEditor'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import type { Me, UnitBudgets } from '../../../api/clientApi'
 import { useApi } from '../../../api/context'
 import { meQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
+import { completeOf } from '../../../reading/reading'
+import { useReadDetail } from '../../../reading/useRead'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { BudgetExceeded, exceededBudgets, type ExceededBudget } from './BudgetExceeded'
 import type { BudgetChangeAnswer } from './budgetChanges'
@@ -17,11 +18,11 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
   const { t, fmt, locale } = useI18n()
   const api = useApi()
   const client = useQueryClient()
-  const me = useQuery(meQuery(api))
+  const { reading, readAt } = useReadDetail(meQuery(api))
   const [open, setOpen] = useState(false)
   const [receipt, setReceipt] = useState<{ answer: BudgetChangeAnswer; value: number | 'clear'; readAt: number; exceeded: ExceededBudget[] }>()
-  const held = heldBudgets(me.data, props.org, props.unit)
-  const waiting = (held !== undefined && held.length > 0) || (receipt?.answer.kind === 'held' && me.dataUpdatedAt <= receipt.readAt)
+  const held = heldBudgets(completeOf(reading), props.org, props.unit)
+  const waiting = (held !== undefined && held.length > 0) || (receipt?.answer.kind === 'held' && readAt <= receipt.readAt)
   const wasWaiting = useRef(waiting)
   useEffect(() => {
     if (wasWaiting.current && !waiting) {
@@ -32,7 +33,7 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
   }, [waiting, client, props.org])
   const cap = props.budgets.units.find(one => one.unit === props.unit)?.capUsd
   const completed = (answer: BudgetChangeAnswer, value: number | 'clear') => {
-    setReceipt({ answer, value, readAt: me.dataUpdatedAt, exceeded: exceededBudgets(props.chart, props.budgets, props.unit, value, answer.data.exceeded) })
+    setReceipt({ answer, value, readAt, exceeded: exceededBudgets(props.chart, props.budgets, props.unit, value, answer.data.exceeded) })
     setOpen(false)
     void client.invalidateQueries({ queryKey: ['me'] })
     if (answer.kind === 'changed') {

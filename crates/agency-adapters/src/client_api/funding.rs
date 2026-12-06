@@ -78,7 +78,7 @@ async fn get_forecast(api: Shared, Query(query): Query<Vec<(String, String)>>) -
         Ok(ask) => ask,
         Err(reason) => return refuse(StatusCode::BAD_REQUEST, &reason),
     };
-    match forecast_of_node(&api.node, &ask) {
+    match forecast_of_node(&api.node, &ask).await {
         Ok(forecast) => json_response(StatusCode::OK, &forecast),
         Err(reason) => refuse(StatusCode::BAD_REQUEST, &reason),
     }

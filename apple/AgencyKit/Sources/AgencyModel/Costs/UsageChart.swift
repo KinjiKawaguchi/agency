@@ -54,11 +54,11 @@ public enum UsageChart {
 
     public static func totals(of report: TokenUsage) -> Totals {
         let tokens = report.byPerson.map(\.tokens)
-        let inputSide = tokens.reduce(0) { $0 + $1.input + $1.cacheRead + $1.cacheWrite }
+        let inputSide = WireNumber.sum(tokens.map { WireNumber.sum([$0.input, $0.cacheRead, $0.cacheWrite]) })
         let cost = report.byPerson.reduce(0) { $0 + $1.costUsd }
         return Totals(
-            costUsd: cost, perDay: cost / Double(max(report.byDay.count, 1)), output: tokens.reduce(0) { $0 + $1.output },
-            inputSide: inputSide, cacheShare: inputSide == 0 ? 0 : Double(tokens.reduce(0) { $0 + $1.cacheRead }) / Double(inputSide)
+            costUsd: cost, perDay: cost / Double(max(report.byDay.count, 1)), output: WireNumber.sum(tokens.map(\.output)),
+            inputSide: inputSide, cacheShare: inputSide == 0 ? 0 : Double(WireNumber.sum(tokens.map(\.cacheRead))) / Double(inputSide)
         )
     }
 

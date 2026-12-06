@@ -1,6 +1,7 @@
 """Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
 
-The client's and the inbox's mutants are client_mutants.py and inbox_mutants.py, run beside this in their own jobs.
+The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
+this in their own jobs.
 """
 import os
 import pathlib
@@ -102,6 +103,26 @@ for name, file, deciding, replacement, test in [
      "the_jump_scrolls_to_the_first_explanation"),
     ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
      ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
+    ("explanation-drawn", "inbox/item.rs", "Some(explanation) => el.child(self.explanation(explanation, author, cx)),",
+     "Some(_) => el,", "every_part_is_drawn_in_the_authors_order_in_place_of_the_context"),
+    ("explanation-context", "inbox/item.rs", "None => el.when(!request.context.is_empty(), |el| {",
+     "None => el.when(false, |el| {", "a_request_without_an_explanation_shows_its_context"),
+    ("explanation-pick", "inbox/explanation.rs", "let is_claim = Some(column) == *recommended;", "let is_claim = false;",
+     "every_part_is_drawn_in_the_authors_order_in_place_of_the_context"),
+    ("explanation-wide", "inbox/explanation.rs", "frame.w_full()", "frame.flex_grow().flex_basis(SMALL_PART)",
+     "small_parts_share_a_row_only_where_two_fit"),
+    ("explanation-small", "inbox/explanation.rs", "frame.flex_grow().flex_basis(SMALL_PART)", "frame.w_full()",
+     "small_parts_share_a_row_only_where_two_fit"),
+    ("explanation-fill", "inbox/explanation.rs", ".w(relative(bar.fill as f32))", ".w(relative(1.))",
+     "a_bar_is_filled_as_far_as_its_value_goes"),
+    ("link-opens", "inbox/linked_text.rs", "cx.open_url(target);", "let _ = target;",
+     "an_https_address_opens_and_another_scheme_is_no_link"),
+    ("link-drawn", "inbox/linked_text.rs", "if found.is_empty() {", "if true {",
+     "every_free_text_of_an_explanation_makes_its_addresses_links"),
+    ("link-summary", "inbox/explanation.rs", 'linked_text("inbox-exp-summary", summary, cx.theme().link)', "plain_text(summary)",
+     "every_free_text_of_an_explanation_makes_its_addresses_links"),
+    ("link-mock", "inbox/explanation.rs", "div().whitespace_normal().child(text.to_owned())",
+     'linked_text("plain", text, gpui::black())', "nothing_in_a_mock_opens_anything"),
     ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
      "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:

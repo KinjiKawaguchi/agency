@@ -106,7 +106,7 @@ extension DeskStoreTests {
         await waitUntil { source.isHoldingTeam && !store.teams.isEmpty }
         let web = TeamScope(org: "acme", team: "web")
         let app = TeamScope(org: "acme", team: "app")
-        #expect(store.hasAnswer && !store.hasAnswered, "the pile is drawn when a team has answered, and the read is not over")
+        #expect(store.hasAnswer && store.knownWaitingCount == nil, "the pile is drawn when a team has answered, and the read is not over")
         #expect(store.scope(web) == .reading && store.scopedItems(web).isEmpty, "web is being read: no request of app is drawn in its place")
         #expect(store.scopedSituation(web).mine == 0)
         #expect(store.scope(app) == .team(label: "app") && store.scopedItems(app).allSatisfy { $0.team == "app" } && !store.scopedItems(app).isEmpty, "app answered: it is shown at once")
