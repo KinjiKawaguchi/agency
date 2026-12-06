@@ -98,11 +98,18 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         listed = [packages(job) for job in (INBOX, PROTOTYPE['jobs']['warm-mutants'], MUTANTS['jobs']['mutants'])]
         self.assertEqual(listed.count(listed[0]), 3, listed)
         names = [candidate.get('name') for candidate in INBOX['steps']]
-        self.assertLess(names.index('Start installing the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies'))
-        self.assertLess(names.index('Wait for the Linux build and display dependencies'), names.index('Build the native application'))
-        wait = step('Wait for the Linux build and display dependencies')
-        self.assertIn('= 0 ]', wait['run'], 'a failed install fails the job')
-        self.assertEqual(wait['if'], "runner.os == 'Linux'")
+        start, wait = names.index('Install the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies')
+        self.assertLess(start, wait)
+        self.assertLess(wait, names.index('Build the native application'))
+        installing, waiting = INBOX['steps'][start], INBOX['steps'][wait]
+        self.assertEqual((installing['id'], installing['background']), ('apt', True))
+        self.assertNotIn('if', installing, 'a wait takes no `if`: on Windows the same step ends at once')
+        self.assertIn('[ "$RUNNER_OS" = Linux ] || exit 0', installing['run'].splitlines()[0])
+        self.assertEqual(waiting.get('wait'), 'apt', 'a failed install fails the job at the wait')
+        self.assertNotIn('continue-on-error', waiting)
+        for candidate in INBOX['steps']:
+            self.assertNotIn('nohup', candidate.get('run', ''))
+            self.assertNotIn('apt.status', candidate.get('run', ''))
 
     def test_the_captures_run_by_hand_only(self) -> None:
         self.assertEqual(triggers(CAPTURES), {'workflow_dispatch'})
