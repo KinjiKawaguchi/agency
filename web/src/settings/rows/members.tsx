@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApi } from '../../api/context'
 import { lazyPage } from '../../app/lazyPage'
-import { membersQuery } from '../../api/queries'
+import { membersQuery } from '../../api/lazyQueries/members'
 import { useI18n } from '../../i18n'
 import { useMembersAccess } from '../../members/useMembersAccess'
 import { countOf } from '../../reading/reading'

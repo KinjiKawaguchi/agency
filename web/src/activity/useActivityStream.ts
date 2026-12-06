@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApi } from '../api/context'
 import { ActivityStream, type StreamSnapshot, type Team } from './stream'
+import { activityCalls } from '../api/calls/activity'
 
 /** The activity of these teams, kept up to date while the screen is open (read every 10 seconds, after the first hour). */
 export function useActivityStream(teams: readonly Team[], firstWindowMs?: number): StreamSnapshot {
@@ -9,7 +10,7 @@ export function useActivityStream(teams: readonly Team[], firstWindowMs?: number
   const names = teams.map((team) => `${team.org}/${team.team}`).join(',')
   const stable = useMemo(() => teams, [names]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const stream = new ActivityStream({ read: (org, team, since, signal) => api.activity(org, team, since, signal), teams: stable, ...(firstWindowMs === undefined ? {} : { firstWindowMs }) })
+    const stream = new ActivityStream({ read: (org, team, since, signal) => api.calls(activityCalls).activity(org, team, since, signal), teams: stable, ...(firstWindowMs === undefined ? {} : { firstWindowMs }) })
     setSnapshot(stream.current)
     stream.subscribe(setSnapshot)
     stream.start()

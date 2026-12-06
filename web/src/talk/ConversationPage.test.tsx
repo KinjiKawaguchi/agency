@@ -327,8 +327,18 @@ describe('a conversation with an agent', () => {
   describe('a message the node has not taken yet', () => {
     const id = 'a0b1c2d3e4f5061728394a5b6c7d8e9f'
     const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Not taken yet', account: 'alice', at: '2026-11-29T12:00:00Z' }, signer: 'x', signature: 'sig' }
-    const kept = { kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Not taken yet', draft: { text: 'Not taken yet', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt: '2026-11-29T12:00:00Z', attempts: 1, phase: 'failed', reason: 'refused' }
+    const kept = { kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Not taken yet', draft: { text: 'Not taken yet', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt: '2026-11-29T12:00:00Z', attempts: 1, phase: 'failed', reason: 'refused', status: 409 }
     afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
+
+    it('says only that the node did not accept it when a refusal kept no reason', async () => {
+      const { reason: _reason, ...withoutReason } = kept
+      window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([withoutReason]))
+      const { node, client } = answering(() => json({ ...sample, entries: [] }))
+      renderApp({ path: PATH, node, client, enrolled: true })
+      const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+      const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
+      expect(row.querySelector('.talk-status')?.textContent).toBe('Not sent. The node did not accept it.')
+    })
 
     it('is shown, with why it was not sent, in a conversation that has nothing else, which is not then said to be empty', async () => {
       window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([kept]))
@@ -336,7 +346,7 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       // The sending tray at the foot of the page says the same of it: this is what the conversation itself shows.
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
-      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent: refused')
+      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: “refused”')
       expect(screen.queryByText('Nothing has been written yet.')).not.toBeInTheDocument()
     })
   })
