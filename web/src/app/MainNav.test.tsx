@@ -132,7 +132,8 @@ describe('the counts on the entries', () => {
   })
 
   it('does not count the request of this browser itself among those waiting to be approved', async () => {
-    const node = createTestNode()
+    // This browser is added in one org of two, so its request to be added in the other is still waiting, and is not one for this browser to approve.
+    const node = createTestNode({ moreOrgs: true })
     renderApp({ path: '/org', node, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await screen.findByRole('heading', { level: 1, name: 'Units' })
