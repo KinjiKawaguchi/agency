@@ -15,13 +15,14 @@ struct DevicesRow: View {
             store: session.devices, pairing: session.pairing, notice: notice,
             noticeIsFailure: !(model.hasRenewedKeyAfterRemoval && session.keyProblem == nil), pushDelivery: session.pushDelivery,
             keyUnusable: session.keyUnusable.map { KeyUnusableSupport(problem: $0, onTryAgain: model.retryKey, onMakeNew: model.resetKey) },
+            keyGone: session.keyGone.map { KeyGoneSupport(gone: $0, onMakeNew: model.resetKey) },
             header: { SettingsHead(.devices) },
             footer: { resetKey }
         )
         .confirmationDialog(Ja.Device.reset, isPresented: $confirmsReset, titleVisibility: .visible) {
             Button(Ja.Device.resetConfirm, role: .destructive, action: model.resetKey)
         } message: {
-            Text(Ja.Key.resetExplain(.platform))
+            Text(Ja.Key.resetExplain(session.keyProtection))
         }
     }
 
@@ -29,7 +30,7 @@ struct DevicesRow: View {
     private var resetKey: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button(Ja.Device.reset, role: .destructive) { confirmsReset = true }
-            Text(Ja.Key.resetExplain(.platform)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(Ja.Key.resetExplain(session.keyProtection)).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
