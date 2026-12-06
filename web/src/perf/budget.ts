@@ -172,8 +172,34 @@ export function unusedLimits(assets: readonly Asset[], budget: Budget): string[]
 /** Everything that keeps the build from meeting its budget: what is over a limit, then the limits that name no chunk. */
 export const budgetProblems = (assets: readonly Asset[], budget: Budget): string[] => [...overBudget(assets, budget), ...unusedLimits(assets, budget)]
 
-/** How much of the ceiling on all the script is used, for the note that asks for a look when a release is made; none for a client with no script. */
-export const ceilingUsed = (assets: readonly Asset[], budget: Budget): number => sum(assets.filter((one) => one.kind === 'js'), (one) => one.gzip) / budget.totalJsGzip
+const MIN_ROOM = 2000
+const NEAR_ROOM = 1000
+const TOTAL_SHARE = 0.9
 
-/** The budget with a margin over what was measured: a tenth more, rounded up to a kilobyte, so an ordinary change does not trip it. */
-export const withMargin = (measured: number): number => Math.ceil((measured * 1.1) / 1000) * 1000
+/**
+ * The ceiling for something that weighs `measured` now and grew by `growth` over the days measured: room for as much growth again, and at least 2 kB, rounded up
+ * to 100 B. A ceiling is for a jump (a library pulled into a screen by mistake), not for the weight a feature adds, so a feature pull request does not move it.
+ */
+export const ceilingOf = (measured: number, growth: number): number => Math.ceil((measured + Math.max(MIN_ROOM, growth)) / 100) * 100
+
+/**
+ * One sentence for each ceiling that a release should look at: the script every page loads, the style, a lazy chunk (against its own limit, or the default) with less than
+ * 1 kB of room left, and all the script past 90% of its ceiling. None for a client with room everywhere. A ceiling that is met is raised in a pull request of its own that
+ * says what grew (docs/releasing.md, step 7).
+ */
+export function ceilingNotes(assets: readonly Asset[], budget: Budget): string[] {
+  const notes: string[] = []
+  const near = (what: string, size: number, ceiling: number): void => {
+    if (size > ceiling - NEAR_ROOM) notes.push(`${what} is ${kb(size)} gzipped; its ceiling is ${kb(ceiling)}, ${kb(Math.max(0, ceiling - size))} of room left.`)
+  }
+  near('The script every page loads', sum(assets.filter((one) => one.kind === 'js' && one.isInitial), (one) => one.gzip), budget.initialJsGzip)
+  near('The style every page loads', sum(assets.filter((one) => one.kind === 'css' && one.isInitial), (one) => one.gzip), budget.initialCssGzip)
+  const byFile = new Map(assets.map((one) => [one.file, one]))
+  for (const one of assets.filter((asset) => !asset.isInitial && asset.kind === 'js')) {
+    const name = chunkName(one.file)
+    near(`Loading the chunk ${name}`, loadOf(one, byFile).gzip, Object.hasOwn(budget.loadGzip, name) ? (budget.loadGzip[name] as number) : budget.loadDefaultGzip)
+  }
+  const total = sum(assets.filter((one) => one.kind === 'js'), (one) => one.gzip)
+  if (total > budget.totalJsGzip * TOTAL_SHARE) notes.push(`All the script is ${Math.round((total / budget.totalJsGzip) * 100)}% of its ceiling (${kb(total)} of ${kb(budget.totalJsGzip)}).`)
+  return notes
+}
