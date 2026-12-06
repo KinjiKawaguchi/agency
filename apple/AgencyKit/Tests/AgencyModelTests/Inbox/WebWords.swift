@@ -156,27 +156,44 @@ struct WebWords {
                     try skipBalanced(open: "[", close: "]")
                 } else if current == "(" {
                     let parameters = try parameterList()
-                    space()
-                    guard skip(exact: "=>") else { throw ReadError.unexpected("expected =>", at: pos) }
-                    space()
-                    if current == "(" {
-                        // A word that depends on a number (`count === 1 ? … : …`) is two words: the key with `.if` and `.else` after it.
-                        if let (first, second) = try ternary() {
-                            found[here.joined(separator: ".") + ".if"] = Entry(parameters: parameters, template: first)
-                            found[here.joined(separator: ".") + ".else"] = Entry(parameters: parameters, template: second)
-                        }
-                    } else if current == "{" {
-                        // A word made by a function with statements is not read: it is code.
-                        try skipBalanced(open: "{", close: "}")
-                    } else if let name = identifier() {
-                        // A word that is its parameter as it is (`(label) => label`): the hole is the whole of it.
-                        found[here.joined(separator: ".")] = Entry(parameters: parameters, template: "${\(name)}")
-                    } else {
-                        found[here.joined(separator: ".")] = Entry(parameters: parameters, template: try literal())
-                    }
+                    try arrow(parameters, at: here, into: &found)
+                } else if let parameters = bareParameter() {
+                    try arrow(parameters, at: here, into: &found)
                 } else {
                     found[here.joined(separator: ".")] = Entry(parameters: [], template: try literal())
                 }
+            }
+        }
+
+        /// A single parameter written without parentheses (`amount => …`): its name, with the position just before `=>`; `nil`, and nothing consumed, when the value is not of that shape.
+        mutating func bareParameter() -> [String]? {
+            let start = pos
+            guard let name = identifier() else { return nil }
+            skipBlank()
+            if skip(exact: "=>") { pos -= 2; return [name] }
+            pos = start
+            return nil
+        }
+
+        /// What follows an arrow function's parameters: `=> ` and its value as a word.
+        mutating func arrow(_ parameters: [String], at here: [String], into found: inout [String: Entry]) throws {
+            space()
+            guard skip(exact: "=>") else { throw ReadError.unexpected("expected =>", at: pos) }
+            space()
+            if current == "(" {
+                // A word that depends on a number (`count === 1 ? … : …`) is two words: the key with `.if` and `.else` after it.
+                if let (first, second) = try ternary() {
+                    found[here.joined(separator: ".") + ".if"] = Entry(parameters: parameters, template: first)
+                    found[here.joined(separator: ".") + ".else"] = Entry(parameters: parameters, template: second)
+                }
+            } else if current == "{" {
+                // A word made by a function with statements is not read: it is code.
+                try skipBalanced(open: "{", close: "}")
+            } else if let name = identifier() {
+                // A word that is its parameter as it is (`(label) => label`): the hole is the whole of it.
+                found[here.joined(separator: ".")] = Entry(parameters: parameters, template: "${\(name)}")
+            } else {
+                found[here.joined(separator: ".")] = Entry(parameters: parameters, template: try literal())
             }
         }
 
