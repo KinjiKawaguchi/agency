@@ -8,7 +8,8 @@ use agency_core::conversations::{
 };
 use agency_core::outbox::deliver_due;
 use agency_core::views::refresh;
-use common::talk::{agent, delivered, ready, remote, reply, send, written, MESSAGES};
+use agency_proto::agent_tools::limits::HELD_ANSWERS;
+use common::talk::{agent, delivered, held, ready, remote, reply, send, written, MESSAGES};
 use common::{body, get, id, Running, TOKEN};
 use reqwest::StatusCode;
 use serde_json::Value;
@@ -112,6 +113,56 @@ async fn a_conversation_here_shows_the_message_and_the_reply_and_says_when_it_wa
     );
     let (_, list) = read(&alice, "/api/conversations").await;
     assert_eq!(list["agents"][0]["last"]["kind"], "reply");
+}
+
+#[tokio::test]
+async fn a_conversation_says_the_node_stopped_asking_at_the_most_held_replies_and_not_before() {
+    let (alice, memory, phone) = ready().await;
+    let signed = written(&alice, &phone, "app", "What is the key?");
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
+    deliver_due(&alice.node).await.unwrap();
+    let path = "/api/orgs/acme/teams/app/conversations/lead";
+    let (_, before) = read(&alice, path).await;
+    assert_eq!(before["isAwaitingReply"], true, "{before}");
+    assert!(before.get("hasStoppedAsking").is_none(), "{before}");
+
+    let mut entries = vec![delivered(&alice, &signed.body.id)];
+    for n in 1..=HELD_ANSWERS {
+        entries.push(held(&alice, n, &signed.body.id));
+        memory.lock().unwrap().conversation = entries.clone();
+        read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+            .await
+            .unwrap();
+        let (status, conversation) = read(&alice, path).await;
+        assert_eq!(status, StatusCode::OK, "{conversation}");
+        if n < HELD_ANSWERS {
+            assert_eq!(conversation["isAwaitingReply"], true, "{n} held");
+            assert!(conversation.get("hasStoppedAsking").is_none(), "{n} held");
+        } else {
+            assert_eq!(conversation["isAwaitingReply"], false, "{n} held");
+            assert_eq!(conversation["hasStoppedAsking"], true, "{n} held");
+        }
+    }
+    let (_, list) = read(&alice, "/api/conversations").await;
+    assert!(
+        list["agents"][0].get("hasStoppedAsking").is_none(),
+        "the list says only what it did: {list}"
+    );
+
+    entries.push(reply(&alice, "r-1", &signed.body.id));
+    memory.lock().unwrap().conversation = entries;
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    let (_, answered) = read(&alice, path).await;
+    assert_eq!(answered["isAwaitingReply"], false);
+    assert!(
+        answered.get("hasStoppedAsking").is_none(),
+        "a reply that was not held came after: {answered}"
+    );
 }
 
 #[tokio::test]

@@ -264,16 +264,9 @@ fn last_entry(records: &[&ConversationRecord]) -> Option<LastEntry> {
 /// A message that waits or was delivered, with no answer kept after it: a held reply ends the wait only once its
 /// messages take no more answers (`ends_the_wait`).
 fn is_awaiting_reply(records: &[&ConversationRecord]) -> bool {
-    let waits = |record: &&&ConversationRecord| {
-        matches!(
-            record.entry,
-            RecordEntry::Message {
-                state: MessageState::Queued | MessageState::Delivered,
-                ..
-            }
-        )
-    };
-    let last_message = records.iter().rposition(|record| waits(&record));
+    let last_message = records
+        .iter()
+        .rposition(|record| super::answered::is_waiting(record));
     let last_reply = records
         .iter()
         .rposition(|record| super::ends_the_wait(records.iter().copied(), &record.entry));
@@ -324,6 +317,7 @@ pub async fn conversation(
         state: agent.map(|person| person.state),
         read_at: read_at.and_then(|at| Timestamp::parse(&at).ok()),
         is_awaiting_reply: is_awaiting_reply(&theirs),
+        has_stopped_asking: super::has_stopped_asking(&theirs),
         entries: items_of(&theirs),
     })
 }
