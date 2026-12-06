@@ -1,4 +1,4 @@
-name: desktop-release
+name: release-desktop
 
 # The release build of the desktop app for Linux: a Debian package and an AppImage, each started after a real install in
 # a clean system, and SHA256SUMS signed with Sigstore. Nothing here is attached to a GitHub Release: the files are
@@ -23,7 +23,7 @@ on:
         type: string
   pull_request:
     paths:
-      - .github/workflows/desktop-release.yml
+      - .github/workflows/release-desktop.yml
       - desktop/release/**
       - desktop/packaging/**
       - scripts/release/checksums.sh
@@ -36,10 +36,10 @@ concurrency:
   cancel-in-progress: ${{ inputs.tag == '' }}
 
 jobs:
-  # The commit of the tag, named once (resolve-ref.yml): the jobs below build, start and sign that commit, never a branch
+  # The commit of the tag, named once (release-resolve-ref.yml): the jobs below build, start and sign that commit, never a branch
   # that has the name of the tag.
   resolve:
-    uses: ./.github/workflows/resolve-ref.yml
+    uses: ./.github/workflows/release-resolve-ref.yml
     with:
       tag: ${{ inputs.tag }}
 
