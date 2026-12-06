@@ -47,6 +47,7 @@ jobs:
       e2e: ${{ steps.pick.outputs.e2e }}
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
+      android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
@@ -122,9 +123,10 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-inbox.yml
 
+  # The native protocol library and its 16 KB runtime test (android-protocol.yml): picked by the files that workflow starts on main for.
   area-android-protocol:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android-protocol == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
   # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).

@@ -2,18 +2,20 @@ import { lazy, Suspense, useState } from 'react'
 import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
 import type { Outcomes } from '../../../api/outcomesApi'
-import { outcomesQuery } from '../../../api/queries'
+import { outcomesQuery, readingsQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { isNotTheOwner } from '../results/useOutcomesAccess'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { errorOf, type Reading } from '../../../reading/reading'
 import { useRead } from '../../../reading/useRead'
+import { teamsOfUnit, treeOf } from '../../unitModel'
 import { goalsOf } from './goalModel'
 import { GoalCard, type CardEdit, type Numbers } from './GoalCard'
 import type { Goal } from './goalModel'
 import type { SheetMode } from './TargetSheet'
 import { heldLineId, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
+import { ReadingsSection } from './ReadingsSection'
 import '../../../i18n/areas/unitGoal'
 import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/unitTargetEditor'
@@ -78,6 +80,7 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
           {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
         </>
       )}
+      <UnitReadings org={org} chart={chart} unit={unit} numbers={numbers} />
       {openSheet === undefined ? null : (
         <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
           <TargetSheet org={org} unit={unit} unitLabel={openSheet.unitLabel} mode={openSheet.mode} onClose={() => setSheet(undefined)} onComplete={(answer, request) => { changes.completed(answer, request); setSheet(undefined) }} />
@@ -85,4 +88,23 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
       )}
     </section>
   )
+}
+
+/**
+ * The readings of the aims of the unit's teams (its own and those of the units under it), for the owner: how each KPI stood before and after the work
+ * shipped. Like the numbers, they are the owner's: for anyone else nothing is drawn and nothing is said.
+ */
+function UnitReadings({ org, chart, unit, numbers }: Pick<TabProps, 'org' | 'chart' | 'unit'> & { numbers: Numbers }) {
+  const api = useApi()
+  const { t } = useI18n()
+  const read = useRead(readingsQuery(api, org))
+  // A viewer the node refuses the owner's numbers or readings to (403, 404) has no section at all: no heading, no bar, no sentence.
+  if (numbers.state === 'none') return null
+  if (read.status === 'unreadable') return isNotTheOwner(errorOf(read.failures)) ? null : <p className="muted" role="status">{t.unitGoal.readingsUnread}</p>
+  const teams = new Set(teamsOfUnit(treeOf(chart), unit))
+  const labels = new Map(chart.units.map((one) => [one.id, one.label]))
+  const readings = read.status === 'complete' ? { ...read.value, readings: read.value.readings.filter((one) => teams.has(one.team)) } : undefined
+  // Stryker disable next-line ArrayDeclaration: without the numbers no aim has a KPI to find, and a list holding no KPI finds none, as the empty one does
+  const kpis = numbers.state === 'ready' ? numbers.outcomes.series.map((one) => one.kpi) : []
+  return <ReadingsSection readings={readings} kpis={kpis} teamLabels={labels} none={t.unitGoal.readingsNone} />
 }

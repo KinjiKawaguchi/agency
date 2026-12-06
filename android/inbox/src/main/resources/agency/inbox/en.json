@@ -9,7 +9,7 @@
   "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
   "decided.signIn": "Your sign-in expired. Sign in again and this decision is sent.",
   "decided.refused": "The team’s node refused it: {reason}",
-  "confirm.hint": "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked only the first time.",
+  "confirm.hint": "It is signed in this app, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.",
   "paper.noteLabelOpen": "Your answer",
   "title": "Inbox",
   "search": "Search requests",

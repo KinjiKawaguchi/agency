@@ -79,10 +79,6 @@ jobs:
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-      - uses: ./.github/actions/setup-web
-        with:
-          node-version: '24'
-          install: none
       # The cache native-protocol-16k (android-protocol.yml) saves: the same crate built into the same directory. It names the crate's own workspace, since
       # the cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
       # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's). This job builds only
@@ -157,10 +153,15 @@ jobs:
           else
             printf 'Robolectric runtime %s, checked against the pinned checksum: fetched from a repository.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Install Android compile packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
-      - name: Check the shared words
-        run: node android/tools/inbox-words.mjs
+      # The runner image has both packages, and sdkmanager spends ten seconds reading its package lists before it finds nothing to do: it runs only when
+      # one of them is missing (a package sdkmanager installed whole has its source.properties).
+      - name: Install the Android compile packages the image lacks
+        run: |
+          if [ -f "$ANDROID_HOME/platforms/android-36/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
+            echo "platforms;android-36 and build-tools;36.0.0 are in the image"
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
       # One Gradle call: one start and one configuration, and with --parallel the inbox compiles and runs its tests while the protocol's Rust builds.
       # --continue runs every check even when one fails, so a run names every failure. The release admission check is the one test of the release
       # variant: --tests applies to the task just before it.
@@ -218,8 +219,22 @@ jobs:
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
           key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-      - name: Install Android compile packages
-        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      # The runner image has both packages, and sdkmanager spends ten seconds reading its package lists before it finds nothing to do: it runs only when
+      # one of them is missing (a package sdkmanager installed whole has its source.properties).
+      - name: Install the Android compile packages the image lacks
+        run: |
+          if [ -f "$ANDROID_HOME/platforms/android-36/source.properties" ] && [ -f "$ANDROID_HOME/build-tools/36.0.0/source.properties" ]; then
+            echo "platforms;android-36 and build-tools;36.0.0 are in the image"
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
+      # The words check needs only Node; it is here, in the shorter of the two jobs, so that compose-inbox does not set Node up.
+      - uses: ./.github/actions/setup-web
+        with:
+          node-version: '24'
+          install: none
+      - name: Check the shared words
+        run: node android/tools/inbox-words.mjs
       - name: Update preview references for review
         if: github.event_name == 'workflow_dispatch' && inputs.update_references
         run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:updateDebugScreenshotTest --console=plain
