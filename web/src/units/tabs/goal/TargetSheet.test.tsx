@@ -8,7 +8,7 @@ import { I18nProvider } from '../../../i18n'
 import TargetSheet, { type SheetMode } from './TargetSheet'
 import type { TargetChangeAnswer, TargetRequest } from './targetChanges'
 
-// The sheet on its own: what it draws for a KPI, what its form lets through, and what it asks the node. The tab's tests (TargetChanges.test.tsx) have it in the page.
+// The sheet on its own: what it draws for a KPI, what its form lets through, and what it asks the node. The tab's tests (GoalTabTargets.test.tsx) have it in the page.
 
 const KPIS = {
   revenue: { id: 'revenue', label: 'Monthly revenue', kind: 'business', unit: 'money', currency: 'JPY', goodWhen: 'higher' },

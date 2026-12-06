@@ -1,4 +1,4 @@
-import { outcomesQuery } from '../../../api/queries'
+import { outcomesQuery } from '../../../api/lazyQueries/outcomes'
 import { useOwnerAccess, type OwnerAccess } from '../../../reading/useOwnerAccess'
 
 export { isNotTheOwner } from '../../../reading/useOwnerAccess'

@@ -12,6 +12,14 @@ export interface TabProps {
   assignee?: string | undefined
   /** Puts a choice of assignee in the address (nothing for all), keeping the rest of it. */
   onAssignee?: (assignee: string | undefined) => void
+  /** A task the address asks to have open (`?task=<team>/<ref>`) and the page it was opened from, which its way back returns to; for the tab that lists tasks, the others ignore it. */
+  opening?: OpeningTask | undefined
+}
+
+/** The task to open, by the key the tasks tab knows it by, and the way back to the page that asked for it: its name and what leads there. */
+export interface OpeningTask {
+  task: string
+  back: { label: string; go: () => void }
 }
 
 /**

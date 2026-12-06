@@ -1,4 +1,4 @@
-import { membersQuery } from '../api/queries'
+import { membersQuery } from '../api/lazyQueries/members'
 import { useOwnerAccess, type OwnerAccess } from '../reading/useOwnerAccess'
 
 /**
