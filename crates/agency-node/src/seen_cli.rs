@@ -2,21 +2,11 @@
 //! (`oldestApp`), so the owner reads one beside the other when choosing the floor.
 use agency_core::app_floor::AppFloor;
 use agency_core::clients_seen::{seen, ClientsSeen};
-use agency_core::deprecated_handoffs::{counted, DeprecatedHandoffs};
 use agency_core::Node;
 use agency_proto::client_version::Platform;
 
 pub fn seen_lines(node: &Node) -> Vec<String> {
     lines(&seen(node), &node.config().oldest_app)
-        .into_iter()
-        .chain(deprecated_handoff_line(counted(node).as_ref()))
-        .collect()
-}
-
-/// How often the deprecated form of the app handoff was used since the node began to count; nothing for a node that
-/// has not begun, since it then says nothing of the form.
-fn deprecated_handoff_line(counted: Option<&DeprecatedHandoffs>) -> Option<String> {
-    counted.map(|one| format!("Deprecated app handoffs: {} since {}", one.count, one.since))
 }
 
 fn floor_line(floor: &AppFloor) -> Option<String> {
@@ -68,28 +58,6 @@ mod tests {
     use super::*;
     use agency_core::clients_seen::SeenVersion;
     use std::collections::BTreeMap;
-
-    #[test]
-    fn the_deprecated_handoffs_are_one_line_with_the_count_and_since_when_and_none_before_counting()
-    {
-        assert_eq!(deprecated_handoff_line(None), None);
-        let counted = DeprecatedHandoffs {
-            since: "2026-12-05T01:00:00Z".into(),
-            count: 0,
-        };
-        assert_eq!(
-            deprecated_handoff_line(Some(&counted)).as_deref(),
-            Some("Deprecated app handoffs: 0 since 2026-12-05T01:00:00Z"),
-            "none used is a count of 0, not a missing line"
-        );
-        let used = DeprecatedHandoffs {
-            count: 7,
-            ..counted
-        };
-        assert!(deprecated_handoff_line(Some(&used))
-            .unwrap()
-            .contains(": 7 since"));
-    }
 
     #[test]
     fn what_was_seen_is_listed_by_platform_and_version_and_nothing_when_nothing_was() {
