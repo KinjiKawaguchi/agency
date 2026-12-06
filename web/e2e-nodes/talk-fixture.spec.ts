@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
 
 // What the conversation runs stand on (#833): a real node whose team has an agent that takes messages, with the stand-in runtime answering
 // `message` and `conversation`, and a team that takes messages from a browser's key. The run of a message and its reply is talk.spec.ts.
@@ -25,8 +25,7 @@ test('the team offers its agent to talk to, and takes messages from a browser’
 test('a device that states no custody is added at a terminal', async ({ page }) => {
   await askWithoutStatingCustody(page)
   await page.goto(`${node.url}/devices`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
-  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  const code = await askToBeAdded(page)
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
   await expect(page.getByText(/This device is added\./)).toBeVisible()
