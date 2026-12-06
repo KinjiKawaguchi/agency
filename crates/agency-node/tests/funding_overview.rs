@@ -338,3 +338,49 @@ async fn a_node_that_erred_or_did_not_answer_says_why_with_a_code_beside_its_wor
     assert_eq!(shown[&silent]["reason"], NO_ANSWER);
     assert_eq!(shown[&silent]["code"], "couldNotReach");
 }
+
+/// A node that answers every read with `source`.
+async fn node_answering(source: Value) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().fallback(move || {
+        let source = source.clone();
+        async move { axum::Json(json!({ "sources": [source] })) }
+    });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    origin
+}
+
+/// A window of another node carries the forecast the home node works out by its own clock, and not one that node
+/// sent (docs/protocol.md, "Where a window is going").
+#[tokio::test]
+async fn a_peers_window_carries_the_home_nodes_forecast_and_not_the_one_it_sent() {
+    let home = node("alice", memory_runtime().0).await;
+    orgs::create(&home.node, id("acme"), "Acme".into()).unwrap();
+    // Three of five hours in at 50%: the pace ends at 83%, so the window will go unused.
+    let resets_at = agency_proto::clock::format(home.node.now() + Duration::hours(2));
+    let sent = json!({
+        "id": "max", "label": "Max", "kind": "subscription",
+        "windows": [{
+            "name": "fiveHour", "lengthHours": 5, "utilization": 50, "resetsAt": resets_at,
+            "forecast": { "projectedAtReset": 500, "status": "willRunOut" }
+        }]
+    });
+    let origin = node_answering(sent).await;
+    place_on(&home, "acme", "answering", &origin, true);
+
+    let answer = overview(&home).await;
+    let window = &states(&answer)[&origin]["sources"][0]["windows"][0];
+    assert_eq!(
+        window["forecast"],
+        json!({ "projectedAtReset": 83, "hasPace": true, "status": "unused" }),
+        "{answer}"
+    );
+    // The answer kept for a minute carries it too.
+    let kept = overview(&home).await;
+    assert_eq!(
+        states(&kept)[&origin]["sources"][0]["windows"][0]["forecast"],
+        window["forecast"],
+        "{kept}"
+    );
+}
