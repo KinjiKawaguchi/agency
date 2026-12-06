@@ -420,8 +420,8 @@ class PrYml(unittest.TestCase):
     def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
         # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
-        # A push cancels the run before it; an edit of the title or body waits for it (test_edit_events.py).
-        self.assertEqual(self.document['concurrency']['group'], 'pr-${{ github.event.pull_request.number || github.ref }}')
+        # A push cancels the run before it; an edit of the title or body has a group of its own, and its pr-result waits for the others (test_edit_events.py).
+        self.assertEqual(self.document['concurrency']['group'], "pr-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-edit' || '' }}")
 
 
 
