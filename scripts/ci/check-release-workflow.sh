@@ -123,6 +123,30 @@ require "the 'macos' job of release.yml does not upload its files as an artifact
 require_no_kept_token "attach" "$attach"
 require_no_kept_token "sbom" "$sbom"
 
+# The files that a run without a tag builds (a pull request, or a run by hand with no tag) are no release: nobody signed them, so
+# their artifacts are named pr-unverified-... and kept one day, and only a run with a tag keeps its files for 30 days.
+# artifact_names_unverified <file> <uploads>: counts a failure when the file does not name that many uploads as unverified.
+artifact_names_unverified() {
+  local named
+  named="$(grep -cF -- "name: \${{ inputs.tag == '' && format('pr-unverified-{0}'" "$1" || true)"
+  if [ "$named" -ne "$2" ]; then
+    echo "$(basename "$1") names $named of its $2 installer uploads pr-unverified-... for a run with no tag: a build that nobody signed would be kept under the name of a release's file." >&2
+    failures=$((failures + 1))
+  fi
+  named="$(grep -cF -- "retention-days: \${{ inputs.tag == '' && 1 || 30 }}" "$1" || true)"
+  if [ "$named" -ne "$2" ]; then
+    echo "$(basename "$1") keeps $named of its $2 installer uploads for one day when a run has no tag: a build that nobody signed would stay in Actions for 30 days." >&2
+    failures=$((failures + 1))
+  fi
+  if grep -qE '^[[:space:]]*retention-days: 30$' "$1"; then
+    echo "$(basename "$1") keeps an upload for 30 days whatever the run: the installers of a run with no tag must be kept one day." >&2
+    failures=$((failures + 1))
+  fi
+}
+artifact_names_unverified "$release" 2
+artifact_names_unverified "$android_workflow" 1
+artifact_names_unverified "$desktop_workflow" 1
+
 require "release.yml has no job 'sbom' that calls release-sbom.yml: a release would carry no SBOM." "$sbom_call" "uses: ./.github/workflows/release-sbom.yml"
 require "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh: a release would carry no SBOM." "$sbom" "scripts/release/sbom.sh"
 require "the 'sbom' job of release-sbom.yml does not upload its lists as an artifact, so the release cannot carry them." "$sbom" "actions/upload-artifact"

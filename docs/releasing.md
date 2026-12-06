@@ -192,7 +192,7 @@ For each of macOS (arm64 only) and Linux (x86_64, arm64): `agency-<version>-<os>
 
 The release workflow also writes the lists of what the node is made of, as CycloneDX (JSON), one for the node's Rust crates (`agency-<version>-sbom-rust.cdx.json`, from `Cargo.lock`, for every platform the node is built for, so it may name a crate that one build does not contain) and one for the npm packages the web client embeds (`agency-<version>-sbom-web.cdx.json`, from `web/package-lock.json`, without the tools that only test and build). Last, it writes `SHA256SUMS`, the SHA-256 of every file above (the builds, the Debian packages and the lists, not the per-file `.sha256` files), and signs it: `SHA256SUMS.sigstore.json` is the signature, made by Sigstore's keyless signing with the workflow's own identity, so no signing key is kept anywhere. The macOS builds are made on a Mac after this and are in neither the list nor the signature.
 
-Builds that are not of a release (a manual run of the `release` workflow, or a pull request that changes it) are workflow artifacts, named with the short commit.
+Builds that are not of a release (a manual run of the `release` workflow with no tag, or a pull request that changes a release workflow) are workflow artifacts, named with the short commit and starting with `pr-unverified-`, and kept one day: nobody signed them, and no check of a release applies to them. Only a run with a tag keeps its files for 30 days, under the names that a release's checks read.
 
 ## Checking a release
 

@@ -161,10 +161,10 @@ jobs:
           scripts/release/debian-check.sh dist/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.package.outputs.name }}
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', steps.package.outputs.name) || steps.package.outputs.name }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
   # The macOS build, on a hosted Apple silicon runner: the web client, the node from the lockfile, the start-up check, and the tarball with
   # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine.
@@ -208,10 +208,10 @@ jobs:
           scripts/release/package.sh target/release/agency macos arm64 dist ${args[@]+"${args[@]}"}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.package.outputs.name }}
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', steps.package.outputs.name) || steps.package.outputs.name }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
   # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
