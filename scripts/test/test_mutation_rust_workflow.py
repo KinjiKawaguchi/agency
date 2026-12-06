@@ -16,6 +16,8 @@ WORKFLOW = ROOT / '.github' / 'workflows' / 'mutation-rust.yml'
 ADVISORY = ROOT / '.github' / 'advisory-checks'
 # A pull request runs this workflow through pr.yml only, so its checks are named after pr.yml's job that calls it.
 CALLER = 'area-mutation-rust / '
+# A run by hand has no pull request and so no `github.base_ref`: it is judged against the default branch.
+BASE_OF_A_RUN = '${{ github.base_ref || github.event.repository.default_branch }}'
 
 
 def covers(listed: str, check: str) -> bool:
@@ -40,7 +42,13 @@ class MutationRustWorkflow(unittest.TestCase):
         step = next(step for step in plan['steps'] if step.get('id') == 'shards')
         self.assertIn('scripts/ci/mutants-shards.sh "origin/${BASE_REF}"', step['run'])
         self.assertIn('tee -a "$GITHUB_OUTPUT"', step['run'])
-        self.assertEqual(step['env']['BASE_REF'], '${{ github.base_ref }}')
+        self.assertEqual(step['env']['BASE_REF'], BASE_OF_A_RUN)
+
+    def test_every_job_is_judged_against_a_base_a_run_by_hand_has(self) -> None:
+        text = WORKFLOW.read_text()
+        self.assertEqual(text.count('github.base_ref'), text.count(BASE_OF_A_RUN), 'a bare github.base_ref is empty in a run by hand')
+        bases = [step['env']['BASE_REF'] for job in self.jobs.values() for step in job['steps'] if 'BASE_REF' in step.get('env', {})]
+        self.assertEqual(bases, [BASE_OF_A_RUN] * 4)
 
     def run_plan_step(self, script: str) -> tuple[int, str]:
         """Runs the plan step as a runner does (`bash -e {0}`, no pipefail of its own) with `script` in place of mutants-shards.sh."""
