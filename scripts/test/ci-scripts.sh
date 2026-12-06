@@ -370,11 +370,23 @@ case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run whose only open m
 mutants missed FAKE_MODE_WORKSPACE=broke
 expect "an error of the second pass is red even when the run only reports" "$status" 1
 summary_has "second pass broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
+mutants caught
+case "$output" in *"Room to build in (at the start)"*"Room to build in (at the end)"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
+mutants nodiskmiss MUTANTS_BLOCKING=1
+expect "a first pass that ran out of disk is red" "$status" 1
+summary_has "out of disk, first pass" "**Out of disk:**"
+case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"*) fail "a run that ran out of disk names survivors: $(cat "$work/summary")" ;; esac
+expect "and the tests of the workspace do not run after it" "$(grep -c -- '--test-workspace=true' "$work/state/calls")" 0
+mutants missed FAKE_MODE_WORKSPACE=nodisk
+expect "a second pass that ran out of disk is red even when the run only reports" "$status" 1
+summary_has "out of disk, second pass" "**Out of disk:**"
+summary_has "out of disk, the place" "Filesystem"
+case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"* | *"stopped on an error"*) fail "a second pass that ran out of disk is told as survivors or as an error of cargo-mutants: $(cat "$work/summary")" ;; esac
 mutants missed FAKE_MODE_WORKSPACE=junkout
 expect "outcomes of the second pass that cannot be read are an error" "$status" 1
 summary_has "second pass junk" "cargo-mutants stopped on an error (exit 70), so this is not a complete answer."
 # The first pass reached the limit; what it left is not judged, though the second pass judges its survivor.
-mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 MUTANTS_SECOND_PASS_SECONDS=0 FAKE_MODE_WORKSPACE=rescuedslow
+mutants slowmiss MUTANTS_MINUTES=1 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 MUTANTS_SECOND_PASS_SECONDS=0 FAKE_MODE_WORKSPACE=rescuedslow
 expect "a run stopped at its limit is not red for the mutants it left, though its survivor is caught by the workspace's tests" "$status" 0
 summary_has "stopped, then second pass" "Not judged in time: 2 of 3 mutants"
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
@@ -393,7 +405,7 @@ expect "a run stopped before the first mutant is red for a line no mutant is mad
 
 # The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
 mkdir -p "$work/rust-timeout"
-real_timeout="$(command -v timeout)"
+real_timeout="$fakes/timeout"
 printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 137\n' "$real_timeout" > "$work/rust-timeout/timeout"
 chmod +x "$work/rust-timeout/timeout"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM

@@ -224,6 +224,8 @@ fn pull_requests_are_owner_name_and_a_number_each_listed_once() {
         pull_request("app", 1),
         pull_request("acme/app/x", 1),
         pull_request("acme/app", 0),
+        pull_request("../app", 1),
+        pull_request("acme/..", 1),
     ] {
         let tickets = changed(|tickets| tickets.without_epic[0].pull_requests = vec![bad.clone()]);
         assert!(check(&tickets).is_err(), "{bad:?}");

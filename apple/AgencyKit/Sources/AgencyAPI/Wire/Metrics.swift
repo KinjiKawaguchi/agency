@@ -110,7 +110,7 @@ public struct LatencySeries: Decodable, Equatable, Sendable {
         p99Ms = try container.decodeIfPresent(Int.self, forKey: .p99Ms)
         byHour = try container.decodeIfPresent([HourSeries].self, forKey: .byHour) ?? []
         let amounts = [count, errors, sumMs] + buckets + [p50Ms, p95Ms, p99Ms].compactMap { $0 }
-        guard amounts.allSatisfy({ $0 >= 0 }), buckets.count == Self.bucketCount, buckets.reduce(0, +) == count, errors <= count else {
+        guard amounts.allSatisfy(WireNumber.isCount), buckets.count == Self.bucketCount, buckets.reduce(0, +) == count, errors <= count else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "A series whose numbers deny each other: \(name)"))
         }
     }
@@ -159,8 +159,7 @@ public struct HourSeries: Decodable, Equatable, Sendable {
         p95Ms = try container.decodeIfPresent(Int.self, forKey: .p95Ms)
         buckets = try container.decodeIfPresent([Int].self, forKey: .buckets)
         let amounts = [count, errors] + (buckets ?? []) + [p95Ms].compactMap { $0 }
-        let isBucketsRight = buckets.map { $0.count == LatencySeries.bucketCount && $0.reduce(0, +) == count } ?? true
-        guard amounts.allSatisfy({ $0 >= 0 }), isBucketsRight else {
+        guard amounts.allSatisfy(WireNumber.isCount), buckets.map({ $0.count == LatencySeries.bucketCount && $0.reduce(0, +) == count }) ?? true else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "An hour whose numbers deny each other"))
         }
     }

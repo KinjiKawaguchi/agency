@@ -10,12 +10,16 @@ export default defineConfig({
   // The icons are one file shared with the iPhone and Android apps (design/icons), outside this folder.
   server: { fs: { allow: ['.', '../design/icons'] } },
   test: {
-    environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     // mutation/ is the tooling that reads the lines a pull request changes (scripts/mutate-diff.ts); it is not the app.
-    include: ['src/**/*.test.{ts,tsx}', 'mutation/**/*.test.ts'],
+    // A test of a screen (.test.tsx) draws it in jsdom, which costs about a third of a second each time it is made: a quarter of all the work of the suite. A test of
+    // logic (.test.ts) has no page, so it runs in plain Node; one that does need a page says so in its first line: // @vitest-environment jsdom.
+    projects: [
+      { extends: true, test: { name: 'screens', environment: 'jsdom', include: ['src/**/*.test.tsx'] } },
+      { extends: true, test: { name: 'logic', environment: 'node', include: ['src/**/*.test.ts', 'mutation/**/*.test.ts'] } },
+    ],
     // Several agents share this machine and its load can be far above its cores; a test that is only slow
     // should not fail. A test that is wrong still fails, only later.
     testTimeout: 20_000,

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode } from './helpers'
+import { resetNode, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 
@@ -43,7 +43,7 @@ for (const [theme, width, height] of [['light', 1100, 900], ['dark', 390, 844]] 
     await expect(page.getByRole('heading', { name: 'When the app is closed' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Turn on for a closed app' })).toBeVisible()
     await page.getByRole('heading', { name: 'Notifications in this browser' }).scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `${DIRECTORY}/web-push-card-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/web-push-card-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
@@ -73,7 +73,7 @@ for (const [theme, width, height] of [['light', 1100, 900], ['dark', 390, 844]] 
     await expect(page.getByText(/push\.example answered 503/)).toBeVisible()
     await expect(page.getByText(/The last notice it took was at/)).toBeVisible()
     await page.getByRole('heading', { name: 'When the app is closed' }).scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `${DIRECTORY}/web-push-failing-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/web-push-failing-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }

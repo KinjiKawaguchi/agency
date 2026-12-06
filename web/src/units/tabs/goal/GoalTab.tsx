@@ -11,6 +11,7 @@ import '../../../i18n/areas/unitGoal'
 import '../../../i18n/areas/unitResults'
 import '../../../theme/flat.css'
 import './goal.css'
+import './kpiNumbers.css'
 
 /** How many days of a KPI's numbers the course draws: the Results tab's. */
 const DAYS = 90
@@ -38,7 +39,7 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
         <>
           {numbers.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
           {numbers.state === 'ready' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
-          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} goal={goal} numbers={numbers} />)}</div>
+          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} />)}</div>
           {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
         </>
       )}

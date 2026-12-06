@@ -10,6 +10,7 @@ name: desktop-prototype
 on:
   push:
     branches: [main]
+    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
     paths:
       - desktop/**
       - testdata/client/**
@@ -17,6 +18,8 @@ on:
       - testdata/label-hidden-chars.json
       - web/public/icons/seal.svg
       - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
+      - crates/agency-proto/**
+      - Cargo.toml
       - .github/workflows/desktop-prototype.yml
       - .github/actions/**
   # Each night on main, so that the cache follows a new stable toolchain (part of its key) before a pull request needs it.
@@ -95,11 +98,22 @@ jobs:
       - name: Check the Windows import check on synthetic executables
         if: runner.os == 'Linux'
         run: python ci/test_windows_imports.py
+      - name: Check the smoke run's limit on stand-in runs
+        if: runner.os == 'Linux'
+        run: python ci/test_smoke.py
+      - name: Check the build for the mutants names each package they test
+        if: runner.os == 'Linux'
+        run: python ci/test_warm_mutants.py
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
       - name: Test behavior and GPUI interactions
         run: cargo test --workspace --locked
+      # A mutant builds one package (`cargo test -p <package>`), with the features that package alone asks for, which are not the workspace's: a
+      # dependency is built again for it. The run of main builds them here, so that the cache it saves holds them and the mutants restore them.
+      - name: Build what each deciding-line mutant tests
+        if: ${{ !cancelled() && runner.os == 'Linux' && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
+        run: python ci/warm_mutants.py
       - name: Lint the workspace
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
