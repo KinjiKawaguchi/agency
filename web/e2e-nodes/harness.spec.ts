@@ -49,6 +49,29 @@ test('a command at the terminal that never finishes fails within its time, and i
   expect(Date.now() - started).toBeLessThan(10_000)
 })
 
+// A stand-in for the node asking for a root key's passphrase as `agency org-create --passphrase` and `agency root-sign` do: twice for a new key,
+// then once to open it. Its terminal echoes what is typed (as the node's may, before it turns echo off), and it says what it read.
+const PASSPHRASE = 'a passphrase of the harness test'
+const ASKS = `printf 'New passphrase for the root key of acme: '; read first; printf 'Again: '; read again; printf 'Passphrase for the root key of acme: '; read opened`
+const SAYS = `[ "$first" = "$again" ] && [ "$again" = "$opened" ] && echo "read the same three times: $opened"`
+
+test('a passphrase is typed at each prompt for it, and is in nothing the call returns or throws', async () => {
+  const text = await atTerminal(`${ASKS}; ${SAYS}`, process.env, 10_000, PASSPHRASE)
+  expect(text.includes('read the same three times: (the passphrase)'), 'each prompt was answered with the passphrase').toBe(true)
+  expect(text.includes(PASSPHRASE), 'the passphrase is not in the text').toBe(false)
+
+  const failure = await atTerminal(`${ASKS}; ${SAYS}; exit 3`, process.env, 10_000, PASSPHRASE).then(
+    () => undefined,
+    (error: unknown) => String(error),
+  )
+  expect(failure?.includes('failed (3)'), 'a command that fails throws').toBe(true)
+  expect(failure?.includes(PASSPHRASE), 'the passphrase is not in what it throws').toBe(false)
+})
+
+test('without a passphrase, a prompt for one is not answered', async () => {
+  await expect(atTerminal(ASKS, process.env, 1_000)).rejects.toThrow(/did not finish in 1000 ms/)
+})
+
 // The guard `serve` starts the node through: a test process that is killed without running its teardown leaves no node behind.
 
 const isRunning = (pid: number): boolean => {

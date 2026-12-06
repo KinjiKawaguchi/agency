@@ -40,6 +40,8 @@ export interface NodeSpec {
   /** The node's account id and the label people see. */
   account: string
   label: string
+  /** The passphrase the org's root key is kept under, for a run whose node adds a browser's key; a plain file without one. */
+  rootPassphrase?: string
 }
 
 export class TestNode {
@@ -51,6 +53,8 @@ export class TestNode {
    */
   readonly env: NodeJS.ProcessEnv
   readonly url: string
+  /** The passphrase the org's root key is kept under (`createOrgUnderPassphrase`); none for a key in a plain file, the default. */
+  private rootPassphrase: string | undefined
   private serving: ChildProcess | undefined
   private output = ''
 
@@ -86,6 +90,17 @@ export class TestNode {
   createOrg(org: string, label: string, team: string, teamLabel: string): void {
     this.agency('org-create', '--org', org, '--label', label)
     this.agency('team-add', '--org', org, '--team', team, '--label', teamLabel, '--state-dir', this.stateDir)
+  }
+
+  /**
+   * Creates an org whose root key is kept under `passphrase` (`agency org-create --passphrase`), with a team that runs here under the stand-in runtime.
+   * The node asks for the passphrase at each signing, which is the presence a change that adds a browser's key waits for (docs/protocol.md, "Key
+   * custody"): `signHeld` types it, as the owner does at the node's terminal. Both commands sign a version, so both run at a terminal.
+   */
+  async createOrgUnderPassphrase(org: string, label: string, team: string, teamLabel: string, passphrase: string): Promise<void> {
+    this.rootPassphrase = passphrase
+    await this.atTerminal(['org-create', '--org', org, '--label', label, '--passphrase'], passphrase)
+    await this.atTerminal(['team-add', '--org', org, '--team', team, '--label', teamLabel, '--state-dir', this.stateDir], passphrase)
   }
 
   /** The files of the stand-in runtime: what a test arranges for it, and what it recorded. */
@@ -154,20 +169,23 @@ export class TestNode {
    * a terminal, so it runs under `script`, which gives it a pseudo-terminal (Linux, util-linux).
    */
   approveDevice(): Promise<string> {
-    return this.atTerminal('device-add')
+    return this.atTerminal(['device-add'])
   }
 
   /**
-   * Signs what waits for the root key, as the person does with `agency root-sign`, answering `y` to each prompt. A device that states `browser` or
-   * `hardware` and that the account key added waits for it (docs/protocol.md, "Devices"): `approveDevice` and then this add it.
+   * Signs what waits for the root key, as the person does with `agency root-sign`, answering `y` to each prompt and `passphrase` (the org's, by
+   * default) to each passphrase it asks. A device that states `browser` or `hardware` and that the account key added waits for it (docs/protocol.md,
+   * "Devices"): `approveDevice` and then this add it, on a node whose root key is under a passphrase. A node whose root key is in a plain file leaves
+   * it waiting, and says so. A wrong passphrase is asked again until the node gives up and leaves the change waiting: `root-sign` still ends with 0, so
+   * what it printed and `agency status` say whether it signed.
    */
-  signHeld(org = 'acme'): Promise<string> {
-    return this.atTerminal('root-sign', '--org', org)
+  signHeld(org = 'acme', passphrase = this.rootPassphrase): Promise<string> {
+    return this.atTerminal(['root-sign', '--org', org], passphrase)
   }
 
-  /** Runs one of the node's commands under a pseudo-terminal, typing `y` at each `[y/N]` it asks. */
-  private atTerminal(command: string, ...args: string[]): Promise<string> {
-    return atTerminal([agencyBinary(), command, '--dir', this.dir, ...args].join(' '), this.env)
+  /** Runs one of the node's commands under a pseudo-terminal, typing `y` at each `[y/N]` it asks, and `passphrase` at each passphrase it asks. */
+  private atTerminal([command, ...args]: readonly string[], passphrase?: string): Promise<string> {
+    return atTerminal([agencyBinary(), command, '--dir', this.dir, ...args].join(' '), this.env, TERMINAL_WITHIN_MS, passphrase)
   }
 
   /** Lets the team's agents take messages from devices of these custodies (`talk.custody` of the team in the node's configuration). Before `serve`. */
@@ -195,18 +213,28 @@ const STOP_WITHIN_MS = 5_000
 /** How long a command at the terminal has to finish: one that asks nothing it expects, or hangs, fails the test instead of the whole run. */
 export const TERMINAL_WITHIN_MS = 30_000
 
+/** Where the node asks for a root key's passphrase: twice for a new key, and once to open one (again after a wrong one, until it gives up). */
+const PASSPHRASE_PROMPT = /(?:New passphrase|Passphrase) for the root key of [^\s:]+: |Again: /g
+
 /**
- * Runs `line` under `script`, which gives it a pseudo-terminal (Linux, util-linux), typing `y` at each `[y/N]` it asks. A command that has not
- * finished within `withinMs` is killed, and the call fails with what it printed.
+ * Runs `line` under `script`, which gives it a pseudo-terminal (Linux, util-linux), typing `y` at each `[y/N]` it asks, and `passphrase`, when it is
+ * given, at each passphrase it asks. A command that has not finished within `withinMs` is killed, and the call fails with what it printed.
+ *
+ * A passphrase typed before the command turns the terminal's echo off is echoed, so it is taken out of everything this returns or throws. Even so,
+ * a caller that gives a passphrase never prints or logs what this returns, in a message of its own or by an assertion that shows the text when it
+ * fails: it asks whether the text says what it expects (`includes`), and names that in the assertion.
  */
-export async function atTerminal(line: string, env: NodeJS.ProcessEnv, withinMs = TERMINAL_WITHIN_MS): Promise<string> {
+export async function atTerminal(line: string, env: NodeJS.ProcessEnv, withinMs = TERMINAL_WITHIN_MS, passphrase?: string): Promise<string> {
   const run = spawn('script', ['-qec', line, '/dev/null'], { stdio: ['pipe', 'pipe', 'pipe'], env, detached: true })
   let text = ''
   let answered = 0
+  let typedPassphrase = 0
   run.stdout.on('data', (chunk) => {
     text += String(chunk)
     const asked = text.match(/\[y\/N\] /g)?.length ?? 0
     for (; answered < asked; answered += 1) run.stdin.write('y\n')
+    const askedPassphrase = passphrase === undefined ? 0 : (text.match(PASSPHRASE_PROMPT)?.length ?? 0)
+    for (; typedPassphrase < askedPassphrase; typedPassphrase += 1) run.stdin.write(`${passphrase}\n`)
   })
   run.stderr.on('data', (chunk) => (text += String(chunk)))
   let isTimedOut = false
@@ -217,9 +245,10 @@ export async function atTerminal(line: string, env: NodeJS.ProcessEnv, withinMs 
   }, withinMs)
   const status = await new Promise<number | null>((done) => run.once('exit', done))
   clearTimeout(timer)
-  if (isTimedOut) throw new Error(`\`${line}\` did not finish in ${withinMs} ms: ${text}`)
-  if (status !== 0) throw new Error(`\`${line}\` failed (${status}): ${text}`)
-  return text
+  const told = passphrase === undefined ? text : text.replaceAll(passphrase, '(the passphrase)')
+  if (isTimedOut) throw new Error(`\`${line}\` did not finish in ${withinMs} ms: ${told}`)
+  if (status !== 0) throw new Error(`\`${line}\` failed (${status}): ${told}`)
+  return told
 }
 
 /** Runs `steps` on a node just made, and stops it (removing its directories) when a step throws: no test receives it, so nothing else would. */
@@ -235,8 +264,8 @@ async function setUp(node: TestNode, steps: () => Promise<void>): Promise<TestNo
 
 /**
  * Makes the browser ask to be added as it did before it stated where its key is kept: the request leaves out `custody`, so the device counts as a
- * `file` key. A browser that states `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"), which a node of this
- * harness, whose root key is in a file, does not give: `agency root-sign` there says so. A run that needs a device able to decide, and not the
+ * `file` key. A browser that states `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"), which a node whose
+ * root key is in a plain file, the default here, does not give: `agency root-sign` there says so (a node made with `rootPassphrase` gives it). A run that needs a device able to decide, and not the
  * hold, asks this way before it clicks "Add this device".
  */
 export async function askWithoutStatingCustody(page: Page): Promise<void> {
@@ -278,7 +307,8 @@ export async function startNode(spec: NodeSpec, arranged: Record<string, unknown
 export async function startTalkingNode(spec: NodeSpec, agent: TalkingAgent, port?: number, org = 'acme', team = 'app'): Promise<TestNode> {
   const node = TestNode.create(spec, port ?? (await nodePort()))
   return setUp(node, async () => {
-    node.createOrg(org, 'Acme', team, 'App')
+    if (spec.rootPassphrase === undefined) node.createOrg(org, 'Acme', team, 'App')
+    else await node.createOrgUnderPassphrase(org, 'Acme', team, 'App', spec.rootPassphrase)
     node.setTalkCustody(org, team, agent.custody ?? ['hardware', 'browser'])
     const participant = { id: agent.talkWith, label: agent.label, kind: 'agent', role: 'lead', state: 'idle', status: 'Waiting for work', holding: [], talkWith: agent.talkWith }
     node.arrange('people.json', [participant])
