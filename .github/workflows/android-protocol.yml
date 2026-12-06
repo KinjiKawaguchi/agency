@@ -52,22 +52,26 @@ jobs:
           {
             printf 'PROBE_OUTPUT_DIR=%s/android-protocol\n' "$RUNNER_TEMP"
             printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
-            printf 'GRADLE_USER_HOME=%s/gradle\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
             printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
           } >> "$GITHUB_ENV"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - name: Cache protocol dependencies and Gradle wrapper
+      - name: Cache protocol dependencies
         uses: ./.github/actions/cache-on-main
         with:
-          path: |
-            ${{ env.GRADLE_USER_HOME }}/caches
-            ${{ env.GRADLE_USER_HOME }}/wrapper
+          path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-
+      # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).
+      - name: Cache the Gradle wrapper
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
       # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
       - uses: ./.github/actions/setup-rust
         with:
