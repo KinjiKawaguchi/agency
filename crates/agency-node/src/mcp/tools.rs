@@ -203,7 +203,7 @@ fn my_messages() -> Value {
 fn funding_forecast() -> Value {
     json!({
         "name": FUNDING_FORECAST,
-        "description": "Forecast each funding source of this node to its reset, to decide how many members can run: for each source, its 7-day use now, its rate in percent an hour over the last hours, when it resets, when it would reach its threshold at that rate (before or after the reset), the use at the reset, and, for a source whose running sessions you name, how many such sessions fit until the reset without passing the threshold. A source with no rate yet (the node keeps readings from its first hour of this release) says so. Give running as the number of sessions that did the work over the hours the rate covers, for each source you want a count for (scrum member list --json shows which member runs on which source).",
+        "description": "Forecast each funding source of this node to its reset, to decide how many members can run: for each source, its 7-day use now, its rate in percent an hour over the last hours, when it resets, when it would reach its threshold at that rate (before or after the reset), the use at the reset, and, for a source whose running sessions are counted, how many such sessions fit until the reset without passing the threshold. A source with no rate yet (the node keeps readings from its first hour of this release) says so. The node counts the members that run now on each source itself, from its teams; a source it cannot count (a team does not answer) has no sessions. Give running, the number of sessions that did the work over the hours the rate covers, only to override a source (scrum member list --json shows which member runs on which source).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -211,7 +211,7 @@ fn funding_forecast() -> Value {
                 "hours": { "type": "integer", "minimum": 1, "maximum": 168, "description": "How many hours back the rate looks (default 6); more smooths a rough rate" },
                 "running": {
                     "type": "object",
-                    "description": "Sessions that ran on each source over those hours, by the source's id, such as { \"max-1\": 5 }",
+                    "description": "Optional: sessions that ran on each source over those hours, by the source's id, such as { \"max-1\": 5 }; it overrides the node's own count of that source",
                     "additionalProperties": { "type": "integer", "minimum": 0 }
                 }
             }
