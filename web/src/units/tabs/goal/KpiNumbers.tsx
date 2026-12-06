@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../../../api/client'
 import { useApi } from '../../../api/context'
@@ -8,6 +7,8 @@ import type { KpiInfo } from '../../../api/outcomesApi'
 import { numberHistoryQuery } from '../../../api/lazyQueries/outcomes'
 import { useI18n } from '../../../i18n'
 import { IconButton } from '../../../icons/IconButton'
+import { errorOf } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { formatKpiValue } from '../results/format'
 import { checkNumber, replacedIn, type Problem } from '../../../outcomes/numberInput'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
@@ -78,11 +79,10 @@ export function History({ org, kpi }: { org: string; kpi: KpiInfo }) {
   const { t, fmt, locale } = useI18n()
   const text = t.outcomes.history
   const api = useApi()
-  const history = useQuery(numberHistoryQuery(api, org, kpi.id))
-  const entries = history.data
-  if (entries === undefined) {
-    return history.error === null ? <Loading quiet><Skeleton /></Loading> : <p className="muted" role="alert">{failureText(t, history.error)}</p>
-  }
+  const history = useRead(numberHistoryQuery(api, org, kpi.id))
+  if (history.status === 'unreadable') return <p className="muted" role="alert">{failureText(t, errorOf(history.failures))}</p>
+  if (history.status !== 'complete') return <Loading quiet><Skeleton /></Loading>
+  const entries = history.value
   if (entries.length === 0) return <p className="muted">{text.empty}</p>
   const replaced = replacedIn(entries)
   return (

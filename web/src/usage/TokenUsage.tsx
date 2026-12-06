@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import type { TokenUsage } from '../api/clientApi'
 import { useApi } from '../api/context'
@@ -9,6 +8,9 @@ import type { TeamView } from '../api/teamview'
 import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import { IconButton } from '../icons/IconButton'
+import { readAgain } from '../reading/readAgain'
+import { completeOf, errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { Legend, StackedColumns } from './StackedColumns'
 import { columnsFor, seriesFor, totalsOf } from './usage'
@@ -107,14 +109,19 @@ function Reading() {
 export function TokenSection({ org, team, label, days, onDaysChange, heading: Heading, className }: TokenSectionProps) {
   const { t } = useI18n()
   const api = useApi()
-  const usage = useQuery(usageQuery(api, org, team, days))
-  const named = useQuery(teamQuery(api, org, team))
-  const failure = usage.error instanceof ApiError ? usage.error : null
-  if (failure?.status === 403) return null
-  const isUnavailable = failure?.status === 404
-  const couldNotAnswer = failure?.status === 503
-  const people = named.data?.status === 'ready' ? named.data.team.view.people : undefined
-  const isNamed = people !== undefined || !named.isPending
+  const queryClient = useQueryClient()
+  const usageOptions = usageQuery(api, org, team, days)
+  const usage = useRead(usageOptions)
+  const named = useRead(teamQuery(api, org, team))
+  const failure = usage.status === 'unreadable' ? errorOf(usage.failures) : undefined
+  const status = failure instanceof ApiError ? failure.status : undefined
+  if (status === 403) return null
+  const isUnavailable = status === 404
+  const couldNotAnswer = status === 503
+  const view = completeOf(named)
+  const people = view?.status === 'ready' ? view.team.view.people : undefined
+  // The names are waited for until the read of the team has ended, in an answer or a failure.
+  const isNamed = people !== undefined || named.status !== 'loading'
   return (
     <section className={className}>
       <Heading className={Heading === 'h2' ? 'sub-head' : undefined}>{t.costs.tokens.title(label)}</Heading>
@@ -130,14 +137,14 @@ export function TokenSection({ org, team, label, days, onDaysChange, heading: He
             ))}
             <span className="muted">{t.costs.tokens.estimate}</span>
           </div>
-          {usage.data !== undefined && isNamed ? (
-            <TokenReport people={people ?? [] /* stand-in-ok(optional): the team's people, left out when its own view could not be read; the report's people then order the series */} days={days} report={usage.data} />
-          ) : usage.error === null ? (
+          {usage.status === 'complete' && isNamed ? (
+            <TokenReport people={people ?? [] /* stand-in-ok(optional): the team's people, left out when its own view could not be read; the report's people then order the series */} days={days} report={usage.value} />
+          ) : failure === undefined ? (
             <Reading />
           ) : (
             <p className="empty" role="alert">
-              {couldNotAnswer ? t.costs.tokens.couldNotAnswer(failureText(t, usage.error)) : failureText(t, usage.error)}
-              <IconButton icon="refresh" onClick={() => void usage.refetch()} />
+              {couldNotAnswer ? t.costs.tokens.couldNotAnswer(failureText(t, failure)) : failureText(t, failure)}
+              <IconButton icon="refresh" onClick={() => void readAgain(queryClient, usageOptions.queryKey)} />
             </p>
           )}
         </>
