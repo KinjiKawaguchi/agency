@@ -67,23 +67,23 @@ class MacosWorkflow(unittest.TestCase):
         self.assertEqual(checkout['with'], {'persist-credentials': False})
 
 
-class PrYmlMacos(unittest.TestCase):
+class PrAdvisoryMacos(unittest.TestCase):
     def setUp(self) -> None:
-        self.document = load('pr.yml')
-        self.jobs = self.document['jobs']
+        self.jobs = load('pr-advisory.yml')['jobs']
 
     def test_the_area_is_called_when_the_picker_says_so_and_after_the_pick(self) -> None:
         job = self.jobs['area-macos']
-        self.assertEqual(job['needs'], 'changes')
-        self.assertEqual(job['if'], "needs.changes.outputs.macos == 'true'")
+        self.assertEqual(job['needs'], 'pick-advisory')
+        self.assertEqual(job['if'], "needs.pick-advisory.outputs.macos == 'true'")
         self.assertEqual(job['uses'], './.github/workflows/macos.yml')
 
     def test_the_pick_is_passed_on_as_an_output(self) -> None:
-        self.assertEqual(self.jobs['changes']['outputs']['macos'], '${{ steps.pick.outputs.macos }}')
+        self.assertEqual(self.jobs['pick-advisory']['outputs']['macos'], '${{ steps.pick.outputs.macos }}')
 
     def test_the_verdict_does_not_wait_for_it(self) -> None:
-        # A macOS runner can wait long: the area reports, as the mutants and the proofs do.
-        self.assertNotIn('area-macos', self.jobs['pr-result']['needs'])
+        # A macOS runner can wait long: the area reports in a run of its own (pr-advisory.yml), which pr.yml does not hold open.
+        self.assertNotIn('area-macos', load('pr.yml')['jobs'])
+        self.assertNotIn('area-macos', load('pr.yml')['jobs']['pr-result']['needs'])
         text = (WORKFLOWS.parent.parent / 'scripts' / 'ci' / 'pr_result.py').read_text()
         self.assertRegex(text, r"ADVISORY_AREA_JOBS = \{[^}]*'macos': \('area-macos',\)")
         self.assertNotRegex(re.search(r'AREA_JOBS = \{.*?\n\}', text, re.S).group(0), 'macos')

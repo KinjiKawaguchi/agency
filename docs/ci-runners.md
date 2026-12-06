@@ -20,6 +20,7 @@ shell and Python tests), so that they never wait in the queue behind a Rust or a
 | job | workflow |
 |---|---|
 | `changes`, `pr-result` | `pr.yml` |
+| `pick-advisory` | `pr-advisory.yml` |
 | `pr-changes` | `pr-changes.yml` |
 | `conflict-markers`, `words`, `vectors-append-only`, `doc-translations` | `repo.yml` |
 | `linux-scripts`, `linux-release-scripts`, `linux-packaging-scripts` | `repo.yml` |
