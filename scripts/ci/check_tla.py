@@ -3,13 +3,15 @@
 plugin runner's slots (spec/plugin-slots), of the reads of a plugin attachment (spec/plugin-reads), of the move of a
 device key (spec/key-move), of the Android app's organization reads (spec/android-organization-reads) and of its talk
 host (spec/android-*: drafts and their editor, signing, signed-message retention, delivery, admitted conversation calls,
-disconnect and voice capture) with TLC.
+disconnect and voice capture) with TLC. A model is written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint
+(`<Module>.qnt`, made into TLA+ by scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
 
 For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
 the configuration is not the module's own):
 
 1. TLC checks the model with every invariant and every property of the configuration, and must find no error.
-2. Each deliberate break (an edit that undoes one rule of the code) is applied to a copy of the model, and TLC must find
+2. Each deliberate break (an edit that undoes one rule of the code) is applied to a copy of the model's source (its Quint, for
+   a model in Quint, which is then made into TLA+ again), and TLC must find
    a counterexample to the invariant or the property the break names: one that no break can violate would check
    nothing.
 3. The two lists match: a break must name an invariant or a property the configuration checks on the model (else taking
@@ -25,15 +27,22 @@ import concurrent.futures
 import hashlib
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.request
 from typing import NamedTuple
 
+sys.path.append(str(pathlib.Path(__file__).resolve().parent))
+
+import check_tla_lower as lowering  # noqa: E402
+
 TLA_TOOLS_URL = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
 TLA_TOOLS_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 SPEC_ROOT = pathlib.Path(__file__).resolve().parents[2] / "spec"
+# The modules a model made from Quint EXTENDS (Apalache.tla, Variants.tla): in the directory of every run of TLC.
+VENDOR_DIR = pathlib.Path(__file__).resolve().parents[2] / "spec" / "vendor"
 # Each configuration checked: its directory under spec/, its module (MODULE.tla) and its configuration (CONFIG.cfg).
 # The claim's liveness property is checked in a configuration of its own, of one seat: the check follows every
 # behaviour, which the two seats of the other configuration make about a hundred times as many.
@@ -53,6 +62,7 @@ MODELS = (
     ("android-talk-admission", "TalkAdmission", "TalkAdmission"),
     ("android-disconnect", "Disconnect", "Disconnect"),
     ("android-voice", "VoiceCapture", "VoiceCapture"),
+    ("seat-links", "SeatLinks", "SeatLinks"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 
@@ -102,6 +112,8 @@ def tlc(jar: pathlib.Path, workers: int, name: str, module: str, config: str) ->
     included), and gives its output."""
     with tempfile.TemporaryDirectory() as work:
         place = pathlib.Path(work)
+        for vendored in VENDOR_DIR.glob("*.tla"):
+            shutil.copy(vendored, place / vendored.name)
         (place / f"{name}.tla").write_text(module)
         (place / "check.cfg").write_text(config)
         # TLC writes the standard modules (Naturals.tla, TLC.tla, ...) into java.io.tmpdir and reads them from there: runs that go on at the
@@ -154,30 +166,59 @@ class Check(NamedTuple):
     one: dict | None
 
 
-def plan_model(spec_dir: pathlib.Path, module_name: str, config: str) -> tuple[list[str], list[Check]]:
+def source_of(spec_dir: pathlib.Path, module_name: str) -> tuple[str, bool]:
+    """The text of the model `module_name` in `spec_dir`, and whether it is written in Quint (else in TLA+)."""
+    quint = spec_dir / f"{module_name}.qnt"
+    if quint.exists():
+        return quint.read_text(), True
+    return (spec_dir / f"{module_name}.tla").read_text(), False
+
+
+def edited(source: str, one: dict) -> str | None:
+    """`source` with the edits of the break `one`, or None when one of them no longer matches it exactly once."""
+    broken = source
+    for before, after in one["edits"]:
+        if broken.count(before) != 1:
+            return None
+        broken = broken.replace(before, after)
+    return broken
+
+
+def plan_model(spec_dir: pathlib.Path, module_name: str, config: str, home: pathlib.Path) -> tuple[list[str], list[Check]]:
     """What is wrong with the lists of one configuration of a model without running TLC (or a break whose edit no longer
-    matches), and the runs of TLC it needs: the model with every invariant and property, then each break with the one it
-    names."""
-    module = (spec_dir / f"{module_name}.tla").read_text()
+    matches, or whose Quint does not compile), and the runs of TLC it needs: the model with every invariant and property,
+    then each break with the one it names. `home` is the `QUINT_HOME` of a model in Quint."""
+    source, is_quint = source_of(spec_dir, module_name)
+    lowered = (lambda text: lowering.lower(text, module_name, home)) if is_quint else (lambda text: text)
     head, invariants, properties = read_config(spec_dir / f"{config}.cfg")
     breaks_file = "breaks.json" if config == module_name else f"{config}.breaks.json"
     breaks = json.loads((spec_dir / breaks_file).read_text())
     failed = [f"{config}: {one}" for one in unmatched(config, invariants + properties, breaks)]
     label = f"{config}: every invariant ({', '.join(invariants)}) and property ({', '.join(properties) or 'none'})"
-    checks = [Check(config, label, module_name, module, config_with(head, invariants, properties), None)]
+    try:
+        checks = [Check(config, label, module_name, lowered(source), config_with(head, invariants, properties), None)]
+    except lowering.LoweringError as why:
+        return failed + [f"{config}: the model: {why}"], []
     for one in breaks:
-        broken = module
-        for before, after in one["edits"]:
-            if broken.count(before) != 1:
-                failed.append(f"{config}: break '{one['break']}': its edit no longer matches the model once")
-                break
-            broken = broken.replace(before, after)
-        else:
-            what = named(one)
-            alone = config_with(head, [what] if "invariant" in one else [], [what] if "property" in one else [])
-            label = f"{config} break: {one['break']} -> {what} must be violated"
-            checks.append(Check(config, label, module_name, broken, alone, one))
+        problem, run = plan_break(config, module_name, source, lowered, head, one)
+        failed += problem
+        checks += run
     return failed, checks
+
+
+def plan_break(config: str, module_name: str, source: str, lowered, head: str, one: dict) -> tuple[list[str], list[Check]]:
+    """What is wrong with one break (its edit no longer matches the source once, or the edited Quint does not compile), or its run of TLC."""
+    broken = edited(source, one)
+    if broken is None:
+        return [f"{config}: break '{one['break']}': its edit no longer matches the model once"], []
+    try:
+        module = lowered(broken)
+    except lowering.LoweringError as why:
+        return [f"{config}: break '{one['break']}': {why}"], []
+    what = named(one)
+    alone = config_with(head, [what] if "invariant" in one else [], [what] if "property" in one else [])
+    label = f"{config} break: {one['break']} -> {what} must be violated"
+    return [], [Check(config, label, module_name, module, alone, one)]
 
 
 def did_not_run(output: str) -> str | None:
@@ -218,15 +259,28 @@ def run_checks(jar: pathlib.Path, workers: int, jobs: int, checks: list[Check]) 
         return [verdict(check, futures[index].result()) for index, check in enumerate(checks)]
 
 
+def vendored_problems(home: pathlib.Path) -> list[str]:
+    """What is wrong with the modules kept in spec/vendor, when a model in Quint needs them (else nothing is fetched to say)."""
+    if not any((SPEC_ROOT / directory / f"{module}.qnt").exists() for directory, module, _ in MODELS):
+        return []
+    try:
+        return lowering.check_vendored(lowering.apalache_dist(home))
+    except lowering.LoweringError as why:
+        return [str(why)]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jar", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "tla" / "tla2tools-1.7.4.jar")
     parser.add_argument("--workers", type=int, default=4, help="the threads of each run of TLC")
     parser.add_argument("--jobs", type=int, default=4, help="the runs of TLC that go on at the same time")
+    parser.add_argument("--quint-home", type=pathlib.Path, default=pathlib.Path.home() / ".cache" / "quint",
+                        help="where the pinned Apalache distribution is kept for Quint (its QUINT_HOME)")
     args = parser.parse_args()
     jar = tools(args.jar)
-    planned = [plan_model(SPEC_ROOT / directory, module, config) for directory, module, config in MODELS]
+    planned = [plan_model(SPEC_ROOT / directory, module, config, args.quint_home) for directory, module, config in MODELS]
     failed = [problem for problems, _ in planned for problem in problems]
+    failed += vendored_problems(args.quint_home)
     checks = [check for _, runs in planned for check in runs]
     failed += [problem for problems in run_checks(jar, args.workers, args.jobs, checks) for problem in problems]
     for one in failed:
