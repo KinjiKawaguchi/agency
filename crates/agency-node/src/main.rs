@@ -37,6 +37,7 @@ mod status_cli;
 mod talk_check_cli;
 mod target_cli;
 mod team_cli;
+mod unit_agent_key_cli;
 mod unit_cli;
 mod unit_holder_cli;
 mod unit_key_cli;
@@ -87,6 +88,7 @@ enum Command {
     /// Lets the root's node mark what a suspended unit's key signs again
     UnitKeyResume(unit_key_cli::UnitKeySuspend),
     UnitKeyCreate(unit_holder_cli::UnitKeyCreate),
+    UnitTakeBack(unit_key_cli::UnitTakeBack),
     UnitApply(unit_holder_cli::UnitApply),
     Directory(directory_cli::DirectoryArgs),
     SeatAdd(seat_cli::SeatAdd),
@@ -267,6 +269,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::UnitKeySuspend(args) => unit_key_cli::unit_key_suspend(&node, args, true)?,
         Command::UnitKeyResume(args) => unit_key_cli::unit_key_suspend(&node, args, false)?,
         Command::UnitKeyCreate(args) => unit_holder_cli::unit_key_create(&node, args)?,
+        Command::UnitTakeBack(args) => unit_key_cli::unit_take_back(&node, args)?,
         Command::UnitApply(args) => unit_holder_cli::unit_apply(&node, args).await?,
         Command::Directory(args) => directory_cli::run(&node, args)?,
         Command::SeatAdd(args) => seat_cli::seat_add(&node, args)?,

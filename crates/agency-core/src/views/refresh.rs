@@ -107,6 +107,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             person_parties: fetched.person_parties,
             failures: 0,
             failing_since: None,
+            is_not_found: false,
             tag,
         },
         // The view this node holds is still the answer: nothing to keep but that it was read just now, and that the
@@ -117,6 +118,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             error: None,
             failures: 0,
             failing_since: None,
+            is_not_found: false,
             ..previous
         },
         Err(failure) => {
@@ -128,6 +130,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
                 failing_since: previous.failing_since.clone().or_else(|| Some(now.clone())),
                 tried_at: now,
                 error: Some(failure.message),
+                is_not_found: failure.is_not_found,
                 ..previous
             }
         }

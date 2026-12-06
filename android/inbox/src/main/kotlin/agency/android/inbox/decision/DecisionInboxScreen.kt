@@ -1,6 +1,7 @@
 package agency.android.inbox.decision
 
 import agency.android.client.inbox.*
+import agency.android.client.reading.Reading
 import agency.android.inbox.*
 import agency.android.inbox.item.*
 import agency.android.inbox.layout.InboxLayoutScreen
@@ -17,7 +18,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 /** Tag reads with their originating scope; a late read cannot enter another node/account session. */
-data class DecisionInboxRead(val scope: DecisionScope, val read: InboxRead)
+data class DecisionInboxRead(val scope: DecisionScope, val read: InboxReading)
 
 /** Reusable flow, not application wiring. ready must include the host's current signing/admission checks. */
 @Composable
@@ -26,17 +27,17 @@ fun DecisionInboxScreen(session: DecisionSession, source: DecisionInboxRead, rea
     extraSelection: (@Composable () -> Unit)? = null, onRequestOpen: () -> Unit = {}) {
     key(session.state.session) {
         ObserveDecisionExpiry(session)
-        val read = if (source.scope == session.state.scope) source.read else InboxRead.Loading
+        val read = if (source.scope == session.state.scope) source.read else Reading.Loading
         DecisionInboxContent(session, read, ready, onRetry, onRootChange, modifier, canSign, extraSelection, onRequestOpen)
     }
 }
 
 @Composable
-private fun DecisionInboxContent(session: DecisionSession, read: InboxRead, ready: Boolean, onRetry: () -> Unit,
+private fun DecisionInboxContent(session: DecisionSession, read: InboxReading, ready: Boolean, onRetry: () -> Unit,
     onRootChange: (InboxEntry) -> Unit, modifier: Modifier, canSign: (RequestKey) -> Boolean,
     extraSelection: (@Composable () -> Unit)?, onRequestOpen: () -> Unit) {
     val state = session.state
-    val snapshot = (read as? InboxRead.Ready)?.snapshot
+    val snapshot = read.snapshotSoFar()
     val validScope = snapshot?.me?.account?.id == state.scope.account
     val item = if (validScope) state.selected?.let { snapshot.requestItem(it) } else null
     val language = LocalConfiguration.current.locales[0].language

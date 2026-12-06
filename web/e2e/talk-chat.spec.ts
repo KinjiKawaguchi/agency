@@ -31,8 +31,10 @@ const boxes = (page: Page) =>
       const box = (node as HTMLElement).getBoundingClientRect()
       return { top: box.top, bottom: box.bottom }
     }
-    const page = document.scrollingElement as HTMLElement
-    return { dock: rect('.talk-dock'), lastItem: rect('.talk-thread > li', 'last'), thread: rect('.talk-thread'), head: rect('.talk-head'), viewport: window.innerHeight, foot: ((rail) => (rail !== null && getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : window.innerHeight))(document.querySelector('.rail')), scrolled: page.scrollTop, max: page.scrollHeight - window.innerHeight }
+    // On a wide screen the conversation's own pane scrolls; on a phone, the page.
+    const detail = document.querySelector('.talk-detail') as HTMLElement
+    const scroller = getComputedStyle(detail).overflowY === 'auto' ? detail : (document.scrollingElement as HTMLElement)
+    return { dock: rect('.talk-dock'), lastItem: rect('.talk-thread > li', 'last'), thread: rect('.talk-thread'), head: rect('.talk-head'), viewport: window.innerHeight, foot: ((rail) => (rail !== null && getComputedStyle(rail).position === 'fixed' ? rail.getBoundingClientRect().top : window.innerHeight))(document.querySelector('.rail')), scrolled: scroller.scrollTop, max: scroller.scrollHeight - scroller.clientHeight }
   })
 
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) {
@@ -47,8 +49,11 @@ for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) 
     expect(at.max - at.scrolled).toBeLessThanOrEqual(1)
     expect(at.dock.bottom).toBeLessThanOrEqual(at.foot + 1)
     expect(at.lastItem.bottom).toBeLessThanOrEqual(at.dock.top + 1)
-    // Scrolled to the top of the page the box is still on screen, stuck at the foot.
-    await page.evaluate(() => window.scrollTo(0, 0))
+    // Scrolled to the top the box is still on screen, stuck at the foot.
+    await page.evaluate(() => {
+      window.scrollTo(0, 0)
+      document.querySelector('.talk-detail')?.scrollTo(0, 0)
+    })
     at = await boxes(page)
     // The box is stuck at the foot of the screen, or on the main menu's bar where that stands at the foot.
     expect(at.dock.bottom).toBeCloseTo(at.foot, 0)

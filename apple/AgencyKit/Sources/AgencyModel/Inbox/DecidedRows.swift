@@ -27,6 +27,8 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     public let retryAt: Date?
     /// Whether the decision is kept on this device and the node has not taken it, as against one the node lists.
     public let isKept: Bool
+    /// Whether it stopped on this device because its signature is older than the protocol allows: it was not sent, and no node refused it.
+    public let isExpired: Bool
 
     public var isFailed: Bool {
         if case .failed = outcome { true } else { false }
@@ -56,12 +58,12 @@ public struct DecidedRow: Identifiable, Equatable, Sendable {
     /// What the row says of how it stands, top to bottom; nothing for a decision that was made and is on its way.
     /// - While the sign-in is gone nothing is sent, so no time is told: a row that waits alone says why, and a group says it once at its head (`DecidedPause.headLine`).
     /// - A decision kept here that will be tried again says when, then the reason of the last try as it was given.
-    /// - One the node refused says so, the reason, and what discarding does.
+    /// - One the node refused says so, the reason, and what discarding does; one that stopped for its age says that instead of a refusal.
     /// - A refusal the team's node made later, told by the node's list, says whose it was and the reason.
     public func details(at now: Date, pause: DecidedPause) -> [Detail] {
         if isWaitingForSignIn(pause) { return pause.place == .row ? [.said(Ja.InboxItem.decidedSignInEnded)] : [] }
         guard case .failed(let reason, let canSendAgain, let canDiscard) = outcome else { return [] }
-        if canDiscard { return [.said(Ja.InboxItem.decidedRefused)] + (reason.map { [.reason($0)] } ?? []) + [.said(Ja.InboxItem.discardNote)] }
+        if canDiscard { return [.said(isExpired ? Ja.InboxItem.decidedExpired : Ja.InboxItem.decidedRefused)] + (reason.map { [.reason($0)] } ?? []) + [.said(Ja.InboxItem.discardNote)] }
         if canSendAgain { return (waitingLine(at: now).map { [.said($0)] } ?? []) + (reason.map { [.reason($0)] } ?? []) }
         return [.said(Ja.Recent.refusedDetail(reason ?? ""))]
     }
@@ -119,7 +121,7 @@ public enum DecidedRows {
         } ?? .made
         return DecidedRow(
             id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.chosenWords, at: entry.createdAt, outcome: outcome,
-            retryAt: entry.failure?.isFinal == false ? entry.nextAttemptAt : nil, isKept: true
+            retryAt: entry.failure?.isFinal == false ? entry.nextAttemptAt : nil, isKept: true, isExpired: entry.isExpired
         )
     }
 
@@ -131,7 +133,7 @@ public enum DecidedRows {
             outcome = .made
         }
         return DecidedRow(
-            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome, retryAt: nil, isKept: false
+            id: entry.id, org: entry.org, team: entry.team, title: entry.title ?? entry.target, line: entry.summaryWords, at: entry.decidedAt.date, outcome: outcome, retryAt: nil, isKept: false, isExpired: false
         )
     }
 }

@@ -18,9 +18,11 @@
 //! reading is also made of the text in NFKC with the characters that show nothing taken out and the letters that
 //! look Latin read as Latin ([`lookalikes`]), and of the text with its escapes undone ([`unhide`]); the marker tokens
 //! are also read with the punctuation between their groups taken out, and with any sign between their groups
-//! skipped ([`markers`]); and a Basic authorization and a URL's user and password are held ([`named`]).
+//! skipped ([`markers`]); a Basic authorization and a URL's user and password are held ([`named`]); and so is a value that looks like a
+//! credential right after a name of one, such as `password:` or `SERVICE_TOKEN=` ([`generic`]), and a marker token written in hex, base32 or base64
+//! ([`encoded`]).
 //!
-//! The rule is a tripwire, not the gate: a secret written backwards, encoded, far from its name, or split over two
+//! The rule is a tripwire, not the gate: a secret written backwards, encoded with no marker in it, far from its name, or split over two
 //! messages passes it. The gate is that an agent message is held and refused whole, and that the agent's frame tells it
 //! that what it writes leaves the team.
 //!
@@ -28,6 +30,8 @@
 //! are those of JavaScript's `\s`, which a runtime's rule may be written with, and a gap that is counted ("at most
 //! 12", "at most 20") is counted as JavaScript counts it, in UTF-16 units.
 
+mod encoded;
+mod generic;
 mod lookalikes;
 mod markers;
 mod named;
@@ -55,6 +59,8 @@ fn holds_secret(text: &str) -> bool {
         || named::has_bearer_token(text)
         || named::has_basic_credentials(text)
         || named::has_named_key(text)
+        || generic::has_named_value(text)
+        || encoded::holds_encoded_marker(text)
         || runs::names_a_kept_key(&bare)
         || runs::is_long_token(text)
 }

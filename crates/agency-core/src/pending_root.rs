@@ -74,6 +74,14 @@ pub enum RootChange {
         seat_label: String,
         device: Box<Device>,
     },
+    /// A version the agent that holds a unit's key signed, held because it arms or removes more than the delegation
+    /// allows (docs/protocol.md, "An agent-held delegation"): the owner signs its body as a version of the root key,
+    /// while the newest version is still the one the holder signed after. `changes` is what it does, written by this node
+    /// from the difference when it came.
+    Unit {
+        held: Box<SignedOrg>,
+        changes: Vec<String>,
+    },
     /// A change of the definition the owner's app asked for (an aim, ...): kept under its own `kind` tag.
     #[serde(untagged)]
     Owner(crate::owner_changes::OwnerChange),
@@ -113,14 +121,17 @@ impl PendingRootChange {
             },
             RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
             RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
-            RootChange::Owner(_) => None,
+            RootChange::Owner(_) | RootChange::Unit { .. } => None,
         };
         let custody = match &self.change {
             RootChange::Device { change } => match &change.body.op {
                 DeviceOp::Add { device } => device.custody.map(custody_word),
                 DeviceOp::Remove { .. } => None,
             },
-            RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => None,
+            RootChange::Join { .. }
+            | RootChange::ClaimSeat { .. }
+            | RootChange::Owner(_)
+            | RootChange::Unit { .. } => None,
         };
         if let RootChange::Owner(change) = &self.change {
             return change.words(Some(current));
@@ -157,6 +168,12 @@ impl PendingRootChange {
             } => format!(
                 "host seat {seat} ({seat_label}) as a member, with device {} ({})",
                 device.label, device.id
+            ),
+            RootChange::Unit { held, changes } => format!(
+                "sign what the agent {} changed in unit {}: {}",
+                held.signer,
+                held.unit.as_ref().map_or("?", |unit| unit.as_str()),
+                changes.join("; ")
             ),
             RootChange::Owner(change) => change.words(None),
         }
@@ -203,12 +220,22 @@ impl PendingRootChange {
                 Some(device.label.clone()),
                 Some(device.id.clone()),
             ),
+            RootChange::Unit { .. } => (RootChangeKind::UnitChange, None, None),
         };
         let desk = match &self.change {
             RootChange::Owner(change) => change.desk(),
-            RootChange::Join { .. } | RootChange::Device { .. } | RootChange::ClaimSeat { .. } => {
-                crate::owner_changes::DeskFields::default()
-            }
+            RootChange::Join { .. }
+            | RootChange::Device { .. }
+            | RootChange::ClaimSeat { .. }
+            | RootChange::Unit { .. } => crate::owner_changes::DeskFields::default(),
+        };
+        let (unit, after, changes) = match &self.change {
+            RootChange::Unit { held, changes } => (
+                held.unit.clone(),
+                Some(held.body.version.saturating_sub(1)),
+                changes.iter().map(|one| printable(one)).collect(),
+            ),
+            _ => (desk.unit, None, vec![]),
         };
         RootChangeRef {
             id: self.id.clone(),
@@ -221,10 +248,13 @@ impl PendingRootChange {
             epic: desk.epic,
             kpi: desk.kpi,
             replaces: desk.replaces,
-            unit: desk.unit,
+            unit,
+            after,
+            changes,
             value: desk.value,
             by: desk.by,
             weekly_budget_usd: desk.weekly_budget_usd,
+            custody: desk.custody,
             what: self.what(),
             received_at: self.received_at.clone(),
         }
@@ -240,6 +270,7 @@ fn account_of(change: &RootChange) -> &Id {
         RootChange::Device { change } => &change.body.account,
         RootChange::ClaimSeat { seat, .. } => seat,
         RootChange::Owner(change) => change.by(),
+        RootChange::Unit { held, .. } => &held.signer,
     }
 }
 
@@ -513,16 +544,20 @@ pub fn cannot_sign_here(
     current: &SignedOrg,
     one: &PendingRootChange,
 ) -> Option<&'static str> {
-    let needs_presence = match &one.change {
-        RootChange::Device { change } => {
-            agency_proto::device::custody_needs_presence(&current.body, change).is_some()
-        }
-        RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => false,
+    let why = match &one.change {
+        RootChange::Device { change } => agency_proto::device::custody_needs_presence(&current.body, change)
+            .map(|_| {
+                "it adds or removes a key held apart from files, which is signed only after the platform's presence check, \
+                 and this node signs its root versions without one: sign it where the org's root key is in the keychain"
+            }),
+        // A browser key must never widen who writes to agents: the same presence as a device's custody.
+        RootChange::Owner(change) => change.needs_presence(&current.body).then_some(
+            "it lets browsers write to a team's agents, which is signed only after the platform's presence check, and \
+             this node signs its root versions without one: sign it where the org's root key is in the keychain",
+        ),
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Unit { .. } => None,
     };
-    (needs_presence && !must_hold(node, current)).then_some(
-        "it adds or removes a key held apart from files, which is signed only after the platform's presence check, and this \
-         node signs its root versions without one: sign it where the org's root key is in the keychain",
-    )
+    why.filter(|_| !must_hold(node, current))
 }
 
 fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {
@@ -600,6 +635,9 @@ fn next_body(
             crate::seats::host_in(&mut body, org, seat, device.as_ref().clone())?;
             crate::capabilities::check_before_signing(node, &doc.body, &body)?;
             Ok((body, Some(address)))
+        }
+        RootChange::Unit { held, .. } => {
+            crate::unit_versions::held_body(node, doc, held).map(|body| (body, None))
         }
         RootChange::Owner(change) => change.next_body(node, doc).map(|body| (body, None)),
     }

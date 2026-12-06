@@ -23,6 +23,7 @@ fn new(seed: u8) -> NewGrant {
         participant: "dev".into(),
         public_key: key(seed),
         days: DEFAULT_DAYS,
+        callers: Vec::new(),
     }
 }
 

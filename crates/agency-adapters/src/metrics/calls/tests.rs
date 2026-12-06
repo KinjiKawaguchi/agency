@@ -156,7 +156,7 @@ impl Peers for FakePeers {
         _: &str,
         _: &str,
         _: &SignedOrg,
-    ) -> Result<SignedOrg, PeerError> {
+    ) -> Result<RootAnswer, PeerError> {
         self.fail().await
     }
     async fn post_device_change(

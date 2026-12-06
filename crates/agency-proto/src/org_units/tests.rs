@@ -221,7 +221,8 @@ fn units_exist_nest_without_a_cycle_and_not_too_deep() {
         ))))
     .contains("plan and no team"));
     assert!(edited(&|org| org.units[2].team = Some(UnitTeam {
-        node: "file:///etc".into()
+        node: "file:///etc".into(),
+        talk: None,
     }))
     .contains("node URL"));
     let deep = |levels: usize| {
@@ -688,4 +689,80 @@ fn a_target_is_left_out_of_the_canonical_json_when_a_unit_has_none() {
         with.contains(r#""targets":[{"by":"2027-03-31","kpi":"activation","value":"41.5"}]"#),
         "{with}"
     );
+}
+
+/// acme in units, its team `app` letting browsers write to its agents.
+fn with_talk(custody: Vec<crate::org::Custody>) -> OrgDefinition {
+    let mut org = acme();
+    org.units[2] = org.units[2].clone().with_talk_custody(Some(custody));
+    org
+}
+
+#[test]
+fn a_definition_in_units_says_the_talk_of_its_teams_and_nothing_for_the_others() {
+    use crate::org::Custody;
+    let org = with_talk(vec![Custody::Hardware, Custody::Browser]);
+    assert!(
+        org.validate_any_shape().is_ok(),
+        "{:?}",
+        org.validate_any_shape()
+    );
+    assert_eq!(
+        org.talk_custody(&id("app")),
+        Some(vec![Custody::Hardware, Custody::Browser])
+    );
+    assert_eq!(
+        org.talk_custody(&id("ios")),
+        None,
+        "a team that says nothing"
+    );
+    assert_eq!(org.talk_custody(&id("dev")), None, "a unit that is no team");
+    assert_eq!(org.talk_custody(&id("nobody")), None);
+    let unit = OrgUnit::new(id("ops"), "Ops").with_talk_custody(Some(vec![Custody::Hardware]));
+    assert_eq!(unit.team, None, "a unit that is no team takes no talk");
+}
+
+#[test]
+fn a_definition_with_a_talk_the_rule_refuses_is_refused() {
+    use crate::org::Custody;
+    for custody in [
+        vec![],
+        vec![Custody::Browser],
+        vec![Custody::Hardware, Custody::File],
+        vec![Custody::Browser, Custody::Hardware],
+    ] {
+        let error = refused(&with_talk(custody.clone()));
+        assert!(
+            error.contains("unit app's team: talk custody"),
+            "{custody:?}: {error}"
+        );
+    }
+}
+
+/// A definition written with departments and teams has no place for a team's talk (its `teams[]` take no `talk`), so
+/// it says nothing for any team, and its readers take their own default.
+#[test]
+fn a_definition_with_departments_says_no_talk_and_takes_none() {
+    let root = Root::new(id("alice"), AccountKey::from_seed([1; 32]).public());
+    let org = OrgDefinition::new(
+        id("acme"),
+        "Acme".into(),
+        root,
+        "2026-11-28T00:00:00Z".into(),
+    )
+    .with_people(vec![person("alice", 1, None)])
+    .with_teams(vec![TeamPlace::new(
+        id("app"),
+        "App",
+        "https://one.example.com",
+    )]);
+    assert!(
+        org.validate_any_shape().is_ok(),
+        "{:?}",
+        org.validate_any_shape()
+    );
+    assert_eq!(org.talk_custody(&id("app")), None);
+    let mut written = serde_json::to_value(&org).unwrap();
+    written["teams"][0]["talk"] = serde_json::json!({ "custody": ["hardware", "browser"] });
+    assert!(serde_json::from_value::<OrgDefinition>(written).is_err());
 }
