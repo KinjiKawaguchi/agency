@@ -53,7 +53,7 @@ class AdmissionLifecycleTest {
         assertEquals(2, openings)
         assertEquals(origin, model.state.value.address)
         assertEquals(entry.key, model.state.value.selected)
-        assertTrue(model.state.value.read is InboxRead.Failed)
+        assertTrue(model.state.value.read is Reading.Unreadable)
         assertTrue(forgotten.isEmpty())
         assertNull(model.departure.state.value)
     }
