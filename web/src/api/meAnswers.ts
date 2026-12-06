@@ -5,7 +5,7 @@ import { anything, count, flag, list, maybe, obj, reading, text, word } from './
 
 type Of<T> = T extends Array<infer Item> ? Item : never
 
-const teamRef = obj<Of<Of<Me['orgs']>['teams']>>({ id: text, label: text, location: word(), viewer: maybe(text) })
+const teamRef = obj<Of<Of<Me['orgs']>['teams']>>({ id: text, label: text, location: word(), viewer: maybe(text), repository: maybe(text) })
 
 const orgRef = obj<Of<Me['orgs']>>({
   id: text,
