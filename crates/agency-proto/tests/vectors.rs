@@ -10,7 +10,7 @@ mod common;
 use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors};
 use common::device_vectors::*;
 use common::org_vectors::*;
-use common::plugin_vectors::{plugin_kept_key, plugin_vectors};
+use common::plugin_vectors::{plugin_kept_key, plugin_malformed_known_part, plugin_vectors};
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
@@ -128,6 +128,7 @@ fn vectors_match_testdata() {
             ("labelFold", label_fold_vectors()),
             ("plugins", plugin_vectors()),
             ("pluginKeptKey", plugin_kept_key()),
+            ("pluginMalformedKnownPart", plugin_malformed_known_part()),
             (
                 "orgWithTeamTalk",
                 org_with_team_talk(&key, &in_units_signed),
