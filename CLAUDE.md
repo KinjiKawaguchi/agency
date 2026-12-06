@@ -44,7 +44,7 @@ A pull request that changes one of these areas states the property it keeps, in 
 | Area | Proof |
 | --- | --- |
 | Signatures, succession, admission of a key (`agency-proto`, agent keys, claims) | A Kani harness on the production function, in `crates/agency-proto/src/proofs/` or the node's equivalent |
-| A lifecycle with states and concurrent steps (claims, pending root changes, the plugin runner's slots, the outbox) | A TLA+ model in `spec/`, checked by `tla-model`, with its names mapped to the code as `HeldOwnerChange.tla` does |
+| A lifecycle with states and concurrent steps (claims, pending root changes, the plugin runner's slots, the outbox) | A model in `spec/`, checked by `tla-model`, with its names mapped to the code as `HeldOwnerChange.tla` does: in Quint (`SeatLinks.qnt`) when the property is a safety property, in TLA+ when it needs fairness, liveness or `ENABLED` |
 | A rule over all inputs that is not worth a model (no key in any error, every text printable, an order kept) | A property test (proptest or fast-check) that generates the inputs |
 
 The property and its bounds are written next to the proof, as `docs/proto-proofs.md` does: what is proved and what is assumed. The proof is checked by breaking the line it protects: it must fail. Screens, words, and CI scripts keep tests and mutation; a proof there costs more than it finds.

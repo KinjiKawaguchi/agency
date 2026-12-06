@@ -17,6 +17,11 @@ check_tla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_tla)
 
 
+def fake_lower(source, name, _home):
+    """The compiler of a model in Quint as the checks see it: a module that holds the source, so that an edited source is another module."""
+    return f"---- MODULE {name} ----\n{source}\n====\n"
+
+
 COUNTED = "12 states generated, 10 distinct states found, 0 states left on queue.\n"
 
 
@@ -41,7 +46,8 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
                 source = check_tla.SPEC_ROOT / directory
                 place = root / directory
                 place.mkdir(parents=True, exist_ok=True)
-                (place / f"{module}.tla").write_text((source / f"{module}.tla").read_text())
+                extension = "qnt" if (source / f"{module}.qnt").exists() else "tla"
+                (place / f"{module}.{extension}").write_text((source / f"{module}.{extension}").read_text())
                 breaks_file = "breaks.json" if other == module else f"{other}.breaks.json"
                 breaks = json.loads((source / breaks_file).read_text())
                 text = (source / f"{other}.cfg").read_text()
@@ -51,6 +57,8 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
             with mock.patch.object(check_tla, "SPEC_ROOT", root), \
                  mock.patch.object(check_tla, "tools", lambda path: path), \
                  mock.patch.object(check_tla, "tlc", fake_tlc), \
+                 mock.patch.object(check_tla.lowering, "lower", fake_lower), \
+                 mock.patch.object(check_tla, "vendored_problems", lambda _home: []), \
                  mock.patch.object(sys, "argv", ["check_tla.py"]):
                 return check_tla.main()
 
@@ -108,6 +116,8 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
 
         with mock.patch.object(check_tla, "tools", lambda path: path), \
              mock.patch.object(check_tla, "tlc", recording_tlc), \
+             mock.patch.object(check_tla.lowering, "lower", fake_lower), \
+             mock.patch.object(check_tla, "vendored_problems", lambda _home: []), \
              mock.patch.object(sys, "argv", ["check_tla.py"]), \
              contextlib.redirect_stdout(io.StringIO()) as printed:
             result = check_tla.main()
@@ -193,9 +203,32 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
                 self.assertNotIn("SYMMETRY", text, config)
 
     def test_type_ok_needs_no_break(self):
+        # A model in Quint is typed by Quint, so it has no TypeOK to check.
         for directory, module, config in check_tla.MODELS:
-            self.assertIn("TypeOK", (check_tla.SPEC_ROOT / directory / f"{config}.cfg").read_text())
+            if not (check_tla.SPEC_ROOT / directory / f"{module}.qnt").exists():
+                self.assertIn("TypeOK", (check_tla.SPEC_ROOT / directory / f"{config}.cfg").read_text())
         self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), 0)
+
+    def test_a_model_in_quint_is_checked_through_its_compiled_module(self):
+        _, _, asked = self.run_recorded(lambda config: fake_tlc(None, 0, "", "", config))
+        seat_links = [module for name, module, _ in asked if name == "SeatLinks"]
+        self.assertTrue(seat_links, "the model in Quint is not run")
+        self.assertTrue(all(module.startswith("---- MODULE SeatLinks ----") for module in seat_links))
+        # A break edits the Quint, which is compiled again: the module of a break is not the model's.
+        self.assertGreater(len(set(seat_links)), 1)
+
+    def test_a_break_of_a_model_in_quint_whose_edit_does_not_match_fails(self):
+        stale = lambda breaks: [{**breaks[0], "edits": [["no such text", "other"]]}] + breaks[1:]
+        self.assertEqual(self.run_with_config("SeatLinks", lambda text: text, stale), 1)
+
+    def test_a_model_in_quint_that_does_not_compile_fails_without_running_tlc(self):
+        def refusing(_source, name, _home):
+            raise check_tla.lowering.LoweringError(f"quint compile failed for {name}")
+
+        with mock.patch.object(check_tla.lowering, "lower", refusing):
+            failed, checks = check_tla.plan_model(check_tla.SPEC_ROOT / "seat-links", "SeatLinks", "SeatLinks", pathlib.Path("home"))
+        self.assertEqual(checks, [])
+        self.assertEqual(failed, ["SeatLinks: the model: quint compile failed for SeatLinks"])
 
 
 if __name__ == "__main__":
