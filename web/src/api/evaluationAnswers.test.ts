@@ -3,6 +3,8 @@ import { readEffort, readEvaluation } from './evaluationAnswers'
 const tokens = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4 }
 const period = { from: '2026-11-13', until: '2026-11-26' }
 const header = { org: 'acme', days: 14, generatedAt: '2026-11-26T09:00:00Z', ...period }
+const LONG = `${'because '.repeat(60)}end`
+const CUT = `${LONG.slice(0, 200).trimEnd()}…`
 
 describe('readEffort', () => {
   it('counts a work type the node leaves out as 0, in the totals and in a day', () => {
@@ -136,5 +138,14 @@ describe('readEvaluation', () => {
 
   it('refuses an answer that names no period', () => {
     expect(() => readEvaluation({ org: 'acme', days: 14, generatedAt: 't', teams: [] })).toThrow(/bad/)
+  })
+})
+
+describe('the reason a team could not report, which its node wrote', () => {
+  const unavailable = [{ team: 'site', reason: LONG }]
+
+  it('is cut at 200 characters, in the effort and in the evaluation', () => {
+    expect(readEffort({ ...header, teams: [], unavailable }).unavailable).toEqual([{ team: 'site', reason: CUT }])
+    expect(readEvaluation({ ...header, teams: [], unavailable }).unavailable).toEqual([{ team: 'site', reason: CUT }])
   })
 })
