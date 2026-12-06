@@ -1,4 +1,5 @@
 // The frame of every screen: the app’s own messages, the menu, the settings, the person, the time, and what shows while a page loads.
+import type { KnownRefusalCode } from '../../shared/refusalCode'
 
 export const app = {
   name: 'Agency',
@@ -23,6 +24,30 @@ export const app = {
   writeBusy: 'The node is limiting how fast it takes this. Wait a moment, then try again.',
   writeNotAccepted: 'The node did not accept it.',
   writeRefused: (reason: string) => `The node did not accept it: “${reason}”`,
+  // The reason of a refused write, in our words, for each code the node gives (docs/glossary.md, "Refusal code"); the node's own sentence is quoted only where there is no code to say.
+  writeRefusal: {
+    envelopeElsewhere: 'The decision was made for another org or team than the one it was sent to.',
+    envelopeExpired: 'The decision is out of its time: it is too old, or too far ahead.',
+    envelopeBeforeTeamHere: 'The decision was made before the team came to this node.',
+    newerDecisionApplied: 'A priority set later for this task was already applied.',
+    numberDateOutOfRange: 'The date of the number is more than a day ahead or more than ten years back.',
+    budgetAboveLimit: 'The weekly budget is above the most the node takes.',
+    observationsFull: 'The KPI already keeps as many numbers as it may.',
+    budgetAlreadySet: 'The unit already has that weekly budget.',
+    budgetNotSet: 'The unit has no weekly budget to remove.',
+    kpiExists: 'The org already has a KPI with that id.',
+    kpiUnchanged: 'The KPI is already as this change makes it.',
+    kpiStillAimed: 'A team still has an aim at the KPI.',
+    kpiStillTargeted: 'A unit still has the KPI as a target.',
+    kpiUnlisted: 'The org does not list that KPI.',
+    planMissing: 'The team has no plan, so it has no aims.',
+    aimMissing: 'The team has no such aim.',
+    aimExists: 'The team already has that aim.',
+    aimsFull: 'The team already has as many aims as it may.',
+    targetExists: 'The unit already has that target.',
+    targetsFull: 'The org already has as many targets as it may.',
+    targetMissing: 'The unit has no such target.',
+  } satisfies Record<KnownRefusalCode, string>,
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {

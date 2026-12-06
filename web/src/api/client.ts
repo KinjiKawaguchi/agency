@@ -90,7 +90,9 @@ async function readJson<T>(response: Response): Promise<T> {
     const message = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : `HTTP ${response.status}`
     const waited = Number(response.headers.get('retry-after'))
     const signOut = typeof body === 'object' && body !== null && 'signOut' in body && typeof body.signOut === 'string' ? body.signOut : undefined
-    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut)
+    // Only a 400 and a 409 carry a code; on any other status the field is not protocol and is not read.
+    const code = (response.status === 400 || response.status === 409) && typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : undefined
+    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut, code)
   }
   // The labels in an answer are drawn as they are printed on a terminal: a hidden character is a `?`.
   return labelsMadePrintable(body) as T

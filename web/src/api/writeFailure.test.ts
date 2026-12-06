@@ -99,6 +99,25 @@ describe.each([
     expect(writeFailureText(t, words.head, new ApiError(nodeWords, 409))).toBe(words.joined(words.refused))
   })
 
+  it('says a code it has words for in them, and leaves the node’s sentence out', () => {
+    expect(writeTail(t, 409, nodeWords, 'budgetAlreadySet')).toBe(t.app.writeRefusal.budgetAlreadySet)
+    expect(writeTail(t, 400, nodeWords, 'envelopeExpired')).toBe(t.app.writeRefusal.envelopeExpired)
+    expect(writeFailureTail(t, new ApiError(nodeWords, 409, undefined, undefined, 'targetsFull'))).toBe(t.app.writeRefusal.targetsFull)
+    expect(writeFailureText(t, words.head, new ApiError(nodeWords, 400, undefined, undefined, 'budgetAboveLimit'))).toBe(words.joined(t.app.writeRefusal.budgetAboveLimit))
+    expect(writeTail(t, 409, nodeWords, 'budgetAlreadySet')).not.toContain(nodeWords)
+  })
+
+  it('quotes the node’s sentence for the codes that name no reason, for a code it does not know, and for the name of a property of an object', () => {
+    for (const code of ['invalid', 'conflict', 'aCodeOfANewerNode', '', 'constructor', '__proto__', 'toString']) expect(writeTail(t, 409, nodeWords, code), code).toBe(words.refused)
+    expect(writeTail(t, 400, nodeWords, undefined)).toBe(words.refused)
+  })
+
+  it('leaves the words of the status when a code comes with any other status than a 400 and a 409', () => {
+    expect(writeTail(t, 403, nodeWords, 'budgetAlreadySet')).toBe(words.forbidden)
+    expect(writeTail(t, 503, nodeWords, 'budgetAlreadySet')).toBe(words.couldNotAnswer)
+    expect(writeTail(t, undefined, nodeWords, 'budgetAlreadySet')).toBe(words.unreachable)
+  })
+
   it('leaves an expired sign-in to the words the banner says, with no sentence of the screen before them', () => {
     expect(writeFailureText(t, words.head, new SignInExpiredError())).toBe(t.app.signInExpired.message)
   })
