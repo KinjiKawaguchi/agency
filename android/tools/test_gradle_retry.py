@@ -53,7 +53,6 @@ class RetryTests(unittest.TestCase):
     def test_resolution_failures_recover_and_are_reported(self):
         for message in [
             "Could not resolve all files for configuration ':classpath'.",
-            "Could not download example.jar\nReceived status code 429 from server",
             "Could not find com.example:missing:1.",
             "Could not GET 'https://example.test/a.pom'. Read timed out",
         ]:
@@ -66,6 +65,66 @@ class RetryTests(unittest.TestCase):
                 self.assertIn(message, output)
                 self.assertEqual([call.args for call in sleeps], [(10,)])
                 self.assertEqual(calls[1][2:], ['--refresh-dependencies'])
+
+    LIMITED = ("* What went wrong:\nCould not resolve org.robolectric:robolectric:4.18.1.\n"
+               "Could not GET 'https://repo.maven.apache.org/maven2/a/b.pom'. Received status code 429 from server: Too Many Requests\n* Try:\n")
+
+    def test_a_429_is_waited_out_and_the_same_command_is_run_again(self):
+        with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
+            status, attempts, summary, output, sleeps, calls = self.invoke(self.LIMITED)
+        self.assertEqual((status, attempts), (0, 2))
+        self.assertEqual([call.args for call in sleeps], [(60,)])
+        self.assertEqual([call[2:] for call in calls], [[], []], 'no --refresh-dependencies: it would ask again for everything the cache holds')
+        self.assertIn('answered 429', summary)
+        self.assertIn('Recovered on retry.', summary)
+
+    def test_a_repository_that_keeps_answering_429_is_waited_for_three_times_and_then_the_check_fails(self):
+        with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
+            status, attempts, summary, _, sleeps, calls = self.invoke(self.LIMITED, second=23, fails=9)
+        self.assertEqual((status, attempts), (7, 4))
+        self.assertEqual([call.args for call in sleeps], [(60,), (120,), (180,)])
+        self.assertTrue(all('--refresh-dependencies' not in call for call in calls))
+        self.assertIn('Retry failed; failing the check.', summary)
+
+    def test_a_retry_that_fails_for_another_reason_stops_the_waiting(self):
+        with patch.object(gradle_retry, 'wait_for', side_effect=lambda address, fallback: fallback):
+            status, attempts, _, _, sleeps, _ = self.invoke(self.LIMITED, fails=9, later='* What went wrong:\nThere were failing tests.\n* Try:\n')
+        self.assertEqual((status, attempts), (7, 2))
+        self.assertEqual([call.args for call in sleeps], [(60,)])
+
+    def test_a_repository_that_answers_at_once_is_asked_again_at_once(self):
+        with patch.object(gradle_retry, 'wait_for', return_value=0):
+            status, attempts, _, _, sleeps, _ = self.invoke(self.LIMITED)
+        self.assertEqual((status, attempts, sleeps), (0, 2, []))
+
+    def test_the_address_that_was_refused_is_read_from_the_failure_and_only_when_it_is_a_repository_of_the_build(self):
+        self.assertEqual(gradle_retry.throttled_address(self.LIMITED), 'https://repo.maven.apache.org/maven2/a/b.pom')
+        for address in ('http://repo.maven.apache.org/a.pom', 'https://internal.example/a.pom', 'file:///etc/passwd'):
+            failure = f"* What went wrong:\nCould not GET '{address}'. Received status code 429 from server\n* Try:\n"
+            self.assertIsNone(gradle_retry.throttled_address(failure), address)
+        self.assertIsNone(gradle_retry.throttled_address('* What went wrong:\nCould not download a.jar. Received status code 429\n* Try:\n'))
+
+    def test_the_wait_is_the_retry_after_of_that_address_and_at_most_three_minutes(self):
+        def refused(headers):
+            return gradle_retry.urllib.error.HTTPError('https://repo.maven.apache.org/a', 429, 'Too Many Requests', headers, None)
+        address = 'https://repo.maven.apache.org/maven2/a/b.pom'
+        for headers, expected in (({'Retry-After': '45'}, 45), ({'Retry-After': '9999'}, 180), ({'Retry-After': '0'}, 1), ({}, 90), ({'Retry-After': 'soon'}, 90)):
+            with self.subTest(headers=headers), patch.object(gradle_retry.urllib.request, 'urlopen', side_effect=refused(headers)):
+                self.assertEqual(gradle_retry.wait_for(address, 90), expected)
+        with patch.object(gradle_retry.urllib.request, 'urlopen', side_effect=gradle_retry.urllib.error.HTTPError(address, 404, 'Not Found', {}, None)):
+            self.assertEqual(gradle_retry.wait_for(address, 90), 0, 'it is not throttled any more')
+        with patch.object(gradle_retry.urllib.request, 'urlopen', side_effect=OSError('no route')):
+            self.assertEqual(gradle_retry.wait_for(address, 90), 90)
+        self.assertEqual(gradle_retry.wait_for(None, 60), 60)
+        with patch.object(gradle_retry.urllib.request, 'urlopen') as ask:
+            ask.return_value.__enter__.return_value = object()
+            self.assertEqual(gradle_retry.wait_for(address, 90), 0)
+
+    def test_a_retry_after_date_is_the_seconds_until_it(self):
+        with patch.object(gradle_retry.time, 'time', return_value=1_000_000.0):
+            self.assertEqual(gradle_retry.seconds_of('Mon, 12 Jan 1970 13:47:10 GMT'), 30)
+            self.assertEqual(gradle_retry.seconds_of('Mon, 12 Jan 1970 13:00:00 GMT'), 0)
+        self.assertIsNone(gradle_retry.seconds_of(None))
 
     def test_a_plugin_is_asked_again_as_it_was_after_a_longer_wait(self):
         status, attempts, summary, output, sleeps, calls = self.invoke('* What went wrong:\n' + PLUGIN + '\n* Try:\n')

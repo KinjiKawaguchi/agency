@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { ApiError } from '../api/errors'
+import { talkCalls } from '../api/calls/talk'
 
 /** The pause after the last key before the node is asked: one call for what was typed, not one for each letter. */
 export const SEARCH_PAUSE_MS = 300
@@ -42,7 +43,7 @@ export function useNodeSearch(typed: string, isOffered: boolean): NodeSearch {
   const words = wordsOfSearch(typed)
   const paused = useAfterPause(words)
   const isAsked = isOffered && words !== '' && [...words].length <= SEARCH_MOST_CHARACTERS
-  const read = useQuery({ queryKey: ['conversationSearch', paused], queryFn: () => api.searchConversations(paused), enabled: isAsked && paused !== '', retry: false, staleTime: 5_000 })
+  const read = useQuery({ queryKey: ['conversationSearch', paused], queryFn: () => api.calls(talkCalls).searchConversations(paused), enabled: isAsked && paused !== '', retry: false, staleTime: 5_000 })
   if (!isAsked) return { status: 'off' }
   if (paused !== words) return { status: 'searching' }
   if (read.data !== undefined) return { status: 'found', answer: read.data }

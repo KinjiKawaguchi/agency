@@ -72,14 +72,14 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
   return (
     <div className="person-page">
       {backLink}
-      <Member org={org} chart={chart} member={member} />
+      <Member org={org} chart={chart} member={member} via={unit} />
     </div>
   )
 }
 
 type Member = OrgChart['members'][number]
 
-function Member({ org, chart, member }: { org: string; chart: OrgChart; member: Member }) {
+function Member({ org, chart, member, via }: { org: string; chart: OrgChart; member: Member; via: string | undefined }) {
   const { t, fmt } = useI18n()
   const text = t.unitPerson
   const isAgent = member.kind === 'agent'
@@ -118,7 +118,7 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
       <MemberNow org={org} chart={chart} member={member} reading={reading} isTeamFailed={isTeamFailed} isStateAwaited={isStateAwaited} />
       {(isAgent || member.team !== undefined || reading !== undefined) && access !== 'none' ? (
         <Suspense fallback={<HeldLoading />}>
-          <HeldTasks org={org} chart={chart} kind={member.kind} identity={names} isAccessAwaited={access === 'loading'} />
+          <HeldTasks org={org} chart={chart} kind={member.kind} member={member.id} via={via} identity={names} isAccessAwaited={access === 'loading'} />
         </Suspense>
       ) : null}
       <Permissions org={org} chart={chart} member={member} />

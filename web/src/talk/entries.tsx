@@ -3,7 +3,7 @@ import type { ConversationAnswer, ShownItem } from '../api/conversationAnswers'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { Face } from '../people/Face'
-import { printable } from '../shared/printable'
+import { writeTail } from '../api/writeFailure'
 import { MESSAGE_ANCHOR, type KeptMessage } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { refusalOf } from './refusal/refusalOf'
@@ -105,7 +105,7 @@ export function KeptEntry({ entry }: { entry: KeptMessage }) {
         <p className="talk-text">{entry.signed.body.text}</p>
         {isStopped ? (
           <>
-            <p className="talk-status is-failed">{entry.isUnreachable === true ? t.desk.tray.unreachable : t.talk.keptState.failed(printable(entry.reason ?? '' /* stand-in-ok(optional): a stopped send carries the reason the node gave; without one the line says only that it was not sent */))}</p>
+            <p className="talk-status is-failed">{entry.isUnreachable === true ? t.desk.tray.unreachable : t.app.writeFailure(t.talk.keptState.failed, writeTail(t, entry.status, entry.reason))}</p>
             <p className="talk-actions">
               <button className="btn small" type="button" onClick={() => outbox.sendAgain(entry.id)}>
                 {t.desk.tray.sendAgain}

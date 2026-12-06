@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { HISTORY_PAGE } from '../api/queries'
+import { HISTORY_PAGE } from '../api/lazyQueries/history'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 
