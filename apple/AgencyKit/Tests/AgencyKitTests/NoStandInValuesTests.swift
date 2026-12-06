@@ -25,14 +25,6 @@ struct NoStandInValuesTests {
             "the scale of a chart that has no columns",
         Use(file: "AgencyKit/Sources/AgencyUI/Charts/ChartPlots.swift", line: "private var dayCount: Int { lines.first?.count ?? 0 }"):
             "the width of a plot with no lines",
-        Use(file: "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationChartView.swift", line: "ColumnPlot(values: chart.days.map { $0.values.map { $0 ?? 0 } }, colors: colors, maximum: chart.max, selected: $selected)"):
-            "a day with no value in a series draws no column: the chart only exists after the answer",
-        Use(file: "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationChartView.swift", line: "if chart.kind == .lines || (day.values[index] ?? 0) > 0 {"):
-            "the same: a day without a value is not listed in the legend of the open day",
-        Use(file: "AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", line: "if node.signals?.mine ?? 0 > 0 { Rectangle().fill(Color.accentColor).frame(width: 4).clipShape(RoundedRectangle(cornerRadius: Theme.barCorner)).padding(.vertical, 1) }"):
-            "a bar is drawn only for a team that has signals saying something waits; none shows nothing, and the box says the team is loading or unavailable",
-        Use(file: "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationChartView.swift", line: "Text(day.shortDate + (day.totalText.map { \"  \" + $0 } ?? \"\")).font(.footnote.weight(.semibold))"):
-            "text added after the date of an open day when the series has a total; the chart only exists after the answer",
         Use(file: "Shared/Native/NativeSession.swift", line: "let ownKey = signer?.publicKey.string ?? \"\""):
             "this device has no key: nothing of the node's",
         Use(file: "Shared/Native/DraftDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DeskDraft].self, from: $0) } ?? [:]"):
@@ -47,7 +39,7 @@ struct NoStandInValuesTests {
             "the owner's own drafts kept on this device, not the node's",
         Use(file: "AgencyKit/Sources/AgencyWidget/WidgetViews.swift", line: "private var count: Int { snapshot?.waitingCount ?? 0 }"):
             "used only after `snapshot == nil` is told apart: the count shows a dash and the lines the name until a snapshot is written",
-        Use(file: "AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", line: "store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map { $0.status != .checking } ?? true,"):
+        Use(file: "AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", line: "store: store, isDeviceReady: pairing?.isReady ?? false, isDeviceChecked: pairing.map(\\.hasAnswer) ?? true,"):
             "no pairing store means this device has no key, which is known; while the check runs the screen says nothing of it",
         Use(file: "Shared/Native/NativeSession.swift", line: "NotificationOwn(deviceKey: ownKey, canApprove: pairing?.isReady ?? false, sentDecisionIds: sent.ids)"):
             "what the device may approve decides which banners are made, not a shown value",

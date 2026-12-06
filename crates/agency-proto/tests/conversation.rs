@@ -1,6 +1,8 @@
 //! The runtime's ops for messages to agents: what the node sends (`message`, `conversation`) and what it takes back
 //! (`ConversationFeed`, checked before any of it is kept). `testdata/conversation.sample.json` is the harness's too.
-use agency_proto::conversation::{ConversationEntryKind, ConversationFeed, RuntimeMessage};
+use agency_proto::conversation::{
+    ConversationEntryKind, ConversationFeed, HandedDefinition, RuntimeMessage,
+};
 use agency_proto::runtime::{Describe, RuntimeCall};
 use agency_proto::view::{PersonKind, PersonStatus};
 use agency_proto::{AccountKey, Kind, RuntimeRequest, Signed, Timestamp};
@@ -42,7 +44,8 @@ fn the_sample_is_a_good_answer_of_every_kind() {
             ConversationEntryKind::Reply,
             ConversationEntryKind::Delivered,
             ConversationEntryKind::Held,
-            ConversationEntryKind::Expired
+            ConversationEntryKind::Expired,
+            ConversationEntryKind::Refused
         ]
     );
 }
@@ -55,8 +58,8 @@ fn another_teams_feed_is_refused() {
 
 #[test]
 fn more_entries_than_asked_are_refused() {
-    assert!(feed(sample()).check(&id("acme"), &id("app"), 4).is_err());
-    assert_eq!(feed(sample()).check(&id("acme"), &id("app"), 5), Ok(()));
+    assert!(feed(sample()).check(&id("acme"), &id("app"), 5).is_err());
+    assert_eq!(feed(sample()).check(&id("acme"), &id("app"), 6), Ok(()));
 }
 
 #[test]
@@ -120,6 +123,51 @@ fn a_delivered_or_held_entry_carries_no_text() {
 }
 
 #[test]
+fn a_refused_entry_names_its_message_and_at_most_one_word_why() {
+    let refused = |because: Option<&str>| {
+        let mut entry = json!({ "id": "c-9", "at": "2026-11-29T12:00:00Z", "kind": "refused", "member": "owner",
+            "participant": "lead", "message": "a0b1c2d3e4f5061728394a5b6c7d8e9f" });
+        if let Some(because) = because {
+            entry["refusedBecause"] = json!(because);
+        }
+        with_entry(entry)
+    };
+    assert_eq!(check(refused(None)), Ok(()));
+    assert_eq!(check(refused(Some("custody"))), Ok(()));
+    assert_eq!(
+        check(refused(Some("anything"))),
+        Ok(()),
+        "a word the reader does not know is the reader's to leave out"
+    );
+    assert_eq!(check(refused(Some(&"a".repeat(32)))), Ok(()));
+    for sentence in [
+        "",
+        "Custody",
+        "your key is in a file",
+        "custody\n",
+        "a-b",
+        &"a".repeat(33),
+    ] {
+        assert!(check(refused(Some(sentence))).is_err(), "{sentence:?}");
+    }
+    let mut no_message = refused(Some("custody"));
+    no_message["entries"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("message");
+    assert!(check(no_message).is_err());
+    let mut with_text = refused(Some("custody"));
+    with_text["entries"][0]["text"] = json!("the runtime's words");
+    assert!(check(with_text).is_err());
+    let mut delivered_with_reason = sample();
+    delivered_with_reason["entries"][0]["refusedBecause"] = json!("custody");
+    assert!(
+        check(delivered_with_reason).is_err(),
+        "only a refusal has a reason"
+    );
+}
+
+#[test]
 fn malformed_ids_agents_and_cursors_are_refused() {
     let mut bad_id = sample();
     bad_id["entries"][0]["id"] = json!("C 1");
@@ -139,12 +187,12 @@ fn malformed_ids_agents_and_cursors_are_refused() {
 fn an_entry_of_a_kind_the_node_does_not_know_is_left_out_not_refused() {
     let mut newer = sample();
     newer["entries"].as_array_mut().unwrap().push(
-        json!({ "id": "c-0006", "at": "2026-11-29T14:00:01Z", "kind": "read",
+        json!({ "id": "c-0007", "at": "2026-11-29T14:30:01Z", "kind": "read",
         "member": "owner", "participant": "lead" }),
     );
     let newer = feed(newer);
     assert_eq!(newer.check(&id("acme"), &id("app"), 100), Ok(()));
-    assert_eq!(newer.known_entries().count(), 5);
+    assert_eq!(newer.known_entries().count(), 6);
 }
 
 fn agent(talk_with: Option<&str>, kind: PersonKind) -> PersonStatus {
@@ -324,4 +372,31 @@ fn the_conversation_call_keeps_to_its_ranges() {
     assert_eq!(call(0, 0), (1, None));
     assert_eq!(call(100, 15), (100, Some(15)));
     assert_eq!(call(10_000, 60), (500, Some(15)));
+}
+
+#[test]
+fn a_view_carries_the_definition_only_when_the_node_gives_one() {
+    let root = AccountKey::from_seed([7u8; 32]);
+    let plain = RuntimeCall::View {
+        team_turn: true,
+        definition: None,
+    };
+    let wire =
+        serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), plain.clone())).unwrap();
+    assert_eq!(wire["op"], "view");
+    assert!(wire.get("definition").is_none(), "{wire}");
+    // What a node wrote before it handed the definition over is still read: `definition` is optional.
+    let before: RuntimeRequest = serde_json::from_value(wire).unwrap();
+    assert_eq!(before.call, plain);
+
+    let handed = RuntimeCall::View {
+        team_turn: false,
+        definition: Some(Box::new(HandedDefinition(genesis(&root)))),
+    };
+    let wire =
+        serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), handed.clone())).unwrap();
+    assert_eq!(wire["definition"]["body"]["org"], "acme");
+    assert!(wire.get("teamTurn").is_none(), "{wire}");
+    let read: RuntimeRequest = serde_json::from_value(wire).unwrap();
+    assert_eq!(read.call, handed);
 }

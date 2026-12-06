@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createApiClient } from './client'
 
 const dirty = 'Al\u202Ece'

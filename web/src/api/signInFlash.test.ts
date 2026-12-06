@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 import { createMockNode } from '../mock/node'
 import { createApiClient, SIGN_IN_AGAIN, type SessionState } from './client'
 import { SignInExpiredError } from './session'
+import { activityCalls } from './calls/activity'
 
 const AWAY = { hostname: () => 'agency.example.test', isOnline: () => true }
 
@@ -46,7 +48,7 @@ describe('a notice that the sign-in expired is not shown for a moment', () => {
       { confirmAfterMs: 0 },
     )
     const told = watch(client)
-    const pending = client.activity('acme', 'app', '2026-01-01T00:00:00Z', controller.signal).catch((error: unknown) => error)
+    const pending = client.calls(activityCalls).activity('acme', 'app', '2026-01-01T00:00:00Z', controller.signal).catch((error: unknown) => error)
     controller.abort()
     expect(await pending).toMatchObject({ name: 'AbortError' })
     expect(told).not.toContain('expired')

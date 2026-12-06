@@ -15,12 +15,12 @@ public enum Latency {
     /// Nearest rank, as the node reads it: the `ceil(n × percent / 100)`-th duration, given as its bucket's upper bound. Nothing
     /// when there is no duration. Integers all the way, so that no rounding can move the rank.
     public static func percentile(of buckets: [Int], percent: Int) -> Bound? {
-        let total = buckets.reduce(0, +)
+        let total = WireNumber.sum(buckets)
         guard total > 0 else { return nil }
-        let rank = max(1, (total * percent + 99) / 100)
+        let rank = max(1, WireNumber.share(of: total, percent: percent))
         var seen = 0
         for (index, inBucket) in buckets.enumerated() {
-            seen += inBucket
+            seen = WireNumber.adding(seen, inBucket)
             guard seen >= rank else { continue }
             return index < LatencySeries.bucketBoundsMs.count ? .atMost(LatencySeries.bucketBoundsMs[index]) : .beyond
         }
@@ -47,9 +47,9 @@ public enum Latency {
 
     static func row(_ key: String, _ series: [LatencySeries]) -> Row {
         var buckets = Array(repeating: 0, count: LatencySeries.bucketCount)
-        for one in series { for (index, inBucket) in one.buckets.enumerated() { buckets[index] += inBucket } }
+        for one in series { for (index, inBucket) in one.buckets.enumerated() { buckets[index] = WireNumber.adding(buckets[index], inBucket) } }
         return Row(
-            key: key, count: series.reduce(0) { $0 + $1.count }, errors: series.reduce(0) { $0 + $1.errors },
+            key: key, count: WireNumber.sum(series.map(\.count)), errors: WireNumber.sum(series.map(\.errors)),
             p50: percentile(of: buckets, percent: 50), p95: percentile(of: buckets, percent: 95), p99: percentile(of: buckets, percent: 99)
         )
     }

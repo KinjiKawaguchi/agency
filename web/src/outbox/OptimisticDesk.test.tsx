@@ -315,26 +315,23 @@ describe('deciding without waiting for the node', () => {
     noStateWords()
   })
 
-  it('leaves the decided request out of every count: the team card of the Overview, not only the desk', async () => {
+  it('leaves the decided request out of every count: the viewer’s own page, not only the desk', async () => {
     const user = userEvent.setup()
-    const node = createTestNode()
+    const node = createTestNode({ chart: 'sample' })
     const { client } = clientWith(node, () => new Promise<Response>(() => undefined))
-    renderApp({ node, client, enrolled: true })
-    const openOverview = async (): Promise<void> => {
-      await user.click(await screen.findByRole('link', { name: 'Organization' }))
-      await user.click(await screen.findByRole('link', { name: 'Overview' }))
-    }
-    await openOverview()
+    const { history } = renderApp({ node, client, enrolled: true })
     const waiting = async (): Promise<number> => {
-      const line = await screen.findByText(/^\d+ requests? waits? for you, in /)
+      const line = await screen.findByText(/^\d+ requests? (is|are) waiting for your answer/, undefined, { timeout: 5000 })
       return Number(/^(\d+) request/.exec(line.textContent ?? '')?.[1])
     }
+    history.push('/org/acme/studio?person=bob')
     const before = await waiting()
     expect(before).toBeGreaterThan(0)
-    await user.click(screen.getByRole('link', { name: /Decisions/ }))
+    // The menu's entry: the person's page also has a link to the Inbox, to the requests that wait on them.
+    await user.click(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: /Inbox/ }))
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
-    await openOverview()
+    history.push('/org/acme/studio?person=bob')
     await waitFor(async () => expect(await waiting()).toBe(before - 1))
   })
 

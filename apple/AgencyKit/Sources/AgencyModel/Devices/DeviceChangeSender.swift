@@ -70,9 +70,7 @@ public struct DeviceChangeSender: Sendable {
         let me = try await poster.me()
         let list = try await poster.devices()
         let own = signer.publicKey.string
-        let targets = DeviceFacts.orgsLacking(list, key: key.string).compactMap { org in
-            DeviceFacts.deviceID(in: list, key: own, org: org).map { (org: org, signer: $0) }
-        }
+        let targets = DeviceFacts.addPlan(list, key: key.string, ownKey: own).targets
         guard !targets.isEmpty else { throw DeviceChangeSenderError.nowhereToAdd }
         var results: [DeviceChangeResult] = []
         for target in targets {
@@ -111,7 +109,7 @@ public struct DeviceChangeSender: Sendable {
         }
         // All of them are signed on one confirmation, before the first is sent: the person is asked once for what the confirmation listed.
         let texts = try changes.map { try signedText(kind: .device, body: $0.json) }
-        let signatures = try await signer.signEach(texts, reason: Ja.Devices.Remove.faceIDReason(plan.label))
+        let signatures = try await signer.signEach(texts, reason: Ja.Devices.Remove.faceIDReason(plan.label, orgs: plan.targets.count))
         var results: [DeviceChangeResult] = []
         for (index, target) in plan.targets.enumerated() {
             let signed = SignedDeviceChange(change: changes[index], signer: target.signer, signature: signatures[index].base64EncodedString())

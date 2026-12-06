@@ -52,17 +52,13 @@ private struct Screen {
 @Suite("A screen that has answered stays answered")
 struct AnsweredStaysTests {
     private func screens(_ source: EmptyAccountSource) -> [Screen] {
-        let overview = OverviewStore(source: source, retry: .never)
         let costs = CostsStore(source: source, retry: .never)
         let orgChart = OrgChartStore(source: source, retry: .never)
-        let people = PeopleStore(source: source, retry: .never)
         let evaluation = EvaluationStore(source: source, retry: .never)
         return [
-            Screen(name: "overview", hasAnswered: { overview.hasAnswered }, isLoading: { overview.loading == .loading }, state: { "\(overview.loading)" }, refresh: { await overview.refresh() }),
-            Screen(name: "costs", hasAnswered: { costs.hasAnswered }, isLoading: { costs.loading == .loading }, state: { "\(costs.loading)" }, refresh: { await costs.refresh() }),
-            Screen(name: "org chart", hasAnswered: { orgChart.hasAnswered }, isLoading: { orgChart.loading == .loading }, state: { "\(orgChart.loading)" }, refresh: { await orgChart.refresh() }),
-            Screen(name: "people", hasAnswered: { people.hasAnswered }, isLoading: { people.loading == .loading }, state: { "\(people.loading)" }, refresh: { await people.refresh() }),
-            Screen(name: "evaluation", hasAnswered: { evaluation.hasAnswered }, isLoading: { evaluation.loading == .loading }, state: { "\(evaluation.loading)" }, refresh: { await evaluation.refresh() }),
+            Screen(name: "costs", hasAnswered: { costs.account.whole != nil }, isLoading: { costs.isReading }, state: { "\(costs.account)" }, refresh: { await costs.refresh() }),
+            Screen(name: "org chart", hasAnswered: { orgChart.orgsRead.whole != nil }, isLoading: { orgChart.isReading }, state: { "\(orgChart.orgsRead)" }, refresh: { await orgChart.refresh() }),
+            Screen(name: "evaluation", hasAnswered: { evaluation.account.whole != nil }, isLoading: { evaluation.isReading }, state: { "\(evaluation.account)" }, refresh: { await evaluation.refresh() }),
         ]
     }
 

@@ -114,7 +114,8 @@ impl RuntimeRead {
 
 /// What one entry does to the records.
 enum Taken {
-    State(agency_proto::EnvelopeId, MessageState),
+    /// The message moves to the state, with the node's own words for a refusal.
+    State(agency_proto::EnvelopeId, MessageState, Option<String>),
     Added(ConversationRecord),
     /// Already as it says.
     Same,
@@ -135,8 +136,8 @@ pub fn merge_runtime(
             replies: 0,
         },
         |merged, entry| match taken(&merged.records, entry, now) {
-            Taken::State(id, state) => Merged {
-                records: with_state(merged.records, &id, state, None),
+            Taken::State(id, state, reason) => Merged {
+                records: with_state(merged.records, &id, state, reason),
                 kept: merged.kept + 1,
                 ..merged
             },
@@ -159,6 +160,7 @@ fn taken(records: &[ConversationRecord], entry: &ConversationEntry, now: OffsetD
     match entry.kind {
         ConversationEntryKind::Delivered => state_taken(records, entry, MessageState::Delivered),
         ConversationEntryKind::Expired => state_taken(records, entry, MessageState::Expired),
+        ConversationEntryKind::Refused => state_taken(records, entry, MessageState::Refused),
         ConversationEntryKind::Reply | ConversationEntryKind::Held => {
             reply_taken(records, entry, now)
         }
@@ -185,7 +187,9 @@ fn handed<'a>(
     })
 }
 
-/// `delivered` and `expired` move a message that waits; saying it again changes nothing; anything else is dropped.
+/// `delivered`, `expired` and `refused` move a message that waits, and only one that waits: a delivered message is never
+/// refused after, nor a refused one delivered. Saying it again changes nothing; anything else is dropped. A refusal is
+/// kept in the node's own words (`refusal::runtime_refused`), never the feed's.
 fn state_taken(
     records: &[ConversationRecord],
     entry: &ConversationEntry,
@@ -196,7 +200,11 @@ fn state_taken(
     };
     match handed(records, entry, id) {
         Some((_, now)) if now == state => Taken::Same,
-        Some((_, MessageState::Queued)) => Taken::State(id.clone(), state),
+        Some((_, MessageState::Queued)) => {
+            let reason = (state == MessageState::Refused)
+                .then(|| super::refusal::runtime_refused(entry.refused_because.as_deref()));
+            Taken::State(id.clone(), state, reason)
+        }
         _ => Taken::Dropped,
     }
 }

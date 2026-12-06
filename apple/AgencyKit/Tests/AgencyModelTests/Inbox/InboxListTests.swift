@@ -18,6 +18,20 @@ struct InboxListTests {
         #expect(list.sections.map(\.heading) == ["判断が必要", "質問", "ほかのメンバーの返信待ち"])
     }
 
+    @Test("the line under the conditions says of how many in all only when the total is known, and says nothing of a total when a team could not be read")
+    func appliedLine() {
+        let narrowed = InboxList(items: items(), query: InboxQuery(text: "zzzz no such words"))
+        let all = InboxList(items: items())
+        let counted = all.matchCount
+        #expect(counted > 0 && all.totalCount == counted)
+        #expect(all.appliedLine(isTotalKnown: true) == Ja.Inbox.matches(counted, of: all.totalCount))
+        #expect(all.appliedLine(isTotalKnown: false) == Ja.Inbox.matching(counted))
+        #expect(!all.appliedLine(isTotalKnown: false).contains("全"), "no total is claimed while it is not known")
+        for isTotalKnown in [true, false] {
+            #expect(narrowed.matchCount == 0 && narrowed.appliedLine(isTotalKnown: isTotalKnown) == Ja.Inbox.noMatches, "none match: the same line whether or not the total is known")
+        }
+    }
+
     @Test("one kind chosen shows only that group, and not the requests of others")
     func oneKind() {
         let list = InboxList(items: items(), filter: .group("question"))

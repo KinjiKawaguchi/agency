@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // Notifications of the operating system, in a real browser: the switch, and a notification for what is new while the
 // page is hidden. The browser's own permission prompt cannot be answered from here, and the headless browser reports
@@ -64,13 +64,13 @@ test('shows a notification of the browser for what is new while the page is hidd
   // Another device is already added, so that this one can approve the one that asks next.
   await askToBeAdded(page, 'Laptop')
   await confirmInTerminal(request, page)
-  await page.goto('/overview')
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  await page.goto('/evaluation')
+  await expect(page.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeVisible()
   await page.evaluate(() => window.localStorage.setItem('agency.osNotices', 'on'))
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeVisible()
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }))
-  const other = await browser.newContext({ baseURL: page.url().replace(/\/overview.*$/, '') })
+  const other = await browser.newContext({ baseURL: page.url().replace(/\/evaluation.*$/, '') })
   try {
     await askToBeAdded(await other.newPage(), 'Phone')
     // The page reads again every 30 seconds, hidden or not, once it is on.
@@ -94,10 +94,10 @@ for (const view of [
     await page.goto(`/settings?item=notices&theme=${view.theme}`)
     const card = page.locator('section[aria-labelledby="os-notices"]')
     await expect(card).toBeVisible()
-    await card.screenshot({ path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, animations: 'disabled' })
+    await screenshot(card, { path: `e2e-screenshots/os-notices-off-${view.theme}-${view.name}.png`, animations: 'disabled' })
     await page.getByRole('button', { name: 'Turn on notifications' }).click()
     await expect(page.getByRole('button', { name: 'Turn off notifications' })).toBeVisible()
-    await card.screenshot({ path: `e2e-screenshots/os-notices-on-${view.theme}-${view.name}.png`, animations: 'disabled' })
-    await page.screenshot({ path: `e2e-screenshots/devices-with-notices-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(card, { path: `e2e-screenshots/os-notices-on-${view.theme}-${view.name}.png`, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/devices-with-notices-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
   })
 }

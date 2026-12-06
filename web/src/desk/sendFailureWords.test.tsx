@@ -22,8 +22,8 @@ describe('a decision that could not be signed because the node would not answer'
     [403, 'Could not send. The node does not allow this.'],
     [404, 'Could not send. It is no longer there. Open the page again to check.'],
     [413, 'Could not send. This is too large for the node to take. Make it smaller.'],
-    [409, `Could not send. The node did not accept it: ${PROBE}`],
-    [400, `Could not send. The node did not accept it: ${PROBE}`],
+    [409, `Could not send. The node did not accept it: “${PROBE}”`],
+    [400, `Could not send. The node did not accept it: “${PROBE}”`],
     [422, 'Could not send. The node did not accept it.'],
     [503, 'Could not send. The node could not answer just now. Try again in a moment.'],
   ])('says what the node answered (%s) in our words, and its own sentence only for a refusal', async (status, words) => {

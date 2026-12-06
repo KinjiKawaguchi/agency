@@ -1,6 +1,4 @@
-import { isStillReading } from './stillReading'
-import { HOURS_UP_TO_DAYS } from './metricsApi'
-import { infiniteQueryOptions, queryOptions, skipToken, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { queryOptions, skipToken, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { ApiError, type ApiClient } from './client'
 import { useApi } from './context'
 import type { Me, OrgRef, TeamRef } from './clientApi'
@@ -23,6 +21,16 @@ export type TeamState = { status: 'loading' } | { status: 'failed'; error: Error
 /** What a read of a team answers: a team that could not be read is an answer, so that the others are still shown. */
 export type TeamResult = Exclude<TeamState, { status: 'loading' }>
 
+/**
+ * The node said the team is not there (404: a team the org lists that no node runs). That is its answer, the same at every read until the org
+ * changes: the poll does not read it again, and a team that could not be read says no time it will be tried again, only its button.
+ */
+export function isNotThere(state: TeamState | undefined): boolean {
+  // Stryker disable next-line all: it narrows the type; a state that is not failed has no error, so the line below answers false for it as well.
+  if (state?.status !== 'failed') return false
+  return state.error instanceof ApiError && state.error.status === 404
+}
+
 const retryDelaysOf = (meta: Record<string, unknown> | undefined): readonly number[] =>
   Array.isArray(meta?.retryDelays) ? (meta.retryDelays as number[]) : RETRY_DELAYS_MS
 
@@ -39,7 +47,7 @@ const FAILING_FROM = 3
  * One read of a team's view. A retryable failure (the node answers 503 while the view is not ready) is
  * tried again with backoff, and the query stays pending meanwhile: it is loading, not failed. When the
  * tries are used up the failure is the answer, unless there is an earlier view to keep showing; the next poll
- * tries again. An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
+ * tries again, unless the node said the team is not there (`isNotThere`). An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
  */
 export const teamQuery = (api: ApiClient, org: string, team: string) =>
   queryOptions({
@@ -62,7 +70,7 @@ export const teamQuery = (api: ApiClient, org: string, team: string) =>
     },
     // Fresh for half a poll: a region that has just suspended on this read must not read it again as it mounts.
     staleTime: POLL_MS / 2,
-    refetchInterval: POLL_MS,
+    refetchInterval: (query) => (isNotThere(query.state.data) ? false : POLL_MS),
     retry: false,
   })
 
@@ -92,26 +100,6 @@ export const decisionsQuery = (api: ApiClient) =>
 export const orgDefinitionQuery = (api: ApiClient, org: string) =>
   queryOptions({ queryKey: ['org-definition', org], queryFn: () => api.orgDefinition(org), staleTime: POLL_MS })
 
-export const usageQuery = (api: ApiClient, org: string, team: string, days: number) =>
-  queryOptions({ queryKey: ['usage', org, team, days], queryFn: () => api.usage(org, team, days), staleTime: 2 * POLL_MS })
-
-/** How soon the evaluation asks again while a team is still being read. */
-export const READING_AGAIN_MS = 5_000
-
-export const evaluationQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({
-    queryKey: ['evaluation', org, days],
-    queryFn: () => api.evaluation(org, days),
-    staleTime: 2 * POLL_MS,
-    // A team the node is still reading is asked for again by itself, until its numbers are in.
-    refetchInterval: (query) => (query.state.data?.unavailable?.some((one) => isStillReading(one.reason)) === true ? (typeof query.meta?.evaluationReadingMs === 'number' ? query.meta.evaluationReadingMs : READING_AGAIN_MS) : false),
-  })
-
-/** An org's members, devices, open seats and what waits for the root key: the owner's. */
-export const membersQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['members', org], queryFn: () => api.orgMembers(org), staleTime: 2 * POLL_MS })
-/** An org's chart of people and agents, as the node works it out. */
-export const orgChartQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: ['org-chart', org], queryFn: () => api.orgChart(org), staleTime: 2 * POLL_MS })
-
 /** What every read of the owner's conversations with agents is keyed under. */
 export const CONVERSATIONS_KEY = ['conversations'] as const
 
@@ -125,62 +113,24 @@ export const conversationQuery = (api: ApiClient, org: string, team: string, tal
 /** What every read of the owner's tickets is keyed under, so that a decision that changes one makes them all read again. */
 export const TICKETS_KEY = ['tickets'] as const
 
-/** The owner's tickets of an org: every team's epics and tickets. The node keeps each team's answer for a minute, so a read more often asks nothing new. */
-export const ticketsQuery = (api: ApiClient, org: string) => queryOptions({ queryKey: [...TICKETS_KEY, org], queryFn: () => api.orgTickets(org), staleTime: 60_000 })
-
-/** How many entries of an org's history one read asks for: the node's own default, so a page is what the node gives when asked for none. */
-export const HISTORY_PAGE = 200
-
-/** An org's change history, a page at a time from the oldest: the next page asks for the entries after the last version read, while the node says there are more. */
-export const historyQuery = (api: ApiClient, org: string) =>
-  infiniteQueryOptions({
-    queryKey: ['history', org],
-    queryFn: ({ pageParam }) => api.orgHistory(org, { ...(pageParam === undefined ? {} : { after: pageParam }), limit: HISTORY_PAGE }),
-    initialPageParam: undefined as number | undefined,
-    getNextPageParam: (last) => (last.more === true ? last.entries.at(-1)?.version : undefined),
-    staleTime: 2 * POLL_MS,
-  })
-
-/**
- * Whether a read ended in the node's refusal of the numbers to this viewer: 403 for anyone who is not the owner, 404 for an org that is not theirs. The answer is the same at every
- * read, so a window that comes back, or a connection that returns, does not ask again (a query that failed with no data is stale at once, so `staleTime` cannot say it). A read that
- * failed in another way, a node that is down for one, is asked again as before.
- */
-const isNotRefused = (error: unknown): boolean => !(error instanceof ApiError && (error.status === 403 || error.status === 404))
-
-export const outcomesQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({
-    queryKey: ['outcomes', org, days],
-    queryFn: () => api.outcomes(org, days),
-    staleTime: 2 * POLL_MS,
-    refetchOnWindowFocus: (query) => isNotRefused(query.state.error),
-    refetchOnReconnect: (query) => isNotRefused(query.state.error),
-  })
-
-/** The buckets of each hour are asked for with the hours (up to 7 days), which is what the trend draws from; a longer range has no hours. */
-export const metricsQuery = (api: ApiClient, days: number) =>
-  queryOptions({ queryKey: ['metrics', days], queryFn: () => api.metrics(days, days <= HOURS_UP_TO_DAYS), staleTime: 2 * POLL_MS })
-
-export const NUMBER_HISTORY = 100
-
-export const numberHistoryQuery = (api: ApiClient, org: string, kpi: string) =>
-  queryOptions({ queryKey: ['number-history', org, kpi], queryFn: () => api.numberHistory(org, kpi, NUMBER_HISTORY), staleTime: 0 })
-
-export const readingsQuery = (api: ApiClient, org: string) =>
-  queryOptions({ queryKey: ['readings', org], queryFn: () => api.readings(org), staleTime: 2 * POLL_MS })
-
-/** A team's weekly budget as the node computes it. */
-export const budgetQuery = (api: ApiClient, org: string, team: string) =>
-  queryOptions({ queryKey: ['budget', org, team], queryFn: () => api.budget(org, team), staleTime: 2 * POLL_MS })
-
-export const effortQuery = (api: ApiClient, org: string, days: number) =>
-  queryOptions({ queryKey: ['effort', org, days], queryFn: () => api.effort(org, days), staleTime: 2 * POLL_MS })
+/** A team whose read ended in a failure: which team, and why and when it gave up. */
+export interface UnreadTeam {
+  org: string
+  team: string
+  label: string
+  failure: { error: Error; at: number }
+}
 
 export interface Teams {
   me: Me | undefined
   teams: readonly Team[]
   isLoading: boolean
+  /** The first failure of any read, the viewer's or a team's. */
   error: Error | null
+  /** The teams that could not be read, each said in its own place while the others are shown. */
+  unreadTeams: readonly UnreadTeam[]
+  /** What keeps every request from being shown: the viewer's read failed, or no team was read. */
+  listError: Error | null
   /** A read that has failed more than once and is still being tried again: the last error, or none. */
   failing: Error | null
 }
@@ -203,6 +153,9 @@ export function useTeams(): Teams {
   const results = useQueries({ queries: refs.map(({ org, team }) => teamQuery(api, org, team)) })
   const failed = results.find((result) => result.data?.status === 'failed')?.data
   const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
+  const isLoading = me.isPending || results.some((result) => result.isPending)
+  const error = me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null)
+  const isAnyTeamRead = results.some((result) => result.data?.status === 'ready')
   return {
     me: me.data,
     // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
@@ -212,8 +165,14 @@ export function useTeams(): Teams {
       const ref = refs[index]
       return ref !== undefined && result.data?.status === 'ready' ? [named(withoutDecided(result.data.team, hiddenKeys), ref.label)] : []
     }),
-    isLoading: me.isPending || results.some((result) => result.isPending),
-    error: me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null),
+    isLoading,
+    error,
+    unreadTeams: results.flatMap((result, index) => {
+      const ref = refs[index]
+      // A team's read never throws but for a cancel: what failed is its answer.
+      return ref !== undefined && result.data?.status === 'failed' ? [{ ...ref, failure: { error: result.data.error, at: result.data.at } }] : []
+    }),
+    listError: me.error ?? (isAnyTeamRead ? null : error),
   }
 }
 
@@ -277,18 +236,3 @@ export const DESTINATIONS_KEY = ['destinations'] as const
 /** What the node says about itself: read once, since its capabilities change only when it is replaced. */
 export const aboutQuery = (api: ApiClient) => queryOptions({ queryKey: ['about'], queryFn: () => api.about(), staleTime: 10 * 60_000 })
 
-/** The browsers the node sends notices to. */
-/** A node without Web Push (or without APNs) answers 404 for its list: it sends notices nowhere of that kind, which is an answer, not a failure. */
-const emptyWhenAbsent = async <T>(read: () => Promise<T>, none: T): Promise<T> => {
-  try {
-    return await read()
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return none
-    throw error
-  }
-}
-
-export const pushSubscriptionsQuery = (api: ApiClient) => queryOptions({ queryKey: [...DESTINATIONS_KEY, 'browsers'], queryFn: () => emptyWhenAbsent(() => api.pushSubscriptions(), { subscriptions: [] }), refetchInterval: POLL_MS })
-
-/** The apps (APNs tokens) the node sends notices to: the owner's. */
-export const pushTokensQuery = (api: ApiClient) => queryOptions({ queryKey: [...DESTINATIONS_KEY, 'apps'], queryFn: () => emptyWhenAbsent(() => api.pushTokens(), { tokens: [] }), refetchInterval: POLL_MS })

@@ -35,7 +35,7 @@ describe('recently decided', () => {
     renderApp()
     const refused = (await recent()).getAllByRole('listitem')[1]
     expect(refused).toHaveTextContent('Could not be sent')
-    expect(refused).toHaveTextContent('The node did not accept it: That request was already decided.')
+    expect(refused).toHaveTextContent('The node did not accept it: “That request was already decided.”')
     // What the node refused has no button here: it is in the log, not kept by this browser.
     expect(within(refused as HTMLElement).queryByRole('button')).not.toBeInTheDocument()
   })

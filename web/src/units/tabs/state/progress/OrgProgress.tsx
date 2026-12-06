@@ -1,0 +1,135 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import type { OrgChart } from '../../../../api/clientApi'
+import { useApi } from '../../../../api/context'
+import { ApiError } from '../../../../api/errors'
+import { formatDuration } from '../../../../evaluation/formatDuration'
+import { useI18n } from '../../../../i18n'
+import { Icon } from '../../../../icons/Icon'
+import { IconButton } from '../../../../icons/IconButton'
+import { useRead } from '../../../../reading/useRead'
+import { Skeleton } from '../../../../shared/Skeleton'
+import { teamsUnder } from '../../../subtree'
+import { daysOf, teamRowsOf } from './progressModel'
+import type { OrgProgressRead } from './progressAnswers'
+import { PROGRESS_DAYS, progressQuery, type ProgressDays } from './progressQuery'
+import './progress.css'
+import '../../../../i18n/areas/durationUnits'
+import '../../../../i18n/areas/unitState'
+
+/** The owner's numbers: a node that answers anyone else 403 or 404 has none to show them. */
+const isRefused = (cause: unknown): boolean => cause instanceof ApiError && (cause.status === 403 || cause.status === 404)
+
+const holesOf = (answer: OrgProgressRead) => answer.unavailable.map((one) => ({ part: one.team, state: 'unreadable' as const, why: one.reason }))
+
+/**
+ * How the org is doing, at the top of the status tab of the org's top unit: what was merged and what it cost over 7, 14 or 30 days, a bar for each day, and a row for
+ * each team. Only the owner's node answers; for anyone else the section is not there. A figure is drawn from the node's answer, and a bar stands where it is not yet.
+ */
+export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart; unit: string }) {
+  const { t } = useI18n()
+  const [days, setDays] = useState<ProgressDays>(7)
+  const reading = useRead(progressQuery(useApi(), org, days), holesOf)
+  const queryClient = useQueryClient()
+  const readAgain = () => void queryClient.invalidateQueries({ queryKey: ['org-progress', org] })
+  const labels = useMemo(() => new Map(teamsUnder(chart, unit).map((team) => [team.team, team.label])), [chart, unit])
+  const labelOf = (team: string): string => labels.get(team) ?? team
+  if (reading.status === 'unreadable' && reading.failures.some((failure) => isRefused(failure.cause))) return null
+  const progress = reading.status === 'complete' ? reading.value : reading.status === 'partial' ? reading.readSoFar : undefined
+  const unavailable = reading.status === 'partial' ? reading.missing.flatMap((one) => (one.state === 'unreadable' ? [one.part] : [])) : []
+  return (
+    <section className="op" aria-label={t.unitState.progress.title}>
+      <div className="op-period" role="group" aria-label={t.unitState.progress.period}>
+        {PROGRESS_DAYS.map((period) => (
+          <button key={period} type="button" className={`op-seg${period === days ? ' on' : ''}`} aria-pressed={period === days} onClick={() => setDays(period)}>
+            {t.unitState.progress.days(period)}
+          </button>
+        ))}
+      </div>
+      {reading.status === 'unreadable' ? (
+        <div className="op-fail" role="status">
+          <span>{t.unitState.progress.failed}</span>
+          <IconButton icon="refresh" onClick={readAgain} />
+        </div>
+      ) : (
+        <>
+          <Figures progress={progress} />
+          <Days progress={progress} />
+          <Teams progress={progress} labelOf={labelOf} />
+          {unavailable.map((team) => (
+            <div key={team} className="op-fail" role="status">
+              <span>{t.unitState.progress.teamFailed(labelOf(team))}</span>
+              <IconButton icon="refresh" onClick={readAgain} />
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  )
+}
+
+function Figures({ progress }: { progress: OrgProgressRead | undefined }) {
+  const { t, fmt } = useI18n()
+  const labels = t.unitState.progress.figures
+  const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
+  const figure = (key: string, label: string, value: React.ReactNode) => (
+    <div key={key} className="op-figure">
+      <b>{progress === undefined ? <Skeleton kind="short" /> : value}</b>
+      <span>{label}</span>
+    </div>
+  )
+  return (
+    <div className="op-figures">
+      {figure('merged', labels.merged, progress?.merged)}
+      {figure('reverts', labels.reverts, progress?.reverts)}
+      {figure('members', labels.members, <>{progress?.membersBusy}<small> / {progress?.members.length}</small></>)}
+      {progress !== undefined && progress.utilization === undefined ? null : figure('busy', labels.busy, <>{progress?.utilization === undefined ? null : Math.round(progress.utilization * 100)}<small>%</small></>)}
+      {figure('cost', labels.cost, progress === undefined ? null : money(progress.costUsd))}
+    </div>
+  )
+}
+
+function Days({ progress }: { progress: OrgProgressRead | undefined }) {
+  const { t, fmt } = useI18n()
+  if (progress === undefined) return <div className="op-days"><Skeleton kind="box" /></div>
+  const days = daysOf(progress)
+  const shows = (index: number) => (days.length <= 14 ? true : (days.length - 1 - index) % 5 === 0)
+  return (
+    <ol className="op-days" aria-label={t.unitState.progress.perDay} style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`, columnGap: days.length > 14 ? '2px' : undefined }}>
+      {days.map((day, index) => (
+        <li key={day.date} aria-label={t.unitState.progress.day(fmt.shortDate(day.date), day.merged)}>
+          <span className="op-count" aria-hidden="true">{days.length <= 14 ? day.merged : ''}</span>
+          <i aria-hidden="true" style={{ height: `${day.height}%` }} />
+          <span className="op-date" aria-hidden="true">{shows(index) ? day.date.slice(5).replace('-', '/') : ''}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Teams({ progress, labelOf }: { progress: OrgProgressRead | undefined; labelOf: (team: string) => string }) {
+  const { t, fmt } = useI18n()
+  const text = t.unitState.progress
+  if (progress === undefined) return <div className="op-teams"><h4>{text.teams}</h4><Skeleton kind="line" /><Skeleton kind="line" /></div>
+  const rows = teamRowsOf(progress)
+  if (rows.length === 0) return null
+  return (
+    <div className="op-teams">
+      <h4>{text.teams}</h4>
+      {rows.map((row) => (
+        <div key={row.team} className="op-team">
+          <strong className="op-name">{labelOf(row.team)}</strong>
+          <span className="op-track" aria-hidden="true"><i style={{ width: `${row.share}%` }} /></span>
+          <span className="op-n" title={text.teamMerged}>{row.merged}</span>
+          <span className="op-cost">{row.costUsd === undefined ? '' : `$${fmt.integer(Math.round(row.costUsd))}`}</span>
+          {row.waitingSeconds === undefined ? <span /> : (
+            <span className="op-wait" title={text.waitedWhy}>
+              <Icon name="clock" />
+              {text.waited(formatDuration(row.waitingSeconds, t.durationUnits))}
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}

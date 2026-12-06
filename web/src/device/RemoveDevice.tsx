@@ -1,5 +1,4 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useApi } from '../api/context'
 import type { Device, DeviceList } from '../api/clientApi'
@@ -7,6 +6,8 @@ import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '../api/qu
 import { useI18n } from '../i18n'
 import type { OutboxEntry } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
 import { signChange } from './changes'
@@ -17,6 +18,7 @@ import { queuedCount } from './queuedCount'
 import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from './removal'
 import { useReplaceDeviceKey } from './useDeviceKey'
 import '../i18n/areas/devicesPage'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -75,17 +77,22 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
-  const me = useQuery(meQuery(api))
+  const me = useRead(meQuery(api))
   const replaceKey = useReplaceDeviceKey()
   const isRemoved = useRef(false)
   // What the node holds for a team that has not taken it yet ("Saved, not delivered"): a decision signed by the device being removed is
   // refused when the node tries again. The log entry names the signing device, so the confirmation counts only those.
-  const log = useQuery(allDecisionsQuery(api))
-  const code = useQuery({ queryKey: ['pairing-code', device.publicKey], queryFn: () => pairingCodeOf(device.publicKey), staleTime: Infinity })
+  const log = useRead(allDecisionsQuery(api))
+  // Stryker disable next-line StringLiteral: the name only keeps this key apart from other queries'; the public key in it is what tells one device's code from another's (tested).
+  const code = useRead({ queryKey: ['pairing-code', device.publicKey], queryFn: () => pairingCodeOf(device.publicKey), staleTime: Infinity })
+  const viewer = completeOf(me)
+  const pairingCode = completeOf(code)
+  const queued = completeOf(log)
   const pendingWords = `${words.pendingRoot[0]}agency root-sign${words.pendingRoot[1]}`
   const remove = useMutation({
     mutationFn: async () => {
-      if (me.data === undefined) throw new Error(t.devicesPage.accountUnknown)
+      // Stryker disable next-line all: the button is disabled until the account is read, so a click cannot reach this; the guard types the value.
+      if (viewer === undefined) throw new Error(t.devicesPage.accountUnknown)
       const fresh = removalPlanOf(await queryClient.fetchQuery({ ...devicesQuery(api), staleTime: 0 }), device.publicKey, ownKey.publicKey)
       // Already gone from every org that listed it: nothing is left to sign.
       if (fresh.orgs.length === 0) {
@@ -97,7 +104,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
       const waiting: string[] = []
       for (const { org, deviceId, signerId } of fresh.signedIn) {
         if (signerId === undefined) continue
-        const result = await api.submitDeviceChange(await signChange(ownKey, signerId, removeChangeFor(org, me.data.account.id, deviceId, new Date())))
+        const result = await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())))
         const answer = answerOf(result)
         if (answer.status !== 'done') waiting.push(answer.status === 'pending' ? pendingWords : answer.message)
       }
@@ -119,13 +126,13 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
   return (
     <div className="device-remove-panel" role="group" aria-label={words.title(device.label)}>
       <p><b>{words.title(device.label)}</b></p>
-      {code.data === undefined ? null : <p>{words.body(device.label, code.data)}</p>}
+      {pairingCode === undefined ? null : <p>{words.body(device.label, pairingCode)}</p>}
       {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
       {plan.isThisDevice ? <p className="device-invalid">{words.thisDevice}</p> : null}
       {plan.unsignedIn.length > 0 ? <p className="muted">{words.stillIn(plan.unsignedIn.join(', '))}</p> : null}
-      {log.data === undefined ? null : <QueuedDecisions count={queuedCount(log.data.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
+      {queued === undefined ? null : <QueuedDecisions count={queuedCount(queued.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
       <div className="device-remove-actions">
-        <button className="btn primary" type="button" disabled={remove.isPending || me.data === undefined || code.data === undefined} onClick={() => remove.mutate()}>
+        <button className="btn primary" type="button" disabled={remove.isPending || viewer === undefined || pairingCode === undefined} onClick={() => remove.mutate()}>
           {remove.isPending ? words.removing : words.confirm}
         </button>
         <button className="btn" type="button" disabled={remove.isPending} onClick={onCancel}>

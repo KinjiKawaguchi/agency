@@ -22,6 +22,25 @@ export function writeFailureKind(status: number | undefined): WriteFailureKind {
   return 'couldNotAnswer'
 }
 
+/** The longest reason of the node a line shows, counting the ellipsis, by code point as the node counts. */
+const MAX_REASON = 200
+
+// Every quotation mark (Unicode Quotation_Mark: the plain, the curly, the corner brackets, the half-width and the vertical forms, the guillemets), except the two apostrophes
+// (U+0027 and U+2019, which are in words), and the double prime U+2033 and U+02EE, which are not marks but are drawn as a closer in some fonts: a reason that held one would
+// end the quotation early, and the rest would read as ours. The opening ones go too, so that a reason cannot open a quotation of its own.
+const QUOTATION_MARKS = /(?![\u0027\u2019])[\p{Quotation_Mark}\u2033\u02EE]/gu
+
+/**
+ * The node's reason as it is quoted: the quotation marks taken out, the spaces around it too (so that a reason of spaces is none), hidden characters made visible, cut with an ellipsis when it is longer than a line should carry. Nothing when
+ * nothing is left.
+ */
+export function quotableReason(reason: string | undefined): string {
+  const unquoted = (reason ?? '' /* stand-in-ok(optional): a refusal may come with no reason, and then it says only that it was not accepted */).replace(QUOTATION_MARKS, '').trim()
+  const characters = [...printable(unquoted)]
+  if (characters.length <= MAX_REASON) return characters.join('')
+  return `${characters.slice(0, MAX_REASON - 1).join('').trimEnd()}…`
+}
+
 /**
  * What a failed write says of what happened, in our words, from the status of the node's answer (nothing when it gave none) and the reason it gave. The reason is shown only
  * for a 400 and a 409, where it is the content; a refusal that came with none says that it was not accepted.
@@ -31,7 +50,7 @@ export function writeTail(t: Messages, status: number | undefined, reason: strin
     case 'unreachable':
       return t.app.unreachable
     case 'refused': {
-      const shown = printable((reason ?? '' /* stand-in-ok(optional): a refusal may come with no reason, and then it says only that it was not accepted */).trim())
+      const shown = quotableReason(reason)
       return shown === '' ? t.app.writeNotAccepted : t.app.writeRefused(shown)
     }
     case 'forbidden':
