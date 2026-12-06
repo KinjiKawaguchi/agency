@@ -1,11 +1,12 @@
 //! The last `describe` of each available plugin ("Plugins" in docs/protocol.md): what `GET /api/plugins` lists as its
 //! version, settings and rules, and what an attachment's settings and limits and an entry's settings are checked
-//! against. The node describes every plugin when it starts.
+//! against. The node describes every plugin when it starts, and one again when a read of it fails or before a read
+//! once its entry has changed.
 use super::specs::fits;
 use crate::config::PluginConfig;
 use crate::node::Node;
 use crate::ports::PluginRunner;
-use agency_proto::plugin::Description;
+use agency_proto::plugin::{Description, UnreadableReason};
 use agency_proto::Id;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -55,6 +56,23 @@ pub async fn describe_all(node: &Node, runner: &dyn PluginRunner) -> Result<(), 
         node.plugin_descriptions().keep(plugin, described);
     }
     check_entries(&config.plugins, node.plugin_descriptions())
+}
+
+/// Describes `plugin` again and keeps what it answers: the describe when it speaks `agency-plugin/1`, otherwise why it
+/// cannot be read (`failed` for one that speaks another exchange), and then it keeps none.
+pub(super) async fn describe_again(
+    node: &Node,
+    runner: &dyn PluginRunner,
+    plugin: &PluginConfig,
+) -> Result<Description, UnreadableReason> {
+    let described = runner.describe(plugin).await;
+    let kept = described.clone().ok();
+    node.plugin_descriptions().keep(plugin, kept);
+    match described {
+        Ok(description) if description.speaks_protocol() => Ok(description),
+        Ok(_) => Err(UnreadableReason::Failed),
+        Err(failure) => Err(failure.reason()),
+    }
 }
 
 /// The settings of each entry of `plugins` against its describe in `descriptions`.
