@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -69,6 +69,8 @@ ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
+    # The steps of the Apple build are an action of their own that only apple-build.yml calls: they come before the rule for the shared steps below, which runs everything.
+    (('.github/actions/build-apple-app/**',), ('apple-build', 'workflows', 'repo'), 'the steps of the Apple build: it runs, and is linted'),
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
@@ -84,6 +86,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
+    (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
@@ -159,12 +162,13 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'repo'), 'Swift words that the word check reads'),
-    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'web', 'repo'), "Apple words that the word check reads and the web's test of the push alert's words compares"),
-    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'apple-build', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read, and the apps are built with'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'apple-build', 'repo'), 'Swift words that the word check reads, and the apps are built with'),
+    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'apple-build', 'web', 'repo'), "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares"),
+    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'apple-build', 'repo'), 'Apple words that the word check reads, and the apps are built with'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
-    (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
+    (('apple/AgencyKit/Tests/**', 'apple/scripts/**', 'apple/testflight/**', 'apple/**/*.md'), ('apple',), 'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from'),
+    (('apple/**',), ('apple', 'apple-build'), 'the Apple apps and their scripts; the apps are built from it'),
     (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
     (('android/protocol-probe/**', 'android/protocol/consumer-rules.pro', 'android/tools/native_protocol.py', 'android/tools/native_key.py', 'android/tools/gradle_retry.py'), ('android', 'android-protocol', 'repo'),
