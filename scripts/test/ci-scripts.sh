@@ -273,6 +273,17 @@ summary_has "unjudged" "3 of 3 mutants judged"
 mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
 expect "asked to block, a run that judged everything it had but left a line unjudged fails" "$status" 1
 summary_has "unjudged, blocking" "Every mutant that compiled was caught by a test."
+summary_has "unjudged, blocking" "red for the added lines below, not for a mutant"
+mutants caught FAKE_LIST_NONE=1
+case "$(cat "$work/summary")" in *"red for the added lines below"*) fail "a run that only reports says it is red: $(cat "$work/summary")" ;; esac
+# The case of agency#2907: the first pass missed two mutants, the re-run caught them, and a line no mutant is made of is what turns the share red.
+mutants missed FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=rescued
+expect "a miss caught on the re-run, and a line no mutant is made of: red, and the summary says it is for the line" "$status" 1
+summary_has "caught on the re-run, unjudged line" "Every mutant that compiled was caught by a test."
+summary_has "caught on the re-run, unjudged line" "red for the added lines below, not for a mutant"
+mutants missed MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=rescued
+expect "a miss caught on the re-run and no line unjudged: exit 0" "$status" 0
+case "$(cat "$work/summary")" in *"red for the added lines below"*) fail "a green run says it is red for lines: $(cat "$work/summary")" ;; esac
 mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 MUTANTS_SHARD=1/4
 expect "another share than the first does not ask, and is not red for it" "$status" 0
 case "$(cat "$work/state/calls")" in *"--list"* | *"rust-items"*) fail "a share that is not the first asks for the listing or the items: $(cat "$work/state/calls")" ;; esac
