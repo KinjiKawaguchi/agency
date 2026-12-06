@@ -38,7 +38,6 @@ export const desk = {
     sending: 'Sending…',
     // `retry` is when the next try is, as the log words it ("in under a minute", "in 4 minutes"), and null when it is now.
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
-    failed: (reason: string) => `Not sent: ${reason}`,
     sendAgain: 'Send again',
     sendAgainFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
