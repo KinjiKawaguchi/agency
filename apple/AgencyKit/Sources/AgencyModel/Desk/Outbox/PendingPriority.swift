@@ -19,6 +19,7 @@ extension PendingDecision {
 
     /// What the tray says of a failure: the app's own words for a refusal of a priority that it has words for, and what the node said otherwise.
     public func shownReason(of failure: Failure) -> String {
+        guard !failure.isExpired else { return "" }
         guard isPriority else { return failure.reason }
         return Ja.Tickets.refusal(status: failure.status, reason: failure.reason) ?? failure.reason
     }

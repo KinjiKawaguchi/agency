@@ -290,7 +290,7 @@ describe('a device list that stays current while the screen is open', () => {
   it('takes the notice on the other screens away by itself once the device is approved', async () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
-    renderApp({ path: '/overview', node, enrolled: false, keyStore, devicesPollMs: 50 })
+    renderApp({ path: '/org', node, enrolled: false, keyStore, devicesPollMs: 50 })
     const key = await browserKey(keyStore)
     await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: key.publicKey })
     expect(await screen.findByText('This device is waiting to be added. Open it to see the code to confirm.')).toBeInTheDocument()
@@ -322,13 +322,13 @@ describe('a device list that stays current while the screen is open', () => {
     })
 
     it('reads it every 4 seconds on the other screens only while this device is not added, and every 30 seconds once it is', async () => {
-      renderApp({ path: '/overview', node: createMockNode(), enrolled: false })
+      renderApp({ path: '/org', node: createMockNode(), enrolled: false })
       await screen.findByText('This device is not added yet. To decide or comment, it has to be added.')
       await pollsEvery(DEVICES_LIVE_MS)
     })
 
     it('reads it every 30 seconds on the other screens once this device is added', async () => {
-      renderApp({ path: '/overview', node: createTestNode(), enrolled: true })
+      renderApp({ path: '/org', node: createTestNode(), enrolled: true })
       // The notice's reader asks for 30 seconds until the list is read, so the wait is for the list: after it, a device that is added stays at 30.
       await waitFor(() => expect(currentQueryClient().getQueryData(DEVICES_KEY)).toBeDefined())
       await pollsEvery(POLL_MS)

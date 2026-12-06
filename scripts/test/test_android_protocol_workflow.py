@@ -1,7 +1,8 @@
 """The 16 KB Android protocol job keeps every check while it is made faster (agency#2483).
 
-The job installs the emulator and its system image in the background while it builds: the runtime test must come after a step that
-waits for that install and fails when it failed, or a broken install would read as a failed test of the protocol, or as no test at all.
+The job installs the Android build packages in a background step and the emulator, its system image and its boot in a second one, while it
+builds: the build must come after a step that waits for the packages, and the runtime test after a step that waits for the emulator, which fails
+when an install or the boot failed, or a broken install would read as a failed test of the protocol, or as no test at all.
 """
 from __future__ import annotations
 
@@ -51,33 +52,60 @@ class AndroidProtocolJob(unittest.TestCase):
             with self.subTest(command):
                 self.assertIn(command, lines)
 
-    def test_the_runtime_test_comes_after_the_wait_for_the_emulator_install_and_its_status(self) -> None:
-        start = next(at for at, step in enumerate(steps()) if 'emulator-install.status' in step.get('run', '') and '&' in step['run'])
-        wait = next(at for at, step in enumerate(steps()) if at != start and 'emulator-install.status' in step.get('run', ''))
-        waited = steps()[wait]['run']
-        self.assertLess(start, wait)
-        self.assertNotIn('if', steps()[start])
-        self.assertNotIn('if', steps()[wait])
-        self.assertLess(wait, index_running('tools/runtime.sh boot'))
-        self.assertIn('until [ -s "$RUNNER_TEMP/emulator-install.status" ]', waited)
-        self.assertRegex(waited, r'test "\$\(cat "\$RUNNER_TEMP/emulator-install.status"\)" = 0\s*$')
-        self.assertIn('echo $? > "$RUNNER_TEMP/emulator-install.status"', steps()[start]['run'])
+    def background_step(self, step_id: str) -> tuple[int, str]:
+        """The background step with this id, and its script: it is no conditional step, or the wait for it would wait for nothing."""
+        found = [at for at, step in enumerate(steps()) if step.get('id') == step_id]
+        self.assertEqual(len(found), 1, f'one step has the id {step_id}')
+        step = steps()[found[0]]
+        self.assertIs(step.get('background'), True)
+        self.assertNotIn('if', step)
+        return found[0], step['run']
 
-    def test_the_build_has_the_packages_it_compiles_with_before_it_starts(self) -> None:
-        install = next(at for at, step in enumerate(steps()) if "'ndk;28.2.13676358'" in step.get('run', ''))
-        self.assertNotIn('&', steps()[install]['run'])
-        self.assertLess(install, index_running('python3 tools/build.py native'))
+    def wait_for(self, step_id: str, start: int) -> int:
+        """The step that waits for the background step `step_id`, which comes after its start (a `wait` step cannot be conditional)."""
+        found = [at for at, step in enumerate(steps()) if step.get('wait') == step_id]
+        self.assertEqual(len(found), 1, f'one step waits for {step_id}')
+        self.assertLess(start, found[0])
+        self.assertNotIn('continue-on-error', steps()[found[0]], 'a failed install or boot fails the job')
+        return found[0]
 
-    def test_the_emulator_boots_on_kvm_while_gradle_builds_and_is_tested_after(self) -> None:
-        boot, test = index_running('tools/runtime.sh boot'), index_running('tools/runtime.sh test')
-        kvm = index_running('sudo chmod 666 /dev/kvm')
-        self.assertLess(kvm, boot)
-        self.assertLess(index_running('python3 tools/build.py native'), boot)
-        self.assertLess(boot, index_running('python3 tools/build.py android'))
-        self.assertLess(index_running('python3 tools/build.py android'), test)
-        self.assertLess(index_running('python3 tools/measure.py'), test)
-        for at in (boot, test):
-            self.assertNotIn('if', steps()[at])
+    def test_no_install_or_boot_is_started_by_hand_in_a_shell(self) -> None:
+        for step in steps():
+            script = step.get('run', '')
+            self.assertNotIn('nohup', script)
+            self.assertNotIn('.status', script, 'the steps wait for each other by their ids, not through files')
+
+    def test_the_build_packages_install_from_the_start_of_the_job_and_the_build_waits_for_them(self) -> None:
+        start, script = self.background_step('sdk')
+        self.assertEqual(start, 2, 'after the checkout and the output directories, before anything is restored or set up')
+        for package in ('platforms;android-36', 'build-tools;36.0.0', 'ndk;28.2.13676358'):
+            self.assertIn(package, script, 'the build packages install in one call')
+        self.assertEqual(script.count('sdkmanager'), 1)
+        wait = self.wait_for('sdk', start)
+        for command in ('python3 tools/build.py native', 'python3 tools/build.py host', 'python3 tools/build.py android'):
+            self.assertLess(wait, index_running(command))
+
+    def test_the_emulator_installs_after_the_build_packages_boots_on_kvm_in_the_background_and_is_waited_for_before_the_runtime_test(self) -> None:
+        sdk, _ = self.background_step('sdk')
+        start, script = self.background_step('emulator')
+        # Two sdkmanager processes on one SDK root at once can step on each other's files: the emulator's install starts after the wait for the packages.
+        self.assertEqual([at for at, step in enumerate(steps()) if 'sdkmanager' in step.get('run', '')], [sdk, start], 'no other step runs sdkmanager')
+        self.assertLess(self.wait_for('sdk', sdk), start)
+        order = [script.index(text) for text in ('system-images;android-35;google_apis_ps16k;x86_64', 'test -c /dev/kvm', 'sudo chmod 666 /dev/kvm', 'tools/runtime.sh boot')]
+        self.assertEqual(order, sorted(order))
+        wait = self.wait_for('emulator', start)
+        self.assertLess(index_running('python3 tools/build.py android'), wait)
+        self.assertLess(index_running('python3 tools/measure.py'), wait)
+        self.assertLess(wait, index_running('tools/runtime.sh test'))
+        self.assertNotIn('if', steps()[index_running('tools/runtime.sh test')])
+
+    def test_gradle_does_not_wait_for_the_emulator(self) -> None:
+        # The host tests and both APK builds run while the image downloads and the emulator boots.
+        start, _ = self.background_step('emulator')
+        wait = self.wait_for('emulator', start)
+        self.assertLess(index_running('python3 tools/build.py host'), wait)
+        self.assertLess(index_running('python3 tools/build.py android'), wait)
+        self.assertEqual([at for at, step in enumerate(steps()) if 'runtime.sh boot' in step.get('run', '')], [start], 'the boot is the background step, not one that Gradle waits for')
 
     def test_the_android_cache_names_the_workspace_the_native_library_is_built_in(self) -> None:
         # The cache keeps the dependencies of the workspace it is told and deletes every other one before it saves: told another

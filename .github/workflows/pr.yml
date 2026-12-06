@@ -47,12 +47,14 @@ jobs:
       e2e: ${{ steps.pick.outputs.e2e }}
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
+      android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
       mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
       macos: ${{ steps.pick.outputs.macos }}
+      apple-build: ${{ steps.pick.outputs.apple-build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,9 +124,10 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-inbox.yml
 
+  # The native protocol library and its 16 KB runtime test (android-protocol.yml): picked by the files that workflow starts on main for.
   area-android-protocol:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android-protocol == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
   # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
@@ -181,6 +184,12 @@ jobs:
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos.yml
 
+  # The Mac app and the iPhone app built with Xcode (apple-build.yml), judged by pr-result (agency#2668).
+  area-apple-build:
+    needs: changes
+    if: needs.changes.outputs.apple-build == 'true'
+    uses: ./.github/workflows/apple-build.yml
+
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
   # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The scripts are the default branch's, not the
   # pull request's own: a pull request cannot change what its result is made of (one that changes them is picked by the rule that selects
@@ -188,7 +197,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -256,13 +265,13 @@ jobs:
       actions: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Go to the default branch of the merge commit
-        run: git checkout -q --detach HEAD^1
+      # No action runs here: the job holds a token that writes to the pull request, and this file comes from the pull request. The repository is public,
+      # so git needs no credentials to read the merge commit, whose first parent is the default branch.
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
       - name: Label the branch and say what failed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -272,3 +281,32 @@ jobs:
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 -I -B scripts/ci/renovate_stop.py
+
+  # A pull request of Renovate that has passed gets the go that an author gives at green (a comment that names the head, then the label merge-ready), when
+  # Renovate has said that it would merge it, so that the merge queue merges it with the others and Renovate does not move main under them
+  # (scripts/ci/renovate_go.py; agency#2588). renovate-go.yml does the same when Renovate's comment comes after the checks. It writes to the pull request, so it
+  # runs hosted and runs the default branch's script, with no action, as renovate-stop does.
+  renovate-go:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'success' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: renovate-go-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
+      - name: Give the go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 -I -B scripts/ci/renovate_go.py

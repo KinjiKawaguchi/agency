@@ -30,7 +30,7 @@ struct CostsPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 banner
-                if store.hasAnswered || !store.teams.isEmpty {
+                if store.account.whole != nil {
                     CostsContent(
                         funding: store.fundingSummaries(now: Date()), teams: store.teams, days: store.days, now: Date(),
                         onChoose: { days in Task { await store.choose(days: days) } },
@@ -52,13 +52,13 @@ struct CostsPage: View {
                 Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
             }
             .card()
-        } else if case .failed(let reason) = store.loading {
+        } else if let reason = store.failureReason {
             VStack(alignment: .leading, spacing: 8) {
                 Text(Ja.Desk.loadFailed(reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
                 Button(Ja.Desk.reload) { Task { await store.refresh() } }.buttonStyle(.bordered)
             }
             .card()
-        } else if !store.hasAnswered && (store.loading == .loading || store.loading == .idle) && store.teams.isEmpty {
+        } else if case .loading = store.account {
             SkeletonCard()
         }
     }

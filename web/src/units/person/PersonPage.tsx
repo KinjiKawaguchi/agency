@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { lazy, Suspense, useMemo } from 'react'
 import type { OrgChart } from '../../api/clientApi'
-import type { TaggedEvent } from '../../live/stream'
+import type { TaggedEvent } from '../../activity/stream'
 import type { Messages } from '../../i18n/en'
 import { useI18n } from '../../i18n'
-import { useActivityStream } from '../../live/useActivityStream'
+import { useActivityStream } from '../../activity/useActivityStream'
 import { Face } from '../../people/Face'
 import { TalkToOrgAgent } from '../../talk/TalkTo'
 import { teamsUnder, type UnitTeam } from '../subtree'
@@ -15,6 +15,8 @@ import { isMemberTeamFailed, namesOfAgent, namesOfPerson } from './agentNames'
 import { permissionItems, type PermissionItem } from './permissions'
 import { Line } from '../tabs/state/FlowFeed'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
+import { headStateOf, membershipsOf, urgentPresence } from './presence'
+import { WaitingForAnswer } from './WaitingForAnswer'
 import { WaitingOnYou } from './WaitingOnYou'
 import { Loading, Skeleton } from '../../shared/Skeleton'
 import { RECENT_WINDOW_MS, recentOf } from './recent'
@@ -22,6 +24,7 @@ import '../tabs/state/state.css'
 import './person.css'
 import '../../i18n/areas/orgUnits'
 import '../../i18n/areas/unitPerson'
+import '../../i18n/areas/unitParticipants'
 import '../../i18n/areas/unitState'
 import '../../i18n/areas/talk'
 
@@ -89,6 +92,9 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
   const states = orgs.find(({ org: ref }) => ref.id === org)
   const names = isAgent ? namesOfAgent(states, member.id) : namesOfPerson(states, member.id, chart.viewer)
   const isTeamFailed = isMemberTeamFailed(states, member.team)
+  const memberships = membershipsOf(states, reading?.teamNames ?? NO_NAMES)
+  const urgent = urgentPresence(memberships)
+  const head = headStateOf(urgent, reading)
   // A person in no team who is not the viewer has no state to wait for: the node gives none for them.
   const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined || chart.viewer === member.id)
   return (
@@ -102,10 +108,11 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
           </h2>
           <p className="muted">
             {isAgent ? text.kinds.agent : text.kinds.person}
-            {reading === undefined || reading.state === 'unknown' ? null : ` · ${t.talk.states[reading.state]}${reading.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(reading.since))}`}`}
+            {head === undefined ? null : ` · ${head.word === 'needs-you' || head.word === 'waiting' ? t.unitParticipants.person.states[head.word] : t.talk.states[head.word]}${head.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(head.since))}`}`}
           </p>
           {isStateAwaited ? <Skeleton kind="short" /> : null}
           {reading === undefined || reading.note === '' ? null : <p className="muted">{reading.note}</p>}
+          <WaitingForAnswer memberships={memberships} />
         </div>
       </header>
       <MemberNow org={org} chart={chart} member={member} reading={reading} isTeamFailed={isTeamFailed} isStateAwaited={isStateAwaited} />

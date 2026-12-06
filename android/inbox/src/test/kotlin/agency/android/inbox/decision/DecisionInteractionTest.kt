@@ -35,7 +35,7 @@ class DecisionInteractionTest {
         var result = CompletableDeferred<DecisionResult>()
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(scope, onConfirmationChange = {}, onSubmit = { calls = calls + it; result.await() })
-            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
+            DecisionInboxScreen(session, DecisionInboxRead(scope, inboxReading(decisionSnapshot(item))), true, {}, {})
         } }
         compose.runOnIdle { session.change(session.state.open(item).edit(item, draft)) }
         compose.onNodeWithTag("decide").performScrollTo().performClick()
@@ -64,7 +64,7 @@ class DecisionInteractionTest {
         var current by mutableStateOf(item)
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(scope, onConfirmationChange = {}, onSubmit = { fail("Held decision submitted"); DecisionResult.Unexpected() })
-            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(current))), true, {}, {})
+            DecisionInboxScreen(session, DecisionInboxRead(scope, inboxReading(decisionSnapshot(current))), true, {}, {})
         } }
         compose.runOnIdle { session.change(session.state.open(item).edit(item, draft)) }
         compose.onNodeWithTag("decide").performScrollTo().performClick()
@@ -100,7 +100,7 @@ class DecisionInteractionTest {
         val result = CompletableDeferred<DecisionResult>()
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(currentScope, false, {}, { result.await() })
-            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(item))), true, {}, {})
+            DecisionInboxScreen(session, DecisionInboxRead(scope, inboxReading(decisionSnapshot(item))), true, {}, {})
         } }
         compose.runOnIdle {
             session.change(session.state.open(item).edit(item, draft))
@@ -138,7 +138,7 @@ class DecisionInteractionTest {
         val card = hasText("Release the update?") and hasClickAction()
         compose.setContent { InboxTheme {
             session = rememberDecisionSession(scope, false, {}, { DecisionResult.Accepted })
-            DecisionInboxScreen(session, DecisionInboxRead(scope, InboxRead.Ready(decisionSnapshot(current))), true, {}, {})
+            DecisionInboxScreen(session, DecisionInboxRead(scope, inboxReading(decisionSnapshot(current))), true, {}, {})
         } }
         compose.runOnIdle {
             session.change(session.state.open(item).edit(item, draft))

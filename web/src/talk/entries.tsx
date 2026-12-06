@@ -6,6 +6,8 @@ import { Face } from '../people/Face'
 import { writeTail } from '../api/writeFailure'
 import { MESSAGE_ANCHOR, type KeptMessage } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
+import { refusalOf } from './refusal/refusalOf'
+import { RefusalLine } from './refusal/RefusalLine'
 import { writeAgain } from './writeAgain'
 import './talk.css'
 import '../i18n/areas/talk'
@@ -32,7 +34,7 @@ function Head({ who, at, note }: { who: string; at: string; note?: string }) {
 export function Entry({ entry, conversation }: { entry: ShownItem; conversation: ConversationAnswer }) {
   const { t } = useI18n()
   if (entry.kind === 'message') {
-    const status = stateLine(t, entry, conversation)
+    const status = entry.state === 'expired' || entry.state === 'refused' ? undefined : stateLine(t, entry, conversation)
     return (
       <li className="talk-item is-mine">
         <Face label={t.talk.youWrote} kind="human" size="sm" />
@@ -41,12 +43,12 @@ export function Entry({ entry, conversation }: { entry: ShownItem; conversation:
           <p className="talk-text">{entry.text}</p>
           {status === undefined ? null : <p className={`talk-status is-${entry.state}`}>{status}</p>}
           {entry.state === 'expired' || entry.state === 'refused' ? (
-            // The line above stays as the record of what happened; the words go back into the box as a new message.
-            <p className="talk-actions">
-              <button className="btn small" type="button" onClick={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}>
-                {t.desk.tray.sendAgain}
-              </button>
-            </p>
+            // The line stays as the record of what happened; an expired message's words go back into the box as a new message.
+            <RefusalLine
+              state={entry.state}
+              refusal={entry.state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
+              onWriteAgain={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}
+            />
           ) : null}
         </div>
       </li>
@@ -131,13 +133,11 @@ function HeldIcon() {
 
 /**
  * What the line under a message of the owner's says, in the glossary's words: nothing for a delivered one (it shows as written, as every message does at once),
- * "no reply yet" for a delivered one that has waited a day, and the node's state for one that has not been delivered.
+ * "no reply yet" for a delivered one that has waited a day, and where it is for one that waits. A message that did not arrive has its own line (`RefusalLine`).
  */
 function stateLine(t: Messages, message: Extract<ShownItem, { kind: 'message' }>, conversation: ConversationAnswer): string | undefined {
   const words = t.talk.message
   if (message.state === 'queued') return conversation.state === 'away' ? words.queuedAway(conversation.label) : words.queued(conversation.label)
-  if (message.state === 'expired') return words.expired
-  if (message.state === 'refused') return words.refused
   if (message.state === 'unknown') return words.unknown
   const isAnswered = conversation.entries.some((entry) => entry.kind !== 'message' && entry.inReplyTo.includes(message.id))
   const hasWaitedADay = Date.now() - Date.parse(message.at) > NO_REPLY_AFTER_MS

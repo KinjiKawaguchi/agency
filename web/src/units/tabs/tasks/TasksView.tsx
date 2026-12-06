@@ -2,16 +2,16 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
-import { NEW_TICKET_PRIORITIES } from '../../../tickets/createTicket'
-import { useCreateTicket } from '../../../tickets/useCreateTicket'
-import { treeOf } from '../../unitModel'
-import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
+import { NEW_TICKET_PRIORITIES } from './createTicket'
+import { useCreateTicket } from './useCreateTicket'
+import { teamsOfUnit, treeOf } from '../../unitModel'
+import { answerOfUnit, tasksOfUnit } from '../../unitTasks'
 import { ProjectDetail } from './ProjectDetail'
-import { ProjectList } from './ProjectList'
 import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
+import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
 import { assigneesOf, creatableOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
@@ -188,7 +188,14 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
                 <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
               )
             ) : (
-              <ProjectList projects={shownProjects} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'project', key }, 'list')} />
+              <ProjectsWithProgress
+                org={answer.org}
+                projects={shownProjects}
+                teams={unitTasks.teams.map((one) => one.team)}
+                teamName={teamName}
+                selected={selected}
+                onSelect={(key) => open({ kind: 'project', key }, 'list')}
+              />
             )}
           </>
         )}

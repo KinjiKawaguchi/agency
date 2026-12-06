@@ -152,6 +152,8 @@ impl Issuer {
     }
 }
 
+// The issuer is a local test server: post-quantum key exchange adds nothing to what these tests check, and rustls marks the provider without it as deprecated.
+#[allow(deprecated)]
 fn acceptor() -> TlsAcceptor {
     let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
     let config = ServerConfig::builder_with_provider(provider)

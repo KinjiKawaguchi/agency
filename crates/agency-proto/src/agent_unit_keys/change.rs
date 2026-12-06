@@ -222,6 +222,7 @@ pub fn check_agent_change(
             "a version signed by an agent's key does not change where the owner is named".into(),
         );
     }
+    check_talk(before, after)?;
     let mut verdict = Verdict::default();
     check_units(before, after, d, &reach_before, &reach_after, &mut verdict)?;
     check_agents(before, after, d, &reach_before, &reach_after, &mut verdict)?;
@@ -237,6 +238,24 @@ pub fn check_agent_change(
     check_delegations(before, after, &below, &mut verdict);
     check_budget(before, after, d)?;
     Ok(verdict)
+}
+
+/// Who may write to a team's agents is the root's alone (`units[].team.talk`): a team that the version keeps or adds
+/// says what it said before, and a team added says nothing. An agent's key may move a team or take it away, never
+/// let more devices write to the agents, its own among them.
+fn check_talk(before: &OrgDefinition, after: &OrgDefinition) -> Result<(), String> {
+    let changed = after
+        .units
+        .iter()
+        .filter(|unit| unit.team.is_some())
+        .find(|unit| after.talk_custody(&unit.id) != before.talk_custody(&unit.id));
+    match changed {
+        Some(unit) => Err(format!(
+            "a version signed by an agent's key does not change who may write to the agents of team {}",
+            unit.id
+        )),
+        None => Ok(()),
+    }
 }
 
 fn check_units(

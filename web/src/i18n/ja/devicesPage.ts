@@ -18,6 +18,11 @@ export const devicesPage: Messages['devicesPage'] = {
   capabilities: (secure, crypto, storage) => `安全なページ: ${secure} · WebCrypto: ${crypto} · IndexedDB: ${storage}`,
   failed: (reason) => `このブラウザの鍵を作れませんでした、または読めませんでした: ${reason}`,
   notAdded: 'このブラウザはまだ追加されていません。決めたり、コメントしたりするには、追加する必要があります。下のボタンでリクエストすると、次の画面で承認のしかたが分かります。',
+  lacking: {
+    title: 'まだ追加されていない組織',
+    lead: (orgs) => `このブラウザは、${orgs} にはまだ追加されていません。そこで決めたり、メッセージを送ったりするには、そこにも追加してください。`,
+    waiting: (orgs) => `${orgs} への追加を待っています。承認されると、この画面は自動で切り替わります。`,
+  },
   labelField: 'このブラウザの名前',
   ask: 'このブラウザを追加',
   asking: 'リクエストしています…',
@@ -44,6 +49,10 @@ export const devicesPage: Messages['devicesPage'] = {
   requestedAt: (when) => `${when}にリクエスト`,
   codeOf: (label) => `${label} の照合コード`,
   compare: 'このコードを新しいブラウザやアプリのコードと見比べてください。1 文字でも違えば、追加しないでください。',
+  plan: {
+    adds: (orgs) => `承認すると、${orgs} に追加されます。`,
+    waits: (orgs) => `${orgs} では、まだ追加されません。${orgs} に追加済みのブラウザかアプリで、そこでも承認してください。`,
+  },
   confirm: 'コードが一致したので承認する',
   confirming: '承認しています…',
   confirmed: (label) => `${label} を追加しました。`,

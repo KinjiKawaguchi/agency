@@ -75,6 +75,7 @@ export const desk: Messages['desk'] = {
     sendFailed: (reason) => `送れませんでした: ${reason}`,
     cannotSign: {
       prompt: '決めたりコメントしたりするには、このブラウザを追加してください。書いた内容は残してあります。',
+      promptIn: (org) => `${org} にこのブラウザを追加すると、決めたりコメントしたりできます。書いた内容は残してあります。`,
       add: 'このブラウザを追加',
       unsupported: 'このブラウザでは、決定に署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
     },

@@ -1,3 +1,4 @@
+import AgencyProtocol
 @testable import AgencyAPI
 @testable import AgencyModel
 import Foundation
@@ -71,7 +72,7 @@ extension DeskStoreTests {
             }
             let number = lock.withLock { counter += 1; return counter }
             if let failure = lock.withLock({ _failure }) { throw failure }
-            let envelope = decision.envelope(id: "env-\(number)", account: "alice", at: "2026-11-27T10:00:00Z")
+            let envelope = decision.envelope(id: "env-\(number)", account: "alice", at: Timestamp.string(from: Date()))
             return SignedDecision(envelope: envelope, signer: "d-1", signature: "c2ln", title: decision.title, choiceLabel: decision.choiceLabel)
         }
     }

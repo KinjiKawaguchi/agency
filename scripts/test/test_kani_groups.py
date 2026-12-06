@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 import tempfile
@@ -75,6 +76,13 @@ class TheCrateAndTheGroupsTest(unittest.TestCase):
             self.assertIn(line, proof)
         self.assertNotIn('--harness proofs::', proof)
 
+    def test_the_harnesses_of_a_group_run_on_parallel_threads_in_the_terse_output_that_allows_it(self) -> None:
+        # `-j` is Kani's parallel verification of harnesses and needs `--output-format terse`; without it the harnesses run one after another and the job lasts as long as all of them.
+        job = yaml.safe_load(WORKFLOW.read_text())['jobs']['proto-kani']
+        proof = next(step for step in job['steps'] if step.get('env', {}).get('GROUP') == '${{ matrix.group }}')['run']
+        self.assertRegex(proof, r'--output-format terse -j \d+ \|')
+        self.assertGreaterEqual(int(re.search(r'-j (\d+)', proof).group(1)), len(GROUPS.groups_of()['all']))
+
     def test_the_arguments_of_a_group_are_a_harness_flag_before_each_name(self) -> None:
         for group, members in GROUPS.groups_of().items():
             with self.subTest(group):
@@ -108,10 +116,12 @@ class TheCachesTest(unittest.TestCase):
         self.assertEqual(triggers['push']['branches'], ['main'])
         self.assertEqual(sorted(triggers['push']['paths']), ['.github/actions/**', '.github/workflows/proto-kani.yml', 'scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'])
 
-    def test_a_pull_request_cancels_its_older_run_and_a_run_on_main_is_not_cancelled(self) -> None:
+    def test_a_pull_request_and_a_push_to_main_cancel_the_older_run_and_no_other_run_is_cancelled(self) -> None:
+        # The groups are evaluated for each event by test_workflow_concurrency.py.
+        main = "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani'"
         concurrency = workflow()['concurrency']
-        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}")
-        self.assertEqual(concurrency['group'], 'proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}')
+        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' || (" + main + ") }}")
+        self.assertEqual(concurrency['group'], "proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (" + main + ") && 'main' || github.sha }}")
 
     def test_the_build_goes_through_the_action_that_only_main_saves(self) -> None:
         self.assertEqual(step_named('Restore the build of main')['uses'], './.github/actions/cache-on-main')
@@ -250,24 +260,50 @@ class WhatIsWrongWithTheGroupsTest(unittest.TestCase):
         self.assertEqual(GROUPS.problems({'x': written}, written), ['proofs::a::is_root also selects proofs::a::is_root_twice'])
 
 
+def output_of(harnesses: list[str], passed: int | None = None, failed: int = 0, threads: bool = True) -> str:
+    """What `cargo kani --output-format terse` prints for these harnesses: one `Checking harness` line each, prefixed with its thread under `-j`, and the summary."""
+    lines = [f"{f'Thread {number}: ' if threads else ''}Checking harness keys::{harness}..." for number, harness in enumerate(harnesses)]
+    count = len(harnesses) if passed is None else passed
+    return '\n'.join(lines) + '\n' + SUMMARY.format(passed=count, failed=failed, total=count + failed)
+
+
 class WhatIsWrongWithARunTest(unittest.TestCase):
-    def test_a_run_that_verified_the_groups_harnesses_is_fine(self) -> None:
-        self.assertEqual(GROUPS.verified_problems(SUMMARY.format(passed=2, failed=0, total=2), 2), [])
+    NAMED = ['proofs::a::one', 'proofs::a::two', 'proofs::b::three']
+
+    def test_a_run_that_verified_the_groups_harnesses_is_fine_on_one_thread_or_several(self) -> None:
+        for threads in (True, False):
+            with self.subTest(threads=threads):
+                self.assertEqual(GROUPS.verified_problems(output_of(self.NAMED, threads=threads), self.NAMED), [])
+
+    def test_the_order_of_the_threads_does_not_matter(self) -> None:
+        self.assertEqual(GROUPS.verified_problems(output_of(list(reversed(self.NAMED))), self.NAMED), [])
 
     def test_a_run_with_no_summary_is_found(self) -> None:
-        self.assertEqual(len(GROUPS.verified_problems('error: no harness matched\n', 2)), 1)
+        self.assertEqual(len(GROUPS.verified_problems('error: no harness matched\n', self.NAMED)), 1)
 
     def test_a_failed_harness_is_found(self) -> None:
-        self.assertEqual(GROUPS.verified_problems(SUMMARY.format(passed=1, failed=1, total=2), 2), ['1 of 2 harnesses failed'])
+        self.assertEqual(GROUPS.verified_problems(output_of(self.NAMED[:2], failed=1), self.NAMED), ['1 of 3 harnesses failed'])
 
-    def test_a_run_of_more_or_fewer_harnesses_than_the_group_names_is_found(self) -> None:
-        self.assertEqual(GROUPS.verified_problems(SUMMARY.format(passed=5, failed=0, total=5), 1), ['verified 5 harnesses, the group names 1'])
-        self.assertEqual(GROUPS.verified_problems(SUMMARY.format(passed=1, failed=0, total=1), 2), ['verified 1 harnesses, the group names 2'])
+    def test_a_harness_missing_from_the_run_is_named(self) -> None:
+        # The summary counts what ran: two of two, and the third was never checked.
+        self.assertEqual(GROUPS.verified_problems(output_of(self.NAMED[:2]), self.NAMED), ['not checked: proofs::b::three', 'verified 2 harnesses, the group names 3'])
+
+    def test_a_harness_checked_twice_instead_of_another_is_found(self) -> None:
+        run = output_of([self.NAMED[0], self.NAMED[0], self.NAMED[1]])
+        self.assertEqual(GROUPS.verified_problems(run, self.NAMED), ['not checked: proofs::a::one', 'not checked: proofs::b::three'])
+
+    def test_a_harness_the_group_does_not_name_is_found(self) -> None:
+        run = output_of([*self.NAMED, 'proofs::c::four'])
+        self.assertEqual(GROUPS.verified_problems(run, self.NAMED), ['checked, and the group does not name it: keys::proofs::c::four', 'verified 4 harnesses, the group names 3'])
+
+    def test_a_line_that_only_mentions_a_harness_is_not_a_check_of_it(self) -> None:
+        run = 'note: Checking harness keys::proofs::a::one... is next\n' + SUMMARY.format(passed=1, failed=0, total=1)
+        self.assertEqual(GROUPS.verified_problems(run, ['proofs::a::one']), ['not checked: proofs::a::one'])
 
     def test_the_command_judges_the_output_it_is_given_for_the_group_it_is_given(self) -> None:
         group, members = next(iter(GROUPS.groups_of().items()))
-        good = SUMMARY.format(passed=len(members), failed=0, total=len(members))
-        self.assertEqual(run('verified', group, stdin=good).returncode, 0)
+        self.assertEqual(run('verified', group, stdin=output_of(members)).returncode, 0)
+        self.assertEqual(run('verified', group, stdin=output_of(members[:-1])).returncode, 1)
         self.assertEqual(run('verified', group, stdin=SUMMARY.format(passed=0, failed=1, total=1)).returncode, 1)
 
     def test_an_unknown_group_or_command_is_a_usage_error(self) -> None:

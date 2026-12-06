@@ -5,6 +5,7 @@
 //! delegation", is the specification.
 mod change;
 mod labels;
+mod restore;
 mod seats;
 mod validate;
 
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use change::{check_agent_change, Arming, Verdict};
+pub use restore::taken_back;
 pub(crate) use validate::validate;
 
 /// The most ids in the reach of one delegation (`units`, `agents` and `externals` together).

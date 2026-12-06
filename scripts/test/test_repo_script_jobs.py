@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 JOBS = yaml.safe_load((ROOT / '.github' / 'workflows' / 'repo.yml').read_text())['jobs']
 SCRIPT_JOBS = ('linux-scripts', 'linux-release-scripts', 'linux-packaging-scripts')
 # Shell tests that another workflow runs.
-ELSEWHERE = {'scripts/test/zizmor-ignores.sh'}
+ELSEWHERE = {'scripts/test/zizmor-ignores.sh', 'scripts/test/actionlint-patch.sh'}
 LOCATIONS = ('scripts/test/*.sh', 'android/release/test/*.sh', 'desktop/release/test/*.sh', 'desktop/release/windows/test/*.sh')
 
 

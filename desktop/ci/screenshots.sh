@@ -16,7 +16,7 @@ capture() {
   "$CARGO_TARGET_DIR/debug/inbox-prototype" >"artifacts/$width-$theme-$state-$locale.log" 2>&1 &
   app_pid=$!
   for _ in $(seq 1 60); do
-    window=$(xdotool search --onlyvisible --pid "$app_pid" --name 'Inbox prototype' 2>/dev/null | head -1 || true)
+    window=$(xdotool search --onlyvisible --pid "$app_pid" --name 'Inbox prototype' 2>/dev/null | sed -n 1p || true)
     [[ -n "$window" ]] && break
     kill -0 "$app_pid"
     sleep 1

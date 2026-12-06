@@ -6,7 +6,8 @@
 //!    target, the body, the time and the audience, which is this node's own id;
 //! 3. the time is at most `SKEW_SECONDS` old and at most `AHEAD_SECONDS` ahead of the node's clock, and at least
 //!    `AHEAD_SECONDS` after the node started;
-//! 4. the path's org, team and agent are the grant's;
+//! 4. the path's org, team and agent are the grant's, and the caller's address is one the grant accepts calls from,
+//!    when it names any (`callers`);
 //! 5. the key made fewer than `CALLS_A_MINUTE` calls in the last minute (429), the signature was not taken before,
 //!    and the record of taken signatures is not full (429). A call refused with 429 is not taken, so it may be sent
 //!    again after the `Retry-After` the answer gives.
@@ -94,6 +95,13 @@ pub fn admit(node: &Node, auth: &CallAuth, call: &Call) -> Result<AgentKeyGrant>
         return Err(unseen::refused_member(format!(
             "an agent call with the key {fingerprint}, granted to {} of {}/{}, for {} of {}/{}",
             grant.participant, grant.org, grant.team, call.name, call.org, call.team
+        )));
+    }
+    if !super::callers::accepts(&grant.callers, call.caller) {
+        return Err(unseen::refused_member(format!(
+            "an agent call with the key {fingerprint} from {}, an address its grant does not take calls from ({})",
+            call.caller.unwrap_or("an address the server did not give"),
+            grant.callers.join(", ")
         )));
     }
     refusal_of(
