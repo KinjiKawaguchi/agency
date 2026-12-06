@@ -331,7 +331,7 @@ describe('deciding without waiting for the node', () => {
     }
     const before = await waiting()
     expect(before).toBeGreaterThan(0)
-    await user.click(screen.getByRole('link', { name: /Decisions/ }))
+    await user.click(screen.getByRole('link', { name: /Inbox/ }))
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     await openOverview()

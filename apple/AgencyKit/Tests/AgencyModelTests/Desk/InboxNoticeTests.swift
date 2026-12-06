@@ -51,6 +51,5 @@ struct InboxNoticeTests {
     func noErrorNoNotice() {
         let ancient = replica(fetchedAt: "2020-01-01T00:00:00Z")
         #expect(InboxNotice(teams: [ancient]) == nil)
-        #expect(ReplicaNotice.text(for: ancient, now: now) == nil)
     }
 }

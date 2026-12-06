@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createMockNode } from '../mock/node'
 import { createApiClient, SIGN_IN_AGAIN, type SessionState } from './client'
 import { SignInExpiredError } from './session'

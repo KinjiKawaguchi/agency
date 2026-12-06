@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/desk?theme=${theme}`)
       const menu = page.getByRole('navigation', { name: 'Main menu' })
       await expect(menu.getByRole('link')).toHaveCount(2)
-      await expect(menu.getByRole('link', { name: /^Decisions/ })).toBeVisible()
+      await expect(menu.getByRole('link', { name: /^Inbox/ })).toBeVisible()
       await expect(menu.getByRole('link', { name: /^Settings/ })).toBeVisible()
       await expect(page.getByText('Add a second frontend agent').first()).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)

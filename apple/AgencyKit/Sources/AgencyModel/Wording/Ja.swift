@@ -120,4 +120,12 @@ public enum Ago {
         let (count, unit) = size < 3600 ? (Int((size / 60).rounded()), "分") : size < 2 * 86_400 ? (Int((size / 3600).rounded()), "時間") : (Int((size / 86_400).rounded()), "日")
         return "\(count) \(unit)\(isPast ? "前" : "後")"
     }
+
+    /// The time in the fewest words, for a row that has no room for a sentence: `20 分`, `3 時間`, `2 日`, and 「たった今」 under a minute, whether it was before `now` or after.
+    public static func short(from date: Date, now: Date) -> String {
+        let size = abs(date.timeIntervalSince(now))
+        if size < 60 { return justNow }
+        let (count, unit) = size < 3600 ? (Int((size / 60).rounded()), "分") : size < 2 * 86_400 ? (Int((size / 3600).rounded()), "時間") : (Int((size / 86_400).rounded()), "日")
+        return "\(count) \(unit)"
+    }
 }

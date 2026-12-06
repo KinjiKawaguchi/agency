@@ -104,7 +104,7 @@ struct TalkContent: View {
     @ViewBuilder
     private var list: some View {
         let shown = TalkList.filtered(store.agents, by: filter)
-        TalkListHead(agents: store.agents, shown: shown, filter: $filter, showsCounts: store.unavailable.isEmpty)
+        TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)
         if shown.isEmpty {
             Text(Ja.Talk.Head.noMatch).font(.subheadline).foregroundStyle(.secondary).wrapping()
         } else {

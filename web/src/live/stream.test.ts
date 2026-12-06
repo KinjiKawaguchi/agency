@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { Activity, ActivityEvent } from '../api/activityApi'
 import { ApiError } from '../api/client'
 import { ActivityStream, FRESH_MS, type StreamSnapshot } from './stream'

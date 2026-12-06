@@ -87,6 +87,12 @@ struct UnitStateTabModelTests {
         #expect(UnitAgentList.line(of: list[0], isReading: false) == .state(.working, since: Instant.sample(since).date))
         #expect(UnitAgentList.line(of: list[1], isReading: true) == .unreadable, "a state this app does not know")
         #expect(UnitAgentList.line(of: list[2], isReading: true) == .reading)
+        // The time is said for an agent that is working or idle and whose view gave one: not for one that is away, not running, not read, or without a time.
+        let at = Date(timeIntervalSince1970: 1_795_521_600)
+        #expect(UnitAgentList.shownSince(.state(.working, since: at)) == at && UnitAgentList.shownSince(.state(.idle, since: at)) == at)
+        #expect(UnitAgentList.shownSince(.state(.away, since: at)) == nil, "an agent that is not running has no time")
+        #expect(UnitAgentList.shownSince(.state(.working, since: nil)) == nil, "none is made up")
+        #expect(UnitAgentList.shownSince(.reading) == nil && UnitAgentList.shownSince(.unreadable) == nil)
         #expect(UnitAgentList.line(of: list[2], isReading: false) == .unreadable, "no view names them, and nothing is being read")
     }
 }

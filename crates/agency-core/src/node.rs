@@ -406,6 +406,14 @@ impl Node {
         self.ports.clock.now()
     }
 
+    /// Done once `wait` has passed on the wall clock (`Clock::sleep`).
+    pub(crate) fn sleep(
+        &self,
+        wait: std::time::Duration,
+    ) -> futures_util::future::BoxFuture<'static, ()> {
+        self.ports.clock.sleep(wait)
+    }
+
     /// The node's time zone, as the offset from UTC now.
     pub fn utc_offset(&self) -> clock::UtcOffset {
         self.ports.clock.utc_offset()

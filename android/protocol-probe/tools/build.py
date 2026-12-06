@@ -51,13 +51,14 @@ def gradle(arguments: list[str], output: Path, env: dict[str, str], label: str) 
 def build_android(output: Path, env: dict[str, str]) -> dict:
     apks = output / "apks"
     apks.mkdir(exist_ok=True)
-    metrics = {}
-    for flavor in ["Baseline", "Ffi"]:
-        app_output = output / "gradle/app"
-        if app_output.exists():
-            shutil.rmtree(app_output)
-        seconds = gradle([f":app:assemble{flavor}Release"], output, env, flavor.lower())
-        metrics[flavor.lower()] = {"clean_outputs_seconds": seconds}
+    flavors = ["Baseline", "Ffi"]
+    app_output = output / "gradle/app"
+    if app_output.exists():
+        shutil.rmtree(app_output)
+    # One Gradle call builds both variants: they share its configuration and their tasks run side by side.
+    seconds = gradle([f":app:assemble{flavor}Release" for flavor in flavors], output, env, "apks")
+    metrics = {"both_variants_clean_outputs_seconds": seconds}
+    for flavor in flavors:
         for apk in (output / f"gradle/app/outputs/apk/{flavor.lower()}/release").glob("*.apk"):
             shutil.copy2(apk, apks / apk.name)
     check_jni(apks / "app-ffi-universal-release.apk", output / "generated", Path(env["ANDROID_HOME"]))

@@ -27,6 +27,13 @@ inputs:
       path from the workspace's own directory (the cache joins the two).
     default: ''
 
+outputs:
+  cache:
+    description: >-
+      `false` on a runner that turns the build caches off (AGENCY_RUST_CACHE=off in its environment), `true` otherwise. A workflow that restores a cache of its own
+      (the proofs' build of the dependencies) reads it, so that the one switch covers them.
+    value: ${{ steps.runner.outputs.cache }}
+
 runs:
   using: composite
   steps:
@@ -35,7 +42,19 @@ runs:
         toolchain: stable
         components: ${{ inputs.components }}
         targets: ${{ inputs.targets }}
-    - if: inputs.cache == 'true'
+    # A runner that downloads the cache more slowly than it builds without it says so with AGENCY_RUST_CACHE=off in its own environment
+    # (docs/ci-runners.md): there the cache is neither restored nor saved. Unset, or any other value, keeps the cache. A shell reads it
+    # because the `env` context holds only what a workflow sets, not the runner's environment.
+    - id: runner
+      shell: bash
+      run: |
+        if [ "${AGENCY_RUST_CACHE:-}" = off ]; then
+          echo "This runner turns the Rust cache off (AGENCY_RUST_CACHE=off): it is neither restored nor saved."
+          echo "cache=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "cache=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: inputs.cache == 'true' && steps.runner.outputs.cache == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         shared-key: ${{ inputs.shared-key }}
