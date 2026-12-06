@@ -98,6 +98,85 @@ struct DecidedRowsTests {
         #expect(!(byID["id-1"]?.waitingLine(at: base)?.contains("破棄") ?? true), "it names no button the row has not got")
     }
 
+    // MARK: What each state says, in the web's words (#1431)
+
+    private func rows(_ entries: [PendingDecision], recent: [DecisionEntry] = []) -> [DecidedRow] { DecidedRows.rows(pending: entries, recent: recent) }
+    private func said(_ key: String, _ args: String...) throws -> DecidedRow.Detail { .said(try #require(try WebWords.inbox().text(key, args))) }
+
+    @Test("a decision that will be tried again says when, and the reason of the last try stays a bare line with no label and no count of tries")
+    func retrying() throws {
+        var soon = pending(1)
+        soon.recordFailure(reason: "HTTP 503", isFinal: false, retryAt: base.addingTimeInterval(300))
+        var now = pending(2)
+        now.recordFailure(reason: "timeout", isFinal: false, retryAt: nil)
+        let none = DecidedPause(isSignInEnded: false, rows: [])
+        let byID = Dictionary(uniqueKeysWithValues: rows([soon, now]).map { ($0.id, $0) })
+        #expect(byID["id-1"]?.details(at: base, pause: none) == [try said("decided.retryingAt", "5 分後"), .reason("HTTP 503")])
+        #expect(byID["id-2"]?.details(at: base, pause: none) == [try said("decided.retryingNow"), .reason("timeout")])
+    }
+
+    @Test("a decision the node refused says so, the reason as given and what discarding does, and has no button but the discard")
+    func refusedByTheHomeNode() throws {
+        var refused = pending(1)
+        refused.failedForTest(.init(reason: "not yours to decide", isFinal: true))
+        let row = try #require(rows([refused]).first)
+        #expect(row.details(at: base, pause: DecidedPause(isSignInEnded: false, rows: [])) == [try said("decided.refusedLead"), .reason("not yours to decide"), try said("decided.discardNote")])
+        #expect(row.outcome == .failed(reason: "not yours to decide", canSendAgain: false, canDiscard: true))
+        #expect(Ja.InboxItem.decidedFailed == (try WebWords.inbox().text("decided.failed")), "the tag")
+    }
+
+    @Test("a refusal the team's node made later is told in the desk's words, with the node's reason, and offers nothing")
+    func refusedLater() throws {
+        let logged = try entry("n-1", state: #"{"kind":"refused","message":"not yours to decide"}"#)
+        let row = try #require(rows([], recent: [logged]).first)
+        let web = try #require(try WebWords.named("desk").text("recent.refusedDetail", "not yours to decide"))
+        #expect(row.details(at: base, pause: DecidedPause(isSignInEnded: false, rows: [])) == [.said(web)])
+        #expect(row.outcome == .failed(reason: "not yours to decide", canSendAgain: false, canDiscard: false))
+    }
+
+    @Test("with the sign-in gone, one decision that waits says why on its own row, with no time, and the group says nothing at its head")
+    func pausedAlone() throws {
+        var retry = pending(1)
+        retry.recordFailure(reason: "HTTP 503", isFinal: false, retryAt: base.addingTimeInterval(300))
+        let list = rows([retry], recent: [try entry("n-2", state: #"{"kind":"applied"}"#)])
+        let pause = DecidedPause(isSignInEnded: true, rows: list)
+        #expect(pause.place == .row && pause.headLine == nil)
+        let kept = try #require(list.first { $0.id == "id-1" })
+        #expect(kept.details(at: base, pause: pause) == [try said("decided.signInEnded")], "no time and no reason of an old try")
+        #expect(list.first { $0.id == "n-2" }?.details(at: base, pause: pause) == [], "a decision of the node's list is not waiting for anything")
+    }
+
+    @Test("with the sign-in gone, several that wait are told once at the head, and their rows say nothing of time or of waiting")
+    func pausedTogether() throws {
+        var retry = pending(2)
+        retry.recordFailure(reason: "HTTP 503", isFinal: false, retryAt: nil)
+        let list = rows([pending(1), retry])
+        let pause = DecidedPause(isSignInEnded: true, rows: list)
+        #expect(pause.place == .head)
+        #expect(pause.headLine == (try WebWords.inbox().text("decided.signInEnded")))
+        #expect(list.allSatisfy { $0.details(at: base, pause: pause).isEmpty })
+        #expect(list.allSatisfy { $0.isWaitingForSignIn(pause) })
+    }
+
+    @Test("a decision the node refused for good does not wait for the sign-in: it says what it says, and is not counted for the sentence")
+    func pausedWithARefusal() throws {
+        var refused = pending(1)
+        refused.failedForTest(.init(reason: "not yours to decide", isFinal: true))
+        let list = rows([refused, pending(2)])
+        let pause = DecidedPause(isSignInEnded: true, rows: list)
+        #expect(pause.place == .row, "one waits, one does not")
+        #expect(list.first { $0.id == "id-1" }?.details(at: base, pause: pause) == [try said("decided.refusedLead"), .reason("not yours to decide"), try said("decided.discardNote")])
+        #expect(list.first { $0.id == "id-2" }?.details(at: base, pause: pause) == [try said("decided.signInEnded")])
+    }
+
+    @Test("when the sign-in is not gone nothing is said of it, whatever is kept")
+    func notPaused() {
+        let list = rows([pending(1), pending(2)])
+        let pause = DecidedPause(isSignInEnded: false, rows: list)
+        #expect(pause.place == .none && pause.headLine == nil)
+        #expect(list.allSatisfy { !$0.isWaitingForSignIn(pause) && $0.details(at: base, pause: pause).isEmpty })
+    }
+
     @Test("the node's list adds the decisions that are not kept here, and what it holds or has taken says nothing, while a refusal is a row that did not get through")
     func fromTheNode() throws {
         let queued = try entry("n-1", state: #"{"kind":"queued","attempts":2,"nextAt":"2026-11-27T10:40:00Z","lastError":"timeout"}"#)
