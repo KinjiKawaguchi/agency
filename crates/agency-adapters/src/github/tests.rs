@@ -298,18 +298,30 @@ async fn refuses_a_repository_that_is_not_owner_slash_name_before_asking_github(
         "acme/ap p",
         "../app",
         "acme/..",
+        "./app",
+        "acme/.",
         "acme/app;rm",
         "",
     ] {
         let gh = Arc::new(FakeGh::new());
-        let error = GithubDelivery::new(gh.clone())
-            .facts(&on_github(&[repo]), since())
-            .await
-            .unwrap_err();
-        assert!(error.0.contains("owner/name"), "{repo:?}");
+        let delivery = GithubDelivery::new(gh.clone());
+        let site = on_github(&[repo]);
+        // Each way the node reads a repository from the configuration: all of its repositories, one of them for its
+        // numbers, and one of them for how far behind a release is.
+        let errors = [
+            delivery.facts(&site, since()).await.unwrap_err(),
+            delivery
+                .repo_facts(&site, since(), "request")
+                .await
+                .unwrap_err(),
+            delivery.behind(&site, "v1.0.0").await.unwrap_err(),
+        ];
+        for error in errors {
+            assert!(error.0.contains("owner/name"), "{repo:?}");
+        }
         assert!(gh.calls.lock().unwrap().is_empty(), "{repo:?} reached gh");
     }
-    assert!(split_repo("my-org/repo.name_1").is_some());
+    assert!(split_repository("my-org/repo.name_1").is_some());
 }
 
 /// Run by hand against the real GitHub with the machine's `gh` login:

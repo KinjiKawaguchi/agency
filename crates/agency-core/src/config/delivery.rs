@@ -388,6 +388,14 @@ mod tests {
                 "teams[1].delivery.repos[1] names a repository twice",
             ),
             (vec!["acme/app", "acme/app"], "names a repository twice"),
+            (
+                vec!["../app"],
+                "teams[1].delivery.repos[0] is not written owner/name",
+            ),
+            (
+                vec!["acme/app", "acme/.."],
+                "teams[1].delivery.repos[1] is not written owner/name",
+            ),
         ] {
             let error = delivery(&repos).check(at).unwrap_err();
             assert!(error.contains(wanted), "{error}");
