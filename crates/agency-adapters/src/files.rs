@@ -514,6 +514,12 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
+        let mut applied = self.applied()?;
+        applied.remove(id.as_str());
+        write_json(&self.applied_path(), &applied)
+    }
+
     fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>> {
         Ok(self
             .prioritized()?
