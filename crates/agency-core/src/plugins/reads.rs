@@ -1,6 +1,7 @@
 //! The reads of the attachments ("When it is read, and what is kept" of "Plugins" in docs/protocol.md). The node reads
 //! an attachment of a plugin that is on when it is made and then every `everySeconds`, and a failed read again no
-//! sooner than that. Before a read the plugin's settings and limits are checked against its current describe: one that
+//! sooner than that and never within 5 minutes; the reads of one pass start a
+//! second apart. Before a read the plugin's settings and limits are checked against its current describe: one that
 //! no longer fits them is not run, and its attachment is `settingsChanged` until the owner attaches it again (or
 //! corrects the entry). A read that fails describes the plugin again. The last good answer of each attachment is kept
 //! on disk, and a failure never replaces it; what the node knows of the failures and of when each read ended is kept in
@@ -13,7 +14,9 @@ use crate::error::{Error, Result};
 use crate::node::Node;
 use crate::ports::PluginRunner;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
-use agency_proto::plugin::{PluginAttachment, ReadAnswer, ReadRequest, UnreadableReason};
+use agency_proto::plugin::{
+    PluginAttachment, ReadAnswer, ReadRequest, UnreadableReason, MIN_EVERY_SECONDS,
+};
 use agency_proto::{Id, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -78,14 +81,20 @@ impl Readings {
     }
 }
 
-/// Whether an attachment read every `every` is due at `now`: when its last read since the start ended `every` ago, or,
-/// before any since the start, when its kept answer is `every` old, and at once when it has none.
+/// The shortest wait between two reads of an attachment, failed or not: `MIN_EVERY_SECONDS`, which `PUT` checks, held
+/// here too for an attachments file written by hand.
+const NEVER_WITHIN: Duration = Duration::seconds(MIN_EVERY_SECONDS as i64);
+
+/// Whether an attachment read every `every` (never under `NEVER_WITHIN`) is due at `now`: when its last read since the
+/// start ended `every` ago, or, before any since the start, when its kept answer is `every` old, and at once when it has
+/// none.
 fn is_due(
     last: Option<LastRead>,
     kept_at: Option<OffsetDateTime>,
     every: Duration,
     now: OffsetDateTime,
 ) -> bool {
+    let every = every.max(NEVER_WITHIN);
     match (last, kept_at) {
         (Some(last), _) => now >= last.ended + every,
         (None, Some(read_at)) => now >= read_at + every,
@@ -130,11 +139,24 @@ fn kept(node: &Node, attachment: &AttachmentOf) -> Option<KeptAnswer> {
     node.store().plugin_answer(attachment).ok().flatten()
 }
 
-/// Reads every attachment that is due, as many at once as the runner takes, and answers how many it read.
+/// How long after the read before it the next read of one pass starts, so that the reads of a node do not start
+/// together. Each ends at its own time, so the next interval's reads are spread too.
+const START_GAP: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// When the read at `index` of a pass starts, after the pass began: the first at once, each next `START_GAP` later.
+fn starts_after(index: usize) -> std::time::Duration {
+    START_GAP.saturating_mul(u32::try_from(index).unwrap_or(u32::MAX))
+}
+
+/// Reads every attachment that is due, each starting `START_GAP` after the one before and as many at once as the
+/// runner takes, and answers how many it read.
 pub async fn read_due(node: &Node, runner: &dyn PluginRunner) -> Result<usize> {
     let state = node.store().plugin_state()?;
     let due = due(node, &state);
-    let reads = due.iter().map(|one| read(node, runner, one));
+    let reads = due.iter().enumerate().map(|(index, one)| async move {
+        node.sleep(starts_after(index)).await;
+        read(node, runner, one).await
+    });
     let ended = futures_util::future::join_all(reads).await;
     ended.into_iter().collect::<Result<Vec<()>>>()?;
     Ok(due.len())
@@ -234,3 +256,6 @@ mod tests {
         assert!(!is_due(ended(100), None, every, at(300)));
     }
 }
+
+#[cfg(test)]
+mod schedule_properties;

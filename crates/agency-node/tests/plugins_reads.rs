@@ -2,7 +2,8 @@
 //! an attachment of a plugin that is on is read when it is made and then every `everySeconds`; its last good answer is
 //! kept for the account alone and a failed read never replaces it; a failed read describes the plugin again; settings
 //! its current describe no longer takes are `settingsChanged`, and the command is not run; and nothing is read for a
-//! plugin that is off or no longer available, or for a unit the definition no longer names.
+//! plugin that is off or no longer available, or for a unit the definition no longer names; the reads of one pass do
+//! not start together.
 mod common;
 
 use agency_core::config::{PluginConfig, PluginKeyConfig};
@@ -172,6 +173,50 @@ async fn an_attachment_is_read_when_made_then_every_interval_and_its_answer_kept
     assert_eq!(alice.read_plugins().await, 0);
     later(&alice, 1);
     assert_eq!(alice.read_plugins().await, 1, "due every 300 seconds");
+}
+
+/// Two plugins whose reads take no time, `deps` attached to `app` and `lint` to `product`, read in one pass: the second
+/// read starts a second after the first, so the pass takes at least that.
+#[tokio::test]
+async fn the_reads_of_one_pass_do_not_start_together() {
+    let (alice, dir) = attached().await;
+    let lint = PluginConfig::command(
+        id("lint"),
+        "Lint",
+        "Lint findings",
+        deps(dir.path()).command.unwrap(),
+    )
+    .with_timeout_seconds(1);
+    alice
+        .node
+        .update_config(|config| config.plugins.push(lint))
+        .unwrap();
+    alice.describe_plugins().await.unwrap();
+    let (status, on) = owner(&alice, Method::POST, "/api/plugins/lint/on", None).await;
+    assert_eq!(status, 200, "{on}");
+    let body = json!({ "settings": { "repos": ["acme/product"] }, "everySeconds": 300 });
+    let (status, made) = owner(
+        &alice,
+        Method::PUT,
+        "/api/orgs/acme/units/product/plugins/lint",
+        Some(body),
+    )
+    .await;
+    assert_eq!(status, 200, "{made}");
+
+    let started = std::time::Instant::now();
+    assert_eq!(alice.read_plugins().await, 2);
+    assert!(
+        started.elapsed() >= std::time::Duration::from_secs(1),
+        "the two reads started together"
+    );
+    assert_eq!(
+        calls_since(dir.path(), 0)
+            .iter()
+            .filter(|call| *call == "read")
+            .count(),
+        2
+    );
 }
 
 #[tokio::test]
