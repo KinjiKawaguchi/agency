@@ -1,0 +1,48 @@
+@testable import AgencyModel
+import Foundation
+import Testing
+
+/// The 予算 tab's words are the web's, letter for letter, read from `web/src/i18n/ja/unitBudget.ts`. A word the web has that the app has not drawn yet is in `notBuilt`; a key in neither list fails.
+@Suite("The budget tab's words are the web's")
+struct UnitBudgetWordsTieTests {
+    private static func built() -> [(key: String, args: [String], app: String)] {
+        [
+            ("weekly", [], Ja.UnitBudget.weekly),
+            ("cap", ["C"], Ja.UnitBudget.cap("C")),
+            ("capPercent", ["C"], Ja.UnitBudget.capPercent("C")),
+            ("spentTotal", ["S"], Ja.UnitBudget.spentTotal("S")),
+            ("spentAgainst", ["C", "S"], Ja.UnitBudget.spentAgainst("C", "S")),
+            ("remaining", ["R"], Ja.UnitBudget.remaining("R")),
+            ("beyond", ["B"], Ja.UnitBudget.beyond("B")),
+            ("overSpend", [], Ja.UnitBudget.overSpend),
+            ("overSpendDetail", ["C", "S"], Ja.UnitBudget.overSpendDetail("C", "S")),
+            ("since", ["D"], Ja.UnitBudget.since("D")),
+            ("noBudget", [], Ja.UnitBudget.noBudget),
+            ("partial", [], Ja.UnitBudget.partial),
+        ]
+    }
+
+    /// Words of the web's budget tab that a later part of this tab draws (the spend by team, the allocation, the subscriptions).
+    private static let notBuilt: Set<String> = [
+        "allocation", "notSet", "unitCap", "unitCapPercent", "givenTotal", "allocationEmpty", "allocationUncapped", "allocationWithin", "allocationOver",
+        "overAllocation", "overAllocationDetail", "differentWeeks", "unread", "breakdown", "breakdownHint", "self", "total", "share", "subscriptions",
+        "allowance", "threshold", "usageLabel", "thresholdLabel", "thisNode", "home", "readableLess", "unreadable", "notShared", "notSupported",
+        "couldNotRead", "notShown", "cannotShare", "noSubscriptions", "unavailable", "noSpend", "unsupported",
+    ]
+
+    @Test("each word of the tab is the web's, read from the web's file")
+    func same() throws {
+        let differences = try WebWords.named("unitBudget").mismatches(Self.built())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+    }
+
+    @Test("every word the web has is built or listed as not built yet")
+    func accountedFor() throws {
+        let web = try WebWords.named("unitBudget")
+        let known = Set(Self.built().map(\.key)).union(Self.notBuilt)
+        let unnamed = web.entries.keys.filter { !known.contains($0) }.sorted()
+        #expect(unnamed.isEmpty, Comment(rawValue: "not built and not listed: \(unnamed.joined(separator: ", "))"))
+        let gone = Self.notBuilt.filter { web.entries[$0] == nil }.sorted()
+        #expect(gone.isEmpty, Comment(rawValue: "listed as not built, and the web has no such word: \(gone.joined(separator: ", "))"))
+    }
+}
