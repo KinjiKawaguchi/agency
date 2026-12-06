@@ -9,7 +9,8 @@ import androidx.compose.runtime.*
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.*
 
-internal data class OrganizationTreeSource(val organizations: List<OrganizationRef>, val chart: (String) -> ChartRead)
+internal data class OrganizationTreeSource(val organizations: List<OrganizationRef>,
+    val unitStates: agency.android.client.organization.state.UnitStates? = null, val chart: (String) -> ChartRead)
 
 /** Each admitted client owns its read scope. Cancellation prevents an old account's completion from being drawn. */
 @Composable
@@ -22,7 +23,7 @@ fun OrganizationTreeRoute(client: NodeClient, onSelect: ((String, String) -> Uni
 fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: ((String, String) -> Unit)?,
     reads: CoroutineContext = Dispatchers.IO) {
     key(session) {
-        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect, reads)
+        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it.unitStates, it::chart) } }, onSelect, reads)
     }
 }
 
@@ -52,7 +53,7 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
         read = Reading.Complete(current.organizations.map { OrganizationBranch(it, Reading.Loading) })
         current.organizations.forEach { org -> launch { readOne(current, org.id) } }
     }
-    OrganizationTreeScreen(read, onRetry = { org ->
+    val retry: (String?) -> Unit = { org ->
         val current = source
         if (current == null) attempt++
         else if (org != null) {
@@ -62,5 +63,8 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
                 scope.launch { readOne(current, org) }
             }
         }
-    }, onSelect = onSelect)
+    }
+    val states = source?.unitStates
+    if (states != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, states, reads)
+    else OrganizationTreeScreen(read, retry, onSelect)
 }
