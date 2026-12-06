@@ -127,31 +127,183 @@ describe('the team of a task', () => {
 })
 
 describe('the filters', () => {
-  it('narrow the list by priority, by assignee and by project, and "remove the filters" shows everything again', async () => {
+  /** The one icon button opens the panel of choices; each filter is a row of toggle chips in it, named by its group. */
+  const openPanel = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+    if (screen.queryByRole('group', { name: 'Priority' }) === null) await user.click(screen.getByRole('button', { name: /^Filter/ }))
+  }
+  const choose = async (user: ReturnType<typeof userEvent.setup>, group: string, choice: string): Promise<void> => {
+    await openPanel(user)
+    await user.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name: choice }))
+  }
+  const applied = (): HTMLElement | null => screen.queryByRole('group', { name: 'Conditions applied' })
+
+  it('are one icon button that opens the choices, and no native select', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top')
-    await user.selectOptions(screen.getByLabelText('Priority'), 'deferred')
+    expect(document.querySelectorAll('.ut-filters select')).toHaveLength(0)
+    expect(screen.queryByRole('combobox', { name: 'Priority' })).not.toBeInTheDocument()
+    const button = screen.getByRole('button', { name: 'Filter' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('group', { name: 'Priority' })).not.toBeInTheDocument()
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    for (const group of ['Priority', 'Assignee', 'Project']) expect(screen.getByRole('group', { name: group })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Priority' })).getAllByRole('button').map((one) => one.textContent)).toEqual(['Highest', 'High', 'Medium', 'Low', 'Deferred', 'None'])
+    expect(within(screen.getByRole('group', { name: 'Assignee' })).getAllByRole('button').map((one) => one.textContent)).toEqual(['No assignee', 'alice', 'bob'])
+    expect(within(screen.getByRole('group', { name: 'Project' })).getAllByRole('button').map((one) => one.textContent)).toEqual(['In no project', 'Sign in with a passkey'])
+  })
+
+  it('narrow the list by priority, by assignee and by project, one choice for each', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await choose(user, 'Priority', 'Deferred')
     expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
     expect(screen.queryByText('Fix the date on the invoice page')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Remove the filters' }))
+    await choose(user, 'Priority', 'Deferred')
     expect(screen.getByText('Fix the date on the invoice page')).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Assignee'), 'bob')
+    await choose(user, 'Assignee', 'bob')
     expect(screen.getByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
     expect(screen.queryByText('Try a dark theme')).not.toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Assignee'), 'all')
-    await user.selectOptions(screen.getByLabelText('Project'), 'none')
+    await choose(user, 'Assignee', 'alice')
+    expect(screen.queryByText('Ask for a passkey on the sign-in page')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Assignee' })).getByRole('button', { name: 'bob' })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(screen.getByRole('group', { name: 'Assignee' })).getByRole('button', { name: 'alice' })).toHaveAttribute('aria-pressed', 'true')
+    await choose(user, 'Assignee', 'alice')
+    await choose(user, 'Project', 'In no project')
     expect(screen.queryByText('Ask for a passkey on the sign-in page')).not.toBeInTheDocument()
     expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
+    await choose(user, 'Project', 'Sign in with a passkey')
+    expect(screen.getByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
+    expect(screen.queryByText('Try a dark theme')).not.toBeInTheDocument()
+  })
+
+  it('stand as chips under the button, each with its group word but the two that stand alone, and each takes itself away', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    expect(applied()).not.toBeInTheDocument()
+    await choose(user, 'Priority', 'High')
+    await choose(user, 'Assignee', 'bob')
+    await choose(user, 'Project', 'Sign in with a passkey')
+    const chips = within(applied() as HTMLElement)
+    expect(chips.getAllByRole('button').map((one) => one.getAttribute('aria-label'))).toEqual(['Remove Priority High', 'Remove Assignee bob', 'Remove Project Sign in with a passkey', null])
+    expect(chips.getByText('Assignee bob')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter (3)' })).toBeInTheDocument()
+    await user.click(chips.getByRole('button', { name: 'Remove Assignee bob' }))
+    expect(screen.getByRole('button', { name: 'Filter (2)' })).toBeInTheDocument()
+    expect(within(applied() as HTMLElement).queryByText('Assignee bob')).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Assignee' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Assignee' })).getByRole('button', { name: 'bob' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('take away the priority, the assignee and the project each by its own chip, and leave the others', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    for (const [group, choice] of [['Priority', 'High'], ['Assignee', 'bob'], ['Project', 'Sign in with a passkey']] as const) await choose(user, group, choice)
+    const names = (): string[] => within(applied() as HTMLElement).getAllByRole('button').map((one) => one.getAttribute('aria-label') ?? '').filter((name) => name !== '')
+    await user.click(within(applied() as HTMLElement).getByRole('button', { name: 'Remove Project Sign in with a passkey' }))
+    expect(names()).toEqual(['Remove Priority High', 'Remove Assignee bob'])
+    await user.click(within(applied() as HTMLElement).getByRole('button', { name: 'Remove Priority High' }))
+    expect(names()).toEqual(['Remove Assignee bob'])
+  })
+
+  it('swallow Escape only to close the panel: a chip, with the panel closed, leaves it to whatever is around', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await choose(user, 'Priority', 'High')
+    const reached = vi.fn()
+    document.addEventListener('keydown', reached)
+    try {
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('group', { name: 'Priority' })).not.toBeInTheDocument()
+      expect(reached).not.toHaveBeenCalled()
+      within(applied() as HTMLElement).getByRole('button', { name: 'Remove Priority High' }).focus()
+      await user.keyboard('{Escape}')
+      expect(reached).toHaveBeenCalledTimes(1)
+    } finally {
+      document.removeEventListener('keydown', reached)
+    }
+  })
+
+  it('say the two choices that name nothing without a group word, as a chip', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await choose(user, 'Assignee', 'No assignee')
+    await choose(user, 'Project', 'In no project')
+    expect(within(applied() as HTMLElement).getByRole('button', { name: 'Remove No assignee' })).toHaveTextContent(/^No assignee$/)
+    expect(within(applied() as HTMLElement).getByRole('button', { name: 'Remove In no project' })).toHaveTextContent(/^In no project$/)
+  })
+
+  it('are all removed by the one button of the chips when there are two or more, and by none when there is one', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await choose(user, 'Priority', 'Deferred')
+    expect(within(applied() as HTMLElement).queryByRole('button', { name: 'Remove all' })).not.toBeInTheDocument()
+    await choose(user, 'Assignee', 'bob')
+    expect(screen.getByText('No task matches the filters.')).toBeInTheDocument()
+    await user.click(within(applied() as HTMLElement).getByRole('button', { name: 'Remove all' }))
+    expect(applied()).not.toBeInTheDocument()
+    expect(screen.getByText('Fix the date on the invoice page')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
   })
 
   it('say that nothing matches, with the way to remove the filters, and not that the unit has no tasks', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top')
-    await user.selectOptions(screen.getByLabelText('Priority'), 'highest')
+    await choose(user, 'Priority', 'Highest')
     expect(screen.getByText('No task matches the filters.')).toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
-    await user.click(screen.getAllByRole('button', { name: 'Remove the filters' })[0] as HTMLElement)
+    await user.click(screen.getByRole('button', { name: 'Remove the filters' }))
     expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
+    expect(applied()).not.toBeInTheDocument()
+  })
+
+  it('are reached by keyboard: the button and each chip take Enter and Space, and Escape closes the panel and returns to the button', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await user.tab()
+    const button = screen.getByRole('button', { name: 'Filter' })
+    for (let step = 0; step < 6 && document.activeElement !== button; step += 1) await user.tab()
+    expect(button).toHaveFocus()
+    await user.keyboard('{Enter}')
+    const chip = within(screen.getByRole('group', { name: 'Priority' })).getByRole('button', { name: 'Deferred' })
+    chip.focus()
+    await user.keyboard(' ')
+    expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
+    expect(screen.queryByText('Fix the date on the invoice page')).not.toBeInTheDocument()
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('group', { name: 'Priority' })).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
+  })
+
+  it('offer no choice of a task in no project on the projects, and narrow them by the choices that remain', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top')
+    await user.click(screen.getByRole('button', { name: /^Projects/ }))
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    const panel = within(document.querySelector('.ut-fpanel') as HTMLElement)
+    expect(within(panel.getByRole('group', { name: 'Project' })).getAllByRole('button').map((one) => one.textContent)).toEqual(['Sign in with a passkey'])
+    await user.click(within(panel.getByRole('group', { name: 'Priority' })).getByRole('button', { name: 'Low' }))
+    expect(screen.getByText('No task matches the filters.')).toBeInTheDocument()
+    await user.click(within(panel.getByRole('group', { name: 'Priority' })).getByRole('button', { name: 'Low' }))
+    expect(screen.queryByText('No task matches the filters.')).not.toBeInTheDocument()
+  })
+
+  it('say their words in Japanese', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'ja')
+    await user.click(screen.getByRole('button', { name: '絞り込み' }))
+    await user.click(within(screen.getByRole('group', { name: '優先度' })).getByRole('button', { name: '後回し' }))
+    await user.click(within(screen.getByRole('group', { name: '担当' })).getByRole('button', { name: 'bob' }))
+    await user.click(within(screen.getByRole('group', { name: 'プロジェクト' })).getByRole('button', { name: 'プロジェクトなし' }))
+    const chips = within(screen.getByRole('group', { name: 'かけている条件' }))
+    expect(chips.getByRole('button', { name: '優先度 後回しを外す' })).toHaveTextContent('優先度 後回し')
+    expect(chips.getByRole('button', { name: '担当 bobを外す' })).toHaveTextContent('担当 bob')
+    expect(chips.getByRole('button', { name: 'プロジェクトなしを外す' })).toBeInTheDocument()
+    expect(chips.getByRole('button', { name: 'すべて外す' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '絞り込み（3）' })).toBeInTheDocument()
   })
 })
 
@@ -206,18 +358,20 @@ describe('a unit with nothing to show', () => {
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
   })
 
-  it('names a team that did not answer, with the reason, and does not call its unit empty', () => {
+  it('names a team that did not answer, without the node’s reason, and does not call its unit empty', () => {
     const given = { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] }
     show(oneTeam, 'top', given)
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: the team’s node did not answer')).toBeInTheDocument()
+    expect(screen.getByText('Unit app could not be read')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
   })
 
   it('names a team that the answer names neither way as missing, with a sentence of its own, and never as an empty unit', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] })
     expect(screen.getByText('These teams’ tasks are not here:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: The node’s answer did not include this team.')).toBeInTheDocument()
+    expect(screen.getByText('The node’s answer did not include Unit app.')).toBeInTheDocument()
+    expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no tasks')).not.toBeInTheDocument()
     expect(screen.queryByText('This unit has no team')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Tasks/ })).not.toBeInTheDocument()
@@ -226,7 +380,7 @@ describe('a unit with nothing to show', () => {
   it('names the team that did not answer above the tasks of the one that did', () => {
     const chart = chartOf(unit('top'), unit('app', 'top', true), unit('web', 'top', true))
     show(chart, 'top', { ...answer, unavailable: [{ team: 'web', reason: 'the team’s node did not answer' }] })
-    expect(screen.getByText('Unit web: the team’s node did not answer')).toBeInTheDocument()
+    expect(screen.getByText('Unit web could not be read')).toBeInTheDocument()
     expect(screen.getByText('Try a dark theme')).toBeInTheDocument()
   })
 })
@@ -251,7 +405,10 @@ describe('in Japanese', () => {
   it('says that a team is missing, and that no team runs a unit', () => {
     show(oneTeam, 'top', { ...answer, teams: [], unavailable: [] }, 'ja')
     expect(screen.getByText('次のチームのタスクはここにありません:')).toBeInTheDocument()
-    expect(screen.getByText('Unit app: ノードの答えに、このチームがありませんでした')).toBeInTheDocument()
+    expect(screen.getByText('Unit app は、ノードの答えにありませんでした')).toBeInTheDocument()
+    show(oneTeam, 'top', { ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] }, 'ja')
+    expect(screen.getByText('Unit app を読めませんでした')).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument()
     show(chartOf(unit('lone')), 'lone', answer, 'ja')
     expect(screen.getByText('この単位には、チームがありません')).toBeInTheDocument()
     expect(screen.getByText('チームができると、そのボードのタスクが、ここに並びます。')).toBeInTheDocument()
@@ -318,14 +475,15 @@ describe('the board', () => {
     const user = userEvent.setup()
     show(oneTeam, 'top')
     await user.click(screen.getByRole('button', { name: 'Board' }))
-    await user.selectOptions(screen.getByLabelText('Assignee'), 'bob')
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(within(screen.getByRole('group', { name: 'Assignee' })).getByRole('button', { name: 'bob' }))
     expect(itemsOf(columnOf('Tasks that are in progress'))).toHaveLength(1)
     expect(within(columnOf('Tasks that are next')).queryAllByRole('button')).toHaveLength(0)
     await user.click(itemsOf(columnOf('Tasks that are in progress'))[0] as HTMLElement)
     expect(screen.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '‹ Tasks' }))
     expect(board()).toBeInTheDocument()
-    expect(screen.getByLabelText('Assignee')).toHaveValue('bob')
+    expect(screen.getByRole('button', { name: 'Remove Assignee bob' })).toBeInTheDocument()
   })
 
   it('says its words in Japanese', async () => {
@@ -621,7 +779,7 @@ describe('what the node has not said yet', () => {
     await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
     expect(await screen.findByRole('complementary', { name: 'Properties' })).toBeInTheDocument()
     view.again({ ...answer, teams: [], unavailable: [{ team: 'app', reason: 'the team’s node did not answer' }] })
-    expect(await screen.findByText('Unit app: the team’s node did not answer')).toBeVisible()
+    expect(await screen.findByText('Unit app could not be read')).toBeVisible()
     expect(screen.queryByRole('complementary', { name: 'Properties' })).not.toBeInTheDocument()
   })
 
@@ -631,6 +789,26 @@ describe('what the node has not said yet', () => {
     await user.click(rowsOf(section('Tasks that are backlog'))[1] as HTMLElement)
     expect(await screen.findByRole('combobox', { name: 'Priority' })).toHaveValue('deferred')
     expect(screen.queryByText(/What counts now is the project/)).not.toBeInTheDocument()
+  })
+
+  it('offers to clear the own priority of a task in a project as taking the project’s', async () => {
+    const user = userEvent.setup()
+    const team = answer.teams[0] as OrgTicketsAnswer['teams'][number]
+    const withOwn = (one: ShownTicket): ShownTicket => (one.ref === 'app#13' ? { ...one, priority: 'low', effectivePriority: 'low' } : one)
+    show(oneTeam, 'top', { ...answer, teams: [{ ...team, epics: team.epics.map((epic) => ({ ...epic, children: epic.children.map(withOwn) })) }] }, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are in progress'))[0] as HTMLElement)
+    const inProject = await screen.findByRole('combobox', { name: 'Priority' })
+    await waitFor(() => expect(inProject).toHaveValue('low'))
+    expect(within(inProject).getAllByRole('option').at(-1)).toHaveTextContent(/^Clear it \(take the project’s\)$/)
+  })
+
+  it('offers to clear the own priority of a task in no project as clearing it, since there is nothing to take', async () => {
+    const user = userEvent.setup()
+    show(oneTeam, 'top', answer, 'en', [], { prioritize: true })
+    await user.click(rowsOf(section('Tasks that are backlog'))[1] as HTMLElement)
+    const choice = await screen.findByRole('combobox', { name: 'Priority' })
+    await waitFor(() => expect(choice).toHaveValue('deferred'))
+    expect(within(choice).getAllByRole('option').at(-1)).toHaveTextContent(/^Clear it$/)
   })
 
   it('draws no team line on a card of a board of one team', async () => {
@@ -653,6 +831,13 @@ describe('the priority of a project in its detail', () => {
   it('is a choice where the board gave the project a target and the node takes priorities', async () => {
     const properties = await openProject({ prioritize: true })
     expect(await properties.findByRole('combobox', { name: 'Priority' })).toHaveValue('high')
+  })
+
+  it('offers to clear the project’s own priority as clearing it: a project has nothing above it to take', async () => {
+    const properties = await openProject({ prioritize: true })
+    const choice = await properties.findByRole('combobox', { name: 'Priority' })
+    await waitFor(() => expect(choice).toBeEnabled())
+    expect(within(choice).getAllByRole('option').at(-1)).toHaveTextContent(/^Clear it$/)
   })
 
   it('sends the pick for the project’s own target, in the org and the team that report it', async () => {

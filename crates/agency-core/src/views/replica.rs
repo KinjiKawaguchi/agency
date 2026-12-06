@@ -43,6 +43,10 @@ pub struct Replica {
     /// When the first of those failed reads was made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failing_since: Option<String>,
+    /// The last read ended in the team's node answering 404: it runs no such team. While no view is held, the view route
+    /// answers 404 and not 503, since reading again changes nothing until the org places the team on a node that runs it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_not_found: bool,
     /// The tag the team's node gave the answer this replica holds (`FederatedView::tag`), sent back to a node that
     /// lists `viewUnchanged` so that it answers `304` while nothing changed. Left out when the node gave none.
     #[serde(default, skip_serializing_if = "Option::is_none")]

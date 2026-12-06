@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, type FetchLike } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
@@ -110,7 +110,7 @@ it('keeps the heading and scope while loading without inventing numbers or empti
 it('shows the failed read and retries without treating it as no KPIs', async () => {
   const fetcher = vi.fn<FetchLike>().mockResolvedValueOnce(json({ error: 'The numbers could not be read.' }, 500)).mockImplementation(() => Promise.resolve(json(answer())))
   show(fetcher)
-  expect(await screen.findByRole('alert')).toHaveTextContent('The numbers could not be read.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   expect(screen.queryByText('This unit has no results yet')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await kpi()
@@ -122,7 +122,7 @@ it('reports a refresh failure instead of silently presenting retained numbers as
   const { queryClient } = show(fetcher)
   await kpi()
   await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
-  expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await kpi()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -131,7 +131,7 @@ it('reports a refresh failure instead of silently presenting retained numbers as
 it('does not retain the previous org failure after changing orgs', async () => {
   const fetcher = vi.fn<FetchLike>().mockImplementation((request) => Promise.resolve(request.url.includes('/acme/') ? json({ error: 'The node is restarting.' }, 500) : json(answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))))
   const { changeOrg, queryClient } = show(fetcher)
-  expect(await screen.findByRole('alert')).toHaveTextContent('The node is restarting.')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
   queryClient.setQueryData(['outcomes', 'other', 90], answer([{ ...measured, kpi: { ...measured.kpi, label: 'Other org numbers' } }], 'other'))
   changeOrg('other')
   await kpi('Other org numbers')
@@ -175,4 +175,63 @@ it.each([
   show(() => Promise.resolve(json(answer([money]))), locale)
   await kpi()
   expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(ticks)
+})
+
+describe('which way is better and how a KPI moved from its baseline', () => {
+  const moved = (goodWhen: 'higher' | 'lower' | undefined, before: number, latest: number): KpiSeries => ({
+    kpi: { ...measured.kpi, ...(goodWhen === undefined ? {} : { goodWhen }) },
+    before: { date: '2026-11-20', value: before },
+    points: [{ date: '2026-11-24', value: latest }],
+  })
+  const movement = () => document.querySelector('.unit-results-move')
+
+  it.each([
+    ['higher', 2, 5, 'Higher is better.', 'Rose +3 since Nov 20 (2).better', 'is-better'],
+    ['higher', 5, 2, 'Higher is better.', 'Fell −3 since Nov 20 (5).worse', 'is-worse'],
+    ['lower', 2, 5, 'Lower is better.', 'Rose +3 since Nov 20 (2).worse', 'is-worse'],
+    ['lower', 5, 2, 'Lower is better.', 'Fell −3 since Nov 20 (5).better', 'is-better'],
+  ] as const)('says %s is better and, from %s to %s, the movement and whether it is better or worse', async (goodWhen, before, latest, way, says, quality) => {
+    show(() => Promise.resolve(json(answer([moved(goodWhen, before, latest)]))))
+    const shown = await kpi()
+    expect(shown.getByText(way)).toHaveClass('muted')
+    expect(movement()).toHaveTextContent(says)
+    expect(movement()).toHaveClass(quality)
+  })
+
+  it.each([
+    [4, 4],
+    [4, 4.0001],
+  ])('says a number that is unchanged as it is written (%s to %s) without better or worse', async (before, latest) => {
+    show(() => Promise.resolve(json(answer([moved('higher', before, latest)]))))
+    await kpi()
+    expect(movement()).toHaveTextContent('Unchanged since Nov 20 (4).')
+    expect(movement()?.className).toBe('unit-results-move')
+    expect(document.querySelector('.unit-results-quality')).toBeNull()
+  })
+
+  it('says the movement but neither way nor better or worse when the node does not say which way is better', async () => {
+    show(() => Promise.resolve(json(answer([moved(undefined, 2, 5)]))))
+    const shown = await kpi()
+    expect(movement()).toHaveTextContent('Rose +3 since Nov 20 (2).')
+    expect(movement()?.className).toBe('unit-results-move')
+    expect(shown.queryByText(/is better\.$/)).not.toBeInTheDocument()
+    expect(document.querySelector('.unit-results-quality')).toBeNull()
+  })
+
+  it('says no movement without a baseline, or without a number in the period', async () => {
+    show(() => Promise.resolve(json(answer([{ ...measured, kpi: { ...measured.kpi, goodWhen: 'higher' } }]))))
+    expect(await (await kpi()).findByText('Higher is better.')).toBeInTheDocument()
+    expect(movement()).toBeNull()
+    cleanup()
+    show(() => Promise.resolve(json(answer([{ ...moved('higher', 2, 5), points: [] }]))))
+    await kpi()
+    expect(movement()).toBeNull()
+  })
+
+  it('says them in Japanese', async () => {
+    show(() => Promise.resolve(json(answer([moved('lower', 5, 2)]))), 'ja')
+    const shown = await kpi()
+    expect(shown.getByText('低いほうが良い指標です。')).toBeInTheDocument()
+    expect(movement()).toHaveTextContent('11月20日 の 5 から −3 下がった。良い方')
+  })
 })

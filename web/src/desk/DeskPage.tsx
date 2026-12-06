@@ -10,7 +10,7 @@ import { ApiError } from '../api/client'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
 import { SignInExpiredError } from '../api/session'
 import type { Messages } from '../i18n/en'
-import { useTeams } from '../api/queries'
+import { useTeams, type UnreadTeam } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
 import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
@@ -18,7 +18,8 @@ import { useI18n } from '../i18n'
 import { RecoveryNotice } from '../recovery/RecoveryNotice'
 import { ReplicaNotice } from '../shared/ReplicaNotice'
 import { useToast } from '../shared/Toasts'
-import { draftOf, loadDrafts, saveDrafts, withDraft, withoutDraft, type Draft, type Drafts } from './drafts'
+import { draftOf, withDraft, withoutDraft, type Draft } from './drafts'
+import { DraftStorageProvider, useStoredDrafts } from './draftStorage'
 import { canDecide, openItems, resolveSelection, stepKey, stepSelection, type DeskItem } from './items'
 import { actionsOf } from './inbox/DecideBox'
 import { explanationKey } from './inbox/explanation/explanationKey'
@@ -62,10 +63,13 @@ interface DeskPageProps {
   team?: string | undefined
 }
 
+// A page opened for one team that was read says nothing of the others.
+const NO_UNREAD: readonly UnreadTeam[] = []
+
 export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: DeskPageProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
-  const { me, teams: everyTeam, isLoading, error, failing } = useTeams()
+  const { me, teams: everyTeam, isLoading, error, failing, unreadTeams, listError } = useTeams()
   const scope = onlyTeam === undefined ? undefined : everyTeam.find((team) => teamKey(team) === onlyTeam)
   const teams = useMemo(() => (scope === undefined ? everyTeam : [scope]), [everyTeam, scope])
   // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
@@ -75,13 +79,12 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
   const outbox = useOutbox()
   const toast = useToast()
-  const [drafts, setDrafts] = useState<Drafts>(loadDrafts)
+  const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   // The requests being signed at this moment: a second press on one of them does nothing. It is not drawn: signing takes a moment and holds nothing up.
   const signingNow = useRef(new Set<string>())
   const isConfirmBefore = useConfirmBefore()
   const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
   const [conditions, setConditions] = useState<Conditions>(NO_CONDITIONS)
-  useEffect(() => saveDrafts(drafts), [drafts])
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, entry.draft)) : undefined)), [outbox])
 
@@ -170,7 +173,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
 
   useDeskKeys({
     onMove: (step) => {
-      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), selectedKey, step)
+      // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
+      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {
@@ -186,7 +190,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
   if (me === undefined) return <InboxUnread error={error ?? failing} onRetry={retry} />
 
   return (
-    <>
+    <DraftStorageProvider value={draftStorage}>
       <RecoveryNotice me={me} />
       {teams.map((team) => (
         <ReplicaNotice key={`${team.view.org}/${team.view.team}`} source={team.source} />
@@ -198,7 +202,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />
@@ -236,6 +240,6 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
           }}
         />
       )}
-    </>
+    </DraftStorageProvider>
   )
 }

@@ -225,6 +225,7 @@ pub fn org_with_seats(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
         label: "Erin (outside counsel)".into(),
         ask_about: vec!["contract review".into(), "legal checks".into()],
         relays: vec![id("owner")],
+        added_by: None,
     });
     let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
     assert!(verify_successor(org, &signed).is_ok());
@@ -450,6 +451,7 @@ pub fn rich_org(root: &AccountKey, org: &SignedOrg) -> SignedOrg {
         label: "Counsel".into(),
         ask_about: vec![],
         relays: vec![id("owner")],
+        added_by: None,
     });
     body.revoked
         .push(AccountKey::from_seed([0x0c; 32]).public());
@@ -568,4 +570,20 @@ pub fn unit_budget_vectors(
     let refused = Signed::sign(Kind::Org, two, id("alice"), root).unwrap();
     assert!(verify_successor(in_units, &refused).is_err());
     (as_vector(&with_budgets), as_vector(&refused))
+}
+
+/// `orgInUnits` with its team `ios` letting browsers write to its agents (`units[].team.talk`, agency#2736).
+pub fn org_with_team_talk(root: &AccountKey, in_units: &SignedOrg) -> serde_json::Value {
+    use agency_proto::Custody;
+    let mut body = OrgDefinition::successor_of(in_units, AT.into());
+    for unit in body.units_mut() {
+        if unit.id == id("ios") {
+            *unit = unit
+                .clone()
+                .with_talk_custody(Some(vec![Custody::Hardware, Custody::Browser]));
+        }
+    }
+    let signed = Signed::sign(Kind::Org, body, id("alice"), root).unwrap();
+    assert!(verify_successor(in_units, &signed).is_ok());
+    serde_json::json!({ "canonical": canonical_of(&signed.body).unwrap(), "signature": signed.signature, "digest": signed.digest() })
 }

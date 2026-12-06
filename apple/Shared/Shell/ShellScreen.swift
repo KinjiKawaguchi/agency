@@ -20,11 +20,9 @@ struct ShellScreen: View {
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, people: session.people, tickets: session.tickets, talk: talkKit, page: Bindable(model.router).organizationPage,
-                unitToOpen: Bindable(model.router).unitToOpen,
-                onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
-                onOpenOrgResults: { model.router.openResults(of: $0) }, onOpenConversation: { model.router.showConversation($0) }, onSignInAgain: signInAgain,
-                extraPage: { organizationPage($0) }
+                orgChart: session.orgChart, tickets: session.tickets, outcomes: session.outcomes, costs: session.costs, talk: talkKit, page: Bindable(model.router).organizationPage,
+                unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) },
+                onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() }, onSignInAgain: signInAgain
             )
         case .settings:
             SettingsEntry(
@@ -44,23 +42,6 @@ struct ShellScreen: View {
                 devicesRow: AnyView(DevicesRow(model: model, session: session)),
                 open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })
             )
-        }
-    }
-
-    /// The pages of the organization entry that hold their own stores: the team overview and the results, until each unit's page carries them.
-    private func organizationPage(_ page: OrganizationPage) -> AnyView {
-        switch page {
-        case .overview:
-            AnyView(OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain))
-        case .results:
-            AnyView(
-                ResultsScreen(
-                    costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, orgToOpen: Bindable(model.router).resultsOrg,
-                    onSignInAgain: signInAgain
-                )
-            )
-        case .orgChart, .units, .tickets, .people:
-            AnyView(EmptyView())
         }
     }
 

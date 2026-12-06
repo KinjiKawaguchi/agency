@@ -56,6 +56,11 @@ impl Clock for ManualClock {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+
+    /// The wall clock's wait, not this clock's: a test that bounds a wait for an answer waits in real time.
+    fn sleep(&self, wait: std::time::Duration) -> futures_util::future::BoxFuture<'static, ()> {
+        Box::pin(tokio::time::sleep(wait))
+    }
 }
 
 /// Distinct, predictable 16-byte values: a counter in the last 8 bytes. Not random; tests only.

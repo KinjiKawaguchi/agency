@@ -6,7 +6,7 @@ import agency.android.app.admission.credentials.CredentialUnavailable
 import agency.android.app.desk.*
 import agency.android.app.enrollment.*
 import agency.android.app.signing.*
-import agency.android.inbox.InboxRead
+import agency.android.client.reading.Reading
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
@@ -54,7 +54,7 @@ class DecisionHomeRecoveryTest {
             assertEquals("{", current(other).readText())
             unavailable = false
             model.connect(fixture.scope.origin); advanceUntilIdle()
-            assertTrue(model.state.value.read is InboxRead.Ready)
+            assertTrue(model.state.value.read is Reading.Complete)
             assertNull(model.state.value.problem)
             assertTrue(node.sent.isEmpty())
         } finally { model.disconnect(); advanceUntilIdle(); Dispatchers.resetMain() }

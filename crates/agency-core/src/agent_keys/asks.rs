@@ -43,13 +43,16 @@ pub struct Filed<'a> {
     pub read_at: OffsetDateTime,
 }
 
-/// Notes a request filed with a key, and drops the entries of its team whose request has left the team's view.
+/// Notes a request filed with a key, and drops the entries of its team whose request has left the team's view. The
+/// request is marked revoked at once when its key no longer holds by the grants read under the lock: a revoke can run
+/// while the runtime files the request, after the key was admitted and before the request is noted.
 pub fn note_ask(
     store: &(impl AgentKeyStore + ?Sized),
     filed: &Filed,
     now: OffsetDateTime,
 ) -> Result<()> {
     let _lock = store.lock_agent_keys(true)?;
+    let holds = super::holding(&store.agent_keys()?, now).contains(filed.fingerprint);
     let kept: Vec<AgentAsk> = store
         .agent_asks()?
         .into_iter()
@@ -62,7 +65,7 @@ pub fn note_ask(
         participant: filed.participant.to_owned(),
         fingerprint: filed.fingerprint.to_owned(),
         at: clock::format(now),
-        revoked_at: None,
+        revoked_at: (!holds).then(|| clock::format(now)),
     };
     store.save_agent_asks(&[kept, vec![filed]].concat())
 }
@@ -238,5 +241,110 @@ mod tests {
         assert_eq!(times, [Some("2026-12-03T11:00:00Z"), None]);
         let again = revoked(marked, "k1", later);
         assert_eq!(again[0].revoked_at.as_deref(), Some("2026-12-03T11:00:00Z"));
+    }
+}
+
+/// #1940 (AgencyRed): a keyed ask admitted before its key is revoked, and noted after the revoke ran (the runtime's
+/// call sits between the two), keeps the plain `agent-key` mark: note_ask never reads the grants it is locked with.
+#[cfg(test)]
+mod red_revoke_then_note {
+    use super::*;
+    use crate::agent_keys::AgentKeyGrant;
+    use std::sync::Mutex;
+
+    struct Store {
+        grants: Vec<AgentKeyGrant>,
+        asks: Mutex<Vec<AgentAsk>>,
+    }
+
+    impl AgentKeyStore for Store {
+        fn agent_keys(&self) -> Result<Vec<AgentKeyGrant>> {
+            Ok(self.grants.clone())
+        }
+        fn save_agent_keys(&self, _: &[AgentKeyGrant]) -> Result<()> {
+            Ok(())
+        }
+        fn lock_agent_keys(&self, _: bool) -> Result<Option<Box<dyn Send>>> {
+            Ok(None)
+        }
+        fn agent_asks(&self) -> Result<Vec<AgentAsk>> {
+            Ok(self.asks.lock().unwrap().clone())
+        }
+        fn save_agent_asks(&self, asks: &[AgentAsk]) -> Result<()> {
+            *self.asks.lock().unwrap() = asks.to_vec();
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_request_noted_after_its_key_was_revoked_is_marked_revoked() {
+        let key = agency_proto::keys::AccountKey::from_seed([7; 32]).public();
+        let fingerprint = key.fingerprint();
+        let (acme, app) = (Id::parse("acme").unwrap(), Id::parse("app").unwrap());
+        let revoked_grant = AgentKeyGrant {
+            org: acme.clone(),
+            team: app.clone(),
+            participant: "backend".into(),
+            public_key: key,
+            added_at: "2026-12-03T10:00:00Z".into(),
+            expires_at: "2026-12-10T10:00:00Z".into(),
+            revoked_at: Some("2026-12-03T12:00:00Z".into()),
+            last_used_at: None,
+            last_caller: None,
+            callers: Vec::new(),
+        };
+        let store = Store {
+            grants: vec![revoked_grant],
+            asks: Mutex::new(vec![]),
+        };
+        let view = TeamView {
+            requests: vec![],
+            ..open_view_for_red()
+        };
+        let filed = Filed {
+            org: &acme,
+            team: &app,
+            participant: "backend",
+            request: "filed-before-the-revoke",
+            fingerprint: &fingerprint,
+            open: &view,
+            read_at: clock::parse("2026-12-03T11:59:59Z").unwrap(),
+        };
+        note_ask(
+            &store,
+            &filed,
+            clock::parse("2026-12-03T12:00:01Z").unwrap(),
+        )
+        .unwrap();
+        let mut shown = view.clone();
+        let request: agency_proto::view::Request = serde_json::from_str(include_str!(
+            "../../../../testdata/request-explanation.sample.json"
+        ))
+        .unwrap();
+        shown.requests = vec![agency_proto::view::Request {
+            id: "filed-before-the-revoke".into(),
+            ..request
+        }];
+        let via = marked(shown, &store.agent_asks().unwrap()).requests[0]
+            .via
+            .clone();
+        assert_eq!(
+            via.as_deref(),
+            Some(VIA_REVOKED_AGENT_KEY),
+            "the key is revoked, the mark says {via:?}"
+        );
+    }
+
+    fn open_view_for_red() -> TeamView {
+        TeamView {
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            label: "App".into(),
+            generated_at: agency_proto::Timestamp::parse("2026-12-03T12:00:00Z").unwrap(),
+            people: vec![],
+            requests: vec![],
+            work: vec![],
+            epics: vec![],
+        }
     }
 }

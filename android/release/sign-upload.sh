@@ -37,5 +37,5 @@ case "$verified" in
 esac
 
 fingerprint="$(keytool -list -keystore "$UPLOAD_KEYSTORE" -storepass:env UPLOAD_KEYSTORE_PASSWORD -alias "$UPLOAD_KEY_ALIAS" 2>&1 \
-  | sed -n 's/.*SHA-\?256[^:]*: *//p; s/.*fingerprint (SHA-256): *//p' | head -n 1)" || true
+  | sed -n 's/.*SHA-\?256[^:]*: *//p; s/.*fingerprint (SHA-256): *//p' | sed -n 1p)" || true
 echo "Signed with the upload key; its certificate's SHA-256 fingerprint is ${fingerprint:-unknown}."

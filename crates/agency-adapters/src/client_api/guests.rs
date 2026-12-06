@@ -85,6 +85,7 @@ mod tests {
         ));
         assert!(!may(&guest, &Method::DELETE, "/api/push/subscriptions/"));
         assert!(!may(&guest, &Method::POST, "/api/telemetry"));
+        assert!(!may(&guest, &Method::POST, "/api/diagnostics"));
         assert!(!may(&guest, &Method::DELETE, "/api/devices/changes"));
         assert!(!may(
             &guest,

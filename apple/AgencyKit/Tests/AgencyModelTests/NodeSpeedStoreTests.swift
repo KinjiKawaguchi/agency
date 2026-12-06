@@ -36,11 +36,11 @@ struct NodeSpeedStoreTests {
         for days in [1, 7] { source.set(days, .success(answer(count: 4))) }
         let store = store(source)
         await store.choose(days: 7)
-        #expect(store.days == 7 && store.answers[1] == nil)
+        #expect(store.days == 7 && store.reading(forDays: 1) == .loading)
         await store.refresh(days: 1)
         #expect(store.days == 7, "the choice is the owner's")
-        #expect(store.answers[1] != nil && store.answers[7] != nil)
-        #expect(store.answer == store.answers[7])
+        #expect(store.reading(forDays: 1) != .loading && store.reading(forDays: 7) != .loading)
+        #expect(store.reading == store.reading(forDays: 7))
         #expect(source.asked == [7, 1])
     }
 
@@ -61,12 +61,12 @@ struct NodeSpeedStoreTests {
         source.set(1, .success(answer(count: 4)))
         source.set(7, .success(answer(count: 9)))
         let store = store(source)
-        #expect(store.answer == nil && store.answers.isEmpty && !store.isHidden && store.days == 1)
+        #expect(store.reading == .loading && store.readings.isEmpty && !store.isHidden && store.days == 1)
         await store.refresh()
-        #expect(store.answer != nil)
+        #expect(store.reading != .loading)
         await store.choose(days: 7)
         #expect(store.days == 7 && source.asked == [1, 7])
-        guard case .ready(let speed)? = store.answer else { Issue.record("should be ready"); return }
+        guard case .complete(.ready(let speed), _) = store.reading else { Issue.record("should be ready"); return }
         #expect(speed.routeGroups.first?.row.count == 9, "the period shown is the period read")
     }
 
@@ -88,24 +88,24 @@ struct NodeSpeedStoreTests {
         let store = store(source)
         await store.refresh()
         await store.choose(days: 7)
-        #expect(store.answer == .failed("down"), "the period asked has its own answer, and 1 day's is not shown for it")
+        #expect(store.reading == .unreadable(failures: [ReadFailure(why: "down")]), "the period asked has its own answer, and 1 day's is not shown for it")
         await store.choose(days: 1)
-        #expect(store.answer?.isReady == true)
+        #expect(store.reading.isReady)
     }
 
-    @Test("the node has answered once any period has an answer, whatever it came to, and a 403 is no answer")
-    func hasAnswered() async {
+    @Test("the section is shown once any period has been read, whatever it came to, and a 403 is no answer")
+    func isAnyPeriodRead() async {
         let source = ScriptedMetrics()
         let store = store(source)
-        #expect(!store.hasAnswered)
+        #expect(!store.isAnyPeriodRead)
         source.set(1, .failure(NodeError.http(status: 500, message: "boom")))
         await store.refresh()
-        #expect(store.hasAnswered && store.answer == .failed("boom"))
+        #expect(store.isAnyPeriodRead && store.reading == .unreadable(failures: [ReadFailure(why: "boom")]))
         let notOwner = ScriptedMetrics()
         notOwner.set(1, .failure(NodeError.http(status: 403, message: nil)))
         let other = self.store(notOwner)
         await other.refresh()
-        #expect(!other.hasAnswered && other.isHidden, "nothing was drawn before it, and nothing is left behind")
+        #expect(!other.isAnyPeriodRead && other.isHidden, "nothing was drawn before it, and nothing is left behind")
     }
 
     @Test("403 hides the section for good, and nothing more is asked")
@@ -114,7 +114,7 @@ struct NodeSpeedStoreTests {
         source.set(1, .failure(NodeError.http(status: 403, message: "owner only")))
         let store = store(source)
         await store.refresh()
-        #expect(store.isHidden && store.answer == nil)
+        #expect(store.isHidden && store.reading == .loading)
         await store.refresh()
         await store.choose(days: 7)
         #expect(source.asked == [1])
@@ -122,18 +122,19 @@ struct NodeSpeedStoreTests {
 
     @Test("404 says the node does not measure; 503 and a reading that is refused say it could not answer; the rest is a failure")
     func failures() async {
+        let plain = NodeSpeedReading.unreadable(failures: [ReadFailure(why: NodeSpeedStore.noReason)])
         for (error, expected) in [
-            (NodeError.http(status: 404, message: nil), NodeSpeedAnswer.unavailable),
-            (NodeError.http(status: 503, message: "busy"), .couldNotAnswer),
-            (NodeError.http(status: 503, message: nil), .couldNotAnswer),
-            (NodeError.unreadable("buckets"), .couldNotAnswer),
-            (NodeError.http(status: 500, message: "boom"), .failed("boom")),
+            (NodeError.http(status: 404, message: nil), NodeSpeedReading.complete(.unavailable)),
+            (NodeError.http(status: 503, message: "busy"), plain),
+            (NodeError.http(status: 503, message: nil), plain),
+            (NodeError.unreadable("buckets"), plain),
+            (NodeError.http(status: 500, message: "boom"), .unreadable(failures: [ReadFailure(why: "boom")])),
         ] {
             let source = ScriptedMetrics()
             source.set(1, .failure(error))
             let store = store(source)
             await store.refresh()
-            #expect(store.answer == expected, Comment(rawValue: "\(error)"))
+            #expect(store.reading == expected, Comment(rawValue: "\(error)"))
         }
     }
 
@@ -145,17 +146,17 @@ struct NodeSpeedStoreTests {
         await store.refresh()
         source.set(1, .failure(NodeError.http(status: 502, message: "down")))
         await store.refresh()
-        #expect(store.answer?.isReady == true)
+        #expect(store.reading.isReady)
         source.set(1, .failure(NodeError.http(status: 404, message: nil)))
         await store.refresh()
-        #expect(store.answer?.isReady == true, "a node that says it does not measure after it did is no answer worth showing over numbers")
+        #expect(store.reading.isReady, "a node that says it does not measure after it did is no answer worth showing over numbers")
         source.set(1, .success(answer(count: 8)))
         await store.refresh()
-        guard case .ready(let speed)? = store.answer else { Issue.record("should be ready"); return }
+        guard case .complete(.ready(let speed), _) = store.reading else { Issue.record("should be ready"); return }
         #expect(speed.routeGroups.first?.row.count == 8)
     }
 
-    @Test("a period whose read was cancelled has no answer, while the node has answered another: the heading stays and the numbers are not the other period's")
+    @Test("a period whose read was cancelled has no reading, while the node has answered another: the heading stays and the numbers are not the other period's")
     func otherPeriodUnread() async {
         let source = ScriptedMetrics()
         source.set(1, .success(answer(count: 4)))
@@ -163,7 +164,7 @@ struct NodeSpeedStoreTests {
         let store = store(source)
         await store.refresh()
         await store.choose(days: 7)
-        #expect(store.answer == nil && store.hasAnswered)
+        #expect(store.reading == .loading && store.isAnyPeriodRead)
     }
 
     @Test("a read that is cancelled says nothing")
@@ -172,6 +173,6 @@ struct NodeSpeedStoreTests {
         source.set(1, .failure(CancellationError()))
         let store = store(source)
         await store.refresh()
-        #expect(store.answer == nil)
+        #expect(store.reading == .loading)
     }
 }

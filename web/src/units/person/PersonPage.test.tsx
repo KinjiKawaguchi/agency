@@ -77,15 +77,19 @@ describe('the page of a person or an agent', () => {
         withoutEpic: team.withoutEpic.map((one) => ({ ...one, assignee: 'lead' })),
       })),
     }
-    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en') => {
+    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en', moves: readonly object[] = []) => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...options })
       const client = createApiClient(async (request) => {
         if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ticketsAnswer()
         const answer = await node.handle(request)
+        if (moves.length > 0 && new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/activity') {
+          const feed = await answer.json()
+          return new Response(JSON.stringify({ ...feed, events: [...feed.events, ...moves] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
+        }
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
-      renderApp({ path: '/org/acme/app?person=app-lead', locale, node, client, enrolled: true })
+      return renderApp({ path: '/org/acme/app?person=app-lead', locale, node, client, enrolled: true })
     }
     const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
@@ -106,6 +110,34 @@ describe('the page of a person or an agent', () => {
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
       // The link says what it is for, in no sentence of its own: nothing else is in its line.
       expect(backlog.parentElement?.textContent).toBe('See 2 tasks in the backlog of App')
+    })
+
+    it('opens a task from its line on the tasks tab of its team, and the way back, named for them, returns to their page', async () => {
+      const user = userEvent.setup()
+      const { history } = openWith(ok(held))
+      const section = await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })
+      const line = await within(section).findByRole('link', { name: 'Ask for a passkey on the sign-in page' })
+      expect(line.getAttribute('href')).toContain('tab=tasks')
+      expect(line.getAttribute('href')).toContain('heldBy=app-lead')
+      expect(line.getAttribute('href')).toContain('via=app')
+      await user.click(line)
+      await waitFor(() => expect(history.location.search).toContain('task='))
+      const detail = await screen.findByRole('button', { name: '‹ App lead' })
+      await user.click(detail)
+      await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
+      expect(history.location.search).not.toContain('task=')
+      expect(await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })).toBeInTheDocument()
+    })
+
+    it('puts the moves of the tasks they hold in their recent activity, and the moves of no one else’s task', async () => {
+      const at = new Date(Date.now() - 60_000).toISOString()
+      openWith(ok(held), { tickets: true }, 'en', [
+        { id: 'move-held', at, kind: 'statusChanged', ref: 'app#13', title: 'Ask for a passkey on the sign-in page', from: 'next', to: 'inProgress' },
+        { id: 'move-other', at, kind: 'statusChanged', ref: 'app#999', title: 'A task of someone else', from: 'next', to: 'inProgress' },
+      ])
+      const now = await screen.findByRole('region', { name: 'What they are doing now' })
+      await waitFor(() => expect(within(now).getByText(/Ask for a passkey on the sign-in page/)).toBeInTheDocument(), { timeout: 5000 })
+      expect(within(now).queryByText(/A task of someone else/)).not.toBeInTheDocument()
     })
 
     it('says what the link of the backlog is for, in Japanese too, with no sentence around it', async () => {
@@ -241,7 +273,7 @@ describe('the page of a person or an agent', () => {
 
   it('says there is no such member for a name the org does not have', async () => {
     open('/org/acme/app?person=nobody')
-    expect(await screen.findByText('No such member')).toBeInTheDocument()
+    expect(await screen.findByText('No such participant')).toBeInTheDocument()
   })
 
   it('says it in Japanese, with the owner’s words', async () => {

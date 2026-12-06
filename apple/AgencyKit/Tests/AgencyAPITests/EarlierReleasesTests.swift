@@ -8,10 +8,10 @@ import Testing
 /// it does not know is that enum's `unknown`.
 @Suite("Answers of earlier nodes")
 struct EarlierReleasesTests {
-    /// The answers the app never reads, by the file's name: the web client's alone (the activity feed, the org's
-    /// members, the browser's notice destinations, the push key) and the error body, which the client reads by hand.
+    /// The answers the app never reads, by the file's name: the web client's alone (the org's members, the browser's
+    /// notice destinations, the push key) and the error body, which the client reads by hand.
     private static let notReadByTheApps: Set<String> = [
-        "activity", "error", "org-members", "org-members-in-units", "push-subscription", "push-subscription-list", "push-vapid",
+        "error", "org-members", "org-members-in-units", "push-subscription", "push-subscription-list", "push-vapid",
     ]
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws {
@@ -21,6 +21,7 @@ struct EarlierReleasesTests {
     /// Decodes `data` as the type the app reads the file `name` as, or returns false when no type is named for it.
     private func read(_ name: String, _ data: Data) throws -> Bool {
         switch name {
+        case "activity": try decode(Activity.self, data)
         case "decision-entry": try decode(DecisionEntry.self, data)
         case "decision-log", "decision-log-member": try decode(DecisionLog.self, data)
         case "decision-result", "decision-result-kept", "decision-result-queued": try decode(DecisionResult.self, data)
@@ -28,7 +29,7 @@ struct EarlierReleasesTests {
         case "device-list", "device-list-p256": try decode(DeviceList.self, data)
         case "device-request": try decode(DeviceRequest.self, data)
         case "evaluation": try decode(Evaluation.self, data)
-        case "me", "me-funding", "me-hides-titles", "me-home-nodes", "me-member", "me-root-changes": try decode(Me.self, data)
+        case "me", "me-funding", "me-hides-titles", "me-home-nodes", "me-member", "me-repository", "me-root-changes": try decode(Me.self, data)
         case "org", "org-in-units": try decode(OrgDefinition.self, data)
         case "org-chart", "org-chart-in-units": try decode(OrgChartAnswer.self, data)
         case "push-token": try decode(RegisteredPushToken.self, data)

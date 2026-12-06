@@ -166,8 +166,6 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
                   <button type="button" className="unit-name unit-person-name" aria-current={openedPerson === member.id ? 'true' : undefined} onClick={() => onOpenPerson(member.id, row.unit)}>
                     {member.label}
                   </button>
-                  {row.card.role === undefined ? null : <span className="unit-tag">{text.head}</span>}
-                  {row.card.isCopy ? <span className="unit-tag">{text.also}</span> : null}
                 </span>
                 {member.kind === 'agent' ? <TalkToOrgAgent org={org} member={member.id} className="unit-talk" /> : null}
               </div>

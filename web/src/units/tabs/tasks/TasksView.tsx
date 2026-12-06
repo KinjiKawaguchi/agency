@@ -2,16 +2,17 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import type { OrgChart } from '../../../api/clientApi'
 import type { OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
-import { NEW_TICKET_PRIORITIES } from '../../../tickets/createTicket'
-import { useCreateTicket } from '../../../tickets/useCreateTicket'
-import { treeOf } from '../../unitModel'
-import { answerOfUnit, tasksOfUnit, teamsOfUnit } from '../../unitTasks'
+import type { OpeningTask } from '..'
+import { NEW_TICKET_PRIORITIES } from './createTicket'
+import { useCreateTicket } from './useCreateTicket'
+import { teamsOfUnit, treeOf } from '../../unitModel'
+import { answerOfUnit, tasksOfUnit } from '../../unitTasks'
 import { ProjectDetail } from './ProjectDetail'
-import { ProjectList } from './ProjectList'
 import { TaskBoard } from './TaskBoard'
 import { TaskDetail } from './TaskDetail'
 import { TaskFilters } from './TaskFilters'
 import { TaskList } from './TaskList'
+import { ProjectsWithProgress } from './progress/ProjectsProgress'
 import { useAskedTasks } from './useAskedTasks'
 import { assigneesOf, creatableOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectsMatching, shortTitle, tasksMatching, type Filters, type Task } from './taskModel'
 import '../../../theme/flat.css'
@@ -32,6 +33,8 @@ interface ViewProps {
   /** The assignee the address narrows the tasks to (`?assignee=`: a runtime name, or `none` for a task nobody holds); nothing for all. Kept in the address when `onAssignee` is given. */
   assignee?: string | undefined
   onAssignee?: ((assignee: string | undefined) => void) | undefined
+  /** A task to have open from the start, and the page that asked for it: the way back from that task leads there, named for it. */
+  opening?: OpeningTask | undefined
 }
 
 /**
@@ -39,7 +42,7 @@ interface ViewProps {
  * each is. The tab reads nothing of its own beyond the answer it is given, draws no number that answer did not hold, and names a team that did not
  * answer instead of counting it as none.
  */
-export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewProps) {
+export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, fmt } = useI18n()
   const [view, setView] = useState<'tasks' | 'projects'>('tasks')
   // A task can be asked for only where the node lists the capability `createTicket` and a team of the unit gave a place for one.
@@ -54,10 +57,9 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
   }
   const [layout, setLayout] = useState<'list' | 'board'>('list')
   const [showDone, setShowDone] = useState(false)
-  const [selected, setSelected] = useState<string | undefined>(undefined)
+  const [selected, setSelected] = useState<string | undefined>(opening?.task)
   // What is open over the list or the board, the way back kept: a task opened from a project goes back to the project.
-  // stand-in-ok(device): what the owner has opened on this screen, not a value of the node's.
-  const [trail, setTrail] = useState<readonly Opened[]>([])
+  const [trail, setTrail] = useState<readonly Opened[]>(opening === undefined ? [] : [{ kind: 'task', key: opening.task }])
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
     return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams) }
@@ -100,7 +102,9 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
     setSelected(item.key)
     setTrail((was) => (from === 'detail' ? [...was, item] : [item]))
   }
-  const back = (): void => setTrail((was) => was.slice(0, -1))
+  // The first detail of a trail that was asked for by another page goes back to that page, and not to the list.
+  const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === opening.task
+  const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
   const isEmpty = tasks.length === 0 && projects.length === 0
   const shown = view === 'tasks' ? shownTasks.length : shownProjects.length
   const taskOpened = opened?.kind === 'task' ? tasks.find((one) => one.key === opened.key) : undefined
@@ -108,7 +112,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
   // The way back is named for where it goes: the tab, the project a task was opened from, or the task a project was opened from.
   const previous = trail.at(-2)
   const previousTask = previous?.kind === 'task' ? tasks.find((one) => one.key === previous.key) : undefined
-  const backTo = previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
+  const backTo = isAsked ? opening.back.label : previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
   return (
     <div className="ut">
       <div hidden={taskOpened !== undefined || projectOpened !== undefined}>
@@ -117,7 +121,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
             <p>{t.unitTasks.teamsMissing}</p>
             <ul>
               {missing.map((one) => (
-                <li key={one.team}>{t.unitTasks.missing(label(one.team), one.reason ?? t.unitTasks.notNamed)}</li>
+                <li key={one.team}>{one.reason === undefined ? t.unitTasks.notNamed(label(one.team)) : t.unitTasks.missing(label(one.team))}</li>
               ))}
             </ul>
           </div>
@@ -188,7 +192,14 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee }: ViewPro
                 <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
               )
             ) : (
-              <ProjectList projects={shownProjects} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'project', key }, 'list')} />
+              <ProjectsWithProgress
+                org={answer.org}
+                projects={shownProjects}
+                teams={unitTasks.teams.map((one) => one.team)}
+                teamName={teamName}
+                selected={selected}
+                onSelect={(key) => open({ kind: 'project', key }, 'list')}
+              />
             )}
           </>
         )}

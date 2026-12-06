@@ -2,8 +2,6 @@
 // The Apple apps' strings follow this file and `ja/inbox.ts`.
 export const inbox = {
   title: 'Inbox',
-  // The two numbers are given as text so that a placeholder can stand for each while the teams are read.
-  summary: (requests: string, waiting: string) => `Requests for you: ${requests}. Participants waiting for a reply: ${waiting}.`,
   search: 'Search requests',
   filter: 'Filter',
   kindsLabel: 'Kind',
@@ -42,6 +40,16 @@ export const inbox = {
     othersLine: (who: string) => `Waiting for ${who}’s reply. You can read it, but not answer it.`,
     othersLineUnnamed: 'Waiting for another member’s reply. You can read it, but not answer it.',
   },
+  /**
+   * The mark of a request raised with an agent key (`Request.via`, as the team's node says): the same in the list and on the open request, a key and the words, never the key or a
+   * colour alone. A value the screen does not know is marked as `agent-key`; a request with no `via` has no mark. The title is the mark's hover word, and the open request also shows it as a line.
+   */
+  via: {
+    agentKey: 'Agent key',
+    revokedAgentKey: 'Agent key (revoked)',
+    agentKeyTitle: 'Raised by an agent with its own key, from another machine than the node.',
+    revokedAgentKeyTitle: 'Raised with an agent key that has been revoked since. The request is still open.',
+  },
   /** What a screen reader is told while the teams are read. */
   loading: 'Reading the requests.',
   empty: { title: 'No requests', text: 'New ones from your teams appear here.' },
@@ -62,6 +70,10 @@ export const inbox = {
     blocked: (count: number) => (count === 1 ? '1 participant cannot go on until this is decided' : `${count} participants cannot go on until this is decided`),
     onlyThisTeam: 'Show only this team’s requests',
     nothingOpen: 'Open a request from the list.',
+    /** A request a notification or a link names that the list does not hold, once every team has been read: it was decided, or it no longer waits for the viewer. */
+    missing: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.',
+    /** The same, when some team could not be read, so the request may be in it. */
+    missingUnread: 'This request was not found. It may be in a team that could not be read.',
     signHere: 'To sign them together, run this on the root key’s node:',
     copy: 'Copy',
     copied: 'Copied.',
@@ -103,7 +115,7 @@ export const inbox = {
     commentOnly: 'Only a comment is sent.',
     chose: (choice: string) => `You chose “${choice}”.`,
     note: (text: string) => `Note: ${text}`,
-    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked only the first time.',
+    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.',
     skip: 'Do not ask again (you can turn it back on in the settings)',
     send: 'Sign and send',
     cancel: 'Cancel',
@@ -121,6 +133,14 @@ export const inbox = {
     retryingNow: 'Not sent yet. Trying again now.',
     refusedLead: 'The node refused the decision.',
     discardNote: 'Discarding it puts the request back in the list, with what you wrote.',
+    /** A decision the home node cannot be reached with, and that is not sent again by itself: the Android app's stopped row. Followed by `discardNote`; the web and the iPhone send again by themselves, and never say it. */
+    notReached: 'It does not reach the home node.',
+    /** A decision signed more than seven days ago: the receiver refuses it after that, so it is not sent (`outbox/expiry.ts`). */
+    expired: 'This decision was signed more than seven days ago. Discard it and decide again.',
+    /** The result of sending could not be confirmed. Only the Android app draws it: it does not send the same decision again by itself, as the web and the iPhone do, so the web never draws this. The Android app's generated copy is tied to it by a test (`unconfirmedWords.test.ts`). */
+    unconfirmed: 'The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.',
+    /** Sending is paused until the person signs in again; said once for the decisions that wait together. */
+    signInEnded: 'Your sign-in expired. Sign in again and this decision is sent.',
   },
   /** The row of the settings that says whether a confirmation comes before deciding (kept on the Devices screen until the settings screen is built). */
   settings: {

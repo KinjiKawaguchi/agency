@@ -2,6 +2,7 @@
 use super::{ConfigStore, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
+use crate::deprecated_handoffs::DeprecatedHandoffs;
 use crate::devices::DeviceRequestRecord;
 use crate::error::Result;
 use crate::invites::InviteRecord;
@@ -332,6 +333,12 @@ pub trait ClientsSeenStore {
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
 }
 
+/// How often the deprecated form of the app handoff was used (`deprecated_handoffs`), kept in the data directory.
+pub trait DeprecatedHandoffStore {
+    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs>;
+    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()>;
+}
+
 pub trait ReplicaStore {
     fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica>;
     fn save_replica(&self, org: &Id, team: &Id, replica: &Replica) -> Result<()>;
@@ -346,6 +353,14 @@ pub trait OwnOriginStore {
     /// origins; one that is there and cannot be read or parsed is an error, so that nothing writes over it.
     fn own_origins(&self) -> Result<Vec<String>>;
     fn save_own_origins(&self, origins: &[String]) -> Result<()>;
+}
+
+/// The owner's switches of the available plugins and their attachments (`plugins`), kept in the data directory.
+pub trait PluginStore {
+    /// None switched on and none attached when nothing was ever kept; an error when something is kept that cannot be
+    /// read, which must never be written over.
+    fn plugin_state(&self) -> Result<crate::plugins::PluginState>;
+    fn save_plugin_state(&self, state: &crate::plugins::PluginState) -> Result<()>;
 }
 
 pub trait Store:
@@ -367,9 +382,11 @@ pub trait Store:
     + AboutStore
     + BoundReaderStore
     + ClientsSeenStore
+    + DeprecatedHandoffStore
     + OwnOriginStore
     + GuestStore
     + AuditStore
+    + PluginStore
     + Send
     + Sync
 {
@@ -394,9 +411,11 @@ impl<
             + AboutStore
             + BoundReaderStore
             + ClientsSeenStore
+            + DeprecatedHandoffStore
             + OwnOriginStore
             + GuestStore
             + AuditStore
+            + PluginStore
             + Send
             + Sync,
     > Store for T

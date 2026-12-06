@@ -14,17 +14,15 @@ extension Ja {
         /// A group's tickets that are not done, folded to their count when there are many; and its done ones, folded to theirs.
         public static func open(_ count: Int) -> String { "未完了(\(JaFormat.integer(count)))" }
         public static func done(_ count: Int) -> String { "完了(\(JaFormat.integer(count)))" }
-        public static let notHandedOut = "配られません"
         public static func fromEpic(_ priority: String) -> String { "\(priority)(プロジェクトから)" }
         public static func progress(done: Int, total: Int) -> String { "\(total) 件中 \(done) 件完了" }
-        public static let noChildren = "子タスクはまだありません。"
         public static func team(_ team: String) -> String { "チーム \(team)" }
         public static func heldBy(_ who: String) -> String { "担当 \(who)" }
         public static let unheld = "担当なし"
         public static func points(_ points: Int) -> String { "\(points) ポイント" }
         public static let pullRequests = "開いているプルリクエスト"
         public static let teamsMissing = "次のチームのタスクはここにありません:"
-        public static func missing(team: String, reason: String) -> String { "\(team): \(reason)" }
+        public static func missing(team: String) -> String { "\(team) を読めませんでした" }
         public static func stale(readAt: String, reason: String) -> String { "\(readAt) に読んだ内容です。読み直せませんでした: \(reason)" }
         public static func unreadable(_ reason: String) -> String { "この組織のタスクを読み込めませんでした: \(reason)" }
 

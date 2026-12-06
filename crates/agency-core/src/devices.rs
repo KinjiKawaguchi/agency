@@ -24,6 +24,9 @@ use agency_proto::{
 };
 use serde::{Deserialize, Serialize};
 
+mod first_device;
+pub use first_device::{approve_first_device, FirstDeviceCheck, Refused as FirstDeviceRefused};
+
 /// How long a device request waits to be added.
 pub const REQUEST_SECONDS: i64 = 60 * 60;
 /// The most device requests kept; older ones are dropped.
@@ -476,8 +479,9 @@ fn add_signer<'a>(
 }
 
 /// Adds a device from the node's terminal (`agency device-add`), in every org the account belongs to.
-/// The account key signs only a first device; after that, the CLI device signs, if it was added. No
-/// Client API route signs with the account key or the CLI device.
+/// The account key signs only a first device; after that, the CLI device signs, if it was added. The one
+/// Client API route that has the account key sign is a first device approved from a hardware device of the
+/// account in an org whose root key is on this node (`approve_first_device`); none signs with the CLI device.
 pub async fn add_device(
     node: &Node,
     label: &str,

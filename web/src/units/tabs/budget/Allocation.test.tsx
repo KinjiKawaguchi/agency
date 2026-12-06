@@ -102,7 +102,7 @@ it.each([403, 404])('hides an unreadable allocation and stops polling after %s',
 it('offers a working retry for a temporary allocation failure', async () => {
   let status = 503
   show(answer(), { status: () => status })
-  expect(await screen.findByRole('alert')).toHaveTextContent('fixture allocation failure')
+  expect(await screen.findByRole('alert')).toHaveTextContent('ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。')
   status = 200
   await userEvent.setup().click(screen.getByRole('button', { name: 'もう一度試す' }))
   expect(await screen.findByText('60%')).toBeInTheDocument()

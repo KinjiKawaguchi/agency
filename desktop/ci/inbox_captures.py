@@ -24,9 +24,12 @@ def fixture(name):
 
 
 def me(state):
-    """The viewer, with changes held for the root key unless the inbox is to be empty."""
+    """The viewer, with changes held for the root key unless the inbox is to be empty. In `partial` the viewer is
+    also in team `web`, whose read fails."""
     body = fixture("me.json")
     body["rootChanges"] = [] if state == "empty" else fixture("me-root-changes.json")["rootChanges"]
+    if state == "partial":
+        body["orgs"][0]["teams"].append({"id": "web", "label": "Web"})
     return body
 
 
@@ -40,11 +43,43 @@ def long_thread():
     return posts
 
 
+def explanation():
+    """An explanation with every kind of part the app draws, in fictional words."""
+    return {
+        "summary": "Make the release key now, or after the build review?",
+        "background": {
+            "about": "The key that signs the desktop builds, as https://example.com/release-key says.",
+            "whyNow": "The next build is due on Friday.",
+            "ifNobodyDecides": "The build waits for the key.",
+            "terms": [{"term": "Release key", "meaning": "The key that signs the builds people install."}],
+        },
+        "parts": [
+            {"type": "delta", "title": "If made now",
+             "rows": [{"label": "Build wait", "from": "2 days", "to": "0 days", "effect": "better"},
+                      {"label": "Review time", "from": "3 days", "to": "1 day", "effect": "worse"}]},
+            {"type": "bars", "title": "Review done", "unit": "%", "max": 100,
+             "items": [{"label": "Linux", "value": 80}, {"label": "Windows", "value": 45}]},
+            {"type": "table", "title": "The two ways", "columns": ["", "Now", "After the review"],
+             "rows": [["Ready on", "Friday", "Monday"], ["Risk", "Higher", "Lower"]], "recommended": 2},
+            {"type": "checklist", "title": "Before making it",
+             "items": [{"text": "Release machine ready", "done": True}, {"text": "Review signed off"}]},
+            {"type": "caution", "text": "A key cannot be changed once builds are signed with it."},
+            {"type": "mock", "title": "Release page", "html": "<p>Release</p>",
+             "fallback": "The release page with the new signature line."},
+            {"type": "source", "text": "The build plan of the app team, https://example.com/build-plan"},
+        ],
+    }
+
+
 def team(state):
     body = fixture("team-snapshot-local.json")
     body["mine"] = [] if state in ("empty", "change") else ["r-1", "r-2"]
     request = body["view"]["requests"][0]
-    if state == "item":
+    if state == "explanation":
+        request["context"] = "Make the release key now, or after the build review?"
+        request["explanation"] = explanation()
+        request["thread"] = []
+    elif state == "item":
         request["context"] = "The signing key for the release is due. Make it now, or after the review of the build?"
         request["options"] = [{"key": "make", "text": "Make it now", "isRecommended": True},
                               {"key": "wait", "text": "After the review", "isRecommended": False}]
@@ -70,7 +105,7 @@ class Node(http.server.BaseHTTPRequestHandler):
         state = self.state
         code, body = 200, None
         if self.path == "/api/about":
-            body = {"capabilities": [], "contracts": {"clientApi": {"oldest": 1, "current": 1}}}
+            body = {"capabilities": ["richRequests"], "contracts": {"clientApi": {"oldest": 1, "current": 1}}}
         elif state == "loading":
             time.sleep(30)
         elif state == "refused":
@@ -81,6 +116,8 @@ class Node(http.server.BaseHTTPRequestHandler):
             body = me(state)
         elif self.path == "/api/orgs/acme/teams/app/view":
             body = team(state)
+        elif self.path == "/api/orgs/acme/teams/web/view" and state == "partial":
+            code = 503
         else:
             code = 404
         data = json.dumps(body if body is not None else {"error": "fixture"}).encode()
@@ -241,15 +278,24 @@ def read_again_after_failing(window):
 
 
 def open_first_row(width):
-    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px. The pointer
-    rests on the row first, so that the window has drawn the rows (an idle one draws on the move) before the click."""
+    """Open the first row of the list: 340 px wide from the left edge of a column of at most 1200 px, clicked on its
+    title, 230 px down, under the first group's heading; the row ends above 280 px, so a click lower opens the next
+    one. The pointer rests on the row first, so that the window has drawn the rows (an
+    idle one draws on the move) before the click."""
     def click(window):
         left = (width - min(width, 1200)) // 2 if width >= 720 else 0
-        command("xdotool", "mousemove", "--window", window, str(left + 150), "285")
+        command("xdotool", "mousemove", "--window", window, str(left + 150), "230")
         time.sleep(2)
         command("xdotool", "click", "1")
         time.sleep(2)
     return click
+
+
+def step_with_keys(window):
+    """Press j twice: the first step opens the first request, the second the next one. The keys go through the X
+    test extension to the focused window, as a keyboard's do."""
+    command("xdotool", "key", "--delay", "300", "j", "j")
+    time.sleep(2)
 
 
 def main():
@@ -262,9 +308,10 @@ def main():
     captured = []
     try:
         for locale in ["en", "ja"]:
-            for theme in ["light", "dark"]:
-                for width in [390, 1000, 1560]:
-                    captured.append(capture(address, "ready", locale, theme, width))
+            for state in ["ready", "partial"]:
+                for theme in ["light", "dark"]:
+                    for width in [390, 1000, 1560]:
+                        captured.append(capture(address, state, locale, theme, width))
             for state in ["loading", "empty", "refused", "other"]:
                 captured.append(capture(address, state, locale, "light", 1000))
             captured.append(capture(closed, "unreachable", locale, "light", 1000))
@@ -272,6 +319,8 @@ def main():
             for theme in ["light", "dark"]:
                 for width in [390, 1000, 1560]:
                     captured.append(capture(address, "item", locale, theme, width, open_first_row(width)))
+                    captured.append(capture(address, "keys", locale, theme, width, step_with_keys))
+                    captured.append(capture(address, "explanation", locale, theme, width, open_first_row(width)))
             captured.append(capture(address, "change", locale, "light", 1000, open_first_row(1000)))
     finally:
         node.shutdown()

@@ -1,3 +1,4 @@
+import AgencyAPI
 import Foundation
 
 /// One step of a path, in absolute coordinates: arcs are already cubic curves and every relative command is already absolute.
@@ -144,7 +145,7 @@ public enum SVGPath {
         var delta = angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry)
         if !isSweep && delta > 0 { delta -= 2 * Double.pi }
         if isSweep && delta < 0 { delta += 2 * Double.pi }
-        let pieces = max(1, Int((abs(delta) / (Double.pi / 2) - 1e-9).rounded(.up)))
+        let pieces = max(1, WireNumber.rounded(abs(delta) / (Double.pi / 2) - 1e-9, .up))
         let step = delta / Double(pieces)
         let k = 4.0 / 3.0 * tan(step / 4)
         var out: [PathSegment] = []

@@ -23,11 +23,17 @@ export function signOutOf(about: About): SignOut {
   return about.signOut !== undefined && isFollowable(about.signOut) ? { status: 'at', href: about.signOut } : { status: 'none' }
 }
 
-/** The node is asked only when `enabled`: a page that has no sign-out to draw (for the moment) asks nothing of it. */
-export function useSignOut(enabled: boolean): SignOut {
+/**
+ * The node is asked only when `enabled`: a page that has no sign-out to draw (for the moment) asks nothing of it. A place the page was given with the refusal it shows
+ * (`ClaimRefused.signOut`, the node's own word, written on every refusal that has one) wins, and then the node is not asked at all; a place the page will not follow is none.
+ * A refusal without one is a node that has none, or an older node that cannot say: that is `about`'s to tell.
+ */
+export function useSignOut(enabled: boolean, refusedWith?: string): SignOut {
   const api = useApi()
+  const isGiven = refusedWith !== undefined
   // The read of `aboutQuery` (the same key, so the node is asked once), given as the reading type takes it: the key as the list it keeps, not the tuple the options type it by.
-  const about = useRead({ queryKey: [...aboutQuery(api).queryKey], queryFn: () => api.about(), enabled })
+  const about = useRead({ queryKey: [...aboutQuery(api).queryKey], queryFn: () => api.about(), enabled: enabled && !isGiven })
+  if (isGiven) return isFollowable(refusedWith) ? { status: 'at', href: refusedWith } : { status: 'none' }
   if (about.status === 'complete') return signOutOf(about.value)
   return about.status === 'unreadable' ? { status: 'at', href: SIGN_OUT_PATH } : { status: 'unknown' }
 }

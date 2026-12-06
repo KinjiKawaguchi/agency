@@ -229,8 +229,9 @@ describe('evaluation', () => {
     renderApp({ path: '/evaluation', evaluation: true, evaluationFailsWith: 503 })
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
     const texts = screen.getAllByRole('alert').map((alert) => alert.textContent)
-    expect(texts).toContain('A team could not report its numbers right now: The evaluation could not be read.')
-    expect(texts).toContain('A team could not report its effort right now: The evaluation could not be read.')
+    expect(texts).toContain('A team could not report its numbers right now: The node could not answer just now. Try again in a moment.')
+    expect(texts).toContain('A team could not report its effort right now: The node could not answer just now. Try again in a moment.')
+    expect(texts.join(' ')).not.toContain('The evaluation could not be read')
     expect(screen.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeInTheDocument()
   })
 
@@ -255,13 +256,6 @@ describe('evaluation', () => {
     renderApp({ path: '/evaluation', evaluation: true, locale: 'ja' })
     expect(await screen.findByRole('heading', { level: 2, name: 'Appチーム' })).toBeInTheDocument()
     expect(screen.getAllByText('マージしたプルリクエスト').length).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: '評価' })).toBeInTheDocument()
-  })
-
-  it('is in the menu of the organization, after the costs', async () => {
-    renderApp({ path: '/evaluation', evaluation: true })
-    const links = within(await screen.findByRole('navigation', { name: 'Organization pages' })).getAllByRole('link').map((link) => link.textContent)
-    expect(links).toEqual(['Units', 'Participants and work', 'Overview', 'Costs', 'Evaluation', 'Live'])
   })
 })
 

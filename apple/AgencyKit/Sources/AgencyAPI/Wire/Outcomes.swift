@@ -146,7 +146,7 @@ public struct AimReading: Decodable, Equatable, Sendable {
     }
 
     public let team: String
-    /// The epic's item reference, as the aim names it.
+    /// The epic's item reference, as the aim names it: shown with its hidden characters as `?`, like the title.
     public let epic: String
     public let epicTitle: String?
     public let kpi: String
@@ -172,7 +172,7 @@ public struct AimReading: Decodable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Keys.self)
         team = try values.decode(String.self, forKey: .team)
-        epic = try values.decode(String.self, forKey: .epic)
+        epic = NodeLabel.shown(try values.decode(String.self, forKey: .epic))
         // The epic's title is what an agent wrote: shown with its hidden characters as `?`.
         epicTitle = try values.decodeIfPresent(String.self, forKey: .epicTitle).map(NodeLabel.shown)
         kpi = try values.decode(String.self, forKey: .kpi)
@@ -195,7 +195,7 @@ public struct AimReading: Decodable, Equatable, Sendable {
         change = try values.decodeIfPresent(Double.self, forKey: .change)
         changeRatio = try values.decodeIfPresent(Double.self, forKey: .changeRatio)
         // The list is left out when there is none; that is an answer, not a missing value.
-        overlapping = try values.decodeIfPresent([String].self, forKey: .overlapping) ?? []
+        overlapping = (try values.decodeIfPresent([String].self, forKey: .overlapping) ?? []).map(NodeLabel.shown)
     }
 }
 

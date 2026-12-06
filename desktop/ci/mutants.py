@@ -1,8 +1,11 @@
-"""Run small, explicit behavior mutations in CI and restore every source."""
+"""Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
+
+The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
+this in their own jobs.
+"""
 import os
 import pathlib
 import subprocess
-import sys
 
 assert os.environ.get("CI") == "true", "Prototype tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -91,9 +94,37 @@ for name, file, deciding, replacement, test in [
      "a_held_change_opens_to_the_command_that_signs_it"),
     ("item-raw-time", "inbox/item.rs", "utc_millis(at).map(|time| self.words.ago((self.clock)() - time))",
      "Some(utc_millis(at).map_or_else(|| at.to_owned(), |time| self.words.ago((self.clock)() - time)))",
-     "a_time_not_in_the_protocols_form_is_not_drawn"),
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-time-word", "inbox/item.rs", ".unwrap_or_else(|| self.words.time_unknown().to_owned())", ".unwrap_or_default()",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
+    ("item-raised-word", "inbox/item.rs", "None => self.words.time_unknown().to_owned(),", "None => author.to_owned(),",
+     "a_time_not_in_the_protocols_form_is_said_with_the_webs_word"),
     ("item-jump", "inbox/item.rs", "this.item_scroll.scroll_to_top_of_item(first_index);", "",
      "the_jump_scrolls_to_the_first_explanation"),
+    ("element-id-dash", "inbox/element_ids.rs", '.map(|part| format!("{}:{part}", part.len()))',
+     ".map(|part| part.to_string())", "keys_that_read_alike_when_joined_with_a_dash_have_their_own_ids"),
+    ("explanation-drawn", "inbox/item.rs", "Some(explanation) => el.child(self.explanation(explanation, author, cx)),",
+     "Some(_) => el,", "every_part_is_drawn_in_the_authors_order_in_place_of_the_context"),
+    ("explanation-context", "inbox/item.rs", "None => el.when(!request.context.is_empty(), |el| {",
+     "None => el.when(false, |el| {", "a_request_without_an_explanation_shows_its_context"),
+    ("explanation-pick", "inbox/explanation.rs", "let is_claim = Some(column) == *recommended;", "let is_claim = false;",
+     "every_part_is_drawn_in_the_authors_order_in_place_of_the_context"),
+    ("explanation-wide", "inbox/explanation.rs", "frame.w_full()", "frame.flex_grow().flex_basis(SMALL_PART)",
+     "small_parts_share_a_row_only_where_two_fit"),
+    ("explanation-small", "inbox/explanation.rs", "frame.flex_grow().flex_basis(SMALL_PART)", "frame.w_full()",
+     "small_parts_share_a_row_only_where_two_fit"),
+    ("explanation-fill", "inbox/explanation.rs", ".w(relative(bar.fill as f32))", ".w(relative(1.))",
+     "a_bar_is_filled_as_far_as_its_value_goes"),
+    ("link-opens", "inbox/linked_text.rs", "cx.open_url(target);", "let _ = target;",
+     "an_https_address_opens_and_another_scheme_is_no_link"),
+    ("link-drawn", "inbox/linked_text.rs", "if found.is_empty() {", "if true {",
+     "every_free_text_of_an_explanation_makes_its_addresses_links"),
+    ("link-summary", "inbox/explanation.rs", 'linked_text("inbox-exp-summary", summary, cx.theme().link)', "plain_text(summary)",
+     "every_free_text_of_an_explanation_makes_its_addresses_links"),
+    ("link-mock", "inbox/explanation.rs", "div().whitespace_normal().child(text.to_owned())",
+     'linked_text("plain", text, gpui::black())', "nothing_in_a_mock_opens_anything"),
+    ("item-nothing-open", "inbox/item.rs", "None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) =>",
+     "None if true =>", "the_line_to_open_a_request_is_said_only_beside_rows_to_open"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("inbox-reason", "inbox/titles.rs",
@@ -106,6 +137,8 @@ run_case(("inbox-root-words", "inbox/titles.rs",
           "known_complete_changes_use_the_apps_words_not_the_nodes"), "agency-desktop")
 run_case(("inbox-root-titles", "inbox/mod.rs", "|change| titles::root_title(words, change)",
           "|change| change.what.clone()", "held_changes_are_titled_in_the_apps_words"), "agency-desktop")
+run_case(("inbox-uncounted", "inbox/rows.rs", "let count = if counted {", "let count = if true {",
+          "a_team_that_could_not_be_read_leaves_the_teams_read_with_no_count"), "agency-desktop")
 run_case(("inbox-kept-failure", "inbox/body.rs", ".when_some(failure, |el, failure| {",
           ".when_some(None::<Failure>, |el, failure| {",
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
@@ -113,16 +146,26 @@ run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".wh
           "a_later_read_keeps_the_rows_and_hides_numbers_once_it_fails"), "agency-desktop")
 run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
+for name, deciding, replacement, test in [
+    ("keys-modifier", "if event.keystroke.modifiers.modified()", "if false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-search", "|| self.search.read(cx).focus_handle(cx).is_focused(window)", "|| false",
+     "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
+    ("keys-title-focus", "if (self.title_focus.is_focused(window) && !title_drawn)", "if false",
+     "the_keys_still_move_after_the_open_request_leaves_the_list"),
+    ("keys-row-focus", "|| (self.row_focus.is_focused(window) && !row_drawn)", "|| false",
+     "below_the_wide_width_a_step_opens_the_request_in_the_lists_place"),
+    ("keys-listener", ".on_key_down(cx.listener(Self::step_key))", "",
+     "j_and_k_open_the_requests_in_the_lists_order_and_stop_at_the_ends"),
+    ("layout-page", ".max_w(px(1200.))", ".max_w(px(1760.))", "the_wide_layout_holds_up_to_the_widest_capture"),
+]:
+    run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
           "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
           "account = AccountKey::new(address, value).ok();",
           "a_development_account_is_a_valid_id_given_once_with_the_node"), "agency-desktop")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
-subprocess.run([sys.executable, str(root / "ci" / "client_mutants.py")], check=True)
-
-subprocess.run([sys.executable, str(root / "ci" / "inbox_mutants.py")], check=True)
-
 for name, file, deciding, replacement, test in [
     ("startup-identity", "startup.rs", 'ClientIdentity::current(env!("CARGO_PKG_VERSION"), None)?',
      'ClientIdentity::current("999999.0.0", None)?', "discovery_uses_the_binary_version_and_only_the_about_route"),

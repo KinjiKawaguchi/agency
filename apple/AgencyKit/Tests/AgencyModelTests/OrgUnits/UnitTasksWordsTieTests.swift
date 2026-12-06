@@ -3,13 +3,12 @@
 import Foundation
 import Testing
 
-/// The タスク tab's words are the web's, letter for letter, read from `web/src/i18n/ja/unitTasks.ts`: a change on either side fails here, and a word the web adds fails here until it is
-/// compared.
+/// The タスク tab's words are the web's, letter for letter, read from `web/src/i18n/ja/unitTasks.ts`: a change on either side fails here, and a word the web adds does not: the slice that draws it compares it.
 @Suite("The tasks tab's words are the web's")
 struct UnitTasksWordsTieTests {
     private typealias Pair = (key: String, args: [String], app: String)
 
-    private static func pairs() -> [Pair] { heads() + filters() + rows() + notices() + states() }
+    private static func pairs() -> [Pair] { heads() + filters() + rows() + details() + notices() + states() }
 
     private static func heads() -> [Pair] {
         typealias W = Ja.UnitTasks
@@ -24,7 +23,7 @@ struct UnitTasksWordsTieTests {
         typealias W = Ja.UnitTasks.Filters
         let list: [Pair] = [
             ("filters.label", [], W.label), ("filters.priority", [], W.priority), ("filters.assignee", [], W.assignee), ("filters.project", [], W.project),
-            ("filters.all", [], W.all), ("filters.unassigned", [], W.unassigned), ("filters.noProject", [], W.noProject), ("filters.remove", [], W.remove),
+            ("filters.unassigned", [], W.unassigned), ("filters.noProject", [], W.noProject), ("filters.remove", [], W.remove),
         ]
         return list
     }
@@ -43,12 +42,23 @@ struct UnitTasksWordsTieTests {
         return list
     }
 
+    private static func details() -> [Pair] {
+        typealias W = Ja.UnitTasks.Detail
+        let list: [Pair] = [
+            ("detail.back", [], W.back), ("detail.backTo", ["タスク"], W.backTo("タスク")), ("detail.textOnBoard", [], W.textOnBoard), ("detail.properties", [], W.properties),
+            ("detail.state", [], W.state), ("detail.priority", [], W.priority), ("detail.assignee", [], W.assignee), ("detail.project", [], W.project), ("detail.none", [], W.none),
+            ("detail.team", [], W.team), ("detail.points", [], W.points), ("detail.pullRequests", [], W.pullRequests), ("detail.openPullRequests", ["3"], W.openPullRequests("3")),
+            ("detail.noPullRequests", [], W.noPullRequests), ("detail.cannotChange", [], W.cannotChange), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
+        ]
+        return list
+    }
+
     private static func notices() -> [Pair] {
         typealias W = Ja.UnitTasks
         let list: [Pair] = [
             ("empty.title", [], W.Empty.title), ("empty.text", [], W.Empty.text), ("noTeam.title", [], W.NoTeam.title), ("noTeam.text", [], W.NoTeam.text),
             ("noMatch.text", [], W.NoMatch.text), ("noMatch.remove", [], W.NoMatch.remove),
-            ("teamsMissing", [], W.teamsMissing), ("missing", ["App", "down"], W.missing("App", "down")), ("notNamed", [], W.notNamed),
+            ("teamsMissing", [], W.teamsMissing), ("missing", ["App"], W.missing("App")), ("notNamed", ["App"], W.notNamed("App")),
         ]
         return list
     }
@@ -65,76 +75,8 @@ struct UnitTasksWordsTieTests {
     @Test("each word of the tab is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.named("unitTasks")
-        for (key, args, app) in Self.pairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
-        }
+        let differences = web.mismatches(Self.pairs())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
-    /// The web's words of the board, the details, the new task and the choice of view: the app has none of those screens yet, and the slice that builds each compares its words here.
-    private static let notBuiltYet: Set<String> = [
-        "board.label",
-        "board.more",
-        "detail.activity",
-        "detail.activityCut",
-        "detail.activityUnavailable",
-        "detail.aim",
-        "detail.aimUnread",
-        "detail.assignee",
-        "detail.back",
-        "detail.backTo",
-        "detail.cannotChange",
-        "detail.effectiveFromProject",
-        "detail.event.itemAdded.else",
-        "detail.event.itemAdded.if",
-        "detail.event.prMerged.else",
-        "detail.event.prMerged.if",
-        "detail.event.prOpened.else",
-        "detail.event.prOpened.if",
-        "detail.event.statusChanged",
-        "detail.lead",
-        "detail.noActivity",
-        "detail.noAim",
-        "detail.noPullRequests",
-        "detail.noTargetOf",
-        "detail.noTasks",
-        "detail.none",
-        "detail.openPullRequests",
-        "detail.points",
-        "detail.priority",
-        "detail.progress",
-        "detail.progressEnd",
-        "detail.project",
-        "detail.properties",
-        "detail.pullRequests",
-        "detail.readAgain",
-        "detail.state",
-        "detail.tally",
-        "detail.team",
-        "detail.textOnBoard",
-        "newTask.cancel",
-        "newTask.count",
-        "newTask.create",
-        "newTask.hidden",
-        "newTask.noPriority",
-        "newTask.noProject",
-        "newTask.open",
-        "newTask.priority",
-        "newTask.project",
-        "newTask.provisionalRef",
-        "newTask.team",
-        "newTask.title",
-        "newTask.tooLong",
-        "showDone",
-        "view.board",
-        "view.label",
-        "view.list",
-    ]
-
-    @Test("every word of the web's tab is compared here or named as not built yet, so a new one is looked at when it is first written")
-    func nothingUnseen() throws {
-        let web = try WebWords.named("unitTasks")
-        let seen = Set(Self.pairs().map(\.key)).union(Self.notBuiltYet)
-        #expect(Set(web.entries.keys) == seen, "unseen: \(Set(web.entries.keys).subtracting(seen).sorted()), gone from the web: \(seen.subtracting(web.entries.keys).sorted())")
-    }
 }

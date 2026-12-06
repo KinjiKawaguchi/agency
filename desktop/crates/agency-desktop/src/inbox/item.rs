@@ -12,11 +12,27 @@ const ROOT_SIGN: &str = "agency root-sign";
 impl InboxView {
     /// How long ago a node's time was, or nothing for a time not in the protocol's form: what the node wrote there
     /// is never drawn in its place.
-    pub(super) fn when(&self, at: &str) -> Option<String> {
+    fn when(&self, at: &str) -> Option<String> {
         utc_millis(at).map(|time| self.words.ago((self.clock)() - time))
     }
 
-    /// The open item's place: the item, or with nothing open the line that says how to open one.
+    /// A time drawn bare: how long ago it was, or the web's word for a time that cannot be read (`time.unknown`).
+    pub(super) fn time(&self, at: &str) -> String {
+        self.when(at)
+            .unwrap_or_else(|| self.words.time_unknown().to_owned())
+    }
+
+    /// Who raised the request and when. The web's word for an unreadable time does not read inside this sentence,
+    /// so for such a time the line is the word alone, as the web's rule for its time words says.
+    pub(super) fn raised(&self, author: &str, at: &str) -> String {
+        match self.when(at) {
+            Some(when) => self.words.from(author, &when),
+            None => self.words.time_unknown().to_owned(),
+        }
+    }
+
+    /// The open item's place: the item, or with nothing open the line that says how to open one, only beside rows
+    /// to open. Beside a list being read, empty, failed or with every row hidden, it is blank: the list says why.
     pub(super) fn item_pane(&self, has_back: bool, cx: &mut Context<Self>) -> Div {
         let detail = self
             .inbox
@@ -25,12 +41,13 @@ impl InboxView {
         match detail {
             Some(Detail::Request(detail)) => self.request(&detail, has_back, cx),
             Some(Detail::RootChange(detail)) => self.change(&detail, has_back, cx),
-            None => div().p_4().child(
+            None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) => div().p_4().child(
                 div()
                     .debug_selector(|| "inbox-nothing-open".into())
                     .text_color(cx.theme().muted_foreground)
                     .child(self.words.nothing_open()),
             ),
+            None => div(),
         }
     }
 
@@ -192,10 +209,7 @@ impl InboxView {
                     .gap_x_3()
                     .text_sm()
                     .text_color(cx.theme().muted_foreground)
-                    .child(match self.when(&detail.request.created_at) {
-                        Some(when) => self.words.from(author, &when),
-                        None => author.to_owned(),
-                    })
+                    .child(self.raised(author, &detail.request.created_at))
                     .when(detail.blocked > 0, |el| {
                         el.child(
                             div()
@@ -224,7 +238,7 @@ impl InboxView {
                     .child(name),
             )
             .when_some(choice, |el, choice| el.child(self.words.chose(choice)))
-            .children(self.when(at))
+            .child(self.time(at))
     }
 
     fn post(&self, index: usize, post: &PostLine<'_>, cx: &Context<Self>) -> Div {
@@ -246,8 +260,8 @@ impl InboxView {
             })
     }
 
-    /// The first explanation, last: its author, its time, its context as plain text, and the document behind its
-    /// fold, shown as the Markdown it is written in until explanations are drawn.
+    /// The first explanation, last: its author, its time, the request's explanation (or its context as plain text,
+    /// for a request without one), and the document behind its fold, shown as the Markdown it is written in.
     fn first_post(&self, detail: &RequestDetail<'_>, cx: &mut Context<Self>) -> Div {
         let request = detail.request;
         let author = detail.row.author_label.as_deref().unwrap_or(&request.from);
@@ -263,8 +277,16 @@ impl InboxView {
                 None,
                 cx,
             ))
-            .when(!request.context.is_empty(), |el| {
-                el.child(div().whitespace_normal().child(request.context.clone()))
+            .map(|el| match &detail.explanation {
+                Some(explanation) => el.child(self.explanation(explanation, author, cx)),
+                None => el.when(!request.context.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .debug_selector(|| "inbox-context".into())
+                            .whitespace_normal()
+                            .child(request.context.clone()),
+                    )
+                }),
             })
             .when_some(request.document.as_ref(), |el, document| {
                 // The web counts the document's length in UTF-16 units, as JavaScript does.
@@ -318,7 +340,7 @@ impl InboxView {
                             div()
                                 .text_sm()
                                 .text_color(cx.theme().muted_foreground)
-                                .children(self.when(&detail.change.received_at)),
+                                .child(self.time(&detail.change.received_at)),
                         ),
                 )
                 .child(

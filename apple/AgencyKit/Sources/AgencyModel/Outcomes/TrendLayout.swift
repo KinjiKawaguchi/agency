@@ -1,3 +1,4 @@
+import AgencyAPI
 import Foundation
 
 /// Where the numbers of a KPI sit in a small plot of its period: across by the day each is as of, so that a day without a
@@ -13,11 +14,12 @@ public struct TrendLayout: Equatable, Sendable {
 
     public let spots: [Spot]
 
-    public init(points: [KpiCard.Point], from: String, until: String) {
+    /// - Parameter isFromZero: the numbers are all zero or above and the bottom is 0, so that how high a number stands is read against nothing; otherwise the bottom is the lowest number.
+    public init(points: [KpiCard.Point], from: String, until: String, isFromZero: Bool = false) {
         let first = OutcomeDay.number(from)
         let last = OutcomeDay.number(until)
         let values = points.map(\.value)
-        let low = values.min()
+        let low = isFromZero ? values.min().map { min($0, 0) } : values.min()
         let high = values.max()
         spots = points.compactMap { point in
             guard let first, let last, let day = OutcomeDay.number(point.day), let low, let high else { return nil }
@@ -37,6 +39,6 @@ enum OutcomeDay {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
-        return Int((date.timeIntervalSince1970 / 86_400).rounded(.down))
+        return WireNumber.rounded(date.timeIntervalSince1970 / 86_400, .down)
     }
 }

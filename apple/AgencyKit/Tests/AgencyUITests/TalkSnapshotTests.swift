@@ -46,6 +46,7 @@ struct TalkSnapshotTests {
         }
         func about() async throws -> About { About(capabilities: ["agentMessages"]) }
         func conversations() async throws -> ConversationList { list }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     /// A node whose list cannot be read: the network is down, or the sign-in has ended.
@@ -54,6 +55,7 @@ struct TalkSnapshotTests {
         func me() async throws -> Me { throw error }
         func about() async throws -> About { throw error }
         func conversations() async throws -> ConversationList { throw error }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     private struct OneConversation: ConversationSource {
@@ -117,13 +119,27 @@ struct TalkSnapshotTests {
         expectFits(Snapshot.capture("talk-list-loading", VStack(alignment: .leading) { Text(Ja.Talk.title); TalkRowsLoading() }), "the bars of the rows while they are read")
     }
 
+    @Test("the list when every team was read and the node counts the replies not read: the chat icon with its dot and the total sit between the agents and the waiting")
+    func theListWithNewReplies() async {
+        var json = Self.listJSON.replacingOccurrences(of: #","unavailable":[{"org":"acme","team":"docs"}]"#, with: #","unavailable":[]"#)
+        for (target, count) in [("lead", 2), ("swe-1", 1), ("qa", 0)] {
+            json = json.replacingOccurrences(of: #""talkWith":"\#(target)","#, with: #""unread":\#(count),"talkWith":"\#(target)","#)
+        }
+        let store = TalkStore(source: ListSource(list: decode(ConversationList.self, json)), retry: .never)
+        await store.refresh()
+        #expect(TalkList.totalUnread(store.agents, unavailable: store.unavailable) == 3)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("talk-list-new-replies", TalkContent(store: store, onOpen: { _ in }), scheme: scheme), "the list with the new replies counted")
+        }
+    }
+
     @Test("the list that could not be read says so with a way to try again, the sign-in that ended with the way to sign in again, and the rows are bars while it is read, in both schemes")
     func theListThatCannotBeRead() async {
         let down = TalkStore(source: CannotRead(error: .unreadable("offline")), retry: .never)
         let signedOut = TalkStore(source: CannotRead(error: .sessionExpired), retry: .never)
         await down.refresh()
         await signedOut.refresh()
-        #expect(!down.hasAnswered && !down.needsSignIn && signedOut.needsSignIn)
+        #expect(!down.hasRead && !down.needsSignIn && signedOut.needsSignIn)
         for scheme in [ColorScheme.light, .dark] {
             for (name, store) in [("talk-list-failed", down), ("talk-list-signed-out", signedOut)] {
                 let view = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkBanner(store: store, onSignInAgain: {}) }
@@ -189,7 +205,7 @@ struct TalkSnapshotTests {
             expectFits(Snapshot.capture("talk-conversation", view, scheme: scheme), "the conversation")
         }
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
-        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && lines.contains(Ja.Talk.Message.refused("only the owner writes")))
+        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && lines.contains(Ja.Talk.Message.refused))
         #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
     }
 
@@ -207,8 +223,7 @@ struct TalkSnapshotTests {
     // MARK: The button on a card
 
     @Test("only an agent the list names as the org's agent has \"Talk to\", and only where they sit")
-    func cardButton() throws {
-        let chart = try OrgChartSampleFile.answer()
+    func cardButton() {
         let agents = list().agents
         let entry = TalkEntry(agents: agents, open: { _ in })
         #expect(entry.target(orgAgent: "dev-lead", in: "acme") == TalkTarget(org: "acme", team: "app", talkWith: "lead"))
@@ -216,22 +231,6 @@ struct TalkSnapshotTests {
         #expect(entry.target(orgAgent: "app-lead", in: "acme") == nil, "no entry in the list, no button")
         #expect(entry.target(org: "acme", team: "app", talkWith: "swe-1") == TalkTarget(org: "acme", team: "app", talkWith: "swe-1"))
         #expect(entry.target(org: "acme", team: "web", talkWith: "swe-1") == nil && entry.target(org: "acme", team: "app", talkWith: nil) == nil)
-        let talking = ChartTalking(entry: entry, org: "acme")
-        let drawing = ChartDrawing(chart, folded: [])
-        let talkable = drawing.allNodes.filter { talking.target(for: $0) != nil }
-        #expect(talkable.map(\.member.id) == ["dev-lead"] && talkable.allSatisfy { !$0.isCopy })
-        let person = OrgChartAnswer(org: "acme", label: "Acme", version: 1, units: [], members: [ChartMember(id: "dev-lead", label: "Dev Lead", kind: .person)], shape: 2)
-        #expect(ChartDrawing(person, folded: []).allNodes.allSatisfy { talking.target(for: $0) == nil }, "a person is not offered a conversation, whatever their id")
-        expectFits(Snapshot.capture("talk-chart-card", PeopleChartView(drawing: drawing, talking: talking)), "the chart with a button on an agent's card")
-    }
-}
-
-/// The node's own sample of the org chart answer, for the cards of the chart.
-private enum OrgChartSampleFile {
-    static func answer(from file: String = #filePath) throws -> OrgChartAnswer {
-        var url = URL(fileURLWithPath: file)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
-        return try JSONDecoder().decode(OrgChartAnswer.self, from: Data(contentsOf: url.appendingPathComponent("testdata/orgchart.sample.json")))
     }
 }
 #endif

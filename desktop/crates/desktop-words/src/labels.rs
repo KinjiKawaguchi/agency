@@ -138,8 +138,8 @@ impl Words {
 
     pub const fn failed_refused(self) -> &'static str {
         match self {
-            Self::English => "The node did not give the requests.",
-            Self::Japanese => "ノードは、リクエストの一覧を渡しませんでした。",
+            Self::English => "The node did not give the answer.",
+            Self::Japanese => "ノードは、答えを渡しませんでした。",
         }
     }
 
@@ -192,6 +192,13 @@ impl Words {
         }
     }
 
+    pub const fn time_unknown(self) -> &'static str {
+        match self {
+            Self::English => "Time not known",
+            Self::Japanese => "時刻は分かりません",
+        }
+    }
+
     pub const fn only_this_team(self) -> &'static str {
         match self {
             Self::English => "Show only this team’s requests",
@@ -238,6 +245,76 @@ impl Words {
         match self {
             Self::English => "Fold the older posts",
             Self::Japanese => "古い投稿をたたむ",
+        }
+    }
+
+    pub const fn background(self) -> &'static str {
+        match self {
+            Self::English => "Background",
+            Self::Japanese => "この判断の背景",
+        }
+    }
+
+    pub const fn about(self) -> &'static str {
+        match self {
+            Self::English => "What it is about",
+            Self::Japanese => "何の話",
+        }
+    }
+
+    pub const fn why_now(self) -> &'static str {
+        match self {
+            Self::English => "Why now",
+            Self::Japanese => "なぜ今",
+        }
+    }
+
+    pub const fn if_nobody_decides(self) -> &'static str {
+        match self {
+            Self::English => "If nobody decides",
+            Self::Japanese => "決めないと",
+        }
+    }
+
+    pub const fn terms(self) -> &'static str {
+        match self {
+            Self::English => "Words",
+            Self::Japanese => "言葉",
+        }
+    }
+
+    pub const fn mock_not_drawn(self) -> &'static str {
+        match self {
+            Self::English => "The mock could not be drawn here. What it shows:",
+            Self::Japanese => "ここではモックを表示できませんでした。内容は次のとおりです。",
+        }
+    }
+
+    pub const fn source(self) -> &'static str {
+        match self {
+            Self::English => "Source",
+            Self::Japanese => "出典",
+        }
+    }
+
+    pub const fn recommended(self) -> &'static str {
+        match self {
+            Self::English => "The author’s pick",
+            Self::Japanese => "起案者のおすすめ",
+        }
+    }
+
+    pub const fn done(self) -> &'static str {
+        match self {
+            Self::English => "(done)",
+            Self::Japanese => "（済み）",
+        }
+    }
+
+    pub const fn to_do(self) -> &'static str {
+        match self {
+            Self::English => "(to do)",
+            Self::Japanese => "（これから）",
         }
     }
 

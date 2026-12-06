@@ -105,7 +105,7 @@ struct VoiceGuardTests {
             ("PlatformSpeech.leaveWhenAway { controller.leave() }", "the app's recognizer ends its own run when the app is away, whatever the screen does"),
             ("NSApplication.didResignActiveNotification, NSWindow.willCloseNotification", "on a Mac: the app is left, a window is closed"),
             ("NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification", "on a Mac: the screen sleeps or locks, another account is on"),
-            ("DistributedNotificationCenter.default().addObserver(forName: screenLocked, object: nil, queue: nil) { _ in action() }", "on a Mac: the screen is locked with the display still on (Control-Command-Q, a hot corner)"),
+            ("SystemCallback.observe([screenLocked], in: DistributedNotificationCenter.default()) { _ in action() }", "on a Mac: the screen is locked with the display still on (Control-Command-Q, a hot corner)"),
             ("Notification.Name(\"com.apple.screenIsLocked\")", "and the name the system posts for it"),
             ("UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification", "on an iPhone: the app is left, or goes to the background"),
         ] {

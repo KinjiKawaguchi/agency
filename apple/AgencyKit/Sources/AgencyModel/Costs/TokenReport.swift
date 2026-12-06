@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 /// What a team's usage answer shows: three figures, the cost by day stacked by participant, and a row for each participant.
@@ -28,7 +29,7 @@ public struct TokenReport: Equatable, Sendable {
     public let rows: [Row]
 
     public init(usage: TokenUsage, view: TeamView) {
-        let labelOf: (String) -> String = { person in view.people.first { $0.id == person }?.label ?? person }
+        let labelOf: (String) -> String = { person in view.people.first { $0.id == person }?.label ?? NodeLabel.shown(person) }
         let series = UsageChart.series(for: usage, teamOrder: view.people.map(\.id), labelOf: labelOf, otherLabel: Ja.Costs.other)
         let totals = UsageChart.totals(of: usage)
         days = usage.days

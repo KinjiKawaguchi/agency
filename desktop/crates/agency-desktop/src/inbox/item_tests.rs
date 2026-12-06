@@ -1,4 +1,5 @@
 //! The open item, drawn: what opening, going back, folding and a later read show.
+use super::element_ids::row_ending;
 use super::tests::{Answer, Harness, fixture, inbox, start};
 use desktop_client::Error;
 use desktop_words::Words;
@@ -30,7 +31,7 @@ fn row(app: &mut Harness<'_>, id: &str) -> &'static str {
     let row = app
         .row_ids()
         .into_iter()
-        .find(|row| row.ends_with(&format!("-{id}")))
+        .find(|row| row.ends_with(&row_ending(id)))
         .unwrap_or_else(|| panic!("no row for {id}"));
     Box::leak(row.into_boxed_str())
 }
@@ -64,6 +65,42 @@ fn opening_a_row_shows_the_request_beside_the_list_and_focuses_its_title(cx: &mu
         "side by side there is nothing to go back to"
     );
     assert!(is_focused(&mut app, true));
+}
+
+/// The line that says to open a request points at rows: beside a list being read or an empty one, the item's place is
+/// blank.
+#[gpui::test]
+fn the_line_to_open_a_request_is_said_only_beside_rows_to_open(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec![]));
+    assert!(app.shows("inbox-loading"));
+    assert!(!app.shows("inbox-nothing-open"), "beside a list being read");
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-empty"));
+    assert!(!app.shows("inbox-nothing-open"), "beside an empty list");
+}
+
+#[gpui::test]
+fn beside_a_list_that_could_not_be_read_the_items_place_is_blank(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, Answer::Fail(Error::Transport));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-unreadable"));
+    assert!(!app.shows("inbox-nothing-open"));
+}
+
+#[gpui::test]
+fn beside_rows_all_hidden_by_a_condition_the_items_place_is_blank(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, inbox(vec!["r-1"]));
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-nothing-open"), "beside a row to open");
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.inbox = view
+            .inbox
+            .with_filters(view.inbox.filters().with_query("nothing like it"));
+        cx.notify();
+    });
+    app.visual.run_until_parked();
+    assert!(app.shows("inbox-no-match"));
+    assert!(!app.shows("inbox-nothing-open"));
 }
 
 #[gpui::test]
@@ -179,7 +216,9 @@ fn the_people_kept_waiting_are_said_and_a_relayed_request_is_not_listed(cx: &mut
     let mut app = start(cx, Words::English, answer);
     app.visual.run_until_parked();
     assert!(
-        !app.row_ids().iter().any(|row| row.ends_with("-relayed")),
+        !app.row_ids()
+            .iter()
+            .any(|row| row.ends_with(&row_ending("relayed"))),
         "a request relayed to the owner is not one the desktop says someone else answers"
     );
     let first = row(&mut app, "r-1");
@@ -252,8 +291,10 @@ fn a_failed_read_keeps_the_item_and_one_without_it_closes_it(cx: &mut TestAppCon
     assert!(app.shows("inbox-nothing-open"));
 }
 
+/// A time the node wrote that cannot be read is said with the web's word, never as written; the line that says who
+/// raised the request is the word alone, and the item around it is still drawn.
 #[gpui::test]
-fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
+fn a_time_not_in_the_protocols_form_is_said_with_the_webs_word(cx: &mut TestAppContext) {
     let written = "2026-01-02\u{202E}Z00:00:00T";
     let mut app = start(
         cx,
@@ -267,26 +308,25 @@ fn a_time_not_in_the_protocols_form_is_not_drawn(cx: &mut TestAppContext) {
     let first = row(&mut app, "r-1");
     app.click(first);
     assert!(app.shows("inbox-item-title"));
+    assert!(app.shows("inbox-first-post"));
     let view = app.view.clone();
     let (unreadable, readable) = app.visual.update(|_, cx| {
         let view = view.read(cx);
-        let unreadable: Vec<_> = [
-            "",
-            "x",
-            "9999999999999999",
-            "2026-13-45T25:00:00Z",
-            "2026-01-02T00:00:00\u{202E}Z",
-        ]
-        .into_iter()
-        .map(|at| (at, view.when(at)))
-        .collect();
-        (unreadable, view.when("2026-01-02T00:00:00Z"))
+        let unreadable: Vec<_> = ["", "x", "9999999999999999", "2026-13-45T25:00:00Z", written]
+            .into_iter()
+            .map(|at| (at, view.time(at), view.raised("bob", at)))
+            .collect();
+        let at = "2026-01-02T00:00:00Z";
+        (unreadable, (view.time(at), view.raised("bob", at)))
     });
-    for (at, drawn) in unreadable {
+    for (at, time, raised) in unreadable {
+        assert_eq!(time, "Time not known", "{at:?} drawn bare");
         assert_eq!(
-            drawn, None,
-            "{at:?}: what the node wrote is never drawn in a time's place"
+            raised, "Time not known",
+            "{at:?} in the line of who raised it"
         );
     }
-    assert!(readable.is_some());
+    let (time, raised) = readable;
+    assert_ne!(time, "Time not known");
+    assert!(raised.contains("bob") && raised.contains(&time), "{raised}");
 }

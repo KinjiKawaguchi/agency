@@ -51,7 +51,7 @@ load_local_config "$APPLE_DIR"
 load_asc_credentials "$REPOSITORY_ROOT"
 for tool in xcodegen xcodebuild; do require_command "$tool"; done
 BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
-if ! printf '%s' "$BUILD_NUMBER" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+if ! grep -Eq '^[0-9]+(\.[0-9]+){0,2}$' <<<"$BUILD_NUMBER"; then
   problem "BUILD_NUMBER must be numbers separated by dots, for example 202611251830"
 fi
 exit_if_problems

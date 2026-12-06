@@ -4,8 +4,11 @@ import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText
 import { printable } from '../../shared/printable'
 import { Link } from '@tanstack/react-router'
 import type { Draft } from '../drafts'
+import { DraftStorageNote } from '../draftStorage'
 import type { DeskItem } from '../items'
 import { listKindOf } from './kinds'
+import { MISSING_ORGS_ID } from '../../device/missingOrgs'
+import { useOrgLabel } from '../../device/orgLabel'
 
 interface DecideBoxProps {
   item: DeskItem
@@ -38,13 +41,14 @@ export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | '
   }
 }
 
-function CannotSign({ signing }: { signing: 'not-added' | 'unsupported' }) {
+function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupported'; org: string }) {
   const { t } = useI18n()
+  const labelOf = useOrgLabel()
   return (
     <div className="doc-cannot-sign" role="status">
-      <p>{signing === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt}</p>
+      <p>{signing === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.promptIn(labelOf(org))}</p>
       {signing === 'not-added' ? (
-        <Link className="btn primary" to="/devices">
+        <Link className="btn primary" to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
           {t.desk.paper.cannotSign.add}
         </Link>
       ) : null}
@@ -91,13 +95,14 @@ export function DecideBox({ item, draft, signing, onChange, onSend, idPrefix = '
         {options.length === 0 ? t.desk.paper.noteLabelOpen : isQuestion ? text.replyLabel : text.commentLabel(item.drafter?.label ?? printable(item.request.from))}
       </label>
       <textarea id={noteId} className="inbox-note" value={draft.text} aria-invalid={over > 0} aria-describedby={over > 0 ? overId : undefined} onChange={(event) => onChange({ text: event.target.value })} />
+      <DraftStorageNote hasText={draft.text !== ''} />
       {over > 0 ? (
         <p id={overId} className="hint is-over" role="status">
           {text.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
         </p>
       ) : null}
       {signing === 'not-added' || signing === 'unsupported' ? (
-        <CannotSign signing={signing} />
+        <CannotSign signing={signing} org={item.view.org} />
       ) : (
         <>
           <div className="inbox-actions">

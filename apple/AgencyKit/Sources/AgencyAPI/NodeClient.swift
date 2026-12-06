@@ -193,10 +193,32 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/tickets")
     }
 
+    /// What moved in a team after `since`, oldest first, at most `limit` events (1 to 500; the node's own 200 when left out). A team whose runtime does not report activity answers 404, a
+    /// team's answerer 403, and an answer the node could not check, or a team's node it could not reach, 503. `truncated` in the answer says `limit` cut the list.
+    public func activity(org: String, team: String, since: Date, limit: Int? = nil) async throws -> Activity {
+        let query = "since=\(Timestamp.string(from: since))" + (limit.map { "&limit=\($0)" } ?? "")
+        return try await get("/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/activity?\(query)")
+    }
+
     /// The agents the account may talk to, and the teams whose agents the node could not read. The team's owner's alone (403 for anyone else);
     /// a node without the capability `agentMessages` answers 404.
     public func conversations() async throws -> ConversationList {
         try await get("/api/conversations")
+    }
+
+    /// The conversations that hold the words (capability `conversationSearch`): the list, with only the agents that match, each with its `hit`. The words go in the body and
+    /// nowhere else: a URL is logged by the proxy and the access service on the way. 1 to 100 characters; 403 for anyone but the owner, 404 for a node that has no search.
+    public func searchConversations(_ words: String) async throws -> ConversationList {
+        let body = Data(try CanonicalJSON.encode(.object([.init("q", .string(words))])).utf8)
+        return try await write("POST", "/api/conversations/search", body: body)
+    }
+
+    /// Moves the account's read mark of a conversation to the entry (capability `conversationUnread`) and answers the replies left after it. 403 for anyone but the owner, 404 for
+    /// an entry the conversation does not hold. A target a path could resolve is never made into a request.
+    public func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked {
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: Self.noSuchConversationMessage) }
+        let body = Data(try CanonicalJSON.encode(.object([.init("through", .string(entry))])).utf8)
+        return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))/read", body: body)
     }
 
     /// One conversation with an agent, `talkWith` being the target the list gave. 403 for anyone but the team's owner, 404 for an agent the team does not

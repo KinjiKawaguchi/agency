@@ -5,13 +5,10 @@ extension Ja {
     /// them shipped. The words are the web client's, so the two clients say the same. Nothing here says that the work
     /// moved a number: a reading is a correlation, and its line says so.
     public enum Outcomes {
-        /// The page's name; the tab it sits in is `Ja.Tabs.results`.
+        /// The name of the numbers the org measures.
         public static let title = "KPI"
         /// Said once on the page: what the numbers are for.
         public static let note = "指標の変化を読むための数値です。会計用ではありません。"
-        public static let readingsHeading = "読み取り"
-        public static let noAims = "この組織のチームには、まだ狙いがありません。"
-        public static let noKpis = "この組織には、まだ指標がありません。"
         public static let noNumber = "この期間の数値はありません。"
         public static let gap = "—"
 
@@ -27,7 +24,11 @@ extension Ja {
         }
 
         public static func lastEntered(_ day: String) -> String { "最後に入れた数値: \(day)" }
-        public static func lastNumber(_ value: String, day: String) -> String { "最後の数値: \(value)、\(day)" }
+        public static func lastNumber(_ value: String, day: String) -> String { "最後の数値: \(value)（\(day)）" }
+        public static func trend(_ label: String) -> String { "\(label)の期間中の推移" }
+        public static let chartNoData = "数値なし"
+        /// The name of a list of a KPI's numbers by day.
+        public static let listed = "数値"
 
         // MARK: Movement
 

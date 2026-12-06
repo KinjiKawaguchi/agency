@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
 import { TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
-import { approveRequest, type ApprovalWords } from './approve'
+import { approvalPlanOf, approveRequest, type ApprovalWords } from './approve'
 
 const words: ApprovalWords = { accountUnknown: 'account unknown', claimsUnknown: 'claims unknown', nowhereToAdd: 'nowhere to add', pending: 'waits for the root key' }
 const request = (custody?: string): DeviceRequest => ({
@@ -49,5 +49,38 @@ describe('approving a request that asked to be added', () => {
     await expect(
       approveRequest({ api: { submitDeviceChange: vi.fn() }, request: asked, deviceKey: TEST_DEVICE, list: { orgs: [], requests: [asked] }, account: 'alice', words, onWaiting: vi.fn() }),
     ).rejects.toThrow('nowhere to add')
+  })
+})
+
+describe('a request in an account of several orgs', () => {
+  const held = (id: string, publicKey: string) => ({ id, label: id, publicKey, addedAt: '2026-11-01T00:00:00Z' })
+  const mine = held(TEST_DEVICE_ID, TEST_DEVICE.publicKey)
+  /** `acme` holds this device and the new one's other copy; `lab` holds only another device of the account; `club` holds the new key already. */
+  const several = (asked: DeviceRequest): DeviceList => ({
+    orgs: [
+      { org: 'acme', devices: [mine] },
+      { org: 'lab', devices: [held('d-other', 'other-key')] },
+      { org: 'club', devices: [held('d-new', asked.publicKey)] },
+    ],
+    requests: [asked],
+  })
+
+  it('adds the device only to the orgs that lack it and that this device belongs to, and names the orgs that keep waiting', () => {
+    const asked = request('browser')
+    expect(approvalPlanOf(several(asked), asked, TEST_DEVICE.publicKey)).toEqual({ adds: [{ org: 'acme', signerId: TEST_DEVICE_ID }], waits: ['lab'] })
+  })
+
+  it('signs a change for each org it adds to and for none other', async () => {
+    const asked = request('browser')
+    const submit = vi.fn().mockResolvedValue({ kind: 'signed' })
+    await expect(approveRequest({ api: { submitDeviceChange: submit }, request: asked, deviceKey: TEST_DEVICE, list: several(asked), account: 'alice', words, onWaiting: vi.fn() })).resolves.toEqual([])
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect(submit.mock.calls[0]?.[0].body).toMatchObject({ org: 'acme', op: 'add' })
+  })
+
+  it('has nothing to add and nothing waiting when every org holds the key', () => {
+    const asked = request('browser')
+    const everywhere: DeviceList = { orgs: [{ org: 'acme', devices: [held('d-1', asked.publicKey)] }, { org: 'lab', devices: [held('d-1', asked.publicKey)] }], requests: [asked] }
+    expect(approvalPlanOf(everywhere, asked, TEST_DEVICE.publicKey)).toEqual({ adds: [], waits: [] })
   })
 })
