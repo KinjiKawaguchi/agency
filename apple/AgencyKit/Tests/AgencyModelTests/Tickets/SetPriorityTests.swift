@@ -332,7 +332,7 @@ struct SetPriorityTests {
 
         signer.fails = NodeError.sessionExpired
         await store.setPriority(.high, of: ticket)
-        #expect(store.needsSignIn && store.priorityFailure == Ja.Outbox.signInEnded)
+        #expect(store.needsSignIn && store.priorityFailure == Ja.Outbox.signInEndedUnsent)
     }
 }
 
