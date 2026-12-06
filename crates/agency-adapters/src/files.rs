@@ -373,6 +373,10 @@ impl OrgStore for DataDir {
         read_all(&self.dir("orgs"))
     }
 
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>> {
+        crate::strict_read::read_all_strict(&self.dir("orgs"))
+    }
+
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()> {
         write_json(&self.recovery_start_path(org, version), at)
     }
