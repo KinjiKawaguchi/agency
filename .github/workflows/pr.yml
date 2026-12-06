@@ -179,7 +179,6 @@ jobs:
       contents: read
       actions: read
       checks: read
-      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,16 +206,14 @@ jobs:
         run: python3 -I -B scripts/ci/pr_result.py mirror
       # A pull request's title is the commit title of its squash merge, and releases are made from those titles (docs/releasing.md). An edit of
       # the title or the body runs this workflow again (`edited`): the step above then follows the areas of the earlier run, never its title
-      # check, and this step checks the title as it is now. A rerun of an earlier run replays that run's event, whose title is the one the pull request
-      # had then, so the script reads the title and the body from the API (PR_NUMBER), never from the event. The title and the body are text that anyone
-      # can write: they come in the environment, never in the script's text. A run by hand has no pull request, and no title to check. It runs whatever the verdict was, but only once the
+      # check, and this step checks the title as it is now. The title and the body are text that anyone can write: they come in the environment,
+      # never in the script's text. A run by hand has no pull request, and no title to check. It runs whatever the verdict was, but only once the
       # checkout is the default branch's: otherwise the script would be the pull request's own.
       - name: Check the title and the breaking-change footer
         if: always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/ci/check-pr-title.sh
       # Two script files of one folder whose names differ only by case build on Linux and not on macOS, where an import cannot tell them apart
