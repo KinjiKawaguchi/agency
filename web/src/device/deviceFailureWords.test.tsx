@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
 import { memoryKeyStore, refreshQueries, renderApp } from '../test/render'
@@ -57,7 +58,7 @@ async function approve(answer: Answer, locale: 'en' | 'ja' = 'en'): Promise<void
   const client = createApiClient(async (request) => (isWrite(request, '/api/devices/changes') ? answer() : node.handle(request)))
   renderApp({ path: '/devices', node, client, enrolled: true, locale })
   const tablet = await deviceKeyOf(await generateKeyPair())
-  await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Tablet', publicKey: tablet.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Tablet', publicKey: tablet.publicKey })
   await refreshQueries()
   const button = await screen.findByRole('button', { name: locale === 'ja' ? 'コードが一致したので承認する' : 'The codes match: approve it' })
   await waitFor(() => expect(button).toBeEnabled())
