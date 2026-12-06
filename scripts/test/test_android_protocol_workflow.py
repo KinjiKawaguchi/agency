@@ -47,7 +47,8 @@ def index_running(command: str) -> int:
 
 class AndroidProtocolJob(unittest.TestCase):
     def test_every_check_is_still_a_command_of_the_job(self) -> None:
-        lines = [line.strip() for step in steps() for line in step.get('run', '').splitlines()]
+        # A command of a chain (`a \\` newline `&& b`) is one line of its own once the continuation is taken off.
+        lines = [line.strip().removeprefix('&& ').removesuffix(' \\') for step in steps() for line in step.get('run', '').splitlines()]
         for command in CHECKS:
             with self.subTest(command):
                 self.assertIn(command, lines)
@@ -106,6 +107,30 @@ class AndroidProtocolJob(unittest.TestCase):
         self.assertLess(index_running('python3 tools/build.py host'), wait)
         self.assertLess(index_running('python3 tools/build.py android'), wait)
         self.assertEqual([at for at, step in enumerate(steps()) if 'runtime.sh boot' in step.get('run', '')], [start], 'the boot is the background step, not one that Gradle waits for')
+
+    def step_named(self, name: str) -> tuple[int, dict]:
+        at = next(at for at, step in enumerate(steps()) if step.get('name') == name)
+        return at, steps()[at]
+
+    def test_the_rust_checks_run_beside_the_native_build_and_the_cache_is_kept_only_after_they_passed(self) -> None:
+        start, script = self.background_step('rust-checks')
+        build, _ = self.step_named('Build the native libraries')
+        wait = self.wait_for('rust-checks', start)
+        keep, _ = self.step_named('Keep the native outputs for the cache')
+        self.assertLess(start, build)
+        self.assertEqual(build, index_running('python3 tools/build.py native'))
+        self.assertLess(build, wait)
+        self.assertLess(wait, keep, 'a failed check keeps nothing')
+        self.assertLess(wait, index_running('python3 tools/build.py host'))
+        self.assertEqual([at for at, step in enumerate(steps()) if 'cargo clippy' in step.get('run', '')], [start], 'the checks are the background step and nothing else')
+
+    def test_a_run_with_the_native_outputs_cached_leaves_the_checks_at_once(self) -> None:
+        # A background step cannot be conditional (and the step that waits for it cannot): the script itself says there is nothing to check.
+        step = steps()[self.background_step('rust-checks')[0]]
+        self.assertEqual(step['env'], {'CACHED': '${{ steps.cached.outputs.hit }}'})
+        lines = step['run'].splitlines()
+        self.assertEqual(lines[0], '[ "$CACHED" != true ] || exit 0')
+        self.assertEqual([line.split()[1] for line in lines[1:]], ['fmt', 'test', 'clippy'], 'in this order, each a command of its own: the first that fails ends the step')
 
     def test_the_android_cache_names_the_workspace_the_native_library_is_built_in(self) -> None:
         # The cache keeps the dependencies of the workspace it is told and deletes every other one before it saves: told another

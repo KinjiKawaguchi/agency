@@ -136,13 +136,24 @@ jobs:
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
           tools/runtime.sh boot
-      - name: Check the Rust boundary and build the native libraries
-        if: steps.cached.outputs.hit != 'true'
+      # The checks of the Rust boundary (debug profile) and the build of the libraries (release profile) do not read each other's output: they run side by side.
+      # The checks are a background step, which a run with the native outputs cached leaves at once (a background step has no `if`); the wait for them comes after
+      # the build and before the outputs are kept, so that a failed check fails the job and keeps nothing.
+      - name: Check the Rust boundary beside the native build
+        id: rust-checks
+        background: true
+        env:
+          CACHED: ${{ steps.cached.outputs.hit }}
         run: |
+          [ "$CACHED" != true ] || exit 0
           cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check
           cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features
           cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
-          python3 tools/build.py native
+      - name: Build the native libraries
+        if: steps.cached.outputs.hit != 'true'
+        run: python3 tools/build.py native
+      - name: Wait for the Rust checks
+        wait: rust-checks
       - name: Keep the native outputs for the cache
         if: steps.cached.outputs.hit != 'true'
         run: |

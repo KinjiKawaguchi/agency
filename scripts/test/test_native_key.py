@@ -111,7 +111,7 @@ class TheEntries(unittest.TestCase):
         self.assertEqual(cached['id'], 'cached')
         self.assertIn('host/complete', cached['run'])
         self.assertIn('android/complete', cached['run'])
-        for name in ('Check the Rust boundary and build the native libraries', 'Keep the native outputs for the cache'):
+        for name in ('Build the native libraries', 'Keep the native outputs for the cache'):
             self.assertEqual(self.named(name)['if'], "steps.cached.outputs.hit != 'true'")
         restoring = [step for step in self.steps if step.get('uses') == './.github/actions/setup-rust' and 'shared-key' in step.get('with', {})]
         self.assertEqual([step['if'] for step in restoring], ["steps.cached.outputs.hit != 'true'"])
