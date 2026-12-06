@@ -71,7 +71,7 @@ struct CostsStoreTests {
         let source = FakeCosts(me: .success(twoTeams))
         let store = CostsStore(source: source, retry: .never)
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.account.whole != nil && store.failureReason == nil)
         #expect(store.fundingSummaries().map(\.label) == ["Plan"])
         #expect(store.teams.map(\.id) == ["acme/app", "acme/docs"])
         #expect(store.teams.allSatisfy { $0.report != nil })
@@ -193,7 +193,7 @@ struct CostsStoreTests {
         let ended = CostsStore(source: FakeCosts(me: .failure(NodeError.sessionExpired)), retry: .never)
         await ended.refresh()
         #expect(ended.needsSignIn)
-        #expect(ended.loading == .failed(Ja.Desk.signInEnded))
+        #expect(ended.failureReason == Ja.Desk.signInEnded)
 
         let source = FakeCosts(me: .success(twoTeams))
         source.set(.failure(NodeError.sessionExpired), for: "acme/docs")
