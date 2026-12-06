@@ -37,6 +37,7 @@ MODELS = (
     ("owner-changes", "HeldOwnerChange", "HeldOwnerChange"),
     ("claims", "ClaimLifecycle", "ClaimLifecycle"),
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
+    ("key-move", "KeyMove", "KeyMove"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 
