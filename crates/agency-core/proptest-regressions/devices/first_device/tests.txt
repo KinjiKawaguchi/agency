@@ -1,8 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 0d497791870b58c9d9f24cd2e78655b4a75d8767ac2d2dc5856102037f397279 # shrinks to case = Case { approver_custody: Some(Hardware), approver_is_alices: true, approver_org_rooted_here: true, target_has_device: false, for_alice: true, is_add: true, has_request: true, request_is_a_guests: false, request_custody: Some(Browser), id_is_pairing_code: true, added_custody: None, signed_by_approver: true, seconds_ago: -300, already_taken: true }
-cc 907014ff8ce810ae66329e6c665c902e636aad84d0f661c904a07f842d4fcd2a # shrinks to signed = 0, later = 0, revoked = [false, false, false, false]
