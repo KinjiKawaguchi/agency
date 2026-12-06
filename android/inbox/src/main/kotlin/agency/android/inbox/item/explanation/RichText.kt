@@ -12,7 +12,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.takeOrElse
 
 private val rawLink = Regex("https?://[^\\s<>()]+")
 
@@ -94,8 +97,12 @@ private fun isNodeWhitespace(character: Char): Boolean = when (character.code) {
 internal fun ExplanationText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle.Default) {
     val uriHandler = LocalUriHandler.current
     val annotated = explanationText(text)
+    // ClickableText takes neither the theme's text style nor its content colour, as Material's Text does: without them the text is
+    // drawn black, which cannot be read on the dark theme.
+    val merged = LocalTextStyle.current.merge(style)
+    val shown = merged.copy(color = merged.color.takeOrElse { LocalContentColor.current })
     SelectionContainer {
-        ClickableText(annotated, modifier = modifier, style = style, onClick = { offset ->
+        ClickableText(annotated, modifier = modifier, style = shown, onClick = { offset ->
             annotated.getStringAnnotations("explanation-url", offset, offset).firstOrNull()?.let { uriHandler.openUri(it.item) }
         })
     }

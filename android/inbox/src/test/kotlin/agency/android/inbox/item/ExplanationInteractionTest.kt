@@ -10,9 +10,12 @@ import android.view.View
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -74,6 +77,23 @@ class ExplanationInteractionTest {
         assertEquals("https://example.com", text.getStringAnnotations("explanation-url", 0, text.length).single().item)
         assertTrue(text.text.contains("[source](https://example.com)"))
         assertFalse(source.config.contains(SemanticsActions.OnClick))
+    }
+
+    @Test fun explanationTextTakesTheThemesContentColourInTheDarkTheme() {
+        val explanation = Explanation("A summary", Background("The web client epic holds the release.", "", "", emptyList()),
+            listOf(Part.Text("A part", "Plain words https://example.com"), Part.Source("Read https://example.com")))
+        var content = Color.Unspecified
+        compose.setContent { InboxTheme(dark = true) { Surface {
+            content = LocalContentColor.current
+            ExplanationView(explanation, "Writer", InboxWords.forLanguage("en"), false)
+        } } }
+        for (words in listOf("The web client epic holds the release.", "Plain words https://example.com", "Read https://example.com")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(words).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val color = layouts.single().layoutInput.style.color
+            assertNotEquals(words, Color.Black, color)
+            assertEquals(words, content, color)
+        }
     }
 
     @Test fun explanationOnlyMatchesHaveAVisibleFirstPostExcerptAndUseAllConditions() {
