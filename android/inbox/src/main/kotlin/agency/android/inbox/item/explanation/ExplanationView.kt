@@ -39,7 +39,8 @@ private fun BackgroundView(background: Background, words: InboxWords) {
             BackgroundHeading(words.text("explanation.terms"))
             background.terms.forEach {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ExplanationHeading(it.term, MaterialTheme.typography.labelMedium)
+                    // A term is drawn as the other background headings are, muted; it may hold an address, so it is linked text.
+                    ExplanationText(it.term, style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
                     ExplanationText(it.meaning, style = MaterialTheme.typography.bodyMedium)
                 }
             }
