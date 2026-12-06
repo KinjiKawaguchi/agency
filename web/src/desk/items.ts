@@ -96,9 +96,13 @@ export function situationOf(teams: readonly Team[], items: readonly DeskItem[]):
   }
 }
 
-/** The key that should be open: the current one if it is still on the desk, else the first. */
+/**
+ * The key that should be open: the one that is named if it is on the desk, the first when none is named, and none when the one that is named is not there. A link or a notification
+ * names one request; when it is not on the desk (it was decided, or it never waited for the viewer) another request is not opened in its place, as the viewer would answer that one.
+ */
 export function resolveSelection(items: readonly DeskItem[], selected: string | undefined): string | undefined {
-  return items.some((item) => item.key === selected) ? selected : items[0]?.key
+  if (selected === undefined) return items[0]?.key
+  return items.some((item) => item.key === selected) ? selected : undefined
 }
 
 /**
