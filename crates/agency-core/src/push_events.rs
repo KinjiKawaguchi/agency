@@ -118,7 +118,7 @@ pub(crate) const REPLIES_CONSIDERED: usize = crate::push::NOTIFIED_KEPT / 2;
 /// reply: the agent answered, and the conversation shows it held. The notice names the agent by the label its team
 /// gives (none when the node hides titles or does not know it), and never carries the reply's text.
 pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
-    // Oldest first, as `replies_for` gives them.
+    // Oldest first, as `replies_for` gives them. // measured
     let replies = crate::conversations::replies_for(node)?;
     let newest = replies.len().saturating_sub(REPLIES_CONSIDERED);
     let mut candidates = vec![];

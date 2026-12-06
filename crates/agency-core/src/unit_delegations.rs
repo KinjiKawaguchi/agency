@@ -205,7 +205,7 @@ pub struct HeldKey {
 /// Suspends, on this node when it is the root's, every agent-held delegation of an org it holds whose key is `key`: the
 /// key of a grant that was revoked is lost or feared lost, and the grant is the node's own and ends nothing in the org.
 pub fn suspend_delegations_of_key(node: &Node, key: &PublicKey) -> Result<Vec<HeldKey>> {
-    let mut held = vec![];
+    let mut held = vec![]; // measured
     for doc in node.store().read_orgs()? {
         for delegation in doc
             .body

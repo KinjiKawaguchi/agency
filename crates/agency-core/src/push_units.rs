@@ -90,7 +90,7 @@ fn candidate(
 /// The agents' versions of the orgs this node's account is the root of, by the key of their unit, hour and kind: the first
 /// of each group.
 pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
-    let account = node.account();
+    let account = node.account(); // measured
     let since = node.now() - Duration::hours(WITHIN_HOURS);
     let mut told = BTreeSet::new();
     let mut found = vec![];

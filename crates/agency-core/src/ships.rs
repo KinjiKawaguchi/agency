@@ -92,7 +92,7 @@ pub(crate) fn remember(
 /// Remembers the ship days of every org the node's account belongs to. It runs in the node's own loop, so
 /// that an epic that shipped while nobody read is not lost when its team's view lets it go.
 pub async fn record_all(node: &Node) -> Result<()> {
-    let account = node.account();
+    let account = node.account(); // measured
     for doc in node
         .store()
         .read_orgs()?

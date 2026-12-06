@@ -323,7 +323,7 @@ fn unbound_policy(
 /// members of the orgs the node holds, so it stays as small as they are, and a member who leaves and comes back
 /// starts without it. Called whenever a definition is kept (`push_devices::keep_org`); when the orgs cannot all be read nothing is forgotten.
 pub(crate) fn drop_departed_readers(node: &Node) -> crate::error::Result<()> {
-    let members: std::collections::BTreeSet<Id> = node
+    let members: std::collections::BTreeSet<Id> = node // measured
         .store()
         .read_orgs()?
         .iter()
