@@ -400,6 +400,22 @@ button.inbox-card:hover {
 }
 
 /* A notice is a thin left rule in its colour. */
+/* A team whose requests could not be read: its name and the shared line of a failed team, above the requests of the others. */
+.inbox-unread-teams {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.inbox-unread-team {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0 4px 12px;
+  border-left: 3px solid var(--hold);
+}
+
 .inbox-failed {
   display: flex;
   flex-direction: column;
