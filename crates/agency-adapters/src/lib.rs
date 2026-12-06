@@ -16,6 +16,7 @@ pub mod checked_url;
 pub mod client_api;
 mod conversation_files;
 mod data_format;
+mod device_request_files;
 pub mod diagnostics;
 mod durable_write;
 pub mod files;

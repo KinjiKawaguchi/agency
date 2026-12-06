@@ -251,6 +251,14 @@ pub trait DeviceRequestStore {
     /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
     /// holds it (the node that serves, which never stalls on a holder that is alive).
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The first-device approvals this node took (`devices::first_device`), by the digest of each one's signed body,
+    /// with when it was taken; written under the same lock. No file is none taken; one that cannot be read or parsed is
+    /// an error, so that no approval passes for one not taken.
+    fn taken_approvals(&self) -> Result<std::collections::BTreeMap<String, String>>;
+    fn save_taken_approvals(
+        &self,
+        taken: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()>;
 }
 
 /// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there

@@ -25,7 +25,9 @@ use agency_proto::{
 use serde::{Deserialize, Serialize};
 
 mod first_device;
-pub use first_device::{approve_first_device, FirstDeviceCheck, Refused as FirstDeviceRefused};
+pub use first_device::{
+    approval_digest, approve_first_device, FirstDeviceCheck, Refused as FirstDeviceRefused,
+};
 
 /// How long a device request waits to be added.
 pub const REQUEST_SECONDS: i64 = 60 * 60;
@@ -162,6 +164,14 @@ fn is_label(label: &str) -> bool {
     agency_proto::org::label_ok_to_write(label)
 }
 
+/// What a writer of the device requests answers while another holds their lock.
+fn requests_busy() -> Error {
+    Error::new(
+        ErrorKind::Unavailable,
+        "the device requests are being changed by a command on this node; try again in a moment",
+    )
+}
+
 /// Records a device that asks to be added, and answers with its pairing code.
 pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRequest> {
     // The node's own terminal asks directly on its machine.
@@ -194,10 +204,7 @@ pub fn request_device_as(
     // From reading the requests to writing them back: a command of the CLI waits for another one, and the node that
     // serves never stalls on a holder that is alive.
     let Some(_requests) = node.store().lock_device_requests(!node.is_serving())? else {
-        return Err(Error::new(
-            ErrorKind::Unavailable,
-            "the device requests are being changed by a command on this node; try again in a moment",
-        ));
+        return Err(requests_busy());
     };
     let own = open_requests(node, &scope)?;
     let first = own.iter().find(|one| one.public_key == input.public_key);
