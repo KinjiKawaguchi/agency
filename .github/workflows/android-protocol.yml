@@ -55,6 +55,19 @@ jobs:
             printf 'GRADLE_USER_HOME=%s/gradle\n' "$RUNNER_TEMP"
             printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
           } >> "$GITHUB_ENV"
+      # The packages of the Android SDK install in the background from the start of the job, beside what restores and builds: the build packages first (the NDK,
+      # the platform, the build tools), which a step waits for before anything compiles; then the emulator and its 16 KB system image, and the boot of the
+      # emulator on one core, which Gradle's tasks run beside (two cores of four for the boot slowed every Gradle task by half). The runtime test at the end
+      # is the only one that needs the emulator: a step before it waits for the shell and fails if an install, KVM or the boot did.
+      - name: Start installing the Android packages and booting the emulator
+        run: |
+          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: the exit status of each part is what its status file holds
+          nohup setsid bash -c 'manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" > "$RUNNER_TEMP/sdk-install.log" 2>&1
+            echo $? > "$RUNNER_TEMP/sdk-install.status"
+            { "$manager" emulator "system-images;android-35;google_apis_ps16k;x86_64" && test -c /dev/kvm && sudo chmod 666 /dev/kvm && tools/runtime.sh boot; } \
+              > "$RUNNER_TEMP/emulator-boot.log" 2>&1
+            echo $? > "$RUNNER_TEMP/emulator-boot.status"' > /dev/null 2>&1 &
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -113,16 +126,12 @@ jobs:
           workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
           components: rustfmt,clippy
-      - name: Install Android build packages
+      - name: Wait for the Android build packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-      # The emulator and its 16 KB system image are for the runtime test at the end only: they download while Rust builds, the step after that waits
-      # for them and fails if their install did, and the emulator boots while Gradle builds the APKs.
-      - name: Start installing the emulator and its system image
-        run: |
-          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: its exit status is what the status file holds
-          nohup setsid bash -c '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;google_apis_ps16k;x86_64" \
-            > "$RUNNER_TEMP/emulator-install.log" 2>&1; echo $? > "$RUNNER_TEMP/emulator-install.status"' > /dev/null 2>&1 &
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/sdk-install.status" ]; do sleep 1; done'
+          tr '\r' '\n' < "$RUNNER_TEMP/sdk-install.log" | grep -v '^\[' | tail -n 3
+          test "$(cat "$RUNNER_TEMP/sdk-install.status")" = 0
       - name: Check the Rust boundary and build the native libraries
         if: steps.cached.outputs.hit != 'true'
         run: |
@@ -137,21 +146,8 @@ jobs:
           cp -a "$PROBE_OUTPUT_DIR/host-libs" "$PROBE_OUTPUT_DIR/generated" "$NATIVE_OUTPUT_DIR/host/"
           cp -a "$PROBE_OUTPUT_DIR/jniLibs" "$NATIVE_OUTPUT_DIR/android/"
           touch "$NATIVE_OUTPUT_DIR/host/complete" "$NATIVE_OUTPUT_DIR/android/complete"
-      - name: Wait for the emulator and its system image
-        run: |
-          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
-          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/emulator-install.status" ]; do sleep 2; done'
-          tr '\r' '\n' < "$RUNNER_TEMP/emulator-install.log" | grep -v '^\[' | tail -n 5
-          test "$(cat "$RUNNER_TEMP/emulator-install.status")" = 0
-      - name: Enable KVM on the disposable hosted runner
-        run: |
-          test -c /dev/kvm
-          sudo chmod 666 /dev/kvm
       - name: Test the host bindings
         run: python3 tools/build.py host
-      # It boots on one core while Gradle builds the APKs on the others: two cores of four for the boot slowed every Gradle task by half.
-      - name: Start the 16 KB emulator
-        run: tools/runtime.sh boot
       - name: Build both APK variants
         run: python3 tools/build.py android
       - name: Check size, ELF and ZIP alignment, and rejection tests
@@ -160,6 +156,12 @@ jobs:
           python3 tools/test_measure.py
           shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
           tools/test_install_retry.sh
+      - name: Wait for the emulator to be started
+        run: |
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/emulator-boot.status" ]; do sleep 1; done'
+          tr '\r' '\n' < "$RUNNER_TEMP/emulator-boot.log" | grep -v '^\[' | tail -n 5
+          test "$(cat "$RUNNER_TEMP/emulator-boot.status")" = 0
       - name: Load and call JNA and Rust on 16 KB Android
         run: tools/runtime.sh test
       - name: Keep measurements and test reports
