@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""Keeps the newest entry of each Rust and Gradle cache and deletes the older ones (agency#2400).
+"""Keeps the newest entry of each cache that saves a new one per change and deletes the older ones; says what is left and fails over a budget (agency#2400).
 
-    prune_caches.py --repo OWNER/NAME [--keep 1] [--dry-run]
+    prune_caches.py --repo OWNER/NAME [--keep 1] [--budget-gb 8] [--dry-run]
 
-rust-cache saves a new entry for each hash of the lock files and the environment, and the Gradle caches (`cache-on-main`, setup-java) a new one for each hash of the Gradle
-files; none of them deletes the old ones: GitHub removes them only when the repository's caches pass 10 GB, oldest read first, and takes whatever is oldest, not what is of no
-use. A Cargo.lock that changes twice a day fills the limit with generations nobody reads. A pull request or a train builds on a merge with today's main, so it restores the
-newest entry of its kind (its own key, or the newest of the key's prefix); the second one serves only a run on an older main. For each Rust cache (a key
-`v0-rust-<job>-<os>-<arch>-<hash>-<hash>`) and each Gradle cache (`android-<job>-gradle|wrapper-<os>-<arch>-<hash>`, `setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`) on each ref,
-the newest `--keep` entries are kept; the rest are deleted. Other caches are not touched. A cache that is gone already (404) is not an error.
+rust-cache saves a new entry for each hash of the lock files and the environment, the Gradle caches (`cache-on-main`, setup-java) a new one for each hash of the Gradle
+files, and the others a new one for each version, week or hash in their key; none of them deletes the old ones: GitHub removes them only when the repository's caches pass
+10 GB, oldest read first, and takes whatever is oldest, not what is of no use. A Cargo.lock that changes twice a day fills the limit with generations nobody reads. A pull
+request or a train builds on a merge with today's main, so it restores the newest entry of its kind (its own key, or the newest of the key's prefix); the second one serves only
+a run on an older main. For each Rust cache (a key `v0-rust-<job>-<os>-<arch>-<hash>-<hash>`), each Gradle cache (`android-<job>-gradle|wrapper-<os>-<arch>-<hash>`,
+`setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`), and the caches of `apple-package`, `robolectric-sdk`, `kani-build` and the native outputs (`android-native-host|android-<hash>`:
+two are kept, they are a megabyte a generation) on each ref, the newest `--keep` entries are kept; the rest are deleted. Other caches are not touched. A cache that is gone
+already (404) is not an error.
+
+It never deletes the newest entry of a kind to make room: that is the entry the next run restores. What is left is listed by kind, and the run fails when it is over the budget
+(8 GB of the 10 the repository has, so that a generation or two of the big ones fit before the next run of this): a pull request that adds a cache shows up as a red run that
+names the biggest kinds, and not as GitHub evicting an entry that no run has read yet.
 """
 from __future__ import annotations
 
@@ -24,25 +30,55 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from github_api import Gh  # noqa: E402
 
 KEEP = 1
+BUDGET_GB = 8
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
 GRADLE_KEY = re.compile(
     r'^((?:android-(?:client|inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
 )
-KINDS = (RUST_KEY, GRADLE_KEY)
+APPLE_KEY = re.compile(r'^(apple-package-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]{16}-[0-9a-f]{64}-\d{4}-W\d{2}$')
+ROBOLECTRIC_KEY = re.compile(r'^(robolectric-sdk)-\d+-robolectric-\d+-i\d+$')
+KANI_KEY = re.compile(r'^(kani-build-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9][0-9.]*-\d{4}-W\d{2}$')
+NATIVE_KEY = re.compile(r'^(android-native-(?:host|android))-[0-9a-f]{24}$')
+# Each kind with the least it keeps: the native outputs are a megabyte a generation, and a pull request on an older main may still read the one before.
+KINDS = ((RUST_KEY, 1), (GRADLE_KEY, 1), (APPLE_KEY, 1), (ROBOLECTRIC_KEY, 1), (KANI_KEY, 1), (NATIVE_KEY, 2))
+
+
+def kind_of(cache: dict) -> tuple[str, int] | None:
+    """The kind of a cache that is pruned (its key without what changes from one generation to the next) and the least of the kind that stays."""
+    key = cache.get('key', '')
+    return next(((match.group(1), least) for kind, least in KINDS if (match := kind.match(key))), None)
 
 
 def stale(caches: list[dict], keep: int = KEEP) -> list[dict]:
-    """The Rust and Gradle caches to delete: on each ref, all but the `keep` newest of each kind (the key without its hash)."""
+    """The caches to delete: on each ref, all but the `keep` newest of each kind (more for a kind that keeps more at least)."""
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    least: dict[tuple[str, str], int] = {}
     for cache in caches:
-        found = next((match for kind in KINDS if (match := kind.match(cache.get('key', '')))), None)
+        found = kind_of(cache)
         if found:
-            groups[(found.group(1), cache.get('ref', ''))].append(cache)
+            group = (found[0], cache.get('ref', ''))
+            groups[group].append(cache)
+            least[group] = found[1]
     older = []
-    for group in groups.values():
-        newest_first = sorted(group, key=lambda one: (one['created_at'], one['id']), reverse=True)
-        older.extend(newest_first[keep:])
+    for group, members in groups.items():
+        newest_first = sorted(members, key=lambda one: (one['created_at'], one['id']), reverse=True)
+        older.extend(newest_first[max(keep, least[group]):])
     return sorted(older, key=lambda one: one['id'])
+
+
+def family_of(cache: dict) -> str:
+    """The name a cache has in the table of what is left: its kind, or its key with every long hash cut out."""
+    found = kind_of(cache)
+    return found[0] if found else re.sub(r'[0-9a-f]{16,}', '<hash>', cache.get('key', ''))
+
+
+def table(caches: list[dict]) -> list[str]:
+    """What is left, one line for each kind, the biggest first: its size, how many entries it has, its name."""
+    sizes: dict[str, list[int]] = defaultdict(list)
+    for cache in caches:
+        sizes[family_of(cache)].append(cache['size_in_bytes'])
+    rows = sorted(sizes.items(), key=lambda row: -sum(row[1]))
+    return [f'{sum(sizes_of) / 1048576:8.0f} MB  {len(sizes_of):2d}  {name}' for name, sizes_of in rows]
 
 
 def delete(gh: Gh, repo: str, cache: dict) -> bool:
@@ -60,10 +96,23 @@ def describe(cache: dict) -> str:
     return f"{cache['key']} ({cache['ref']}, {round(cache['size_in_bytes'] / 1048576)} MB, saved {cache['created_at']})"
 
 
+def over_budget(left: list[dict], budget_gb: float) -> bool:
+    """Prints what is left by kind and against the budget; true when it is over."""
+    total = sum(cache['size_in_bytes'] for cache in left)
+    print('left, by kind (size, entries):')
+    print('\n'.join(table(left)))
+    print(f'{len(left)} caches left, {total / 1073741824:.2f} GB of a budget of {budget_gb:g} GB')
+    if total <= budget_gb * 1073741824:
+        return False
+    print(f'over the budget by {total / 1073741824 - budget_gb:.2f} GB: the newest entry of a kind is never deleted, so a cache has to shrink (the biggest kinds are first in the table)')
+    return True
+
+
 def main(argv: list[str], gh: Gh | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--repo', required=True)
     parser.add_argument('--keep', type=int, default=KEEP)
+    parser.add_argument('--budget-gb', type=float, default=BUDGET_GB)
     parser.add_argument('--dry-run', action='store_true')
     arguments = parser.parse_args(argv)
     if arguments.keep < 1:
@@ -79,7 +128,8 @@ def main(argv: list[str], gh: Gh | None = None) -> int:
     if arguments.dry_run:
         freed = sum(cache['size_in_bytes'] for cache in doomed)
     print(f"{len(doomed)} of {len(caches)} caches {'would go' if arguments.dry_run else 'processed'}, {freed / 1073741824:.2f} GB")
-    return 0
+    gone = {cache['id'] for cache in doomed}
+    return 1 if over_budget([cache for cache in caches if cache['id'] not in gone], arguments.budget_gb) else 0
 
 
 if __name__ == '__main__':
