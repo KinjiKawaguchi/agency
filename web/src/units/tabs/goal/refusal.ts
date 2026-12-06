@@ -1,5 +1,5 @@
-import type { Reading } from '../api/outcomesApi'
-import type { Messages } from '../i18n/en'
+import type { Reading } from '../../../api/outcomesApi'
+import type { Messages } from '../../../i18n/en'
 
 /**
  * What a reading says when it has no numbers: why, and what is missing. `ready` has none to say. A state that needs a

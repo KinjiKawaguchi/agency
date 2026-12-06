@@ -164,11 +164,13 @@ describe('entering a number', () => {
     expect(outcomes.length).toBeGreaterThan(0)
     const readAt = outcomes.map((query) => query.state.dataUpdatedAt)
     const chartAt = client.getQueryState(['org-chart', 'acme'])?.dataUpdatedAt
+    // The tab reads the readings itself, so they are read again at once and are not left marked: that they were read again is the test.
+    const readingsAt = client.getQueryState(['readings', 'acme'])?.dataUpdatedAt
     await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
     await user.type(kpi.getByLabelText('Number'), '45')
     await user.click(kpi.getByRole('button', { name: 'Save' }))
     await screen.findByText(/^Saved 45%/)
-    expect(client.getQueryState(['readings', 'acme'])?.isInvalidated).toBe(true)
+    await waitFor(() => expect(client.getQueryState(['readings', 'acme'])?.dataUpdatedAt).not.toBe(readingsAt))
     expect(client.getQueryState(['number-history', 'acme', 'activation'])?.isInvalidated).toBe(true)
     expect(client.getQueryState(['number-history', 'acme', 'revenue'])?.isInvalidated).toBe(false)
     await waitFor(() => expect(outcomes.map((query) => query.state.dataUpdatedAt)).not.toEqual(readAt))
