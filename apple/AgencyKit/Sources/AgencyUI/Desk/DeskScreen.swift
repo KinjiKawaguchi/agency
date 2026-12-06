@@ -219,7 +219,7 @@ public struct DeskScreen: View {
     /// edge and not the list being read. A read that failed has its own block, so the line is not drawn with it.
     @ViewBuilder
     private var noticeLine: some View {
-        if case .failed = store.loading {
+        if case .failed = store.readEnd {
             EmptyView()
         } else if let line = InboxNotice(teams: store.teams) {
             InboxNoticeLine(notice: line)
