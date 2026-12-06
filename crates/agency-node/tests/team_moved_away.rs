@@ -49,7 +49,7 @@ async fn an_envelope_made_after_the_team_moved_away_is_refused_and_applies_nothi
     assert_eq!(refused.code, Some(RefusalCode::TeamMovedAway));
     assert!(refused.message.contains(ELSEWHERE), "{refused:?}");
     assert!(memory.lock().unwrap().applied.is_empty(), "nothing was applied");
-    assert!(!alice.node.store().is_applied(&envelope_id));
+    assert!(!alice.node.store().is_applied(&envelope_id).unwrap());
 }
 
 #[tokio::test]
