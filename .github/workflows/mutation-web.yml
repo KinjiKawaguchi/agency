@@ -1,8 +1,9 @@
 name: mutation-web
 
 # Mutation testing of the web client's lines a pull request changes (agency#1736): Stryker puts each of those lines wrong, one at a time, and the
-# tests must fail; the summary of the run names the mutants they let through. It reports and does not block: no check here is required, and a
-# survivor never stops a merge. web/scripts/mutate-diff.ts says how a run is set.
+# tests must fail; the summary of the run names the mutants they let through. A survivor, or changed lines no test runs, makes the check red
+# (MUTATION_BLOCKING), so that the red check is the answer "not constrained" for whoever reads it, as in mutation-rust.yml. No check here is required
+# and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. web/scripts/mutate-diff.ts says how a run is set.
 #
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
@@ -60,4 +61,5 @@ jobs:
         env:
           MUTATION_BASE: origin/${{ github.base_ref || github.event.repository.default_branch }}
           MUTATION_MOST_LINES: 120
+          MUTATION_BLOCKING: 1
         run: node scripts/mutate-diff.ts
