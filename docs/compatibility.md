@@ -58,6 +58,8 @@ Rollout of `/fed/v2`:
 
    The node checks the second condition and, until it holds, says on its terminal which peers still speak only v1.
 
+**Joining by an invite: the root key's node is at this release or later.** A node of this release sends the invite code of its definition read in the header `x-agency-invite-code`, never in the query string (a proxy or a log that keeps URLs would keep the code). The root key's node of this release takes the header, and the query too until 2027-02-01, so a joiner of an earlier release still joins through it. A root key's node of an earlier release reads only the query, so it refuses a joiner of this release: the owner updates that node first. A joiner does not send the query as a fallback, since that would put the code in the URL again.
+
 ## Signed data
 
 The org definition, decision envelopes, device changes, join requests, and signed reads are signed over `agency/v1/<kind>\n` and canonical JSON.
