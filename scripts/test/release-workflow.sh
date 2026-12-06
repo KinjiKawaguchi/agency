@@ -190,6 +190,28 @@ spawn broken "android-release.yml does not resolve the commit" android-release.y
 spawn broken "the Linux builds check out the tag by a bare name" release.yml '/^  linux:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "release.yml checks out a ref made from inputs.tag"
 spawn broken "the Linux builds check out another commit" release.yml '/^  linux:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'linux' job of release.yml does not check out the commit that resolve-ref.yml named"
 spawn broken "the attach job checks out the tag by a bare name" release.yml '/^  attach:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ inputs.tag }}|' "release.yml checks out a ref made from inputs.tag"
+# The Linux checkout has no tag, and a release's Debian package reads its version from the tag at HEAD.
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the Linux job does not fetch the tag" release.yml 's|git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"|true|' "does not fetch the release's tag"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "only a comment fetches the tag" release.yml 's|^\( *\)git fetch --no-tags --depth=1 origin|\1# git fetch --no-tags --depth=1 origin|' "does not fetch the release's tag"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the tag is fetched after the Debian package is made" release.yml '/^  linux:/,/^  sbom:/ {/git fetch --no-tags --depth=1 origin/d; s|^\( *\)scripts/release/debian-package.sh.*$|&\n\1git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"|}' "does not fetch the release's tag"
+spawn broken "the Debian package is not made" release.yml 's|scripts/release/debian-package.sh|true|' "does not make the Debian package"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the fetched tag is not checked against the commit" release.yml 's|\[ "$tagged" = "$SHA" \]|true|' "does not check that the tag it fetched names the commit"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the tag is written into the fetch" release.yml 's|"+refs/tags/$TAG:refs/tags/$TAG"|"+refs/tags/${{ inputs.tag }}:refs/tags/${{ inputs.tag }}"|' "pass it through the environment"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "the fetch does not take the tag from the environment" release.yml '/^  linux:/,/^  sbom:/ s|TAG: ${{ inputs.tag }}|TAG: v0.0.0|' "does not take the tag it fetches from the environment"
+# A release's files are attached once, by a run from main.
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "a run with a tag from another branch goes on" release.yml 's|\[ "$REF" = refs/heads/main \]|true|' "does not refuse a run with a tag that is not from main"
+# shellcheck disable=SC2016  # the text of the workflow
+spawn broken "a release that has files is built again" release.yml 's|\[ "$files" -eq 0 \]|true|' "does not refuse a release that already has files"
+spawn broken "the release check may write" release.yml '/^  unattached:/,/^  resolve:/ s|contents: read|contents: write|' "'unattached' job of release.yml has permissions other than exactly 'contents: read'"
+spawn broken "the builds do not wait for the release check" release.yml '/^  resolve:/,/^  linux:/ {/needs: unattached/d}' "does not wait for the 'unattached' job"
+spawn broken "a run by hand takes no tag" release.yml '/^  workflow_dispatch:/,/^  workflow_call:/ {/^    inputs:/d;/^      tag:/d;/^        /d}' "has no 'tag' input"
 spawn broken "the SBOMs are not made for the named commit" release.yml 's|sha: ${{ needs.resolve.outputs.sha }}|sha: ""|' "does not pass the commit that resolve-ref.yml named to sbom.yml"
 spawn broken "the SBOM job checks out the tag by a bare name" sbom.yml 's|ref: ${{ inputs.sha \|\| github.sha }}|ref: ${{ inputs.tag \|\| github.sha }}|' "sbom.yml checks out a ref made from inputs.tag"
 spawn broken "the SBOM job ignores the commit it was given" sbom.yml 's|ref: ${{ inputs.sha \|\| github.sha }}|ref: ${{ github.sha }}|' "does not check out the commit it was given"
