@@ -1,4 +1,4 @@
-import { counts, exitCodeOf, judgement, summary, survivorsOf, untestedSummary, type MutantReport, type Report } from './survivors'
+import { counts, exitCodeOf, FIRST_RUN_TIMED_OUT, judgement, summary, survivorsOf, unfinishedSummary, untestedSummary, type MutantReport, type Report } from './survivors'
 
 const mutant = (status: string, line: number, replacement: string, columns: [number, number] = [5, 12]): MutantReport => ({
   mutatorName: 'ConditionalExpression',
@@ -50,7 +50,7 @@ describe('what a mutation run found', () => {
   it('says every mutant was caught when none survived, and how many lines were mutated', () => {
     const text = summary({ files: { 'src/a.ts': { source, mutants: [mutant('Killed', 2, 'false')] } } }, { lines: 12, leftOut: 0 })
     expect(text).toBe(
-      "### Mutation testing of the web client's changed lines (report only)\n\n12 changed lines were mutated: 1 mutants, 0 survived (0 on lines no test runs).\n\nEvery mutant was caught by a test.\n",
+      "### Mutation testing of the web client's changed lines\n\n12 changed lines were mutated: 1 mutants, 0 survived (0 on lines no test runs).\n\nEvery mutant was caught by a test.\n",
     )
   })
 
@@ -62,8 +62,8 @@ describe('what a mutation run found', () => {
     expect(text).toContain('**41 more changed lines were not mutated:** a run looks at the first 300.')
     expect(text).toContain('// Stryker disable next-line all: why')
     expect(text).toContain('`false`\n- `src/talk/b.ts:3`')
-    expect(text.startsWith("### Mutation testing of the web client's changed lines (report only)\n\n")).toBe(true)
-    expect(text).toContain('(report only)\n\n300 changed lines were mutated')
+    expect(text.startsWith("### Mutation testing of the web client's changed lines\n\n")).toBe(true)
+    expect(text).toContain("changed lines\n\n300 changed lines were mutated")
     expect(text).toContain('(1 on lines no test runs).\n\n**41 more')
     expect(text).toContain('first 300.\n\nA survivor is a change to the line that no test notices')
   })
@@ -74,10 +74,31 @@ describe('what a mutation run found', () => {
   })
 })
 
+describe('which tests the mutants were put to', () => {
+  const caught: Report = { files: { 'src/talk/a.ts': { source, mutants: [mutant('Killed', 2, 'false')] } } }
+
+  it('says nothing about the tests when Stryker chose them itself', () => {
+    expect(summary(caught, { lines: 3, leftOut: 0 })).not.toContain('nearest')
+  })
+
+  it('says how many test files the mutants were put to, and that they are the nearest ones', () => {
+    expect(summary(caught, { lines: 3, leftOut: 0, testFiles: 2, untested: [] })).toContain('put to the 2 test files nearest to the changed files')
+  })
+
+  it('names the changed files that no chosen test reaches, so that a survivor there is read for what it is', () => {
+    const text = summary(caught, { lines: 3, leftOut: 0, testFiles: 1, untested: ['src/talk/a.ts', 'src/talk/b.ts'] })
+    expect(text).toContain('No test is near `src/talk/a.ts`, `src/talk/b.ts`, so its mutants are not put to one.')
+  })
+
+  it('names the untested files even when it says nothing of the chosen ones', () => {
+    expect(summary(caught, { lines: 3, leftOut: 0, untested: ['src/talk/a.ts'] })).toContain('No test is near `src/talk/a.ts`')
+  })
+})
+
 describe('when no test imports a changed file', () => {
   it('names the files and says no mutant of them can be caught', () => {
     expect(untestedSummary(['src/perf/band.ts'], { lines: 4, leftOut: 0 })).toBe(
-      "### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the 4 changed lines: no test file imports the file, so no mutant of them can be caught.\n\n- `src/perf/band.ts`\n",
+      "### Mutation testing of the web client's changed lines\n\nNo test runs any of the 4 changed lines: no test file imports the file, so no mutant of them can be caught.\n\n- `src/perf/band.ts`\n",
     )
   })
 
@@ -115,7 +136,7 @@ describe('a run that judged no mutant', () => {
   it('says so for lines with nothing to put wrong, and never that every mutant was caught', () => {
     const text = summary(only(), { lines: 3, leftOut: 0 })
     expect(text).toBe(
-      "### Mutation testing of the web client's changed lines (report only)\n\n**No mutant was judged:** the 3 changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.\n",
+      "### Mutation testing of the web client's changed lines\n\n**No mutant was judged:** the 3 changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.\n",
     )
     expect(text).not.toContain('caught by a test')
   })
@@ -125,5 +146,25 @@ describe('a run that judged no mutant', () => {
     expect(text).toContain('**No mutant was judged:** Stryker made 3 mutants and none of them could be put to a test (2 CompileError, 1 Ignored): the run is at fault, not the lines.')
     expect(text).toContain('\n\n**7 more changed lines were not mutated:** a run looks at the first 5.\n')
     expect(text).not.toContain('caught by a test')
+  })
+})
+
+describe('a run that ended without a report', () => {
+  it('says no mutant was judged, with the exit status', () => {
+    const text = unfinishedSummary(1, 'something else')
+    expect(text).toContain("### Mutation testing of the web client's changed lines")
+    expect(text).toContain('**No mutant was judged:** Stryker did not finish (exit 1)')
+    expect(text).toContain('the log of the run says why')
+    expect(text).not.toContain('dryRunTimeoutMinutes')
+  })
+
+  it('names the limit on the first run of the tests when Stryker says that ran out of time', () => {
+    const text = unfinishedSummary(1, `12:00:00 (1) ERROR DryRunExecutor ${FIRST_RUN_TIMED_OUT}!`)
+    expect(text).toContain('took longer than `dryRunTimeoutMinutes` in `web/stryker.config.json` allows')
+    expect(text).not.toContain('the log of the run says why')
+  })
+
+  it('matches the words Stryker prints', () => {
+    expect(FIRST_RUN_TIMED_OUT).toBe('Initial test run timed out')
   })
 })

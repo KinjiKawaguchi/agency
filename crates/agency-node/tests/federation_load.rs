@@ -218,7 +218,8 @@ async fn orgs_of(shape: &Shape) -> Org {
 fn replicas(reader: &Running) -> Vec<(TeamPlace, Option<agency_core::views::Replica>)> {
     let store = reader.node.store();
     store
-        .orgs()
+        .read_orgs()
+        .unwrap()
         .iter()
         .flat_map(|doc| {
             doc.body

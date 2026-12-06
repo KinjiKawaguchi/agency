@@ -3,7 +3,7 @@ import Foundation
 
 /// What a reader who knows nothing of the team needs to decide, written by the one who asks, as plain data the app draws itself (`docs/protocol.md`,
 /// "Rich requests"; the capability `richRequests`): a summary, the background, and parts from a closed catalog. Every text is the author's, shown with its hidden
-/// characters replaced, and never read as Markdown or HTML or made a link.
+/// characters replaced, and never read as Markdown or HTML (a web address in a free text is a link where it is drawn, `AuthoredText`).
 public struct Explanation: Decodable, Equatable, Sendable {
     /// One sentence: what is to be decided (no line break: it is shown as `?`).
     @Shown public private(set) var summary: String

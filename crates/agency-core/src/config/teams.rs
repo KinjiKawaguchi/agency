@@ -61,14 +61,37 @@ impl TalkSettings {
     }
 }
 
-/// The custodies a device may have to write to a team's agents when the team says nothing: the hardware only.
-pub const DEFAULT_TALK_CUSTODY: [agency_proto::Custody; 1] = [agency_proto::Custody::Hardware];
+use agency_proto::team_talk::DEFAULT_TALK_CUSTODY;
+
+/// A list of custodies as `config.json` and the definition write it: `["hardware", "browser"]`.
+pub fn custody_words(custody: &[agency_proto::Custody]) -> String {
+    let names: Vec<String> = custody
+        .iter()
+        .map(|one| {
+            let name = match one {
+                agency_proto::Custody::Hardware => "hardware",
+                agency_proto::Custody::Browser => "browser",
+                agency_proto::Custody::File => "file",
+            };
+            format!("\"{name}\"")
+        })
+        .collect();
+    format!("[{}]", names.join(", "))
+}
 
 impl HostedTeam {
-    /// The custodies a device may have to write to this team's agents: the default (`DEFAULT_TALK_CUSTODY`, the hardware
-    /// only) when the team says nothing, or why its setting takes none. A setting that is wrong turns messages off for
-    /// this team only, and never stops the node, which serves everything else.
-    pub fn talk_custody(&self) -> Result<Vec<agency_proto::Custody>, String> {
+    /// The custodies a device may have to write to this team's agents. The org's definition says it when it sets the
+    /// team's `talk` (`units[].team.talk`, the root's alone); this node's own `talk` is read only while it does not, and
+    /// gives the default (`DEFAULT_TALK_CUSTODY`, the hardware only) when it says nothing too. Without the definition at
+    /// hand (`None`), the node's own setting. Otherwise, why the node's setting takes none: a setting that is wrong
+    /// turns messages off for this team only, and never stops the node, which serves everything else.
+    pub fn talk_custody(
+        &self,
+        definition: Option<&agency_proto::OrgDefinition>,
+    ) -> Result<Vec<agency_proto::Custody>, String> {
+        if let Some(set) = definition.and_then(|definition| definition.talk_custody(&self.team)) {
+            return Ok(set);
+        }
         match &self.talk {
             None => Ok(DEFAULT_TALK_CUSTODY.to_vec()),
             Some(talk) => talk
@@ -77,9 +100,27 @@ impl HostedTeam {
         }
     }
 
-    /// Why messages to this team's agents are off, when its `talk` setting is wrong: for the log and `agency status`.
-    pub fn talk_problem(&self) -> Option<String> {
-        self.talk_custody().err()
+    /// Why messages to this team's agents are off, when the setting read is wrong: for the log and `agency status`.
+    pub fn talk_problem(&self, definition: Option<&agency_proto::OrgDefinition>) -> Option<String> {
+        self.talk_custody(definition).err()
+    }
+
+    /// This node's own `talk` when the org's definition sets the team's and the two differ: it is not read, and
+    /// `agency status` says so, so that the owner takes it out.
+    pub fn talk_overridden(
+        &self,
+        definition: Option<&agency_proto::OrgDefinition>,
+    ) -> Option<String> {
+        let set = definition?.talk_custody(&self.team)?;
+        let own = self.talk.as_ref()?;
+        (own.custody != set).then(|| {
+            format!(
+                "teams {}/{} talk.custody in config.json is not read: the org's definition says {}",
+                self.org,
+                self.team,
+                custody_words(&set)
+            )
+        })
     }
 
     /// The same team, taking messages from devices of these custodies.
@@ -212,6 +253,8 @@ impl RuntimeCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agency_proto::org::{Root, TeamPlace};
+    use agency_proto::{AccountKey, Custody, OrgDefinition};
 
     fn id(raw: &str) -> Id {
         Id::parse(raw).unwrap()
@@ -225,5 +268,95 @@ mod tests {
         assert_eq!(team.addressee(None), &id("alice"));
         assert_eq!(team.addressee(Some("reviewer")), &id("bob"));
         assert_eq!(team.addressee(Some("someone-else")), &id("alice"));
+    }
+
+    fn team_saying(custody: Option<Vec<Custody>>) -> HostedTeam {
+        let runtime = RuntimeCommand::of(vec!["true".into()]);
+        let team = HostedTeam::new(id("acme"), id("app"), id("alice"), runtime);
+        custody.map_or(team.clone(), |custody| team.with_talk_custody(custody))
+    }
+
+    /// acme in units, its team `app` with `custody` as its `talk` (`None`: no `talk`).
+    fn definition_saying(custody: Option<Vec<Custody>>) -> OrgDefinition {
+        let root = Root::new(id("alice"), AccountKey::from_seed([1; 32]).public());
+        let flat = OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            root,
+            "2026-11-24T12:00:00Z".into(),
+        )
+        .with_teams(vec![TeamPlace::new(
+            id("app"),
+            "App",
+            "https://one.example.com",
+        )]);
+        let mut org = agency_proto::org_units::lift(&flat).unwrap();
+        let at = org.units().position(|unit| unit.id == id("app")).unwrap();
+        org.units_mut()[at] = org.units_mut()[at].clone().with_talk_custody(custody);
+        org
+    }
+
+    #[test]
+    fn custodies_are_written_as_config_and_the_definition_write_them() {
+        assert_eq!(custody_words(&[]), "[]");
+        assert_eq!(custody_words(&[Custody::Hardware]), r#"["hardware"]"#);
+        assert_eq!(
+            custody_words(&[Custody::Hardware, Custody::Browser]),
+            r#"["hardware", "browser"]"#
+        );
+        assert_eq!(custody_words(&[Custody::File]), r#"["file"]"#);
+    }
+
+    #[test]
+    fn a_node_setting_the_definition_overrides_is_named_with_the_definitions_words() {
+        let team = team_saying(Some(vec![Custody::Hardware, Custody::Browser]));
+        let definition = definition_saying(Some(vec![Custody::Hardware]));
+        assert_eq!(
+            team.talk_overridden(Some(&definition)),
+            Some(
+                r#"teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]"#
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn a_node_setting_is_not_named_when_it_agrees_or_there_is_nothing_to_override() {
+        let browsers = vec![Custody::Hardware, Custody::Browser];
+        let agreeing = definition_saying(Some(browsers.clone()));
+        assert_eq!(
+            team_saying(Some(browsers.clone())).talk_overridden(Some(&agreeing)),
+            None,
+            "the same list"
+        );
+        assert_eq!(
+            team_saying(Some(browsers.clone())).talk_overridden(Some(&definition_saying(None))),
+            None,
+            "the definition sets nothing, so the node's is the one read"
+        );
+        assert_eq!(
+            team_saying(Some(browsers)).talk_overridden(None),
+            None,
+            "no definition at hand"
+        );
+        assert_eq!(
+            team_saying(None).talk_overridden(Some(&agreeing)),
+            None,
+            "the node says nothing"
+        );
+    }
+
+    #[test]
+    fn a_wrong_setting_is_a_problem_and_a_right_one_or_none_is_not() {
+        let wrong = team_saying(Some(vec![Custody::Hardware, Custody::File]));
+        let problem = wrong.talk_problem(None).unwrap();
+        assert!(problem.contains("teams acme/app talk"), "{problem}");
+        assert!(problem.contains("custody lists file"), "{problem}");
+        assert_eq!(team_saying(None).talk_problem(None), None);
+        assert_eq!(
+            wrong.talk_problem(Some(&definition_saying(Some(vec![Custody::Hardware])))),
+            None,
+            "the definition's setting is read instead"
+        );
     }
 }

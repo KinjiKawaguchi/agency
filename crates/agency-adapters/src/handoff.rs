@@ -57,8 +57,6 @@ const LINK_REFUSED: &str =
 /// `allowSchemeSignIn` says.
 const SCHEME_NEEDS_APPLE_APP: &str =
     "the custom scheme is the Apple app's way in, and this node names no Apple app (access.appId)";
-/// Why the state-only form is refused on a node that names no Apple app, the only one that sent it.
-const LEGACY_REFUSED: &str = "this node names no Apple app (access.appId)";
 pub(crate) const BAD_QUERY: &str = "the query must be state, challenge (43 base64url characters each) and via (link, scheme, or loopback and a port from 1024 to 65535)";
 /// The loopback callback's host: the IPv4 loopback address, never a name such as `localhost` (RFC 8252, 8.3).
 const LOOPBACK_HOST: &str = "127.0.0.1";
@@ -186,13 +184,6 @@ pub(crate) fn redirect(location: &str) -> Response {
     response
 }
 
-/// The form of the handoff before the code exchange: the query is exactly `state=<43>`. It is answered as
-/// before, with the token in the fragment, until the apps in use speak the exchange (deprecated, docs/protocol.md).
-fn legacy_state_of(uri: &Uri) -> Option<&str> {
-    let state = uri.query()?.strip_prefix("state=")?;
-    is_secret(state).then_some(state)
-}
-
 struct Pending {
     token: String,
     challenge: String,
@@ -289,41 +280,18 @@ pub(crate) async fn handoff(
     if !is_owner(&api, &identity) {
         return refuse(StatusCode::FORBIDDEN, "only the node's owner may sign in");
     }
-    let exchange = uri.query().and_then(handoff_of);
-    // The two forms exclude each other: the old one is exactly `state=<43>`, which has no `&`.
-    let legacy = legacy_state_of(&uri);
-    if exchange.is_none() && legacy.is_none() {
+    let Some((state, challenge, via)) = uri.query().and_then(handoff_of) else {
         return refuse(StatusCode::BAD_REQUEST, BAD_QUERY);
-    }
+    };
     let Some(token) = header_text(&headers, ACCESS_HEADER) else {
         return refuse(StatusCode::FORBIDDEN, "no Access token");
     };
-    match (exchange, legacy) {
-        (Some((state, challenge, via)), _) => {
-            if let Some(refusal) = refusal_of(config, via) {
-                return refuse(StatusCode::BAD_REQUEST, refusal);
-            }
-            match via {
-                Via::Loopback(port) => crate::loopback::page(state, challenge, port),
-                Via::Link | Via::Scheme => hand_over(&api, config, token, (state, challenge, via)),
-            }
-        }
-        (None, Some(state)) => {
-            if app_id(config).is_none() {
-                return refuse(StatusCode::BAD_REQUEST, LEGACY_REFUSED);
-            }
-            // Deprecated: the token travels in the fragment of the universal link. Logged in the node's log, with
-            // the node's time, so that it can be told when it was last used; the line holds no URL, no token and
-            // no state. The request comes from a browser session, which carries no app version.
-            (api.log)(
-                "the app handoff was used in its deprecated form (state only, no code exchange)",
-            );
-            redirect(&format!(
-                "https://{}{CALLBACK_PATH}#token={token}&state={state}",
-                config.public_host
-            ))
-        }
-        (None, None) => refuse(StatusCode::BAD_REQUEST, "no handoff"),
+    if let Some(refusal) = refusal_of(config, via) {
+        return refuse(StatusCode::BAD_REQUEST, refusal);
+    }
+    match via {
+        Via::Loopback(port) => crate::loopback::page(state, challenge, port),
+        Via::Link | Via::Scheme => hand_over(&api, config, token, (state, challenge, via)),
     }
 }
 

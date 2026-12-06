@@ -1,6 +1,8 @@
 //! The account's own reads: the session, what the node is, the account and its orgs, and its decisions.
-use super::{caller_of, is_owner_request, json_response, refuse, respond, Admitted, Route, Shared};
-use crate::server::status_of;
+use super::{
+    caller_of, is_owner_request, json_response, refuse, refuse_error, respond, Admitted, Route,
+    Shared,
+};
 use agency_core::about;
 use agency_core::client::{decision_entry, home_nodes, me};
 use agency_core::Error;
@@ -63,13 +65,16 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
     if let Admitted::Guest(guest) = &admitted {
         return respond(agency_core::guest_reads::me(&api.node, guest));
     }
-    let mut answer = me(&api.node);
+    let mut answer = match me(&api.node) {
+        Ok(answer) => answer,
+        Err(error) => return respond::<agency_proto::client::Me>(Err(error)),
+    };
     if is_owner_request(&api, &admitted) {
         let listed = home_nodes(&api.node.config()).0;
         answer.home_nodes = (!listed.is_empty()).then_some(listed);
         let held = match agency_core::pending_root::waiting(&api.node) {
             Ok(held) => held,
-            Err(error) => return refuse(status_of(error.kind), &error.message),
+            Err(error) => return refuse_error(&error),
         };
         answer.root_changes =
             (!held.is_empty()).then(|| held.iter().map(|one| one.as_ref_for_desk()).collect());
@@ -88,8 +93,11 @@ async fn get_decisions(
         Some(Ok(limit)) => Some(limit),
         Some(Err(_)) => return refuse(StatusCode::BAD_REQUEST, "limit must be a number"),
     };
-    let log = agency_core::client::decision_log_of(&api.node, &caller_of(&admitted), limit);
-    json_response(StatusCode::OK, &log)
+    respond(agency_core::client::decision_log_of(
+        &api.node,
+        &caller_of(&admitted),
+        limit,
+    ))
 }
 
 /// One decision of the account with where it is now, which a client that sent it reads until it is applied,

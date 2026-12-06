@@ -1,5 +1,4 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { flakyNode } from '../test/flakyNode'
 import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -10,7 +9,7 @@ import { createTestNode } from '../test/testDevice'
 
 const TEAM_VIEW = /\/teams\/app\/view$/
 
-const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Decisions/ }).textContent ?? ''
+const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Inbox/ }).textContent ?? ''
 
 async function held(path: string, holds: ReadonlyArray<string | RegExp>, options: Parameters<typeof createTestNode>[0] = {}) {
   const node = createTestNode(options)
@@ -20,14 +19,14 @@ async function held(path: string, holds: ReadonlyArray<string | RegExp>, options
 }
 
 describe('a screen before the node has answered', () => {
-  it('has a placeholder for the count on the Decisions tab, then the number', async () => {
-    const { release } = await held('/overview', [TEAM_VIEW])
+  it('has a placeholder for the count on the Inbox tab, then the number', async () => {
+    const { release } = await held('/org', [TEAM_VIEW])
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
-    expect(waiting(main)).toBe('Decisions')
+    expect(waiting(main)).toBe('Inbox')
     expect(document.title).toBe('Agency')
     await release()
-    await waitFor(() => expect(waiting(main)).toMatch(/Decisions\d+/))
+    await waitFor(() => expect(waiting(main)).toMatch(/Inbox\d+/))
     expect(main.querySelector('.skeleton-count')).toBeNull()
     expect(document.title).toMatch(/^\(\d+\) /)
   })
@@ -35,13 +34,14 @@ describe('a screen before the node has answered', () => {
   it('does not say how many requests there are, or that there are none, until the teams have answered', async () => {
     const { release } = await held('/desk', [TEAM_VIEW])
     await screen.findByRole('heading', { level: 1, name: 'Inbox' })
-    // The sentence is the page's own, and each number the node has not given is a bar.
-    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).not.toBeNull())
-    expect(document.querySelector('.inbox-summary')?.textContent).toBe('Requests for you: . Participants waiting for a reply: .')
+    // Until the teams answer, the list is a shape: no group heading with a count, no sentence of the totals, and no "none".
+    await waitFor(() => expect(document.querySelector('.inbox-card-shape')).not.toBeNull())
+    expect(document.querySelector('.inbox-group-head')).toBeNull()
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
     expect(screen.queryByText('No requests')).not.toBeInTheDocument()
     await release()
-    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).toBeNull())
-    expect(document.querySelector('.inbox-summary')?.textContent).toMatch(/^Requests for you: \d+\. Participants waiting for a reply: \d+\.$/)
+    await waitFor(() => expect(document.querySelector('.inbox-group-head .count')?.textContent).toMatch(/^\d+$/))
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
   })
 
   it('has the shape of the open request, with no word of it, before the teams have answered', async () => {
@@ -71,16 +71,6 @@ describe('a screen before the node has answered', () => {
     expect(await screen.findByRole('region', { name: /Recent decisions/ })).toBeInTheDocument()
   })
 
-  it('has a placeholder for what is waiting in the overview lead', async () => {
-    const { release } = await held('/overview', [TEAM_VIEW])
-    await waitFor(() => expect(document.querySelector('.ov-lead .skeleton')).not.toBeNull())
-    // The lead says nothing of the whole while a team is read. (A team that has answered may say its own line: that is what it answered.)
-    expect(document.querySelector('.ov-lead')?.textContent).not.toMatch(/waits? for you|Nothing waits/)
-    await release()
-    await waitFor(() => expect(document.querySelector('.ov-lead .skeleton')).toBeNull())
-    expect(document.querySelector('.ov-lead')?.textContent).not.toBe('')
-  })
-
   it('does not say the org has no plan for a team while its definition is read', async () => {
     const { release } = await held('/evaluation', [/^\/api\/orgs\/acme$/], { evaluation: true })
     await screen.findByText(/Where does the effort go|effort/i)
@@ -88,62 +78,6 @@ describe('a screen before the node has answered', () => {
     expect(screen.queryByText(/stated no plan/)).not.toBeInTheDocument()
     await release()
     await waitFor(() => expect(document.querySelector('.ev-team .card .skeleton')).toBeNull())
-  })
-
-  it('has placeholders for the live numbers until the activity has been read, then the numbers', async () => {
-    const { release } = await held('/live', ['/activity'], { activity: true, evaluation: true })
-    await waitFor(() => expect(document.querySelectorAll('.lv-tile-value .skeleton').length).toBeGreaterThan(1))
-    expect(document.querySelector('.lv-bins')).toBeNull()
-    expect(screen.queryByText('Nothing in the last hour yet.')).not.toBeInTheDocument()
-    await release()
-    await waitFor(() => expect(document.querySelectorAll('.lv-tile-value .skeleton').length).toBe(0))
-    expect(document.querySelector('.lv-bins')).not.toBeNull()
-  })
-
-  it('has a placeholder for a team of the costs page that has not answered', async () => {
-    const { release } = await held('/costs', [TEAM_VIEW])
-    await screen.findByRole('heading', { level: 1 })
-    await waitFor(() => expect(document.querySelector('[aria-busy="true"] .skeleton.box')).not.toBeNull())
-    await release()
-    await waitFor(() => expect(document.querySelector('[aria-busy="true"] .skeleton.box')).toBeNull())
-  })
-
-  it('has a placeholder for the lead time and the day until the evaluation has answered, then the numbers', async () => {
-    const { release } = await held('/live', ['/evaluation'], { activity: true, evaluation: true })
-    await screen.findByRole('heading', { level: 1 })
-    const tiles = () => [...document.querySelectorAll('.lv-tile')]
-    await waitFor(() => expect(tiles().filter((tile) => tile.querySelector('.skeleton') !== null).length).toBeGreaterThanOrEqual(2))
-    const lead = () => tiles().find((tile) => tile.textContent?.includes('Lead time'))
-    expect(lead()?.querySelector('.skeleton')).not.toBeNull()
-    await release()
-    await waitFor(() => expect(lead()?.querySelector('.skeleton')).toBeNull())
-    expect(lead()?.textContent).toMatch(/\d/)
-  })
-
-  it('shows a dash, not a figure, for the lead time and the day when the evaluation could not be read', async () => {
-    renderApp({ path: '/live', activity: true, evaluation: true, evaluationFailsWith: 500 })
-    await waitFor(() => expect(document.querySelectorAll('.lv-tile-value').length).toBe(3), { timeout: 4_000 })
-    await waitFor(() => expect(document.querySelectorAll('.lv-tile-value .skeleton').length).toBe(0), { timeout: 4_000 })
-    const values = [...document.querySelectorAll('.lv-tile-value')].map((one) => one.textContent)
-    expect(values[1], 'the day').toBe('—')
-    expect(values[2], 'the lead time').toBe('—')
-  })
-
-  it('shows a dash and not 0, and says the feed could not be read, for a team that was never read', async () => {
-    renderApp({ path: '/live', activity: true, activityFailsWith: 500, evaluation: true })
-    await screen.findByText('The feed could not be read yet.', undefined, { timeout: 8_000 })
-    const values = [...document.querySelectorAll('.lv-tile-value')].map((one) => one.textContent)
-    expect(values.slice(0, 2)).toEqual(['—', '—'])
-    expect(document.querySelector('.lv-bins')).toBeNull()
-    expect(screen.queryByText('Nothing in the last hour yet.')).not.toBeInTheDocument()
-  })
-
-  it('has a placeholder for the week cost of a team card until its usage has answered, then the cost', async () => {
-    const { release } = await held('/overview', ['/usage'], { usage: true })
-    await waitFor(() => expect(document.querySelector('.ov-teams .ov-line .skeleton')).not.toBeNull())
-    expect(screen.queryByText(/this week|API price/i)).not.toBeInTheDocument()
-    await release()
-    await waitFor(() => expect(document.querySelector('.ov-teams .ov-line .skeleton')).toBeNull())
   })
 
   it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
@@ -156,12 +90,6 @@ describe('a screen before the node has answered', () => {
     await waitFor(() => expect(document.querySelector('.talk-counts')).not.toBeNull())
     expect(document.querySelector('.talk-list-pane .skeleton')).toBeNull()
     expect(screen.getByText('3 agents')).toBeInTheDocument()
-  })
-
-  it('does not let the overview lead pass for the whole when a team could not be read', async () => {
-    renderApp({ path: '/overview', client: flakyNode([{ match: '/teams/site/view', status: 500 }]).client })
-    await screen.findByText(/team could not be read\./, undefined, { timeout: 8_000 })
-    expect(document.querySelector('.ov-lead')?.textContent).toMatch(/that answered/)
   })
 })
 

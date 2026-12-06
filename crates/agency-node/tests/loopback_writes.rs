@@ -83,8 +83,7 @@ async fn a_malformed_access_setting_does_not_make_loopback_the_owner_again() {
             }
         })
         .unwrap();
-    running.stop().await;
-    running.start().await;
+    running.restart().await;
     let (status, answer) = local_write(&running).await;
     assert_eq!(status, 403, "{answer}");
 }

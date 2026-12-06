@@ -17,11 +17,12 @@ const FEATURES = [
   { capability: 'orgChart', options: { chart: 'sample' as const }, path: '/api/orgs/acme/chart', asked: { chart: 'sample' as const }, query: [['chart', '1']], readFrom: 'chart=1', read: { chart: 'sample' } },
   { capability: 'history', options: { history: 3 }, path: '/api/orgs/acme/history', asked: { history: 3 }, query: [['history', '3']], readFrom: 'history=3', read: { history: 3 } },
   { capability: 'members', options: { members: true as const }, path: '/api/orgs/acme/members', asked: { members: true }, query: [['members', '1']], readFrom: 'members=1', read: { members: true } },
+  { capability: 'plugins', options: { plugins: 'sample' as const }, path: '/api/plugins', asked: { plugins: 'sample' as const }, query: [['plugins', '1']], readFrom: 'plugins=1', read: { plugins: 'sample' } },
   { capability: 'tickets', options: { tickets: true as const }, path: '/api/orgs/acme/tickets', asked: { tickets: true }, query: [['tickets', '1']], readFrom: 'tickets=1', read: { tickets: true } },
 ]
 
 /** Capabilities of features whose route the node does not serve yet: the mock says them, the node's sample of its `about` does not list them, and a line here that the sample then lists is stale. */
-const NOT_YET_LISTED: readonly string[] = []
+const NOT_YET_LISTED: readonly string[] = ['plugins']
 
 const ask = (path: string) => new Request(`http://mock.local${path}`)
 const now = new Date('2026-11-25T12:00:00Z')
@@ -124,6 +125,7 @@ describe('the push features of the mock node', () => {
     expect(capabilitiesOf({ webPush: true })).toEqual(['webPush'])
     expect(capabilitiesOf({ pushDevice: true })).toEqual(['pushDevice'])
     expect(capabilitiesOf({ teamNodeNotices: true })).toEqual(['teamNodeNotices'])
+    expect(capabilitiesOf({ unitNotices: true })).toEqual(['unitNotices'])
     expect(capabilitiesOf({ webPushFailing: true })).toEqual([])
   })
 
@@ -167,6 +169,12 @@ describe('the push features of the mock node', () => {
     expect((await subscribe({ webPush: true, teamNodeNotices: true }, body)).answer?.status).toBe(200)
   })
 
+  it('takes the kind unit only for a node with unitNotices', async () => {
+    const body = input({ events: ['request', 'unit'] })
+    expect((await subscribe({ webPush: true, teamNodeNotices: true }, body)).answer?.status).toBe(400)
+    expect((await subscribe({ webPush: true, unitNotices: true }, body)).answer?.status).toBe(200)
+  })
+
   it('says every registration was refused by its push service when it is asked to, and not otherwise', async () => {
     expect(((await (await subscribe({ webPush: true, webPushFailing: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeDefined()
     expect(((await (await subscribe({ webPush: true }, input())).answer?.json()) as { lastFailure?: unknown }).lastFailure).toBeUndefined()
@@ -189,7 +197,7 @@ describe('the push features of the mock node', () => {
   it('is asked for by the running node from what it resolved, and by a test as the query says', () => {
     expect(optionsFromQuery(undefined, { ...resolvedOff, webPush: true, webPushFailing: true })).toMatchObject({ webPush: true, webPushFailing: true })
     expect(optionsFromQuery(undefined, resolvedOff)).not.toHaveProperty('webPush')
-    expect(optionsFromQuery(new URLSearchParams('pushDevice=1&teamNodeNotices=1'), resolvedOff)).toMatchObject({ pushDevice: true, teamNodeNotices: true })
+    expect(optionsFromQuery(new URLSearchParams('pushDevice=1&teamNodeNotices=1&unitNotices=1'), resolvedOff)).toMatchObject({ pushDevice: true, teamNodeNotices: true, unitNotices: true })
     expect(queryOfFeatures({ webPush: true, webPushFailing: true, pushDevice: true })).toEqual(expect.arrayContaining([['webPush', '1'], ['webPushFailing', '1'], ['pushDevice', '1']]))
   })
 })

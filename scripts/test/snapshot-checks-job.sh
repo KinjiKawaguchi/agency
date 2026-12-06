@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the script of the 'checks' job of release-snapshot.yml (taken from the workflow file as it is) with a stand-in for gh that answers `run list`
-# by the event it is asked about: a pull request opened with the workflow's own token already has runs of ci.yml on its branch, held for
+# by the event it is asked about: a pull request opened with the workflow's own token already has runs of pr.yml on its branch, held for
 # approval, and only a run of workflow_dispatch says that the checks were started. So a held pull_request run and no dispatch run make the dispatch;
 # a dispatch run already there makes none; a dispatch that fails fails the job; a branch that is not a snapshot's is refused.
 #
@@ -62,8 +62,7 @@ run() { # <BRANCH> [VAR=value ...]
 
 run "$branch" FAKE_HELD=1
 [ "$status" -eq 0 ] || fail "a held pull_request run and no dispatch: wanted success, got $status: $output"
-[ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch
-pr.yml --ref refs/heads/$branch" ] || fail "a held pull_request run is not the checks: ci.yml and pr.yml are run on the branch by their full ref: '$(cat "$work/log")'"
+[ "$(cat "$work/log")" = "pr.yml --ref refs/heads/$branch" ] || fail "a held pull_request run is not the checks: pr.yml, and only it (ci.yml runs on no pull request), is run on the branch by its full ref: '$(cat "$work/log")'"
 
 run "$branch"
 [ "$status" -eq 0 ] && [ -n "$(cat "$work/log")" ] || fail "no run at all: the dispatch is made: $status '$(cat "$work/log")'"
@@ -71,16 +70,14 @@ run "$branch"
 run "$branch" FAKE_HELD=2 FAKE_DISPATCHED=1 FAKE_DISPATCHED_PR=1
 [ "$status" -eq 0 ] || fail "a dispatch run is there already: wanted success, got $status: $output"
 [ -z "$(cat "$work/log")" ] || fail "a dispatch run is there already, so none is made again: '$(cat "$work/log")'"
-# Each file is looked at by itself: the run of one does not stand for the other.
+# The run of pr.yml is the one looked at: a dispatch of another file does not stand for it.
 run "$branch" FAKE_DISPATCHED=1
-[ "$status" -eq 0 ] && [ "$(cat "$work/log")" = "pr.yml --ref refs/heads/$branch" ] || fail "a dispatch of ci.yml is there, so only pr.yml is run: $status '$(cat "$work/log")'"
+[ "$status" -eq 0 ] && [ "$(cat "$work/log")" = "pr.yml --ref refs/heads/$branch" ] || fail "a dispatch of ci.yml is there, and pr.yml is not run: $status '$(cat "$work/log")'"
 run "$branch" FAKE_DISPATCHED_PR=1
-[ "$status" -eq 0 ] && [ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch" ] || fail "a dispatch of pr.yml is there, so only ci.yml is run: $status '$(cat "$work/log")'"
+[ "$status" -eq 0 ] && [ -z "$(cat "$work/log")" ] || fail "a dispatch of pr.yml is there, and one is made again: $status '$(cat "$work/log")'"
 
-run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=ci.yml
-{ [ "$status" -ne 0 ] && [ "$(cat "$work/log")" = "pr.yml --ref refs/heads/$branch" ]; } || fail "a dispatch of ci.yml that fails must fail the job, and pr.yml is still run: $status '$(cat "$work/log")'"
 run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=pr.yml
-{ [ "$status" -ne 0 ] && [ "$(cat "$work/log")" = "ci.yml --ref refs/heads/$branch" ]; } || fail "a dispatch of pr.yml that fails must fail the job: $status '$(cat "$work/log")'"
+{ [ "$status" -ne 0 ] && [ -z "$(cat "$work/log")" ]; } || fail "a dispatch of pr.yml that fails must fail the job: $status '$(cat "$work/log")'"
 run "$branch" FAKE_HELD=1 FAKE_NO_DISPATCH=all
 [ "$status" -ne 0 ] || fail "a dispatch that fails must fail the job, since the pull request would have no checks"
 case "$output" in *"::error::"*"reopen"*) ;; *) fail "a failed dispatch does not say to close and reopen the pull request: $output" ;; esac

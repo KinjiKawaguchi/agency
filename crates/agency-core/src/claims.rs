@@ -345,6 +345,17 @@ fn plain(code: &str) -> String {
         .to_lowercase()
 }
 
+/// Whether `seat` is a member this node hosts with `key` as one of its devices: the version a signing published.
+fn is_hosted_with(doc: &SignedOrg, seat: &Id, key: &PublicKey) -> bool {
+    doc.body.member(seat).is_some_and(|member| {
+        member.is_hosted()
+            && member
+                .devices
+                .iter()
+                .any(|device| &device.public_key == key)
+    })
+}
+
 /// The owner confirms the claim of `seat`: `pairing` is the code the owner read off the person's screen, and it
 /// must be the pairing code of the key the node holds (so a stale list, or a claim that was replaced, cannot be
 /// confirmed). The node then makes the seat a member it hosts (`seats::host_seat`, which checks the seat and the key
@@ -355,14 +366,20 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
     let versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
     let now = node.now();
-    let Some((digest, mut record)) = claim_of(node, org, seat, |state| is_waiting(state, now))
-    else {
+    let doc = load(node, org)?;
+    // A claim that waits, or one whose key the seat's member has already: a signing that stopped between the publish
+    // and the mark left that one, and its time may have run out since.
+    let Some((digest, mut record)) = claim_of(node, org, seat, |state| {
+        is_waiting(state, now)
+            || matches!(state, ClaimState::Redeemed(redemption)
+                if is_hosted_with(&doc, seat, &redemption.public_key))
+    }) else {
         if claim_of(node, org, seat, |state| {
             matches!(state, ClaimState::Confirmed(_))
         })
         .is_some()
         {
-            return load(node, org);
+            return Ok(doc);
         }
         return Err(Error::not_found(format!(
             "no claim of seat {seat} waits in org {org}"
@@ -377,14 +394,7 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
             "that is not the pairing code of the key this claim holds; compare it again on the person's screen",
         ));
     }
-    let doc = load(node, org)?;
-    let is_hosted_already = doc.body.member(seat).is_some_and(|member| {
-        member.is_hosted()
-            && member
-                .devices
-                .iter()
-                .any(|device| device.public_key == redemption.public_key)
-    });
+    let is_hosted_already = is_hosted_with(&doc, seat, &redemption.public_key);
     let doc = if is_hosted_already {
         doc
     } else {
@@ -532,6 +542,17 @@ fn redeemed_with(
     .ok_or_else(no_longer_waits)
 }
 
+/// Whether `seat`'s claim is confirmed, and it was redeemed with `key`.
+fn is_confirmed_with(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> bool {
+    claim_of(
+        node,
+        org,
+        seat,
+        |state| matches!(state, ClaimState::Confirmed(redemption) if &redemption.public_key == key),
+    )
+    .is_some()
+}
+
 /// `seat`'s claim, while it waits redeemed with `key`: `redeemed_with`, and its time has not run out.
 fn waiting_with(
     node: &Node,
@@ -559,14 +580,58 @@ pub(crate) fn keep_sign_in(node: &Node, org: &Id, seat: &Id, key: &PublicKey) ->
 
 /// Once a held confirmation's version is published: the claim is confirmed. Its time may have run out since the
 /// signing checked it (`can_host`) and the version went out: the member is published by then, so the claim is marked
-/// all the same, and `confirm` finds it confirmed.
+/// all the same, and `confirm` finds it confirmed. A claim the node's own pass marked first is done.
 pub fn mark_confirmed(node: &Node, org: &Id, seat: &Id, key: &PublicKey) -> Result<()> {
-    let (digest, mut record) = redeemed_with(node, org, seat, key)?;
+    let (digest, mut record) = match redeemed_with(node, org, seat, key) {
+        Ok(found) => found,
+        // The node's own pass (`mark_hosted_claims`) marked it between the publish and this mark: nothing is left to do.
+        Err(_) if is_confirmed_with(node, org, seat, key) => return Ok(()),
+        Err(error) => return Err(error),
+    };
     let ClaimState::Redeemed(redemption) = record.state.clone() else {
         return Err(unknown());
     };
     record.state = ClaimState::Confirmed(redemption);
     node.store().save_claim(&digest, &record)
+}
+
+/// The claims of seats that are members this node hosts with the claim's own key, and that are still not marked
+/// confirmed, marked so, each answered as its org and seat: a signing that stopped between the published version and
+/// `mark_confirmed` leaves such a claim, whichever way the owner confirmed it, and the claim's end may have passed
+/// since, so neither the owner's list nor the person's screen shows it any more. Nobody has to confirm again.
+pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
+    // Every other writer of a claim (a signing run, `confirm`, `reject`) holds the node's write lock: this waits for
+    // them, so that what it read of a claim is still what is kept when it saves it, and a claim `reject` dropped is not
+    // written back. A run whose claim this marked first is not failed: `mark_confirmed` takes it as done.
+    let _guard = node.write_lock().lock().await;
+    let mut marked = vec![];
+    for (digest, mut record) in node.store().claims() {
+        let ClaimState::Redeemed(redemption) = record.state.clone() else {
+            continue;
+        };
+        let Ok(doc) = load(node, &record.org) else {
+            continue;
+        };
+        if !is_hosted_with(&doc, &record.seat, &redemption.public_key) {
+            continue;
+        }
+        record.state = ClaimState::Confirmed(redemption);
+        node.store().save_claim(&digest, &record)?;
+        marked.push((record.org, record.seat));
+    }
+    Ok(marked)
+}
+
+/// Ends every claim link made for `seat`, in whatever state it stands: a seat that is removed has no link left to
+/// redeem, so that a seat added again under the same id starts with none. The links are found from the claims
+/// themselves, not from the index of links by seat, which names one link and is written after it.
+pub(crate) fn end_for_seat(node: &Node, org: &Id, seat: &Id) -> Result<()> {
+    for (digest, record) in node.store().claims() {
+        if &record.org == org && &record.seat == seat {
+            node.store().remove_claim(&digest)?;
+        }
+    }
+    node.store().remove_claim_for_seat(org, seat)
 }
 
 /// The owner refuses the claim of `seat`: the pending claim is dropped, and the link stays spent (a new link is

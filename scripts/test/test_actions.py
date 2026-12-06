@@ -14,16 +14,21 @@ WORKFLOWS = ROOT / '.github' / 'workflows'
 SHARED = {
     'dtolnay/rust-toolchain@': 'setup-rust',
     'Swatinem/rust-cache@': 'setup-rust',
+    'actions/cache@': 'cache-on-main',
+    'actions/cache/restore@': 'cache-on-main',
     'actions/setup-node@': 'setup-web',
     'ms-playwright': 'playwright',
     'apt.conf.d/80-retries': 'apt-retries',
     'flaky-summary.sh': 'flaky-summary',
 }
 
+# A step that only restores, on purpose: compose-inbox must not be able to save the native outputs (test_compose_inbox_native.py), which cache-on-main would do on main.
+RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
+
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
 STILL_INLINE = {
-    'android-release.yml', 'desktop-release.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
-    'release.yml', 'sbom.yml', 'flaky-weekly.yml',
+    'release-android.yml', 'release-desktop.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
+    'release.yml', 'release-sbom.yml', 'weekly-flaky.yml',
 }
 
 
@@ -118,6 +123,8 @@ class ActionsTest(unittest.TestCase):
                 continue
             text = path.read_text()
             for marker, action in SHARED.items():
+                if (path.name, marker) in RESTORE_ONLY:
+                    continue
                 with self.subTest(f'{path.name}: {marker}'):
                     self.assertNotIn(marker, text, f'use .github/actions/{action}')
 
@@ -139,8 +146,9 @@ class ActionsTest(unittest.TestCase):
 
     def test_the_mutation_shards_restore_the_cache_that_the_rust_checks_save(self):
         keys = {name: re.findall(r'shared-key: (\S+)', (WORKFLOWS / name).read_text()) for name in ('rust.yml', 'mutation-rust.yml')}
-        self.assertEqual(keys['rust.yml'], ['rust'])
-        self.assertEqual(set(keys['mutation-rust.yml']), set(keys['rust.yml']), 'the plan and the shards restore the same cache')
+        # The lint job's cache is of check mode, which the mutants do not build; the tests' cache is the one they restore.
+        self.assertEqual(keys['rust.yml'], ['rust-lint', 'rust'])
+        self.assertEqual(set(keys['mutation-rust.yml']), {'rust'}, 'the plan and the shards restore the cache of the tests')
         self.assertEqual(len(keys['mutation-rust.yml']), 2, 'one for the plan and one for the shards')
 
 

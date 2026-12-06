@@ -49,15 +49,39 @@ Without `--dir`, `agency` keeps its data in `$AGENCY_DIR`, or in `~/.agency` whe
 
 Instead of building from source, use a release build. Each release has a build for macOS on Apple silicon (`arm64`) only, and builds for Linux on `x86_64` and `arm64` (`uname -m` says `x86_64` or, on Linux, `aarch64` for arm64). A Mac with an Intel processor has no release build: [build from source](#build-from-source). Linux builds need glibc 2.34 or later; Debian 12 or later and Ubuntu 22.04 or later can install the Debian package. [releasing.md](releasing.md) says how releases are made.
 
+#### Check who built the file
+
+Each release lists the SHA-256 of every file it holds in `SHA256SUMS`, and the release workflow of this repository signs that list (Sigstore: no key is kept anywhere, and you check the signature with [cosign](https://docs.sigstore.dev/cosign/)). The `.sha256` file beside a download only tells you that the download is whole: whoever can change a file of a release can change that file too. The signed list tells you who built the file and that it is the one the release holds. Set the three values for what you downloaded (`<owner>/<repo>` is this repository), download the list and its signature with the file, and run the checks:
+
+```sh
+repo=<owner>/<repo>
+tag=v1.2.3                                  # the release
+file=agency-1.2.3-linux-x86_64.tar.gz       # the file you downloaded
+gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/release\.yml@refs/heads/main\$" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref refs/heads/main
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # on a Mac: shasum -a 256 -c
+```
+
+The check names this repository and its `main` as the run that signed, besides the workflow. A pass prints `Verified OK` (cosign), the line `# agency release v1.2.3` with your tag, and `<file>: OK`. If a command prints something else, prints nothing, or fails, do not install the file. The second line names the release the signed list was made for: it must be the version you downloaded, so that the list of an older release put beside the files of a newer one is found. cosign 2 needs `--new-bundle-format` on `verify-blob` ([releasing.md](releasing.md), "Checking a release").
+
+The `# agency release <tag>` line is in the `SHA256SUMS` of the releases made after v0.9.0. For v0.9.0 and the releases before it, run the `cosign` and `awk` commands only, and take the version from the names of the files (`agency-<version>-...`). On a Mac, run the last command with `shasum -a 256 -c`: the system's `sha256sum` does not read a list from standard input.
+
+The macOS build is not made by the release workflow: it is not in `SHA256SUMS` and has no signature, and its `.sha256` only tells you that the download is whole. To know who built what you run on a Mac, [build from source](#build-from-source).
+
 #### Debian package (Linux)
 
 On Debian and its derivatives, install the package for your architecture first. It installs `agency` at `/usr/bin/agency` and these guides and licenses at `/usr/share/doc/agency/`; it does not install a system service or create a user.
 
-1. Download the `.deb` and its `.sha256` from the release. With the GitHub CLI: `gh release download <tag> --repo <this repository> --pattern 'agency_*_<arch>.deb*'`, where `<arch>` is `amd64` or `arm64`.
-2. Check and install it:
+1. Download the `.deb` from the release (the check above downloads it with the list: `file=agency_<version>_<arch>.deb`, where `<arch>` is `amd64` or `arm64`).
+2. Check it as above, then install it:
 
 ```sh
-sha256sum -c agency_*.deb.sha256
 sudo apt install ./agency_*.deb
 agency --version
 ```
@@ -67,11 +91,10 @@ Installing a newer downloaded package with `sudo apt install ./agency_*.deb` upg
 
 #### Tarball (macOS or Linux)
 
-1. Download the tarball for your machine and its `.sha256` from the release. With the GitHub CLI: `gh release download <tag> --repo <this repository> --pattern 'agency-*-<os>-<arch>.tar.gz*'`, where `<os>` is `macos` or `linux`.
-2. Check and unpack it, and install the binary the way the previous section does:
+1. Download the tarball for your machine from the release (the check above downloads it with the list: `file=agency-<version>-<os>-<arch>.tar.gz`, where `<os>` is `macos` or `linux`).
+2. Check it as above (for a Linux tarball), then unpack it and install the binary the way the previous section does:
 
 ```sh
-shasum -a 256 -c agency-*.tar.gz.sha256   # sha256sum -c on Linux
 tar xzf agency-*.tar.gz
 mkdir -p ~/.local/bin
 cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.local/bin/agency
@@ -164,6 +187,7 @@ systemctl --user enable --now agency-node
 ```
 
 The unit starts `agency serve` when you log in (at boot, with lingering, below) and starts it again 10 seconds after it stops.
+It holds the node and everything the node starts, team runtimes and plugins included, to 4,096 tasks (`TasksMax=4096`), so that a plugin that starts processes without end uses up the node's tasks and not the machine's.
 The node's log is `~/.agency/logs/node.jsonl` (see [The log](#the-log)); `~/.agency/logs/serve.log` keeps what the unit catches: the start lines and a crash. `journalctl --user -u agency-node` shows when systemd started and stopped it.
 
 | To | Run |
@@ -366,7 +390,7 @@ On the root's node, make a claim link for one unclaimed seat and one email:
 agency seat-invite --org acme --seat finance --email carol@example.com
 ```
 
-It prints the email to add to the Access policy by hand, then a seven-day link. The node never calls Cloudflare and keeps the email only on this node. With Access the link uses the public host; without it, use the local link on this machine only. A newer link for the same seat replaces the old one.
+It prints the email to add to the Access policy by hand, then a seven-day link. The node never calls Cloudflare and keeps the email only on this node. With Access the link uses the public host; without it, use the local link on this machine only. A newer link for the same seat replaces the old one, and a link ends with its seat: when the seat is removed, hosted, merged into a member, or taken by someone who joins with a seat invite, every link made for it ends.
 
 When the person has opened the link, signed in with that email and let their browser make its key, the claim waits for you on the root's node. Compare the pairing code on their screen with the one the node holds, and confirm or refuse it at the terminal:
 
@@ -388,6 +412,17 @@ Each browser and phone that decides for you has its own key, which it makes and 
 
 A request waits for an hour, and the node keeps at most 10.
 A browser makes a key only on `https` or on the node's own machine (`127.0.0.1`); elsewhere the page says it cannot.
+
+### Withdraw an invite
+
+An invite that was sent to the wrong person, or is no longer wanted, is withdrawn on the root's node before anyone uses it. List the invites that can still be used (never their codes; each has an id), then withdraw one by its id or by its code:
+
+```sh
+agency invites --org acme
+agency invite-revoke --org acme 3f9a0c2e51b7
+```
+
+A join with a withdrawn invite is refused as for a code that does not exist. When the root key asks for your presence, a join that used the invite may already wait for your signature: withdrawing the invite still works, names that join, and signs nothing; the join is not signed: the next `agency root-sign` drops it instead of signing it and says why, or you drop it now with `agency root-sign --refuse <handle>`, and the withdrawn invite does not come back. An invite that was used, has ended, or was withdrawn already is not listed and is not withdrawn again. If the first characters you give name more than one invite, the command says so and withdraws none: give more of the id.
 
 ### End a person's access
 
@@ -555,6 +590,8 @@ prints, for each source with a collector, as JSON: `used` (the 7-day window's pe
 
 `--running <source>=<n>` says how many sessions ran on a source over those `--hours` hours, once for each source (a source named twice is refused). One session is taken to use the rate over `n`, so give the number that did the work the rate was measured on, not the number you plan to run, and `sessions` says `canCarry`, how many such sessions fit between now and the reset without passing the threshold (those running included), and `more`, how many more can start (below 0, how many too many run). `--running-from <file>` (or `-` for the standard input) takes the counts from the harness's list of members instead of typing them: `scrum member list --json | agency funding forecast --running-from -`. Each member whose `running` is true, whose `standby` is null, and that has a `source` counts for that source (the list's `state` is not read); a source this node does not have is left out (it is another node's), and a source named both by `--running` and by the list is refused. The list says who runs now, while `--running` says who ran over the `--hours` window, so they agree only when the same members ran the whole window: after members start or stop, either use a shorter `--hours` (the readings must span an hour) or give the counts with `--running`, since a count taken too high makes each session look cheaper than it was. Without `--running` or `--running-from` there is no `sessions`.
 
+The running node's own route (`GET /api/funding/forecast`, which the web client and the `funding_forecast` tool of `agency mcp` read) needs no counts: for a source it is given none for, the node counts the sessions itself. It asks the runtime of each team it hosts for its members (the optional op `members`, which the harness lists in `describe`) and counts the members that run now, are not on standby and run on that source, added up over the teams; a member that runs on a login of its own, or on a source of another node, is not counted. A team that does not answer, or whose runtime is too old to list `members`, gives no count: the node then has no count for the sources it was not given one for, and says no `sessions` for them (never 0). The members are those running now, while the rate is measured over the last hours, so right after members start or stop the count and the rate disagree: use a shorter `hours`, or give `running`, which always wins for its source. The command `agency funding forecast` does not ask the teams (it needs no running node): give it `--running` or `--running-from`.
+
 `state` is `ok` when there is a rate, `notEnoughReadings` when the readings do not span an hour yet (the node keeps none from before it first ran this version, and a source whose usage file another tool keeps has none), and `unknown` when the usage cannot be read now, as for `list`. The rate is the use at the last reading less the use at the first, over the time between, and the use is a whole percent, so a rate over a few hours is rough: widen `--hours` to smooth it. A source with a use that is not rising has `percentPerHour` 0 and no `reachesThresholdAt`. Like `pick`, the command needs no running node and prints no secret.
 
 ### Reviewing the org's progress
@@ -703,6 +740,9 @@ Once the org is in units:
   - Removing a member or a unit that a delegation names is refused until the delegation is removed.
   - On the member's own node, `unit-key-create --org acme --unit dev` makes the key and prints its public key, for `unit-key-set` on the root's node. It is kept as a root key is, and the prompt names the change each time, removals always. In the keychain (`rootKeys: keychain`) each signature asks for your presence. In files it signs without asking, whenever a program of your OS user asks, so the command says so, and on a system other than Linux it refuses unless you set `AGENCY_UNIT_KEYS_IN_FILES=1`.
   - `unit-apply --org acme --unit dev --file changes.json` then signs a list of changes below `dev` with that key, in the same file format as `org-apply`, and sends it to the root's node. The root's node marks it and sends it out, with no root key and no prompt on its side. If the root's node has a newer version, your node takes it and signs the change again once. A root's node of an older release answers that it does not take it.
+  - **Delegating a unit to an agent** (an agent-held delegation, for an agent of the unit that signs without you each time): on the root's node, `unit-key-set --org acme --unit dev --agent scout --public-key <key>` hands over the whole unit (the units below it and its agents) unless you name less with `--reach-units`, `--reach-agents` and `--reach-externals`. `--until` sets an end, `--per-hour` and `--per-day` the versions the key may sign (default 6 and 50), `--removals-per-version` and `--removals-per-hour` the removals it may make (default none), `--budget-ceiling-usd` how far it may raise the weekly budgets, and `--under` hands the delegation on from the one above. A change that gives a person or a device a key, or sets a delegation, is never marked for an agent's key: your node holds it for you to sign.
+  - Where the agent runs, `unit-key-create --org acme --unit dev --agent scout` makes its key in a file only that account reads (`$XDG_CONFIG_HOME/agency/agent-keys/`, never inside a git work tree) and prints the public key for the command above. Every process of that OS account can use the file: run each agent that holds one under an account of its own. `unit-apply --org acme --unit dev --agent scout --key-file <file> --file changes.json [--note "<words of whoever asked>"]` signs a list of changes below `dev` as that agent and sends it to the root's node, which marks it, or tells you it holds it for the owner.
+  - **Taking back.** On the root's node, `unit-take-back --org acme --unit dev [--version <n>]` shows what returning everything the key may change to version `n` (default: the version before the newest the key signed) would do, signs it with the root key, and in the same step suspends the key of `dev` and of every delegation below it; `unit-key-resume` lets one again. `unit-key-suspend` alone stops marking without a version. `agent-key revoke`, run on the root's node, also suspends a delegation whose key is the revoked grant's key; run on another node it says that the delegation goes on until the root suspends or removes it.
 - `dept-add`, `dept-set`, `dept-remove`, `team-add`, `team-dept`, `team-set`, `team-move`, `team-plan` and `team-remove` keep working on both shapes. In units a team may be put under another team (`team-dept --dept <a team's id>`).
 - `org-apply --org acme --file changes.json` applies a list of changes as one version, for a later reorganization: all of it or nothing, so one change the org refuses writes nothing. The file is JSON; a field you leave out stays as it is, and `null` clears it (a new unit or agent needs its `label`; a unit's `node` makes it a team run by that node, as `unit-set --node` does, and `null` makes it no team; `team-move` moves a team that is on a node already):
 
@@ -793,6 +833,7 @@ curl -s http://127.0.0.1:4400/metrics            # the text a Prometheus scrape 
 - To hold the node to your own numbers, set objectives in `config.json`, then restart the node: `"metrics": { "objectives": [ { "group": "teams", "p95Ms": 200 } ] }`. A `group` is one of `desk`, `teams`, `usage`, `evaluation`, `outcomes`, `devices`, `push`, `federation`, `metrics`, or `other` (the answer names the group of each series), and `p95Ms` is 1 to 30 000; a value outside these stops the node at start and says which. `GET /api/metrics` then says, for each, over the days asked for: `met` (the 95th percentile is within it), `notMet` (every duration in the bucket of the 95th percentile is over it), `undetermined` (the objective falls inside that bucket: the measurement cannot say), or `unknown` (no calls in the range), with the upper bound of that bucket, for the whole group and not for an answer narrowed to a kind or a name.
 - `agency metrics [--days n] [--kind serve|call|client] [--name <name>] [--json]` prints the same as a table, from the files, so it works while the node is stopped and needs no key. `<=100` means at most 100 ms (the upper bound of the bucket), `>30000` is slower than the last bound, and the BUDGET column says `ok` or `OVER` for the reads the performance budget applies to. A running node writes its numbers once a minute, so the last minute is only in `GET /api/metrics`.
 - The web client and the apps report to their node how long their own calls took, with `POST /api/telemetry` (a batch each minute); you do not set anything. Only the owner's clients are heard, a route that is not one of the node's is dropped, and the numbers appear as the `client` series of `GET /api/metrics`, so you can see what the person waited next to what the node took. A web client reports to the node that served it, and an app only to its own home node, so a node holds the numbers of the apps whose home node it is. The iPhone app reports and the Mac app does not (the node names a series by `web` or `ios`). An older app, from before the version that reports, sends nothing. An app that meets a node without the route (404), or that the node tells it is not the owner (403), stops reporting until it is opened again; the node's own `serve` and `call` series are complete without the reports.
+- The iPhone and Mac apps report their own crashes and hangs to their home node, with `POST /api/diagnostics`, and to no one else; you do not set anything. Only the owner's apps are heard. A report holds the kind, when it happened, a few numbers, the app's version and build, the OS version and whether it was an iPhone, an iPad or a Mac, and the call stack as build layout (binary, UUID, offset, address): no path, account, node address or text of yours. The node keeps them as `diagnostics/<yyyy-mm>.jsonl` while the failure is at most 90 days old, at most 200 a day and 8 MiB in all, and sends them nowhere. `agency diagnostics` lists the last ones (`--last 50`, or `--json` for `jq`), also while the node is stopped.
 - It is the owner's alone: the direct local request, or Access signed in as the owner. Another person Access lets in gets 403. `/metrics` is read only on the node's own machine, so a Prometheus scrapes it there (not through the tunnel).
 - Nothing is recorded in the data directory by a command that is not `serve`. A node that cannot write its directory keeps what it has in memory and tries again.
 
@@ -962,6 +1003,8 @@ An agent key lets one agent use its own tools without being you: on a machine th
    ```
 
    It lasts 90 days unless you give `--days` (365 at most). A name the team's `people` gives a member is refused: a key is never a person.
+
+   Give `--from` with the address the agent's machine calls from (`203.0.113.7`) or its network (`203.0.113.0/24`), once for each, and the key works from there only: a copy of the file used anywhere else is refused. Without `--from` it works from anywhere. `agency agent-key list` shows the address each key was last used from, which is the one to give.
 3. **The agent's MCP configuration** names the key, and the node's URL when the agent is on another machine:
 
    ```json
@@ -971,7 +1014,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
    Without `--node` it calls the node of its data directory on this machine. `--node` is the URL the node is configured with (its `url`): each call is signed for that node only. The server reads the key file as ssh reads a private key: a regular file, not a link, that is yours and that only you can read and write, with no extended ACL, in a directory that is yours and that the group and others cannot write. It also refuses one inside a git work tree. When it starts, it makes one call, and stops with the reason when the node refuses it. `--reads-numbers` is not given with a key.
 
 - **What it can do.** The tools above but `funding_forecast` and `org_progress`, for that agent only. A request it files shows in your inbox with a mark that it came with a key, and a mark that the key was revoked once you revoke it.
-- **Seeing and stopping it.** `agency agent-key list` shows each key's agent, state, expiry, and when and from which address it was last used. `agency agent-key revoke <fingerprint>` stops it at its next call, with no restart. Its agent messages that still wait are not delivered after that.
+- **Seeing and stopping it.** `agency agent-key list` shows each key's agent, state, expiry, and when and from which address it was last used. `agency agent-key revoke <fingerprint>` stops it at its next call, with no restart. Its agent messages that still wait are not delivered after that. Taking the agent out of the org does not stop its key (the key is for a runtime name, which the org's ids do not reach): revoke the key when the agent's work ends. It does stop the messages that wait for the agent, or that it wrote, when the team's `people` map its name to the id the org no longer has.
 - **Revoke it when the agent's work ends.** A key holds for whoever has its file, whatever session it was made for.
 - **What it does not keep apart.** The processes of one operating system account can read each other's key files. Agents that must be kept apart from each other run as accounts of their own.
 
@@ -994,7 +1037,7 @@ An agent key lets one agent use its own tools without being you: on a machine th
   - a harness too old to answer `talkSettings` fails, and the lines of its `config.json` say `not here` until it answers, since nothing confirms it reads the file as written here.
   
   The pins must be this node's trusted root key and the team's owner, org and team, with `custody` left at `["hardware"]`.
-- **The guard:** in each Claude Code `settings.json` the harness installs into (its `claudeConfigDirs`, or `SCRUM_SETTINGS`), the harness's PreToolUse hook names `Edit`, `Write`, `MultiEdit` and `NotebookEdit`.
+- **The guard:** in each Claude Code `settings.json` the harness installs into (the `settings.json` of the team's `CLAUDE_CONFIG_DIR` in its runtime environment, which is the directory its members run under; else `SCRUM_SETTINGS`; else its `claudeConfigDirs`). The place never comes from what the runtime answers, and a failure names the file it looked at, the harness's PreToolUse hook names `Edit`, `Write`, `MultiEdit` and `NotebookEdit`.
 - **The harness's package:** where it checks every message. Every file and directory in it is this user's and not writable by the group or others. On a machine whose umask is 002, a fresh clone fails this until you `chmod -R go-w` it. A link out of the package is followed, and a directory it leads to is walked too.
 - **The directories above** the harness's package, its state directory and this node's data directory, up to `/`, both on the path as configured and on the one its links resolve to: each is yours or root's, and none is writable by the group or others unless it has the sticky bit (as `/tmp` does), since whoever can write one can put another directory in its place.
 - **Permissions:** this node's data directory, the harness's state directory, `talk/` and the socket's directory are 0700, and `config.json` and the socket are 0600 (or stricter: only a bit for the group or others fails), each this user's. A link is followed and its target judged. A `talk/` not made yet, or a socket while no runtime server runs, is said rather than failed.

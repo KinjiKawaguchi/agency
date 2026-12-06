@@ -1,12 +1,13 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
-import { afterFailure, classify, dueEntries, nextDueAt, priorityKey, sendAgain, ticketKey, type OutboxEntry } from './entry'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
+import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, priorityKey, sendAgain, ticketKey, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
@@ -20,6 +21,8 @@ export interface Outbox {
   entries: readonly OutboxEntry[]
   /** The requests decided and not yet done with, as the desk keys them: kept here, or queued at the node. They stay off the pile. */
   hiddenKeys: ReadonlySet<string>
+  /** Whether all sending waits for the person to sign in again. */
+  isPaused: boolean
   enqueue: (entry: OutboxEntry) => void
   /** Sends a kept decision again, the same envelope, at once. */
   sendAgain: (id: string) => void
@@ -28,7 +31,7 @@ export interface Outbox {
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
 
-const NONE: Outbox = { entries: [], hiddenKeys: new Set(), enqueue: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
+const NONE: Outbox = { entries: [], hiddenKeys: new Set(), isPaused: false, enqueue: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
 
 const OutboxContext = createContext<Outbox>(NONE)
 
@@ -115,6 +118,11 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     async (entry: OutboxEntry) => {
       inFlight.current.add(entry.id)
       try {
+        // A decision signed longer ago than the protocol allows is not sent: the receiver would refuse it. It stops, and the person discards it and decides again.
+        if (isExpiredDecision(entry, now())) {
+          update(entry.id, expired)
+          return
+        }
         await behaviorOf(entry).send(api, entry)
         // The node has it: the entry is done at once. The request stays off the pile until what the node says of it has been read, so that it does
         // not come back for the moment between (a slow team node makes that moment long).
@@ -144,11 +152,11 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
 
   const hasPending = entries.length > 0
   // The log is read where the viewer is known (a person on the claim page has no seat yet, and the node may refuse it).
-  const me = useQuery(meQuery(api))
-  const log = useQuery({ ...decisionsQuery(api), enabled: me.data !== undefined, refetchInterval: hasPending ? WATCH_MS : decisionsQuery(api).refetchInterval })
+  const me = useRead(meQuery(api))
+  const log = completeOf(useRead({ ...decisionsQuery(api), enabled: me.status === 'complete', refetchInterval: hasPending ? WATCH_MS : decisionsQuery(api).refetchInterval }))
   const queuedKeys = useMemo(
-    () => new Set((log.data?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [itemKeyOf(entry)] : []))),
-    [log.data],
+    () => new Set((log?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [itemKeyOf(entry)] : []))),
+    [log],
   )
   const hiddenKeys = useMemo(() => new Set([...entries.map((entry) => entry.itemKey), ...settling, ...queuedKeys]), [entries, queuedKeys, settling])
 
@@ -163,6 +171,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     () => ({
       entries,
       hiddenKeys,
+      isPaused,
       enqueue: (entry) => {
         if (!entriesRef.current.some((one) => one.id === entry.id)) commit([...entriesRef.current, entry])
       },
@@ -180,7 +189,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         return () => void listeners.current.delete(listener)
       },
     }),
-    [commit, entries, hiddenKeys, update],
+    [commit, entries, hiddenKeys, isPaused, update],
   )
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>
 }

@@ -4,7 +4,7 @@ import Foundation
 extension Ja {
     /// A funding source and its usage windows, from the web client's Japanese (`costs` in `ja/costs.ts`).
     public enum Funding {
-        public static let unknownUsage = "この資金源の使用状況は読み取れませんでした。"
+        public static let unknownUsage = "この契約の使用状況は読み取れませんでした。"
 
         public static func kind(_ kind: AgencyAPI.Funding.Kind) -> String {
             switch kind {
@@ -34,9 +34,22 @@ extension Ja {
             switch status {
             case .waste: "このペースでは、リセットまでに使い切れません。重い仕事をここに寄せられます。"
             case .ok: "このペースなら、リセットのころに使い切ります。"
-            case .overrun: "リセットの前に上限に届き、届くとこの資金源のエージェントはすべて止まります。"
+            case .overrun: "リセットの前に上限に届き、届くとこの契約のエージェントはすべて止まります。"
             }
         }
+
+        public static func reachesThreshold(_ percent: String, _ time: String) -> String { "\(time) に \(percent)" }
+        public static let reachesThresholdTitle = "このペースでしきい値に届く時刻"
+        public static let limitTitle = "このペースで枠を使い切る時刻"
+        public static func expected(_ percent: String) -> String { "リセットまで約 \(percent)" }
+        public static let expectedTitle = "リセットまでの見込み"
+        public static let noPace = "ペースはまだありません"
+        public static let noPaceTitle = "読み取りが足りないため、ペースはまだ出せません"
+        public static func over(_ percent: String) -> String { "\(percent) を超えています" }
+        public static func resets(_ when: String) -> String { "リセット \(when)" }
+        public static func resetsIn(_ when: String, _ left: String) -> String { "リセット \(when)（あと \(left)）" }
+        public static func same(_ source: String, _ node: String) -> String { "\(node) の \(source) と同じ" }
+        public static let sameTitle = "ノードの申告で、確かめられません"
 
         public static func notStarted(_ window: String) -> String { "\(window)はまだ始まっていません。" }
         public static func stale(_ window: String) -> String { "\(window): 最後の読み取りがリセットより前のため、見込みはまだありません。" }
@@ -50,6 +63,18 @@ extension Ja {
 
         public static func resetLine(_ when: String, relative: String, projected: String) -> String {
             "リセットは \(when) (\(relative))。このペースなら、そのとき約 \(projected) です。"
+        }
+
+        /// The one fact of the pace as a sentence, with the hint that says what it means; `nil` for a window that is full.
+        public static func pace(_ pace: SubscriptionCard.Pace) -> (text: String, hint: String)? {
+            switch pace {
+            case .over(let threshold): (over(JaFormat.percent(Double(threshold))), reachesThresholdTitle)
+            case .reachesThreshold(let percent, let at): (reachesThreshold(JaFormat.percent(Double(percent)), JaFormat.dateTime(at)), reachesThresholdTitle)
+            case .reachesLimit(let at): (reachesThreshold(JaFormat.percent(100), JaFormat.dateTime(at)), limitTitle)
+            case .expected(let percent): (expected(JaFormat.percent(percent)), expectedTitle)
+            case .noPace: (noPace, noPaceTitle)
+            case .none: nil
+            }
         }
     }
 }

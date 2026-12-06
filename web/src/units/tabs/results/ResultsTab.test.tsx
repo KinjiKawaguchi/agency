@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, type FetchLike } from '../../../api/client'
 import { ApiProvider } from '../../../api/context'
 import type { KpiSeries, Outcomes } from '../../../api/outcomesApi'
 import { I18nProvider } from '../../../i18n'
 import type { Locale } from '../../../i18n/locale'
+import { warmUnitPages } from '../../../test/warmPages'
 import ResultsTab from './ResultsTab'
+
+beforeAll(warmUnitPages)
 
 const measured: KpiSeries = {
   kpi: { id: 'shipped', label: 'Features shipped', kind: 'delivery', unit: 'count' },
@@ -175,4 +178,63 @@ it.each([
   show(() => Promise.resolve(json(answer([money]))), locale)
   await kpi()
   expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(ticks)
+})
+
+describe('which way is better and how a KPI moved from its baseline', () => {
+  const moved = (goodWhen: 'higher' | 'lower' | undefined, before: number, latest: number): KpiSeries => ({
+    kpi: { ...measured.kpi, ...(goodWhen === undefined ? {} : { goodWhen }) },
+    before: { date: '2026-11-20', value: before },
+    points: [{ date: '2026-11-24', value: latest }],
+  })
+  const movement = () => document.querySelector('.unit-results-move')
+
+  it.each([
+    ['higher', 2, 5, 'Higher is better.', 'Rose +3 since Nov 20 (2).better', 'is-better'],
+    ['higher', 5, 2, 'Higher is better.', 'Fell −3 since Nov 20 (5).worse', 'is-worse'],
+    ['lower', 2, 5, 'Lower is better.', 'Rose +3 since Nov 20 (2).worse', 'is-worse'],
+    ['lower', 5, 2, 'Lower is better.', 'Fell −3 since Nov 20 (5).better', 'is-better'],
+  ] as const)('says %s is better and, from %s to %s, the movement and whether it is better or worse', async (goodWhen, before, latest, way, says, quality) => {
+    show(() => Promise.resolve(json(answer([moved(goodWhen, before, latest)]))))
+    const shown = await kpi()
+    expect(shown.getByText(way)).toHaveClass('muted')
+    expect(movement()).toHaveTextContent(says)
+    expect(movement()).toHaveClass(quality)
+  })
+
+  it.each([
+    [4, 4],
+    [4, 4.0001],
+  ])('says a number that is unchanged as it is written (%s to %s) without better or worse', async (before, latest) => {
+    show(() => Promise.resolve(json(answer([moved('higher', before, latest)]))))
+    await kpi()
+    expect(movement()).toHaveTextContent('Unchanged since Nov 20 (4).')
+    expect(movement()?.className).toBe('unit-results-move')
+    expect(document.querySelector('.unit-results-quality')).toBeNull()
+  })
+
+  it('says the movement but neither way nor better or worse when the node does not say which way is better', async () => {
+    show(() => Promise.resolve(json(answer([moved(undefined, 2, 5)]))))
+    const shown = await kpi()
+    expect(movement()).toHaveTextContent('Rose +3 since Nov 20 (2).')
+    expect(movement()?.className).toBe('unit-results-move')
+    expect(shown.queryByText(/is better\.$/)).not.toBeInTheDocument()
+    expect(document.querySelector('.unit-results-quality')).toBeNull()
+  })
+
+  it('says no movement without a baseline, or without a number in the period', async () => {
+    show(() => Promise.resolve(json(answer([{ ...measured, kpi: { ...measured.kpi, goodWhen: 'higher' } }]))))
+    expect(await (await kpi()).findByText('Higher is better.')).toBeInTheDocument()
+    expect(movement()).toBeNull()
+    cleanup()
+    show(() => Promise.resolve(json(answer([{ ...moved('higher', 2, 5), points: [] }]))))
+    await kpi()
+    expect(movement()).toBeNull()
+  })
+
+  it('says them in Japanese', async () => {
+    show(() => Promise.resolve(json(answer([moved('lower', 5, 2)]))), 'ja')
+    const shown = await kpi()
+    expect(shown.getByText('低いほうが良い指標です。')).toBeInTheDocument()
+    expect(movement()).toHaveTextContent('11月20日 の 5 から −3 下がった。良い方')
+  })
 })

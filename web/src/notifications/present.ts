@@ -13,8 +13,8 @@ export interface Lookups {
   conversations?: readonly ConversationAnswer[]
 }
 
-/** Where a notice leads: the page that shows what it is about (and, for one request, that request on the desk). */
-export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/people' } | { to: '/devices' } | { to: '/talk'; conversation?: { org: string; team: string; talkWith: string } }
+/** Where a notice leads: the page that shows what it is about (for one request, that request on the desk; for a participant or blocked work, the Status tab of the team's unit, the unit of the same id). */
+export type NoticeTarget = { to: '/desk'; item?: string } | { to: '/org'; org: string; unit: string } | { to: '/devices' } | { to: '/talk'; conversation?: { org: string; team: string; talkWith: string } }
 
 export interface Notice {
   message: string
@@ -66,7 +66,7 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
   if (participants.length > 0) {
     const { org, team, item } = placeOf(participants[0] ?? '' /* stand-in-ok(index): the first of a list that is not empty */)
     const label = teamOf(lookups, org, team)?.view.people.find((one) => one.id === item)?.label
-    found.push({ tone: 'info', target: { to: '/people' }, message: text.participant(participants.length, label ?? item), plain: participants.length === 1 ? text.hidden.participant : text.participant(participants.length, '') })
+    found.push({ tone: 'info', target: { to: '/org', org, unit: team }, message: text.participant(participants.length, label ?? item), plain: participants.length === 1 ? text.hidden.participant : text.participant(participants.length, '') })
   }
 
   const blocked = keysOf(events, 'blocked', 'blocked:')
@@ -74,7 +74,7 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
     const { org, team, item } = placeOf(blocked[0] ?? '' /* stand-in-ok(index): the first of a list that is not empty */)
     const owner = teamOf(lookups, org, team)
     const work = owner?.view.work.find((one) => one.ref === item)
-    found.push({ tone: 'info', target: { to: '/people' }, message: text.blocked(blocked.length, work?.title ?? item, owner?.view.label ?? team, work?.blocked === undefined ? undefined : t.people.blockedReasons[work.blocked.reason]), plain: blocked.length === 1 ? text.hidden.blocked : text.blocked(blocked.length, '', '', undefined) })
+    found.push({ tone: 'info', target: { to: '/org', org, unit: team }, message: text.blocked(blocked.length, work?.title ?? item, owner?.view.label ?? team, work?.blocked === undefined ? undefined : t.people.blockedReasons[work.blocked.reason]), plain: blocked.length === 1 ? text.hidden.blocked : text.blocked(blocked.length, '', '', undefined) })
   }
 
   const devices = onDevices ? [] : keysOf(events, 'device', 'device:')

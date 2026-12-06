@@ -13,6 +13,7 @@ use crate::push_events::{
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
 use crate::push_team_nodes::team_node_candidates;
+use crate::push_units::unit_candidates;
 use crate::views::{mine, runtime_view, Reader, Replica};
 use crate::web_push::{failure_at, record_sends, Sent};
 use agency_proto::client::{
@@ -32,6 +33,9 @@ pub const NOTIFIED_KEPT: usize = 1000;
 /// a node that only notified requests: the device requests and refusals it finds the first time are
 /// recorded and not sent, so an upgrade does not announce the past.
 pub(crate) const KINDS_MARKER: &str = "baseline/device-decision";
+/// Told once the notified list has the agents' versions of the orgs that were there when the node first looked at them: a
+/// node that has this marker tells the next one, and one that has not only records them, so nothing old is told.
+pub(crate) const UNIT_MARKER: &str = "baseline/unit";
 /// Marks a notified list that has seen agents' replies. A list without it is from a node that did not tell of
 /// replies: the replies it finds the first time are recorded and not sent, so an upgrade does not announce the past.
 pub(crate) const REPLY_MARKER: &str = "baseline/reply";
@@ -206,7 +210,7 @@ pub fn push_tokens_of(node: &Node, caller: &Caller) -> PushTokenList {
 }
 
 /// Something to notify about, and its key in the notified list.
-pub(crate) struct Candidate {
+pub struct Candidate {
     pub key: String,
     pub notice: Notice,
 }
@@ -302,14 +306,14 @@ pub(crate) async fn waiting_in_hosted(
         .collect()
 }
 
-async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
     let mut all = vec![];
-    for doc in node.store().orgs() {
+    for doc in node.store().read_orgs()? {
         for place in doc.body.teams() {
             all.extend(waiting_in(node, &doc.body, &place.id, is_hidden).await);
         }
     }
-    all
+    Ok(all)
 }
 
 /// What one pass sent, and the failures to report.
@@ -352,10 +356,15 @@ async fn send_to_tokens(
     pass: &mut Pass,
 ) -> Result<Outcome> {
     let all = node.store().push_tokens();
-    let wanting: Vec<&PushToken> = all
-        .iter()
-        .filter(|token| token.guest.as_ref() == whose && notice.is_wanted_by(&token.events))
-        .collect();
+    let mut devices = crate::push_devices::CurrentDevices::new(node);
+    let mut wanting: Vec<&PushToken> = vec![];
+    for token in &all {
+        let is_wanted = token.guest.as_ref() == whose && notice.is_wanted_by(&token.events);
+        // A registration of a device the orgs no longer list gets nothing, whether or not it was dropped yet.
+        if is_wanted && devices.holds(whose, token.device.as_ref())? {
+            wanting.push(token);
+        }
+    }
     let mut outcome = Outcome {
         wanting: wanting.len(),
         ..Outcome::default()
@@ -377,7 +386,7 @@ async fn send_to_browsers(
     whose: Option<&GuestRef>,
     pass: &mut Pass,
 ) -> Result<Outcome> {
-    let wanting = crate::web_push::wanting(node, notice, whose);
+    let wanting = crate::web_push::wanting(node, notice, whose)?;
     let mut outcome = Outcome {
         wanting: wanting.len(),
         ..Outcome::default()
@@ -442,7 +451,7 @@ pub(crate) fn record_token_sends(
 /// if any of them took it, or if none wants it (including when none is registered), or if the ones that
 /// wanted it are gone; otherwise it is tried again on the next pass. Tokens APNs no longer accepts, and
 /// subscriptions a push service says are gone, are removed.
-pub(crate) async fn send_to_all(
+pub async fn send_to_all(
     node: &Node,
     notice: &Notice,
     whose: Option<&GuestRef>,
@@ -466,7 +475,7 @@ pub(crate) async fn send_to_all(
 }
 
 /// What sending one notice came to.
-pub(crate) struct Delivery {
+pub struct Delivery {
     /// Delivered, or nobody wants it; otherwise it is tried again on the next pass.
     pub is_done: bool,
     /// The destinations that failed to take it, to be sent it again alone.
@@ -559,11 +568,12 @@ pub(crate) fn is_hiding_titles(node: &Node) -> bool {
 /// The kind a notified key belongs to, which decides how many of them are kept.
 fn kind_of_key(key: &str) -> u8 {
     match key {
-        KINDS_MARKER | REPLY_MARKER => 3,
+        KINDS_MARKER | REPLY_MARKER | UNIT_MARKER => 3,
         _ if key.starts_with("reply/") => 4,
         _ if key.starts_with("device/") => 1,
         _ if key.starts_with("decision/") => 2,
         _ if key.starts_with("node/") => 5,
+        _ if key.starts_with("unit/") => 6,
         _ => 0,
     }
 }
@@ -571,7 +581,7 @@ fn kind_of_key(key: &str) -> u8 {
 /// The newest `NOTIFIED_KEPT` keys of each kind, in order, and the marker, so a burst of one kind never
 /// pushes out the keys of another (a request still waiting would be announced again).
 fn trimmed(keys: Vec<String>) -> Vec<String> {
-    let mut seen = [0usize; 6];
+    let mut seen = [0usize; 7];
     let mut kept: Vec<String> = keys
         .into_iter()
         .rev()
@@ -642,6 +652,7 @@ async fn send_fresh(
 /// Notifies the owner of whatever started waiting since the last pass, and each guest with a destination
 /// here of its own requests (`guest_push`).
 pub async fn notify_waiting(node: &Node) -> Result<Pass> {
+    crate::push_devices::drop_removed_devices(node)?;
     let mut pass = notify_owner(node).await?;
     crate::guest_push::notify_guests(node, &mut pass).await?;
     Ok(pass)
@@ -652,27 +663,37 @@ pub async fn notify_waiting(node: &Node) -> Result<Pass> {
 /// so nothing old is sent.
 async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_hidden = is_hiding_titles(node);
-    let requests = waiting_for_owner(node, is_hidden).await;
+    let requests = waiting_for_owner(node, is_hidden).await?;
     let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
     let mut waiting: Vec<String> = requests.iter().map(|one| one.key.clone()).collect();
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);
     others.extend(root_change_candidates(node, is_hidden));
-    others.extend(decision_candidates(node, is_hidden));
-    let replies = reply_candidates(node, is_hidden).await;
+    others.extend(decision_candidates(node, is_hidden)?);
+    let replies = reply_candidates(node, is_hidden).await?;
+    let units = unit_candidates(node, is_hidden)?;
     let Some(mut notified) = node.store().notified() else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         keys.extend(others.into_iter().map(|one| one.key));
         keys.extend(replies.into_iter().map(|one| one.key));
+        keys.extend(units.into_iter().map(|one| one.key));
         keys.push(KINDS_MARKER.to_owned());
         keys.push(REPLY_MARKER.to_owned());
+        keys.push(UNIT_MARKER.to_owned());
         node.store().save_desk_refresh(&DeskRefresh {
             waiting,
             at: clock::format(node.now()),
         })?;
         // A recovery is told on the first pass too: the owner can cancel it only while it waits.
         let mut pass = Pass::default();
-        let told = send_fresh(node, recovery_candidates(node), badge, &mut keys, &mut pass).await?;
+        let told = send_fresh(
+            node,
+            recovery_candidates(node)?,
+            badge,
+            &mut keys,
+            &mut pass,
+        )
+        .await?;
         node.store().save_push_retries(&told.failed)?;
         node.store().save_notified(&trimmed(keys))?;
         return Ok(pass);
@@ -680,9 +701,9 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_upgrade = !notified.iter().any(|key| key == KINDS_MARKER);
     let mut pass = Pass::default();
     let mut candidates = requests;
-    candidates.extend(recovery_candidates(node));
+    candidates.extend(recovery_candidates(node)?);
     // An outage that is going on is told whenever it is found: it is not news from the past.
-    candidates.extend(team_node_candidates(node, is_hidden, &notified));
+    candidates.extend(team_node_candidates(node, is_hidden, &notified)?);
     if is_upgrade {
         notified.extend(others.into_iter().map(|one| one.key));
         notified.push(KINDS_MARKER.to_owned());
@@ -694,6 +715,12 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     } else {
         notified.extend(replies.into_iter().map(|one| one.key));
         notified.push(REPLY_MARKER.to_owned());
+    }
+    if notified.iter().any(|key| key == UNIT_MARKER) {
+        candidates.extend(units);
+    } else {
+        notified.extend(units.into_iter().map(|one| one.key));
+        notified.push(UNIT_MARKER.to_owned());
     }
     let fresh: Vec<Candidate> = candidates
         .iter()

@@ -2,7 +2,7 @@
 export const orgUnits = {
   title: 'Units',
   treeLabel: 'Tree of units',
-  count: (units: number, members: number) => `${units === 1 ? '1 unit' : `${units} units`}, ${members === 1 ? '1 member' : `${members} members`}`,
+  count: (units: number, participants: number) => `${units === 1 ? '1 unit' : `${units} units`}, ${participants === 1 ? '1 participant' : `${participants} participants`}`,
   above: 'Units above',
   moreAbove: (hidden: number) => `… ${hidden === 1 ? '1 more level' : `${hidden} more levels`} up`,
   showMore: (shown: number, rest: number) => `Show ${shown} more (${rest} left)`,
@@ -16,6 +16,7 @@ export const orgUnits = {
   what: 'the units',
   page: {
     tabsLabel: (name: string) => `Pages of ${name}`,
+    actionsLabel: (name: string) => `Actions of ${name}`,
     back: 'Units',
     head: (name: string) => `Head: ${name}`,
     notFound: { title: 'No such unit', text: 'This unit is not in the org.' },

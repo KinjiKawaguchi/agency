@@ -28,7 +28,8 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
 }
 
 /// The versions of the org this node keeps, oldest first: those signed at or after `since` (RFC 3339), above
-/// `after` (a version number), at most `limit` (1 to 1,000, default 200); `more` says the answer was cut.
+/// `after` (a version number), at most `limit` (1 to 1,000, default 200), and with `by=agent` only those an agent's unit
+/// key signed; `more` says the answer was cut.
 async fn get_history(
     api: Shared,
     Path(org): Path<String>,
@@ -69,10 +70,16 @@ fn asked(query: &HashMap<String, String>) -> Result<HistoryQuery, &'static str> 
             .filter(|limit| (1..=MOST_LIMIT).contains(limit))
             .ok_or("limit must be a number from 1 to 1000")?,
     };
+    let is_agents_only = match query.get("by").map(String::as_str) {
+        None => false,
+        Some("agent") => true,
+        Some(_) => return Err("by must be agent, or left out"),
+    };
     Ok(HistoryQuery {
         since,
         after,
         limit,
+        is_agents_only,
     })
 }
 
@@ -106,6 +113,11 @@ mod tests {
             assert!(asked(&query(&[("limit", bad)])).is_err(), "{bad:?}");
         }
         assert_eq!(asked(&query(&[("after", "7")])).unwrap().after, 7);
+        assert!(!asked(&query(&[])).unwrap().is_agents_only);
+        assert!(asked(&query(&[("by", "agent")])).unwrap().is_agents_only);
+        for bad in ["person", "", "Agent"] {
+            assert!(asked(&query(&[("by", bad)])).is_err(), "{bad:?}");
+        }
         assert!(asked(&query(&[("after", "-1")])).is_err());
     }
 }

@@ -23,7 +23,7 @@ describe('the app icon’s badge', () => {
     const native = installApp()
     renderApp()
     await waitFor(() => expect(counts(native)).toContain(3))
-    expect(screen.getByRole('link', { name: /Decisions/ })).toHaveTextContent('3')
+    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('3')
     expect(counts(native).every((count) => count === 3)).toBe(true)
   })
 
@@ -50,7 +50,7 @@ describe('the app icon’s badge', () => {
     }
     renderApp({ node, client, enrolled: true })
     await waitFor(() => expect(counts(native)).toContain(2))
-    expect(screen.getByRole('link', { name: /Decisions/ })).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveTextContent('2')
     expect(counts(native).every((count) => count === 2)).toBe(true)
   })
 
@@ -77,7 +77,8 @@ describe('the app icon’s badge', () => {
       request.url.includes('/teams/site/view') ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })) : node.handle(request),
     )
     renderApp({ node, client, enrolled: true })
-    await screen.findByText('The node could not answer just now. Try again in a moment.')
+    // The team is said in its own place in the inbox, with why it could not be read.
+    await screen.findByText(/The node could not answer just now\. Try again in a moment\./)
     expect(native.setBadge).not.toHaveBeenCalled()
   })
 

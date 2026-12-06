@@ -5,9 +5,17 @@ name: release
 # A tagged release also gets SHA256SUMS over all of them, signed. Run it by hand from the
 # Actions tab; a pull request that changes this file or the unit script runs it too, so the file is tested
 # before it is merged. For a tagged release it is called by release-please.yml with the tag, and then
-# attaches the builds to that release. The macOS builds are made on a Mac, by scripts/release-macos.sh.
+# attaches the builds to that release. Run by hand from main with the tag of a release that has no files yet, it builds that
+# release's files again and attaches them (docs/releasing.md, "Building a release's files again"). The macOS builds are made on
+# a Mac, by scripts/release-macos.sh.
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a release whose files were not attached, to build them again from main; empty for a build that is not of a release.
+        required: false
+        default: ''
+        type: string
   workflow_call:
     inputs:
       tag:
@@ -32,10 +40,35 @@ concurrency:
   cancel-in-progress: ${{ inputs.tag == '' }}
 
 jobs:
-  # The commit of the tag, named once (resolve-ref.yml): every job below builds and signs that commit, never a branch that
+  # A release's files are attached once, by a run from main. A run with a tag (release-please's call, or a run by hand that
+  # builds the files again) goes on only from main, whose release.yml is the identity that docs/releasing.md checks the
+  # signature against, and only while the release has no file, so that no build replaces files that were already
+  # downloaded and checked, and only for the tag of a node release (v<major>.<minor>.<patch>): the tags of the other apps (desktop-v*, android-v*,
+  # apple-v*) have builds of their own. With no tag there is nothing to check.
+  unattached:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check that the release has no files yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          REF: ${{ github.ref }}
+        run: |
+          [ -n "$TAG" ] || exit 0
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a node release's files are attached for a tag v<major>.<minor>.<patch>, not for $TAG (the other apps' tags have builds of their own)" >&2; exit 1; }
+          [ "$REF" = refs/heads/main ] || { echo "a release's files are built from main, whose release.yml signs them; this run is from $REF" >&2; exit 1; }
+          files="$(gh release view "$TAG" --json assets --jq '.assets | length')" || { echo "there is no release $TAG to attach files to" >&2; exit 1; }
+          [ "$files" -eq 0 ] || { echo "the release $TAG already has $files files: a release's files are attached once" >&2; exit 1; }
+
+  # The commit of the tag, named once (release-resolve-ref.yml): every job below builds and signs that commit, never a branch that
   # has the name of the tag.
   resolve:
-    uses: ./.github/workflows/resolve-ref.yml
+    needs: unattached
+    uses: ./.github/workflows/release-resolve-ref.yml
     with:
       tag: ${{ inputs.tag }}
 
@@ -73,7 +106,18 @@ jobs:
       # The checkout belongs to the runner's user and the steps run as root: git refuses it (as the packaging scripts use git) until it is trusted.
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # The checkout is the commit alone, without its tag, and a release's Debian package takes its version from the tag at HEAD
+      # (scripts/release/debian-package.sh). The tag is fetched by its full name, and must name the commit that is built.
+      - name: Fetch the tag of the release
+        if: inputs.tag != ''
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"
+          tagged="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          [ "$tagged" = "$SHA" ] || { echo "the tag $TAG names $tagged, not the commit that is built ($SHA)" >&2; exit 1; }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       # The node embeds the web client, so it is built first.
@@ -122,11 +166,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The lists of what the node is made of, made by sbom.yml (which a pull request that changes a lock file runs
+  # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
   sbom:
     needs: resolve
-    uses: ./.github/workflows/sbom.yml
+    uses: ./.github/workflows/release-sbom.yml
     with:
       tag: ${{ inputs.tag }}
       sha: ${{ needs.resolve.outputs.sha }}
@@ -151,8 +195,15 @@ jobs:
           merge-multiple: true
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums
+        env:
+          TAG: ${{ inputs.tag }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+          REF: ${{ github.ref }}
         run: |
-          scripts/release/checksums.sh dist
+          # A called workflow runs as the caller's repository and ref, and its signature names the workflow it runs, not the caller:
+          # a signature is made only for a run of this repository's main (docs/releasing.md, "Checking a release").
+          [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
+          scripts/release/checksums.sh dist "$TAG"
           cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
       - name: Attach the builds to the release
         env:

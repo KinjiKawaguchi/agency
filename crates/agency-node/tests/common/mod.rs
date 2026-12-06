@@ -3,10 +3,13 @@
 #![allow(dead_code)]
 pub mod access;
 pub mod agent_keys;
+pub mod agent_unit;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
 pub mod oidc_issuer;
+pub mod plugins;
+pub mod port;
 pub mod talk;
 
 use agency_adapters::access::CertSource;
@@ -84,11 +87,11 @@ pub struct Running {
     pub sequencer_keys: Arc<agency_adapters::memory::MemorySequencerKeys>,
     opened: Opened,
     pub port: u16,
-    /// The socket the node will serve on, held from the moment its port was chosen until `start`: a port
-    /// that is chosen and then closed can be handed to another test before this node opens it again.
-    listener: Option<TcpListener>,
-    /// The same socket, kept while the node is paused for a restart, so that its port is never let go.
-    held: Option<std::net::TcpListener>,
+    /// The port, held from the moment it was chosen until the node is dropped (stopped or not), so that no test binds a
+    /// number it does not hold: another test that binds port 0 is handed the ports that were let go.
+    held: port::HeldPort,
+    /// The socket the node serves on, kept while the node is paused for a restart; none while it is stopped.
+    listening: Option<std::net::TcpListener>,
     server: Option<JoinHandle<()>>,
     _dir: TempDir,
 }
@@ -126,6 +129,21 @@ impl Running {
         self.node.store().save_org(doc).unwrap();
     }
 
+    /// Describes the plugins of `config.json`, as `agency serve` does before it listens.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        self.opened.describe_plugins().await
+    }
+
+    pub async fn read_plugins(&self) -> usize {
+        self.opened.read_plugins().await.unwrap()
+    }
+
+    /// Starts the plugin reads that are due, each as a task of its own, as `agency serve` does, and answers how many it
+    /// started.
+    pub fn start_due_plugin_reads(&self) -> usize {
+        self.opened.start_due_plugin_reads().unwrap()
+    }
+
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
     pub fn app(&self) -> axum::Router {
         self.opened
@@ -134,16 +152,10 @@ impl Running {
     }
 
     pub async fn start(&mut self) {
-        let listener = match (self.listener.take(), self.held.take()) {
-            (Some(listener), _) => listener,
-            (None, Some(held)) => TcpListener::from_std(held).unwrap(),
-            (None, None) => TcpListener::bind(("127.0.0.1", self.port)).await.unwrap(),
-        };
-        // Keep a copy of the socket for `pause`: a restart that closed it would let the port go to another test
-        // (a test that binds port 0 is handed the ports that were let go), and the node could not open it again.
-        let std_listener = listener.into_std().unwrap();
-        self.held = Some(std_listener.try_clone().unwrap());
-        let listener = TcpListener::from_std(std_listener).unwrap();
+        let listening = self.listening.take().unwrap_or_else(|| self.held.listen());
+        // Keep a copy of the socket for `pause`, so that the node serves on the same one when it starts again.
+        self.listening = Some(listening.try_clone().unwrap());
+        let listener = TcpListener::from_std(listening).unwrap();
         let app = self
             .opened
             .app_with(self.port, TOKEN.into(), Arc::new(TestWeb))
@@ -154,18 +166,24 @@ impl Running {
         }));
     }
 
-    /// Stops serving and lets the port go: what a node that is down looks like (a connection is refused).
+    /// Stops serving and closes the node's socket: what a node that is down looks like (a connection is refused). The
+    /// port stays taken, so `start` serves on it again, however many tests open ports meanwhile.
     pub async fn stop(&mut self) {
         self.pause().await;
-        self.held = None;
+        self.listening = None;
     }
 
-    /// Stops serving and keeps the port, so that `start` serves on it again, however many tests open ports meanwhile.
+    /// Stops serving and keeps the socket, so that `start` serves on it again: connections wait in its queue meanwhile.
     pub async fn pause(&mut self) {
         if let Some(server) = self.server.take() {
             server.abort();
             let _ = server.await;
         }
+    }
+
+    /// A listener on the port of a stopped node, for a stand-in peer that answers in its place.
+    pub fn stand_in(&self) -> TcpListener {
+        TcpListener::from_std(self.held.listen()).unwrap()
     }
 
     /// Serves again from the start, on the same port, for a change of the node's configuration to take effect.
@@ -217,11 +235,8 @@ async fn node_from(
     through_the_cache: bool,
 ) -> Running {
     let dir = TempDir::new().unwrap();
-    let listener = match fixed {
-        Some((_, port)) => TcpListener::bind(("127.0.0.1", port)).await.unwrap(),
-        None => TcpListener::bind("127.0.0.1:0").await.unwrap(),
-    };
-    let port = listener.local_addr().unwrap().port();
+    let held = port::HeldPort::take(fixed.map(|(_, port)| port));
+    let port = held.number();
     let seed = fixed.map(|(seed, _)| seed);
     let data = DataDir::new(dir.path().join("node"));
     data.create_key().unwrap();
@@ -279,8 +294,8 @@ async fn node_from(
         sequencer_keys,
         opened,
         port,
-        listener: Some(listener),
-        held: None,
+        held,
+        listening: None,
         server: None,
         _dir: dir,
     };
@@ -376,7 +391,9 @@ pub async fn body(response: Response) -> (StatusCode, Value) {
 /// Adds a first device for the node's account, as `agency device-add` does, and returns its key.
 pub async fn device(running: &Running) -> agency_proto::AccountKey {
     let key = agency_proto::AccountKey::generate();
-    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None)
+        .await
+        .unwrap();
     assert!(
         added
             .iter()

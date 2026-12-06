@@ -9,6 +9,7 @@ pub async fn serve(opened: agency_node::Opened) -> Result<()> {
     // A node that serves has no one to ask: a change that needs a root key's passphrase is held for `agency root-sign`.
     agency_node::passphrase_prompt::never_ask();
     let node = opened.node.clone();
+    opened.describe_plugins().await?;
     let listen = node.config().listen;
     let listener = tokio::net::TcpListener::bind(&listen)
         .await
@@ -40,6 +41,7 @@ pub async fn serve(opened: agency_node::Opened) -> Result<()> {
     println!("Web client: http://127.0.0.1:{port}/");
     opened.start_usage_collector();
     opened.start_delivery_connectors();
+    opened.start_plugin_reads();
     agency_node::background::start(
         node.clone(),
         logger.clone(),

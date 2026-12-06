@@ -51,6 +51,7 @@ fn signed_comment(key: &SigningKey, device: &PublicKey, target: &str) -> Signed<
         signature: STANDARD.encode(signature.to_bytes()),
         unit: None,
         sequence: None,
+        note: None,
     }
 }
 
@@ -63,7 +64,7 @@ async fn a_phone_with_a_p256_key_is_added_and_decides() {
     assert_eq!(status, 200, "{asked}");
     assert_eq!(asked["pairingCode"], phone.pairing_code());
 
-    let added = add_device(&alice.node, "iPhone", &phone, None).await;
+    let added = add_device(&alice.node, "iPhone", &phone, None).await.unwrap();
     assert!(
         added
             .iter()
@@ -125,6 +126,7 @@ fn tablet_added_by_phone(
         signature: STANDARD.encode(signature.to_bytes()),
         unit: None,
         sequence: None,
+        note: None,
     }
 }
 
@@ -149,7 +151,7 @@ fn hold(alice: &Running, handle: &str, change: Signed<DeviceChange>) {
 async fn a_held_device_change_signed_with_the_high_s_is_dropped_at_the_roots_signature() {
     let (alice, _) = alice().await;
     let (key, phone) = phone_key();
-    add_device(&alice.node, "iPhone", &phone, None).await;
+    add_device(&alice.node, "iPhone", &phone, None).await.unwrap();
     let devices = |alice: &Running| {
         alice
             .node

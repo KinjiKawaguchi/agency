@@ -34,7 +34,7 @@ public struct WithoutTeamReport: Equatable, Sendable {
     /// What a team that lists pull requests without a team says under its numbers: how many merged in its repositories with no team,
     /// reverts included. `nil` when it lists none.
     static func note(_ repositories: [WithoutTeamRepository]?) -> String? {
-        let count = (repositories ?? []).reduce(0) { $0 + $1.merged.total + $1.reverts }
+        let count = WireNumber.sum((repositories ?? []).map { WireNumber.adding($0.merged.total, $0.reverts) })
         return count == 0 ? nil : Ja.Evaluation.WithoutTeam.inTeam(count)
     }
 }

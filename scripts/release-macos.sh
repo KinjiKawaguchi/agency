@@ -5,11 +5,13 @@
 #   scripts/release-macos.sh <tag> [--skip-smoke]
 #
 # <tag> is the tag of a release that exists (release-please made it, for example v0.2.0). The working tree
-# must be clean and at that tag (`git fetch --tags && git checkout <tag>`), so that the binary is the
-# released source. The script builds the web client and the node, checks that the binary starts and serves
-# on a throwaway data directory (--skip-smoke leaves that out), packs it as
-# agency-<version>-macos-<arm64|x86_64>.tar.gz with its .sha256, and uploads both to the release (a file
-# of the same name is replaced). The binary is not signed and not notarized.
+# must be clean and at the commit that origin's tag names (`git fetch --tags && git checkout <tag>`; the tag
+# is read from origin, not from a local tag of the same name), so that the binary is the released source.
+# The script builds the web client and the node, checks that the binary starts and serves on a throwaway data
+# directory (--skip-smoke leaves that out), packs it as agency-<version>-macos-<arm64|x86_64>.tar.gz with
+# its .sha256, and uploads both to the release. A release that already holds a file of that name is
+# refused, before the build and again by the upload: a file that was attached and downloaded is never
+# replaced. The binary is not signed and not notarized, and is not in the release's SHA256SUMS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,12 +34,22 @@ fail() { echo "release-macos: $*" >&2; exit 1; }
 case "$(uname -m)" in arm64) arch=arm64 ;; x86_64) arch=x86_64 ;; *) fail "unknown architecture $(uname -m)" ;; esac
 case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) fail "$tag is not a version tag such as v0.2.0" ;; esac
 
-tag_commit="$(git rev-parse -q --verify "refs/tags/$tag^{commit}")" || fail "there is no tag $tag here; run: git fetch --tags"
-[ "$(git rev-parse HEAD)" = "$tag_commit" ] || fail "this checkout is not at $tag; run: git checkout $tag"
+# The tag as origin has it: a local tag of the same name may point anywhere. An annotated tag is listed twice, and the
+# line of the commit it points to ends in ^{}.
+remote_tag="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")" || fail "origin could not be read"
+tag_commit="$(awk -v tag="refs/tags/$tag" '$2 == tag "^{}" { peeled = $1 } $2 == tag { direct = $1 } END { print (peeled != "" ? peeled : direct) }' <<<"$remote_tag")"
+[ -n "$tag_commit" ] || fail "origin has no tag $tag"
+[ "$(git rev-parse HEAD)" = "$tag_commit" ] || fail "this checkout is not at the commit of origin's tag $tag; run: git fetch --tags && git checkout $tag"
 [ -z "$(git status --porcelain)" ] || fail "the working tree has changes; the binary must be built from the tag as it is"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)"
 [ "v$version" = "$tag" ] || fail "Cargo.toml says version $version, not ${tag#v}"
-gh release view "$tag" >/dev/null || fail "there is no GitHub Release for $tag yet; merge the release pull request first"
+assets="$(gh release view "$tag" --json assets --jq '.assets[].name')" || fail "there is no GitHub Release for $tag yet; merge the release pull request first"
+name="agency-$version-macos-$arch.tar.gz"
+while IFS= read -r asset; do
+  case "$asset" in
+    "$name" | "$name.sha256") fail "the release $tag already holds $asset; a file of a release is not replaced" ;;
+  esac
+done <<<"$assets"
 
 echo "release-macos: building $tag for macOS $arch"
 (cd web && npm ci && npm run build)
@@ -49,5 +61,5 @@ if [ "$smoke" -eq 1 ]; then scripts/release/smoke-test.sh "$binary"; fi
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 scripts/release/package.sh "$binary" macos "$arch" "$out" --release
-gh release upload "$tag" "$out"/*.tar.gz "$out"/*.sha256 --clobber
+gh release upload "$tag" "$out"/*.tar.gz "$out"/*.sha256
 echo "release-macos: attached the macOS $arch build to $tag"

@@ -10,6 +10,7 @@ pub use peer_words::{
 };
 
 use crate::client::home_nodes;
+use crate::error::Result;
 use crate::funding_read::funding_for;
 use crate::node::Node;
 use crate::peer_about::peer_origins;
@@ -23,6 +24,7 @@ use agency_proto::clock::{Duration, OffsetDateTime};
 use agency_proto::funding_overview::{
     FundingNode, FundingOverview, NodeFundingEntry, NodeFundingState,
 };
+use agency_proto::reason::ReasonCode;
 use agency_proto::Id;
 use peer_words::{shown_of_home, shown_of_peer, Shown};
 use std::collections::BTreeMap;
@@ -51,21 +53,21 @@ pub struct KeptOverview {
 
 /// The funding of this node and of every other node of the account's orgs, for the node's owner (who may read it is
 /// the route's rule). Given again for `KEPT_FOR` after it is made, unless the node's configuration changed.
-pub async fn funding_overview(node: &Node) -> FundingOverview {
+pub async fn funding_overview(node: &Node) -> Result<FundingOverview> {
     let config = config_text(node);
     let now = node.now();
     if let Some(kept) = node.kept_funding_overview() {
         if kept.config == config && now - kept.at < KEPT_FOR {
-            return kept.overview;
+            return Ok(kept.overview);
         }
     }
-    let overview = read_all(node).await;
+    let overview = read_all(node).await?;
     node.keep_funding_overview(KeptOverview {
         at: now,
         config,
         overview: overview.clone(),
     });
-    overview
+    Ok(overview)
 }
 
 /// The node's configuration as text, held beside a kept answer only to tell that it changed (in memory, never shown).
@@ -79,10 +81,10 @@ enum Outcome {
     Other(NodeFundingState),
 }
 
-async fn read_all(node: &Node) -> FundingOverview {
+async fn read_all(node: &Node) -> Result<FundingOverview> {
     let own = funding_for(node, &node.key().public()).sources;
     let mut outcomes = vec![(node.url(), Outcome::Sources(shown_of_home(own)))];
-    outcomes.extend(read_peers(node).await);
+    outcomes.extend(read_peers(node).await?);
     let read: Vec<same_as::NodeSources> = outcomes
         .iter()
         .filter_map(|(origin, outcome)| match outcome {
@@ -113,9 +115,9 @@ async fn read_all(node: &Node) -> FundingOverview {
                 state,
             }
         });
-    FundingOverview {
+    Ok(FundingOverview {
         nodes: entries.collect(),
-    }
+    })
 }
 
 /// The label of the node at `origin` from this node's records: the owner's label of it among their home nodes, or
@@ -140,10 +142,10 @@ type Spellings = BTreeMap<Id, String>;
 
 /// The other nodes of the account's orgs, by their origin as the node writes it (`home_node_origin`), so that two
 /// spellings of one node (the letter case of its host, a default port) are one node, read once.
-fn peers(node: &Node) -> BTreeMap<String, Spellings> {
+fn peers(node: &Node) -> Result<BTreeMap<String, Spellings>> {
     let account = node.account();
     let mut shared: BTreeMap<String, Spellings> = BTreeMap::new();
-    for doc in node.store().orgs() {
+    for doc in node.store().read_orgs()? {
         if doc.body.member(&account).is_none() {
             continue;
         }
@@ -153,7 +155,7 @@ fn peers(node: &Node) -> BTreeMap<String, Spellings> {
             orgs.insert(doc.body.org.clone(), origin);
         }
     }
-    shared
+    Ok(shared)
 }
 
 /// A node still to be read, and the shared orgs it has not been tried in yet, in id order, each with the node's origin
@@ -166,10 +168,10 @@ struct ToRead {
 /// Reads each other node that offers its funding in the orgs it shares with this node, in id order, until one answer
 /// is not the stranger's `404`. The nodes are read together, one try each a round; once `MAX_READS` reads are spent,
 /// the nodes left show `CAP_REACHED`.
-async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
+async fn read_peers(node: &Node) -> Result<Vec<(String, Outcome)>> {
     let mut done: BTreeMap<String, Outcome> = BTreeMap::new();
     let mut waiting = Vec::new();
-    for (origin, orgs) in peers(node) {
+    for (origin, orgs) in peers(node)? {
         match offered(node, &orgs) {
             Ok(()) => waiting.push(ToRead {
                 origin,
@@ -184,7 +186,10 @@ async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
     while !waiting.is_empty() {
         let past_cap = waiting.split_off(budget.min(waiting.len()));
         for left in past_cap {
-            done.insert(left.origin, unreachable_for(CAP_REACHED));
+            done.insert(
+                left.origin,
+                unreachable_for(CAP_REACHED, ReasonCode::NotAsked),
+            );
         }
         budget -= waiting.len();
         let reads = waiting
@@ -208,7 +213,7 @@ async fn read_peers(node: &Node) -> Vec<(String, Outcome)> {
         }
         waiting = next;
     }
-    done.into_iter().collect()
+    Ok(done.into_iter().collect())
 }
 
 /// Whether a node is asked: it lists `fundingReads` in what this node kept of it in any shared org. The state it shows
@@ -231,13 +236,15 @@ fn offered(node: &Node, orgs: &Spellings) -> Result<(), NodeFundingState> {
         },
         None => NodeFundingState::Unreachable {
             reason: NOT_KNOWN.to_owned(),
+            code: Some(ReasonCode::NotAsked),
         },
     })
 }
 
-fn unreachable_for(reason: &str) -> Outcome {
+fn unreachable_for(reason: &str, code: ReasonCode) -> Outcome {
     Outcome::Other(NodeFundingState::Unreachable {
         reason: reason.to_owned(),
+        code: Some(code),
     })
 }
 
@@ -254,7 +261,11 @@ async fn read_in(node: &Node, org: &Id, origin: &str) -> Tried {
     match node.peers().get_funding(origin, &path, &auth).await {
         Ok(answer) => Tried::Answered(Outcome::Sources(shown_of_peer(answer))),
         Err(PeerError::Status { status: 404, .. }) => Tried::NotFound,
-        Err(PeerError::Status { .. }) => Tried::Answered(unreachable_for(REFUSED)),
-        Err(PeerError::Unreachable(_)) => Tried::Answered(unreachable_for(NO_ANSWER)),
+        Err(PeerError::Status { .. }) => {
+            Tried::Answered(unreachable_for(REFUSED, ReasonCode::Refused))
+        }
+        Err(PeerError::Unreachable(_)) => {
+            Tried::Answered(unreachable_for(NO_ANSWER, ReasonCode::CouldNotReach))
+        }
     }
 }

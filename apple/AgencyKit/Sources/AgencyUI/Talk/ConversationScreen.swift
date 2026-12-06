@@ -13,7 +13,13 @@ struct ConversationScreen: View {
     var voice: VoiceInputStore?
     /// Shows the unit of the agent's team on the org screen; `nil` offers no link.
     var onSeeInOrg: (() -> Void)?
+    /// Told the newest entry the node holds once the end of the conversation has been on the screen: the read mark moves through it. `nil` sends none.
+    var onNewestSeen: ((String) -> Void)?
     let onSignInAgain: () -> Void
+    /// Whether the composer's field has the keyboard.
+    @State private var isComposerFocused = false
+    /// Whether the end of the thread is in the visible part of the list now.
+    @State private var isEndOnScreen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,11 +41,19 @@ struct ConversationScreen: View {
                                 Task { @MainActor in if let first = store.thread.first?.id { proxy.scrollTo(first, anchor: .top) } }
                             }
                         )
+                        ConversationEnd()
                     }
                     .padding(Theme.gutter)
                 }
+                .reportsEnd(isOnScreen: $isEndOnScreen)
+                .onChange(of: ReadPoint(isEndOnScreen: isEndOnScreen, newest: store.newestHeldEntryID), initial: true) { _, point in
+                    if point.isEndOnScreen, let newest = point.newest { onNewestSeen?(newest) }
+                }
                 // A chat opens at its newest entry.
                 .defaultScrollAnchor(.bottom)
+                // The keyboard goes away with a drag of the list down, and with a tap on the list (a button in it still takes its own tap). What is written stays.
+                .scrollDismissesKeyboard(.interactively)
+                .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
                 .onChange(of: store.thread.last?.id) { _, last in
                     if let last { withAnimation { proxy.scrollTo(last, anchor: .bottom) } }
                 }
@@ -49,7 +63,7 @@ struct ConversationScreen: View {
             if let waiting = store.waitingLine {
                 Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.gutter).padding(.top, 8)
             }
-            Composer(store: store, access: access, voice: voice)
+            Composer(store: store, access: access, voice: voice, isFieldFocused: $isComposerFocused)
         }
         .navigationTitle(Ja.Talk.conversationWith(store.label))
         #if os(iOS)
@@ -64,6 +78,12 @@ struct ConversationScreen: View {
             }
         }
     }
+}
+
+/// Where the reader is: whether the end of the thread is on the screen and the newest entry there is. The read mark moves when both are there, and again for a newer entry.
+private struct ReadPoint: Equatable {
+    let isEndOnScreen: Bool
+    let newest: String?
 }
 
 /// Opens a conversation from the list the node gave: made once for the screen, so that what was written and what was read stay while it is open.
@@ -95,7 +115,13 @@ struct ConversationHost: View {
     }
 
     var body: some View {
-        ConversationScreen(store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg, onSignInAgain: onSignInAgain)
+        ConversationScreen(
+            store: store, outbox: kit.outbox, access: access, voice: voice, onSeeInOrg: onSeeInOrg,
+            onNewestSeen: { [talk = kit.store, org = store.org, team = store.team, talkWith = store.talkWith] entry in
+                Task { await talk.markRead(org: org, team: team, talkWith: talkWith, through: entry) }
+            },
+            onSignInAgain: onSignInAgain
+        )
     }
 }
 #endif

@@ -1,0 +1,73 @@
+name: desktop-windows
+
+# The desktop app's checks on Windows, kept off pull requests (a pull request runs them on Linux, desktop-prototype.yml): the build, tests, lint, start
+# test and mutants on windows-2022, the check that the app imports no Visual C++ runtime, and the installer built and run with a stand-in app
+# (desktop-windows-installer.yml). They run after a push to main that changes the desktop, each night, and by hand; release-desktop.yml runs the same
+# checks of the app before a release. A failed run on main opens an issue for the desktop (area:desktop), or comments on the one still open.
+on:
+  push:
+    branches: [main]
+    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
+    paths:
+      - desktop/**
+      - testdata/client/**
+      - testdata/about.sample.json
+      - testdata/label-hidden-chars.json
+      - web/public/icons/seal.svg
+      - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
+      - crates/agency-proto/**
+      - Cargo.toml
+      - .github/workflows/desktop-windows.yml
+      - .github/workflows/desktop-prototype.yml
+      - .github/workflows/desktop-windows-installer.yml
+      - .github/actions/**
+  schedule:
+    - cron: '47 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # After a push to main only the newest commit is tested: a train puts several commits on main at once, and a newer push cancels the run of the one before it,
+  # which the tree of the newer one holds. A night's run, a run by hand and a call by another workflow are verdicts on their commit: each has the commit's group
+  # and a push does not cancel it.
+  group: desktop-windows-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-windows' && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'desktop-windows' }}
+
+jobs:
+  app:
+    uses: ./.github/workflows/desktop-prototype.yml
+    with:
+      os: windows-2022
+
+  installer:
+    uses: ./.github/workflows/desktop-windows-installer.yml
+
+  report:
+    needs: [app, installer]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue for the desktop, or comment on the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          APP: ${{ needs.app.result }}
+          INSTALLER: ${{ needs.installer.result }}
+        run: |
+          export TITLE='desktop: the Windows checks failed on main'
+          body="The Windows checks failed on main ($EVENT, commit $SHA): app $APP, installer $INSTALLER. Run: $RUN_URL"
+          number=$(gh issue list --repo "$REPO" --state open --label area:desktop --search "in:title \"$TITLE\"" --json number,title \
+            --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --label area:desktop --body "$body"
+          fi

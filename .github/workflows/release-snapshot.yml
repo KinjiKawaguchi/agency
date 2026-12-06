@@ -9,7 +9,7 @@ name: release-snapshot
 # exists nowhere else, and nothing of a real node.
 #
 # This workflow writes a branch, so it must not listen to merge_group. A pull request opened with the workflow's own token
-# starts no checks, so a job of its own runs ci.yml and pr.yml on the branch (workflow_dispatch, which a run of this token does start); if that
+# starts no checks, so a job of its own runs pr.yml on the branch (workflow_dispatch, which a run of this token does start); if that
 # fails, a person closes the pull request and reopens it, as for the release pull request.
 on:
   workflow_dispatch:
@@ -32,9 +32,9 @@ concurrency:
   group: release-snapshot-${{ inputs.tag }}
 
 jobs:
-  # The commit of the tag, named once (resolve-ref.yml), so that a branch with the name of the tag is never taken for it.
+  # The commit of the tag, named once (release-resolve-ref.yml), so that a branch with the name of the tag is never taken for it.
   resolve:
-    uses: ./.github/workflows/resolve-ref.yml
+    uses: ./.github/workflows/release-resolve-ref.yml
     with:
       tag: ${{ inputs.tag }}
 
@@ -73,7 +73,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: scripts/release/open-snapshot-pr.sh "$TAG"
 
-  # The pull request that the job above opens with the workflow's own token starts no checks; a run of ci.yml or of pr.yml that this token dispatches does,
+  # The pull request that the job above opens with the workflow's own token starts no checks; a run of pr.yml that this token dispatches does,
   # and its checks report on the branch's head, which is the pull request's head. A job of its own with that one scope: the job that writes
   # code to the repository never starts workflows, and this one has no checkout and no other scope.
   checks:
@@ -88,11 +88,11 @@ jobs:
       GH_REPO: ${{ github.repository }}
       BRANCH: ${{ needs.snapshot.outputs.branch }}
     steps:
-      - name: Run ci.yml and pr.yml on the snapshot branch
+      - name: Run pr.yml on the snapshot branch
         run: |
           printf '%s' "$BRANCH" | grep -qE '^test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$BRANCH is not the branch of a snapshot" >&2; exit 1; }
           failed=0
-          for workflow in ci.yml pr.yml; do
+          for workflow in pr.yml; do
             if [ "$(gh run list --workflow "$workflow" --branch "$BRANCH" --event workflow_dispatch --limit 1 --json databaseId --jq length)" != 0 ]; then
               echo "$workflow has run on $BRANCH already"
               continue

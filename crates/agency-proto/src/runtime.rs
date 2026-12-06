@@ -48,14 +48,14 @@ impl RuntimeRequest {
 }
 
 /// The operation and its input. `describe`, `view`, and `decide` are required; `tokenUsage`, `activity`,
-/// `participantMetrics`, `tickets`, `prioritize`, and `createTicket` are optional, and the node calls one only when `Describe::ops` lists it.
+/// `participantMetrics`, `members`, `tickets`, `prioritize`, and `createTicket` are optional, and the node calls one only when `Describe::ops` lists it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase")]
 #[ts(export)]
 pub enum RuntimeCall {
     /// Answered with `Describe`.
     Describe,
-    /// Answered with `TeamView`. With `teamTurn`, the view also lists the open requests whose turn is the team's
+    /// Answered with `TeamView`. With `definition`, the node hands the runtime the org's signed definition. With `teamTurn`, the view also lists the open requests whose turn is the team's
     /// (`Request::waiting`); a runtime that does not know it lists the addressee's turn only, as before.
     View {
         #[serde(
@@ -65,6 +65,11 @@ pub enum RuntimeCall {
         )]
         #[ts(optional, as = "Option<bool>")]
         team_turn: bool,
+        /// The org's definition as this node holds it (the root's latest version): with it the harness holds the
+        /// definition for a team that has had no message. Left out when the node holds none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        definition: Option<Box<crate::conversation::HandedDefinition>>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },
@@ -84,6 +89,9 @@ pub enum RuntimeCall {
         #[ts(optional)]
         utc_offset_minutes: Option<i32>,
     },
+    /// Answered with `RuntimeMembers`: each member of the team with whether it runs, the funding source it runs on and
+    /// its standby.
+    Members,
     /// Answered with `Tickets`: the epics the team answers for with every child, and its tickets in no epic.
     Tickets,
     /// Answered with `TalkSettingsReport` (`talk_settings`): the runtime's own setting for messages to its agents.
@@ -250,6 +258,8 @@ pub const TOKEN_USAGE_OP: &str = "tokenUsage";
 pub const ACTIVITY_OP: &str = "activity";
 /// The optional operation name for `RuntimeCall::ParticipantMetrics` in `Describe::ops`.
 pub const PARTICIPANT_METRICS_OP: &str = "participantMetrics";
+/// The optional operation name for `RuntimeCall::Members` in `Describe::ops`.
+pub const MEMBERS_OP: &str = "members";
 /// The optional operation name for `RuntimeCall::Tickets` in `Describe::ops`.
 pub const TICKETS_OP: &str = "tickets";
 

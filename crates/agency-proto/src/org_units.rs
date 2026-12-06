@@ -43,6 +43,10 @@ pub struct OrgUnit {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<crate::target::Target>>", optional)]
     pub targets: Vec<crate::target::Target>,
+    /// The holder of an agent-held delegation that added it (`agent_unit_keys`): which no version changes after. Left
+    /// out for what the root, or no delegation, added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) added_by: Option<Id>,
 }
 
 impl OrgUnit {
@@ -57,7 +61,18 @@ impl OrgUnit {
             plan: None,
             weekly_budget_usd: None,
             targets: vec![],
+            added_by: None,
         }
+    }
+
+    /// Who added it, when an agent-held delegation did.
+    pub fn added_by(&self) -> Option<&Id> {
+        self.added_by.as_ref()
+    }
+
+    /// The same unit, added by the holder `added_by` of an agent-held delegation.
+    pub fn with_added_by(self, added_by: Option<Id>) -> Self {
+        Self { added_by, ..self }
     }
 
     pub fn with_parent(self, parent: Option<Id>) -> Self {
@@ -76,7 +91,20 @@ impl OrgUnit {
     /// The same unit, run by a harness on the node at `node`.
     pub fn with_team(self, node: impl Into<String>) -> Self {
         Self {
-            team: Some(UnitTeam { node: node.into() }),
+            team: Some(UnitTeam {
+                node: node.into(),
+                talk: None,
+            }),
+            ..self
+        }
+    }
+
+    /// The same unit, its team taking messages to its agents from these custodies (`None`: the default). A unit that
+    /// is not a team stays as it is.
+    pub fn with_talk_custody(self, custody: Option<Vec<crate::org::Custody>>) -> Self {
+        let talk = custody.map(|custody| crate::team_talk::TeamTalk { custody });
+        Self {
+            team: self.team.map(|team| UnitTeam { talk, ..team }),
             ..self
         }
     }
@@ -106,6 +134,11 @@ impl OrgUnit {
 pub struct UnitTeam {
     /// The node's origin (http or https, no path).
     pub node: String,
+    /// Which devices may write to the team's agents (capability `teamTalkCustody`). Left out while the org sets
+    /// nothing, and the team's node and harness then take messages from the hardware only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub talk: Option<crate::team_talk::TeamTalk>,
 }
 
 /// An agent of the org: it has an id and a place, and no key, no account and no devices. It is never a member, so
@@ -119,6 +152,10 @@ pub struct Agent {
     /// The unit it is in. Left out for an agent in no unit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Id>,
+    /// The holder of an agent-held delegation that added it (`agent_unit_keys`): which no version changes after. Left
+    /// out for what the root, or no delegation, added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) added_by: Option<Id>,
 }
 
 impl Agent {
@@ -127,7 +164,18 @@ impl Agent {
             id,
             label: label.into(),
             unit,
+            added_by: None,
         }
+    }
+
+    /// Who added it, when an agent-held delegation did.
+    pub fn added_by(&self) -> Option<&Id> {
+        self.added_by.as_ref()
+    }
+
+    /// The same agent, added by the holder `added_by` of an agent-held delegation.
+    pub fn with_added_by(self, added_by: Option<Id>) -> Self {
+        Self { added_by, ..self }
     }
 }
 
@@ -189,6 +237,10 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
             .is_some_and(|team| !is_node_origin(&team.node))
         {
             return Err(format!("unit {}'s team has a malformed node URL", unit.id));
+        }
+        if let Some(talk) = unit.team.as_ref().and_then(|team| team.talk.as_ref()) {
+            crate::team_talk::check_talk_custody(&talk.custody)
+                .map_err(|why| format!("unit {}'s team: {why}", unit.id))?;
         }
         if unit.plan.is_some() && unit.team.is_none() {
             return Err(format!("unit {} has a plan and no team", unit.id));

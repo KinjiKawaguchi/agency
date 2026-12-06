@@ -28,8 +28,8 @@ function nodeWith(replies: string[]) {
 describe('an agent’s reply, said in the page', () => {
   it('tells the viewer an agent replied, by its label, once, and does not tell the text', async () => {
     const { answers, node } = nodeWith([])
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(screen.queryByText(/replied/)).not.toBeInTheDocument()
     answers.conversations = [conversation(['c-0100'])]
@@ -47,8 +47,8 @@ describe('an agent’s reply, said in the page', () => {
       if (path.endsWith('/conversations/swe-1')) reads.push(path)
       return node.handle(request)
     })
-    renderApp({ path: '/overview', node, client, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 300))
     // The reply is kept and the list is read alone, and says nothing awaits: the conversation is read once more for it.
     answers.conversations = [conversation(['c-0100'])]
@@ -68,8 +68,8 @@ describe('an agent’s reply, said in the page', () => {
   it('tells nothing of the replies that are there when the conversation is first read: they are its baseline', async () => {
     const { node } = nodeWith(['c-0100', 'c-0101'])
     // The list says it awaits a reply, so that it is read; the answer already holds two replies.
-    renderApp({ path: '/overview', node, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(screen.queryByText(/replied/)).not.toBeInTheDocument()
   })
@@ -91,8 +91,8 @@ describe('an agent’s reply, said in the page', () => {
       requests.push(new URL(request.url, 'http://mock.local').pathname)
       return node.handle(request)
     })
-    renderApp({ path: '/overview', node, client, enrolled: true })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(requests.length).toBeGreaterThan(3)
     expect(requests.filter((path) => path.includes('conversations'))).toEqual([])

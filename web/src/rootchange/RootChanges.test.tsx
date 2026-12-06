@@ -9,6 +9,7 @@ import { heldNode } from '../test/heldNode'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { answerOf, rootChangesOf } from './changes'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const AGO = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const WAITING = [
@@ -139,7 +140,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
 describe('an approval of a device that the root key’s node holds', () => {
   async function approve(node: ReturnType<typeof createMockNode>, locale: 'en' | 'ja' = 'en') {
     const other = await deviceKeyOf(await generateKeyPair())
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Phone', publicKey: other.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Phone', publicKey: other.publicKey })
     renderApp({ node, path: '/devices', enrolled: true, locale })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'コードが一致したので承認する' : 'The codes match: approve it' }))
@@ -175,7 +176,7 @@ describe('an approval of a device that the root key’s node holds', () => {
     const raw = node.handle
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/devices/changes' ? new Response(JSON.stringify({ outcome: 'frozen', message: 'The root key’s node is closed for the night.' }), { headers: { 'content-type': 'application/json' } }) : raw(request)))
     const other = await deviceKeyOf(await generateKeyPair())
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Phone', publicKey: other.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Phone', publicKey: other.publicKey })
     renderApp({ node, client, path: '/devices', enrolled: true })
     await userEvent.setup().click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
     expect(await screen.findByText('The root key’s node is closed for the night.')).toBeInTheDocument()
@@ -188,7 +189,7 @@ describe('an approval the root key’s node holds, after the page is read again'
   async function opened(changes: (device: { id: string }) => unknown[], locale: 'en' | 'ja' = 'en') {
     const other = await deviceKeyOf(await generateKeyPair())
     const node = createTestNode({ rootChanges: changes({ id: deviceIdOf(other.pairingCode) }) as never })
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Phone', publicKey: other.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Phone', publicKey: other.publicKey })
     renderApp({ node, path: '/devices', enrolled: true, locale })
     return await screen.findByRole('button', { name: locale === 'ja' ? 'コードが一致したので承認する' : 'The codes match: approve it' })
   }

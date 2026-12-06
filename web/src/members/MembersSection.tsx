@@ -1,9 +1,10 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
-import { meQuery, membersQuery } from '../api/queries'
+import { meQuery } from '../api/queries'
+import { membersQuery } from '../api/lazyQueries/members'
 import { useI18n } from '../i18n'
+import { completeOf, errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { OrgMembersView } from './OrgMembersView'
 import type { MembersAccess } from './useMembersAccess'
@@ -22,12 +23,12 @@ interface SectionProps {
 export function MembersSection({ access, org, onChange }: SectionProps) {
   const { t } = useI18n()
   const api = useApi()
-  const me = useQuery(meQuery(api))
+  const me = completeOf(useRead(meQuery(api)))
   if (access.status === 'loading') return <Loading><Skeleton kind="short" /></Loading>
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{t.members.unavailable}</p>
   const chosen = access.orgs.find((one) => one === org) ?? access.orgs[0]
-  const labels = new Map((me.data?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
+  const labels = new Map((me?.orgs ?? [] /* stand-in-ok(routing): names for the orgs of the picker; an org with no name here is listed by its id */).map((one) => [one.id, one.label]))
   return (
     <>
       {chosen === undefined ? null : (
@@ -52,13 +53,12 @@ export function MembersSection({ access, org, onChange }: SectionProps) {
 function OrgMembersFor({ org }: { org: string }) {
   const { t } = useI18n()
   const api = useApi()
-  const members = useQuery(membersQuery(api, org))
-  if (members.data === undefined) {
-    return members.error === null ? <Loading quiet><Skeleton kind="short" /></Loading> : <p className="empty" role="alert">{failureText(t, members.error)}</p>
-  }
+  const members = useRead(membersQuery(api, org))
+  if (members.status === 'unreadable') return <p className="empty" role="alert">{failureText(t, errorOf(members.failures))}</p>
+  if (members.status !== 'complete') return <Loading quiet><Skeleton kind="short" /></Loading>
   return (
     <>
-      <OrgMembersView members={members.data} />
+      <OrgMembersView members={members.value} />
       <p className="muted mb-source">{t.members.source(`/api/orgs/${encodeURIComponent(org)}/members`)}</p>
     </>
   )

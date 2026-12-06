@@ -33,9 +33,9 @@ struct ConversationStoreTests {
     @Test("it reads the whole conversation and is not read until then")
     func reads() async {
         let store = store()
-        #expect(store.answer == nil && store.loading == .idle && store.thread.isEmpty)
+        #expect(store.answer == nil && store.read == .loading && store.thread.isEmpty)
         await store.refresh()
-        #expect(store.loading == .loaded && store.thread.count == 6 && store.label == "Lead" && !store.isStale)
+        #expect(store.read.whole != nil && store.thread.count == 6 && store.label == "Lead" && !store.isStale)
     }
 
     @Test("a conversation the node has not read yet is being read, which is not empty")
@@ -51,12 +51,12 @@ struct ConversationStoreTests {
         node.conversationAnswer = .failure(NodeError.http(status: 503, message: "busy"))
         let store = store()
         await store.refresh()
-        #expect(store.loading == .failed("busy") && store.thread.isEmpty)
+        #expect(store.unreadableReason == "busy" && store.thread.isEmpty)
         node.conversationAnswer = .success(sample)
         await store.refresh()
         node.conversationAnswer = .failure(NodeError.http(status: 503, message: "down"))
         await store.refresh()
-        #expect(store.isStale && store.loading == .loaded && store.thread.count == 6)
+        #expect(store.isStale && store.unreadableReason == nil && store.thread.count == 6)
         node.conversationAnswer = .success(sample)
         await store.refresh()
         #expect(!store.isStale)
@@ -210,6 +210,33 @@ struct ConversationStoreTests {
         #expect(signer.reasons == [Ja.Talk.faceIDReason(agent: "Lead")])
     }
 
+    @Test("a cancelled confirmation says nothing and keeps the words; a locked Face ID says what to do; another failure says it in the app's words")
+    func signingFails() async {
+        for (failure, said) in [
+            (SigningFailure.cancelled, String?.none),
+            (.biometryLocked(.faceID, .iPad), Ja.Failure.biometryLocked(biometry: "Face ID", device: "iPad")),
+            (.other, Ja.Failure.couldNotSign),
+        ] {
+            let store = store(key: FailingMessageSigner(inner: signer, failure: failure))
+            await store.refresh()
+            store.draft = "Please look at #12"
+            await store.send()
+            #expect(store.sendFailure == said, "\(failure)")
+            #expect(store.draft == "Please look at #12" && !store.isSigning && store.canSend && node.submitted.isEmpty, "the words stay and the send is back (\(failure))")
+        }
+    }
+
+    @Test("a message that could not be signed because the sign-in ended keeps the words, keeps nothing to send, and does not promise a send")
+    func signInEndedBeforeSigning() async {
+        let store = store()
+        await store.refresh()
+        store.draft = "Please look at #12"
+        node.readFailure = NodeError.sessionExpired
+        await store.send()
+        #expect(store.sendFailure == Ja.Talk.Composer.signInEnded && store.needsSignIn)
+        #expect(store.draft == "Please look at #12" && node.submitted.isEmpty && storage.entries.isEmpty && store.keptMessages.isEmpty, "the words stay and nothing is kept")
+    }
+
     @Test("a message the node did not take stays after the conversation with where it stands, and is sent again as signed")
     func keptMessage() async throws {
         node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]
@@ -250,6 +277,9 @@ struct ConversationStoreTests {
         await store.send()
         let pending = try #require(store.keptMessages.first)
         #expect(pending.isFinallyRefused && store.stateLine(of: ThreadEntry(content: .kept(pending))) == Ja.Talk.Kept.failed("only the owner writes"))
+        var stopped = pending
+        stopped.stopUnreachable()
+        #expect(store.stateLine(of: ThreadEntry(content: .kept(stopped))) == Ja.Talk.Kept.unreachable, "a message the node never took in its hour says the node was not reached")
         #expect(ThreadEntry(content: .kept(pending)).hasProblem, "a message refused for good is a problem")
         store.draft = "second"
         #expect(store.discard(pending.id))
