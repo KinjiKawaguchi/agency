@@ -30,8 +30,9 @@ def job(name: str, conclusion: str, step: str = 'Build', job_id: int = 1) -> dic
     return {'id': job_id, 'name': name, 'conclusion': conclusion, 'steps': [{'name': 'Set up job', 'conclusion': 'success'}, {'name': step, 'conclusion': conclusion}]}
 
 
-def run_of(run_id: int, sha: str, created: str, status: str = 'completed', name: str = 'pr') -> dict:
-    return {'id': run_id, 'name': name, 'head_sha': sha, 'created_at': created, 'status': status, 'conclusion': 'failure'}
+def run_of(run_id: int, sha: str, created: str, status: str = 'completed', path: str = '.github/workflows/pr.yml', repository: str = REPO, pulls: tuple[int, ...] = (7,)) -> dict:
+    return {'id': run_id, 'path': path, 'head_sha': sha, 'created_at': created, 'status': status, 'conclusion': 'failure',
+            'head_repository': {'full_name': repository}, 'pull_requests': [{'number': number} for number in pulls]}
 
 
 class FakeGh:
@@ -44,14 +45,17 @@ class FakeGh:
         self.log = log
         self.written: list[tuple[str, str, dict]] = []
 
+    def runs_of_the_branch(self) -> list[dict]:
+        runs = [run_of(CURRENT_RUN, CURRENT_SHA, '2026-12-05T10:10:00Z', 'in_progress')]
+        if self.jobs[PREVIOUS_RUN] is not None:
+            runs += [run_of(PREVIOUS_RUN, PREVIOUS_SHA, '2026-12-05T10:00:00Z'), run_of(50, 'zzz', '2026-12-05T09:00:00Z', path='.github/workflows/criteria.yml')]
+        return runs
+
     def get(self, path: str):
         if '/actions/workflows/ci.yml/runs' in path:
             return {'workflow_runs': self.main}
         if '/actions/runs?' in path:
-            runs = [run_of(CURRENT_RUN, CURRENT_SHA, '2026-12-05T10:10:00Z', 'in_progress')]
-            if self.jobs[PREVIOUS_RUN] is not None:
-                runs += [run_of(PREVIOUS_RUN, PREVIOUS_SHA, '2026-12-05T10:00:00Z'), run_of(50, 'zzz', '2026-12-05T09:00:00Z', name='criteria')]
-            return {'workflow_runs': runs}
+            return {'workflow_runs': self.runs_of_the_branch()}
         if '/issues/' in path:
             return {'labels': [{'name': name} for name in self.labels]}
         raise AssertionError(path)
@@ -115,12 +119,30 @@ class TheDecision(unittest.TestCase):
         decide(gh)
         self.assertEqual(gh.written, [])
 
-    def test_the_run_of_a_title_edit_or_another_workflow_is_not_the_previous_push(self) -> None:
-        runs = [run_of(1, CURRENT_SHA, '2026-12-05T10:05:00Z'), run_of(2, PREVIOUS_SHA, '2026-12-05T10:00:00Z', name='criteria'), run_of(3, 'ccc', '2026-12-05T10:01:00Z', 'in_progress')]
-        self.assertIsNone(stop.previous_run(runs, CURRENT_SHA))
-        runs.append(run_of(4, PREVIOUS_SHA, '2026-12-05T09:00:00Z'))
-        runs.append(run_of(5, 'ddd', '2026-12-05T09:30:00Z'))
-        self.assertEqual(stop.previous_run(runs, CURRENT_SHA)['id'], 5, 'the newest earlier push')
+    def test_the_run_of_a_title_edit_is_not_the_previous_push(self) -> None:
+        runs = [run_of(1, CURRENT_SHA, '2026-12-05T10:05:00Z'), run_of(3, 'ccc', '2026-12-05T10:01:00Z', 'in_progress')]
+        self.assertIsNone(stop.previous_run(runs, CURRENT_SHA, REPO, '7'))
+        runs += [run_of(4, PREVIOUS_SHA, '2026-12-05T09:00:00Z'), run_of(5, 'ddd', '2026-12-05T09:30:00Z')]
+        self.assertEqual(stop.previous_run(runs, CURRENT_SHA, REPO, '7')['id'], 5, 'the newest earlier push')
+
+    def test_only_runs_of_this_repositorys_pr_yml_for_this_pull_request_count(self) -> None:
+        others = [
+            run_of(10, 'e1', '2026-12-05T10:08:00Z', repository='someone/app'),
+            run_of(11, 'e2', '2026-12-05T10:07:00Z', path='.github/workflows/criteria.yml'),
+            run_of(12, 'e3', '2026-12-05T10:06:00Z', path='.github/workflows/other/pr.yml'),
+            run_of(13, 'e4', '2026-12-05T10:05:00Z', pulls=(8,)),
+            run_of(14, 'e5', '2026-12-05T10:04:00Z', pulls=()),
+            {**run_of(15, 'e6', '2026-12-05T10:03:00Z'), 'head_repository': None},
+        ]
+        self.assertIsNone(stop.previous_run(others, CURRENT_SHA, REPO, '7'))
+        own = run_of(16, PREVIOUS_SHA, '2026-12-05T09:00:00Z', pulls=(3, 7))
+        self.assertEqual(stop.previous_run(others + [own], CURRENT_SHA, REPO, '7')['id'], 16)
+
+    def test_a_run_of_another_repository_on_the_same_branch_does_not_make_a_first_failure_the_second(self) -> None:
+        gh = FakeGh(RED_BUILD, RED_BUILD)
+        gh.runs_of_the_branch = lambda: [run_of(CURRENT_RUN, CURRENT_SHA, '2026-12-05T10:10:00Z', 'in_progress'), run_of(PREVIOUS_RUN, PREVIOUS_SHA, '2026-12-05T10:00:00Z', repository='someone/app')]
+        self.assertEqual(decide(gh), 'a first push: nothing to compare with')
+        self.assertEqual(gh.written, [])
 
     def test_the_label_names_only_the_failures_that_repeat(self) -> None:
         current = [job(INBOX, 'failure', 'Build and test the Compose inbox and app', 11), job('area-rust / test', 'failure', 'Run cargo clippy', 13)]
@@ -147,6 +169,13 @@ class TheComment(unittest.TestCase):
         self.assertEqual(body.count('```'), 2, 'one code block, which the log cannot close')
         self.assertNotIn('\x1b', body)
         self.assertNotIn(' ', body)
+
+    def test_the_controls_that_change_how_a_line_reads_are_removed(self) -> None:
+        marks = '\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069'
+        body = self.body(f'error: a{marks}b\n')
+        for mark in marks:
+            self.assertNotIn(mark, body)
+        self.assertIn('error: a         b', body)
 
     def test_a_log_with_no_error_line_says_so(self) -> None:
         self.assertIn('no error line found', self.body('2026-12-05T10:00:00.0000000Z all fine\n'))
@@ -182,9 +211,15 @@ class TheSettingsThisRepositoryOwns(unittest.TestCase):
         self.assertEqual(self.job['permissions'], {'contents': 'read', 'actions': 'read', 'pull-requests': 'write'})
         self.assertRegex(self.job['runs-on'], r'^ubuntu-(latest|\d\d\.\d\d)$', 'a job that writes is not one for the runners on freccia (docs/ci-runners.md)')
 
+    def test_the_job_runs_no_action_since_its_file_comes_from_the_pull_request_and_the_job_holds_a_token_that_writes(self) -> None:
+        for step in self.job['steps']:
+            with self.subTest(step=step.get('name')):
+                self.assertNotIn('uses', step)
+                self.assertIn('run', step)
+
     def test_the_script_that_runs_is_the_default_branchs_and_the_branch_name_comes_through_the_environment(self) -> None:
         steps = self.job['steps']
-        self.assertIn('git checkout -q --detach HEAD^1', ' '.join(step.get('run', '') for step in steps))
+        self.assertIn('git checkout -q --detach FETCH_HEAD^1', ' '.join(step.get('run', '') for step in steps))
         step = next(step for step in steps if 'renovate_stop.py' in step.get('run', ''))
         self.assertEqual(step['run'], 'python3 -I -B scripts/ci/renovate_stop.py')
         self.assertEqual(set(step['env']), {'GH_TOKEN', 'REPO', 'PR', 'RUN_ID', 'HEAD_BRANCH', 'HEAD_SHA'})

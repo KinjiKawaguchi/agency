@@ -82,13 +82,17 @@ def config_with(head: str, invariants: list[str], properties: list[str]) -> str:
 
 
 def tlc(jar: pathlib.Path, workers: int, name: str, module: str, config: str) -> str:
-    """Runs TLC on the model `name` (`module` is its text) with `config`, in a directory of its own, and gives its output."""
+    """Runs TLC on the model `name` (`module` is its text) with `config`, in a directory of its own (the temporary files of the JVM
+    included), and gives its output."""
     with tempfile.TemporaryDirectory() as work:
         place = pathlib.Path(work)
         (place / f"{name}.tla").write_text(module)
         (place / "check.cfg").write_text(config)
+        # TLC writes the standard modules (Naturals.tla, TLC.tla, ...) into java.io.tmpdir and reads them from there: runs that go on at the
+        # same time must not share it, or one reads what another has half written.
+        (place / "tmp").mkdir()
         run = subprocess.run(
-            ["java", "-XX:+UseParallelGC", "-cp", str(jar), "tlc2.TLC", "-workers", str(workers), "-deadlock",
+            ["java", f"-Djava.io.tmpdir={place / 'tmp'}", "-XX:+UseParallelGC", "-cp", str(jar), "tlc2.TLC", "-workers", str(workers), "-deadlock",
              "-cleanup", "-metadir", str(place / "states"), "-config", "check.cfg", f"{name}.tla"],
             cwd=place, capture_output=True, text=True, check=False,
         )
@@ -160,10 +164,24 @@ def plan_model(spec_dir: pathlib.Path, module_name: str, config: str) -> tuple[l
     return failed, checks
 
 
+def did_not_run(output: str) -> str | None:
+    """Why TLC checked nothing, or None when it did: TLC counts the states it found whatever it found, so a run without that line
+    stopped before the first state (the model did not parse, the JVM did not start), and says nothing of the model or the break."""
+    if "distinct states found" in output:
+        return None
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    return next((line for line in lines if any(word in line for word in ("rror", "ailure", "xception"))), lines[0] if lines else "no output")
+
+
 def verdict(check: Check, output: str) -> list[str]:
-    """What is wrong with the output of one run of TLC: the model found an error, or a break was not caught."""
+    """What is wrong with the output of one run of TLC: it did not run, the model found an error, or a break was not caught."""
     print(f"== {check.label}", flush=True)
     print(summary(output), flush=True)
+    reason = did_not_run(output)
+    if reason is not None:
+        print(output)
+        what = "the model" if check.one is None else f"break '{check.one['break']}'"
+        return [f"{check.config}: {what}: TLC did not run: {reason}"]
     if check.one is None:
         if "Model checking completed. No error has been found." in output:
             return []

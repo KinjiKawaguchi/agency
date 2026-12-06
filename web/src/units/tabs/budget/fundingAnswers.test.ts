@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { budgetFunding } from '../../../test/unitBudget'
 import { readBudgetFunding } from './fundingAnswers'
 import { fundingFor } from './funding'

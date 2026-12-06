@@ -4,6 +4,7 @@ use crate::error::Result;
 use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 
+mod diagnostics;
 mod keys;
 mod notices;
 mod peers;
@@ -11,6 +12,7 @@ mod runtime;
 mod sources;
 mod store;
 
+pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
@@ -21,9 +23,10 @@ pub use sources::{
 };
 pub use store::{
     AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
-    ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore,
-    InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore,
-    PluginStore, PushStore, ReplicaStore, ShipLedger, ShipRecord, Store,
+    ClientsSeenStore, ConversationStore, DecisionLogStore, DeprecatedHandoffStore,
+    DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore,
+    OwnOriginStore, PendingRootStore, PluginStore, PushStore, ReplicaStore, ShipLedger, ShipRecord,
+    Store,
 };
 
 pub trait Clock: Send + Sync {
@@ -34,6 +37,10 @@ pub trait Clock: Send + Sync {
     fn utc_offset(&self) -> agency_proto::clock::UtcOffset {
         agency_proto::clock::UtcOffset::UTC
     }
+
+    /// Done once `wait` has passed on the wall clock, whatever `now` says: how a use case stops waiting for an answer
+    /// that does not come.
+    fn sleep(&self, wait: std::time::Duration) -> futures_util::future::BoxFuture<'static, ()>;
 }
 
 pub trait Random: Send + Sync {
