@@ -18,7 +18,7 @@ struct InboxNoticeGuardTests {
         let code = try Self.code(Self.desk)
         #expect(code.contains("InboxNotice(teams: store.teams)"), "what is said is decided in the model")
         #expect(code.components(separatedBy: ".safeAreaInset(edge: .top, spacing: 0) { noticeLine }").count == 3, "both layouts hold it as an inset")
-        #expect(code.contains("if case .failed = store.loading"), "a failed read has its own block, and the line is not drawn with it")
+        #expect(code.contains("if case .failed = store.readEnd"), "a failed read has its own block, and the line is not drawn with it")
     }
 
     @Test("the desk draws no sentence of its own for a team's copy, and the inbox no count sentence")
