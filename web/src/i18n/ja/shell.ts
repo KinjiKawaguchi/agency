@@ -7,6 +7,16 @@ export const app: Messages['app'] = {
   replica: {
     staleCopy: (when, reason) => `このチームは ${when} に読んだ写しを表示しています。チームのノードに接続できません: ${reason}`,
     neverRead: (reason) => `このチームのノードはまだ読めていません: ${reason}`,
+    staleCopyFor: (when, cause) => `このチームは ${when} に読んだ写しを表示しています。${cause}`,
+    neverReadFor: (cause) => `このチームは、まだ読めていません。${cause}`,
+  },
+  reasonCodes: {
+    couldNotReach: 'チームのノードから答えがありませんでした。',
+    refused: 'チームのノードがエラーを返しました。',
+    notServed: 'チームのノードは、求めたものを提供していません。',
+    badAnswer: 'チームのノードの答えを読めませんでした。',
+    notAsked: 'このノードは、まだチームのノードに問い合わせていません。',
+    unknown: '理由は分かりません。',
   },
   notice: {
     copy: (when: string) => `${when} に読んだ写し`,
