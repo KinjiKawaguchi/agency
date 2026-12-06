@@ -178,7 +178,10 @@ struct UnitsPage: View {
         switch tab {
         case .state:
             if let unit {
-                UnitStateTab(rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org))
+                UnitStateTab(
+                    rows: UnitAgentList.rows(of: UnitSubtree.agentsUnder(unit.id, in: chart, tree: tree), states: states), isReading: store.isReadingStates(of: org),
+                    talkAgent: { member in talk?.agents.first { $0.org == org && $0.orgAgent == member } }, onTalk: { open($0) }
+                )
             }
         case .tasks:
             if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
