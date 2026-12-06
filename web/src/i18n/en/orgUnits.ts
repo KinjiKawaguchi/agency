@@ -16,6 +16,7 @@ export const orgUnits = {
   what: 'the units',
   page: {
     tabsLabel: (name: string) => `Pages of ${name}`,
+    actionsLabel: (name: string) => `Actions of ${name}`,
     back: 'Units',
     head: (name: string) => `Head: ${name}`,
     notFound: { title: 'No such unit', text: 'This unit is not in the org.' },
