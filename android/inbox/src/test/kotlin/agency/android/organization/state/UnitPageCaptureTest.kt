@@ -3,6 +3,7 @@ package agency.android.organization.state
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
+import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import agency.android.organization.*
 import android.graphics.Bitmap
@@ -42,8 +43,8 @@ class UnitPageCaptureTest {
             view = LocalView.current
             InboxTheme(dark) {
                 Row(Modifier.fillMaxSize()) {
-                    if (wide) OrganizationTreeScreen(OrganizationTreeRead.Ready(listOf(OrganizationBranch(
-                        OrganizationRef("acme", "Acme"), OrganizationBranchRead.Answer(ChartRead.Ready(chart))))), {}, null,
+                    if (wide) OrganizationTreeScreen(Reading.Complete(listOf(OrganizationBranch(
+                        OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(chart))))), {}, null,
                         Modifier.width(360.dp))
                     val shown = if (state == "empty") chart.copy(units = chart.units.take(1), members = emptyList()) else chart
                     UnitPageFrame(shown, "product", !wide, {}) {

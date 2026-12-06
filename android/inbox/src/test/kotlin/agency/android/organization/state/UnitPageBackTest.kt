@@ -2,8 +2,9 @@ package agency.android.organization.state
 
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
-import agency.android.organization.*
+import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
+import agency.android.organization.*
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.test.*
@@ -24,8 +25,8 @@ class UnitPageBackTest {
             override fun agents(org: String, team: String) = UnitRead.Denied
             override fun activity(org: String, team: String, since: String) = UnitRead.Denied
         }
-        val tree = OrganizationTreeRead.Ready(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"),
-            OrganizationBranchRead.Answer(ChartRead.Ready(chart())))))
+        val tree = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"),
+            Reading.Complete(ChartRead.Ready(chart())))))
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             InboxTheme { OrganizationBrowser(tree, {}, source) }

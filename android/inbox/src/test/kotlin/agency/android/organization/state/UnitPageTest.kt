@@ -1,8 +1,9 @@
 package agency.android.organization.state
 
+import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
-import agency.android.client.node.Failure
+import agency.android.client.reading.Reading
 import agency.android.inbox.InboxTheme
 import agency.android.organization.*
 import androidx.compose.runtime.*
@@ -62,8 +63,8 @@ class UnitPageTest {
         compose.onNodeWithText("Its state cannot be read").assertExists()
         compose.onNodeWithText("No agent gives a state.").assertDoesNotExist()
     }
-    private fun ready() = OrganizationTreeRead.Ready(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"),
-        OrganizationBranchRead.Answer(ChartRead.Ready(sample())))))
+    private fun ready() = Reading.Complete(listOf(OrganizationBranch(OrganizationRef("acme", "Acme"),
+        Reading.Complete(ChartRead.Ready(sample())))))
     private fun sample() = chart().copy(units = listOf(unit("Product"), unit("App", "Product").copy(team = ChartTeam("node"))))
     private object EmptyStates : UnitStates {
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())

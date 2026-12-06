@@ -2,6 +2,7 @@ package agency.android.organization.state
 
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
+import agency.android.client.reading.Reading
 import agency.android.client.text.shownLabel
 import agency.android.organization.*
 import androidx.activity.compose.BackHandler
@@ -23,8 +24,8 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     BackHandler(enabled = selection != null) { selection = null }
     val scroll = rememberLazyListState()
-    val chart = (read as? OrganizationTreeRead.Ready)?.branches?.find { it.org.id == selection?.org }
-        ?.state?.let { (it as? OrganizationBranchRead.Answer)?.chart as? ChartRead.Ready }?.chart
+    val chart = (read as? Reading.Complete)?.value?.find { it.org.id == selection?.org }
+        ?.state?.let { (it as? Reading.Complete)?.value as? ChartRead.Ready }?.chart
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 720.dp
         Row(Modifier.fillMaxSize()) {
