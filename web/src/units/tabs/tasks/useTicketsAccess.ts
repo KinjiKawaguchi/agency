@@ -1,5 +1,5 @@
-import { ticketsQuery } from '../api/queries'
-import { useOwnerAccess, type OrgAccess, type OwnerAccessByOrg } from '../reading/useOwnerAccess'
+import { ticketsQuery } from '../../../api/queries'
+import { useOwnerAccess, type OrgAccess, type OwnerAccessByOrg } from '../../../reading/useOwnerAccess'
 
 /**
  * Whether this viewer is the owner of an org whose tickets the node gives: the node lists the `tickets` capability when it serves them, and the read is the page's own

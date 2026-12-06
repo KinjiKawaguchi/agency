@@ -140,7 +140,7 @@ public struct MergedCounts: Decodable, Equatable, Sendable {
     public let chore: Int
     public let other: Int
 
-    public var total: Int { Kind.allCases.reduce(0) { $0 + self[$1] } }
+    public var total: Int { WireNumber.sum(Kind.allCases.map { self[$0] }) }
 
     public subscript(kind: Kind) -> Int {
         switch kind {

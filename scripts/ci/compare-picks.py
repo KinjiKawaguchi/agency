@@ -39,7 +39,7 @@ _SPEC.loader.exec_module(PICK)
 # checks left pull requests; it is not read, so that a run before and one after both say whether the desktop was picked.
 AREA_JOBS = {
     "repo": ("repo",), "rust": ("rust",), "apple": ("apple",), "web": ("web",), "e2e": ("e2e",), "workflows": ("workflows",),
-    "android": ("android-client", "android-inbox", "android-protocol"),
+    "android": ("android-client", "android-inbox"), "android-protocol": ("android-protocol",),
     "desktop": ("desktop-prototype",),
     "desktop-words": ("desktop-words",),
     "desktop-mutants": ("desktop-mutants",),
@@ -50,7 +50,7 @@ AREA_JOBS = {
 PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of the old ci.yml, and those every run of pr.yml has
 # The old workflows that a path filter starts, by the area the picker has for them.
 FILTERED_WORKFLOWS = {
-    "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android", "android-release.yml": "android",
+    "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android-protocol", "android-release.yml": "android",
     "desktop-prototype.yml": "desktop", "desktop-release.yml": "desktop", "desktop-windows-installer.yml": "desktop",
     "mutation-rust.yml": "mutation", "mutation-web.yml": "mutation",
     "proto-kani.yml": "proofs", "tla-model.yml": "proofs",

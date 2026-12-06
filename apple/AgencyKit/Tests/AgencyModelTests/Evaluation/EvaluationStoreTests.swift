@@ -118,7 +118,7 @@ struct EvaluationStoreTests {
         let source = FakeEvaluation(me: .success(twoOrgs))
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.account.whole != nil && store.failureReason == nil)
         #expect(store.org?.id == "acme")
         #expect(store.days == 14)
         #expect(source.asks == ["acme?days=14"])
@@ -357,7 +357,7 @@ struct EvaluationStoreTests {
         source.holdBudgets()
         let store = EvaluationStore(source: source, retry: .never)
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.account.whole != nil && store.failureReason == nil)
         guard case .ready = store.effort else { Issue.record("the effort is not on screen"); return }
         #expect(store.budgets["app"] == .loading, "the team says it is loading while the node answers")
         await waitUntil { source.heldBudgetReads != 0 }
@@ -516,12 +516,33 @@ struct EvaluationStoreTests {
         #expect(store.state == .unavailable)
     }
 
+    @Test("a refresh that fails after the orgs were read keeps them and says why; one that fails first has nothing to keep, and the account is not read until a read answers")
+    func failedRefreshKeepsTheOrgs() async {
+        let source = FakeEvaluation(me: .failure(NodeError.http(status: 503, message: "down")))
+        let store = EvaluationStore(source: source, retry: .never)
+        #expect(store.account == .loading && store.failureReason == nil && store.orgs.isEmpty)
+        await store.refresh()
+        guard case .unreadable = store.account else { Issue.record("not unreadable: \(store.account)"); return }
+        #expect(store.failureReason != nil && store.orgs.isEmpty)
+        source.set(me: .success(twoOrgs))
+        await store.refresh()
+        #expect(store.account.whole?.map(\.id) == twoOrgs.orgs.map(\.id) && store.failureReason == nil)
+        let read = store.account.whole
+        source.set(me: .failure(NodeError.http(status: 503, message: "down")))
+        await store.refresh()
+        #expect(store.account.whole == read && store.failureReason != nil, "what was read stays, with the reason")
+        source.set(me: .failure(CancellationError()))
+        await store.refresh()
+        #expect(store.account.whole == read, "a cancelled read says nothing")
+        #expect(!store.isReading)
+    }
+
     @Test("an ended sign-in is a sign-in to run again; an account with no org has nothing to read")
     func signInAndNoOrgs() async {
         let ended = EvaluationStore(source: FakeEvaluation(me: .failure(NodeError.sessionExpired)), retry: .never)
         await ended.refresh()
         #expect(ended.needsSignIn)
-        #expect(ended.loading == .failed(Ja.Desk.signInEnded))
+        #expect(ended.account == .unreadable(failures: [ReadFailure(why: Ja.Desk.signInEnded)]) && ended.failureReason == Ja.Desk.signInEnded)
 
         let source = FakeEvaluation(me: .success(me(#"{\#(account),"orgs":[]}"#)))
         let none = EvaluationStore(source: source, retry: .never)

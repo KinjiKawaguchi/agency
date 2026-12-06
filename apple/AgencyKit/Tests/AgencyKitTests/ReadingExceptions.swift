@@ -15,11 +15,7 @@ enum ReadingExceptions {
     private static let why = "describes its read with its own loading state; moves to Reading"
 
     static let all: [Entry] = [
-        Entry(file: "AgencyKit/Sources/AgencyModel/Metrics/NodeSpeedStore.swift", until: expiry, issue: "#2056", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Desk/DeskStore.swift", until: expiry, issue: "#2058", why: why),
-        Entry(file: "AgencyKit/Sources/AgencyModel/Evaluation/EvaluationStore.swift", until: expiry, issue: "#2061", why: why),
-        Entry(file: "AgencyKit/Sources/AgencyModel/Costs/CostsStore.swift", until: expiry, issue: "#2063", why: why),
-        Entry(file: "AgencyKit/Sources/AgencyModel/OrgChart/OrgChartStore.swift", until: expiry, issue: "#2064", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Talk/ConversationStore.swift", until: expiry, issue: "#2065", why: why),
         Entry(file: "AgencyKit/Sources/AgencyModel/Talk/TalkStore.swift", until: expiry, issue: "#2066", why: why),
     ]

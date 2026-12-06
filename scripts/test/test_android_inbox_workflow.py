@@ -2,12 +2,14 @@
 
 compose-inbox builds and unit-tests the inbox and the app, which needs the protocol's generated Kotlin and its library for this machine;
 compose-previews compares the previews, which needs neither. The protocol's Android libraries (the NDK's part, and the longest) are built
-only for a build that packs them, and the library for this machine is not shipped, so it is built without whole-program optimization.
+only for a build that packs them, and the library for this machine is not shipped, so it is built with the manifest's `host` profile,
+without whole-program optimization.
 """
 from __future__ import annotations
 
 import importlib.util
 import os
+import tomllib
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +20,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / '.github' / 'workflows' / 'android-inbox.yml'
 NATIVE = ROOT / 'android' / 'tools' / 'native_protocol.py'
+MANIFEST = ROOT / 'crates' / 'agency-client-protocol' / 'Cargo.toml'
 JOBS = ('compose-inbox', 'compose-previews')
 NDK = 'ndk;'
 
@@ -90,6 +93,10 @@ class TwoJobs(unittest.TestCase):
 
 
 class TheLibraryForThisMachine(unittest.TestCase):
+    """The host library is built with the manifest's `host` profile, which turns whole-program optimization off. The profile is in the manifest
+    and not in the environment, because the CI build cache's key reads the manifest: a setting outside it changes what is built but not the key,
+    so the cache restored whole is never saved again, and every run builds the dependencies again."""
+
     def builds(self, function: str) -> list[dict]:
         native, calls = load_native(), []
 
@@ -101,18 +108,27 @@ class TheLibraryForThisMachine(unittest.TestCase):
                 mock.patch.object(native.Path, 'stat', return_value=os.stat_result((0,) * 10)):
             env = {'CARGO_TARGET_DIR': directory, 'ANDROID_HOME': directory}
             getattr(native, function)(Path(directory), env)
-        return [call for call in calls if call['command'][:2] == ['cargo', 'build'] and '--release' in call['command']]
+        return [call for call in calls if call['command'][:2] == ['cargo', 'build'] and '--lib' in call['command']]
 
-    def test_it_is_built_without_whole_program_optimization(self) -> None:
+    @staticmethod
+    def profile(name: str) -> dict:
+        return tomllib.loads(MANIFEST.read_text())['profile'][name]
+
+    def test_it_is_built_with_the_host_profile_of_the_manifest(self) -> None:
         (host,) = self.builds('build_host')
-        self.assertEqual(host['env'].get('CARGO_PROFILE_RELEASE_LTO'), 'false')
+        self.assertEqual(host['command'][host['command'].index('--profile') + 1], 'host')
         self.assertNotIn('--target', host['command'])
+        self.assertFalse([name for name in host['env'] if name.startswith('CARGO_PROFILE_')])
+
+    def test_the_host_profile_turns_whole_program_optimization_off(self) -> None:
+        self.assertEqual(self.profile('host'), {'inherits': 'release', 'lto': False, 'codegen-units': 16})
 
     def test_the_android_libraries_keep_the_release_profile(self) -> None:
         (android,) = self.builds('build_android_libraries')
+        self.assertIn('--release', android['command'])
         self.assertIn('--target', android['command'])
-        self.assertNotIn('CARGO_PROFILE_RELEASE_LTO', android['env'])
-        self.assertNotIn('CARGO_PROFILE_RELEASE_CODEGEN_UNITS', android['env'])
+        self.assertFalse([name for name in android['env'] if name.startswith('CARGO_PROFILE_') and name != 'CARGO_PROFILE_RELEASE_STRIP'])
+        self.assertEqual((self.profile('release')['lto'], self.profile('release')['codegen-units']), (True, 1))
 
 
 if __name__ == '__main__':
