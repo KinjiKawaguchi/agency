@@ -15,7 +15,7 @@ pub(super) fn none_inherited(command: &mut Command) {
 
 /// One past the highest descriptor the process can hold: the hard limit, since a soft limit lowered later leaves the
 /// descriptors above it open, and on macOS at most `kern.maxfilesperproc`. None when nothing bounds it.
-fn descriptor_bound() -> Option<libc::c_int> {
+pub(super) fn descriptor_bound() -> Option<libc::c_int> {
     let hard = rustix::process::getrlimit(rustix::process::Resource::Nofile).maximum;
     let bound = match (hard, per_process_cap()) {
         (Some(hard), Some(cap)) => hard.min(cap),
