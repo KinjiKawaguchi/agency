@@ -20,6 +20,7 @@ class InboxTest {
             entry("a6", "other", "app", refused),
             entry("a7", "acme", "site", refused),
             entry("a8", "acme", "app", """{"kind":"refused"}"""),
+            entry("a9", "acme", "app", """{"kind":"withdrawn","message":"a state this app does not know"}"""),
         ).joinToString(",")}]}"""
         val read = fixtureClient(decisions = log).inbox().refusedLater
         assertEquals(listOf("a1", "a2"), read.map { it.id })
