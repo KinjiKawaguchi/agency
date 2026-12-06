@@ -14,6 +14,8 @@ WORKFLOWS = ROOT / '.github' / 'workflows'
 SHARED = {
     'dtolnay/rust-toolchain@': 'setup-rust',
     'Swatinem/rust-cache@': 'setup-rust',
+    'actions/cache@': 'cache-on-main',
+    'actions/cache/restore@': 'cache-on-main',
     'actions/setup-node@': 'setup-web',
     'ms-playwright': 'playwright',
     'apt.conf.d/80-retries': 'apt-retries',
@@ -139,8 +141,9 @@ class ActionsTest(unittest.TestCase):
 
     def test_the_mutation_shards_restore_the_cache_that_the_rust_checks_save(self):
         keys = {name: re.findall(r'shared-key: (\S+)', (WORKFLOWS / name).read_text()) for name in ('rust.yml', 'mutation-rust.yml')}
-        self.assertEqual(keys['rust.yml'], ['rust'])
-        self.assertEqual(set(keys['mutation-rust.yml']), set(keys['rust.yml']), 'the plan and the shards restore the same cache')
+        # The lint job's cache is of check mode, which the mutants do not build; the tests' cache is the one they restore.
+        self.assertEqual(keys['rust.yml'], ['rust-lint', 'rust'])
+        self.assertEqual(set(keys['mutation-rust.yml']), {'rust'}, 'the plan and the shards restore the cache of the tests')
         self.assertEqual(len(keys['mutation-rust.yml']), 2, 'one for the plan and one for the shards')
 
 

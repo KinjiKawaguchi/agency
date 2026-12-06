@@ -36,15 +36,11 @@ final class NativeSession {
     /// Whether the home node took the kinds of push the owner chose; `false` for a node that sends requests only.
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
     private(set) var nodeSendsPushKinds: Bool?
-    /// The overview of every org and team, read from the same client.
-    let overview: OverviewStore
-    /// The participants and work of every team, read from the same client.
-    let people: PeopleStore
     /// The funding sources and each team's token use, read from the same client.
     let costs: CostsStore
     /// How fast each team ships, and where its effort goes, read from the same client.
     let evaluation: EvaluationStore
-    /// The org chart: every org under the account, with the overview's signals on each team.
+    /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
     let orgChart: OrgChartStore
     /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
     let outcomes: OutcomesStore
@@ -116,11 +112,12 @@ final class NativeSession {
         let cache = SnapshotCache(source: client)
         self.cache = cache
         let cached = CachedSource(cache: cache, client: client)
-        // The one signer of decisions: the desk's, and the screen of all the work's picks of a priority (which, with no key, only reads).
+        // The one signer of decisions: the desk's, and the picks of a priority. With no key, or one that cannot be used now, it says why when a decision is made.
         let deviceSigner: (any DeskSigner)? = signer.map { DeviceDecisionSigner(poster: client, signer: $0, sent: sent) }
+        let decisionSigner: any DeskSigner = deviceSigner ?? NoKeySigner(message: unusable == nil ? Ja.Key.noKey(.platform) : Ja.Key.Unusable.cannotDecide)
         desk = DeskStore(
             source: cached,
-            signer: deviceSigner ?? NoKeySigner(message: unusable == nil ? Ja.Key.noKey(.platform) : Ja.Key.Unusable.cannotDecide),
+            signer: decisionSigner,
             outbox: outbox,
             storage: DraftDefaultsStorage(host: homeNode.host),
             afterSend: { await cache.invalidate() },
@@ -131,13 +128,11 @@ final class NativeSession {
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
-        overview = OverviewStore(source: cached)
-        people = PeopleStore(source: cache)
         costs = CostsStore(source: cached)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
-        tickets = TicketsStore(source: client, signer: deviceSigner, outbox: outbox)
+        tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox)
         talk = TalkStore(source: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
         messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
@@ -177,8 +172,6 @@ final class NativeSession {
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
             guard !desk.standing.isGuest else { break }
-            await overview.refresh()
-            await people.refresh()
             await costs.refresh()
             await evaluation.refresh()
             await orgChart.refresh()
@@ -283,11 +276,7 @@ private struct NoKeySigner: DeskSigner {
     let message: String
 
     func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
-        throw NoKeyError(message: message)
+        throw CannotSignError(message: message)
     }
 }
 
-private struct NoKeyError: Error, LocalizedError {
-    let message: String
-    var errorDescription: String? { message }
-}

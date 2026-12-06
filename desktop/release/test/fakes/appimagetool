@@ -21,7 +21,8 @@ for file in AppRun agency-desktop.desktop agency-desktop.svg agency-desktop.png 
 done
 [ -x "$dir/AppRun" ] || { echo "AppRun is not executable" >&2; exit 1; }
 # What the binary in the AppDir is: stripped (no symbol table) or not.
-if readelf --sections --wide "$dir/usr/bin/agency-desktop" | grep -q ' \.symtab '; then echo unstripped > "$FAKE_LOG.binary"; else echo stripped > "$FAKE_LOG.binary"; fi
+sections="$(readelf --sections --wide "$dir/usr/bin/agency-desktop")"
+if grep -q ' \.symtab ' <<<"$sections"; then echo unstripped > "$FAKE_LOG.binary"; else echo stripped > "$FAKE_LOG.binary"; fi
 find "$dir" | sed "s|^$dir||" | LC_ALL=C sort > "$FAKE_LOG"
 case "${FAKE_MODE:-ok}" in
   ok) echo "an image" > "$image" ;;

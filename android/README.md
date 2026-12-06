@@ -39,6 +39,30 @@ and exercises it on a hosted 16 KB Android runtime.
   is separate from enrollment. Tests use a disposable loopback fixture node and public pairing data.
   Software key generation and a production fallback are absent.
 
+## Organization tree reads
+
+`NodeClient.organizations()` checks discovery and the admitted account, then returns
+an `OrganizationClient` scoped to that session. Call it and its blocking `chart(org)`
+reads on the I/O dispatcher; recreate it when admission changes. It lists every
+organization from `/api/me` and reads only the selected organization's home-node
+`/api/orgs/<org>/chart`. Team node addresses are metadata, never fetch destinations.
+Guests and unlisted organizations send no chart request. `orgChart` is required.
+
+Only shape 2 is drawable. `ChartRead` distinguishes a ready chart (including a real
+empty tree), unsupported shape/capability, denied access, and a failed read. A 403
+or 404 stops further reads of that organization for this reader's session; another
+organization remains readable. Other failures can be retried explicitly and carry
+only a fixed failure kind, never the node's response text. Admission failures from
+initial discovery/account reads follow the existing `NodeFailure` boundary.
+
+The reader preserves parent-first unit and member order, optional counts and roles,
+and the node's references; it does not infer membership, permissions or totals.
+Missing optional values stay absent. Malformed tree fields or unresolved references
+reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
+version and shape must be positive. Display labels use the shared printable-label
+boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
+states and navigation belong to their own slices.
+
 ## Conversation reads, search and read marks
 
 `NodeClient.conversations()` reads discovery and the admitted account, then supplies
@@ -152,6 +176,14 @@ loopback HTTP server bound only in ports 4700–4799. They cover compatibility,
 origin and redirect boundaries, complete reads, owner turns, unknown fields and
 kinds, guest restrictions, enrollment identity and one-time token refresh.
 No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
+
+Any bytes from the node are read into a value or refused with an error the client names, never an uncaught exception. `WireFuzzTest` (`client/src/test/kotlin/agency/android/client/fuzz`) runs
+every way the client reads a node's answer (`WireSurfaces.kt`: the real call, over a transport that answers with fixtures except where the bytes under test are) on the fixtures with
+fields dropped, values of the wrong type, huge numbers, text that is not JSON, deep nesting, long strings, lone surrogate escapes and bytes that are not UTF-8, and on random JSON; and
+on every value of every fixture at its edges. Only `NodeFailure`, `SignInFailure` and `ConversationHttpFailure` are caught errors: a number overflow, a `NumberFormatException`, an index out of
+range or a null where Kotlin expects a value fails the test, and the report names the case. A new `decode<Type>` in the client is added to `WireSurfaces.kt` with a fixture, or the test says so.
+The inputs come from a seeded generator, so a failure is made again with environment variables: `AGENCY_FUZZ_SEED=<hex>` (the default is fixed), `AGENCY_FUZZ_CASES=<n>` for each
+surface (400), and `AGENCY_FUZZ_TYPE=<surface>` with `AGENCY_FUZZ_CASE=<n>`. Gradle does not take them as inputs: run `:client:cleanTest :client:test` to run again with another seed.
 
 Android CI calls `tools/gradle_retry.py` around each Gradle invocation. A dependency
 or plugin resolution failure is retried once after ten seconds; the first output
@@ -344,8 +376,14 @@ android/gradlew -p android :inbox:testDebugUnitTest
 ```
 
 The unit tests include host-side Compose interactions with Robolectric. Its pinned
-Android 35 runtime is a Gradle dependency included in the CI cache; tests use
+Android 35 runtime is a Gradle dependency (`robolectricSdk`); tests use
 [offline runtime resolution](https://robolectric.org/configuring/#system-properties).
+CI keeps that jar in a cache of its own, keyed by its version, checks it against `android/gradle/robolectric-sdk.sha256` on every run, and hands the directory over with
+`-ProbolectricSdkDir`, so a run that finds it makes no request to Maven Central for it. A run that does not fetches it from Maven Central, or from Google's mirror of it when Central answers
+HTTP 429, and takes only the jar the pin names.
+When Renovate or a person changes the pinned version, the pin changes with it: write the new line with
+`sha256sum android-all-instrumented-<version>.jar > android/gradle/robolectric-sdk.sha256` on a jar that was fetched and read once by a person
+(Central serves a `.sha256` next to it to compare with), and `scripts/test/test_robolectric_runtime.py` fails until the two name the same version.
 The
 [Compose Preview screenshot tests](https://developer.android.com/studio/preview/compose-screenshot-testing)
 render shared fixtures on Ubuntu CI, with phone light/dark states, a wide list,
@@ -370,6 +408,11 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 `update_references` enabled, download the `android-inbox-previews` artifact, and
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
+
+When a step of the `compose-previews` job fails, the run also keeps the `android-inbox-screenshot-diffs`
+artifact for three days: the images the runner drew and their differences from the
+references (`preview/debug/rendered` and `preview/debug/diffs`). A local machine draws
+differently from the runner, so a failed comparison is judged from that artifact.
 
 ### Read-only talk list
 

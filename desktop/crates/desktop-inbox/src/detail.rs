@@ -1,6 +1,6 @@
 //! An opened item, as the web's open request says it (`web/src/desk/inbox/InboxItem.tsx`, `Feed.tsx` and
 //! `SignDetail.tsx`). Read-only: the box that decides comes with deciding.
-use crate::{Content, InboxData, ItemKey, Row};
+use crate::{Content, Explanation, InboxData, ItemKey, Row};
 use desktop_client::inbox::{Request, RootChange};
 
 /// How many of the newest posts show before the older ones fold (the web's `SHOWN`).
@@ -40,6 +40,8 @@ pub struct RequestDetail<'a> {
     pub blocked: usize,
     /// The posts after the first explanation, the newest first.
     pub posts: Vec<PostLine<'a>>,
+    /// What is drawn of the request's structured explanation; none when it has nothing to draw.
+    pub explanation: Option<Explanation>,
 }
 
 #[derive(Debug)]
@@ -133,6 +135,7 @@ impl InboxData {
                 .filter(|name| label_of(name).is_some())
                 .count(),
             posts,
+            explanation: request.explanation.as_ref().and_then(Explanation::of),
         })
     }
 }
