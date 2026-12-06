@@ -58,6 +58,10 @@ pub struct AddArgs {
     /// How many days the grant lasts
     #[arg(long, default_value_t = DEFAULT_DAYS, value_parser = clap::value_parser!(u32).range(1..=i64::from(MAX_DAYS)))]
     days: u32,
+    /// An address (203.0.113.7) or a network (203.0.113.0/24, 2001:db8::/48) the grant takes calls from, as the node sees the
+    /// caller; repeat it for more, at most 16. Without it, the grant takes calls from anywhere
+    #[arg(long = "from", value_name = "ADDRESS")]
+    from: Vec<String>,
 }
 
 #[derive(Args)]
@@ -194,15 +198,17 @@ fn add(data: &DataDir, args: &AddArgs, now: OffsetDateTime) -> Result<()> {
         participant: args.name.clone(),
         public_key,
         days: args.days,
+        callers: args.from.clone(),
     };
     let grant = agent_keys::add_grant(data, new, now).map_err(|error| anyhow!(error.message))?;
     println!(
-        "Granted the key {} to {} of {}/{} until {}.",
+        "Granted the key {} to {} of {}/{} until {}, for calls from {}.",
         grant.fingerprint(),
         grant.participant,
         grant.org,
         grant.team,
-        grant.expires_at
+        grant.expires_at,
+        from_words(&grant.callers)
     );
     println!("{HOLDER_NOTE}");
     Ok(())
@@ -222,6 +228,7 @@ fn list(data: &DataDir, now: OffsetDateTime) -> Result<()> {
         "EXPIRES",
         "LAST USED",
         "LAST CALLER",
+        "FROM",
     ]
     .map(str::to_owned)
     .to_vec();
@@ -245,7 +252,19 @@ fn row(grant: &AgentKeyGrant, now: OffsetDateTime) -> Vec<String> {
         grant.expires_at.clone(),
         grant.last_used_at.clone().unwrap_or_else(|| "-".into()),
         grant.last_caller.clone().unwrap_or_else(|| "-".into()),
+        match grant.callers.is_empty() {
+            true => "anywhere".into(),
+            false => grant.callers.join(","),
+        },
     ]
+}
+
+/// Where a grant takes calls from, in a sentence.
+fn from_words(callers: &[String]) -> String {
+    match callers.is_empty() {
+        true => "anywhere".into(),
+        false => callers.join(", "),
+    }
 }
 
 /// The rows with each column padded to its widest cell.
