@@ -48,7 +48,8 @@ say() {
 diff_file="${MUTANTS_DIFF:-${work}/changes.diff}"
 if [ -z "${MUTANTS_DIFF:-}" ]; then
   # core.quotePath=false: a file name with a non-ASCII character is written as it is, which mutants_unjudged.py reads.
-  git -c core.quotePath=false diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
+  # -M: a file that moved is a rename, so what it keeps is not an added line, whatever `diff.renames` says in the checkout's configuration.
+  git -c core.quotePath=false diff --no-color -M "${base}...HEAD" -- '*.rs' > "${diff_file}"
 fi
 if [ ! -s "${diff_file}" ]; then
   printf '%s\n\nThis pull request changes no Rust line.\n' "${title}" | say
@@ -126,7 +127,7 @@ if [ "${shard%%/*}" = 0 ]; then
   test_code="$(cat "${work}/test-code.txt")" || stop_unjudged 'The lines in code compiled for tests only could not be read (mutants_unjudged.py).'
 fi
 # shellcheck disable=SC2016  # the backticks are for Markdown
-unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function and more than syntax (an attribute, a `use` with `as` or `*`, a discriminant, a `const`, a `static`, a macro), or under a test attribute that is not on an item (a statement, a field). A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
+unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function and more than syntax (a `use` with `as` or `*`, a `use` or a `mod` in a file that removes one, a discriminant, a `const`, a `static`, a macro), or under a test attribute that is not on an item (a statement, a field). A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
 # shellcheck disable=SC2016  # the backticks are for Markdown
 test_code_text="$(printf '**Added lines in code compiled for tests only** (`#[cfg(test)]`, `#[test]`): no mutant can be made of them, so the run says nothing of them and is not red for them. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${test_code}" | sed 's/^/- `/; s/$/`/')")"
 # What the run says beside its count: the added lines it did not judge, the lines of test code, and the files it does not reach.
