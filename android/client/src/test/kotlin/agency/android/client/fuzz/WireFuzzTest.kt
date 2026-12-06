@@ -71,9 +71,9 @@ class WireFuzzTest {
                 // `decode<Type>(...)` and a type the compiler infers: `fun devices(): DeviceList = decode(...)`.
                 listOf(Regex("""decode(?:FromString)?<(\w+)>"""), Regex("""\): (\w+) = decode\(""")).flatMap { it.findAll(file.readText()).map { match -> match.groupValues[1] } }
             }.toSet() - "T"
-        val covered = setOf("About", "TeamSnapshot", "DeviceList", "DeviceRequest", "Session", "ErrorBody", "JsonObject", "MeWire", "ConversationList", "Conversation", "ReadMarked")
+        val covered = setOf("About", "TeamSnapshot", "DeviceList", "DeviceRequest", "Session", "ErrorBody", "JsonObject", "MeWire", "ConversationList", "Conversation", "ReadMarked", "DecisionLogWire")
         assertEquals("Add the type to WireSurfaces.kt and to this list", covered, decoded)
-        assertTrue(surfaces.map { it.name }.containsAll(listOf("About", "Me", "TeamSnapshot", "DeviceList", "DeviceRequest", "Session", "ErrorBody", "ConversationList", "Conversation", "ReadMarked")))
+        assertTrue(surfaces.map { it.name }.containsAll(listOf("About", "Me", "TeamSnapshot", "DeviceList", "DeviceRequest", "Session", "ErrorBody", "ConversationList", "Conversation", "ReadMarked", "DecisionLog")))
     }
 
     @Test fun everyFixtureIsAnAnswerTheClientTakes() {

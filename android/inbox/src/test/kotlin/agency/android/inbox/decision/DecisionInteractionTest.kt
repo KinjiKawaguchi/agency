@@ -29,7 +29,7 @@ class DecisionInteractionTest {
     private val draft = ItemDraft(item.key, "go", "My comment")
     private val scope = DecisionScope("https://node.example", item.accountId)
 
-    @Test fun confirmationMovesImmediatelyToRecentAndFailedRetryDiscardRestoreDraft() {
+    @Test fun confirmationMovesImmediatelyToRecentWhereAnUnreachedDecisionWaitsAndARefusedOneIsDiscardedToItsDraft() {
         lateinit var session: DecisionSession
         var calls = emptyList<DecisionAttempt>()
         var result = CompletableDeferred<DecisionResult>()
@@ -47,11 +47,17 @@ class DecisionInteractionTest {
         compose.onNodeWithTag("item-scroll").assertDoesNotExist()
         compose.onNodeWithTag("recent-decisions").assertExists()
         compose.onNodeWithText("Could not be sent").assertDoesNotExist()
-        compose.runOnIdle { assertEquals(1, calls.size); result.complete(retryable) }
-        compose.onNodeWithText("Could not be sent").assertExists()
+        compose.runOnIdle { assertEquals(1, calls.size); result.complete(retryable.copy(retryAfterSeconds = 3_600)) }
+        // Not reached: it is tried again by itself and says when (the node asked for an hour); it can be sent now, and is not discarded.
+        val words = InboxWords.forLanguage("en")
+        compose.onNodeWithText(words.text("decided.retryingAt", "when" to retryWhen(java.time.Duration.ofHours(1), java.util.Locale.ENGLISH))).assertExists()
+        compose.onNodeWithText("Could not be sent").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Discard: Release the update?").assertDoesNotExist()
         compose.runOnIdle { result = CompletableDeferred() }
         compose.onNodeWithContentDescription("Send again: Release the update?").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(2, calls.size); assertEquals(calls[0].command, calls[1].command); result.complete(retryable) }
+        compose.runOnIdle { assertEquals(2, calls.size); assertEquals(calls[0].command, calls[1].command)
+            result.complete(decisionHttpFailure(409, "not allowed", java.time.Instant.now())) }
+        compose.onNodeWithText("Could not be sent").assertExists()
         compose.onNodeWithContentDescription("Discard: Release the update?").performScrollTo().performClick()
         compose.onNodeWithTag("recent-decisions").assertDoesNotExist()
         compose.runOnIdle { session.change(session.state.open(item)); assertEquals(draft, session.state.draft(item)) }
