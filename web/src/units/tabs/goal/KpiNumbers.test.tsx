@@ -4,6 +4,9 @@ import { createApiClient } from '../../../api/client'
 import type { Outcomes } from '../../../api/outcomesApi'
 import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
+import { warmUnitPages } from '../../../test/warmPages'
+
+beforeAll(warmUnitPages)
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 
