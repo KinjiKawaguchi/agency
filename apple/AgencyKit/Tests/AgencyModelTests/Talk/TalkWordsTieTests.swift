@@ -73,6 +73,8 @@ struct TalkWordsTieTests {
         // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
         "composer.sendWith",
         "readAgain",
+        // The web's search of the node (its hint, the line while it runs, why it failed and the way to run it again): the iPhone's own search comes with #1805.
+        "head.searchHintNode", "head.searching", "head.searchFailed", "head.searchBefore", "head.searchAgain",
         // The line of a reply the agent wrote again after a held one: the iPhone draws it in its own change (the web is first).
         "writtenAgain",
     ]
