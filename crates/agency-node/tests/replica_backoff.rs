@@ -57,7 +57,7 @@ async fn a_node_that_does_not_answer_is_read_less_and_less_often() {
     // Reads at 0 s, 15 s, 45 s, 105 s, 225 s, then every 300 s: 16 in the hour instead of 240.
     assert_eq!(tried_at.len(), 16, "{tried_at:?}");
     assert_eq!(failures(&alice, "gone"), 16);
-    let lines = waiting_lines(&alice.node);
+    let lines = waiting_lines(&alice.node).unwrap();
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(
         lines[0].contains("acme/gone") && lines[0].contains("16 tries"),
@@ -112,7 +112,7 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
         0,
         "sync reads at once, and the answer ends the wait"
     );
-    assert!(waiting_lines(&alice.node).is_empty());
+    assert!(waiting_lines(&alice.node).unwrap().is_empty());
     let up = alice
         .node
         .store()

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
-plugin runner's slots (spec/plugin-slots) and of the move of a device key (spec/key-move) with TLC.
+plugin runner's slots (spec/plugin-slots), of the move of a device key (spec/key-move) and of the Android app's
+organization reads (spec/android-organization-reads) with TLC.
 
 For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
 the configuration is not the module's own):
@@ -40,6 +41,7 @@ MODELS = (
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
     ("key-move", "KeyMove", "KeyMove"),
     ("plugin-slots", "PluginSlots", "PluginSlots"),
+    ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 

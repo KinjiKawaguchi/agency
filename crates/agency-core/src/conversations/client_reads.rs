@@ -108,7 +108,7 @@ pub(super) async fn listed(node: &Node, needle: Option<&Needle>) -> Result<Conve
         reads: all_reads.as_ref(),
         needle,
     };
-    let docs = node.store().orgs();
+    let docs = node.store().read_orgs()?;
     let places: Vec<(&OrgDefinition, Id, TeamPlace)> = docs
         .iter()
         .filter_map(|doc| {

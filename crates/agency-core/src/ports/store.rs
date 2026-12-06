@@ -58,9 +58,8 @@ pub trait OrgStore {
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
-    fn orgs(&self) -> Vec<SignedOrg>;
-    /// Every org of the node, or an error when the orgs cannot all be read: an answer that must say it covers every
-    /// org uses this, and not `orgs`, which leaves out what it cannot read. A node with no orgs yet has none.
+    /// Every org of the node, or an error when the orgs cannot all be read: nothing is left out silently. A node with
+    /// no orgs yet has none.
     fn read_orgs(&self) -> Result<Vec<SignedOrg>>;
     /// One version of an org's definition, from the history this node kept.
     fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;

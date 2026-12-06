@@ -38,6 +38,7 @@ internal class Surface(
 
 private const val ME = "GET /api/me"
 private const val VIEW = "GET /api/orgs/acme/teams/app/view"
+private const val DECISIONS = "GET /api/decisions?limit=20"
 private const val CONVERSATIONS = "GET /api/conversations"
 private const val SEARCH = "POST /api/conversations/search"
 private const val ONE_CONVERSATION = "GET /api/orgs/acme/teams/app/conversations/Agent_1"
@@ -51,6 +52,7 @@ private val listBody = """{"agents":[$agentRow],"unavailable":[{"org":"acme","te
 private val conversationBody = """{"org":"acme","team":"app","teamLabel":"App","talkWith":"Agent_1","label":"Agent","isAwaitingReply":false,"entries":[$entryRow]}"""
 private val aboutBody = """{"contracts":{"clientApi":{"current":1,"oldest":1}},"capabilities":["deviceCustody","richRequests","agentMessages","conversationSearch","conversationUnread"],"oldestApp":{"android":"0.0.1"}}"""
 private val envelope = """{"body":{"kind":"answer","org":"acme","team":"app"},"signature":"s"}"""
+private const val REFUSED_LOG = """{"entries":[{"id":"00000000000000000000000000000009","org":"acme","team":"app","kind":"answer","target":"r-1","title":"Release","text":"","decidedAt":"2026-11-24T12:00:00Z","state":{"kind":"refused","message":"not a member"}}]}"""
 private val key = ConversationKey("acme", "app", "Agent_1")
 
 /** The answer of a node that is well: what every path but the one under test says. */
@@ -58,6 +60,7 @@ private fun good(path: String): String = when (path) {
     "GET /api/about" -> aboutBody
     ME -> fixture("me")
     VIEW -> fixture("team-snapshot-local")
+    DECISIONS -> fixture("decision-log")
     "GET /api/devices" -> fixture("device-list")
     "GET /api/session" -> fixture("session")
     DEVICE_REQUEST -> String(hardwareDeviceRequest().bytes(), Charsets.UTF_8)
@@ -99,6 +102,7 @@ private val identity = (client("device-request") as Tree.Obj).members.associate 
 /** What the inbox does with a snapshot: the requests it lists, who waits, and the explanation of each request. */
 private fun touch(inbox: InboxSnapshot) {
     inbox.waitingPeople
+    inbox.refusedLater.forEach { it.id; it.key; it.title; it.message; it.decidedAt }
     inbox.me.orgs.forEach { org -> org.teams.forEach { it.id } }
     inbox.requests.forEach {
         it.group; it.request.isOwnerTurn; it.request.isKnownKind; it.key
@@ -122,6 +126,9 @@ internal val surfaces: List<Surface> = listOf(
     },
     Surface("TeamSnapshot", { listOf(client("team-snapshot-local"), client("team-snapshot-replica")) + viewsWithExplanation() }) { body, status ->
         touch(client(VIEW, body, status).inbox())
+    },
+    Surface("DecisionLog", { listOf(client("decision-log"), client("decision-log-member"), inline(REFUSED_LOG)) }) { body, status ->
+        touch(client(DECISIONS, body, status).inbox())
     },
     Surface("Explanation", { explanations() }) { body, _ ->
         val context = (root("request-explanation.sample") as Tree.Obj).members.first { it.first == "context" }.second.let { (it as Tree.Str).text }

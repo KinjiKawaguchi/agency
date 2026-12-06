@@ -28,8 +28,10 @@ class DecisionRetentionTest {
     private val file get() = File(directory, outboxFileName(fixture.scope))
     private val store get() = FileDecisionStore(directory, clock = fixture.clock, syncDirectory = {})
     private val keys = FakeKeys().apply { existing = PairingIdentity(fixture.publicKey, "local-id", "pairing-code") }
+    // An answer the app cannot read (1xx) leaves the kept decision unconfirmed: still kept and counted, and not sent again by itself.
     private val node = FakeNode().apply {
         devices = DeviceList(listOf(OrgDevices("acme", listOf(Device("approved-android", fixture.publicKey, "Android app")))), emptyList())
+        send = { agency.android.client.node.DecisionReply(100, null) }
     }
     private lateinit var model: HostModel
 

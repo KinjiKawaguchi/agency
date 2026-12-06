@@ -14,18 +14,19 @@ use std::collections::BTreeMap;
 
 /// The current devices of whoever a registration is of: the account's (`None`), or a guest's, which are the
 /// member's in the guest's org.
-fn device_ids_of(node: &Node, whose: Option<&GuestRef>) -> Vec<Id> {
+fn device_ids_of(node: &Node, whose: Option<&GuestRef>) -> Result<Vec<Id>> {
     let Some(guest) = whose else {
         return current_device_ids(node);
     };
-    node.store()
+    Ok(node
+        .store()
         .load_org(&guest.org)
         .map_or_else(Vec::new, |doc| {
             my_devices(&doc.body, &guest.member)
                 .iter()
                 .map(|device| device.id.clone())
                 .collect()
-        })
+        }))
 }
 
 /// The device a registration names, if it is one of the current devices of whoever registers it.
@@ -37,7 +38,7 @@ pub(crate) fn check_device(
     let Some(device) = device else {
         return Ok(None);
     };
-    if device_ids_of(node, whose).contains(&device) {
+    if device_ids_of(node, whose)?.contains(&device) {
         return Ok(Some(device));
     }
     Err(Error::bad_request(
@@ -49,7 +50,7 @@ pub(crate) fn check_device(
 /// this node writes or learns is kept through here.
 pub(crate) fn keep_org(node: &Node, doc: &SignedOrg) -> Result<()> {
     node.store().save_org(doc)?;
-    crate::read_auth::drop_departed_readers(node);
+    crate::read_auth::drop_departed_readers(node)?;
     drop_removed_devices(node)
 }
 
@@ -63,25 +64,27 @@ struct Dropped {
 fn drop_removed_devices(node: &Node) -> Result<()> {
     // The devices of each owner of a registration, read once: the account's, and each guest's.
     let mut current: Vec<(Option<GuestRef>, Vec<Id>)> = Vec::new();
-    let mut removed = |whose: Option<GuestRef>, device: Option<Id>| {
-        let device = device?;
+    let mut removed = |whose: Option<GuestRef>, device: Option<Id>| -> Result<Option<Id>> {
+        let Some(device) = device else {
+            return Ok(None);
+        };
         if !current.iter().any(|(one, _)| *one == whose) {
-            let ids = device_ids_of(node, whose.as_ref());
+            let ids = device_ids_of(node, whose.as_ref())?;
             current.push((whose.clone(), ids));
         }
         let is_current = current
             .iter()
             .any(|(one, ids)| *one == whose && ids.contains(&device));
-        (!is_current).then_some(device)
+        Ok((!is_current).then_some(device))
     };
     let mut dropped: BTreeMap<Id, Dropped> = BTreeMap::new();
     for one in node.store().push_tokens() {
-        if let Some(device) = removed(one.guest, one.device) {
+        if let Some(device) = removed(one.guest, one.device)? {
             dropped.entry(device).or_default().tokens.push(one.token);
         }
     }
     for one in node.store().web_subscriptions() {
-        if let Some(device) = removed(one.guest, one.device) {
+        if let Some(device) = removed(one.guest, one.device)? {
             dropped
                 .entry(device)
                 .or_default()
