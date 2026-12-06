@@ -43,7 +43,7 @@ public struct DeskScreen: View {
                 Group {
                     if layout.isSplit { split(layout) } else { phone }
                 }
-                // The entry already says where the person is: on an iPhone and an iPad the list has no title bar over it and starts with its count line; a request opened over it has its own.
+                // The entry already says where the person is: on an iPhone and an iPad the list has no title bar over it and starts with its filter band; a request opened over it has its own.
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
                 #else
@@ -104,12 +104,13 @@ public struct DeskScreen: View {
             }
             .padding(Theme.gutter)
         }
+        .safeAreaInset(edge: .top, spacing: 0) { noticeLine }
         .refreshable { await reload() }
     }
 
     // MARK: A list beside the open request
 
-    /// The list on the left, the open request beside it, each scrolling by itself; the top of the list (the sentence, the search, the conditions) stays.
+    /// The list on the left, the open request beside it, each scrolling by itself; the top of the list (the search, the conditions) stays.
     private func split(_ layout: InboxLayout) -> some View {
         InboxSplit(layout: layout) {
             VStack(spacing: 0) {
@@ -122,6 +123,7 @@ public struct DeskScreen: View {
                     .padding(.horizontal, Theme.gutter)
                     .padding(.bottom, Theme.gutter)
                 }
+                .safeAreaInset(edge: .top, spacing: 0) { noticeLine }
                 .refreshable { await reload() }
             }
         } detail: {
@@ -211,16 +213,17 @@ public struct DeskScreen: View {
         ForEach(store.teamFailures.sorted(by: { $0.key < $1.key }), id: \.key) { team, reason in
             Text(Ja.Desk.unreadableTeam(team, reason: reason)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
         }
-        ForEach(store.teams.filter(\.isReplica), id: \.key) { team in
-            Text(replicaNotice(team)).font(.footnote).foregroundStyle(.secondary).wrapping()
-        }
     }
 
-    private func replicaNotice(_ team: Team) -> String {
-        guard case .replica(let fetchedAt, _, let error) = team.source else { return "" }
-        let reason = error ?? "—"
-        guard let fetchedAt else { return Ja.Desk.neverRead(reason: reason) }
-        return Ja.Desk.staleCopy(when: Ago.text(from: fetchedAt.date, now: Date()), reason: reason)
+    /// The one quiet line over the list, only when a copy could not be renewed or was never read. It is an inset of the scroll view, not a row in it, so that its coming moves the
+    /// edge and not the list being read. A read that failed has its own block, so the line is not drawn with it.
+    @ViewBuilder
+    private var noticeLine: some View {
+        if case .failed = store.loading {
+            EmptyView()
+        } else if let line = InboxNotice(teams: store.teams) {
+            InboxNoticeLine(notice: line)
+        }
     }
 }
 #endif
