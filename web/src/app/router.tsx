@@ -100,7 +100,7 @@ const deskRoute = createRoute({
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
 // The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter; both are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script. `unit`, `team` and `org` as search parameters are the old chart's: an address that has them is sent to the unit's page.
-const orgSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown; assignee?: unknown; unit?: unknown; team?: unknown } => search
+const orgSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown; unit?: unknown; team?: unknown } => search
 
 /** The page address of an old address's org and unit: the unit of a team of the old chart is the unit of the same id. */
 const addressOf = (search: { org?: unknown; tab?: unknown; person?: unknown; unit?: unknown; team?: unknown }, unit: string | undefined): { params: { org?: string; unit?: string }; search: { tab?: string; person?: string } } => {
@@ -120,9 +120,9 @@ const orgRoute = createRoute({
     throw redirect({ to: '/org/{-$org}/{-$unit}', ...addressOf(search, params.unit), replace: true })
   },
   component: function OrgRoute() {
-    const { tab, person, assignee, unit: legacyUnit, team: legacyTeam } = orgRoute.useSearch()
+    const { tab, person, assignee, task, heldBy, via, unit: legacyUnit, team: legacyTeam } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
-    return <OrgPage org={org} unit={unit} tab={tab} person={person} assignee={assignee} legacyUnit={nonEmpty(legacyUnit) ?? nonEmpty(legacyTeam)} />
+    return <OrgPage org={org} unit={unit} tab={tab} person={person} assignee={assignee} task={task} heldBy={heldBy} via={via} legacyUnit={nonEmpty(legacyUnit) ?? nonEmpty(legacyTeam)} />
   },
 })
 // /units/<unit>?org= is an address of the org screen that is kept: it opens the same page.

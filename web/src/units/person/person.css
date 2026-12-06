@@ -15,6 +15,7 @@
 .person-held-group h4 { margin: 8px 0 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .person-held-group ul { list-style: none; margin: 0; padding: 0; }
 .person-held-group li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.person-held-link { text-decoration: underline; text-underline-offset: 2px; color: inherit; }
+.person-held-link,
+.person-held-task { text-decoration: underline; text-underline-offset: 2px; color: inherit; }
 /* The way to the inbox, a link in running text: underlined, since the base style leaves a link looking like the text around it. */
 .person-waiting-link { text-decoration: underline; text-underline-offset: 3px; }
