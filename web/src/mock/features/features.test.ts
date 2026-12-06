@@ -22,7 +22,7 @@ const FEATURES = [
 ]
 
 /** Capabilities of features whose route the node does not serve yet: the mock says them, the node's sample of its `about` does not list them, and a line here that the sample then lists is stale. */
-const NOT_YET_LISTED: readonly string[] = ['plugins']
+const NOT_YET_LISTED: readonly string[] = []
 
 const ask = (path: string) => new Request(`http://mock.local${path}`)
 const now = new Date('2026-11-25T12:00:00Z')
