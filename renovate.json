@@ -54,6 +54,17 @@
       "enabled": false
     },
     {
+      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2541 for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
+      "matchPackageNames": [
+        "androidx.lifecycle:**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The Robolectric android-all-instrumented jar follows the Robolectric release SDK table; do not offer it alone, because its version and checksum pin must change with a compatible Robolectric bump.",
       "matchPackageNames": [
         "org.robolectric:android-all-instrumented"
