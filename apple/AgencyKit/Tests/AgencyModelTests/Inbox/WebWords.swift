@@ -46,7 +46,10 @@ struct WebWords {
     func text(_ path: String, _ arguments: [String]) -> String? {
         guard let entry = entries[path] else { return nil }
         var result = entry.template
-        for (name, value) in zip(entry.parameters, arguments) { result = result.replacingOccurrences(of: "${\(name)}", with: value) }
+        for (name, value) in zip(entry.parameters, arguments) {
+            // A list that the word joins with the Japanese comma is given already joined.
+            result = result.replacingOccurrences(of: "${\(name)}", with: value).replacingOccurrences(of: "${\(name).join('、')}", with: value)
+        }
         return result
     }
 

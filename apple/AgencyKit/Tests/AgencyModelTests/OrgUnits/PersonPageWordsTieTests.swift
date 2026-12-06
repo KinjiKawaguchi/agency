@@ -14,6 +14,19 @@ struct PersonPageWordsTieTests {
             ("notFound.text", [], W.notFoundText),
             ("kinds.agent", [], W.kindAgent),
             ("kinds.person", [], W.kindPerson),
+            ("now.title", [], W.Now.title),
+            ("now.titleYou", [], W.Now.titleYou),
+            ("now.unreadable", [], W.Now.unreadable),
+            ("now.human", [], W.Now.human),
+            ("now.teamFailed", [], W.Now.teamFailed),
+            ("now.waiting.title", [], W.Now.Waiting.title),
+            ("now.waiting.none", [], W.Now.Waiting.none),
+            ("now.waiting.some", ["3", "App 2 件、Docs 1 件"], W.Now.Waiting.some(3, ["App 2 件", "Docs 1 件"])),
+            ("now.waiting.team", ["App", "2"], W.Now.Waiting.team("App", 2)),
+            ("now.waiting.inbox", [], W.Now.Waiting.inbox),
+            ("now.waiting.unread", [], W.Now.Waiting.unread),
+            ("now.waiting.partial", ["App 2 件、Docs 1 件"], W.Now.Waiting.partial(["App 2 件", "Docs 1 件"])),
+            ("now.waiting.teamsUnread", ["App、Docs"], W.Now.Waiting.teamsUnread(["App", "Docs"])),
         ]
     }
 
@@ -28,10 +41,9 @@ struct PersonPageWordsTieTests {
         ]
     }
 
-    /// What the web's page says that this app's page does not draw yet: the section of what they are doing now, their recent activity, the tasks they hold, their permissions and their places.
+    /// What the web's page says that this app's page does not draw yet: the live mark of the section of what they are doing now (it comes with the stream of their recent activity), their recent activity, the tasks they hold, their permissions and their places.
     private static let notBuilt: Set<String> = [
-        "now.title", "now.titleYou", "now.live", "now.unreadable", "now.human", "now.teamFailed",
-        "now.waiting.title", "now.waiting.none", "now.waiting.some", "now.waiting.team", "now.waiting.inbox", "now.waiting.unread", "now.waiting.partial", "now.waiting.teamsUnread",
+        "now.live",
         "recent.title", "recent.empty", "recent.noTeam", "recent.unread",
         "held.title", "held.empty", "held.noProject", "held.backlog", "held.unnamed", "held.unnamedMember", "held.unread",
         "permissions.title", "permissions.decides", "permissions.signs", "permissions.reads", "permissions.orgChanges", "permissions.none", "permissions.holdsNoKey",

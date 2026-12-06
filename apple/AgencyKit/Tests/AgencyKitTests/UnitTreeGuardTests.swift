@@ -78,7 +78,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", ".onChange(of: org) { _, now in opened = nil if requested?.org != now { selected = nil } }", "the org a link chose keeps the unit the link chose, and no member's page is carried to another org"),
         ("UnitsPage.swift", "onOpenMember: { opened = OpenedMember(id: $0.member.id, place: $0.place) },", "a member row opens that member's page, remembering the place of the tree it was opened from"),
         ("UnitsPage.swift", "MemberPage.of($0, in: chart, snapshots: store.snapshots(of: org), isReadingStates: store.isReadingStates(of: org))", "the member's page says what the teams' views say, and is a bar while they are read"),
-        ("UnitsPage.swift", "onTalk: { self.open($0) }, onOpenRequest: onOpenRequest", "the request that holds a member up opens in the inbox, and the agent's conversation in the talk"),
+        ("UnitsPage.swift", "onTalk: { self.open($0) }, now: page.map { MemberNow.of($0, in: chart, reads: store.teamReads(of: org)) }, onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox", "the request that holds a member up opens in the inbox, the agent's conversation in the talk, and what the member is doing now is read from how the teams stand"),
         ("UnitTreeRows.swift", "Button(action: onOpen) {", "a member's name is a button that opens their page"),
         ("UnitsPage.swift", "case .loading, nil: UnitsLoadingView()", "the tree is loading until the node answers, never empty"),
         ("UnitsPage.swift", "case .failed(let reason): FailedRegion(what: Ja.OrgUnits.what,", "a failed read says so in its own region"),

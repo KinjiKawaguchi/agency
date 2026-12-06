@@ -28,6 +28,42 @@ extension Ja {
             return "\(kind) · \(word(head.word))\(since)"
         }
 
+        /// `now` of the web's `unitPerson`: what a member is doing now, and for the viewer's own page what waits for their answer.
+        public enum Now {
+            public static let title = "いまやっていること"
+            public static let titleYou = "いまやっていること"
+            public static let unreadable = "チームは、状態を知らせていません。"
+            public static let human = "メンバーの状態は、チームのランタイムが返すときだけ出ます。"
+            public static let teamFailed = "チームを読めませんでした。状態は分かりません。"
+
+            public static func unknown(_ reason: MemberNow.Unknown) -> String {
+                switch reason {
+                case .teamFailed: teamFailed
+                case .unreadable: unreadable
+                case .human: human
+                }
+            }
+
+            public enum Waiting {
+                public static let title = "あなた宛てのリクエスト"
+                public static let none = "あなたの返事を待っているリクエストは、ありません。"
+                public static func some(_ count: Int, _ perTeam: [String]) -> String { "あなたの返事を待っているリクエストが \(count) 件あります（\(perTeam.joined(separator: "、"))）。" }
+                public static func team(_ team: String, _ count: Int) -> String { "\(team) \(count) 件" }
+                public static let inbox = "インボックスで見る"
+                public static let unread = "あなたの返事を待っているリクエストは、まだ読めません。"
+                public static func partial(_ perTeam: [String]) -> String { "あなたの返事を待っているリクエスト: \(perTeam.joined(separator: "、"))。" }
+                public static func teamsUnread(_ teams: [String]) -> String { "\(teams.joined(separator: "、")) は、まだ読めません。そこで待っているリクエストは分かりません。" }
+
+                /// What the viewer's page says of the requests that wait for their answer, in one or two sentences.
+                public static func sentences(_ waiting: WaitingOnYou) -> [String] {
+                    guard case .known(let perTeam, let unreadTeams) = waiting else { return [] }
+                    let counted = perTeam.map { team($0.team, $0.count) }
+                    if !unreadTeams.isEmpty { return perTeam.isEmpty ? [teamsUnread(unreadTeams)] : [partial(counted), teamsUnread(unreadTeams)] }
+                    return [waiting.total == 0 ? none : some(waiting.total, counted)]
+                }
+            }
+        }
+
         /// `person` of the web's `unitParticipants`.
         public enum Participants {
             public static let needsYou = "あなたの返信待ち"
