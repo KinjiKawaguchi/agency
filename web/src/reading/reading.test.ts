@@ -1,4 +1,4 @@
-import { complete, completeOf, countOf, loading, mapReading, partial, readingOfParts, unreadable, type Reading } from './reading'
+import { complete, completeOf, countOf, errorOf, loading, mapReading, partial, readingOfParts, unreadable, type Reading } from './reading'
 import { PLACEHOLDER_PART, readingOfQuery } from './useReading'
 
 const names = ['loading', 'partial', 'unreadable', 'complete'] as const
@@ -30,6 +30,19 @@ describe('a count', () => {
     let asked = 0
     for (const name of names) countOf(all[name], (list) => ((asked += 1), list.length))
     expect(asked).toBe(1)
+  })
+})
+
+describe('the failure of a reading as an error', () => {
+  it('is the error the read threw, so that a screen can tell a 403 from a 503', () => {
+    const cause = new Error('down')
+    expect(errorOf([{ why: 'down', cause }, { why: 'later' }])).toBe(cause)
+  })
+
+  it('is an error of the words given when what failed was not an error, and says that the read failed when it gave none', () => {
+    expect(errorOf([{ why: 'refused', cause: 'a string' }]).message).toBe('refused')
+    expect(errorOf([]).message).toBe('the read failed')
+    expect(errorOf([{ why: '' }]).message).toBe('')
   })
 })
 
