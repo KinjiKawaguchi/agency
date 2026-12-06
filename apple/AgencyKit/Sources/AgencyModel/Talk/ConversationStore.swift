@@ -46,7 +46,7 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
     /// What copying this entry puts on the pasteboard: the words as they were written, with nothing added. A reply the agent's harness held back has no words.
     public var copyText: String? {
         switch content {
-        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _)): text
+        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _, _)): text
         case .item(.held): nil
         case .kept(let pending): pending.text
         }
@@ -222,7 +222,7 @@ public final class ConversationStore {
             case .delivered:
                 let isAnswered = (answer?.entries ?? []).contains { entry in
                     switch entry {
-                    case .reply(_, _, _, let answered), .held(_, _, let answered): answered.contains(id)
+                    case .reply(_, _, _, let answered, _), .held(_, _, let answered): answered.contains(id)
                     case .message: false
                     }
                 }
