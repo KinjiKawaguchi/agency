@@ -59,6 +59,7 @@ EXAMPLES = {
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
+    'the refusals the web page names word for word: a web test reads the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo'}),
