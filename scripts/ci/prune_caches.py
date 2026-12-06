@@ -8,7 +8,7 @@ files, and the others a new one for each version, week or hash in their key; non
 10 GB, oldest read first, and takes whatever is oldest, not what is of no use. A Cargo.lock that changes twice a day fills the limit with generations nobody reads. A pull
 request or a train builds on a merge with today's main, so it restores the newest entry of its kind (its own key, or the newest of the key's prefix); the second one serves only
 a run on an older main. For each Rust cache (a key `v0-rust-<job>-<os>-<arch>-<hash>-<hash>`), each Gradle cache (`android-<job>-gradle|wrapper-<os>-<arch>-<hash>`,
-`setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`), and the caches of `apple-package`, `robolectric-sdk`, `kani-build` and the native outputs (`android-native-host|android-<hash>`:
+`gradle-wrapper-<os>-<arch>-<hash>`, `setup-java-<os>-<arch>-gradle[-wrapper]-<hash>`), and the caches of `apple-package`, `robolectric-sdk`, `kani-build` and the native outputs (`android-native-host|android-<hash>`:
 two are kept, they are a megabyte a generation) on each ref, the newest `--keep` entries are kept; the rest are deleted. Other caches are not touched. A cache that is gone
 already (404) is not an error.
 
@@ -33,7 +33,7 @@ KEEP = 1
 BUDGET_GB = 8
 RUST_KEY = re.compile(r'^(v0-rust-.+)-[0-9a-f]{8}-[0-9a-f]{8}$')
 GRADLE_KEY = re.compile(
-    r'^((?:android-(?:client|inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
+    r'^((?:android-(?:client|inbox|mock|protocol)-(?:gradle|wrapper)-[A-Za-z0-9]+-[A-Za-z0-9]+|gradle-wrapper-[A-Za-z0-9]+-[A-Za-z0-9]+|setup-java-[A-Za-z0-9]+-[A-Za-z0-9]+-gradle(?:-wrapper)?))-[0-9a-f]{64}$'
 )
 APPLE_KEY = re.compile(r'^(apple-package-[A-Za-z0-9]+-[A-Za-z0-9]+)-[0-9a-f]{16}-[0-9a-f]{64}-\d{4}-W\d{2}$')
 ROBOLECTRIC_KEY = re.compile(r'^(robolectric-sdk)-\d+-robolectric-\d+-i\d+$')
