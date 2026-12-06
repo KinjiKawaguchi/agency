@@ -1,0 +1,125 @@
+"""An edit of a pull request's title or body waits for the run of the same commit instead of taking its place (agency#2222, pr.yml, pr_result.py mirror).
+
+The edit run has a group of its own (test_edit_events.py, test_workflow_concurrency.py), so the push's run is never replaced while it waits. Its `pr-result` then
+reads the result of that run, once it has ended: the sequence of the issue (a push, an edit of the body while the run is in progress) ends with the code checks'
+result and with no rerun by hand.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import os
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('pr_result', ROOT / 'scripts' / 'ci' / 'pr_result.py')
+RESULT = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(RESULT)
+
+PUSH_RUN, EDIT_RUN = 100, 200
+
+
+def run(identifier: int, status: str, name: str = 'pr') -> dict:
+    return {'id': identifier, 'name': name, 'status': status}
+
+
+def check_run(identifier: int, run_id: int, conclusion: str | None = 'success') -> dict:
+    return {'id': identifier, 'name': 'pr-result', 'status': 'completed' if conclusion else 'in_progress', 'conclusion': conclusion,
+            'details_url': f'https://github.com/o/r/actions/runs/{run_id}/job/{identifier}'}
+
+
+class TheRunsThatAreStillGoing(unittest.TestCase):
+    def test_another_run_of_the_workflow_that_has_not_ended_is_one_to_wait_for(self) -> None:
+        for status in ('queued', 'in_progress', 'waiting', 'pending', 'requested'):
+            with self.subTest(status):
+                self.assertEqual(RESULT.unfinished_runs([run(PUSH_RUN, status)], str(EDIT_RUN), 'pr'), [run(PUSH_RUN, status)])
+
+    def test_a_run_that_ended_this_run_itself_and_another_workflow_are_not(self) -> None:
+        runs = [run(PUSH_RUN, 'completed'), run(EDIT_RUN, 'in_progress'), run(300, 'in_progress', name='pr-changes'), run(301, 'in_progress', name='pr-advisory')]
+        self.assertEqual(RESULT.unfinished_runs(runs, str(EDIT_RUN), 'pr'), [])
+
+    def test_the_own_run_is_told_from_another_by_the_whole_number(self) -> None:
+        self.assertEqual(RESULT.unfinished_runs([run(2001, 'queued')], '200', 'pr'), [run(2001, 'queued')])
+
+
+class TheWait(unittest.TestCase):
+    def wait(self, answers: list[list[dict]], **limits: int) -> tuple[list[dict], list[float]]:
+        slept: list[float] = []
+        reads = iter(answers)
+        left = RESULT.wait_for_earlier_runs(lambda: next(reads, answers[-1]), str(EDIT_RUN), 'pr', slept.append, **limits)
+        return left, slept
+
+    def test_it_asks_again_until_the_run_has_ended(self) -> None:
+        left, slept = self.wait([[run(PUSH_RUN, 'queued')], [run(PUSH_RUN, 'in_progress')], [run(PUSH_RUN, 'completed')]])
+        self.assertEqual((left, slept), ([], [RESULT.WAIT_EVERY, RESULT.WAIT_EVERY]))
+
+    def test_it_does_not_wait_for_a_run_that_has_ended(self) -> None:
+        self.assertEqual(self.wait([[run(PUSH_RUN, 'completed')]]), ([], []))
+        self.assertEqual(self.wait([[]]), ([], []))
+
+    def test_it_gives_up_at_its_limit_and_names_what_is_still_going(self) -> None:
+        left, slept = self.wait([[run(PUSH_RUN, 'in_progress')]], limit=60, every=15)
+        self.assertEqual(left, [run(PUSH_RUN, 'in_progress')])
+        self.assertEqual(slept, [15, 15, 15, 15])
+
+    def test_it_asks_once_more_after_the_last_wait_so_that_a_run_that_ended_meanwhile_counts(self) -> None:
+        reads = [[run(PUSH_RUN, 'in_progress')]] * 4 + [[run(PUSH_RUN, 'completed')]]
+        left, slept = self.wait(reads, limit=60, every=15)
+        self.assertEqual((left, len(slept)), ([], 4))
+
+
+class TheSequenceOfTheIssue(unittest.TestCase):
+    """A push, then an edit of the body while the push's run is going; the edit's pr-result ends with what the code checks came to."""
+
+    def mirror(self, runs_seen: list[list[dict]], check_runs: list[dict], areas: str = 'success') -> tuple[int, str, int]:
+        reads = iter(runs_seen)
+        slept: list[float] = []
+        environment = {'REPO': 'o/r', 'HEAD_SHA': 'abc', 'RUN_ID': str(EDIT_RUN), 'GITHUB_WORKFLOW': 'pr'}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, environment), mock.patch.object(RESULT.time, 'sleep', slept.append), \
+                mock.patch.object(RESULT, 'read_runs', lambda repo, sha: next(reads, runs_seen[-1])), \
+                mock.patch.object(RESULT, 'read_check_runs', lambda repo, sha, name='pr-result': check_runs), \
+                mock.patch.object(RESULT, 'read_steps', lambda repo, check: [{'name': RESULT.VERDICT_STEP, 'conclusion': areas}]), \
+                contextlib.redirect_stdout(out):
+            code = RESULT.main(['pr_result.py', 'mirror'])
+        return code, out.getvalue(), len(slept)
+
+    def test_the_edit_waits_for_the_pushs_run_and_follows_it_when_the_checks_passed(self) -> None:
+        code, said, waits = self.mirror([[run(PUSH_RUN, 'queued')], [run(PUSH_RUN, 'in_progress')], [run(PUSH_RUN, 'completed')]], [check_run(7, PUSH_RUN)])
+        self.assertEqual((code, waits), (0, 2), said)
+
+    def test_the_edit_follows_a_failure_of_the_pushs_run_too(self) -> None:
+        code, said, _ = self.mirror([[run(PUSH_RUN, 'in_progress')], [run(PUSH_RUN, 'completed')]], [check_run(7, PUSH_RUN, 'failure')], areas='failure')
+        self.assertEqual(code, 1, said)
+
+    def test_a_run_that_does_not_end_in_time_is_no_result_and_the_edit_fails_saying_so(self) -> None:
+        code, said, waits = self.mirror([[run(PUSH_RUN, 'in_progress')]], [])
+        self.assertEqual(code, 1)
+        self.assertEqual(waits, RESULT.WAIT_SECONDS // RESULT.WAIT_EVERY)
+        self.assertIn('has not ended in 15 minutes', said)
+        self.assertIn(str(PUSH_RUN), said)
+
+    def test_a_cancelled_edit_run_is_not_the_result_to_follow_the_push_runs_is(self) -> None:
+        older_edit = check_run(9, 150, 'cancelled')
+        code, said, _ = self.mirror([[run(PUSH_RUN, 'completed')]], [check_run(7, PUSH_RUN), older_edit])
+        self.assertEqual(code, 0, said)
+
+    def test_with_only_cancelled_results_there_is_nothing_to_follow(self) -> None:
+        code, said, _ = self.mirror([[run(PUSH_RUN, 'completed')]], [check_run(9, 150, 'cancelled')])
+        self.assertEqual(code, 1)
+        self.assertIn('no earlier result', said)
+
+    def test_pr_changes_is_not_made_to_wait_here(self) -> None:
+        environment = {'REPO': 'o/r', 'HEAD_SHA': 'abc', 'RUN_ID': str(EDIT_RUN), 'CHECK': 'pr-changes'}
+        with mock.patch.dict(os.environ, environment), mock.patch.object(RESULT, 'read_runs', side_effect=AssertionError('asked for the runs')), \
+                mock.patch.object(RESULT, 'read_check_runs', lambda repo, sha, name='pr-result': [{**check_run(7, PUSH_RUN), 'name': 'pr-changes'}]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(RESULT.main(['pr_result.py', 'mirror']), 0)
+
+
+if __name__ == '__main__':
+    unittest.main()
