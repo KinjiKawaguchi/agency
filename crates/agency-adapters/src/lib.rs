@@ -17,6 +17,7 @@ pub mod client_api;
 mod conversation_files;
 mod data_format;
 pub mod diagnostics;
+mod durable_write;
 pub mod files;
 pub mod funding;
 pub mod github;

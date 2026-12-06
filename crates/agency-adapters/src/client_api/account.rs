@@ -65,7 +65,10 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
     if let Admitted::Guest(guest) = &admitted {
         return respond(agency_core::guest_reads::me(&api.node, guest));
     }
-    let mut answer = me(&api.node);
+    let mut answer = match me(&api.node) {
+        Ok(answer) => answer,
+        Err(error) => return respond::<agency_proto::client::Me>(Err(error)),
+    };
     if is_owner_request(&api, &admitted) {
         let listed = home_nodes(&api.node.config()).0;
         answer.home_nodes = (!listed.is_empty()).then_some(listed);

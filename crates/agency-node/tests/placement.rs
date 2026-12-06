@@ -46,7 +46,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     assert_eq!(snapshot["source"]["kind"], "local");
 
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await;
+    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     let decided = body(
         post(
             &alice,

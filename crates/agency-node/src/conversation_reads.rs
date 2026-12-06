@@ -40,11 +40,28 @@ enum Source {
 pub fn start(node: Arc<Node>, logger: Logger) {
     let reads: Reads = Arc::default();
     tokio::spawn(async move {
+        // What the last look said it could not do, so that a failure that goes on is said once and not at every look.
+        let mut said: Option<String> = None;
         loop {
-            for (org, team) in teams(&node) {
-                if let Some(source) = due(&node, &reads, &org, &team) {
-                    let (node, logger, reads) = (node.clone(), logger.clone(), reads.clone());
-                    tokio::spawn(read(node, logger, reads, org, team, source));
+            match teams(&node) {
+                Ok(all) => {
+                    said = None;
+                    for (org, team) in all {
+                        if let Some(source) = due(&node, &reads, &org, &team) {
+                            let (node, logger, reads) =
+                                (node.clone(), logger.clone(), reads.clone());
+                            tokio::spawn(read(node, logger, reads, org, team, source));
+                        }
+                    }
+                }
+                Err(error) => {
+                    if said.as_deref() != Some(error.message.as_str()) {
+                        logger.warn(
+                            "conversations",
+                            &format!("the conversations are not read: {error}"),
+                        );
+                        said = Some(error.message);
+                    }
                 }
             }
             tokio::time::sleep(LOOK_EVERY).await;
@@ -54,7 +71,7 @@ pub fn start(node: Arc<Node>, logger: Logger) {
 
 /// The teams this node runs, and every team of the orgs this node's account is a member of: a team elsewhere is read
 /// only once the account wrote to it (its cadence is `Quiet` until then).
-fn teams(node: &Node) -> Vec<(Id, Id)> {
+fn teams(node: &Node) -> agency_core::Result<Vec<(Id, Id)>> {
     let account = node.account();
     let here = node
         .config()
@@ -65,7 +82,7 @@ fn teams(node: &Node) -> Vec<(Id, Id)> {
         .collect::<Vec<_>>();
     let elsewhere = node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.member(&account).is_some())
         .flat_map(|doc| {
@@ -78,7 +95,7 @@ fn teams(node: &Node) -> Vec<(Id, Id)> {
     let mut all: Vec<(Id, Id)> = here.into_iter().chain(elsewhere).collect();
     all.sort();
     all.dedup();
-    all
+    Ok(all)
 }
 
 /// What a team's read reads now, if it is due: its runtime for a team this node runs, its node for one elsewhere.

@@ -17,7 +17,7 @@ const ELSEWHERE: &str = "http://127.0.0.1:9";
 async fn with_phone() -> (Running, AccountKey) {
     let (alice, _) = alice().await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await;
+    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     (alice, phone)
 }
 
