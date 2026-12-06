@@ -95,8 +95,10 @@ describe('a team’s weekly budget on the page', () => {
 
   it('shows a skeleton, not a figure, until the node has answered', async () => {
     const node = createMockNode({ budget: true, now })
-    over(node, (request) => (new URL(request.url).pathname.endsWith('/budget') ? new Promise<Response>(() => undefined) : node.handle(request)))
-    await vi.waitFor(() => expect(document.querySelector('.skeleton, [aria-busy="true"], [data-skeleton]')).not.toBeNull())
+    const asked = over(node, (request) => (new URL(request.url).pathname.endsWith('/budget') ? new Promise<Response>(() => undefined) : node.handle(request)))
+    await vi.waitFor(() => expect(asked.some((path) => path.endsWith('/budget'))).toBe(true))
+    expect(document.querySelector('.skeleton, [aria-busy="true"], [data-skeleton]')).not.toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
   })
 })
