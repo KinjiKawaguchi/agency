@@ -11,19 +11,27 @@ const SIGNED_OUT = 'Your sign-in expired. Sign in again and this decision is sen
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname.endsWith('/envelopes')
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const SECOND = 'Try a dark theme'
-const picker = (title: string) => screen.findByRole('combobox', { name: `Priority of ${title}` })
+const TASKS = '/org/acme/app?tab=tasks'
+
+/** Picks Low as the priority of the task with this title, in its detail on the unit's Tasks tab, and goes back to the list. */
+async function prioritizeLow(user: ReturnType<typeof userEvent.setup>, title: string): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: new RegExp(title) }, { timeout: 5000 }))
+  const properties = within(await screen.findByRole('complementary', { name: 'Properties' }))
+  await user.selectOptions(await properties.findByRole('combobox', { name: 'Priority' }), 'low')
+  await user.click(screen.getByRole('button', { name: /^‹ / }))
+}
 
 async function waitingOnSignIn(titles: readonly string[]) {
   const user = userEvent.setup()
-  const node = createTestNode({ tickets: true, prioritize: true })
+  const node = createTestNode({ chart: 'sample', tickets: true, prioritize: true })
   const state = { signedOut: false }
   const client = createApiClient(async (request) => {
     if (state.signedOut) return json(401, { error: SIGN_IN_AGAIN })
     return isEnvelope(request) ? Promise.reject(new TypeError('Failed to fetch')) : node.handle(request)
   }, undefined, { confirmAfterMs: 0 })
-  renderApp({ path: '/tickets', node, client, enrolled: true })
+  renderApp({ path: TASKS, node, client, enrolled: true })
   for (const [index, title] of titles.entries()) {
-    await user.selectOptions(await picker(title), 'low')
+    await prioritizeLow(user, title)
     await waitFor(() => expect(loadOutbox()).toHaveLength(index + 1))
   }
   await waitFor(() => expect(loadOutbox().every((entry) => entry.phase === 'retrying')).toBe(true))
@@ -39,16 +47,16 @@ async function waitingOnSignIn(titles: readonly string[]) {
 describe('state: expired, in the sending tray', () => {
   it('says a priority signed more than seven days ago is not sent, with the sentence of the inbox and no reason', async () => {
     const user = userEvent.setup()
-    const node = createTestNode({ tickets: true, prioritize: true })
+    const node = createTestNode({ chart: 'sample', tickets: true, prioritize: true })
     const lost = createApiClient(async (request) => (isEnvelope(request) ? Promise.reject(new TypeError('Failed to fetch')) : node.handle(request)))
-    const first = renderApp({ path: '/tickets', node, client: lost, enrolled: true })
-    await user.selectOptions(await picker('Fix the date on the invoice page'), 'low')
+    const first = renderApp({ path: TASKS, node, client: lost, enrolled: true })
+    await prioritizeLow(user, 'Fix the date on the invoice page')
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
     first.unmount()
     const [kept] = loadOutbox() as [KeptDecision]
     const madeAt = new Date(Date.now() - 8 * 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z')
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ ...kept, nextAt: new Date(Date.now() - 1000).toISOString(), envelope: { ...kept.envelope, body: { ...kept.envelope.body, at: madeAt } } }]))
-    renderApp({ path: '/tickets', node, enrolled: true })
+    renderApp({ path: TASKS, node, enrolled: true })
     const tray = within(await screen.findByRole('region', { name: 'Sending decisions' }))
     expect(await tray.findByText('This decision was signed more than seven days ago. Discard it and decide again.')).toBeInTheDocument()
     expect(tray.queryByText('Failed to fetch')).not.toBeInTheDocument()

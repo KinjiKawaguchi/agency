@@ -28,10 +28,10 @@ describe('how a notice reaches the operating system', () => {
     expect(isOsNoticeOn()).toBe(false)
   })
 
-  it('opens one request on the desk by its key, and every other target by its page', () => {
+  it('opens one request on the desk by its key, a team’s unit at its Status tab, and every other target by its page', () => {
     expect(navigationOf({ to: '/desk', item: 'acme:app:r-1' })).toEqual({ to: '/desk', search: { item: 'acme:app:r-1' } })
     expect(navigationOf({ to: '/desk' })).toEqual({ to: '/desk' })
-    expect(navigationOf({ to: '/people' })).toEqual({ to: '/people' })
+    expect(navigationOf({ to: '/org', org: 'acme', unit: 'app' })).toEqual({ to: '/org/{-$org}/{-$unit}', params: { org: 'acme', unit: 'app' }, search: { tab: 'state' } })
     expect(navigationOf({ to: '/devices' })).toEqual({ to: '/devices' })
   })
 

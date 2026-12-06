@@ -7,12 +7,9 @@ const WIDTHS = [375, 430] as const
 
 const ROUTES = [
   { path: '/desk', ready: '.inbox-card' },
-  { path: '/overview', ready: 'article.ov-team' },
-  { path: '/people', ready: 'article.mate' },
   { path: '/org', ready: '.unit-tree [data-unit]' },
   { path: '/costs', ready: '.columns .column' },
   { path: '/evaluation', ready: '.ev-cols .ev-col' },
-  { path: '/live', ready: '.lv-node' },
   { path: '/devices', ready: '.pairing-code' },
 ] as const
 
@@ -80,7 +77,7 @@ test.describe('with a keyboard', () => {
 
 test('a screen of controls does not make a phone zoom in when one is tapped', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of ['/desk', '/devices', '/people', '/costs', '/org']) {
+  for (const path of ['/desk', '/devices', '/costs', '/org']) {
     await page.goto(path)
     const sizes = await page.locator('input, select, textarea').evaluateAll((all) => all.map((one) => (parseFloat(getComputedStyle(one).fontSize) < 16 ? one.outerHTML.slice(0, 80) : '')).filter(Boolean))
     expect(sizes, path).toEqual([])
@@ -94,10 +91,10 @@ for (const route of ROUTES) {
     await expect(page.locator(route.ready).first()).toBeVisible()
     // Every line of text gets a word with no place to break, as a path or an id has. A time, a status
     // word, and a percentage are short values we format ourselves, so they are left as they are.
-    // The menus are our own words, never an id or a path; they wrap onto rows, and every entry is held in sight by menu-ja.spec.ts.
+    // The menu is our own words, never an id or a path; every entry is held in sight by menu-ja.spec.ts.
     await page.evaluate(() => {
       for (const element of Array.from(document.querySelectorAll('main *, .rail *'))) {
-        if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .mainnav, .subnav, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
+        if (element.children.length === 0 && (element.textContent ?? '').trim() !== '' && element.closest('select, option, button, table, .mainnav, .stamp-time, .decided-tag, .fund-pct, .fund-left') === null) {
           element.textContent = `${element.textContent} ${'x'.repeat(70)}`
         }
       }
