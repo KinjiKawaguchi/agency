@@ -5,7 +5,7 @@ import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { DEVICES_KEY, DEVICES_LIVE_MS, devicesQuery, meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { useToast } from '../shared/Toasts'
-import { approveRequest } from './approve'
+import { approvalPlanOf, approveRequest } from './approve'
 import { claimOf, custodyOf, holdFor, isCustody, THIS_BROWSER_CUSTODY } from './custody'
 import { viaOf } from './via'
 import { printable } from '../shared/printable'
@@ -19,6 +19,8 @@ import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
+import { MISSING_ORGS_ID } from './missingOrgs'
+import { useOrgLabel } from './orgLabel'
 import { useDeviceKey } from './useDeviceKey'
 import './device.css'
 import '../i18n/areas/deviceCustody'
@@ -27,7 +29,7 @@ import '../i18n/areas/devicesPage'
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
-function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () => void }) {
+function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk: () => void; lead: string }) {
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
@@ -38,7 +40,7 @@ function AskToBeAdded({ deviceKey, onAsk }: { deviceKey: DeviceKey; onAsk: () =>
   })
   return (
     <>
-      <p className="device-lead">{t.devicesPage.notAdded}</p>
+      <p className="device-lead">{lead}</p>
       <label className="device-field">
         <span>{t.devicesPage.labelField}</span>
         <input type="text" value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} />
@@ -60,6 +62,26 @@ function PairingCode({ code, label, large = false }: { code: string; label: stri
   return <p className={`pairing-code${large ? ' large' : ''}`} aria-label={label}>{code}</p>
 }
 
+/** The orgs that do not hold this browser's key yet, where it can neither decide nor send: asking to be added there (one request, approved from a device of those orgs), or the wait for it. */
+function MissingOrgs({ deviceKey, list, orgs, isAsked, onAsk }: { deviceKey: DeviceKey; list: DeviceList; orgs: readonly string[]; isAsked: boolean; onAsk: () => void }) {
+  const { t } = useI18n()
+  const labelOf = useOrgLabel()
+  const names = orgs.map(labelOf).join(', ')
+  return (
+    <div id={MISSING_ORGS_ID} className="device-missing">
+      <h3 className="sub-head">{t.devicesPage.lacking.title}</h3>
+      {isAsked ? (
+        <>
+          <p className="device-lead" role="status">{t.devicesPage.lacking.waiting(names)}</p>
+          <ApprovalSteps list={list} publicKey={deviceKey.publicKey} />
+        </>
+      ) : (
+        <AskToBeAdded deviceKey={deviceKey} onAsk={onAsk} lead={t.devicesPage.lacking.lead(names)} />
+      )}
+    </div>
+  )
+}
+
 function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList }) {
   const { t } = useI18n()
   const enrollment = enrollmentOf(deviceKey.publicKey, list)
@@ -69,7 +91,7 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
       <h2 className="sub-head">{t.devicesPage.thisDevice}</h2>
       <KeyKeepingNotes keeping={kept.keeping} isLost={kept.isLost} />
       <PairingCode code={deviceKey.pairingCode} label={t.devicesPage.codeLabel} large={enrollment.status === 'pending'} />
-      {enrollment.status === 'none' ? <AskToBeAdded deviceKey={deviceKey} onAsk={kept.ask} /> : null}
+      {enrollment.status === 'none' ? <AskToBeAdded deviceKey={deviceKey} onAsk={kept.ask} lead={t.devicesPage.notAdded} /> : null}
       {enrollment.status === 'pending' ? (
         <>
           <p className="device-lead" role="status">{t.devicesPage.waitingLead}</p>
@@ -82,6 +104,7 @@ function ThisDevice({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceLis
           {t.devicesPage.added} {t.devicesPage.addedAs(enrollment.deviceId)}
         </p>
       ) : null}
+      {enrollment.status === 'enrolled' && enrollment.lacking.length > 0 ? <MissingOrgs deviceKey={deviceKey} list={list} orgs={enrollment.lacking} isAsked={enrollment.request !== undefined} onAsk={kept.ask} /> : null}
     </section>
   )
 }
@@ -101,6 +124,22 @@ function CustodyClaim({ request, deviceKey, list }: { request: DeviceRequest; de
       <p className="device-claim">{via.kind === 'access' ? text.via.access(via.email) : via.kind === 'oidc' ? text.via.oidc(via.subject) : via.kind === 'local' ? text.via.local : via.kind === 'notRecorded' ? text.via.notRecorded : text.via.unknown}</p>
       {hold === undefined ? null : <p className="device-claim">{text.holdsHere(text.where[hold.signer], text.where[hold.added])}</p>}
     </>
+  )
+}
+
+/** Before the tap: the orgs this approval adds the device to, and the orgs where it will still wait for a device of theirs. */
+function ApprovalPlan({ list, request, deviceKey }: { list: DeviceList; request: DeviceRequest; deviceKey: DeviceKey }) {
+  const { t } = useI18n()
+  const labelOf = useOrgLabel()
+  const plan = approvalPlanOf(list, request, deviceKey.publicKey)
+  const names = (orgs: readonly string[]): string => orgs.map(labelOf).join(', ')
+  // One org holds no choice to tell: the plan is said when the account has several.
+  if (list.orgs.length < 2) return null
+  return (
+    <div className="device-claim">
+      {plan.adds.length === 0 ? null : <p>{t.devicesPage.plan.adds(names(plan.adds.map((one) => one.org)))}</p>}
+      {plan.waits.length === 0 ? null : <p>{t.devicesPage.plan.waits(names(plan.waits))}</p>}
+    </div>
   )
 }
 
@@ -144,6 +183,7 @@ function RequestCard({ request, deviceKey, list }: { request: DeviceRequest; dev
       <CustodyClaim request={request} deviceKey={deviceKey} list={list} />
       <p className="device-compare-note">{t.devicesPage.compare}</p>
       <p className="device-claim">{t.deviceCustody.codeIsTheCheck}</p>
+      <ApprovalPlan list={list} request={request} deviceKey={deviceKey} />
       {held.length === 0 ? null : (
         <div className="device-lead" role="status">
           {[...new Set(held)].map((message) => (

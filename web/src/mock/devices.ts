@@ -57,12 +57,14 @@ async function verifies(device: Device, kind: SignedKind, signed: Signed<Record<
 
 const isFresh = (at: unknown, now: number, maxAge: number = MAX_AGE): boolean => typeof at === 'string' && Date.parse(at) >= now - maxAge && Date.parse(at) <= now + MAX_AHEAD
 
-export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>> = []): MockDevices {
-  const seeded: readonly Device[] = initial.map((one) => ({ ...one, addedAt: timestampOf(new Date()) }))
-  let devices = new Map<string, readonly Device[]>(orgs.map((org) => [org, seeded]))
+export function createMockDevices(orgs: readonly string[], account: string, initial: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'> & { in?: readonly string[] }> = []): MockDevices {
+  const seededIn = (org: string): readonly Device[] => initial.filter((one) => one.in === undefined || one.in.includes(org)).map(({ in: _in, ...one }) => ({ ...one, addedAt: timestampOf(new Date()) }))
+  let devices = new Map<string, readonly Device[]>(orgs.map((org) => [org, seededIn(org)]))
   let requests: readonly DeviceRequest[] = []
 
-  const list = (): DeviceList => ({ orgs: [...devices].map(([org, held]) => ({ org, devices: [...held] })), requests: [...requests] })
+  // As the node lists them: a request waits until every org holds its key, not only until the first does.
+  const isAddedEverywhere = (publicKey: string): boolean => [...devices.values()].every((held) => held.some((one) => one.publicKey === publicKey))
+  const list = (): DeviceList => ({ orgs: [...devices].map(([org, held]) => ({ org, devices: [...held] })), requests: requests.filter((one) => !isAddedEverywhere(one.publicKey)) })
   const holder = (org: string, id: string): Device | undefined => devices.get(org)?.find((one) => one.id === id)
   const add = (org: string, device: Device): void => void (devices = new Map([...devices, [org, [...(devices.get(org) ?? []), device]]]))
 
@@ -102,7 +104,6 @@ export function createMockDevices(orgs: readonly string[], account: string, init
       // The root's node holds an add of a key that ranks above the key that signed it, for its owner to sign: nothing is added.
       if (device.custody !== undefined && claimOf(device).status === 'claims' && waitsForRoot(custodyOf(signer), device.custody)) return 'held'
       add(org, device)
-      requests = requests.filter((one) => one.publicKey !== device.publicKey)
       return undefined
     }
     if (op === 'remove') {
