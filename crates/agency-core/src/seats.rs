@@ -213,6 +213,8 @@ pub(crate) fn host_seat_held(
     )
 }
 
+/// Removes the seat, and with it every claim link made for it: a link redeems the seat it was made for, and a seat
+/// added later under the same id is another one (`seat_links`).
 pub fn remove_seat(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     amend(node, org, |body| {
         let before = body.seats.len();

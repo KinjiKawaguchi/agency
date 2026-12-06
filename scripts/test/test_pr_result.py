@@ -36,11 +36,21 @@ WORKFLOW_OF = {
     'area-desktop-installer': 'desktop-words.yml',
     'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
-    'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
     'area-macos': 'macos.yml',
 }
+
+
+# The condition of a job that is not only "its area is picked". A pick made by a picker that had no area `kani` has no output for it, and the Kani proofs ran
+# with the TLA+ models then (the area `proofs`): the pull request that adds the area is judged by that picker. The follow-up pull request removes the second term.
+CONDITION_OF = {
+    'area-proofs-kani': "needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')",
+}
+
+
+# What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
+INPUTS_OF = {'area-mutation-rust': {'with': {'shards': False}}}
 
 
 def run_needs(picked: set[str], results: dict[str, str] | None = None, changes: str = 'success') -> dict:
@@ -227,7 +237,7 @@ class PrYml(unittest.TestCase):
                 with self.subTest(area=area, job=job):
                     self.assertIn(job, self.jobs)
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
-                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
+                    self.assertEqual(self.jobs[job]['if'], CONDITION_OF.get(job, f"needs.changes.outputs.{area} == 'true'"))
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
                     self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
@@ -271,11 +281,13 @@ class PrYml(unittest.TestCase):
 
     def test_a_proof_that_fails_fails_the_pull_request_that_picked_it(self) -> None:
         # agency#2013: the proofs are judged, the mutants are not.
-        self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-kani', 'area-proofs-tla'))
-        self.assertNotIn('proofs', RESULT.ADVISORY_AREA_JOBS)
-        for job in RESULT.AREA_JOBS['proofs']:
-            with self.subTest(job=job):
-                self.assertFalse(RESULT.verdict(run_needs({'proofs'}, {job: 'failure'}))[0])
+        self.assertEqual(RESULT.AREA_JOBS['kani'], ('area-proofs-kani',))
+        self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-tla',))
+        for area in ('kani', 'proofs'):
+            self.assertNotIn(area, RESULT.ADVISORY_AREA_JOBS)
+            for job in RESULT.AREA_JOBS[area]:
+                with self.subTest(job=job):
+                    self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'failure'}))[0])
 
     def test_no_job_that_pr_result_judges_lets_itself_fail(self) -> None:
         # A job with continue-on-error reports a failure as a success to the workflow that calls it, so pr-result would pass a proof that failed.
@@ -285,17 +297,21 @@ class PrYml(unittest.TestCase):
                 with self.subTest(job=name, called=job_id):
                     self.assertNotIn('continue-on-error', job)
 
-    def test_pr_result_checks_the_title_of_a_pull_request_from_the_environment_only(self) -> None:
+    def test_pr_result_checks_the_title_of_a_pull_request_as_the_api_has_it_now_not_as_the_event_had_it(self) -> None:
         step = next(step for step in self.jobs['pr-result']['steps'] if step.get('run') == 'scripts/ci/check-pr-title.sh')
         self.assertEqual(step['if'], "always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'",
                          'checked whatever the verdict, only for a pull request, and only with the default branch checked out')
         back = next(step for step in self.jobs['pr-result']['steps'] if step.get('run') == 'git checkout -q --detach HEAD^1')
         self.assertEqual(back['id'], 'base')
         self.assertEqual(step['env'], {
-            'PR_TITLE': '${{ github.event.pull_request.title }}',
-            'PR_BODY': '${{ github.event.pull_request.body }}',
+            'GH_TOKEN': '${{ github.token }}',
+            'PR_REPO': '${{ github.repository }}',
+            'PR_NUMBER': '${{ github.event.pull_request.number }}',
             'PR_AUTHOR': '${{ github.event.pull_request.user.login }}',
         })
+        self.assertNotIn('github.event.pull_request.title', (ROOT / '.github' / 'workflows' / 'pr.yml').read_text(), 'a rerun replays the event: its title is an old one')
+        self.assertNotIn('github.event.pull_request.body', (ROOT / '.github' / 'workflows' / 'pr.yml').read_text())
+        self.assertEqual(self.jobs['pr-result']['permissions']['pull-requests'], 'read', 'the API read of the title')
         self.assertNotIn('${{', step['run'], 'text anyone can write never goes into the script')
         self.assertIn('edited', self.document[True]['pull_request']['types'], 'an edited title is checked again')
 
@@ -327,6 +343,7 @@ class PrYml(unittest.TestCase):
         self.assertIn('set -o pipefail', step['run'])
         self.assertEqual(step['env']['BASE_SHA'], '${{ github.event.pull_request.base.sha }}')
         self.assertEqual(step['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
+        self.assertEqual(step['env']['HEAD_REF'], '${{ github.event.pull_request.head.ref }}', 'the picker knows a merge train by its branch')
 
     def merge_commit_repo(self, folder: str) -> tuple[Path, dict[str, str]]:
         """A repository as a pull request's run finds it: the base predates the scripts, the default branch gets them (`v1`), the pull request (which
@@ -420,8 +437,8 @@ class PrYml(unittest.TestCase):
     def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
         # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
-        # A push cancels the run before it; an edit of the title or body waits for it (test_edit_events.py).
-        self.assertEqual(self.document['concurrency']['group'], 'pr-${{ github.event.pull_request.number || github.ref }}')
+        # A push cancels the run before it; an edit of the title or body has a group of its own, and its pr-result waits for the others (test_edit_events.py).
+        self.assertEqual(self.document['concurrency']['group'], "pr-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-edit' || '' }}")
 
 
 
@@ -490,7 +507,8 @@ class PrAdvisoryYml(unittest.TestCase):
                     self.assertEqual(self.jobs[job]['needs'], 'pick-advisory')
                     self.assertEqual(self.jobs[job]['if'], f"needs.pick-advisory.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
-                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'})
+                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'} | set(INPUTS_OF.get(job, {})))
+                    self.assertEqual(self.jobs[job].get('with'), INPUTS_OF.get(job, {}).get('with'))
                     self.assertNotIn(job, self.pr, 'a job of pr.yml would hold its run open for the half hour the mutants take')
 
     def test_the_jobs_are_the_advisory_ones_and_the_picker(self) -> None:

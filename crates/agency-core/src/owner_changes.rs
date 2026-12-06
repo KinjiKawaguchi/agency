@@ -412,4 +412,122 @@ mod quoted_tests {
         };
         assert_eq!(held.as_ref_for_desk().epic.as_deref(), Some("app?#10?next"));
     }
+
+    /// The desk shows what each kind of change names, and nothing it does not carry.
+    #[test]
+    fn the_desk_shows_what_each_kind_of_change_names_and_nothing_else() {
+        use super::{DeskFields, OwnerChange};
+        use agency_proto::target::{Target, TargetValue};
+        use agency_proto::timestamp::Date;
+        let id = |raw: &str| agency_proto::Id::parse(raw).unwrap();
+        let by = id("alice");
+        let target = Target::new(
+            id("activation"),
+            TargetValue::parse("41.5").unwrap(),
+            Date::parse("2027-03-31").unwrap(),
+        );
+        let (team, kpi, unit) = (Some(id("app")), Some(id("activation")), Some(id("dev")));
+        let epic = Some("app#10".to_owned());
+        let cases = [
+            (
+                OwnerChange::SetAim {
+                    by: by.clone(),
+                    team: id("app"),
+                    epic: "app#10".into(),
+                    kpi: id("activation"),
+                    replaces: Some(id("retention")),
+                },
+                DeskFields {
+                    team: team.clone(),
+                    epic: epic.clone(),
+                    kpi: kpi.clone(),
+                    replaces: Some(id("retention")),
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::ClearAim {
+                    by: by.clone(),
+                    team: id("app"),
+                    epic: "app#10".into(),
+                    kpi: id("activation"),
+                },
+                DeskFields {
+                    team: team.clone(),
+                    epic,
+                    kpi: kpi.clone(),
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::SetTarget {
+                    by: by.clone(),
+                    unit: id("dev"),
+                    target: target.clone(),
+                },
+                DeskFields {
+                    kpi: kpi.clone(),
+                    unit: unit.clone(),
+                    value: Some(target.value.clone()),
+                    by: Some(target.by.clone()),
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::ClearTarget {
+                    by: by.clone(),
+                    unit: id("dev"),
+                    kpi: id("activation"),
+                },
+                DeskFields {
+                    kpi,
+                    unit: unit.clone(),
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::SetUnitBudget {
+                    by: by.clone(),
+                    unit: id("dev"),
+                    weekly_budget_usd: 500,
+                },
+                DeskFields {
+                    unit: unit.clone(),
+                    weekly_budget_usd: Some(500),
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::ClearUnitBudget {
+                    by: by.clone(),
+                    unit: id("dev"),
+                },
+                DeskFields {
+                    unit,
+                    ..DeskFields::default()
+                },
+            ),
+            (
+                OwnerChange::SetTalkCustody {
+                    by,
+                    team: id("app"),
+                    custody: vec![
+                        agency_proto::Custody::Hardware,
+                        agency_proto::Custody::Browser,
+                    ],
+                },
+                DeskFields {
+                    team,
+                    custody: Some(vec![
+                        agency_proto::Custody::Hardware,
+                        agency_proto::Custody::Browser,
+                    ]),
+                    ..DeskFields::default()
+                },
+            ),
+        ];
+        for (change, shown) in cases {
+            assert_eq!(change.desk(), shown, "{:?}", change.kind());
+        }
+    }
 }

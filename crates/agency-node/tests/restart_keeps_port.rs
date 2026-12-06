@@ -26,7 +26,7 @@ async fn a_paused_node_keeps_its_port_and_serves_on_it_again() {
 }
 
 #[tokio::test]
-async fn a_stopped_node_lets_its_port_go_and_refuses_connections() {
+async fn a_stopped_node_refuses_connections_and_keeps_its_port() {
     let (mut alice, _) = alice().await;
     let port = alice.port;
 
@@ -35,8 +35,15 @@ async fn a_stopped_node_lets_its_port_go_and_refuses_connections() {
         std::net::TcpStream::connect(("127.0.0.1", port)).is_err(),
         "a node that is down answers"
     );
+    let taken = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap_err();
+    assert_eq!(
+        taken.kind(),
+        std::io::ErrorKind::AddrInUse,
+        "the port was let go while the node was down"
+    );
 
     alice.start().await;
+    assert_eq!(alice.port, port);
     let (status, _) = body(get(&alice, "/api/about").send().await.unwrap()).await;
     assert_eq!(status, StatusCode::OK);
 }

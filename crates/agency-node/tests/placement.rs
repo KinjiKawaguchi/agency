@@ -29,7 +29,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
         }]
     );
     assert!(
-        pending(&alice.node).is_empty(),
+        pending(&alice.node).unwrap().is_empty(),
         "a new version is not sent to the place of a team that runs here"
     );
 
@@ -46,7 +46,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     assert_eq!(snapshot["source"]["kind"], "local");
 
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await;
+    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     let decided = body(
         post(
             &alice,
@@ -64,7 +64,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     agency_core::outbox::deliver_due(&alice.node).await.unwrap();
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
     assert!(
-        pending(&alice.node).is_empty(),
+        pending(&alice.node).unwrap().is_empty(),
         "nothing sent to the stale place"
     );
 

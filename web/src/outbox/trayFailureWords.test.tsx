@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmUnitPages } from '../test/warmPages'
 import { OUTBOX_STORAGE_KEY } from './storage'
+
+beforeAll(() => warmUnitPages(['tasks']))
 
 const PROBE = 'Only the owner of this team sets it.'
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })

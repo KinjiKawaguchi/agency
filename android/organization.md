@@ -1,0 +1,68 @@
+# Organization tree
+
+## Organization tree reads
+
+`NodeClient.organizations()` checks discovery and the admitted account, then returns
+an `OrganizationClient` scoped to that session. Call it and its blocking `chart(org)`
+reads on the I/O dispatcher; recreate it when admission changes. It lists every
+organization from `/api/me` and reads only the selected organization's home-node
+`/api/orgs/<org>/chart`. Team node addresses are metadata, never fetch destinations.
+Guests and unlisted organizations send no chart request. `orgChart` is required.
+
+Only shape 2 is drawable. `ChartRead` distinguishes a ready chart (including a real
+empty tree), unsupported shape/capability, denied access, and a failed read. A 403
+or 404 stops further reads of that organization for this reader's session; another
+organization remains readable. Other failures can be retried explicitly and carry
+only a fixed failure kind, never the node's response text. Admission failures from
+initial discovery/account reads follow the existing `NodeFailure` boundary.
+
+The reader preserves parent-first unit and member order, optional counts and roles,
+and the node's references; it does not infer membership, permissions or totals.
+Missing optional values stay absent. Malformed tree fields or unresolved references
+reject the entire chart. Counts must be exact nonnegative signed 64-bit integers;
+version and shape must be positive. Display labels use the shared printable-label
+boundary. Unknown fields are ignored. Goals, KPI data, unit tabs, screen loading
+states and navigation belong to their own slices.
+
+## Organization tree pane
+
+`OrganizationTreeRoute` reads through the session-scoped organization reader and
+supplies `OrganizationTreeScreen`. Its injected `load: () -> Organizations` keeps
+app admission out of the presentation module. It resets on a new session identity;
+disposal or an account change cancels its scope. A discovery exception, including one bad org id
+in `/api/me`, is a failed screen, never an empty list of organizations. Charts load
+independently under their organization names; retry reads only a failed branch.
+Denied branches are hidden and are not retried. The host owns navigation and must
+replace the route's session identity when admission changes.
+
+The app's optional `OrganizationHomeNode` interface supplies an admitted reader.
+Its `organizationSession` changes on successful delegate installation or restore,
+even when the credential lease and home handle stay the same. `HostOrganizations`
+collects this key and recreates the tree route so a cached source or denial cannot
+outlive the sign-in that read it. The host state offers this source only for a
+non-guest connection and drops it on disconnect. The shell must use this host
+route, not key a raw tree route by the stable home handle or credential lease.
+`AdmittedHomeNode` verifies the account and excludes guests before exposing it.
+It retains one reader per delegate, preserving per-org denial caching until that
+delegate changes. Metadata and chart calls check the credential lease and delegate
+before dispatch and after completion. Old responses cannot expire replacement
+admission. A sign-in-required answer expires only its own delegate; ordinary
+transport failures remain retryable. The lifecycle model and its limits are in
+[`spec/android-organization-reads`](../spec/android-organization-reads/README.md).
+The shell remains responsible for disposing the route on disconnect; this adapter
+does not add a navigation entry or launch sign-in itself.
+
+Every organization is a root in one tree, without a selector. Unit order, folding,
+20-child pages, the nearest three ancestors and the deep-tree horizontal shift
+follow the web tree. Folding and page limits stay in this pane's composition and
+are keyed by organization and unit. No presentation state is written to disk.
+Phone rows use the pane's width; from 720 dp the tree occupies 360 dp, ready for the
+unit page beside it. Selection passes the actual org and unit to the host.
+
+This slice contains unit rows only. Member rows, their states and talk actions,
+unit pages/tabs, and the shell are subsequent slices; no empty tab is drawn. The
+tree walks unit parents, never member `reportsTo`. Any later member view that
+walks `reportsTo` must stop at an already seen member. The tree's structural tests
+cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
+The shared-word check includes the organization catalog.
+

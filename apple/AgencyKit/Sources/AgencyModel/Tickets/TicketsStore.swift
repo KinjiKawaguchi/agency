@@ -287,7 +287,7 @@ public final class TicketsStore {
             priorityFailure = error.message
         } catch NodeError.sessionExpired {
             needsSignIn = true
-            priorityFailure = Ja.Outbox.signInEnded
+            priorityFailure = Ja.Outbox.signInEndedUnsent
         } catch OutboxError.notKept {
             priorityFailure = Ja.Outbox.notKept
         } catch OutboxError.alreadyDecided {

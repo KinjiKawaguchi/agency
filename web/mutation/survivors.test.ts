@@ -50,7 +50,7 @@ describe('what a mutation run found', () => {
   it('says every mutant was caught when none survived, and how many lines were mutated', () => {
     const text = summary({ files: { 'src/a.ts': { source, mutants: [mutant('Killed', 2, 'false')] } } }, { lines: 12, leftOut: 0 })
     expect(text).toBe(
-      "### Mutation testing of the web client's changed lines (report only)\n\n12 changed lines were mutated: 1 mutants, 0 survived (0 on lines no test runs).\n\nEvery mutant was caught by a test.\n",
+      "### Mutation testing of the web client's changed lines\n\n12 changed lines were mutated: 1 mutants, 0 survived (0 on lines no test runs).\n\nEvery mutant was caught by a test.\n",
     )
   })
 
@@ -62,8 +62,8 @@ describe('what a mutation run found', () => {
     expect(text).toContain('**41 more changed lines were not mutated:** a run looks at the first 300.')
     expect(text).toContain('// Stryker disable next-line all: why')
     expect(text).toContain('`false`\n- `src/talk/b.ts:3`')
-    expect(text.startsWith("### Mutation testing of the web client's changed lines (report only)\n\n")).toBe(true)
-    expect(text).toContain('(report only)\n\n300 changed lines were mutated')
+    expect(text.startsWith("### Mutation testing of the web client's changed lines\n\n")).toBe(true)
+    expect(text).toContain("changed lines\n\n300 changed lines were mutated")
     expect(text).toContain('(1 on lines no test runs).\n\n**41 more')
     expect(text).toContain('first 300.\n\nA survivor is a change to the line that no test notices')
   })
@@ -98,7 +98,7 @@ describe('which tests the mutants were put to', () => {
 describe('when no test imports a changed file', () => {
   it('names the files and says no mutant of them can be caught', () => {
     expect(untestedSummary(['src/perf/band.ts'], { lines: 4, leftOut: 0 })).toBe(
-      "### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the 4 changed lines: no test file imports the file, so no mutant of them can be caught.\n\n- `src/perf/band.ts`\n",
+      "### Mutation testing of the web client's changed lines\n\nNo test runs any of the 4 changed lines: no test file imports the file, so no mutant of them can be caught.\n\n- `src/perf/band.ts`\n",
     )
   })
 
@@ -136,7 +136,7 @@ describe('a run that judged no mutant', () => {
   it('says so for lines with nothing to put wrong, and never that every mutant was caught', () => {
     const text = summary(only(), { lines: 3, leftOut: 0 })
     expect(text).toBe(
-      "### Mutation testing of the web client's changed lines (report only)\n\n**No mutant was judged:** the 3 changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.\n",
+      "### Mutation testing of the web client's changed lines\n\n**No mutant was judged:** the 3 changed lines hold nothing Stryker puts wrong (a comment, an import, a type), so there was nothing for a test to catch.\n",
     )
     expect(text).not.toContain('caught by a test')
   })
@@ -152,7 +152,7 @@ describe('a run that judged no mutant', () => {
 describe('a run that ended without a report', () => {
   it('says no mutant was judged, with the exit status', () => {
     const text = unfinishedSummary(1, 'something else')
-    expect(text).toContain("### Mutation testing of the web client's changed lines (report only)")
+    expect(text).toContain("### Mutation testing of the web client's changed lines")
     expect(text).toContain('**No mutant was judged:** Stryker did not finish (exit 1)')
     expect(text).toContain('the log of the run says why')
     expect(text).not.toContain('dryRunTimeoutMinutes')

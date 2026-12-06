@@ -1,22 +1,15 @@
 import { useState } from 'react'
 import type { PriorityChoice } from '../../../api/clientApi'
-import { SignInExpiredError } from '../../../api/session'
 import type { ShownTicket } from '../../../api/ticketsAnswers'
-import { CannotSignError, useSignDecision } from '../../../device/useDecide'
+import { useSignDecision } from '../../../device/useDecide'
 import { useI18n } from '../../../i18n'
 import '../../../i18n/areas/tickets'
 import { useCapability } from '../../../reading/useCapability'
 import { priorityKey } from '../../../outbox/entry'
 import { useOutbox } from '../../../outbox/OutboxProvider'
 import { useToast } from '../../../shared/Toasts'
+import { failureOfSigning } from './failureOfSigning'
 import { priorityAnswer, type TicketScope } from './priorityDecision'
-
-/** The words of a failure to sign or to keep a decision, for the toast that says it. */
-export function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: unknown): string {
-  if (failure instanceof SignInExpiredError) return t.app.signInExpired.message
-  if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
-  return t.tickets.set.notSent
-}
 
 /**
  * Setting a ticket's priority from a screen: only on a ticket that has `prioritizeWith` and only when the node says it takes priorities (the capability `prioritize`);

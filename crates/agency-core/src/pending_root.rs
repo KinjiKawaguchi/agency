@@ -342,7 +342,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
     );
     let last = node
         .store()
-        .pending_roots()
+        .pending_roots()?
         .iter()
         .map(|one| one.order)
         .max();
@@ -363,7 +363,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
 
 /// The changes that wait for the owner, oldest first; expired ones are dropped on the way.
 pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
-    let mut all = node.store().pending_roots();
+    let mut all = node.store().pending_roots()?;
     all.sort_by_key(|one| one.order);
     let mut kept = vec![];
     for one in all {
@@ -381,7 +381,7 @@ pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
 pub fn refuse(node: &Node, id: &str) -> Result<()> {
     let held = node
         .store()
-        .pending_roots()
+        .pending_roots()?
         .into_iter()
         .find(|one| one.id == id && one.signed_in(node).is_none())
         .ok_or_else(|| Error::not_found(format!("no held change {id}")))?;
@@ -394,7 +394,7 @@ pub fn refuse(node: &Node, id: &str) -> Result<()> {
 pub fn join_answer(node: &Node, org: &Id, id: &str) -> Result<RootAnswer> {
     let held = node
         .store()
-        .pending_roots()
+        .pending_roots()?
         .into_iter()
         .find(|one| &one.org == org && one.id == id && !one.is_expired(node))
         .filter(|one| matches!(one.change, RootChange::Join { .. }));
@@ -615,6 +615,11 @@ fn next_body(
         RootChange::Join { request } => {
             let record = crate::invites::held_invite(node, &request.body)
                 .ok_or_else(|| Error::bad_request("its invite is no longer held for it"))?;
+            // The owner withdrew the invite after the join was held: the join is refused, as the owner's own refusal
+            // would, and signs nothing. The invite stays withdrawn.
+            if record.withdrawn {
+                return Err(Error::bad_request("its invite was withdrawn"));
+            }
             crate::invites::joined_body(node, doc, &request.body, &record).map(|body| (body, None))
         }
         RootChange::Device { change } => {

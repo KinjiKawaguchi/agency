@@ -85,6 +85,37 @@ struct DevicesSnapshotTests {
         expectFits(Snapshot.capture("devices-plan-adds-and-waits", content(pairing: .ready(orgs: ["acme"]), rows: rows, requests: requests, plans: [key: partly])), "adds and waits")
         let cannot = DeviceFacts.AddPlan(targets: [], waits: ["acme", "beta"])
         expectFits(Snapshot.capture("devices-plan-cannot", content(pairing: .ready(orgs: ["acme"]), rows: rows, requests: requests, plans: [key: cannot])), "cannot approve here")
+        // An org of the account with no device yet is added through the home node, beside the org this phone is in.
+        let first = DeviceFacts.AddPlan(
+            targets: [.init(org: "acme", signer: "d-o")], firsts: [.init(org: "beta", signer: "d-o")], waits: ["gamma"]
+        )
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(
+                Snapshot.capture("devices-plan-first", content(pairing: .ready(orgs: ["acme"]), rows: rows, requests: requests, plans: [key: first]), scheme: scheme), "adds a first device (\(scheme))"
+            )
+        }
+    }
+
+    @Test("the row of the key this app had before it was moved to a new one, while the node still lists it")
+    func earlierKeyRow() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { url.deleteLastPathComponent() }
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url.appendingPathComponent("testdata/client/device-list.json"))) as? [String: Any])
+        var orgs = try #require(json["orgs"] as? [[String: Any]])
+        var devices = try #require(orgs[0]["devices"] as? [[String: Any]])
+        var earlier = devices[0]
+        earlier["id"] = "d-earlier-key-1"
+        earlier["label"] = "iPhone"
+        earlier["publicKey"] = "earlier-public-key"
+        devices.append(earlier)
+        orgs[0]["devices"] = devices
+        json["orgs"] = orgs
+        let list = try JSONDecoder().decode(DeviceList.self, from: JSONSerialization.data(withJSONObject: json))
+        let rows = DeviceFacts.rows(list, ownKey: list.orgs[0].devices[0].publicKey, earlierKey: "earlier-public-key")
+        #expect(rows.filter(\.isEarlierKey).map(\.id) == ["d-earlier-key-1"])
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("devices-earlier-key", content(pairing: .ready(orgs: ["acme"]), code: "dbc2-9825-1c51", rows: rows), scheme: scheme), "earlier key (\(scheme))")
+        }
     }
 
     @Test("this phone in some orgs and not others: the way to ask for the rest, and the request once it is asked")

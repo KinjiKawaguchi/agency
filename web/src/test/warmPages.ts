@@ -1,0 +1,24 @@
+// A page that loads on demand is imported the first time a test draws it, and that import (a transform and a run of the page's whole tree of files) takes a second on a quiet machine and
+// several on a busy one, inside whatever wait the test is making. A test file that draws such a page imports it in a `beforeAll` instead, where the time belongs to the hook and no
+// wait of a test counts it.
+
+const TAB_VIEWS = import.meta.glob('../units/tabs/*/*Tab.tsx')
+
+/**
+ * The loaders of the tab views a file draws, by the name of the tab's directory (`tasks`); every loader when it names none. Each tab view brings its own tree of files, and a file that
+ * draws one tab has no use for the others: that much less to transform in a hook that all the workers of a run begin at once.
+ */
+export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, tabs?: readonly string[]): Loader[] {
+  return Object.entries(views).filter(([path]) => tabs === undefined || tabs.some((tab) => path.includes(`/tabs/${tab}/`))).map(([, load]) => load)
+}
+
+/** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs the file draws (all of them when it names none).
+ * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
+export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
+  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
+}
+
+/** The talk page and a conversation. */
+export async function warmTalkPages(): Promise<void> {
+  await Promise.all([import('../talk/TalkPage'), import('../talk/ConversationPage')])
+}

@@ -20,8 +20,8 @@ struct MessageRow: View {
         switch entry.content {
         case .item(.message(_, let at, let text, _, _)):
             owner(text: text, time: at.date, kept: nil)
-        case .item(.reply(_, let at, let text, _)):
-            reply(at.date) {
+        case .item(.reply(_, let at, let text, _, let isWrittenAgain)):
+            reply(at.date, note: isWrittenAgain ? Ja.Talk.writtenAgain : nil) {
                 // Never read as Markdown or HTML: an address in it is a link only as `LinkedText` allows, opened in the default browser; what hides or reorders text is already `?`.
                 AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping()
             }
@@ -40,20 +40,17 @@ struct MessageRow: View {
         }
     }
 
-    private func reply<Words: View>(_ time: Date, @ViewBuilder words: () -> Words) -> some View {
-        entryLayout(who: Ja.Talk.replyFrom(agent), time: time, face: Face(label: agent, kind: .agent, size: .small), isOwners: false, isKept: false, content: words)
+    private func reply<Words: View>(_ time: Date, note: String? = nil, @ViewBuilder words: () -> Words) -> some View {
+        entryLayout(who: Ja.Talk.replyFrom(agent), time: time, note: note, face: Face(label: agent, kind: .agent, size: .small), isOwners: false, isKept: false, content: words)
     }
 
     private func entryLayout<Content: View>(
-        who: String, time: Date, face: Face, isOwners: Bool, isKept: Bool, @ViewBuilder content: () -> Content
+        who: String, time: Date, note: String? = nil, face: Face, isOwners: Bool, isKept: Bool, @ViewBuilder content: () -> Content
     ) -> some View {
         HStack(alignment: .top, spacing: 10) {
             face
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(who).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
+                head(who: who, time: time, note: note)
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,6 +61,30 @@ struct MessageRow: View {
         .overlay(alignment: .leading) { if isOwners { Theme.gaugeFrame.frame(width: 2) } }
         .overlay(alignment: .bottom) { EntryDivider(isDashed: isKept) }
         .accessibilityElement(children: .contain)
+    }
+
+    /// Who wrote it and when; a reply the agent wrote again adds its note after the time, in the secondary colour. It stays on the line while it fits, and when it does
+    /// not (the iPhone) it goes on the line under, whole: it is never cut.
+    @ViewBuilder
+    private func head(who: String, time: Date, note: String?) -> some View {
+        let whoAndWhen = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(who).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(JaFormat.dateTime(time)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        if let note {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    whoAndWhen
+                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    whoAndWhen
+                    Text(note).font(.caption).foregroundStyle(.secondary).wrapping()
+                }
+            }
+        } else {
+            whoAndWhen
+        }
     }
 
     /// The whole message, as written, for the pasteboard: a long press selects words, and this takes all of them. A reply held back has no words and no menu.

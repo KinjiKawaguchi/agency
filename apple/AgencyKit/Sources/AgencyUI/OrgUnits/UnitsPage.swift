@@ -17,6 +17,8 @@ struct UnitsPage: View {
     let tickets: TicketsStore
     /// The owner's numbers, which the 成果 tab draws and which says whether the tab is offered; `nil` offers none.
     var outcomes: OutcomesStore?
+    /// The weekly budget of each unit, which the 予算 tab draws and which says whether the tab is offered; `nil` offers none.
+    var budgets: UnitBudgetKit?
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
@@ -34,6 +36,8 @@ struct UnitsPage: View {
     @State private var tab: UnitTab?
     /// The member whose page is open, with the place of the tree it was opened from, which its way back goes to.
     @State private var opened: OpenedMember?
+    /// The task, or the narrowing of a team's tasks, that a member's page was left for: the unit page of the team opens on it, and its way back leads to the member's page.
+    @State private var heldStart: HeldStart?
     /// The org this page draws, once the viewer has chosen one here: the org chart page's own choice is not moved by it, so the two pages do not take each other's org.
     @State private var orgID: String?
     /// The unit the last link named: another org's tree is not this one's, except for the org the link chose.
@@ -44,7 +48,7 @@ struct UnitsPage: View {
     ///   - tab: the tab of its page asked for, as an address would name it; `nil` opens the first the viewer has.
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
-        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
+        store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
         onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
@@ -52,11 +56,19 @@ struct UnitsPage: View {
         self.store = store
         self.tickets = tickets
         self.outcomes = outcomes
+        self.budgets = budgets
         self.talk = talk
         self.toOpen = toOpen
         self.onSignInAgain = onSignInAgain
         _selected = State(initialValue: selected)
         _tab = State(initialValue: tab)
+    }
+
+    /// What the tasks tab of a team opens on when it is entered from a member's page.
+    private struct HeldStart: Equatable {
+        let team: String
+        let task: UnitTask?
+        let filters: TaskFilters
     }
 
     /// A member's page that is open: who, and the place (a unit's id, or `UnitMembers.orgPlace`) of the row it was opened from.
@@ -137,24 +149,32 @@ struct UnitsPage: View {
             split(
                 UnitTreeView(
                     tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org),
-                    onSelect: { opened = nil; selected = $0 },
+                    onSelect: { choose($0) },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
-                    onOpenMember: { opened = OpenedMember(id: $0.member.id, place: $0.place) },
+                    onOpenMember: { heldStart = nil; opened = OpenedMember(id: $0.member.id, place: $0.place) },
                     onTalk: { open($0) }
                 ),
-                member: opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org) },
+                member: heldStart == nil ? opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org) } : nil,
                 page: { unit in
-                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org) }, requested: $tab) { tab in
+                    UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org, unit: unit?.id) }, requested: $tab) { tab in
                         frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
+                    }
+                    // Whether the 予算 tab is offered for a unit is known only after the node has answered for the teams under it.
+                    .task(id: unit?.id) {
+                        guard let unit else { return }
+                        await budgets?.spend.refresh(org: org, unit: unit.id, teams: UnitTasksScope.teams(of: unit.id, in: tree))
                     }
                 },
                 chart: chart, chosen: chosen, isSplit: isSplit
             )
         }
+        // Whether the 予算 tab is offered is known only after the node has answered for this org.
+        .task(id: org) { await budgets?.budgets.refresh(org: org) }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
         .onChange(of: org) { _, now in
             opened = nil
+            heldStart = nil
             if requested?.org != now { selected = nil }
         }
         .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
@@ -181,20 +201,21 @@ struct UnitsPage: View {
             tree.navigationDestination(isPresented: Binding(get: { member != nil }, set: { if !$0 { opened = nil } })) {
                 member
             }
-            .navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })) {
+            .navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil; heldStart = nil } })) {
                 page(unit).navigationTitle(unit?.label ?? Ja.OrgUnits.Page.back)
             }
         }
     }
 
-    /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; the タスク tab needs the owner's read of the org's tickets; each other tab says what it needs
-    /// when its own slice comes (agency#1578), and until then it is not offered.
-    private func access(of tab: UnitTab, org: String) -> TabAccess {
+    /// What each tab needs. The 状態 tab reads the teams' views the org screen has already read; the タスク tab needs the owner's read of the org's tickets; the 目標 tab is every reader's, since the targets are in
+    /// the chart (its numbers are the owner's and come with the 成果 read); each other tab says what it needs when its own slice comes (agency#1578), and until then it is not offered.
+    private func access(of tab: UnitTab, org: String, unit: String?) -> TabAccess {
         switch tab {
         case .state: .available
         case .tasks: tickets.access(of: org)
         case .results: outcomes?.resultsAccess(of: org) ?? .none
-        case .budget, .goal: .none
+        case .budget: unit.flatMap { unit in budgets?.access(org: org, unit: unit) } ?? .none
+        case .goal: .available
         }
     }
 
@@ -209,12 +230,47 @@ struct UnitsPage: View {
                 )
             }
         case .tasks:
-            if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain) }
+            if let unit { UnitTasksTab(org: org, chart: chart, tree: tree, unit: unit.id, tickets: tickets, onSignInAgain: onSignInAgain, start: taskStart(for: unit.id, chart: chart)) }
         case .results:
             if let outcomes { UnitResultsTab(store: outcomes, org: org, onSignInAgain: onSignInAgain) }
-        case .budget, .goal:
-            EmptyView()
+        case .budget:
+            if let unit, let budgets {
+                UnitBudgetTab(
+                    budgets: budgets.budgets, spend: budgets.spend, funding: budgets.funding, org: org, unit: unit.id, tree: tree,
+                    onOpenUnit: { opened = nil; selected = $0; self.tab = .budget }, onSignInAgain: onSignInAgain
+                )
+            }
+        case .goal:
+            if let unit { UnitGoalTab(chart: chart, unit: unit.id, course: outcomes?.goalCourse(of: org) ?? .none, store: outcomes, org: org) }
         }
+    }
+
+    /// A unit of the tree was chosen: nothing opened from a member's page stays open beside it.
+    private func choose(_ unit: String) {
+        opened = nil
+        heldStart = nil
+        selected = unit
+    }
+
+    /// Where the tab of a unit is entered from the page of a member: only the team's own unit, and the way back is named for the member.
+    private func taskStart(for unit: String, chart: OrgChartAnswer) -> TaskStart? {
+        guard let from = heldStart, from.team == unit, let id = opened?.id, let member = chart.members.first(where: { $0.id == id }) else { return nil }
+        return TaskStart(task: from.task, filters: from.filters, backName: member.label, onLeave: leaveTasks)
+    }
+
+    /// The way back from a task opened from a member's page: the unit page closes and the member's page is there again.
+    private func leaveTasks() {
+        heldStart = nil
+        selected = nil
+        tab = nil
+    }
+
+    /// Opens a task of a member, or the tab narrowed to the name their team gives them, in the unit of its team: the tree has one for every team the account lists.
+    private func openHeld(team: String, task: UnitTask?, filters: TaskFilters, tree: UnitTree) {
+        guard tree.units[team] != nil else { return }
+        heldStart = HeldStart(team: team, task: task, filters: filters)
+        selected = team
+        tab = .tasks
     }
 
     /// The page of the member that is open: what the teams' views say of them, the unit it was opened from, and the ways out (back, the conversation, the request that waits).
@@ -222,6 +278,13 @@ struct UnitsPage: View {
         let member = chart.members.first { $0.id == open.id }
         let page = member.map { MemberPage.of($0, in: chart, snapshots: store.snapshots(of: org), isReadingStates: store.isReadingStates(of: org)) }
         let from = tree.units[open.place]
+        let read = tickets.orgs.first { $0.id == org }
+        let held = page.map { shown in
+            HeldSection.of(
+                shown, chart: chart, names: MemberNames.of(shown, reads: store.teamReads(of: org)), access: tickets.access(of: org),
+                answer: read?.answer, failure: read?.failure ?? tickets.failureReason
+            )
+        } ?? .hidden
         return MemberPageView(
             page: page, backUnit: from, talk: member.flatMap { found in talk?.agents.first { $0.org == org && $0.orgAgent == found.id } },
             onBack: {
@@ -229,9 +292,15 @@ struct UnitsPage: View {
                 if let from { selected = from.id }
             },
             onTalk: { self.open($0) }, now: page.map { MemberNow.of($0, in: chart, reads: store.teamReads(of: org)) },
-            onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox
+            onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox,
+            held: held, teamLabel: { id in chart.units.first { $0.id == id }?.label ?? id },
+            onOpenTask: { openHeld(team: $0.team, task: $0, filters: .none, tree: tree) },
+            onOpenBacklog: { openHeld(team: $0.team, task: nil, filters: TaskFilters(assignee: .only($0.name)), tree: tree) },
+            onRetryHeld: { Task { await tickets.refresh() } }
         )
         .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
+        // The tasks they hold are the owner's tickets, which are asked again as the tasks tab asks them, for as long as the page says they could not be read.
+        .polling { if held != .hidden { await tickets.refresh() } }
     }
 
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {

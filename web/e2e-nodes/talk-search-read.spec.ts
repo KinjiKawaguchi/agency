@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
 
 // The talk list against a real node (#1804): the node lists `conversationSearch` and `conversationUnread`, searches what it keeps and answers the
 // agent with the line around the match, and takes the read mark of an entry it holds.
 //
 // What the node keeps here is the account's own message. A reply is kept only for a message the node handed to the agent, which takes a key the team
-// takes; a key this harness adds is a `file` key (`askWithoutStatingCustody`), and a team never takes messages from one, so the node keeps the message
-// as refused and the agent never answers. A count above 0 on a real node needs a browser key the root key's presence added, which this harness cannot give.
+// takes; the key this run adds is a `file` key (`askWithoutStatingCustody`), and a team never takes messages from one, so the node keeps the message
+// as refused and the agent never answers. A reply, its count in each client and its read mark are talk-reply.spec.ts, on a node that adds a browser key.
 const QUESTION = 'Where are we on the billing export?'
 
 // The second test reads the message the first one wrote.
@@ -27,8 +27,7 @@ const rowOfLead = (page: Page) => page.getByRole('list', { name: 'Agents' }).get
 async function writeToLead(page: Page): Promise<void> {
   await askWithoutStatingCustody(page)
   await page.goto(`${node.url}/devices`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
-  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  const code = await askToBeAdded(page)
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
   await expect(page.getByText(/This device is added\./)).toBeVisible()

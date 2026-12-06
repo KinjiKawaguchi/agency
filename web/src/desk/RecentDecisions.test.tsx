@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { renderApp } from '../test/render'
+import { currentQueryClient, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 
 const recent = async () => within(await screen.findByRole('region', { name: /Recent decisions/ }))
@@ -85,5 +85,21 @@ describe('recently decided', () => {
     expect(await screen.findByRole('option', { name: /Add a second frontend agent/ })).toBeInTheDocument()
     expect(await screen.findByText('Recent decisions could not be loaded: The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
     expect(screen.queryByText(/The decision log could not be read/)).toBeNull()
+  })
+
+  it('keeps the decisions it has when a later read of the log fails: it says it could not load only a log it never had', async () => {
+    const node = createTestNode({})
+    let isFailing = false
+    const client = createApiClient(async (request) => {
+      if (isFailing && new URL(request.url, 'http://mock.local').pathname === '/api/decisions') return new Response(JSON.stringify({ error: 'The node is down.' }), { status: 503, headers: { 'content-type': 'application/json' } })
+      return node.handle(request)
+    })
+    renderApp({ node, client })
+    expect((await recent()).getAllByRole('listitem')).toHaveLength(4)
+    isFailing = true
+    await currentQueryClient().refetchQueries({ queryKey: ['decisions'] })
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
+    expect((await recent()).getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.queryByText(/Recent decisions could not be loaded/)).not.toBeInTheDocument()
   })
 })

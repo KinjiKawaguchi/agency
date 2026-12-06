@@ -65,7 +65,6 @@ export const outcomes: Messages['outcomes'] = {
     },
     full: 'この指標には、ノードが保てる上限の 5,000 件の数値がすでにあります。',
     forbidden: '数値を入れられるのはノードの管理者だけです。',
-    refused: (message) => `ノードが受け付けませんでした: ${message}`,
   },
   history: {
     show: '履歴を見る',

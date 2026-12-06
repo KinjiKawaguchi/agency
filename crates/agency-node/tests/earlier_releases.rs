@@ -64,7 +64,7 @@ async fn today_s_node_reads_what_each_earlier_release_wrote() {
 fn every_org_an_earlier_release_kept_can_move_to_units() {
     for (tag, node, path) in snapshots() {
         let data = agency_adapters::files::DataDir::new(path.clone());
-        for doc in OrgStore::orgs(&data) {
+        for doc in OrgStore::read_orgs(&data).unwrap() {
             let org = &doc.body.org;
             let lifted = agency_proto::org_units::lift(&doc.body)
                 .unwrap_or_else(|error| panic!("{tag}/{node}: {org} does not lift: {error}"));

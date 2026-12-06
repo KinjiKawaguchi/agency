@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Checks the TLA+ models of the held owner change (spec/owner-changes) and of the claim of a seat (spec/claims) with TLC.
+"""Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
+plugin runner's slots (spec/plugin-slots), of the reads of a plugin attachment (spec/plugin-reads), of the move of a
+device key (spec/key-move), of the Android app's organization reads (spec/android-organization-reads) and of its talk
+host (spec/android-*: drafts and their editor, signing, signed-message retention, delivery, admitted conversation calls,
+disconnect and voice capture) with TLC.
 
 For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
 the configuration is not the module's own):
@@ -37,6 +41,18 @@ MODELS = (
     ("owner-changes", "HeldOwnerChange", "HeldOwnerChange"),
     ("claims", "ClaimLifecycle", "ClaimLifecycle"),
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
+    ("key-move", "KeyMove", "KeyMove"),
+    ("plugin-slots", "PluginSlots", "PluginSlots"),
+    ("plugin-reads", "PluginReads", "PluginReads"),
+    ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
+    ("android-drafts", "MessageDrafts", "MessageDrafts"),
+    ("android-drafts/editor", "DraftEditor", "DraftEditor"),
+    ("android-signing", "MessageSigning", "MessageSigning"),
+    ("android-message-store", "MessageRetention", "MessageRetention"),
+    ("android-message-delivery", "Delivery", "Delivery"),
+    ("android-talk-admission", "TalkAdmission", "TalkAdmission"),
+    ("android-disconnect", "Disconnect", "Disconnect"),
+    ("android-voice", "VoiceCapture", "VoiceCapture"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 

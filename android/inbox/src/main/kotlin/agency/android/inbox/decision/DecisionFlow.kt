@@ -82,7 +82,7 @@ data class DecisionFlow(
         val entry = current.recent.firstOrNull { it.command.id == id } ?: return DecisionStep(current)
         if (!ready || entry.result !is DecisionResult.Retryable) return DecisionStep(current)
         if (entry.result.kind == RetryKind.SIGN_IN && !signInCompleted) return DecisionStep(current)
-        val next = entry.copy(result = null, tries = entry.tries + 1)
+        val next = entry.copy(result = null, tries = entry.tries + 1, nextTryAt = null)
         return DecisionStep(current.copy(recent = current.recent.map { if (it == entry) next else it }), next.attempt)
     }
 

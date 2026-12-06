@@ -4,7 +4,8 @@ mod common;
 
 use agency_proto::{AccountKey, Payload};
 use common::{
-    alice, body, device, get, id, joined_bob, post, sign_answer, Running, ENVELOPES, TOKEN,
+    alice, answer, body, decide_as, device, get, id, joined_bob, post, sign_answer, Running,
+    ENVELOPES, TOKEN,
 };
 use reqwest::StatusCode;
 use serde_json::{json, Value};
@@ -29,7 +30,7 @@ async fn second_device(running: &Running, first: &AccountKey) -> AccountKey {
     };
     let added =
         agency_core::devices::add_device(&running.node, "Second", &key.public(), Some(&signer))
-            .await;
+            .await.unwrap();
     assert!(
         added
             .iter()
@@ -380,4 +381,21 @@ async fn an_entry_made_before_the_device_was_kept_has_no_signer() {
     );
     let stored = std::fs::read_to_string(alice.data_dir().join("decisions.json")).unwrap();
     assert!(!stored.contains("signer"), "{stored}");
+}
+
+#[tokio::test]
+async fn a_decision_is_not_applied_while_the_log_it_is_to_be_written_in_cannot_be_read() {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    decide_as(&alice, &key, "r-1", answer("yes")).await.unwrap();
+    let applied = memory.lock().unwrap().applied.len();
+    let path = alice.data_dir().join("decisions.json");
+    let broken = "{ not a log of decisions";
+    std::fs::write(&path, broken).unwrap();
+
+    let refused = decide_as(&alice, &key, "r-1", answer("no")).await.unwrap_err();
+
+    assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
+    assert_eq!(memory.lock().unwrap().applied.len(), applied, "nothing was applied");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
 }

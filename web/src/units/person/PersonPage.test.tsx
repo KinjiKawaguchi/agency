@@ -5,6 +5,9 @@ import { en } from '../../i18n/en'
 import { createApiClient } from '../../api/client'
 import { renderApp } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
+import { warmUnitPages } from '../../test/warmPages'
+
+beforeAll(() => warmUnitPages())
 
 const isView = (request: Request): boolean => new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/view'
 
@@ -115,8 +118,8 @@ describe('the page of a person or an agent', () => {
     it('opens a task from its line on the tasks tab of its team, and the way back, named for them, returns to their page', async () => {
       const user = userEvent.setup()
       const { history } = openWith(ok(held))
-      const section = await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })
-      const line = await within(section).findByRole('link', { name: 'Ask for a passkey on the sign-in page' })
+      // The region is first the bar that stands in while the held tasks load, and a different element once they are drawn: ask the page again, not the bar.
+      const line = await screen.findByRole('link', { name: 'Ask for a passkey on the sign-in page' }, { timeout: 5000 })
       expect(line.getAttribute('href')).toContain('tab=tasks')
       expect(line.getAttribute('href')).toContain('heldBy=app-lead')
       expect(line.getAttribute('href')).toContain('via=app')
@@ -210,8 +213,7 @@ describe('the page of a person or an agent', () => {
 
     it('says it could not read them when the tickets fail, with the way to try again', async () => {
       openWith(() => new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } }))
-      const section = (await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })) as HTMLElement
-      expect(await within(section).findByRole('alert', undefined, { timeout: 5000 })).toBeInTheDocument()
+      const section = await waitFor(() => within(screen.getByRole('region', { name: 'Tasks they hold' })).getByRole('alert').closest('section') as HTMLElement, { timeout: 5000 })
       expect(within(section).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
   })
@@ -328,8 +330,8 @@ describe('the page of a person or an agent', () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
     renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
-    const section = await screen.findByRole('region', { name: 'Tasks they hold' })
-    await waitFor(() => expect(section.querySelector('.skeleton')).not.toBeNull())
+    await screen.findByRole('region', { name: 'Tasks they hold' })
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' }).querySelector('.skeleton')).not.toBeNull())
     expect(screen.queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
   })
 
