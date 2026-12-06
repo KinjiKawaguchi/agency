@@ -57,6 +57,29 @@ struct UnitSubscriptionsTests {
         #expect(UnitSubscriptions.origin(of: "not an address") == "not an address")
     }
 
+    @Test("the node's origin is read as the team's is: a spelling that differs only in case or a default port is the same node")
+    func originSpelling() throws {
+        let answer = try funding([node("https://home.example", home: true, read([])), node("HTTPS://B.example:443", read([]))])
+        #expect(nodes(answer).map(\.label) == ["label of https://home.example", "label of HTTPS://B.example:443"])
+    }
+
+    @Test("a window that resets this very moment is already from before the reset; one more than a moment later is not")
+    func resetBoundary() throws {
+        func window(resetsInHours hours: Double) throws -> SubscriptionCard.Window? {
+            try card(funding([node("https://home.example", home: true, read([source("s", windows: [self.window(40, resetsInHours: hours)])]))])).window
+        }
+        #expect(try window(resetsInHours: 0)?.isStale == true)
+        #expect(try window(resetsInHours: 0.01)?.isStale == false)
+    }
+
+    @Test("a window used exactly to the line to watch is not past it")
+    func atTheLine() throws {
+        let answer = try funding(
+            [node("https://home.example", home: true, read([source("s", windows: [window(50, resetsInHours: 84)])]))], thresholds: #"[{"source":"s","sevenDayThreshold":50}]"#
+        )
+        #expect(try card(answer).window?.pace == .expected(percent: 100))
+    }
+
     @Test("each state of a node says its own line and body: read, unreachable, not shown, not offered; the home node is the home node whatever it says")
     func states() throws {
         let answer = try funding([
