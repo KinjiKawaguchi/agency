@@ -311,11 +311,8 @@ pub async fn read_runtime(
             })?;
         wait = 0;
         let _guard = node.write_lock().lock().await;
-        let merged = merge_runtime(
-            node.store().conversation(org, team),
-            &feed.entries,
-            node.now(),
-        );
+        let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
+        let merged = merge_runtime(kept, &feed.entries, node.now());
         read = read.and(&merged);
         store(node, org, team, merged.records)?;
         let marks = node.store().conversation_marks(org, team);

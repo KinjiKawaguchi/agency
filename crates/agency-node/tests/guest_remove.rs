@@ -63,7 +63,7 @@ async fn carol_decides(alice: &Running, laptop: &AccountKey) {
     .await;
     assert_eq!(status, 202, "{answer}");
     agency_core::outbox::deliver_due(&alice.node).await.unwrap();
-    assert_eq!(alice.node.store().recent_decisions(10).len(), 1);
+    assert_eq!(alice.node.store().recent_decisions(10).unwrap().len(), 1);
 }
 
 /// Forgets the teams' names for carol, which a removal without a seat is refused over.
@@ -102,7 +102,7 @@ async fn ending_a_guests_access_drops_what_the_node_kept_and_keeps_the_decision_
         "the list of requests told of is gone too"
     );
     assert_eq!(
-        alice.node.store().recent_decisions(10).len(),
+        alice.node.store().recent_decisions(10).unwrap().len(),
         1,
         "the decision log keeps what was decided"
     );
@@ -159,7 +159,7 @@ async fn a_member_turned_into_a_seat_keeps_the_requests_addressed_to_it_in_one_v
         )
     );
     assert!(guests::admit(&alice.node, CAROL).is_none());
-    assert_eq!(alice.node.store().recent_decisions(10).len(), 1);
+    assert_eq!(alice.node.store().recent_decisions(10).unwrap().len(), 1);
     let snapshot = team_snapshot(&alice.node, &acme(), &id("app"))
         .await
         .unwrap();
