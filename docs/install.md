@@ -65,10 +65,12 @@ cosign verify-blob SHA256SUMS \
   --certificate-github-workflow-repository "$repo" \
   --certificate-github-workflow-ref refs/heads/main
 grep -Fx "# agency release $tag" SHA256SUMS
-awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # shasum -a 256 -c on macOS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # on a Mac: shasum -a 256 -c
 ```
 
 The check names this repository and its `main` as the run that signed, besides the workflow. A pass prints `Verified OK` (cosign), the line `# agency release v1.2.3` with your tag, and `<file>: OK`. If a command prints something else, prints nothing, or fails, do not install the file. The second line names the release the signed list was made for: it must be the version you downloaded, so that the list of an older release put beside the files of a newer one is found. cosign 2 needs `--new-bundle-format` on `verify-blob` ([releasing.md](releasing.md), "Checking a release").
+
+The `# agency release <tag>` line is in the `SHA256SUMS` of the releases made after v0.9.0. For v0.9.0 and the releases before it, run the `cosign` and `awk` commands only, and take the version from the names of the files (`agency-<version>-...`). On a Mac, run the last command with `shasum -a 256 -c`: the system's `sha256sum` does not read a list from standard input.
 
 The macOS build is not made by the release workflow: it is not in `SHA256SUMS` and has no signature, and its `.sha256` only tells you that the download is whole. To know who built what you run on a Mac, [build from source](#build-from-source).
 

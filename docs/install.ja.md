@@ -69,10 +69,12 @@ cosign verify-blob SHA256SUMS \
   --certificate-github-workflow-repository "$repo" \
   --certificate-github-workflow-ref refs/heads/main
 grep -Fx "# agency release $tag" SHA256SUMS
-awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # macOS では shasum -a 256 -c
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # Mac では shasum -a 256 -c
 ```
 
 確認は、署名したワークフローに加えて、署名した実行がこのリポジトリの `main` のものであることも指定します。合格すると、cosign が `Verified OK` を出し、自分のタグを含む行 `# agency release v1.2.3` が表示され、`<ファイル>: OK` が出ます。どれかのコマンドが別の出力をしたり、何も出さなかったり、失敗したりしたら、そのファイルをインストールしないでください。2 つ目の行は、署名された一覧が作られたリリースを示します。ダウンロードしたバージョンと同じでなければなりません。古いリリースの一覧を新しいリリースのファイルの横に置く、という差し替えを見つけるためです。cosign 2 では `verify-blob` に `--new-bundle-format` が必要です（[releasing.md](releasing.md) の「Checking a release」）。
+
+`# agency release <tag>` の行は、v0.9.0 より後に作られたリリースの `SHA256SUMS` にあります。v0.9.0 とそれ以前のリリースでは、`cosign` と `awk` のコマンドだけを実行し、バージョンはファイル名（`agency-<バージョン>-...`）から取ってください。Mac では最後のコマンドを `shasum -a 256 -c` で実行します。システムの `sha256sum` は、標準入力から一覧を読めないからです。
 
 macOS のビルドはリリースワークフローが作ったものではなく、`SHA256SUMS` に載っておらず、署名もありません。`.sha256` はダウンロードが欠けていないことを示すだけです。Mac で動かすものを誰が作ったかを知るには、[ソースからビルド](#ソースからのビルド)してください。
 
