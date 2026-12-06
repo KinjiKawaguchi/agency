@@ -8,7 +8,6 @@ const WIDTHS = [375, 430] as const
 const ROUTES = [
   { path: '/desk', ready: '.inbox-card' },
   { path: '/org', ready: '.unit-tree [data-unit]' },
-  { path: '/costs', ready: '.columns .column' },
   { path: '/evaluation', ready: '.ev-cols .ev-col' },
   { path: '/devices', ready: '.pairing-code' },
 ] as const
@@ -77,7 +76,7 @@ test.describe('with a keyboard', () => {
 
 test('a screen of controls does not make a phone zoom in when one is tapped', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const path of ['/desk', '/devices', '/costs', '/org']) {
+  for (const path of ['/desk', '/devices', '/settings', '/org']) {
     await page.goto(path)
     const sizes = await page.locator('input, select, textarea').evaluateAll((all) => all.map((one) => (parseFloat(getComputedStyle(one).fontSize) < 16 ? one.outerHTML.slice(0, 80) : '')).filter(Boolean))
     expect(sizes, path).toEqual([])

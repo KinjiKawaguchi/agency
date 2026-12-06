@@ -30,8 +30,6 @@ export const nav = {
   desk: 'Inbox',
   org: 'Units',
   organization: 'Organization',
-  costs: 'Costs',
-  evaluation: 'Evaluation',
   settings: 'Settings',
   tickets: 'Tasks',
   talk: 'Talk',

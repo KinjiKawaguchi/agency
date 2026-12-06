@@ -17,7 +17,7 @@ test('serves the notice module the worker imports, as a script, and the worker s
   const module = await request.get('/push-notice.js')
   expect(module.headers()['content-type']).toMatch(/javascript/)
   expect(await module.text()).toContain('AgencyNotice')
-  await page.goto('/costs')
+  await page.goto('/settings')
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
