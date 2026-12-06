@@ -117,7 +117,7 @@ export function exitCodeOf(report: Report, isBlocking: boolean): number {
   return isBlocking && survivorsOf(report).length > 0 ? 1 : 0
 }
 
-const HEADING = "### Mutation testing of the web client's changed lines (report only)"
+const HEADING = "### Mutation testing of the web client's changed lines"
 
 /** The summary of a run that judged no mutant: it says so, and why, and never that anything was caught. */
 function unjudgedSummary(report: Report, selection: RunSelection): string {
@@ -152,5 +152,5 @@ export function summary(report: Report, selection: RunSelection): string {
 export function untestedSummary(files: readonly string[], selection: { lines: number; leftOut: number }): string {
   const names = files.map((file) => `- \`${file}\``).join('\n')
   const more = selection.leftOut > 0 ? `\n\n**${selection.leftOut} more changed lines were not looked at:** a run looks at the first ${selection.lines}.` : ''
-  return `### Mutation testing of the web client's changed lines (report only)\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
+  return `### Mutation testing of the web client's changed lines\n\nNo test runs any of the ${selection.lines} changed lines: no test file imports ${files.length === 1 ? 'the file' : 'these files'}, so no mutant of them can be caught.${more}\n\n${names}\n`
 }
