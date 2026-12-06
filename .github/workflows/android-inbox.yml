@@ -283,6 +283,7 @@ jobs:
           shellcheck android/inbox/tools/mock-emulator.sh
           mkdir -p "$ANDROID_OUTPUT_DIR/mock-runtime"
           export MOCK_TESTS_BUILT_FILE="$ANDROID_OUTPUT_DIR/tests-built"
+          # shellcheck disable=SC2016  # the inner shell expands $ANDROID_HOME and $1
           setsid nohup bash -c '
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64" \
               && android/inbox/tools/mock-emulator.sh
