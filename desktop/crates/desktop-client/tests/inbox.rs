@@ -377,3 +377,43 @@ fn missing_optional_posts_and_unknown_kind_do_not_hide_the_request() {
     assert_eq!(inbox.requests().count(), 2);
     assert!(inbox.requests().next().unwrap().request.thread.is_none());
 }
+
+#[test]
+fn an_explanation_is_kept_only_from_a_node_that_lists_rich_requests() {
+    let team = changed(LOCAL, |value| {
+        value["view"]["requests"][0]["explanation"] =
+            json!({"summary": "Pick a plan", "background": {}, "parts": []});
+    });
+    let explanation = |about: Option<String>| {
+        let transport = FixtureTransport::new().with(TEAM_PATH, 200, &team);
+        let transport = match about {
+            Some(about) => transport.with("/api/about", 200, about),
+            None => transport.with("/api/about", 404, ""),
+        };
+        let inbox = transport.client().inbox().unwrap();
+        inbox.teams()[0].view.requests[0].explanation.clone()
+    };
+    assert!(
+        ABOUT.contains("\"richRequests\""),
+        "the sample node lists it"
+    );
+    assert_eq!(
+        explanation(Some(ABOUT.to_owned())),
+        Some(json!({"summary": "Pick a plan", "background": {}, "parts": []}))
+    );
+    let without = changed(ABOUT, |value| {
+        let capabilities = value["capabilities"].as_array().unwrap();
+        value["capabilities"] = json!(
+            capabilities
+                .iter()
+                .filter(|name| *name != "richRequests")
+                .collect::<Vec<_>>()
+        );
+    });
+    assert_eq!(
+        explanation(Some(without)),
+        None,
+        "a node that does not list it"
+    );
+    assert_eq!(explanation(None), None, "a node with no discovery");
+}
