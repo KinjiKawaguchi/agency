@@ -4,7 +4,7 @@ import { renderApp } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
 import { warmUnitPages } from '../../test/warmPages'
 
-beforeAll(warmUnitPages)
+beforeAll(() => warmUnitPages())
 
 const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
