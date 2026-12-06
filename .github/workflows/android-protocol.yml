@@ -94,12 +94,12 @@ jobs:
         id: native
         run: python3 ../tools/native_key.py >> "$GITHUB_OUTPUT"
       - name: Cache the native outputs for this machine
-        uses: ./.github/actions/cache-on-main
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ env.NATIVE_OUTPUT_DIR }}/host
           key: android-native-host-${{ steps.native.outputs.key }}
       - name: Cache the Android native libraries
-        uses: ./.github/actions/cache-on-main
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ env.NATIVE_OUTPUT_DIR }}/android
           key: android-native-android-${{ steps.native.outputs.key }}
