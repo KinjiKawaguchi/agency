@@ -32,6 +32,7 @@ fn window(name: UsageWindowName, raw: &Value) -> Option<UsageWindow> {
         length_hours: name.length_hours(),
         utilization: utilization.round() as u32,
         resets_at: Timestamp::parse(&resets_at).ok()?,
+        forecast: None,
     })
 }
 

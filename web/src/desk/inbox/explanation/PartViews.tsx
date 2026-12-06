@@ -1,11 +1,19 @@
 import { useI18n } from '../../../i18n'
+import { LinkedText } from '../../../links/LinkedText'
 import { MockFrame } from './MockFrame'
 import type { BarModel, DeltaRowModel, PartModel } from './model'
 
-// The parts of an explanation, drawn as the author's own text inside the body of the request: plain text and plain lists, never a control, never a link, and never in the app's own
-// alert or confirmation styles (protocol.md, "What a client draws"). `author` is who wrote them, so that a caution is told as theirs.
+// The parts of an explanation, drawn as the author's own text inside the body of the request: plain text and plain lists, never a control, and never in the app's own alert or
+// confirmation styles (protocol.md, "What a client draws"). The web addresses in the free texts (a part's title and text, a table's headings and cells, a checklist item, a
+// caution, a source) are links through `LinkedText` and nothing else ("Links"); the labels of a change and of bars, and a mock, have none. `author` is who wrote them, so
+// that a caution is told as theirs.
 
-const Title = ({ title }: { title: string | undefined }) => (title === undefined ? null : <p className="inbox-exp-title">{title}</p>)
+const Title = ({ title }: { title: string | undefined }) =>
+  title === undefined ? null : (
+    <p className="inbox-exp-title">
+      <LinkedText text={title} />
+    </p>
+  )
 
 function DeltaRow({ row }: { row: DeltaRowModel }) {
   const { t } = useI18n()
@@ -44,12 +52,16 @@ function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
   return (
     <div className="inbox-exp-scroll">
       <table className="inbox-exp-table">
-        {part.title === undefined ? null : <caption>{part.title}</caption>}
+        {part.title === undefined ? null : (
+          <caption>
+            <LinkedText text={part.title} />
+          </caption>
+        )}
         <thead>
           <tr>
             {part.columns.map((column, index) => (
               <th key={index} scope="col" className={index === part.recommended ? 'is-claim' : undefined}>
-                {column}
+                <LinkedText text={column} />
                 {index === part.recommended ? <span className="inbox-exp-claim">{t.desk.inbox.explanation.recommended}</span> : null}
               </th>
             ))}
@@ -58,7 +70,17 @@ function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
         <tbody>
           {part.rows.map((row, at) => (
             <tr key={at}>
-              {row.map((cell, index) => (index === 0 ? <th key={index} scope="row">{cell}</th> : <td key={index} className={index === part.recommended ? 'is-claim' : undefined}>{cell}</td>))}
+              {row.map((cell, index) =>
+                index === 0 ? (
+                  <th key={index} scope="row">
+                    <LinkedText text={cell} />
+                  </th>
+                ) : (
+                  <td key={index} className={index === part.recommended ? 'is-claim' : undefined}>
+                    <LinkedText text={cell} />
+                  </td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>
@@ -76,7 +98,9 @@ export function PartView({ part, author, isAlone }: { part: PartModel; author: s
       return (
         <div className="inbox-exp-part is-wide">
           <Title title={part.title} />
-          <p className="inbox-post-text">{part.text}</p>
+          <p className="inbox-post-text">
+            <LinkedText text={part.text} />
+          </p>
         </div>
       )
     case 'delta':
@@ -116,7 +140,7 @@ export function PartView({ part, author, isAlone }: { part: PartModel; author: s
                   {item.isDone ? '✓' : ''}
                 </span>
                 <span>
-                  {item.text} <span className="inbox-exp-state">{item.isDone ? text.done : text.todo}</span>
+                  <LinkedText text={item.text} /> <span className="inbox-exp-state">{item.isDone ? text.done : text.todo}</span>
                 </span>
               </li>
             ))}
@@ -129,13 +153,15 @@ export function PartView({ part, author, isAlone }: { part: PartModel; author: s
       return (
         <div className="inbox-exp-part is-wide inbox-exp-caution">
           <p className="inbox-exp-title">{text.caution(author)}</p>
-          <p className="inbox-post-text">{part.text}</p>
+          <p className="inbox-post-text">
+            <LinkedText text={part.text} />
+          </p>
         </div>
       )
     case 'source':
       return (
         <p className="inbox-exp-part is-wide inbox-exp-source">
-          <span>{text.source}</span> {part.text}
+          <span>{text.source}</span> <LinkedText text={part.text} />
         </p>
       )
   }

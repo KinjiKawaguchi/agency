@@ -5,7 +5,7 @@ import { failureText } from '../api/failure'
 import { useI18n } from '../i18n'
 import { FundingCard } from './FundingCard'
 import { Loading, Skeleton } from '../shared/Skeleton'
-import { TokenSection } from './TokenUsage'
+import { TokenSection } from '../usage/TokenUsage'
 import './costs.css'
 import '../i18n/areas/costs'
 import '../theme/flat.css'
@@ -33,7 +33,7 @@ export function CostsPage() {
         </div>
       )}
       {teams.map((team) => (
-        <TokenSection key={teamKey(team)} team={team} days={days} onDaysChange={setDays} />
+        <TokenSection key={teamKey(team)} org={team.view.org} team={team.view.team} label={team.view.label} days={days} onDaysChange={setDays} heading="h2" />
       ))}
       {isLoading ? <Loading quiet><Skeleton kind="box" /></Loading> : null}
     </>

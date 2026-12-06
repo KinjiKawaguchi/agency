@@ -9,7 +9,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-JOB = yaml.safe_load((ROOT / '.github' / 'workflows' / 'e2e.yml').read_text())['jobs']['browser']
+DOCUMENT = yaml.safe_load((ROOT / '.github' / 'workflows' / 'e2e.yml').read_text())
+JOB = DOCUMENT['jobs']['browser']
 SHARDS = JOB['strategy']['matrix']['shard']
 
 
@@ -26,13 +27,21 @@ class TheSuiteInParts(unittest.TestCase):
     def test_each_part_runs_its_number_of_as_many_parts_as_there_are(self) -> None:
         run = step('Run the end-to-end tests')
         self.assertEqual(run['env']['SHARD'], '${{ matrix.shard }}/%d' % len(SHARDS))
-        self.assertEqual(run['run'], 'npm run e2e -- --shard="$SHARD"')
+        self.assertIn('python3 -I -B ../scripts/ci/e2e-shards.py "$SHARD"', run['run'])
+        self.assertTrue(run['run'].rstrip().endswith('npm run e2e -- "${filters[@]}"'))
         self.assertNotIn('${{', run['run'], 'an expression in a command is a script injection: pass it with env')
 
-    def test_the_browser_tests_of_the_other_engines_run_once_in_the_first_part(self) -> None:
-        for name in ('Install Firefox and WebKit', 'Type-check the browser tests', 'Run the browser tests'):
-            with self.subTest(name):
-                self.assertIn('matrix.shard == 1', step(name)['if'])
+    def test_the_browser_tests_of_the_other_engines_run_once_in_a_job_of_their_own_that_installs_the_three_browsers(self) -> None:
+        engines = DOCUMENT['jobs']['engines']
+        runs = ' '.join(candidate.get('run', '') for candidate in engines['steps'])
+        self.assertEqual(runs.count('npm run e2e:browsers'), 1)
+        action = next(candidate for candidate in engines['steps'] if candidate.get('uses') == './.github/actions/playwright')
+        self.assertEqual(action['with']['browsers'], 'chromium firefox webkit')
+        self.assertEqual(action['with']['cache'], 'false', 'the repository\'s caches are nearly full: the three browsers are not cached')
+        for candidate in JOB['steps']:
+            with self.subTest(step=candidate.get('name')):
+                self.assertNotIn('e2e:browsers', candidate.get('run', ''))
+                self.assertNotIn('firefox', str(candidate.get('with', {})))
 
     def test_the_parts_keep_their_artifacts_apart(self) -> None:
         names = [candidate['with']['name'] for candidate in JOB['steps'] if str(candidate.get('uses', '')).startswith('actions/upload-artifact@')]
@@ -62,14 +71,12 @@ class TheScreenshots(unittest.TestCase):
         upload = next(candidate for candidate in JOB['steps'] if str(candidate.get('with', {}).get('name', '')).startswith('web-screenshots'))
         self.assertIn('inputs.screenshots', upload['if'])
 
-    def test_every_screenshot_of_the_tests_goes_through_the_switch(self) -> None:
-        # A call of the page's or a locator's own `screenshot` is a picture the switch does not hold back.
-        for folder in ('e2e', 'e2e-browsers', 'e2e-nodes'):
-            for path in sorted((ROOT / 'web' / folder).glob('*.ts')):
-                if path.name == 'helpers.ts':
-                    continue
-                with self.subTest(f'{folder}/{path.name}'):
-                    self.assertIsNone(re.search(r'\.screenshot\(', path.read_text()), 'use screenshot(target, options) of ./helpers')
+    def test_every_screenshot_of_the_tests_goes_through_the_switch_and_the_area_checks_it_once(self) -> None:
+        # A call of the page's or a locator's own `screenshot` is a picture the switch does not hold back; scripts/ci/check-e2e-screenshots.sh finds it,
+        # in the area that the files it reads select (a change to a test selects the end-to-end area, not the scripts').
+        checked = step('Check that every screenshot goes through the switch')
+        self.assertEqual(checked['run'], 'scripts/ci/check-e2e-screenshots.sh')
+        self.assertIn('matrix.shard == 1', checked['if'])
 
 
 if __name__ == '__main__':

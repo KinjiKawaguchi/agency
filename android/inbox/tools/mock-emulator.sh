@@ -41,6 +41,11 @@ for _ in {1..120}; do
   sleep 2
 done
 [[ "$booted" == true ]] || { echo 'Emulator did not boot'; exit 1; }
+# With MOCK_TESTS_BUILT_FILE set, the emulator is started while the tests are still being built, and the tests are installed once the caller has made that file.
+if [[ -n "${MOCK_TESTS_BUILT_FILE:-}" ]]; then
+  for _ in {1..900}; do [[ -e "$MOCK_TESTS_BUILT_FILE" ]] && break; sleep 1; done
+  [[ -e "$MOCK_TESTS_BUILT_FILE" ]] || { echo 'The tests were not built'; exit 1; }
+fi
 device install -r "$ANDROID_OUTPUT_DIR/gradle/inbox/outputs/apk/androidTest/debug/inbox-debug-androidTest.apk"
 device shell settings put global window_animation_scale 0
 device shell settings put global transition_animation_scale 0

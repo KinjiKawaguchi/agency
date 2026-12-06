@@ -1,19 +1,31 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
+import type { Outcomes } from '../../../api/outcomesApi'
 import { outcomesQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { isNotTheOwner } from '../../../outcomes/useOutcomesAccess'
+import { errorOf, type Reading } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { goalsOf } from './goalModel'
 import { GoalCard, type Numbers } from './GoalCard'
 import '../../../i18n/areas/unitGoal'
 import '../../../i18n/areas/unitResults'
 import '../../../theme/flat.css'
 import './goal.css'
+import './kpiNumbers.css'
 
 /** How many days of a KPI's numbers the course draws: the Results tab's. */
 const DAYS = 90
+
+// Stryker disable next-line ObjectLiteral,StringLiteral: the card draws nothing for `none`, as for any state it does not know, so only the name tells it from a made-up one
+const NONE: Numbers = { state: 'none' }
+
+/** What the card draws of the numbers: the answer, a bar while it is read, nothing for a viewer the node refuses them to, and that they could not be read. */
+function numbersOf(read: Reading<Outcomes>): Numbers {
+  if (read.status === 'complete') return { state: 'ready', outcomes: read.value }
+  if (read.status !== 'unreadable') return { state: 'loading' }
+  return isNotTheOwner(errorOf(read.failures)) ? NONE : { state: 'failed' }
+}
 
 /**
  * The targets of a unit, and for the owner the course of each KPI's numbers beside them. The targets are in the signed definition, so every reader sees them;
@@ -22,9 +34,9 @@ const DAYS = 90
 export default function GoalTab({ org, chart, unit }: TabProps) {
   const api = useApi()
   const { t } = useI18n()
-  const read = useQuery(outcomesQuery(api, org, DAYS))
+  const read = useRead(outcomesQuery(api, org, DAYS))
   const goals = goalsOf(chart, unit)
-  const numbers: Numbers = read.data !== undefined ? { state: 'ready', outcomes: read.data } : read.isPending ? { state: 'loading' } : isNotTheOwner(read.error) ? { state: 'none' } : { state: 'failed' }
+  const numbers = numbersOf(read)
   return (
     <section className="unit-goal">
       <h3>{t.unitGoal.title}</h3>
@@ -38,7 +50,7 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
         <>
           {numbers.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
           {numbers.state === 'ready' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
-          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} goal={goal} numbers={numbers} />)}</div>
+          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} />)}</div>
           {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
         </>
       )}

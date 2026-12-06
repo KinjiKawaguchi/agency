@@ -6,6 +6,7 @@ use crate::node::Node;
 use crate::orgs::amend;
 use agency_proto::org::{SignedOrg, TeamPlan};
 use agency_proto::outcome::{Aim, GoodWhen, Kpi, KpiUnit, MAX_AIMS};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Id, OrgDefinition};
 
 /// What to change in a KPI. `None` leaves a field as it is.
@@ -35,7 +36,8 @@ pub fn add(node: &Node, org: &Id, kpi: Kpi) -> Result<SignedOrg> {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("KPI {} already exists", kpi.id),
-            ));
+            )
+            .with_code(RefusalCode::KpiExists));
         }
         body.kpis.push(kpi);
         Ok(())
@@ -61,7 +63,8 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("KPI {id} is already like that"),
-            ));
+            )
+            .with_code(RefusalCode::KpiUnchanged));
         }
         Ok(())
     })
@@ -86,7 +89,8 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
                     "KPI {id} is still aimed at by team {}; take the aim out first (plan-unaim)",
                     aimed_by.join(", ")
                 ),
-            ));
+            )
+            .with_code(RefusalCode::KpiStillAimed));
         }
         let targeted_by: Vec<String> = body
             .units()
@@ -104,7 +108,7 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
                     "KPI {id} is still the target of unit {}; take the target out first (target-clear)",
                     targeted_by.join(", ")
                 ),
-            ));
+            ).with_code(RefusalCode::KpiStillTargeted));
         }
         let before = body.kpis.len();
         body.kpis.retain(|kpi| &kpi.id != id);
@@ -130,6 +134,7 @@ fn edit_plan<T>(
             ErrorKind::Conflict,
             format!("team {team} has no plan; set one with team-plan first"),
         )
+        .with_code(RefusalCode::PlanMissing)
     })?;
     let done = change(&mut plan)?;
     body.put_team(place.with_plan(Some(plan)))
@@ -163,7 +168,8 @@ pub(crate) fn put_aim(
                 return Err(Error::new(
                     ErrorKind::Conflict,
                     format!("team {team} does not aim {epic} at {old}"),
-                ));
+                )
+                .with_code(RefusalCode::AimMissing));
             }
         }
         let aim = Aim {
@@ -174,13 +180,15 @@ pub(crate) fn put_aim(
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("team {team} already aims {} at {kpi}", aim.epic),
-            ));
+            )
+            .with_code(RefusalCode::AimExists));
         }
         if plan.aims.len() >= MAX_AIMS {
             return Err(Error::new(
                 ErrorKind::Conflict,
                 format!("team {team} has {MAX_AIMS} aims already"),
-            ));
+            )
+            .with_code(RefusalCode::AimsFull));
         }
         plan.aims.push(aim);
         Ok(())
