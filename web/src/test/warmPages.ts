@@ -3,10 +3,12 @@
 // wait of a test counts it.
 
 const TAB_VIEWS = import.meta.glob('../units/tabs/*/*Tab.tsx')
+// The readers of the node's answers are imported by the first read of each kind (`api/calls/*`), so they come in the same way, inside the wait for that read.
+const ANSWER_READERS = import.meta.glob('../api/*Answers.ts')
 
-/** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs. */
+/** The unit page and what it draws on demand: the held tasks of a person, the views of the tabs, and the readers of the answers the tabs read. */
 export async function warmUnitPages(): Promise<void> {
-  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...Object.values(TAB_VIEWS).map((load) => load())])
+  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...Object.values(TAB_VIEWS).map((load) => load()), ...Object.values(ANSWER_READERS).map((load) => load())])
 }
 
 /** The talk page and a conversation. */

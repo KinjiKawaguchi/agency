@@ -1,4 +1,4 @@
-name: flaky-weekly
+name: weekly-flaky
 
 # Every Monday, the week's tests that passed only on a retry are posted as a comment on the standing issue
 # (#265), so that CI's retries do not hide flakes for good. The list is read from the warnings CI puts on its

@@ -42,7 +42,7 @@ class CalledWorkflowsTest(unittest.TestCase):
         # report of reversals and labels, the dry runs of the release builds on their own paths, and the go of Renovate's pull requests. A new listener is a decision made here.
         listeners = {path.name for path in WORKFLOWS.glob('*.yml') if 'pull_request' in triggers(load(path.name)) or 'pull_request_target' in triggers(load(path.name))}
         self.assertEqual(listeners, {
-            'pr.yml', 'pr-advisory.yml', 'criteria.yml', 'pr-changes.yml', 'release.yml', 'sbom.yml', 'android-release.yml', 'desktop-release.yml', 'renovate-go.yml',
+            'pr.yml', 'pr-advisory.yml', 'criteria.yml', 'pr-changes.yml', 'release.yml', 'release-sbom.yml', 'release-android.yml', 'release-desktop.yml', 'renovate-go.yml',
         })
 
     def test_each_names_itself_in_its_concurrency_group(self) -> None:

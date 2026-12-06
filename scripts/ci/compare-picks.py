@@ -52,8 +52,8 @@ AREA_JOBS = {
 PR_AREAS = ("repo", "rust", "apple", "web", "e2e", "workflows")  # the areas of the old ci.yml, and those every run of pr.yml has
 # The old workflows that a path filter starts, by the area the picker has for them.
 FILTERED_WORKFLOWS = {
-    "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android-protocol", "android-release.yml": "android",
-    "desktop-prototype.yml": "desktop", "desktop-release.yml": "desktop", "desktop-windows-installer.yml": "desktop",
+    "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android-protocol", "release-android.yml": "android",
+    "desktop-prototype.yml": "desktop", "release-desktop.yml": "desktop", "desktop-windows-installer.yml": "desktop",
     "mutation-rust.yml": "mutation", "mutation-web.yml": "mutation",
     "proto-kani.yml": "proofs", "tla-model.yml": "proofs",
 }

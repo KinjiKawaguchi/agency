@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, askWithoutStatingCustody, startTalkingNode, type TestNode } from './harness'
 
 // A message the team does not take is said so, never lost (RED-77): the team takes messages only from keys in hardware, and this browser's key is added as
 // one that states nothing (a `file` key), so the node answers the send with 202 and then the team refuses it. The conversation shows it as not delivered, in our words for the custody refusal with the way to fix it, and the
@@ -19,8 +19,7 @@ test.afterAll(async () => {
 test('a message from a key the team does not take is shown as not delivered, with why, and never reaches the agent', async ({ page }) => {
   await askWithoutStatingCustody(page)
   await page.goto(`${node.url}/devices`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
-  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  const code = await askToBeAdded(page)
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
   await expect(page.getByText(/This device is added\./)).toBeVisible()
