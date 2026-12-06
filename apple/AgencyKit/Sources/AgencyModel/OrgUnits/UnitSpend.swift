@@ -56,7 +56,8 @@ public struct UnitSpend: Equatable, Sendable {
         guard !children.isEmpty, let current = tree.units[unit] else { return [] }
         let own = UnitSpend.of(readings.filter { $0.unit == unit })
         var rows: [Row] = []
-        if current.team != nil, let amount = own.amount, amount > 0 { rows.append(Row(unit: unit, label: current.label, isSelf: true, spend: own)) }
+        // Only a unit with a team has a reading, so a unit without one has no amount and no line.
+        if let amount = own.amount, amount > 0 { rows.append(Row(unit: unit, label: current.label, isSelf: true, spend: own)) }
         for child in children {
             let ids = Set(UnitTasksScope.teams(of: child, in: tree))
             rows.append(Row(unit: child, label: tree.units[child]?.label ?? child, isSelf: false, spend: UnitSpend.of(readings.filter { ids.contains($0.unit) })))
