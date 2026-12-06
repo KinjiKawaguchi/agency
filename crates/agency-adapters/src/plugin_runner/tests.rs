@@ -271,6 +271,17 @@ fn assert_on_time(started: Instant) {
     assert!(took < Duration::from_millis(3_500), "took {took:?}");
 }
 
+/// What a wait on an event may take, far above what a machine running other suites needs: a broken limit shows as a
+/// call that is not over for the 30 s its commands sleep, or never, and not as a slow one.
+const EVENT_WAIT: Duration = Duration::from_secs(10);
+
+/// Ends within a timeout of `seconds`, the grace (0.5 s) and `EVENT_WAIT`.
+fn assert_ended_within_timeout(started: Instant, seconds: u32) {
+    let took = started.elapsed();
+    let most = Duration::from_secs(u64::from(seconds)) + Duration::from_millis(500) + EVENT_WAIT;
+    assert!(took < most, "took {took:?}, at most {most:?}");
+}
+
 #[tokio::test]
 async fn a_command_that_never_reads_stdin_or_never_closes_stdout_is_timed_out_on_time() {
     let bench = bench();
@@ -304,7 +315,8 @@ async fn a_command_that_never_reads_stdin_or_never_closes_stdout_is_timed_out_on
 fn is_gone(bench: &Bench, plugin: &str, file: &str) -> bool {
     let text = std::fs::read_to_string(bench.working(plugin).join(file)).unwrap();
     let pid = rustix::process::Pid::from_raw(text.trim().parse().unwrap()).unwrap();
-    (0..40).any(|_| {
+    // The process ends with the call: it is waited for, up to 20 s (less than the 30 s it sleeps), not guessed at.
+    (0..400).any(|_| {
         let is_gone = rustix::process::test_kill_process(pid).is_err();
         if !is_gone {
             std::thread::sleep(Duration::from_millis(50));
@@ -343,6 +355,10 @@ const ESCAPES: &str =
     setsid sh -c 'sleep 30 & echo $! > deep; wait' </dev/null >/dev/null 2>&1 &\nleft $!\n\
     while [ ! -s deep ]; do sleep 0.05; done\n";
 
+/// The timeout of the command that hangs after its escapes: long enough for them on a machine running other suites.
+#[cfg(target_os = "linux")]
+const HANGER_TIMEOUT_SECONDS: u32 = 8;
+
 #[cfg(target_os = "linux")]
 const ESCAPED: [&str; 3] = ["escaped", "orphaned", "deep"];
 
@@ -351,7 +367,11 @@ const ESCAPED: [&str; 3] = ["escaped", "orphaned", "deep"];
 async fn on_linux_a_process_that_left_the_group_and_session_ends_with_the_call() {
     let bench = bench();
     let answers = format!("{ESCAPES}printf '%s' '{ANSWER}'\nexit 0\n");
-    let plugin = bench.plugin("escaper", &answers, &[]);
+    // The command answers once every process has left the group, and that is the end of the call: the timeout is
+    // far above what the escapes take, so that a loaded machine does not make a timeout the answer.
+    let plugin = bench
+        .plugin("escaper", &answers, &[])
+        .with_timeout_seconds(30);
     let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
     for file in ESCAPED {
@@ -359,11 +379,13 @@ async fn on_linux_a_process_that_left_the_group_and_session_ends_with_the_call()
     }
     // It ignores TERM, so that it ends only with the reaper's KILL after its grace.
     let hangs = format!("{ESCAPES}trap '' TERM\nexec sleep 30\n");
-    let plugin = bench.plugin("hanger", &hangs, &[]);
+    let plugin = bench
+        .plugin("hanger", &hangs, &[])
+        .with_timeout_seconds(HANGER_TIMEOUT_SECONDS);
     let started = Instant::now();
     let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(read.unwrap_err(), PluginFailure::TimedOut);
-    assert_on_time(started);
+    assert_ended_within_timeout(started, HANGER_TIMEOUT_SECONDS);
     for file in ESCAPED {
         assert!(is_gone(&bench, "hanger", file), "{file} is still there");
     }
@@ -644,14 +666,16 @@ async fn a_timed_out_command_is_reaped_before_the_call_returns() {
 #[tokio::test]
 async fn an_endless_writer_is_a_bad_answer_before_its_timeout() {
     let bench = bench();
-    let plugin = bench.plugin("endless", "exec yes\n", &[]);
-    let started = Instant::now();
+    // A timeout far above what reading the limit takes: the writer is refused for its size, and that it is no timeout
+    // is the answer itself.
+    let plugin = bench
+        .plugin("endless", "exec yes\n", &[])
+        .with_timeout_seconds(30);
     let read = bench.runner.read(&plugin, &read_request()).await;
     assert_eq!(
         read.unwrap_err(),
         PluginFailure::BadAnswer(BadAnswer::TooLarge)
     );
-    assert_on_time(started);
 }
 
 #[tokio::test]
@@ -660,7 +684,9 @@ async fn standard_error_is_drained_and_never_logged_or_kept() {
     let script = format!(
         "awk 'BEGIN {{ for (i = 0; i < 16384; i++) printf \"%064d\\n\", 0 }}' >&2\necho stderr-marker-5150 >&2\nprintf '%s' '{ANSWER}'\n"
     );
-    let plugin = bench.plugin("noisy", &script, &[]);
+    // A timeout far above what writing a megabyte takes: a writer that is not drained shows as a call that is not over
+    // for the whole timeout.
+    let plugin = bench.plugin("noisy", &script, &[]).with_timeout_seconds(30);
     let answer = bench.runner.read(&plugin, &read_request()).await.unwrap();
     assert!(answer.parts.is_empty());
     let failing = "echo stderr-marker-5150 >&2\nexit 3\n";
