@@ -133,16 +133,15 @@ class PrYmlAppleBuild(unittest.TestCase):
     def test_the_pick_is_passed_on_as_an_output(self) -> None:
         self.assertEqual(self.jobs['changes']['outputs']['apple-build'], '${{ steps.pick.outputs.apple-build }}')
 
-    def test_the_verdict_does_not_wait_for_it_while_it_only_reports(self) -> None:
-        self.assertNotIn('area-apple-build', self.jobs['pr-result']['needs'])
+    def test_the_verdict_waits_for_it_and_judges_it(self) -> None:
+        self.assertIn('area-apple-build', self.jobs['pr-result']['needs'])
         text = (ROOT / 'scripts' / 'ci' / 'pr_result.py').read_text()
-        self.assertRegex(text, r"ADVISORY_AREA_JOBS = \{[^}]*'apple-build': \('area-apple-build',\)")
-        self.assertNotRegex(re.search(r'\nAREA_JOBS = \{.*?\n\}', text, re.S).group(0), 'apple-build')
+        self.assertRegex(re.search(r'\nAREA_JOBS = \{.*?\n\}', text, re.S).group(0), r"'apple-build': \('area-apple-build',\)")
+        self.assertNotIn('apple-build', re.search(r'\nADVISORY_AREA_JOBS = \{.*?\n\}', text, re.S).group(0))
 
-    def test_the_merge_daemon_does_not_stop_for_its_checks_either(self) -> None:
+    def test_the_merge_daemon_stops_for_its_checks(self) -> None:
         listed = (ROOT / '.github' / 'advisory-checks').read_text().splitlines()
-        self.assertIn('area-apple-build / build', listed)
-        self.assertIn('area-apple-build / build-latest', listed)
+        self.assertEqual([entry for entry in listed if 'apple-build' in entry], [])
 
 
 if __name__ == '__main__':
