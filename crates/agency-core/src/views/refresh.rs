@@ -9,6 +9,7 @@ use crate::peer_about;
 use crate::ports::{DefinitionAccess, PeerError, ViewRead};
 use crate::read_auth::{sign_for_peer, sign_team_read};
 use crate::routes;
+use crate::team_moves::is_same_origin;
 use agency_proto::about::Capability;
 use agency_proto::clock;
 use agency_proto::org::{OrgDefinition, SignedOrg, TeamPlace};
@@ -145,11 +146,15 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
     node.store().save_replica(org, &place.id, &next)
 }
 
-/// The node to take a newer org definition from: one of the org's other nodes that runs a team, preferring one whose
-/// team was last read without an error, so that a node that does not answer is not the one asked every time. With no
-/// team on another node, it is the root's node this node joined through (agency#1077): a member's node that runs no
-/// team yet would otherwise never learn the versions after its own join.
-fn definition_source(node: &Node, doc: &SignedOrg) -> Option<String> {
+/// The most nodes one pass asks for a newer definition.
+const MOST_DEFINITION_SOURCES: usize = 3;
+
+/// The nodes to ask for a newer org definition, in the order to ask: one of the org's other nodes that runs a team,
+/// preferring one whose team was last read without an error, so that a node that does not answer is not the one asked
+/// every time; then the root's node this node joined through (agency#1077), which has the newest version a team node
+/// may not have taken; then the other nodes of teams, in the definition's order. At most `MOST_DEFINITION_SOURCES`,
+/// none of them this node. A team node that serves an old definition is thus no node that decides what this one learns.
+fn definition_sources(node: &Node, doc: &SignedOrg) -> Vec<String> {
     let org = &doc.body.org;
     let elsewhere: Vec<TeamPlace> = doc
         .body
@@ -167,27 +172,37 @@ fn definition_source(node: &Node, doc: &SignedOrg) -> Option<String> {
         .or_else(|| elsewhere.first())
         .map(|place| place.node.clone());
     let config = node.config();
-    team_node.or_else(|| {
-        config
-            .root_node(org)
-            .filter(|root_node| *root_node != config.url)
-            .map(str::to_owned)
-    })
+    let root_node = config.root_node(org).map(str::to_owned);
+    let others = elsewhere.iter().map(|place| place.node.clone());
+    let mut sources: Vec<String> = vec![];
+    for source in team_node.into_iter().chain(root_node).chain(others) {
+        let is_known = sources.iter().any(|kept| is_same_origin(kept, &source));
+        if !is_known && !is_same_origin(&source, &config.url) {
+            sources.push(source);
+        }
+    }
+    sources.truncate(MOST_DEFINITION_SOURCES);
+    sources
 }
 
-/// Takes a newer org definition from the node `definition_source` names, with the versions in between.
+/// Takes a newer org definition from the first of the nodes `definition_sources` names that has one, with the versions
+/// in between. A node that has no newer version than this one is no end of the pass: the next is asked.
 async fn refresh_definition(node: &Node, doc: &SignedOrg) {
     let org = &doc.body.org;
-    let Some(source) = definition_source(node, doc) else {
-        return;
-    };
-    let path = routes::definition(org);
-    let access = DefinitionAccess::Signed(sign_for_peer(node, org, &source, &path));
-    if let Ok(newer) = node.peers().get_definition(&source, &path, &access).await {
+    for source in definition_sources(node, doc) {
+        let path = routes::definition(org);
+        let access = DefinitionAccess::Signed(sign_for_peer(node, org, &source, &path));
+        let Ok(newer) = node.peers().get_definition(&source, &path, &access).await else {
+            continue;
+        };
+        if newer.body.version <= doc.body.version {
+            continue;
+        }
         if newer.body.version > doc.body.version + 1 {
             let _ = orgs::catch_up(node, &source, org, newer.body.version).await;
         }
         let _ = orgs::receive(node, newer).await;
+        return;
     }
 }
 
