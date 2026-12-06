@@ -4,6 +4,7 @@ import { ApiError } from '../api/errors'
 import type { ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { CONVERSATIONS_KEY } from '../api/queries'
+import { talkCalls } from '../api/calls/talk'
 
 /**
  * The clients (one for a page) whose node has refused the read mark to this account (403): no more are sent for as long as the page lives, and no count is drawn that the node did
@@ -36,7 +37,7 @@ export function useReadMark({ place, newest, isOnScreen, isOffered }: { place: P
     if (!isOffered || !isOnScreen || newest === undefined || sent.current === newest || refused.has(queryClient)) return
     sent.current = newest
     const where = { org, team, talkWith }
-    void api.markConversationRead(org, team, talkWith, newest).then(
+    void api.calls(talkCalls).markConversationRead(org, team, talkWith, newest).then(
       (unread) => {
         queryClient.setQueryData<ConversationListAnswer>(CONVERSATIONS_KEY, (list) => (list === undefined ? list : withUnread(list, where, unread)))
         queryClient.setQueriesData<ConversationListAnswer>({ queryKey: ['conversationSearch'] }, (list) => (list === undefined ? list : withUnread(list, where, unread)))

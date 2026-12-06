@@ -6,6 +6,7 @@ import { useSettledDeviceKey, type DeviceKeyState } from '../device/useDeviceKey
 import { useI18n } from '../i18n'
 import { forgetClaimCode, takeClaimCode } from './claimCode'
 import type { ClaimFailure, ClaimState } from './provisional'
+import { claimCalls } from '../api/calls/claim'
 
 /** How often the page asks whether the owner has confirmed, while it waits (and the tab is in front). */
 export const CLAIM_POLL_MS = 3000
@@ -59,7 +60,7 @@ async function claim({ current }: Needs): Promise<ClaimView> {
   const code = takeClaimCode()
   if (code === undefined) {
     // No link in the address: a claim that was made already (a reload, a return) is asked about, and nothing else is.
-    const answered = await current.api.claimState().then(
+    const answered = await current.api.calls(claimCalls).claimState().then(
       (claimed) => claimed,
       (error: unknown) => (error instanceof ApiError && error.status === 404 ? undefined : failed(error)),
     )
@@ -71,7 +72,7 @@ async function claim({ current }: Needs): Promise<ClaimView> {
   }
   const key = await current.settledKey()
   if (key.status !== 'ready') return key.status === 'failed' ? { step: 'failed', problem: 'failed', message: key.reason } : { step: 'unsupported' }
-  return current.api.redeemClaim({ code, publicKey: key.key.publicKey, label: current.label }).then((claimed) => {
+  return current.api.calls(claimCalls).redeemClaim({ code, publicKey: key.key.publicKey, label: current.label }).then((claimed) => {
     forgetClaimCode()
     return stepOf(claimed, key.key.pairingCode)
   }, failed)
@@ -112,7 +113,7 @@ export function useClaim(): { view: ClaimView; retry: () => void } {
     if (!isWaiting) return undefined
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return
-      void api.claimState().then(
+      void api.calls(claimCalls).claimState().then(
         (claimed) => setView(stepOf(claimed, ownCode)),
         () => undefined,
       )

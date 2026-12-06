@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { ApiError } from '../api/errors'
+import { talkCalls } from '../api/calls/talk'
 import { readAgain } from '../reading/readAgain'
 import { errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
@@ -46,7 +47,7 @@ export function useNodeSearch(typed: string, isOffered: boolean): NodeSearch {
   const paused = useAfterPause(words)
   const isAsked = isOffered && words !== '' && [...words].length <= SEARCH_MOST_CHARACTERS
   const queryKey = ['conversationSearch', paused] as const
-  const read = useRead({ queryKey, queryFn: () => api.searchConversations(paused), enabled: isAsked && paused !== '', retry: false, staleTime: 5_000 })
+  const read = useRead({ queryKey, queryFn: () => api.calls(talkCalls).searchConversations(paused), enabled: isAsked && paused !== '', retry: false, staleTime: 5_000 })
   if (!isAsked) return { status: 'off' }
   if (paused !== words) return { status: 'searching' }
   if (read.status === 'complete') return { status: 'found', answer: read.value }

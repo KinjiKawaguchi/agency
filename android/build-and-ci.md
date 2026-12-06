@@ -20,7 +20,10 @@ No live node is contacted. CI runs on Ubuntu with a Gradle dependency cache.
 Android CI calls `tools/gradle_retry.py` around each Gradle invocation. A dependency
 or plugin resolution failure is retried once after ten seconds; the first output
 stays in the log and the retry outcome goes into the Actions job summary. The retry
-uses `--refresh-dependencies` to recheck cached misses. A second
+uses `--refresh-dependencies` to recheck cached misses. A repository that answers
+429 (Too Many Requests) is waited for instead (its `Retry-After` for the refused
+address, at most three minutes, up to three times) and the same command runs
+again, so that the retry does not ask for everything the cache holds. A second
 failure keeps its exit status. Compilation and test failures are not retried.
 Client, Compose, WebView and protocol jobs cache dependencies; protocol and WebView
 caches fall back to earlier build-file keys. Release builds keep their uncached
