@@ -561,6 +561,10 @@ impl OutboxStore for DataDir {
     fn refused_parcels(&self) -> Result<Vec<Parcel>> {
         crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
     }
+
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()> {
+        self.prune_refused_parcels(keep_days, now)
+    }
 }
 
 impl GuestStore for DataDir {
