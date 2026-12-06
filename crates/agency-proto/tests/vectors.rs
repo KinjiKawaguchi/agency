@@ -124,6 +124,10 @@ fn vectors_match_testdata() {
             ("labelFold", label_fold_vectors()),
             ("plugins", plugin_vectors()),
             ("pluginKeptKey", plugin_kept_key()),
+            (
+                "orgWithTeamTalk",
+                org_with_team_talk(&key, &in_units_signed),
+            ),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

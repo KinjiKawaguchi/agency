@@ -12,7 +12,7 @@ A job that can move chooses its runner from the repository variable `LINUX_RUNNE
 | `freccia-linux` | the runners on freccia |
 | anything else, or not set (`ubuntu-latest` included) | the job's own GitHub-hosted runner |
 
-The runners on freccia have three labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the web tests, the proofs). `agency-mutants` is for
+The runners on freccia have three labels. `freccia-linux` is for the jobs that run long or need the memory (the Rust tests, the web tests, the TLA+ models). `agency-mutants` is for
 the advisory jobs that hold a runner for tens of minutes, the shards of the Rust mutants and the web mutants, so that the six shards of one pull request never hold the slots
 that the required checks of a train wait for. `freccia-small` is for the jobs that run seconds to a few minutes and need little memory (they read the event or a small file, or run
 shell and Python tests), so that they never wait in the queue behind a Rust or a web job:
@@ -30,6 +30,8 @@ shell and Python tests), so that they never wait in the queue behind a Rust or a
 A third label, `agency-mutants`, is for the mutation jobs only (the shards of `mutation-rust`, `client-protocol`, `mutation-web`): three runners on freccia carry it and no other label,
 so that these advisory jobs run at most three at a time and never hold the runners the required jobs wait for. The runners that carry `freccia-linux` do not take them.
 Slots with `agency-mutants` have to be online before a job is moved to it, for the same reason as above.
+
+The Kani proofs (`proto-kani.yml`) are on a hosted runner, whatever the variable says: with the Rust tests holding the slots of `freccia-linux`, the job waited 64 to 90 s for one in 2 of 3 runs, and a hosted runner starts it in 2 to 8 s and proves in the same time (job 138 and 142 s, against 151 to 225 s on freccia). It only reads the build of `main` from the cache and writes nothing.
 
 The variable is the same: `freccia-linux` moves a job to the label its `runs-on` names, under the same condition (not a pull request from a fork), and anything else leaves
 every job on its hosted runner. A job that goes to a label with no runner online waits until the run is cancelled, so slots with `freccia-small` and with `agency-mutants` have to be online

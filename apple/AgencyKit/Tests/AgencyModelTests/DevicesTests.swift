@@ -50,6 +50,30 @@ struct DeviceFactsTests {
         #expect(rows[1].label == "Laptop")
     }
 
+    @Test("a request for a key that is in some orgs: this device adds it where it is a device and the key lacks it, and the rest wait")
+    func addPlan() {
+        let devices = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-o-acme", "OWN")),\(device("d-k", "K"))]},
+        {"org":"beta","devices":[\(device("d-o-beta", "OWN"))]},{"org":"gamma","devices":[\(device("d-o-gamma", "OWN"))]},
+        {"org":"delta","devices":[\(device("d-x", "other"))]}],"requests":[]}
+        """)
+        let plan = DeviceFacts.addPlan(devices, key: "K", ownKey: "OWN")
+        #expect(plan.adds == ["beta", "gamma"])
+        #expect(plan.targets.map(\.signer) == ["d-o-beta", "d-o-gamma"])
+        #expect(plan.waits == ["delta"])
+        #expect(plan.canApprove)
+    }
+
+    @Test("a key that is in every org has nothing to add and nothing to wait for; a device in none of the lacking orgs cannot approve")
+    func addPlanEnds() {
+        let everywhere = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-o", "OWN")),\#(device("d-k", "K"))]},{"org":"beta","devices":[\#(device("d-k", "K"))]}],"requests":[]}"#)
+        let none = DeviceFacts.addPlan(everywhere, key: "K", ownKey: "OWN")
+        #expect(none.adds.isEmpty && none.waits.isEmpty && !none.canApprove)
+        let elsewhere = list(#"{"orgs":[{"org":"acme","devices":[\#(device("d-k", "K"))]},{"org":"beta","devices":[\#(device("d-x", "other"))]}],"requests":[]}"#)
+        let cannot = DeviceFacts.addPlan(elsewhere, key: "K", ownKey: "OWN")
+        #expect(cannot.adds.isEmpty && cannot.waits == ["beta"] && !cannot.canApprove)
+    }
+
     @Test("the node's real list reads")
     func fixture() {
         let devices = Fixture.decode(DeviceList.self, "device-list")
@@ -269,6 +293,19 @@ struct DeviceChangeSenderTests {
         #expect(Set(poster.submitted.map(\.change.at)).count == 2)
     }
 
+    @Test("a request that is partly approved adds the key only to the orgs that still lack it")
+    func remainder() async throws {
+        let poster = FakePoster(devices: devices("""
+        {"org":"acme","devices":[\(device("d-own-acme", own)),\(device(newKey.deviceId, newKey.publicKey))]},
+        {"org":"beta","devices":[\(device("d-own-beta", own))]},
+        {"org":"gamma","devices":[\(device("d-other", "someone-else"))]}
+        """))
+        let results = try await sender(poster).add(newKey)
+        #expect(results.count == 1)
+        #expect(poster.submitted.map(\.change.org) == ["beta"])
+        #expect(poster.submitted.map(\.signer) == ["d-own-beta"])
+    }
+
     @Test("with no org to add it to, nothing is signed")
     func nowhere() async throws {
         let poster = FakePoster(devices: devices(#"{"org":"acme","devices":[\#(device("d-x", "someone-else"))]}"#))
@@ -430,6 +467,33 @@ struct DevicesStoreTests {
         #expect(store.rows.map(\.id) == ["d-own"])
         #expect(store.rows[0].isThisPhone)
         #expect(store.requests.map(\.deviceId) == [newKey.deviceId])
+    }
+
+    @Test("a request already added in some orgs is still listed, with what approving does here and where it waits")
+    func partlyApproved() async {
+        let partly = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-own", own.string)),\(device(newKey.deviceId, newKey.publicKey))]},
+        {"org":"beta","devices":[\(device("d-own-beta", own.string))]},{"org":"gamma","devices":[\(device("d-x", "other"))]}],
+        "requests":[\(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}
+        """)
+        let store = store(FakeSource(.success(partly)), FakeAdder())
+        await store.refresh()
+        #expect(store.requests.map(\.deviceId) == [newKey.deviceId])
+        let plan = store.plans[newKey.publicKey]
+        #expect(plan?.adds == ["beta"])
+        #expect(plan?.waits == ["gamma"])
+    }
+
+    @Test("a request this phone is in none of the lacking orgs for has a plan that cannot approve")
+    func cannotApproveHere() async {
+        let elsewhere = list("""
+        {"orgs":[{"org":"acme","devices":[\(device("d-own", own.string)),\(device(newKey.deviceId, newKey.publicKey))]},
+        {"org":"beta","devices":[\(device("d-x", "other"))]}],"requests":[\(request(newKey.deviceId, newKey.pairingCode, newKey.publicKey))]}
+        """)
+        let store = store(FakeSource(.success(elsewhere)), FakeAdder())
+        await store.refresh()
+        #expect(store.plans[newKey.publicKey]?.canApprove == false)
+        #expect(store.plans[newKey.publicKey]?.waits == ["beta"])
     }
 
     @Test("a failed read says why and keeps what was shown")

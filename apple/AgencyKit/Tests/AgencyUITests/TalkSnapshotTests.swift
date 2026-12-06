@@ -46,6 +46,7 @@ struct TalkSnapshotTests {
         }
         func about() async throws -> About { About(capabilities: ["agentMessages"]) }
         func conversations() async throws -> ConversationList { list }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     /// A node whose list cannot be read: the network is down, or the sign-in has ended.
@@ -54,6 +55,7 @@ struct TalkSnapshotTests {
         func me() async throws -> Me { throw error }
         func about() async throws -> About { throw error }
         func conversations() async throws -> ConversationList { throw error }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     private struct OneConversation: ConversationSource {

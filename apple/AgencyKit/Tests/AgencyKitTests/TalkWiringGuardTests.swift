@@ -19,7 +19,13 @@ struct TalkWiringGuardTests {
 
     /// What each file has to say, each with why.
     static let required: [(file: String, code: String, why: String)] = [
-        ("Shared/Native/NativeSession.swift", "talk = TalkStore(source: client)", "the list reads the home node's client"),
+        ("Shared/Native/NativeSession.swift", "talk = TalkStore(source: client, search: client)", "the list reads the home node's client, and its search and read marks go to it"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".onChange(of: filter.query, initial: true) { _, typed in store.search.update(typed: typed, isOffered: store.offersSearch) }", "the words typed are asked of the node when it lists the search"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = TalkList.shown(store.agents, named: named, by: filter)", "the rows are the model's: the node's when it searched, and what the words and the teams leave here when it did not"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if isNodeSearch { TalkSearchLine(search: store.search) }", "a search under way or failed says so over the rows"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if let unread = words.unread { UnreadMark(count: unread) }", "a row draws the count the node gave, and none it did not"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "if point.isEndOnScreen, let newest = point.newest { onNewestSeen?(newest) }", "the read mark moves only once the end of the thread has been on the screen"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await talk.markRead(org: org, team: team, talkWith: talkWith, through: entry)", "the mark goes to the talk store, which sends it once for each newest entry"),
         ("Shared/Native/NativeSession.swift", "messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)", "the kept messages are in a file of the home node and go to its client"),
         ("Shared/Native/NativeSession.swift", "messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }", "a message is signed with the same device key as a decision, and without one nothing is signed"),
         ("Shared/Native/NativeSession.swift", "await messageOutbox.signInRan()", "what waited for the sign-in goes when it ran"),
@@ -64,8 +70,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.teamsMissing).font(.subheadline).wrapping()", "the sentence that says agents are missing wraps and is never cut"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.missing(org: $0.org, team: $0.team))", "the teams that could not be read are named under the notice"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if store.saysNobodyTakesMessages {", "\"no agent takes messages\" is said only when every team was read"),
-        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = TalkList.filtered(store.agents, by: filter)", "the rows are the model's: what the words and the teams leave"),
-        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)", "the numbers are left out while a team could not be read: its agents are not in the list, so they would be a floor that looks like the count"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "TalkListHead( agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty, isNodeSearch: isNodeSearch )", "the numbers are left out while a team could not be read: its agents are not in the list, so they would be a floor that looks like the count"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Face(label: agent.label, kind: .agent, presence: words.presence)", "a row's face has the ring of the state its team gives, and none for a state it does not give"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".accessibilityLabel(words.spoken)", "a screen reader says the name, team, state, a reply awaited and the last move, not the ring alone"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkListHead.swift", "if showsCounts { counts }", "the head counts only when the list is whole"),

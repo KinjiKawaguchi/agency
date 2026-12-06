@@ -12,6 +12,9 @@ exclude_re = [
   # Built only on macOS (the cap of descriptors a process may hold); mutants run on Linux, where it is not compiled. On macOS a
   # removed cap leaves the default unlimited hard limit unbounded, so no plugin runs and the runner's tests fail there.
   'plugin_runner/descriptors\.rs:.*per_process_cap',
+  # The bits carried are shifted left by the width of a character before its value joins them, and a value never takes more bits than that
+  # width, so `|` and `^` give the same bits (agency-core secrets/encoded.rs, agency#2026).
+  "secrets/encoded\\.rs:.*replace \\| with \\^ in decoded",
 ]
 
 # cfg(kani) only: checked by Kani and its covers, not by cargo test. The proof harnesses are compiled only under cfg(kani), so no test can fail on a mutant of them

@@ -1,5 +1,10 @@
 .unit-goal { min-width: 0; }
-.unit-goal > h3 { margin: 0; font-size: 16px; }
+.unit-goal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.unit-goal-head h3 { margin: 0; font-size: 16px; }
+.unit-goal-head .btn, .unit-goal-edit { min-height: 40px; }
+.unit-goal-edit { margin-top: 8px; }
+.unit-goal-waiting { margin: 0 0 16px; border-left: 3px solid var(--hold); padding: 6px 12px; overflow-wrap: anywhere; }
+.unit-goal-waiting p { margin: 4px 0; }
 .unit-goal-scope { margin: 6px 0 24px; font-size: 12px; line-height: 1.6; }
 .unit-goal-list { display: grid; gap: 28px; }
 .unit-goal-kpi { min-width: 0; border-top: 1px solid var(--border); padding-top: 16px; }

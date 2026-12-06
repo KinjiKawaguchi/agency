@@ -16,11 +16,24 @@ pub struct UnitMark {
     pub version: u64,
     pub unit: Id,
     pub at: String,
+    /// How many things the version removed, which the hourly limit of an agent's key counts.
+    #[serde(default)]
+    pub removals: u32,
 }
 
 impl UnitMark {
     pub fn new(version: u64, unit: Id, at: String) -> Self {
-        Self { version, unit, at }
+        Self {
+            version,
+            unit,
+            at,
+            removals: 0,
+        }
+    }
+
+    #[must_use]
+    pub fn with_removals(self, removals: u32) -> Self {
+        Self { removals, ..self }
     }
 }
 
