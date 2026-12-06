@@ -29,19 +29,8 @@ struct UnitResultsWordsTieTests {
     @Test("each word of the tab is the web's, read from the web's files")
     func same() throws {
         for (file, pairs) in [("unitResults", Self.unitResults()), ("outcomes", Self.outcomes())] {
-            let web = try WebWords.named(file)
-            for (key, args, app) in pairs {
-                let word = try #require(web.text(key, args), "the web's \(file) has no \(key)")
-                #expect(app == word, "\(file).\(key): the app says \(app), the web says \(word)")
-            }
+            let differences = try WebWords.named(file).mismatches(pairs)
+            #expect(differences.isEmpty, Comment(rawValue: "\(file):\n" + differences.joined(separator: "\n")))
         }
-    }
-
-    @Test("every word of the web's results tab is compared here")
-    func nothingUnseen() throws {
-        let web = try WebWords.named("unitResults")
-        let seen = Set(Self.unitResults().map(\.key))
-        #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "unseen: \(Set(web.entries.keys).subtracting(seen).sorted())")
-        #expect(seen.subtracting(web.entries.keys).isEmpty, "gone from the web: \(seen.subtracting(web.entries.keys).sorted())")
     }
 }

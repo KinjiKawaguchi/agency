@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -69,6 +69,8 @@ ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
+    # The steps of the Apple build are an action of their own that only apple-build.yml calls: they come before the rule for the shared steps below, which runs everything.
+    (('.github/actions/build-apple-app/**',), ('apple-build', 'workflows', 'repo'), 'the steps of the Apple build: it runs, and is linted'),
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
@@ -84,8 +86,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
+    (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
-    (('.github/actionlint.yaml', '.github/zizmor.yml'), ('workflows',), 'the settings of the workflow linters'),
+    (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
 
     # Git attributes change how every check reads the files below them (what `git grep` skips, line endings, filters).
@@ -103,7 +106,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
     (('scripts/test/mutants-second-pass/**', 'scripts/test/test_mutants_open_live.py'), ('mutation', 'repo'), 'the second pass of the Rust mutants, run with the real cargo-mutants'),
-    (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
+    (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh', 'scripts/ci/build-actionlint.sh', 'scripts/ci/check-actionlint-patch.sh',
+      'scripts/test/actionlint-patch.sh', 'scripts/test/actionlint-parallel/**'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
@@ -158,15 +162,16 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'repo'), 'Swift words that the word check reads'),
-    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'web', 'repo'), "Apple words that the word check reads and the web's test of the push alert's words compares"),
-    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'apple-build', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read, and the apps are built with'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'apple-build', 'repo'), 'Swift words that the word check reads, and the apps are built with'),
+    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'apple-build', 'web', 'repo'), "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares"),
+    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'apple-build', 'repo'), 'Apple words that the word check reads, and the apps are built with'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
-    (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
+    (('apple/AgencyKit/Tests/**', 'apple/scripts/**', 'apple/testflight/**', 'apple/**/*.md'), ('apple',), 'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from'),
+    (('apple/**',), ('apple', 'apple-build'), 'the Apple apps and their scripts; the apps are built from it'),
     (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
-    (('android/protocol-probe/**', 'android/protocol/consumer-rules.pro', 'android/tools/native_protocol.py', 'android/tools/gradle_retry.py'), ('android', 'android-protocol', 'repo'),
+    (('android/protocol-probe/**', 'android/protocol/consumer-rules.pro', 'android/tools/native_protocol.py', 'android/tools/native_key.py', 'android/tools/gradle_retry.py'), ('android', 'android-protocol', 'repo'),
      'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
@@ -181,7 +186,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Documents and the model of the protocol.
     (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
     (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
-    (('docs/protocol.md',), ('rust', 'web', 'repo'), 'read by Rust tests and by the web test of the age after which a decision is not sent'),
+    (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),

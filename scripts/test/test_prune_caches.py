@@ -1,4 +1,4 @@
-"""scripts/ci/prune_caches.py keeps the newest entry of each Rust and Gradle cache and deletes the rest (agency#2400)."""
+"""scripts/ci/prune_caches.py keeps the newest entry of each cache that saves a generation per change, deletes the rest and checks the budget (agency#2400)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,10 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ci'))
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts' / 'ci'))
 
 import prune_caches as pc  # noqa: E402
 
@@ -72,10 +75,9 @@ class WhatIsStale(unittest.TestCase):
         caches = [cache(1, RUST.format('0c0b627b'), 1), cache(2, RUST.format('0c0b627b'), 2), cache(3, RUST.format('0c2fef6e'), 3)]
         self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2])
 
-    def test_a_cache_that_is_neither_a_rust_nor_a_gradle_cache_is_never_stale(self) -> None:
-        caches = [cache(n, f'apple-package-Linux-X64-{n:016x}-{HASH}-2026-W49', n) for n in range(1, 5)] + [
-            cache(9, 'playwright-Linux-abc', 1), cache(10, 'v0-rust-rust-Linux-x64-nothash', 1), cache(11, 'v0-rust-rust-Linux-x64-0000000g-bd31effc', 1),
-            cache(12, 'robolectric-sdk-15-robolectric-13954326-i7', 1), cache(13, 'robolectric-sdk-15-robolectric-13954327-i7', 2)]
+    def test_a_cache_of_no_kind_that_is_pruned_is_never_stale(self) -> None:
+        caches = [cache(9, 'playwright-Linux-abc', 1), cache(10, 'v0-rust-rust-Linux-x64-nothash', 1), cache(11, 'v0-rust-rust-Linux-x64-0000000g-bd31effc', 1),
+                  cache(12, 'playwright-Linux-abd', 2), cache(13, 'robolectric-sdk-nothing', 1), cache(14, 'robolectric-sdk-nothing', 2)]
         self.assertEqual(pc.stale(caches), [])
 
     def test_a_cache_with_the_same_two_hashes_but_not_the_rust_prefix_is_never_stale(self) -> None:
@@ -96,12 +98,12 @@ class WhatIsStale(unittest.TestCase):
 
 
 class TheGradleCaches(unittest.TestCase):
-    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64',
+    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64', 'gradle-wrapper-Linux-X64',
              'setup-java-Linux-x64-gradle', 'setup-java-Linux-x64-gradle-wrapper')
 
     def test_each_gradle_key_keeps_its_newest_entry_on_main(self) -> None:
         caches = [cache(10 * index + n, gradle(prefix, n), n) for index, prefix in enumerate(self.KINDS, 1) for n in (1, 2, 3)]
-        self.assertEqual([one['id'] for one in pc.stale(caches)], sorted(10 * index + n for index in range(1, 8) for n in (1, 2)))
+        self.assertEqual([one['id'] for one in pc.stale(caches)], sorted(10 * index + n for index in range(1, len(self.KINDS) + 1) for n in (1, 2)))
 
     def test_the_keys_of_one_job_are_kinds_of_their_own(self) -> None:
         # The files of the three Android jobs hash alike, but each job's gradle and wrapper entries belong to it.
@@ -118,6 +120,84 @@ class TheGradleCaches(unittest.TestCase):
                   cache(3, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 3), cache(4, 'android-inbox-gradle-Linux-X64-' + HASH[:63], 4),
                   cache(5, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 5), cache(6, f'android-inbox-gradle-Linux-X64-{HASH}-extra', 6)]
         self.assertEqual(pc.stale(caches), [])
+
+
+def apple(n: int, week: int = 49) -> str:
+    return f'apple-package-Linux-X64-{n:016x}-{HASH}-2026-W{week}'
+
+
+class TheOtherKindsThatSaveAGenerationEach(unittest.TestCase):
+    def test_apple_robolectric_and_kani_keep_their_newest_entry_on_a_ref(self) -> None:
+        caches = [cache(n, apple(n), n) for n in (1, 2, 3)] + [cache(n, f'robolectric-sdk-15-robolectric-1395432{n}-i{n}', n) for n in (4, 5)] + [
+            cache(n, f'kani-build-Linux-X64-0.6{n}.0-2026-W49', n) for n in (6, 7)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [1, 2, 4, 6])
+
+    def test_the_native_outputs_keep_two_of_each_kind_because_they_are_a_megabyte(self) -> None:
+        caches = [cache(10 * index + n, f'android-native-{kind}-{n:024x}', n, size=1) for index, kind in enumerate(('host', 'android'), 1) for n in (1, 2, 3)]
+        self.assertEqual([one['id'] for one in pc.stale(caches)], [11, 21])
+        self.assertEqual([one['id'] for one in pc.stale(caches, keep=3)], [], 'a keep above what the kind keeps at least is the keep')
+
+    def test_a_key_that_only_looks_like_one_is_left_alone(self) -> None:
+        caches = [cache(1, f'apple-package-Linux-X64-{HASH}', 1), cache(2, f'apple-package-Linux-X64-{HASH}', 2), cache(3, 'kani-build-Linux-X64-2026-W49', 3), cache(4, 'kani-build-Linux-X64-2026-W49', 4),
+                  cache(5, 'android-native-host-0123', 5), cache(6, 'android-native-host-0124', 6), cache(7, 'android-native-host-0125', 7)]
+        self.assertEqual(pc.stale(caches), [])
+
+
+class TheBudget(unittest.TestCase):
+    GB = 1024
+
+    def caches(self, *sizes_in_mb: int) -> list[dict]:
+        return [cache(n, RUST.format(f'{n:08x}').replace('rust-Linux', f'job{n}-Linux'), n, size=size) for n, size in enumerate(sizes_in_mb, 1)]
+
+    def test_what_is_left_is_listed_by_kind_with_the_biggest_first(self) -> None:
+        status, output = run(FakeGh(self.caches(300, 2000, 700)))
+        self.assertEqual(status, 0)
+        lines = output.splitlines()
+        self.assertEqual(lines[lines.index('left, by kind (size, entries):') + 1:][:3], [
+            '    2000 MB   1  v0-rust-job2-Linux-x64', '     700 MB   1  v0-rust-job3-Linux-x64', '     300 MB   1  v0-rust-job1-Linux-x64'])
+        self.assertIn('3 caches left, 2.93 GB of a budget of 8 GB', output)
+
+    def test_over_the_budget_is_red_and_names_what_to_shrink_and_nothing_newest_is_deleted(self) -> None:
+        gh = FakeGh(self.caches(4 * self.GB, 3 * self.GB, 2 * self.GB))
+        status, output = run(gh)
+        self.assertEqual((status, gh.deleted), (1, []))
+        self.assertIn('over the budget by 1.00 GB', output)
+        self.assertLess(output.index('4096 MB'), output.index('3072 MB'))
+
+    def test_the_stale_ones_are_not_counted_in_what_is_left(self) -> None:
+        old = [cache(n, RUST.format(f'0000000{n}'), n, size=4 * self.GB) for n in (1, 2)]
+        newest = cache(3, RUST.format('00000003'), 3, size=5 * self.GB)
+        status, output = run(FakeGh(old + [newest]))
+        self.assertEqual(status, 0)
+        self.assertIn('1 caches left, 5.00 GB of a budget of 8 GB', output)
+
+    def test_the_budget_can_be_said(self) -> None:
+        self.assertEqual(run(FakeGh(self.caches(2 * self.GB)), '--budget-gb', '1')[0], 1)
+        self.assertEqual(run(FakeGh(self.caches(2 * self.GB)), '--budget-gb', '2')[0], 0)
+
+    def test_the_budget_is_8_gb_of_the_10_the_repository_has(self) -> None:
+        self.assertEqual(pc.BUDGET_GB, 8)
+
+    def test_a_dry_run_tells_the_same_budget(self) -> None:
+        self.assertEqual(run(FakeGh(self.caches(9 * self.GB)), '--dry-run')[0], 1)
+
+
+class TheWorkflow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        parsed = yaml.safe_load((ROOT / '.github' / 'workflows' / 'prune-caches.yml').read_text())
+        cls.job = (parsed.get(True) or parsed.get('on')), parsed['jobs']['prune']
+
+    def test_it_runs_every_half_hour_and_by_hand_and_no_workflow_run_starts_it(self) -> None:
+        # A trigger on the end of another workflow (`workflow_run`) is refused by zizmor (dangerous-triggers): the entry a push to main replaces is deleted by the next run.
+        triggers = self.job[0]
+        self.assertEqual(set(triggers), {'schedule', 'workflow_dispatch'})
+        self.assertEqual(triggers['schedule'], [{'cron': '7,37 * * * *'}])
+
+    def test_another_branch_cannot_run_it_and_it_may_delete_caches_and_read_the_repository_and_nothing_else(self) -> None:
+        self.assertEqual(self.job[1]['if'], "github.ref == 'refs/heads/main'")
+        self.assertEqual(self.job[1]['permissions'], {'actions': 'write', 'contents': 'read'})
+        self.assertRegex(self.job[1]['runs-on'], r'^ubuntu-(latest|\d\d\.\d\d)$')
 
 
 class TheRun(unittest.TestCase):

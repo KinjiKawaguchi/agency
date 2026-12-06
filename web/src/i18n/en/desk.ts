@@ -79,6 +79,7 @@ export const desk = {
     sendFailed: (reason: string) => `Could not send: ${reason}`,
     cannotSign: {
       prompt: 'Add this device to decide or comment. What you wrote is kept.',
+      promptIn: (org: string) => `Add this device in ${org} to decide or comment there. What you wrote is kept.`,
       add: 'Add this device',
       unsupported: 'This browser cannot make the key that signs decisions. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     },

@@ -70,6 +70,7 @@ export const talk = {
     custodyTakes: (taken: readonly string[], own: string) => `This team takes messages only from a key kept in ${taken.join(' or ')}. This device’s key is kept in ${own}, so what you send is shown as not delivered.`,
     custodyNames: { hardware: 'hardware', browser: 'a browser profile', file: 'a file' },
     cannotAdd: 'Add this device to write to an agent. What you wrote is kept.',
+    cannotAddIn: (org: string) => `Add this device in ${org} to write to an agent there. What you wrote is kept.`,
     cannotUnsupported: 'This browser cannot make the key that signs messages. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     messageTo: (label: string) => `Message to ${label}`,
   },
