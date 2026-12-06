@@ -14,13 +14,17 @@ const everythingSaid = (): string =>
 
 const TASK = 'Fix the date on the invoice page'
 
-/** A priority set from the screen of all the work, answered as `answer` says: a way to its row in the tray, once the try has ended. */
+const TASKS = '/org/acme/app?tab=tasks'
+
+/** A priority set in the task's properties on the unit's Tasks tab, answered as `answer` says: a way to its row in the tray, once the try has ended. */
 async function tried(answer: () => Response | Promise<Response>, locale: 'en' | 'ja' = 'en'): Promise<() => HTMLElement> {
   const user = userEvent.setup()
-  const node = createTestNode({ tickets: true, prioritize: true })
+  const node = createTestNode({ chart: 'sample', tickets: true, prioritize: true })
   const client = createApiClient(async (request) => (isEnvelopes(request) ? answer() : node.handle(request)))
-  renderApp({ path: '/tickets', node, client, enrolled: true, locale })
-  await user.selectOptions(await screen.findByRole('combobox', { name: locale === 'ja' ? `${TASK} の優先度` : `Priority of ${TASK}` }), 'high')
+  renderApp({ path: TASKS, node, client, enrolled: true, locale })
+  await user.click(await screen.findByRole('button', { name: new RegExp(TASK) }, { timeout: 5000 }))
+  const properties = within(await screen.findByRole('complementary', { name: locale === 'ja' ? '性質' : 'Properties' }))
+  await user.selectOptions(await properties.findByRole('combobox', { name: locale === 'ja' ? '優先度' : 'Priority' }), 'high')
   const tray = await screen.findByRole('region', { name: locale === 'ja' ? /^送信中/ : /^Sending/ })
   const name = tray.getAttribute('aria-label') ?? ''
   // The row is drawn again as the try ends, so it is looked up each time it is read.
