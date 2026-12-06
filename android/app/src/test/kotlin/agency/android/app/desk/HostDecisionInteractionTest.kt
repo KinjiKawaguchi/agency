@@ -98,7 +98,8 @@ class HostDecisionInteractionTest {
             capture("decision-sign-in-$name")
             node.send = { DecisionReply(409, "This request is closed.") }
             compose.onNodeWithText("Read again").performClick()
-            compose.onNodeWithText("The team’s node refused it: This request is closed.").assertExists()
+            compose.onNodeWithText("The node refused the decision.").assertExists()
+            compose.onNodeWithText("This request is closed.").assertExists()
             assertEquals(2, node.sent.size)
             assertEquals(1, prompts.size)
             capture("decision-refused-$name")

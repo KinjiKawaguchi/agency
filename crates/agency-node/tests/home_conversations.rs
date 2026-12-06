@@ -77,7 +77,7 @@ async fn the_reply_comes_home_beside_what_the_member_signed() {
         [kept.clone(), vec![theirs]].concat(),
     )
     .unwrap();
-    let replies = replies_for(&alice.node);
+    let replies = replies_for(&alice.node).unwrap();
     assert_eq!(
         replies,
         [ReplyRead {
@@ -347,6 +347,7 @@ async fn the_replies_are_listed_oldest_first_across_teams() {
     };
     store(&alice.node, &id("acme"), &id("app"), vec![app]).unwrap();
     let replies: Vec<(String, String, bool)> = replies_for(&alice.node)
+        .unwrap()
         .into_iter()
         .map(|reply| (reply.team.to_string(), reply.id, reply.is_held))
         .collect();

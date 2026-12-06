@@ -65,7 +65,7 @@ async fn a_device_added_after_missed_versions_is_kept() {
     let bob = joined_bob(&alice).await;
     write_versions(&alice, 3);
     let laptop = AccountKey::generate();
-    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    let added = add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     assert!(matches!(&added[..], [(_, Added::Done(_))]), "{added:?}");
     assert_eq!(version(&bob), version(&alice));
 }

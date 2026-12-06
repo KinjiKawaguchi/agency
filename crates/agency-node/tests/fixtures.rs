@@ -250,7 +250,7 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
 /// Client API, a device request, and a push token.
 async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     let key = AccountKey::from_seed([9; 32]);
-    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await.unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     decide_as(alice, &key, "r-1", common::answer("a"))
         .await
@@ -478,7 +478,7 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     let replica = read(bob, "/api/orgs/acme/teams/app/view").await;
     let me = read(bob, "/api/me").await;
     let key = AccountKey::from_seed([11; 32]);
-    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await.unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     alice.stop().await;
     let input = json!({ "envelope": signed_answer(bob, &key, "r-1", "b") });

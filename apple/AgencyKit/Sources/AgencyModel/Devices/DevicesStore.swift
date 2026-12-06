@@ -63,6 +63,8 @@ public final class DevicesStore {
     @ObservationIgnored private let source: any DevicesSource
     @ObservationIgnored private let adder: any DeviceAdder
     @ObservationIgnored private let ownKey: String
+    /// The key this app had before it was moved to a new one, while its handle is kept: the row that lists it is named.
+    @ObservationIgnored private let earlierKey: String?
     @ObservationIgnored private let remover: (any DeviceRemover)?
     @ObservationIgnored private let keptDecisions: @MainActor (_ deviceID: String) -> KeptDecisions
     /// The node's list as last read, which a removal is worked out from.
@@ -80,6 +82,7 @@ public final class DevicesStore {
         self.adder = adder
         self.ownKey = ownKey?.string ?? ""
         remover = nil
+        earlierKey = nil
         keptDecisions = { _ in .noneKept }
     }
 
@@ -89,13 +92,14 @@ public final class DevicesStore {
     ///     (this device, or an earlier key of it that was made again), or that cannot be read now. A device is not removed while any are,
     ///     since removing its key would make each of them fail for good.
     public init(
-        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, remover: (any DeviceRemover)? = nil,
+        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, earlierKey: DevicePublicKey? = nil, remover: (any DeviceRemover)? = nil,
         keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
     ) {
         self.keptDecisions = keptDecisions
         self.source = source
         self.adder = adder
         self.ownKey = ownKey.string
+        self.earlierKey = earlierKey?.string
         self.remover = remover
     }
 
@@ -125,7 +129,7 @@ public final class DevicesStore {
 
     private func apply(_ list: DeviceList) {
         self.list = list
-        rows = DeviceFacts.rows(list, ownKey: ownKey)
+        rows = DeviceFacts.rows(list, ownKey: ownKey, earlierKey: earlierKey)
         requests = DeviceFacts.requestsFromOthers(list, ownKey: ownKey)
         plans = Dictionary(requests.map { ($0.publicKey, DeviceFacts.addPlan(list, key: $0.publicKey, ownKey: ownKey)) }, uniquingKeysWith: { first, _ in first })
         let waiting = Set(requests.map(\.publicKey))
@@ -153,7 +157,7 @@ public final class DevicesStore {
         guard let remover, let plan = removalPlan(for: row), !removing.contains(row.id), removalNotes[row.id] == nil else { return }
         removalFailures[row.id] = nil
         guard !plan.isBlocked else {
-            removalFailures[row.id] = Ja.Devices.Remove.failed(plan.refusal ?? Ja.Devices.Remove.cannotHere)
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: plan.refusal ?? Ja.Devices.Remove.cannotHere)
             return
         }
         removing.insert(row.id)
@@ -162,7 +166,7 @@ public final class DevicesStore {
         // is made again from it, before anything is signed. A plan that is not what was confirmed is not carried out.
         await refresh()
         guard loadFailure == nil, let current = removalPlan(for: row), current == plan else {
-            removalFailures[row.id] = loadFailure.map(Ja.Devices.Remove.failed) ?? Ja.Devices.Remove.listChanged
+            removalFailures[row.id] = loadFailure.map { Ja.Devices.Remove.failed(because: $0) } ?? Ja.Devices.Remove.listChanged
             return
         }
         do {
@@ -171,9 +175,9 @@ public final class DevicesStore {
             await refresh()
         } catch let partly as DeviceChangePartlyAnswered {
             say(partly.answered, of: plan, row: row, isComplete: false)
-            removalFailures[row.id] = Ja.Devices.Remove.failed(DeskStore.reason(partly.cause))
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: WriteFailure.tail(of: partly.cause))
         } catch {
-            removalFailures[row.id] = Ja.Devices.Remove.failed(DeskStore.reason(error))
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: WriteFailure.tail(of: error))
         }
     }
 

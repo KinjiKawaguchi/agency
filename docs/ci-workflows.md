@@ -63,8 +63,8 @@ How they fit together:
 | `rust.yml` | `workflow_call`, `workflow_dispatch` | Rust: format and clippy (`lint`), the tests of the workspace in four parts, each building only its own test binaries (`test`, parts from `scripts/ci/rust_test_parts.py`), and the generated TypeScript bindings. |
 | `sbom.yml` | `pull_request`, `workflow_call` | The lists of what the node is made of (SBOMs): its Rust crates and the web client's npm packages. |
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
-| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change and of a seat's claim, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
-| `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
+| `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change, of a seat's claim and of the move of a device key, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
+| `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests (`test`, in two parts that each run a half of the test files, `vitest --shard`) and its build, which part 1 runs with the weight check. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. actionlint is built from upstream's tagged commit with the patch of `.github/actionlint/`, which teaches it GitHub's parallel steps (`background`, `wait`, `wait-all`, `cancel`, `parallel`) until a release does; `.github/actionlint/pin.env` says where the patch is from and how to drop it. |
 
 ## After a push to `main`

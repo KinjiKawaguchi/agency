@@ -3,6 +3,7 @@
 //! once, by its key in the notified list.
 use crate::client::{decision_log, MAX_LOG_LIMIT};
 use crate::devices::pending_requests;
+use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::orgs::recovery_takes_effect;
@@ -56,10 +57,11 @@ pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate
 /// The recoveries that wait in orgs whose root is this node's account, by org and the start's version. A
 /// recovery is told even on a node's first pass, which records the rest unsent: the owner can cancel it only
 /// while it waits.
-pub(crate) fn recovery_candidates(node: &Node) -> Vec<Candidate> {
+pub(crate) fn recovery_candidates(node: &Node) -> Result<Vec<Candidate>> {
     let account = node.account();
-    node.store()
-        .orgs()
+    Ok(node
+        .store()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.root.account == account && doc.body.root.pending.is_some())
         .map(|doc| Candidate {
@@ -75,7 +77,7 @@ pub(crate) fn recovery_candidates(node: &Node) -> Vec<Candidate> {
                 badge: 0,
             },
         })
-        .collect()
+        .collect())
 }
 
 /// The changes held for the owner's `agency root-sign`, by handle. Each is told once, like a device request.
@@ -115,9 +117,9 @@ pub(crate) const REPLIES_CONSIDERED: usize = crate::push::NOTIFIED_KEPT / 2;
 /// The agents' replies to the owner, by team and reply id, the newest `REPLIES_CONSIDERED`. A held reply is told as a
 /// reply: the agent answered, and the conversation shows it held. The notice names the agent by the label its team
 /// gives (none when the node hides titles or does not know it), and never carries the reply's text.
-pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
     // Oldest first, as `replies_for` gives them.
-    let replies = crate::conversations::replies_for(node);
+    let replies = crate::conversations::replies_for(node)?;
     let newest = replies.len().saturating_sub(REPLIES_CONSIDERED);
     let mut candidates = vec![];
     // Each agent's label is read once a pass, however many of its replies are candidates.
@@ -158,5 +160,5 @@ pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Vec<Candid
             },
         });
     }
-    candidates
+    Ok(candidates)
 }
