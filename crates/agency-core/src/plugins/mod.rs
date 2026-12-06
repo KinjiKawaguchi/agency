@@ -3,16 +3,22 @@
 //! and nothing it carries becomes a command, an argument, an environment, a path or a key. The switches and the
 //! attachments are the owner's own node's, kept in its data directory: never signed, never in the org definition.
 //!
-//! A plugin's settings and rules come from its `describe`, which the node does not call yet: every plugin is listed as
-//! one it could not describe (no version, no settings, no rules), and an attachment that sets a setting or a limit is
-//! refused, since there is no spec to check it against.
+//! A plugin's version, settings and rules come from its last `describe` (`described`): a plugin the node could not
+//! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
+//! no spec to check it against.
+mod described;
+mod specs;
+
+pub use described::{describe_all, Descriptions};
+pub use specs::fits;
+
 use crate::config::{NodeConfig, PluginConfig};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use agency_proto::org::OrgDefinition;
 use agency_proto::plugin::{
-    PluginAttachInput, PluginAttachment, PluginEntry, PluginKey, PluginList, Provider, UnitOf,
-    DEFAULT_EVERY_SECONDS, MAX_ATTACHMENTS, MAX_EVERY_SECONDS, MIN_EVERY_SECONDS,
+    Description, PluginAttachInput, PluginAttachment, PluginEntry, PluginKey, PluginList, Provider,
+    UnitOf, DEFAULT_EVERY_SECONDS, MAX_ATTACHMENTS, MAX_EVERY_SECONDS, MIN_EVERY_SECONDS,
 };
 use agency_proto::Id;
 use serde::{Deserialize, Serialize};
@@ -72,7 +78,8 @@ pub fn list(node: &Node, is_key_set: KeyLookup) -> Result<PluginList> {
     Ok(PluginList { plugins })
 }
 
-/// What the owner's client is told of one plugin: no command, no environment name and no value of a key.
+/// What the owner's client is told of one plugin: no command, no environment name and no value of a key; its version,
+/// settings and rules are its last describe's.
 fn entry(
     node: &Node,
     plugin: &PluginConfig,
@@ -87,6 +94,7 @@ fn entry(
             is_set: is_key_set(&key.env),
         })
         .collect();
+    let described = node.plugin_descriptions().of(plugin);
     PluginEntry {
         id: plugin.id.clone(),
         label: plugin
@@ -96,10 +104,13 @@ fn entry(
         reads: plugin.reads.clone().unwrap_or_default(),
         provider: Provider::Command,
         is_on: state.on.contains(&plugin.id),
-        version: None,
+        version: described.as_ref().and_then(|one| one.version.clone()),
         keys: Some(keys),
-        settings: vec![],
-        rules: vec![],
+        settings: described
+            .as_ref()
+            .map(|one| one.settings.clone())
+            .unwrap_or_default(),
+        rules: described.map(|one| one.rules).unwrap_or_default(),
         attached_to: attached_to(node, &plugin.id, state),
     }
 }
@@ -168,12 +179,14 @@ fn check_unit(node: &Node, org: &Id, unit: &Id) -> Result<()> {
     }
 }
 
-/// The attachment `input` asks for, or why it cannot be made. No plugin has a spec yet, so no setting and no limit
-/// fits one; a plugin with keys takes no `settings` at all, not even none.
+/// The attachment `input` asks for, or why it cannot be made: its settings and limits are checked against `described`,
+/// the plugin's last describe, and none fits when there is none. A plugin with keys takes no `settings` at all, not
+/// even none.
 fn attachment(
     org: &Id,
     unit: &Id,
     plugin: &PluginConfig,
+    described: Option<&Description>,
     input: PluginAttachInput,
 ) -> Result<PluginAttachment> {
     if plugin.has_keys() && input.settings.is_some() {
@@ -183,18 +196,23 @@ fn attachment(
         )));
     }
     let settings = input.settings.unwrap_or_default();
-    if !settings.is_empty() {
-        return Err(Error::bad_request(format!(
-            "plugin {} has not described its settings, so none can be checked",
-            plugin.id
-        )));
-    }
     let limits = input.limits.unwrap_or_default();
-    if !limits.is_empty() {
-        return Err(Error::bad_request(format!(
-            "plugin {} has not described its rules, so no limit can be checked",
-            plugin.id
-        )));
+    match described {
+        Some(description) => fits(description, &settings, &limits)
+            .map_err(|why| Error::bad_request(format!("plugin {}: {why}", plugin.id)))?,
+        None if !settings.is_empty() => {
+            return Err(Error::bad_request(format!(
+                "plugin {} has not described its settings, so none can be checked",
+                plugin.id
+            )))
+        }
+        None if !limits.is_empty() => {
+            return Err(Error::bad_request(format!(
+                "plugin {} has not described its rules, so no limit can be checked",
+                plugin.id
+            )))
+        }
+        None => {}
     }
     let every_seconds = input.every_seconds.unwrap_or(DEFAULT_EVERY_SECONDS);
     if !(MIN_EVERY_SECONDS..=MAX_EVERY_SECONDS).contains(&every_seconds) {
@@ -225,7 +243,8 @@ pub async fn attach(
     let config = node.config();
     let available = available(&config, plugin)?;
     check_unit(node, org, unit)?;
-    let made = attachment(org, unit, available, input)?;
+    let described = node.plugin_descriptions().of(available);
+    let made = attachment(org, unit, available, described.as_ref(), input)?;
     let _guard = node.write_lock().lock().await;
     let rest = node.store().plugin_state()?.without(org, unit, plugin);
     let in_org = rest

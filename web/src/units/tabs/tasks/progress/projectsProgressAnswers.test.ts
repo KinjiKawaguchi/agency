@@ -44,6 +44,11 @@ describe('the answer of the progress of each project', () => {
     expect(() => readProjectsProgress(given)).toThrow(new MalformedAnswer(bad))
   })
 
+  it('cuts the reason a team could not report, which its node wrote, at 200 characters', () => {
+    const read = readProjectsProgress(withChange({ unavailable: [{ team: 'site', reason: `${'because '.repeat(60)}end` }] }))
+    expect(read.unavailable).toEqual([{ team: 'site', reason: `${'because '.repeat(25).trimEnd()}…` }])
+  })
+
   it('tells projects apart by their team and their reference together', () => {
     const projects = [project, { ...project, team: 'site' }, { ...project, project: 'app#11' }]
     expect(readProjectsProgress(withChange({ projects })).projects).toHaveLength(3)

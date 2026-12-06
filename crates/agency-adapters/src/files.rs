@@ -373,6 +373,12 @@ impl OrgStore for DataDir {
         read_all(&self.dir("orgs"))
     }
 
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>> {
+        // An org's file is `<org id>.json`; the folder holds other files too (`<org id>.unit-marks.json`, `<org id>.history/`,
+        // `<org id>.lock`), and those are not orgs.
+        crate::strict_read::read_all_strict(&self.dir("orgs"), |stem| Id::parse(stem).is_ok())
+    }
+
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()> {
         write_json(&self.recovery_start_path(org, version), at)
     }
