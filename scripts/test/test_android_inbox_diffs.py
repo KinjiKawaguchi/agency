@@ -1,4 +1,4 @@
-"""A failed preview comparison of compose-inbox keeps the images the runner drew and their differences (android-inbox.yml)."""
+"""A failed preview comparison of compose-previews keeps the images the runner drew and their differences (android-inbox.yml)."""
 
 from __future__ import annotations
 
@@ -14,12 +14,12 @@ OUTPUT_DIR = '${{ env.ANDROID_OUTPUT_DIR }}/gradle/inbox'
 
 
 def steps() -> list[dict]:
-    return yaml.safe_load(WORKFLOW.read_text())['jobs']['compose-inbox']['steps']
+    return yaml.safe_load(WORKFLOW.read_text())['jobs']['compose-previews']['steps']
 
 
 def step_named(name: str) -> dict:
     found = [step for step in steps() if step.get('name') == name]
-    assert len(found) == 1, f'{name!r} is in compose-inbox {len(found)} times'
+    assert len(found) == 1, f'{name!r} is in compose-previews {len(found)} times'
     return found[0]
 
 
@@ -32,12 +32,12 @@ class DifferenceImagesOfAFailedComparison(unittest.TestCase):
 
     def test_the_results_are_where_the_build_writes_them(self):
         # android/build.gradle.kts puts the build directory of every module at $ANDROID_OUTPUT_DIR/gradle/<module>.
-        kept = [line.strip() for line in step_named('Keep Compose screenshots and test reports')['with']['path'].splitlines()]
+        kept = [line.strip() for line in step_named('Keep Compose screenshots and preview reports')['with']['path'].splitlines()]
         self.assertIn(OUTPUT_DIR + '/reports/**', kept)
         self.assertTrue(RESULTS.startswith(OUTPUT_DIR + '/outputs/'))
 
     def test_it_is_its_own_artifact_and_kept_for_less_than_the_other(self):
-        other = step_named('Keep Compose screenshots and test reports')['with']
+        other = step_named('Keep Compose screenshots and preview reports')['with']
         own = step_named(STEP_NAME)['with']
         self.assertNotEqual(own['name'], other['name'])
         self.assertLess(own['retention-days'], other['retention-days'])

@@ -275,7 +275,7 @@ struct UnitsPageCaptureTests {
         let rows = UnitAgentList.rows(of: agents, states: MemberStates())
         for scheme in schemes {
             for width in widths {
-                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true), scheme: scheme, width: width, height: 360)
+                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true, talkAgent: { _ in nil }, onTalk: { _ in }), scheme: scheme, width: width, height: 360)
                 #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the names and the bars are drawn at \(Int(width)) (\(scheme))")
             }
         }

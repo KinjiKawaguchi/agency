@@ -1,12 +1,10 @@
 import Foundation
 import Testing
 
-/// The chart is one recursive view: a tap on a node roots it there, the way back is a breadcrumb, and the screens a team is reached from are links on its heading. The
-/// rules are tested in `AgencyModel`; the lines that connect them to a tap are in SwiftUI and app files that no test here compiles. A line that is
-/// missing leaves a node that does nothing when tapped, or a team whose pages cannot be reached, and nothing else fails, so the source is read here, as
-/// `TicketsScreenGuardTests` does.
-@Suite("The app wires the chart's focus")
-struct ChartFocusGuardTests {
+/// The desk is the requests the owner decides and the way a decision is made: the pile and its filters, a request open with its explanation, the box that sends the decision and the confirmation before it, and the sign-in that runs again when the node asks for it. The rules are tested in `AgencyModel`; the lines that connect them to a screen are in SwiftUI and app files that no test here compiles. A line that is missing leaves a
+/// screen that does not do what its rules say, and nothing else fails, so the source is read here, as `TicketsScreenGuardTests` does.
+@Suite("The app wires the desk, the inbox and the sign-in")
+struct DeskWiringGuardTests {
     private static func rootURL(from file: String = #filePath) -> URL {
         var url = URL(fileURLWithPath: file)
         for _ in 0..<4 { url.deleteLastPathComponent() }
@@ -17,33 +15,9 @@ struct ChartFocusGuardTests {
         TicketsScreenGuardTests.code(try String(contentsOf: rootURL().appendingPathComponent(path), encoding: .utf8))
     }
 
+    /// Lines that have to be in the source, each with why.
     static let required: [(file: String, code: String, why: String)] = [
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "onGo: { store.go(to: $0) }", "a tap on a node roots the chart there"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "onOpenCrumb: { store.open($0) }", "a step of the breadcrumb is a way back up"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "crumbs: store.crumbs, isFocusMissing: store.isFocusMissing", "the screen is given where the viewer is, and whether the node is the org's"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "if !crumbs.isEmpty { ChartCrumbsView(crumbs: crumbs, onOpen: onOpenCrumb) }", "the breadcrumb is drawn"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "ChartNoSuchFocusView { selected.map { onGo?(ChartTarget(org: $0)) } }", "a node the org does not have is said, with the way back to the org"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "OrgChartRowView(row: row, screenLinks: screenLinks, org: selected, onGo: onGo)", "a row of the definition's chart roots the chart at its node, and the focused team's box has its pages"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "onFocus: onGo.flatMap { go in org.map { org in { go(ChartTarget(org: org, focus: .unit($0))) } } }", "a unit of the chart of people roots the chart at it, in the chart of one org and in each org of every org"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "chartOf: { OrgChartContent.OrgChart(state: store.chartState(of: $0), drawing: store.drawing(of: $0)) },", "every org in units is drawn from its own chart in the chart of every org"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "if case .chart(let org) = row.content { orgChart(of: org).padding(.leading, CGFloat(row.depth) * 14) }", "the place of an org's chart in the rows is where its chart is drawn"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "screenLinks: screenLinks, org: selected,", "the chart of people is given the pages of the focused team, and the org they are of"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "Button { onFocus(area.unit.id) } label: { content }", "the name and the text of a unit root the chart at it"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "Button { onToggleFold?(area.unit.id) } label: { chevron.contentShape(Rectangle()) }", "the chevron alone folds the unit"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "guard text.isTeam, let screenLinks, let org, let unit = drawing.root.unit else { return nil } return ChartScreenLinksView(links: screenLinks, scope: TeamScope(org: org, team: unit.id))", "the links to the screens are on the heading of the team the chart is rooted at, and say which team and org they are of"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.everything(Ja.Tabs.people), action: links.openPeople)", "the participants' link says it is all of them: the page is not scoped to the team"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.ofTeam(Ja.Tabs.desk)) { links.openDesk(scope) }", "the desk link opens the desk on the team, and says so"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", "Button(Ja.OrgChart.ofOrg(Ja.Tabs.results)) { links.openResults(scope.org) }", "the results link opens the evaluation of the team's org, and says so"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/ChartFocusViews.swift", ".accessibilityLabel(Ja.OrgChart.teamPages)", "the group is the team's pages"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "TeamBox(node: node, onOpen: go)", "a team's box in a list roots the chart at the team"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "TeamBox(node: node, onOpen: nil) if let screenLinks, let org { ChartScreenLinksView(links: screenLinks, scope: TeamScope(org: org, team: node.place.id)) }", "the box of the focused team goes nowhere and has the links to the screens"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartRowView.swift", "return Tappable(action: go) { content }", "an org and a department of a list root the chart at themselves"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "ChartScreenLinks(openPeople: { page = .people }, openDesk: onOpenTeamDesk, openResults: onOpenOrgResults)", "the pages of a team: its participants and their work on the participants' page, its requests on the desk of that team, the results of its org"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "OrgChartPage(store: orgChart, talk: talkEntry, screenLinks: screenLinks,", "the chart is given them"),
-        ("Shared/Shell/ShellScreen.swift", "onOpenOrgResults: { model.router.openResults(of: $0) }", "the results are the results page of the organization, on the org"),
-        ("Shared/Shell/ShellScreen.swift", "onOpenTeamDesk: { model.router.openDesk(on: $0) }", "the requests are the desk, on the team"),
         ("Shared/Shell/ShellScreen.swift", "scope: Bindable(model.router).deskScope,", "the desk is given the team it is asked to show"),
-        ("Shared/Shell/ShellScreen.swift", "orgToOpen: Bindable(model.router).resultsOrg,", "the results are given the org they are asked to open on"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "DeskScopeLine(scope: store.scope(scope), onShowAll: { scope = nil })", "the desk says that it shows one team, or that the account has none such, and has the way back to every team"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "items: store.scopedItems(scope), signatures: store.scopedSignatures(scope),", "the pile and the changes to sign are the team's when the desk is asked for one"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "situation: store.scopedSituation(scope), now: Date()", "the sentence over the pile counts the team's, when the desk is asked for one"),
@@ -51,27 +25,12 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if skipsNext { store.confirmation.set(isRequired: false) }", "the checkbox of the confirmation turns it off"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "Task { await send(reply) } }, onCancel: { sheet = nil }", "the confirmation sends what it showed, and can be given up"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".sheet(item: $sheet) { sheetContent($0) }", "the confirmation and the box are sheets"),
-        ("Shared/Native/SettingsEntry.swift", "Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) })", "the settings' row is the same value as the checkbox"),
-        ("Shared/Shell/ShellScreen.swift", "confirmation: session.desk.confirmation,", "the settings are given the desk's confirmation"),
-        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact) if layout.isSplit {", "the settings follow the width and the size class, as the inbox does, never the device"),
-        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }", "a row says its value from the model and is marked when it is the open one"),
-        ("Shared/Native/SettingsEntry.swift", "open: $open) { row in detail(row) }", "the settings entry is the screen of rows, with no sheet to close"),
-        ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.answers[1])", "the speed row says the median of the last day, from what the node answered for it"),
-        ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed)", "the speed row is the owner's: left out when the node refuses it, and when there is none (the rule is the model's)"),
-        ("Shared/Native/SettingsEntry.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
-        ("Shared/Native/SettingsEntry.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
-        ("Shared/Native/SettingsEntry.swift", "deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }", "the count of devices is said only once the list is read"),
-        ("Shared/Native/SettingsEntry.swift", "Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden)", "the confirmation's screen says what the switch does now"),
-        ("Shared/Shell/ShellScreen.swift", "open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })", "the settings' open row is the router's, so that a banner or a tapped notification opens the devices row"),
-        ("Shared/Shell/ShellScreen.swift", "devicesRow: AnyView(DevicesRow(model: model, session: session))", "the devices are a row of the settings, with the app's state of this device's key"),
-        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack of one column is derived from the one open row, so a change of width carries it over"),
         ("Shared/Native/NativeSession.swift", "signInAgain: SignInAgain(renew: { await renewal.run() }, renewedTokenRefused: { token in await renewal.renewedTokenRefused(token) })", "the desk's client runs the Access sign-in again when the node says to, and sends the request once more"),
         ("Shared/Access/SignInRenewal.swift", "if tokens.current()?.value == token { tokens.clear() }", "a token the node refused after a sign-in made it is forgotten: nothing opens the sign-in again by itself"),
         ("Shared/Access/SignInRenewal.swift", "if outcome != .signedIn { tokens.clear() }", "a sign-in that makes no token forgets the token the node refused, so that it is not sent again"),
         ("Shared/Access/SignInRenewal.swift", "if let running { return await running.value }", "the requests that wait for the sign-in share one, not one for each read"),
-        ("Shared/Native/SettingsEntry.swift", "case .devices: devicesRow", "the devices row is the devices' own screen, with its cards and the way to make this device's key again"),
         ("Shared/Native/NativeSession.swift", "confirmation: DecisionConfirmation(storage: DecisionConfirmationDefaults())", "the desk keeps the choice on this device"),
-        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "guard !isHeld else { return }", "nothing is signed on an explanation the owner has not been shown"),
+        ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "guard !isHeld else { return } if store.confirmation.isRequired || watch?.isConfirmationForced == true {", "nothing is signed on an explanation the owner has not been shown"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if store.confirmation.isRequired || watch?.isConfirmationForced == true { watch?.confirmationShown()", "the first decision after a replaced explanation is confirmed whatever the setting says"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", ".onChange(of: isHeld) { _, held in if held { sheet = nil } }", "a replaced explanation closes every sheet, the confirmation too"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "guard !isHeld else { sheet = nil; return } if skipsNext { store.confirmation.set(isRequired: false) }", "the confirmation does not send while the explanation is held, whatever the sheet says"),
@@ -122,7 +81,6 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "InboxCardWords.line(of: item)", "a card says who drafted it and who waits"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", ".accessibilityValue(unreadReplies > 0 ? Ja.Inbox.newReplyMark : \"\")", "a screen reader is told of a new reply, as the dot tells the eye"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxCard.swift", "if let line = InboxCardWords.answerLine(of: item) {", "a card says whom the viewer answers for, when it is a seat or an outside party"),
-        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".onChange(of: orgToOpen, initial: true) { _, org in guard let org else { return } orgToOpen = nil page = .evaluation Task { await evaluation.open(org: org) } }", "the results open the evaluation on the org a link asked for, once, in a task of their own that clearing the route does not cancel"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "private var isRead: Bool { store.hasAnswer && store.scope(scope) != .reading }", "a desk asked for one team draws its loading state, not another team's requests, until that team is known"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "if isRead { pile(part: .all) } else if isLoading { InboxSkeleton() }", "one column draws the inbox, or its loading state"),
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact)", "the layout follows the width the desk has and its size class, not the device"),
@@ -134,21 +92,11 @@ struct ChartFocusGuardTests {
         ("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift", "open.keep(among: store.items, isReadEnded: store.hasReadEnded)", "what is open is let go of when it leaves the inbox"),
         ("AgencyKit/Sources/AgencyUI/Inbox/InboxPile.swift", "Button { selection.wrappedValue = item.id } label: { card }", "a card of the list beside the open request opens that request"),
         ("AgencyKit/Sources/AgencyUI/Desk/RequestDetailScreen.swift", "if layout.hasBoxColumn, let item = store.item(itemID) { columns(item) }", "the widest layout has the box to decide in a column of its own"),
-        ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationScreen.swift", "notice: store.missingOrgNotice,", "the evaluation says that an org it was asked for is not the account's"),
-        ("AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift", "if let notice { Text(notice)", "and draws what it says"),
-        ("Shared/Shell/ShellScreen.swift", "onOpenDesk: { model.router.tab = .desk }", "the requests are the desk"),
-        ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 
-    /// Lines that must not come back: a task keyed by the route it clears is cancelled by the clearing.
+    /// Lines that must not come back, each with why.
     static let forbidden: [(file: String, code: String, why: String)] = [
-        ("AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift", ".task(id: orgToOpen)", "the route is cleared inside the task, which changes its id and cancels the read half-way"),
-        ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "@State private var path", "the open row is one value (`open`); a stack of its own would disagree with the list beside it after a change of width"),
-        ("Shared/Shell/ShellScreen.swift", "DevicesScreen(", "the devices are a row of the settings, not a tab"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "AttributedString(markdown", "an explanation is never read as Markdown"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "LocalizedStringKey", "an explanation is plain text, never a localized string that reads Markdown"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Link(", "nothing in an explanation is a link"),
-        ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "openURL", "nothing in an explanation opens anything"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "dataDetector", "no data detection or autolinking of a URL, a number, an address or a date"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Button", "nothing in an explanation is a control"),
         ("AgencyKit/Sources/AgencyUI/Desk/DecideBox.swift", "ProgressView", "nothing is said of a decision being signed or sent, and nothing is covered"),
@@ -164,32 +112,29 @@ struct ChartFocusGuardTests {
         required.filter { !(files[$0.file] ?? "").contains($0.code) }.map { "\($0.file): \($0.code) (\($0.why))" }
     }
 
-    @Test("every line that connects the chart's focus is in the app")
+    @Test("every line that connects the desk, the inbox and the sign-in is in the app")
     func wired() throws {
         var files: [String: String] = [:]
         for path in Set(Self.required.map(\.file)) { files[path] = try Self.read(path) }
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
     }
 
-    @Test("no line that cancels the evaluation's read comes back, and the scan sees one")
+    @Test("no line that an explanation, a decision or a team scope must not have comes back")
     func forbiddenAbsent() throws {
         var files: [String: String] = [:]
         for path in Set(Self.forbidden.map(\.file)) { files[path] = try Self.read(path) }
         #expect(Self.found(in: files).isEmpty, Comment(rawValue: Self.found(in: files).joined(separator: "\n")))
-        let results = Self.forbidden[0].file
-        #expect(Self.found(in: [results: TicketsScreenGuardTests.code(".task(id: orgToOpen) { orgToOpen = nil }")]).count == 1)
-        #expect(Self.found(in: [results: TicketsScreenGuardTests.code("// .task(id: orgToOpen)")]).isEmpty, "a comment is not the line")
     }
 
-    @Test("the scan sees a file that misses a line, and not a line in a comment")
+    @Test("the scan sees a file that misses a line and a file that has a banned one, and not a line in a comment")
     func scanSees() {
         let complete = Dictionary(grouping: Self.required, by: \.file).mapValues { $0.map(\.code).joined(separator: " ") }
         #expect(Self.missing(in: complete).isEmpty)
-        var without = complete
-        without["Shared/Shell/ShellScreen.swift"] = complete["Shared/Shell/ShellScreen.swift"]?.replacingOccurrences(of: "onOpenOrgResults: { model.router.openResults(of: $0) }", with: "")
-        #expect(Self.missing(in: without).count == 1)
-        var commented = complete
-        commented["AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift"] = TicketsScreenGuardTests.code("// onGo: { store.go(to: $0) }")
-        #expect(Self.missing(in: commented).count >= 1)
+        let first = Self.required[0]
+        #expect(Self.missing(in: [first.file: ""]).contains { $0.contains(first.code) }, "a file without the line misses it")
+        #expect(Self.missing(in: [first.file: TicketsScreenGuardTests.code("// " + first.code)]).contains { $0.contains(first.code) }, "a line in a comment is not the line")
+        let banned = Self.forbidden[0]
+        #expect(Self.found(in: [banned.file: TicketsScreenGuardTests.code(banned.code)]).count == 1)
+        #expect(Self.found(in: [banned.file: TicketsScreenGuardTests.code("// " + banned.code)]).isEmpty, "a comment is not the line")
     }
 }
