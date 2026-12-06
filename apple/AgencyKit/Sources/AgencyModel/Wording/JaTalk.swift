@@ -101,6 +101,7 @@ extension Ja {
             public static let sending = Ja.Outbox.sending
             public static func retrying(nextInSeconds seconds: Int) -> String { Ja.Outbox.retrying(nextInSeconds: seconds) }
             public static func failed(_ reason: String) -> String { "送れませんでした: \(reason)" }
+            public static let unreachable = "送れませんでした。ホームノードに届きません。"
             public static let heading = "送信中のメッセージ"
             public static let discardExplain = "破棄すると、メッセージは会話に戻り、書き直せます。"
             public static let notKept = "このアプリにメッセージを残せなかったため、送っていません。もう一度お試しください。"
