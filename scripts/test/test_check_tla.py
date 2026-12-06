@@ -40,7 +40,7 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
             for directory, module, other in check_tla.MODELS:
                 source = check_tla.SPEC_ROOT / directory
                 place = root / directory
-                place.mkdir(exist_ok=True)
+                place.mkdir(parents=True, exist_ok=True)
                 (place / f"{module}.tla").write_text((source / f"{module}.tla").read_text())
                 breaks_file = "breaks.json" if other == module else f"{other}.breaks.json"
                 breaks = json.loads((source / breaks_file).read_text())
@@ -53,6 +53,11 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
                  mock.patch.object(check_tla, "tlc", fake_tlc), \
                  mock.patch.object(sys, "argv", ["check_tla.py"]):
                 return check_tla.main()
+
+    def test_every_android_configuration_is_checked(self):
+        # A model left out of MODELS is never run, and its absence reads as a pass.
+        listed = {check_tla.SPEC_ROOT / directory / f"{config}.cfg" for directory, _, config in check_tla.MODELS}
+        self.assertEqual(set(check_tla.SPEC_ROOT.glob("android-*/**/*.cfg")) - listed, set())
 
     def test_the_configs_as_they_are_pass(self):
         self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), 0)

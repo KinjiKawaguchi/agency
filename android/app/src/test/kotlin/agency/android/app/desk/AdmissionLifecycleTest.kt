@@ -43,6 +43,21 @@ class AdmissionLifecycleTest {
         assertTrue(forgotten.isEmpty())
     }
 
+    @Test fun expiredSignInKeepsTheSessionAndNeverOffersDiscard() = runTest(dispatcher) {
+        model.connect(origin); advanceUntilIdle()
+        val entry = node.snapshot.entries().first()
+        model.open(entry)
+        node.onInbox = { throw NodeFailure(Failure.NOT_ADMITTED) }
+        opening = { throw NodeFailure(Failure.NOT_ADMITTED) }
+        model.refresh(); advanceUntilIdle()
+        assertEquals(2, openings)
+        assertEquals(origin, model.state.value.address)
+        assertEquals(entry.key, model.state.value.selected)
+        assertTrue(model.state.value.read is Reading.Unreadable)
+        assertTrue(forgotten.isEmpty())
+        assertNull(model.departure.state.value)
+    }
+
     @Test fun unrelatedReadFailureDoesNotLaunchSignIn() = runTest(dispatcher) {
         model.connect(origin); advanceUntilIdle()
         node.onInbox = { throw NodeFailure(Failure.TRANSPORT) }

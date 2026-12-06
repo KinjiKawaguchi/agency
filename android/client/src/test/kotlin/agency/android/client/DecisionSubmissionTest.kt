@@ -64,11 +64,9 @@ class DecisionSubmissionTest {
         }
     }
 
-    @Test fun aRetryAfterOfWholeSecondsReachesTheReplyAndAnythingElseDoesNot() {
-        for ((header, seconds) in listOf("30" to 30L, " 7 " to 7L, "0" to 0L, "3600" to 3600L, null to null, "" to null,
-            "-1" to null, "1.5" to null, "Wed, 21 Oct 2026 07:28:00 GMT" to null, "1234567890" to null)) {
-            val reply = node { NodeResponse(503, "", header) }.sendDecision(input)
-            assertEquals(header.toString(), seconds, reply.retryAfterSeconds)
+    @Test fun theWaitTheNodeAskedForReachesTheReply() {
+        for (seconds in listOf(30L, 0L, 3600L, null)) {
+            assertEquals(seconds.toString(), seconds, node { NodeResponse(503, "", seconds) }.sendDecision(input).retryAfterSeconds)
         }
     }
 
