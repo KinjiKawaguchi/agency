@@ -32,6 +32,8 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(icons), ...native[language],
     'nav.inbox': nav.desk, 'nav.talk': nav.talk,
     'conversation.readFailed': talk.readFailed,
+    // What a composer says when the text holds a character it cannot send (`messageTextProblem` in the client module, HIDDEN).
+    'composer.hidden': talk.composer.hidden,
     ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
     earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
