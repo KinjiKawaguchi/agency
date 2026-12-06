@@ -270,6 +270,7 @@ capabilities! {
     SignOut "signOut" Feature r#"`signOut` in `GET /api/about`: where a person signs out of the node's host name, by the sign-in the node is set up with (Cloudflare Access's `/cdn-cgi/access/logout`, or the gateway's sign-out that `oidc.signOutUrl` names), and absent when it has none (see "Discovery" in protocol.md). A client draws a sign-out only where the node says one; toward a node that does not list it, it cannot tell, and draws Access's path as before."#;
     TargetChanges "targetChanges" Feature r#"The owner's app sets, changes or takes out a unit's target (`units[].targets`): `POST /api/orgs/<org>/units/<unit>/targets` and `POST …/targets/clear`, which the root's node holds for `agency root-sign` as it does an aim (see "A target, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `unitTargets`, which says that every node of the org reads targets in a version."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
+    TeamTalkCustody "teamTalkCustody" SignedField r#"`units[].team.talk.custody`: which devices may write to a team's agents, `["hardware"]` or `["hardware", "browser"]`, set by the root key alone and read by the team's node and its harness (see "Who may write to a team's agents" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
     UnitBudgetChanges "unitBudgetChanges" Feature r#"The owner's app sets, changes or takes away a unit's weekly budget (`units[].weeklyBudgetUsd`): `POST /api/orgs/<org>/units/<unit>/budget` and `POST …/budget/clear`, which the root's node holds for `agency root-sign` as it does a target (see "A unit's budget, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `unitBudgets` of every node of the org."#;
     UnitBudgets "unitBudgets" SignedField r#"`units[].weeklyBudgetUsd`: the weekly budget of a unit that has no plan, in an org written in units (see "Org definition" in protocol.md), and how this week stands against the budgets of the units: `GET /api/orgs/<org>/budget`. The root's node sets one only when every node of the org lists it."#;
@@ -312,6 +313,13 @@ impl Capability {
         }
         if definition.units.iter().any(|unit| !unit.targets.is_empty()) {
             used.insert(Capability::UnitTargets);
+        }
+        if definition
+            .units
+            .iter()
+            .any(|unit| unit.team.as_ref().is_some_and(|team| team.talk.is_some()))
+        {
+            used.insert(Capability::TeamTalkCustody);
         }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
@@ -480,6 +488,8 @@ mod tests {
         ("units[].head", Capability::UnitShape),
         ("units[].team", Capability::UnitShape),
         ("units[].team.node", Capability::UnitShape),
+        ("units[].team.talk", Capability::TeamTalkCustody),
+        ("units[].team.talk.custody", Capability::TeamTalkCustody),
         ("units[].weeklyBudgetUsd", Capability::UnitBudgets),
         ("units[].plan", Capability::UnitShape),
         ("units[].plan.aims", Capability::UnitShape),
@@ -784,6 +794,11 @@ mod tests {
             "a definition with a target needs every node to read targets"
         );
         assert!(!used("orgInUnits").contains(&Capability::UnitTargets));
+        assert!(
+            used("orgWithTeamTalk").contains(&Capability::TeamTalkCustody),
+            "a team that says who may write to its agents needs every node to read it"
+        );
+        assert!(!used("orgInUnits").contains(&Capability::TeamTalkCustody));
         assert_eq!(
             used("orgWithOutcomes"),
             BTreeSet::from([

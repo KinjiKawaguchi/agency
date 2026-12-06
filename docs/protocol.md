@@ -112,7 +112,7 @@ A definition can also be written in **units** (`"shape": 2`, capability `unitSha
   "head": "lead",
   "units": [{ "id": "dev", "label": "Development", "head": "owner" },
             { "id": "app", "label": "app", "parent": "dev", "head": "lead", "team": { "node": "https://alice.example" } },
-            { "id": "ios", "label": "iOS", "parent": "app", "team": { "node": "https://host.example" },
+            { "id": "ios", "label": "iOS", "parent": "app", "team": { "node": "https://host.example", "talk": { "custody": ["hardware"] } },
               "plan": { "allocation": { "newFeature": 40, "improvement": 20, "maintenance": 20, "debt": 15, "incident": 5 }, "weeklyBudgetUsd": 200 } }],
   "agents": [{ "id": "lead", "label": "Lead", "unit": "dev" }],
   "people": [{ "id": "owner", "label": "Alice", "account": "alice", "publicKey": "...", "unit": "dev", "role": "member" },
@@ -122,7 +122,7 @@ A definition can also be written in **units** (`"shape": 2`, capability `unitSha
 }
 ```
 
-- **Units.** `units[]` takes the place of `departments` and `teams`: `{ id, label, parent?, head?, team?: { node }, plan? }`. `team` says a harness runs the unit, on that node, which makes it a team; `plan` is allowed only beside it. Units nest by `parent`, never under themselves and at most 16 deep; ids are one namespace, so a team keeps its id when the org moves to units and is still addressed as `<org>/<unit id>`. At most 200 units.
+- **Units.** `units[]` takes the place of `departments` and `teams`: `{ id, label, parent?, head?, team?: { node, talk? }, plan? }`. `team` says a harness runs the unit, on that node, which makes it a team; `plan` is allowed only beside it. `team.talk` says which devices may write to the team's agents (see "Who may write to a team's agents"). Units nest by `parent`, never under themselves and at most 16 deep; ids are one namespace, so a team keeps its id when the org moves to units and is still addressed as `<org>/<unit id>`. At most 200 units.
 - **Agents.** `agents[]` is `{ id, label, unit? }`: no key, no account, no devices. An agent is never a member, so it signs and answers nothing. Which harness runs it is the node's configuration (the team's `people` map). At most 500.
 - **People and seats** sit in a unit with `unit` (in place of `department`). The ids of people, the seats they took, seats, externals and agents are one namespace.
 - **Heads.** A unit's `head`, and the org's `head` (left out: the root's person), name a person or an agent; one may head several units. **A head holds no authority**: no check of a signature, a write, a read, a join, a claim or a decision reads it (a test reads the sources for it). Whom one reports to is worked out, never stored: the head of one's unit, for that unit's head the nearest head above, then the org's head, who reports to no one.
@@ -170,7 +170,7 @@ The root delegates a unit to a person, whose key then signs the changes below th
 - **A unit-signed version** names `unit` beside its signature. `signer` is the delegation's `account`, read from the version before, never from the version itself. The signature is the delegation's key over the `org-unit` text. The mark is the sequencer key of the version before over the `org-sequence` text, where `digest` is the version's digest without its mark. The version's own digest, which the next version's `prev` names, covers `unit` and the mark.
 - **What it may change**, all strictly below the unit (the unit itself never changes):
   - units below that are not teams: added, removed, relabeled, moved within the subtree, and their heads, who are people or agents of the subtree. **Their weekly budgets are the root's**: the key adds a unit with none, and gives, changes or takes away none, and removes no unit that has one (every unit's `weeklyBudgetUsd` is as it was);
-  - a team unit below: moved within the subtree only, with the same `team` and `plan`;
+  - a team unit below: moved within the subtree only, with the same `team` (its `talk` too) and `plan`;
   - agents in the subtree: added, removed, relabeled, moved within it;
   - the unit of a person already in the subtree, moved within it.
   Everything else is as it was, compared with the allowed parts left out: seats and external parties too, even in the subtree, and every unit's `targets`, so a unit below that has a target is not removed either. So a field added later is fixed for a unit's key unless this list names it. The subtree keeps within the delegation's quotas.
@@ -202,7 +202,7 @@ The root may delegate a unit to an agent of it instead of a person, so that the 
 - **What the check answers.** Every node compares the version with the one before, before it takes the version. The answer is *marked* (visible and undoable), *arming* or *refused*. A version is taken only when it is marked and the sequencer key marked it: a node refuses a version of this key that is arming, whoever marked it.
 - **Visible and undoable, inside the reach** (marked at once, and told to the owner):
   - agents: added (with `addedBy`), removed, renamed, moved;
-  - units and teams below the unit: added (with `addedBy`), renamed, moved (to another team too), removed, and a team's `plan` and `node` (set, changed or taken away, a team added with one too): the nodes the teams run on are the key's to move within its reach, and the notice leads with them ("What the owner is told");
+  - units and teams below the unit: added (with `addedBy`), renamed, moved (to another team too), removed, and a team's `plan` and `node` (set, changed or taken away, a team added with one too), never its `talk` (below): the nodes the teams run on are the key's to move within its reach, and the notice leads with them ("What the owner is told");
   - a person's place, and who heads a unit, and the removal of a person or of a device;
   - the targets of the units below;
   - budgets: lowered, or raised while the total of the subtree stays within `weeklyBudgetCeilingUsd`: a raise past it is refused, and a version never raises a total that is already past it;
@@ -218,6 +218,7 @@ The root may delegate a unit to an agent of it instead of a person, so that the 
   - **`revoked`**: a delegated version neither adds a key to it nor takes one out, so a removed person's keys stay as they were and a take-back brings them back without enrolling again;
   - **the owner's own membership and devices, and every place the owner's member id appears**: the owner's record, every `head` that names the owner, and every relay or answerer list that names the owner, are as they were;
   - every person's account, role and keys: a delegated version moves a person, and removes one, and changes no more of them;
+  - **who may write to a team's agents** (`units[].team.talk`): a team the version keeps or adds says what it said before, so an added team says nothing, and no agent's key lets more devices write to agents, its own among them;
   - **its own delegation and every delegation above it** (holder, key, reach, ceiling, limits and `until`: a holder can neither widen nor extend its own, nor drop its end), the delegated unit's own record, and everything outside its reach.
 - **Also refused:**
   - the holder, or the head of the delegated unit, removed or moved out of the reach;
@@ -535,6 +536,16 @@ A member writes to an agent of a team from a client, and the agent's reply comes
 **Removed agents.** A participant of a team this node runs is an agent of the org through the team's `people`: a runtime name mapped to an org id (`RelayTechLead` to `relaytechlead`; the names are matched through that map, never by comparing a name with an id or by case). The participant is *removed* when the map names it and the definition this node holds has that id neither as an agent nor as a person. A node does nothing at the moment of the removal; it reads the definition at each use. For a removed participant: a member's message and an agent message for it are refused as for a participant the runtime does not offer (404, "no agent of this team takes messages at that target"); a queued agent message that it wrote, or that is for it, is refused at the next pass of "Told again" with "the agent that wrote it is no longer in the org" or "the agent it is for is no longer in the org". A participant no `people` entry names is left alone, and so is a team this node does not run, or an org whose definition it cannot read: nothing is ended on a guess. A key granted to a participant is not ended by the org: a name in `people` is a member's and holds no key (a call with one is refused), and any other name is a runtime name the org's ids do not reach, so the key ends by `agent-key revoke` or by its expiry.
 
 Who may write, where a message goes, and how the reply comes back are added with the routes that carry them (agency#808). The vectors `message` and `messageWithReply` pin the signed text.
+
+### Who may write to a team's agents (`units[].team.talk`)
+
+A message's words become instructions to an agent, so the org says which keys may sign them, in the definition: the team's node and its harness then read one setting, each can check it against the org's root key, and a change takes effect at the next read of the definition, with no restart (agency#2736).
+
+- **The setting.** `units[].team.talk.custody` is `["hardware"]` or `["hardware", "browser"]`: each custody once, in rank order. `hardware` is always there, so a setting never shuts out the owner's phone, and `file` never is, since any process of the operating-system account that holds a key in a file can sign with it. A definition with any other list is refused. Left out, the team takes messages from `hardware` only. `check_talk_custody` in `agency-proto` is the one check.
+- **Who sets it.** The root key alone. A unit's key keeps a team below as it was, `talk` included (see "A unit's own key"), and an agent's key changes no team's `talk` and adds no team with one (see "An agent-held delegation").
+- **A change that lets browsers write waits for the owner's presence.** The root's node holds such a change for `agency root-sign` whatever its root key asks (`talk_custody_needs_presence` in `agency-proto` is the one rule), so a browser key, with which a person may be signed in, never widens who writes to agents. Taking browsers out needs nothing more than the change itself.
+- **A definition written with departments and teams** has no place for it: `teams[].talk` is an unknown field there, and refused. The teams of such an org take the setting of their node and their harness, `hardware` only unless their owner set more (see `docs/talk.md`).
+- **The capability `teamTalkCustody`**: the root signs a version that carries `talk` only when every node of the org lists it, since an older node refuses a field it does not know. The vector `orgWithTeamTalk` pins a version whose team `ios` lets browsers write.
 
 ### The list of conversations: the last line, new replies, and a search
 
