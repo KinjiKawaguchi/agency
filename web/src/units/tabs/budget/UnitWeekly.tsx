@@ -21,7 +21,7 @@ export function UnitWeekly(props: TabProps) {
   const cap = row.capUsd === undefined ? undefined : money(row.capUsd)
   const difference = row.capUsd === undefined ? undefined : row.spentUsd - row.capUsd
   const excess = difference !== undefined && difference > 0 && money(difference) !== '$0' ? money(difference) : undefined
-  return <section className="budget-section"><div className="budget-heading"><h3>{t.unitBudget.weekly}</h3><BudgetActions {...props} budgets={data.data} /></div>
+  return <BudgetActions {...props} budgets={data.data}>{controls => <section className="budget-section"><div className="budget-heading"><h3>{t.unitBudget.weekly}</h3>{controls.heading}</div>
     <p className="muted">{t.unitBudget.since(fmt.shortDate(data.data.weekStart))}</p>
     {cap === undefined ? <p className="muted">{t.unitBudget.noBudget}</p> : null}
     {row.partial === true ? <p>{t.unitBudget.partial}</p> : null}
@@ -35,5 +35,5 @@ export function UnitWeekly(props: TabProps) {
         : <p>{t.unitBudget.remaining(money(Math.max(0, row.capUsd - row.spentUsd)))}</p>}
       {row.state === 'over' ? <div className="budget-notice"><strong>{t.unitBudget.overSpend}</strong><p>{t.unitBudget.overSpendDetail(cap, spent)}</p></div> : null}
     </>}
-  </section>
+  </section>}</BudgetActions>
 }
