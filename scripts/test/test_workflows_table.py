@@ -1,4 +1,4 @@
-"""The README of .github/workflows lists every workflow with its triggers (agency#1838)."""
+"""docs/ci-workflows.md lists every workflow of .github/workflows with its triggers (agency#1838)."""
 
 from __future__ import annotations
 
@@ -9,13 +9,15 @@ from pathlib import Path
 
 import yaml
 
-WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / '.github' / 'workflows'
+TABLE_FILE = ROOT / 'docs' / 'ci-workflows.md'
 ROW = re.compile(r'^\|\s*`([^`|]+\.yml)`\s*\|([^|]*)\|([^|]*)\|\s*$')
 EVENT = re.compile(r'`([a-z_]+)`')
 
 
 def rows(readme: str) -> dict[str, tuple[set[str], str]]:
-    """The table of the README: for each workflow file, the events of its triggers cell and the text of what it does."""
+    """The table of the file: for each workflow file, the events of its triggers cell and the text of what it does."""
     found: dict[str, tuple[set[str], str]] = {}
     for line in readme.splitlines():
         row = ROW.match(line)
@@ -35,12 +37,12 @@ def events_of(path: Path) -> set[str]:
 def problems(readme: str, directory: Path) -> list[str]:
     table = rows(readme)
     files = {path.name: path for path in directory.glob('*.yml')}
-    found = [f'{name} has no row in the README' for name in sorted(files) if name not in table]
-    found += [f'the README has a row for {name}, which is not a workflow here' for name in sorted(table) if name not in files]
+    found = [f'{name} has no row in docs/ci-workflows.md' for name in sorted(files) if name not in table]
+    found += [f'docs/ci-workflows.md has a row for {name}, which is not a workflow here' for name in sorted(table) if name not in files]
     for name in sorted(files.keys() & table.keys()):
         events, what = table[name]
         if events != events_of(files[name]):
-            found.append(f'{name}: the README says {sorted(events)}, the file has {sorted(events_of(files[name]))}')
+            found.append(f'{name}: docs/ci-workflows.md says {sorted(events)}, the file has {sorted(events_of(files[name]))}')
         if not what:
             found.append(f'{name} has a row that says nothing of what it does')
     duplicated = [name for name in sorted(table) if len(re.findall(rf'^\|\s*`{re.escape(name)}`', readme, re.M)) > 1]
@@ -57,7 +59,7 @@ TABLE = '| Workflow | Triggers | What it does |\n| --- | --- | --- |\n'
 
 class WorkflowsReadmeTest(unittest.TestCase):
     def test_every_workflow_has_a_row_with_its_triggers_and_no_row_is_for_a_missing_file(self) -> None:
-        self.assertEqual(problems((WORKFLOWS / 'README.md').read_text(), WORKFLOWS), [])
+        self.assertEqual(problems(TABLE_FILE.read_text(), WORKFLOWS), [])
 
     def test_a_workflow_with_no_row_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -65,14 +67,14 @@ class WorkflowsReadmeTest(unittest.TestCase):
             write(directory, 'a.yml', CALLED)
             write(directory, 'b.yml', CALLED)
             readme = TABLE + '| `a.yml` | `workflow_call`, `workflow_dispatch` | Does a. |\n'
-            self.assertEqual(problems(readme, directory), ['b.yml has no row in the README'])
+            self.assertEqual(problems(readme, directory), ['b.yml has no row in docs/ci-workflows.md'])
 
     def test_a_row_for_a_file_that_is_not_there_is_found(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
             write(directory, 'a.yml', CALLED)
             readme = TABLE + '| `a.yml` | `workflow_call`, `workflow_dispatch` | Does a. |\n| `gone.yml` | `push` | Was here. |\n'
-            self.assertEqual(problems(readme, directory), ['the README has a row for gone.yml, which is not a workflow here'])
+            self.assertEqual(problems(readme, directory), ['docs/ci-workflows.md has a row for gone.yml, which is not a workflow here'])
 
     def test_triggers_that_differ_from_the_file_are_found_whichever_way(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -80,7 +82,7 @@ class WorkflowsReadmeTest(unittest.TestCase):
             write(directory, 'a.yml', CALLED)
             for cell, said in (('`workflow_call`', ['workflow_call']), ('`workflow_call`, `workflow_dispatch`, `push`', ['push', 'workflow_call', 'workflow_dispatch'])):
                 readme = TABLE + f'| `a.yml` | {cell} | Does a. |\n'
-                self.assertEqual(problems(readme, directory), [f"a.yml: the README says {said}, the file has ['workflow_call', 'workflow_dispatch']"])
+                self.assertEqual(problems(readme, directory), [f"a.yml: docs/ci-workflows.md says {said}, the file has ['workflow_call', 'workflow_dispatch']"])
 
     def test_the_triggers_of_a_file_are_read_in_each_form_yaml_allows(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

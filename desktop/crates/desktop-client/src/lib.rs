@@ -13,6 +13,7 @@ pub use about::{About, Compatibility};
 pub use error::{Error, Result};
 pub use identity::{CLIENT_API, ClientIdentity, Platform};
 pub use origin::NodeOrigin;
+pub use printable::{printable, printable_text};
 pub use signed_in::{MAX_TOKEN_BYTES, SignedInTransport, TOKEN_HEADER, Token};
 pub use transport::{
     DevelopmentTransport, MAX_RESPONSE_BYTES, ReadResponse, ReadRoute, ReadTransport,
