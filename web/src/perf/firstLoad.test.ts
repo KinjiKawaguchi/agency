@@ -9,12 +9,10 @@ import { dirname, join, normalize, relative } from 'node:path'
 const SCREEN_FOLDERS = ['overview', 'people', 'costs', 'evaluation', 'outcomes', 'members', 'history', 'live', 'metrics', 'tickets']
 const ALLOWED = [
   'evaluation/periods.ts',
-  'outcomes/useOutcomesAccess.ts',
   'people/Face.tsx',
   'people/identity.ts',
   'people/state.ts',
   'people/viewer.ts',
-  'tickets/useTicketsAccess.ts',
 ]
 
 const SRC = join(process.cwd(), 'src')

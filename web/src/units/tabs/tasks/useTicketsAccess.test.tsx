@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
-import { createQueryClient } from '../app/queryClient'
-import { createMockNode } from '../mock/node'
+import { createApiClient } from '../../../api/client'
+import { ApiProvider } from '../../../api/context'
+import { createQueryClient } from '../../../app/queryClient'
+import { createMockNode } from '../../../mock/node'
 import { useTicketsAccess } from './useTicketsAccess'
 
 type Node = ReturnType<typeof createMockNode>
