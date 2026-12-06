@@ -87,6 +87,32 @@ describe('the owner’s history, in the settings', () => {
     expect(screen.queryByText(/^Could not read later versions/)).not.toBeInTheDocument()
   })
 
+  it('says the list could not be read, in place, when the owner’s test passed and the first page did not', async () => {
+    const node = createTestNode({ history: 3 })
+    const isFirstPage = (request: Request): boolean => isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.get('limit') === String(HISTORY_PAGE)
+    const client = createApiClient((request) => (isFirstPage(request) ? refused(403)() : node.handle(request)))
+    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(versionsShown()).toHaveLength(0)
+    expect(historyRow()).toBeInTheDocument()
+  })
+
+  it('draws a bar, and no alert, while the first page is read', async () => {
+    const node = createTestNode({ history: 3 })
+    const isFirstPage = (request: Request): boolean => isHistory(request) && new URL(request.url, 'http://mock.local').searchParams.get('limit') === String(HISTORY_PAGE)
+    let asked = 0
+    const client = createApiClient((request) => {
+      if (!isFirstPage(request)) return node.handle(request)
+      asked += 1
+      return new Promise<Response>(() => undefined)
+    })
+    renderApp({ path: '/settings?item=history', node, client, enrolled: true })
+    await vi.waitFor(() => expect(asked).toBeGreaterThan(0))
+    expect(document.querySelector('.skeleton, [aria-busy="true"]')).not.toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(versionsShown()).toHaveLength(0)
+  })
+
   it('is a row of the organization section of the settings for the owner, and no longer an entry of the menu', async () => {
     renderApp({ path: '/settings?item=history', node: createTestNode({ history: 3 }), enrolled: true })
     await screen.findByText('Version 3')
