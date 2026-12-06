@@ -14,6 +14,8 @@ extension Ja {
             if seconds <= 1 { return "まだ送れていません。まもなく再送します。" }
             return "まだ送れていません。次の再送は " + (seconds < 60 ? "1 分以内" : "\((seconds + 30) / 60) 分後") + " です。"
         }
-        public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"
+        /// What a decision says when it could not be signed because the sign-in ended: nothing was signed, kept or sent, so it does not promise a send (the web's
+        /// `decided.signInEnded` is for a decision that is kept and waits). The first sentence is the web's.
+        public static let signInEndedUnsent = "サインインが切れています。何も送っていません。サインインし直して、もう一度決定してください。"
     }
 }
