@@ -523,6 +523,9 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             ..one.clone()
         };
         node.store().put_pending_root(&marked)?;
+        if let RootChange::Join { request } = &one.change {
+            crate::invites::end_links_of_taken_seat(node, org, &request.body.code)?;
+        }
         crate::orgs::publish(node, doc)?;
         settle(node, one, Some(doc.body.version))?;
         if let Some((seat, key)) = claimed {

@@ -174,6 +174,7 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
     // Otherwise the invite is used only once the root has signed, so a join refused at signing keeps it. The
     // write lock is held throughout, so no other join with the same invite comes in between.
     let doc = sign(node, body)?;
+    end_links_of_taken_seat(node, org, &request.code)?;
     use_invite()?;
     publish(node, &doc)?;
     Ok(RootAnswer::Signed(Box::new(doc)))
@@ -246,6 +247,16 @@ pub(crate) fn joined_body(
         body.validate().map_err(Error::bad_request)?;
     }
     Ok(body)
+}
+
+/// A join with a seat invite takes the seat: the claim links made for it end, as for a seat that is removed. Called
+/// once the root has signed the version that takes it and before it is published.
+pub(crate) fn end_links_of_taken_seat(node: &Node, org: &Id, code: &str) -> Result<()> {
+    let record = node.store().load_invite(&code_digest(code));
+    match record.and_then(|record| record.seat) {
+        Some(seat) => crate::claims::end_for_seat(node, org, &seat),
+        None => Ok(()),
+    }
 }
 
 /// Takes the seat out of the definition and gives it back.
