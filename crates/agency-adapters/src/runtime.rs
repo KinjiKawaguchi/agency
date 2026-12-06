@@ -23,9 +23,10 @@ use agency_proto::metrics::SeriesKind;
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::{PriorityChoice, PRIORITIZE_OP};
 use agency_proto::runtime::{
-    Decided, Describe, RuntimeError, ACTIVITY_OP, PARTICIPANT_METRICS_OP, TICKETS_OP,
+    Decided, Describe, RuntimeError, ACTIVITY_OP, MEMBERS_OP, PARTICIPANT_METRICS_OP, TICKETS_OP,
     TOKEN_USAGE_OP,
 };
+use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::talk_settings::TALK_SETTINGS_OP;
 use agency_proto::tickets::Tickets;
 use agency_proto::view::{LeftOut, Request};
@@ -680,6 +681,20 @@ impl TeamRuntime for CommandRuntime {
             result
         };
         self.inner.usage.get(team, days, run).await
+    }
+
+    /// Called only if the runtime listed `members` in `describe`; otherwise 404. Who runs now is not kept: each read
+    /// asks the runtime.
+    async fn members(&self, team: &HostedTeam) -> Result<RuntimeMembers, RuntimeError> {
+        if !self.inner.described(team).await?.supports(MEMBERS_OP) {
+            return Err(RuntimeError {
+                status: 404,
+                message: "the team runtime does not report its members".into(),
+            });
+        }
+        let result = call(&team.runtime, &request(team, RuntimeCall::Members)).await;
+        self.inner.observe(team, &result);
+        result
     }
 
     /// Called only if the runtime listed `participantMetrics` in `describe`; otherwise 404. Kept for each
