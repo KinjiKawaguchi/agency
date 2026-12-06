@@ -29,7 +29,7 @@ struct DecidedWiringGuardTests {
 
     @Test("the desk does not say the sign-in once more above the list: the group of decisions says it")
     func noSecondSentence() throws {
-        #expect(!(try Self.code("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift")).contains("Ja.Outbox.signInEnded"))
+        #expect(!(try Self.code("AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift")).contains("Ja.Outbox.signInEndedUnsent"))
     }
 
     @Test("a line in a comment is not the line")

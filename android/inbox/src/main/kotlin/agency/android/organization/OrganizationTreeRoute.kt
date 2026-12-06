@@ -6,6 +6,7 @@ import agency.android.client.node.NodeClient
 import agency.android.client.node.NodeFailure
 import agency.android.client.organization.*
 import androidx.compose.runtime.*
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.*
 
 internal data class OrganizationTreeSource(val organizations: List<OrganizationRef>, val chart: (String) -> ChartRead)
@@ -16,16 +17,18 @@ fun OrganizationTreeRoute(client: NodeClient, onSelect: ((String, String) -> Uni
     OrganizationTreeRoute(client, client::organizations, onSelect)
 }
 
-/** The host changes session when its admission is replaced or disconnected. */
+/** The host changes session when its admission is replaced or disconnected. `reads` is where the blocking reads run. */
 @Composable
-fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: ((String, String) -> Unit)?) {
+fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: ((String, String) -> Unit)?,
+    reads: CoroutineContext = Dispatchers.IO) {
     key(session) {
-        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect)
+        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect, reads)
     }
 }
 
 @Composable
-internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, onSelect: ((String, String) -> Unit)?) {
+internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, onSelect: ((String, String) -> Unit)?,
+    reads: CoroutineContext = Dispatchers.IO) {
     val scope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
     var source by remember { mutableStateOf<OrganizationTreeSource?>(null) }
@@ -38,12 +41,12 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
         read = Reading.Complete(branches)
     }
     suspend fun readOne(current: OrganizationTreeSource, org: String) {
-        val answer = withContext(Dispatchers.IO) { current.chart(org) }
+        val answer = withContext(reads) { current.chart(org) }
         update(org, Reading.Complete(answer))
     }
     LaunchedEffect(attempt) {
         read = Reading.Loading
-        val current = try { withContext(Dispatchers.IO) { load() } }
+        val current = try { withContext(reads) { load() } }
             catch (_: NodeFailure) { read = Reading.Unreadable(listOf(Failure("organization read failed"))); return@LaunchedEffect }
         source = current
         read = Reading.Complete(current.organizations.map { OrganizationBranch(it, Reading.Loading) })

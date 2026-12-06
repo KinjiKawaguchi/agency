@@ -1,12 +1,17 @@
 //! The reads of the attachments ("When it is read, and what is kept" of "Plugins" in docs/protocol.md). The node reads
 //! an attachment of a plugin that is on when it is made and then every `everySeconds`, and a failed read again no
-//! sooner than that and never within 5 minutes; the reads of one pass start a
-//! second apart. Before a read the plugin's settings and limits are checked against its current describe: one that
-//! no longer fits them is not run, and its attachment is `settingsChanged` until the owner attaches it again (or
-//! corrects the entry). A read that fails describes the plugin again. The last good answer of each attachment is kept
-//! on disk, and a failure never replaces it; what the node knows of the failures and of when each read ended is kept in
-//! memory only, so a restart reads an attachment again once its kept answer is `everySeconds` old.
+//! sooner than that and never within 5 minutes. The floor holds however the attachment is made: a read that ran the
+//! plugin's command (its describe or its read) for an org and a unit holds back the next one for 5 minutes, also when
+//! the attachment was made again or taken away and made again since. Each read is a task of its own, so a slow plugin
+//! delays only its own reads; an attachment is never read twice at once, and the reads of a node start at least a
+//! second apart. Before a read the plugin's settings and limits are checked against its current describe: one that no
+//! longer fits them is not run, and its attachment is `settingsChanged` until the owner attaches it again (or corrects
+//! the entry). A read that fails describes the plugin again, unless it described it already. The last good answer of
+//! each attachment is kept on disk, and a failure never replaces it, nor does the answer of a read of an attachment
+//! made again or taken away while it ran; what the node knows of the reads is in memory only (`readings`), so a restart
+//! reads an attachment again once its kept answer is `everySeconds` old, and one with none at once.
 use super::described::describe_again;
+use super::readings::{BeingRead, LastRead};
 use super::specs::fits;
 use super::{names_unit, PluginState};
 use crate::config::PluginConfig;
@@ -15,12 +20,12 @@ use crate::node::Node;
 use crate::ports::PluginRunner;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::plugin::{
-    PluginAttachment, ReadAnswer, ReadRequest, UnreadableReason, MIN_EVERY_SECONDS,
+    Description, PluginAttachment, ReadAnswer, ReadRequest, UnreadableReason, MIN_EVERY_SECONDS,
 };
 use agency_proto::{Id, Timestamp};
+use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::Arc;
 
 /// An attachment's last good answer, as the node keeps it: what the plugin answered and when it was read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,70 +53,40 @@ impl AttachmentOf {
     }
 }
 
-/// How the last read of an attachment since the node started ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LastRead {
-    pub ended: OffsetDateTime,
-    /// None when it gave a good answer.
-    pub failure: Option<UnreadableReason>,
-}
-
-/// The last read of each attachment since the node started, in memory.
-#[derive(Default)]
-pub struct Readings(Mutex<HashMap<AttachmentOf, LastRead>>);
-
-impl Readings {
-    pub fn last(&self, attachment: &AttachmentOf) -> Option<LastRead> {
-        self.lock().get(attachment).copied()
-    }
-
-    fn set(&self, attachment: AttachmentOf, last: LastRead) {
-        self.lock().insert(attachment, last);
-    }
-
-    /// Forgets the reads of an attachment that was made again or taken away, so that one made again is read at once.
-    pub(super) fn forget(&self, attachment: &AttachmentOf) {
-        self.lock().remove(attachment);
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<AttachmentOf, LastRead>> {
-        self.0
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-}
-
 /// The shortest wait between two reads of an attachment, failed or not: `MIN_EVERY_SECONDS`, which `PUT` checks, held
 /// here too for an attachments file written by hand.
 const NEVER_WITHIN: Duration = Duration::seconds(MIN_EVERY_SECONDS as i64);
 
-/// Whether an attachment read every `every` (never under `NEVER_WITHIN`) is due at `now`: when its last read since the
-/// start ended `every` ago, or, before any since the start, when its kept answer is `every` old, and at once when it has
-/// none.
+/// Whether an attachment read every `every` (never under `NEVER_WITHIN`) is due at `now`: when its last read since it
+/// was made ended `every` ago, or, before any since the start, when its kept answer is `every` old, and at once when it
+/// has neither; and in each case never within `NEVER_WITHIN` of the end of the last read that ran the plugin for its
+/// org and unit (`ran`), however it was attached since.
 fn is_due(
     last: Option<LastRead>,
+    ran: Option<OffsetDateTime>,
     kept_at: Option<OffsetDateTime>,
     every: Duration,
     now: OffsetDateTime,
 ) -> bool {
     let every = every.max(NEVER_WITHIN);
-    match (last, kept_at) {
+    let is_past_floor = ran.is_none_or(|ran| now >= ran + NEVER_WITHIN);
+    let is_past_interval = match (last, kept_at) {
         (Some(last), _) => now >= last.ended + every,
         (None, Some(read_at)) => now >= read_at + every,
         (None, None) => true,
-    }
+    };
+    is_past_floor && is_past_interval
 }
 
-/// One attachment due for a read, with the entry of its plugin as `config.json` has it now.
+/// An attachment to read, with the entry of its plugin as `config.json` has it now.
 struct Due {
     attachment: PluginAttachment,
     plugin: PluginConfig,
 }
 
-/// The attachments to read now: of a plugin that is available and on, of a unit its org's definition names, and due.
-fn due(node: &Node, state: &PluginState) -> Vec<Due> {
+/// The attachments that may be read: of a plugin that is available and on, and of a unit its org's definition names.
+fn readable(node: &Node, state: &PluginState) -> Vec<Due> {
     let config = node.config();
-    let now = node.now();
     state
         .attachments
         .iter()
@@ -123,10 +98,7 @@ fn due(node: &Node, state: &PluginState) -> Vec<Due> {
         })
         .filter_map(|one| {
             let plugin = config.plugin(&one.plugin)?.clone();
-            let which = AttachmentOf::of(one);
-            let kept_at = kept(node, &which).and_then(|kept| clock::parse(kept.read_at.as_str()));
-            let every = Duration::seconds(i64::from(one.every_seconds));
-            is_due(node.plugin_readings().last(&which), kept_at, every, now).then(|| Due {
+            Some(Due {
                 attachment: one.clone(),
                 plugin,
             })
@@ -134,85 +106,165 @@ fn due(node: &Node, state: &PluginState) -> Vec<Due> {
         .collect()
 }
 
+/// Whether an attachment is due now, from what the node knows of its reads now.
+fn is_due_now(node: &Node, one: &Due) -> bool {
+    let which = AttachmentOf::of(&one.attachment);
+    let kept_at = kept(node, &which).and_then(|kept| clock::parse(kept.read_at.as_str()));
+    let every = Duration::seconds(i64::from(one.attachment.every_seconds));
+    let readings = node.plugin_readings();
+    let (last, ran) = (readings.last(&which), readings.ran(&which));
+    is_due(last, ran, kept_at, every, node.now())
+}
+
 /// An attachment's kept answer; one that cannot be read is none, and is written over by the next good answer.
 fn kept(node: &Node, attachment: &AttachmentOf) -> Option<KeptAnswer> {
     node.store().plugin_answer(attachment).ok().flatten()
 }
 
-/// How long after the read before it the next read of one pass starts, so that the reads of a node do not start
-/// together. Each ends at its own time, so the next interval's reads are spread too.
-const START_GAP: std::time::Duration = std::time::Duration::from_secs(1);
-
-/// When the read at `index` of a pass starts, after the pass began: the first at once, each next `START_GAP` later.
-fn starts_after(index: usize) -> std::time::Duration {
-    START_GAP.saturating_mul(u32::try_from(index).unwrap_or(u32::MAX))
-}
-
-/// Reads every attachment that is due, each starting `START_GAP` after the one before and as many at once as the
-/// runner takes, and answers how many it read.
-pub async fn read_due(node: &Node, runner: &dyn PluginRunner) -> Result<usize> {
+/// Starts a read of every attachment that is due and is not being read: each is a task of its own for the caller to
+/// run, so that a read that waits for a slow plugin holds back no other. The first starts at once and each next
+/// `START_GAP` after the one before, also across calls.
+pub fn start_due(
+    node: &Arc<Node>,
+    runner: &Arc<dyn PluginRunner>,
+) -> Result<Vec<BoxFuture<'static, Result<()>>>> {
     let state = node.store().plugin_state()?;
-    let due = due(node, &state);
-    let reads = due.iter().enumerate().map(|(index, one)| async move {
-        node.sleep(starts_after(index)).await;
-        read(node, runner, one).await
-    });
-    let ended = futures_util::future::join_all(reads).await;
-    ended.into_iter().collect::<Result<Vec<()>>>()?;
-    Ok(due.len())
+    let started = readable(node, &state)
+        .into_iter()
+        .filter_map(|one| {
+            let held = BeingRead::take(node, AttachmentOf::of(&one.attachment))?;
+            // Decided only once the attachment is held: a read of it that ended before has noted its end by then, and
+            // none can end meanwhile.
+            is_due_now(node, &one).then(|| started(node, runner, one, held))
+        })
+        .collect();
+    Ok(started)
 }
 
-/// One read of a due attachment, to its end: the answer kept, or the failure noted and the plugin described again.
+/// The task of one read: it waits for its start, reads, and then lets the attachment go.
+fn started(
+    node: &Arc<Node>,
+    runner: &Arc<dyn PluginRunner>,
+    due: Due,
+    held: BeingRead,
+) -> BoxFuture<'static, Result<()>> {
+    let now = node.now();
+    let wait = std::time::Duration::try_from(node.plugin_readings().start_at(now) - now)
+        .unwrap_or_default();
+    let (node, runner) = (Arc::clone(node), Arc::clone(runner));
+    Box::pin(async move {
+        let _held = held;
+        node.sleep(wait).await;
+        read(&node, runner.as_ref(), &due).await
+    })
+}
+
+/// Starts the reads that are due as `start_due` does, waits for them to end, and answers how many it started.
+pub async fn read_due(node: &Arc<Node>, runner: &Arc<dyn PluginRunner>) -> Result<usize> {
+    let started = start_due(node, runner)?;
+    let count = started.len();
+    futures_util::future::join_all(started)
+        .await
+        .into_iter()
+        .collect::<Result<Vec<()>>>()?;
+    Ok(count)
+}
+
+/// How a read went: the plugin's answer or why there is none, whether the read described the plugin, and whether it ran
+/// the plugin's command at all (a `describe` or a `read`).
+struct Outcome {
+    answer: std::result::Result<ReadAnswer, UnreadableReason>,
+    has_described: bool,
+    has_run: bool,
+}
+
+/// One read of a due attachment, to its end: the plugin described again after a failure, unless this read described
+/// it already, and then what is kept of the read.
 async fn read(node: &Node, runner: &dyn PluginRunner, due: &Due) -> Result<()> {
-    let which = AttachmentOf::of(&due.attachment);
-    let failure = match answer(node, runner, due).await {
-        Ok(answer) => {
-            let read_at = Timestamp::parse(&node.now_text())
-                .map_err(|error| Error::internal(error.to_string()))?;
-            node.store()
-                .save_plugin_answer(&which, &KeptAnswer { read_at, answer })?;
-            None
-        }
-        Err(reason) => Some(reason),
-    };
-    if failure.is_some_and(|reason| reason != UnreadableReason::SettingsChanged) {
+    let outcome = answer(node, runner, due).await;
+    let has_failed = outcome
+        .answer
+        .as_ref()
+        .is_err_and(|reason| *reason != UnreadableReason::SettingsChanged);
+    if has_failed && !outcome.has_described {
         let _ = describe_again(node, runner, &due.plugin).await;
     }
+    keep_ended(node, due, outcome).await
+}
+
+/// Notes that the plugin ran, whatever follows, and then, if the attachment is still the one that was read, how the
+/// read ended and its answer when it is a good one. When it was made again with other settings or taken away meanwhile,
+/// only that the plugin ran is noted. What could not be kept is the error, after the notes.
+async fn keep_ended(node: &Node, due: &Due, outcome: Outcome) -> Result<()> {
+    let which = AttachmentOf::of(&due.attachment);
+    let _guard = node.write_lock().lock().await;
     let ended = node.now();
-    node.plugin_readings()
-        .set(which, LastRead { ended, failure });
-    Ok(())
+    let readings = node.plugin_readings();
+    if outcome.has_run {
+        readings.ran_at(&which, ended);
+    }
+    if !node
+        .store()
+        .plugin_state()?
+        .attachments
+        .contains(&due.attachment)
+    {
+        return Ok(());
+    }
+    let failure = outcome.answer.as_ref().err().copied();
+    readings.ended(&which, LastRead { ended, failure });
+    let Ok(answer) = outcome.answer else {
+        return Ok(());
+    };
+    let read_at =
+        Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
+    node.store()
+        .save_plugin_answer(&which, &KeptAnswer { read_at, answer })
 }
 
 /// The plugin's answer for the attachment, or why there is none. A plugin with no describe for its entry as it is now
 /// is described first; settings and limits it no longer takes are `settingsChanged`, and the command is not run.
-async fn answer(
-    node: &Node,
-    runner: &dyn PluginRunner,
-    due: &Due,
-) -> std::result::Result<ReadAnswer, UnreadableReason> {
-    let description = match node.plugin_descriptions().of(&due.plugin) {
-        Some(description) => description,
-        None => describe_again(node, runner, &due.plugin).await?,
+async fn answer(node: &Node, runner: &dyn PluginRunner, due: &Due) -> Outcome {
+    let (description, has_described) = match node.plugin_descriptions().of(&due.plugin) {
+        Some(description) => (Ok(description), false),
+        None => (describe_again(node, runner, &due.plugin).await, true),
     };
+    let request = description.and_then(|description| request_for(node, due, &description));
+    let answer = match &request {
+        Ok(request) => runner
+            .read(&due.plugin, request)
+            .await
+            .map_err(|failure| failure.reason()),
+        Err(reason) => Err(*reason),
+    };
+    Outcome {
+        answer,
+        has_described,
+        has_run: has_described || request.is_ok(),
+    }
+}
+
+/// The request of a read, or `settingsChanged` when the plugin's describe no longer takes the attachment's settings and
+/// limits.
+fn request_for(
+    node: &Node,
+    due: &Due,
+    description: &Description,
+) -> std::result::Result<ReadRequest, UnreadableReason> {
     let settings = if due.plugin.keys.is_empty() {
         due.attachment.settings.clone()
     } else {
         due.plugin.settings.clone().unwrap_or_default()
     };
-    fits(&description, &settings, &due.attachment.limits)
+    fits(description, &settings, &due.attachment.limits)
         .map_err(|_| UnreadableReason::SettingsChanged)?;
     let now = Timestamp::parse(&node.now_text()).map_err(|_| UnreadableReason::Failed)?;
-    let request = ReadRequest::new(
+    Ok(ReadRequest::new(
         due.attachment.org.clone(),
         due.attachment.unit.clone(),
         settings,
         now,
-    );
-    runner
-        .read(&due.plugin, &request)
-        .await
-        .map_err(|failure| failure.reason())
+    ))
 }
 
 /// What the node knows of an attachment's reads: its kept answer and how its last read since the start ended.
@@ -248,12 +300,20 @@ mod tests {
     fn an_attachment_is_due_every_interval_after_its_last_read_or_its_kept_answer_and_at_once_with_neither(
     ) {
         let every = Duration::seconds(300);
-        assert!(is_due(None, None, every, at(0)));
-        assert!(!is_due(None, Some(at(0)), every, at(299)));
-        assert!(is_due(None, Some(at(0)), every, at(300)));
-        assert!(!is_due(ended(100), Some(at(0)), every, at(399)));
-        assert!(is_due(ended(100), Some(at(0)), every, at(400)));
-        assert!(!is_due(ended(100), None, every, at(300)));
+        assert!(is_due(None, None, None, every, at(0)));
+        assert!(!is_due(None, None, Some(at(0)), every, at(299)));
+        assert!(is_due(None, None, Some(at(0)), every, at(300)));
+        assert!(!is_due(ended(100), None, Some(at(0)), every, at(399)));
+        assert!(is_due(ended(100), None, Some(at(0)), every, at(400)));
+        assert!(!is_due(ended(100), None, None, every, at(300)));
+    }
+
+    #[test]
+    fn an_attachment_made_again_waits_five_minutes_from_the_last_read_that_ran_its_plugin() {
+        let every = Duration::seconds(3600);
+        assert!(!is_due(None, Some(at(100)), None, every, at(399)));
+        assert!(is_due(None, Some(at(100)), None, every, at(400)));
+        assert!(!is_due(ended(100), Some(at(100)), None, every, at(400)));
     }
 }
 

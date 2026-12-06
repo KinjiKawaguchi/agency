@@ -117,7 +117,7 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(follow['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
         self.assertEqual(follow['env']['RUN_ID'], '${{ github.run_id }}')
         self.assertNotIn('CHECK', follow['env'], 'the default check is pr-result')
-        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
+        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read', 'pull-requests': 'read'})
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
         checkout = self.jobs['pr-result']['steps'][0]

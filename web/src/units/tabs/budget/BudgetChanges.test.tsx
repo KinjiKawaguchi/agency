@@ -155,11 +155,18 @@ describe('the budget change sheet', () => {
     }
     expect(writes).toEqual([])
   })
-  it.each([403, 404, 409, 400])('keeps the draft and reason inside the sheet on %i', async writeStatus => {
+  it.each([
+    [403, 'The node does not allow this.'],
+    [404, 'It is no longer there. Open the page again to check.'],
+    [409, 'The node did not accept it: “fixture refusal”'],
+    [400, 'The node did not accept it: “fixture refusal”'],
+    [422, 'The node did not accept it.'],
+  ])('keeps the draft inside the sheet on %i, and says what the node answered in our words', async (writeStatus, words) => {
     show({ writeStatus })
     const { user, input, submit, dialog } = await open()
     await user.clear(input); await user.type(input, '1000001'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The node refused it: fixture refusal')
+    // The node's own sentence is on the screen only as the reason of a 400 and a 409.
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
     expect(input).toHaveValue('1000001')
     expect(screen.getByText('Budget $50')).toBeInTheDocument()
     if (writeStatus === 403 || writeStatus === 404) expect(submit).toBeDisabled()
@@ -201,14 +208,15 @@ describe('the budget change sheet', () => {
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja'
-      ? 'ノードが受け付けませんでした: fixture conflict' : 'The node refused it: fixture conflict')
+      ? 'ノードが受け付けませんでした: 「fixture conflict」' : 'The node did not accept it: “fixture conflict”')
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
-  it.each(([302, 500] as const).flatMap(writeStatus => (['en', 'ja'] as const).map(locale => ({ writeStatus, locale }))))('does not call HTTP $writeStatus a refusal or a busy node ($locale)', async ({ writeStatus, locale }) => {
+  it.each(([302, 500] as const).flatMap(writeStatus => (['en', 'ja'] as const).map(locale => ({ writeStatus, locale }))))('says the node could not answer for HTTP $writeStatus, never a refusal or a busy node, and not its own sentence ($locale)', async ({ writeStatus, locale }) => {
     show({ locale, writeStatus, writeError: 'fixture server failure' })
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^fixture server failure$/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja' ? /^ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。$/ : /^The node could not answer just now\. Try again in a moment\.$/)
+    expect(dialog).not.toHaveTextContent('fixture server failure')
     expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
@@ -216,7 +224,8 @@ describe('the budget change sheet', () => {
     show({ locale, writeFailure: new TypeError('fixture connection failure') })
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^fixture connection failure$/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja' ? /^ノードに接続できません。少し待って、もう一度試してください。$/ : /^The node cannot be reached\. Try again in a moment\.$/)
+    expect(dialog).not.toHaveTextContent('fixture connection failure')
     expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })

@@ -64,7 +64,6 @@ export const outcomes = {
     },
     full: 'This measure already has 5,000 numbers, the most the node keeps.',
     forbidden: 'Only the owner can enter numbers.',
-    refused: (message: string) => `The node refused it: ${message}`,
   },
   history: {
     show: 'Show history',
