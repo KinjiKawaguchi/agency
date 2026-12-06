@@ -72,7 +72,7 @@ The check names this repository and its `main` as the run that signed, besides t
 
 The `# agency release <tag>` line is in the `SHA256SUMS` of the releases made after v0.9.0. For v0.9.0 and the releases before it, run the `cosign` and `awk` commands only, and take the version from the names of the files (`agency-<version>-...`). On a Mac, run the last command with `shasum -a 256 -c`: the system's `sha256sum` does not read a list from standard input.
 
-The macOS build is not made by the release workflow: it is not in `SHA256SUMS` and has no signature, and its `.sha256` only tells you that the download is whole. To know who built what you run on a Mac, [build from source](#build-from-source).
+The macOS build is made by the release workflow too, and is in `SHA256SUMS` of the releases made after v0.9.0: check it as above, with `shasum -a 256 -c` on a Mac. The macOS file of v0.9.0 and of the releases before it is not in the list, and its `.sha256` only tells you that the download is whole; to know who built what you run from those releases, [build from source](#build-from-source).
 
 #### Debian package (Linux)
 
@@ -92,7 +92,7 @@ Installing a newer downloaded package with `sudo apt install ./agency_*.deb` upg
 #### Tarball (macOS or Linux)
 
 1. Download the tarball for your machine from the release (the check above downloads it with the list: `file=agency-<version>-<os>-<arch>.tar.gz`, where `<os>` is `macos` or `linux`).
-2. Check it as above (for a Linux tarball), then unpack it and install the binary the way the previous section does:
+2. Check it as above, then unpack it and install the binary the way the previous section does:
 
 ```sh
 tar xzf agency-*.tar.gz

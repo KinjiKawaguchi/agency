@@ -1,13 +1,13 @@
 name: release
 
-# Release builds of the node for Linux. Each build is a workflow artifact: a tarball and a Debian package
+# Release builds of the node for Linux and for macOS (Apple silicon). Each build is a workflow artifact: a tarball and a Debian package
 # with the binary and documentation, each with a SHA-256, and the lists of what the node is made of (SBOMs).
 # A tagged release also gets SHA256SUMS over all of them, signed. Run it by hand from the
 # Actions tab; a pull request that changes this file or the unit script runs it too, so the file is tested
 # before it is merged. For a tagged release it is called by release-please.yml with the tag, and then
 # attaches the builds to that release. Run by hand from main with the tag of a release that has no files yet, it builds that
-# release's files again and attaches them (docs/releasing.md, "Building a release's files again"). The macOS builds are made on
-# a Mac, by scripts/release-macos.sh.
+# release's files again and attaches them (docs/releasing.md, "Building a release's files again"). The macOS build is made on a
+# hosted Apple silicon runner, so it is listed in SHA256SUMS and signed with the others.
 on:
   workflow_dispatch:
     inputs:
@@ -166,6 +166,53 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The macOS build, on a hosted Apple silicon runner: the web client, the node from the lockfile, the start-up check, and the tarball with
+  # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine.
+  macos:
+    needs: resolve
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Check that this is an Apple silicon runner
+        run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # The node embeds the web client, so it is built first.
+      - name: Build the web client
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the node
+        run: cargo build --release --locked -p agency-node
+      - name: Check that the build runs and serves the web client
+        run: scripts/release/smoke-test.sh target/release/agency
+      - name: Package
+        id: package
+        env:
+          RELEASE_FLAG: ${{ inputs.tag != '' && '--release' || '' }}
+        run: |
+          args=()
+          [ -z "$RELEASE_FLAG" ] || args+=(--release)
+          scripts/release/package.sh target/release/agency macos arm64 dist ${args[@]+"${args[@]}"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
   # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
   sbom:
@@ -179,7 +226,7 @@ jobs:
   # signed with this workflow's identity (Sigstore keyless signing: no key is kept anywhere).
   attach:
     if: inputs.tag != ''
-    needs: [resolve, linux, sbom]
+    needs: [resolve, linux, macos, sbom]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
