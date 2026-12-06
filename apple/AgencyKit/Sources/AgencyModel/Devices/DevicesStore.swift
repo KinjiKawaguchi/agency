@@ -34,6 +34,8 @@ public final class DevicesStore {
     public var thisDeviceID: String? { rows.first { $0.isThisPhone }?.id }
     /// Requests to add some other device, which this one can confirm.
     public private(set) var requests: [DeviceRequest] = []
+    /// What approving each request does from this device, by the request's key, as of the last read.
+    public private(set) var plans: [String: DeviceFacts.AddPlan] = [:]
     public private(set) var isLoaded = false
     public private(set) var loadFailure: String?
     /// Requests being confirmed, by key.
@@ -125,6 +127,7 @@ public final class DevicesStore {
         self.list = list
         rows = DeviceFacts.rows(list, ownKey: ownKey)
         requests = DeviceFacts.requestsFromOthers(list, ownKey: ownKey)
+        plans = Dictionary(requests.map { ($0.publicKey, DeviceFacts.addPlan(list, key: $0.publicKey, ownKey: ownKey)) }, uniquingKeysWith: { first, _ in first })
         let waiting = Set(requests.map(\.publicKey))
         confirmed = confirmed.filter { waiting.contains($0.key) }
         heldHere = heldHere.filter { waiting.contains($0.key) }
