@@ -50,6 +50,18 @@ pub struct RuntimeMessage {
 /// Its fields are all compared exactly (no float), so equality is total, as `RuntimeCall` needs.
 impl Eq for RuntimeMessage {}
 
+/// The org definition the node hands the runtime with `view`: the latest version the root signed, as this node
+/// holds it. A harness keeps it when its pinned root key signed it, so that it can read the org (the agents of its
+/// unit) without a message having passed. It is the same document `RuntimeMessage::definition` carries, passed
+/// with every `view`; when the definition grows past 100 KB, pass it only when its version changes (agency#2834).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(transparent)]
+#[ts(export)]
+pub struct HandedDefinition(pub SignedOrg);
+
+/// Compared exactly (no float in a signed document that is compared as bytes), so equality is total, as `RuntimeCall` needs.
+impl Eq for HandedDefinition {}
+
 /// What a runtime says became of a message, or what an agent wrote back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

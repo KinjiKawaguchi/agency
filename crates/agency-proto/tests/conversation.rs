@@ -1,6 +1,8 @@
 //! The runtime's ops for messages to agents: what the node sends (`message`, `conversation`) and what it takes back
 //! (`ConversationFeed`, checked before any of it is kept). `testdata/conversation.sample.json` is the harness's too.
-use agency_proto::conversation::{ConversationEntryKind, ConversationFeed, RuntimeMessage};
+use agency_proto::conversation::{
+    ConversationEntryKind, ConversationFeed, HandedDefinition, RuntimeMessage,
+};
 use agency_proto::runtime::{Describe, RuntimeCall};
 use agency_proto::view::{PersonKind, PersonStatus};
 use agency_proto::{AccountKey, Kind, RuntimeRequest, Signed, Timestamp};
@@ -370,4 +372,31 @@ fn the_conversation_call_keeps_to_its_ranges() {
     assert_eq!(call(0, 0), (1, None));
     assert_eq!(call(100, 15), (100, Some(15)));
     assert_eq!(call(10_000, 60), (500, Some(15)));
+}
+
+#[test]
+fn a_view_carries_the_definition_only_when_the_node_gives_one() {
+    let root = AccountKey::from_seed([7u8; 32]);
+    let plain = RuntimeCall::View {
+        team_turn: true,
+        definition: None,
+    };
+    let wire =
+        serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), plain.clone())).unwrap();
+    assert_eq!(wire["op"], "view");
+    assert!(wire.get("definition").is_none(), "{wire}");
+    // What a node wrote before it handed the definition over is still read: `definition` is optional.
+    let before: RuntimeRequest = serde_json::from_value(wire).unwrap();
+    assert_eq!(before.call, plain);
+
+    let handed = RuntimeCall::View {
+        team_turn: false,
+        definition: Some(Box::new(HandedDefinition(genesis(&root)))),
+    };
+    let wire =
+        serde_json::to_value(RuntimeRequest::new(id("acme"), id("app"), handed.clone())).unwrap();
+    assert_eq!(wire["definition"]["body"]["org"], "acme");
+    assert!(wire.get("teamTurn").is_none(), "{wire}");
+    let read: RuntimeRequest = serde_json::from_value(wire).unwrap();
+    assert_eq!(read.call, handed);
 }
