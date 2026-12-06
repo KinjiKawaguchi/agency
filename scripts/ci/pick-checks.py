@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -39,6 +39,7 @@ MACOS_MARKER = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"'
 MACOS_CODE = (
     'crates/agency-adapters/Cargo.toml',
     'crates/agency-adapters/src/keychain_root_keys.rs', 'crates/agency-adapters/src/keychain_sequencer_keys.rs', 'crates/agency-adapters/src/org_versions.rs',
+    'crates/agency-adapters/src/plugin_runner/descriptors.rs',
     'crates/agency-adapters/src/sequencer_keys.rs', 'crates/agency-adapters/src/usage_collector/claude_login.rs',
     'crates/agency-node/src/key_file.rs', 'crates/agency-node/src/lib.rs',
 )
@@ -73,8 +74,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
       '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
-    (('.github/workflows/android-client.yml', '.github/workflows/android-inbox.yml', '.github/workflows/android-protocol.yml'), ('android', 'workflows', 'repo'),
+    (('.github/workflows/android-client.yml', '.github/workflows/android-inbox.yml'), ('android', 'workflows', 'repo'),
      'an Android check workflow: it runs, and is linted'),
+    (('.github/workflows/android-protocol.yml',), ('android-protocol', 'workflows', 'repo'), 'the native protocol workflow: it runs, and is linted'),
     (('.github/workflows/desktop-prototype.yml', '.github/workflows/desktop-windows-installer.yml'), ('desktop', 'workflows', 'repo'),
      'a desktop check workflow: it runs, and is linted'),
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
@@ -108,20 +110,21 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
-    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'proofs', 'repo') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
-    (('crates/agency-proto/**',), ('rust', 'mutation', 'proofs', 'desktop') + CLIENTS,
+    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'proofs', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
+    (('crates/agency-proto/**',), ('rust', 'mutation', 'proofs', 'desktop', 'android-protocol') + CLIENTS,
      'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)'),
-    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'proofs') + CLIENTS, 'the protocol'),
+    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'proofs', 'android-protocol') + CLIENTS, 'the protocol'),
     (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
-    (('testdata/vectors.json', 'testdata/vectors-changed.txt'), ('rust', 'repo') + CLIENTS, 'the test vectors'),
+    (('testdata/vectors.json',), ('rust', 'repo', 'android-protocol') + CLIENTS, 'the test vectors, which the native protocol library is tested against'),
+    (('testdata/vectors-changed.txt',), ('rust', 'repo') + CLIENTS, 'the list of the test vectors that changed'),
     (DESKTOP_READS, ('rust', 'repo', 'desktop') + CLIENTS, 'test data that the tests of every client read, the desktop\'s included'),
     (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area but the desktop read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
     (('design/**',), CLIENTS, 'design assets'),
-    (('Cargo.toml',), ('rust', 'mutation', 'proofs', 'android', 'desktop'),
+    (('Cargo.toml',), ('rust', 'mutation', 'proofs', 'android', 'android-protocol', 'desktop'),
      'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it'),
-    (('Cargo.lock',), ('rust', 'mutation', 'proofs', 'android'), 'the dependencies of the workspace'),
-    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
+    (('Cargo.lock',), ('rust', 'mutation', 'proofs', 'android', 'android-protocol'), 'the dependencies of the workspace'),
+    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ models of the held owner change and of a seat\'s claim stand for'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
@@ -162,6 +165,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
     (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
+    (('android/protocol-probe/**', 'android/protocol/consumer-rules.pro', 'android/tools/native_protocol.py', 'android/tools/gradle_retry.py'), ('android', 'android-protocol', 'repo'),
+     'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
     (('android/**',), ('android',), 'the Android apps'),

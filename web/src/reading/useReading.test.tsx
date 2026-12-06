@@ -49,6 +49,32 @@ describe('useReading with the last answer kept while the next is asked', () => {
   })
 })
 
+describe('useReading of a read that failed with nothing read, asked again', () => {
+  it('keeps the failure shown while a poll asks again and its retries run, and is the answer once one comes', async () => {
+    let isDown = true
+    const read = () => (isDown ? Promise.reject(new Error('The node is down.')) : Promise.resolve(['a']))
+    // A poll every 50 ms, and a retry 300 ms after a failed try: TanStack has the read pending, its error dropped, for each retry's wait.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 300 } } })
+    const { result } = renderHook(() => useReading(useQuery({ queryKey: ['polled'], queryFn: read, refetchInterval: 50 })), { wrapper: wrapper(client) })
+    await waitFor(() => expect(result.current.status).toBe('unreadable'))
+    await waitFor(() => expect(client.getQueryState(['polled'])).toMatchObject({ status: 'pending', error: null, fetchFailureCount: 1 }))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(result.current).toMatchObject({ status: 'unreadable', failures: [{ why: 'The node is down.' }] })
+    isDown = false
+    await waitFor(() => expect(result.current).toEqual({ status: 'complete', value: ['a'] }))
+  })
+
+  it('is loading for another read that has not answered, not the failure of the one before', async () => {
+    const { result, rerender } = renderHook(
+      ({ key }: { key: number }) => useReading(useQuery({ queryKey: ['which', key], queryFn: () => (key === 1 ? Promise.reject(new Error('The node is down.')) : new Promise<string[]>(() => undefined)) })),
+      { wrapper: wrapper(quiet()), initialProps: { key: 1 } },
+    )
+    await waitFor(() => expect(result.current.status).toBe('unreadable'))
+    rerender({ key: 2 })
+    expect(result.current).toEqual({ status: 'loading' })
+  })
+})
+
 describe('useReadings', () => {
   it('is partial while one of two reads has answered and the other has not, and complete once both have', async () => {
     let answerSecond: (value: string[]) => void = () => undefined

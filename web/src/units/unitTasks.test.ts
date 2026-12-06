@@ -1,7 +1,7 @@
 import sample from '../../../testdata/client/tickets.json' with { type: 'json' }
 import type { OrgChart } from '../api/clientApi'
 import { readTickets } from '../api/ticketsAnswers'
-import { epicsOf, looseOf } from '../tickets/order'
+import { epicsOf, looseOf } from './tabs/tasks/order'
 import { treeOf } from './unitModel'
 import { teamsOfUnit } from './unitModel'
 import { answerOfUnit, tasksOfUnit } from './unitTasks'

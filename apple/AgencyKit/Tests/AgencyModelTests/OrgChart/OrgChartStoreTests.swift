@@ -183,7 +183,8 @@ struct OrgChartStoreTests {
     func signInEnded() async {
         let ended = OrgChartStore(source: FakeChart(me: .failure(NodeError.sessionExpired)), retry: .never)
         await ended.refresh()
-        #expect(ended.needsSignIn && ended.loading == .failed(Ja.Desk.signInEnded))
+        #expect(ended.needsSignIn)
+        #expect(ended.orgsRead == .unreadable(failures: [ReadFailure(why: Ja.Desk.signInEnded)]) && ended.failureReason == Ja.Desk.signInEnded)
         let source = fake()
         source.set(chart: .failure(NodeError.sessionExpired), for: "acme")
         let store = OrgChartStore(source: source, retry: .never)
@@ -198,9 +199,31 @@ struct OrgChartStoreTests {
         async let first: Void = store.refresh()
         async let second: Void = store.refresh()
         _ = await (first, second)
-        #expect(store.loading == .loaded && store.orgs.count == 2)
+        #expect(store.orgsRead.whole != nil && store.failureReason == nil && store.orgs.count == 2)
         source.set(me: .success(oneOrg))
         await store.refresh()
         #expect(store.orgs.map(\.id) == ["acme"])
+    }
+
+    @Test("a refresh that fails after the orgs were read keeps them and says why; one that fails first has nothing to keep; a cancelled read says nothing")
+    func failedRefreshKeepsTheOrgs() async {
+        let source = FakeChart(me: .failure(NodeError.http(status: 503, message: "down")))
+        source.set(about: .success(About(capabilities: ["orgChart"])))
+        let store = OrgChartStore(source: source, retry: .never)
+        #expect(store.orgsRead == .loading && store.failureReason == nil && store.orgs.isEmpty)
+        await store.refresh()
+        guard case .unreadable = store.orgsRead else { Issue.record("not unreadable: \(store.orgsRead)"); return }
+        #expect(store.failureReason != nil && store.orgs.isEmpty)
+        source.set(me: .success(twoOrgs))
+        await store.refresh()
+        #expect(store.orgs.map(\.id) == ["acme", "lab"] && store.failureReason == nil)
+        let read = store.orgsRead.whole
+        source.set(me: .failure(NodeError.http(status: 503, message: "down")))
+        await store.refresh()
+        #expect(store.orgsRead.whole == read && store.failureReason != nil, "what was read stays, with the reason")
+        source.set(me: .failure(CancellationError()))
+        await store.refresh()
+        #expect(store.orgsRead.whole == read, "a cancelled read says nothing")
+        #expect(!store.isReading)
     }
 }

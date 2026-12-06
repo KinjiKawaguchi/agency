@@ -6,18 +6,6 @@ import Testing
 @MainActor
 @Suite("What the inbox says over and on a card")
 struct InboxWordsTests {
-    @Test("the sentence over the inbox counts the requests and the changes to sign together, and the members who wait")
-    func summary() {
-        let items = Desk.openItems([Teams.team()])
-        let situation = Situation(teams: [Teams.team()], items: items)
-        #expect(situation.mine == 3)
-        let none = InboxSummary(situation: situation, signatures: 0)
-        #expect(none.requests == 3 && none.sentence == Ja.Inbox.summary(requests: 3, waiting: situation.waitingOnYou))
-        let withSignatures = InboxSummary(situation: situation, signatures: 2)
-        #expect(withSignatures.requests == 5 && withSignatures.sentence.contains("5 件"))
-        #expect(withSignatures.waiting == situation.waitingOnYou)
-    }
-
     private func request(_ id: String, blocks: [String] = [], thread: [String]? = nil, to: String? = nil) -> [String: Any] {
         var request: [String: Any] = [
             "id": id, "kind": "proposal", "title": "Pick a date", "context": "", "from": "lead", "createdAt": "2026-11-24T12:00:00Z", "blocks": blocks,

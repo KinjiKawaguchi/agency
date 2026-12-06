@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useI18n } from '../../../i18n'
-import { useActivityStream } from '../../../live/useActivityStream'
+import { useActivityStream } from '../../../activity/useActivityStream'
 import { teamsUnder } from '../../subtree'
 import type { TabProps } from '..'
 import { useAgentStates } from '../../useAgentStates'

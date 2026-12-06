@@ -1,7 +1,7 @@
-import { outcomesQuery } from '../api/queries'
-import { useOwnerAccess, type OwnerAccess } from '../reading/useOwnerAccess'
+import { outcomesQuery } from '../../../api/queries'
+import { useOwnerAccess, type OwnerAccess } from '../../../reading/useOwnerAccess'
 
-export { isNotTheOwner } from '../reading/useOwnerAccess'
+export { isNotTheOwner } from '../../../reading/useOwnerAccess'
 
 /** The days the first read asks for, and the page opens on: a monthly figure usually has no number in 14 days. */
 export const DEFAULT_DAYS = 90

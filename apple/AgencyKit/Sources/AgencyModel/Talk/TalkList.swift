@@ -68,7 +68,7 @@ public enum TalkList {
         guard unavailable.isEmpty, !agents.isEmpty else { return nil }
         let counts = agents.compactMap(\.unread)
         guard counts.count == agents.count else { return nil }
-        return counts.reduce(0, +)
+        return WireNumber.sum(counts)
     }
 
     private static func fold(_ text: String) -> String { text.precomposedStringWithCompatibilityMapping.lowercased() }

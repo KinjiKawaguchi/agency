@@ -90,6 +90,20 @@ class WhatEachWorkflowRuns(unittest.TestCase):
             return next(candidate['run'] for candidate in job['steps'] if candidate.get('name') == 'Install Linux build and display dependencies')
         self.assertEqual(install(PROTOTYPE['jobs']['warm-mutants']), install(MUTANTS['jobs']['mutants']))
 
+    def test_every_job_that_builds_installs_the_same_packages_and_the_inbox_job_waits_for_them_before_the_build(self) -> None:
+        def packages(job: dict) -> str:
+            found = [re.search(r'apt-get install -y ([^;}]+)', candidate['run']).group(1).strip() for candidate in job['steps'] if 'apt-get install' in candidate.get('run', '')]
+            self.assertEqual(len(found), 1)
+            return found[0]
+        listed = [packages(job) for job in (INBOX, PROTOTYPE['jobs']['warm-mutants'], MUTANTS['jobs']['mutants'])]
+        self.assertEqual(listed.count(listed[0]), 3, listed)
+        names = [candidate.get('name') for candidate in INBOX['steps']]
+        self.assertLess(names.index('Start installing the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies'))
+        self.assertLess(names.index('Wait for the Linux build and display dependencies'), names.index('Build the native application'))
+        wait = step('Wait for the Linux build and display dependencies')
+        self.assertIn('= 0 ]', wait['run'], 'a failed install fails the job')
+        self.assertEqual(wait['if'], "runner.os == 'Linux'")
+
     def test_the_captures_run_by_hand_only(self) -> None:
         self.assertEqual(triggers(CAPTURES), {'workflow_dispatch'})
         self.assertIn('screenshots.sh', runs(CAPTURES))
