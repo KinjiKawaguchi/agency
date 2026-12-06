@@ -1,12 +1,12 @@
 import { screen } from '@testing-library/react'
-import type { StreamSnapshot } from '../../../live/stream'
+import type { StreamSnapshot } from '../../../activity/stream'
 import { renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
 
 // The stream of the unit's teams is the live page's own; here its answer is changed, to see what the tab makes of each part of it.
 let change: ((teams: readonly string[]) => Partial<StreamSnapshot>) | undefined
-vi.mock('../../../live/useActivityStream', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../live/useActivityStream')>()
+vi.mock('../../../activity/useActivityStream', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../activity/useActivityStream')>()
   return {
     useActivityStream: (teams: Parameters<typeof actual.useActivityStream>[0]) => {
       const real = actual.useActivityStream(teams)

@@ -1,4 +1,4 @@
-import type { TaggedEvent } from './stream'
+import type { TaggedEvent } from '../activity/stream'
 import { BIN_MS, binsOf, countsOf, lastHour, medianOf, startOfDay } from './merges'
 
 const NOW = Date.parse('2026-11-26T10:00:00Z')

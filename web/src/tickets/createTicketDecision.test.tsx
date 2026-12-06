@@ -8,7 +8,7 @@ import { ticketKey } from '../outbox/entry'
 import { OUTBOX_STORAGE_KEY, loadOutbox, saveOutbox } from '../outbox/storage'
 import { renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
-import { createTicketAnswer } from './createTicket'
+import { createTicketAnswer } from '../units/tabs/tasks/createTicket'
 
 const scope = { org: 'acme', team: 'app' }
 const isEnvelopes = (request: Request) => new URL(request.url, 'http://mock.local').pathname.endsWith('/envelopes')

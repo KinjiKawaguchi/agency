@@ -1,7 +1,7 @@
 // The order the screen of all the work shows things in: by each one's effective priority, as its team's runtime gave it, Highest first, and those
 // with none last. It is the order the work is handed out in (docs/glossary.md, "Priority"); the screen works out no priority of its own, and inside
 // a group it keeps the order the node gave.
-import type { OrgTicketsAnswer, ShownEpic, ShownPriority, ShownTicket } from '../api/ticketsAnswers'
+import type { OrgTicketsAnswer, ShownEpic, ShownPriority, ShownTicket } from '../../../api/ticketsAnswers'
 
 /** A group of the screen: one effective priority, or none. A word the web does not know is a group of its own, before none. */
 export type PriorityGroup = ShownPriority | 'none'

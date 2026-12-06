@@ -1,4 +1,4 @@
-import type { KpiInfo } from '../api/outcomesApi'
+import type { KpiInfo } from '../../../api/outcomesApi'
 
 export type Direction = 'rose' | 'fell' | 'unchanged'
 /** Better or worse by the KPI's `goodWhen`; nothing when the node did not say, or said something this client does not know: it is not coloured. */
