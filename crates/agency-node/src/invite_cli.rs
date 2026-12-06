@@ -104,7 +104,7 @@ fn revoked_words(done: &invites::Withdrawn) -> String {
     );
     if let Some(handle) = &done.held_join {
         words.push_str(&format!(
-            "\nA join that used it waits for your signature: {handle}.\nWithdrawing signs nothing. If you do not want that join, refuse it: agency root-sign --refuse {handle}"
+            "\nA join that used it waits for your signature: {handle}.\nWithdrawing signs nothing, and a later agency root-sign drops that join instead of signing it. To drop it now: agency root-sign --refuse {handle}"
         ));
     }
     words
@@ -171,6 +171,10 @@ mod tests {
         );
         assert!(words.contains("waits for your signature: h-1."), "{words}");
         assert!(words.contains("Withdrawing signs nothing"), "{words}");
+        assert!(
+            words.contains("a later agency root-sign drops that join"),
+            "{words}"
+        );
         assert!(words.ends_with("agency root-sign --refuse h-1"), "{words}");
     }
 }

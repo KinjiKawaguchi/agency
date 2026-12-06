@@ -4,7 +4,7 @@
 mod common;
 
 use agency_core::invites::{invite, join, open_invites, withdraw_invite, Joined};
-use agency_core::ErrorKind;
+use agency_core::{pending_root, ErrorKind};
 use agency_proto::invite::{code_digest, Invite};
 use agency_proto::{Id, Role};
 use common::{agency_in, alice, id, joined_bob, memory_runtime, node};
@@ -268,4 +268,32 @@ async fn the_owner_of_one_org_does_not_withdraw_the_invite_a_held_join_of_anothe
     assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
     let digest = code_digest(&code_of(&link));
     assert!(!alice.node.store().load_invite(&digest).unwrap().withdrawn, "beta's invite is as it was");
+}
+
+/// A later `agency root-sign` signs every change that waits, so a held join whose invite was withdrawn is not signed
+/// with them: it is dropped as a refusal would drop it, and the run says why.
+#[tokio::test]
+async fn a_signing_run_drops_a_held_join_whose_invite_was_withdrawn_and_signs_the_others() {
+    let (alice, _) = alice().await;
+    alice.root_keys.ask_presence(true);
+    let withdrawn_link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let other_link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    let carol = node("carol", memory_runtime().0).await;
+    join(&bob.node, &withdrawn_link, |_| true).await.unwrap();
+    join(&carol.node, &other_link, |_| true).await.unwrap();
+    withdraw_invite(&alice.node, &acme(), &code_of(&withdrawn_link)).await.unwrap();
+
+    let held: Vec<String> = pending_root::waiting(&alice.node).unwrap().into_iter().map(|one| one.id).collect();
+    assert_eq!(held.len(), 2);
+    let run = pending_root::sign_held(&alice.node, &acme(), &held).await.unwrap();
+    assert_eq!(run.signed.len(), 1, "only carol's join is signed");
+    assert_eq!(run.dropped.len(), 1, "{:?}", run.dropped);
+    assert!(run.dropped[0].1.contains("withdrawn"), "the run says why: {:?}", run.dropped);
+    let org = alice.node.store().load_org(&acme()).unwrap();
+    assert!(org.body.member(&id("bob")).is_none(), "bob was not admitted");
+    assert!(org.body.member(&id("carol")).is_some());
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty(), "gone from waiting");
+    let again = join(&bob.node, &withdrawn_link, |_| true).await;
+    assert!(again.is_err(), "the invite stays withdrawn: {again:?}");
 }
