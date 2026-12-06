@@ -168,6 +168,51 @@ async fn a_command_sees_path_and_its_keys_and_no_other_variable_or_descriptor() 
 }
 
 #[tokio::test]
+async fn the_settings_org_and_unit_of_a_request_reach_the_command_on_stdin_only() {
+    let bench = bench();
+    // Its argv and its whole environment, names and values, and then what it reads on stdin.
+    let script = format!(
+        "printf '%s\\n' \"$0\" \"$@\" > seen\nenv >> seen\ncat > stdin\nprintf '%s' '{ANSWER}'\n"
+    );
+    let plugin = bench.plugin("deps", &script, &["--fixed"]);
+    let settings = [
+        (
+            "repos".to_owned(),
+            SettingValue::Lines(vec!["linesmarker".into()]),
+        ),
+        ("level".to_owned(), SettingValue::Text("textmarker".into())),
+        ("tries".to_owned(), SettingValue::Integer(731_904_266)),
+    ];
+    let request = ReadRequest::new(
+        Id::parse("orgmarker").unwrap(),
+        Id::parse("unitmarker").unwrap(),
+        settings.into_iter().collect(),
+        Timestamp::parse("2026-11-24T12:00:00Z").unwrap(),
+    );
+    let answer = bench.runner.read(&plugin, &request).await.unwrap();
+    assert_eq!(answer, serde_json::from_str(ANSWER).unwrap());
+    let seen = std::fs::read_to_string(bench.working("deps").join("seen")).unwrap();
+    let stdin = std::fs::read_to_string(bench.working("deps").join("stdin")).unwrap();
+    assert!(seen.contains("--fixed"), "the argv of the entry: {seen}");
+    for marker in [
+        "orgmarker",
+        "unitmarker",
+        "linesmarker",
+        "textmarker",
+        "731904266",
+    ] {
+        assert!(
+            stdin.contains(marker),
+            "{marker} is in the request: {stdin}"
+        );
+        assert!(
+            !seen.contains(marker),
+            "{marker} reached the argv or the environment: {seen}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_key_unset_or_too_short_means_no_run_for_read_and_describe_alike() {
     let bench = bench();
     let ran = "touch ran\nprintf '%s' '{\"parts\":[],\"measures\":[]}'\n";
