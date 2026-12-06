@@ -28,5 +28,25 @@
         "    /\\ asRead' = FALSE\n    /\\ ran' = NoTime\n    /\\ UNCHANGED <<now, held, pass, verdict, task, endedAt, floorKept>>\n\nDetach =="
       ]
     ]
+  },
+  {
+    "invariant": "FloorHeld",
+    "break": "the guard is let go before the read notes its end",
+    "edits": [
+      [
+        "Release ==\n    /\\ task = \"noted\"\n",
+        "Release ==\n    /\\ task \\in {\"ended\", \"noted\"}\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "FloorHeld",
+    "break": "a read whose answer cannot be kept does not note that it ran",
+    "edits": [
+      [
+        "    /\\ ran' = now\n    /\\ last' = IF attached /\\ asRead THEN now ELSE last\n    /\\ UNCHANGED <<now, attached, held, pass, verdict, asRead, endedAt, floorKept>>\n",
+        "    /\\ last' = IF attached /\\ asRead THEN now ELSE last\n    /\\ UNCHANGED <<now, attached, ran, held, pass, verdict, asRead, endedAt, floorKept>>\n"
+      ]
+    ]
   }
 ]
