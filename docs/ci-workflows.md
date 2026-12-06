@@ -9,8 +9,8 @@ How they fit together:
 
 - **A pull request** runs `pr.yml`: `changes` picks the areas the change needs (`scripts/ci/pick-checks.py`), each picked area calls its reusable
   workflow (`repo`, `rust`, `apple`, `web`, `e2e`, `workflows`, the Android, desktop and proof workflows), and `pr-result` judges them and the title:
-  it is the one check the ruleset requires. The mutation workflows and the desktop's mutants (`desktop-mutants`) are called from it too, and report beside `pr-result` (`.github/advisory-checks`); so does the `macos` area (`macos.yml`),
-  which has no trigger on a pull request of its own.
+  it is the one check the ruleset requires. The mutation workflows and the desktop's mutants (`desktop-mutants`) are called from it too, and report beside `pr-result` (`.github/advisory-checks`); so do the `macos` area (`macos.yml`) and the `apple-build` area (`apple-build.yml`),
+  which have no trigger on a pull request of their own.
   The workflows that read a pull request through the API only (`criteria`, `pr-changes`) and the dry runs of the release builds
   (`release`, `sbom`, `android-release`, `desktop-release`, on their own paths) run beside it; `scripts/test/test_called_workflows.py` lists every
   workflow that listens to pull requests.
@@ -33,6 +33,7 @@ How they fit together:
 | `android-protocol.yml` | `push`, `workflow_call`, `workflow_dispatch` | The native protocol library of the Android app: its Rust checks, both APK variants, their size and alignment, and a run on an emulator with 16 KB memory pages. |
 | `android-release.yml` | `pull_request`, `workflow_call`, `workflow_dispatch` | The release build of the Android app (AAB and APK), its start-up gate on an emulator and checksums signed with Sigstore; called by `release-please.yml` with a tag. |
 | `apple.yml` | `workflow_call`, `workflow_dispatch` | The iPhone app's Swift package and its release scripts, tested on Linux (`apple-package` in the debug build, with the build of `main` kept in a cache and the files that did not change given back their times, and `apple-scripts`). |
+| `apple-build.yml` | `workflow_call`, `workflow_dispatch`, `schedule` | The Mac app and the iPhone app built with Xcode (`build (ios)` for the simulator, `build (mac)`; Debug, no signing, no tests, nothing cached), on a Mac runner (`macos-15` when a pull request runs it; each night and by hand the newest image, `macos-latest`). A pull request runs it as the `apple-build` area when a file the apps are built from changes: anything under `apple/` except `apple/AgencyKit/Tests/`, `apple/scripts/`, `apple/testflight/` and the notes (`*.md`), and the Swift and Apple words the apps read (advisory, until the day it is judged: agency#2668). |
 | `apple-optimized.yml` | `push`, `schedule`, `workflow_dispatch` | The Swift package's tests in the optimizer's build, off pull requests and merge trains: after a push to `main` that changes the package or what its tests read, each night, and by hand. A failed run on `main` opens an issue (`area:apple`) or comments on the open one. |
 | `ci.yml` | `merge_group`, `push`, `workflow_dispatch` | Calls the `repo`, `rust`, `apple`, `web`, `e2e` and `workflows` workflows after each push to `main`, whatever the change: the merge daemon reads this run to know whether `main` is red. |
 | `criteria.yml` | `pull_request` | Holds an implementation to the criteria its issue was given as tests (`scripts/ci/criteria.md`). |

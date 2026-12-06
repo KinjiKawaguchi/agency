@@ -247,7 +247,7 @@ Test the package, with no simulator and no Xcode project:
 cd apple/AgencyKit && swift test
 ```
 
-Continuous integration runs the same command on Linux. The app itself is not built in CI, because the one macOS job in CI (`macos.yml`) runs only the Rust tests of the code that macOS alone compiles.
+Continuous integration runs the same command on Linux. The two apps are built with Xcode on a Mac runner by `apple-build.yml` (Debug, no signing, no tests): a pull request that changes a file the apps are built from runs it, and it reports without stopping a merge for now. It runs the commands above for the schemes `Agency` (the simulator) and `AgencyMac`, in Debug, so a build that fails there fails on your Mac the same way.
 
 The same tests in the optimized configuration, which is the build TestFlight gets: `cd apple/AgencyKit && swift test -c release -Xswiftc -enable-testing`. A crash that only the optimizer makes passes the debug run (the 0.3.1 app ended at launch on `map(group.kinds.contains)`, a method passed on without being called; `UnappliedContainsGuardTests` now forbids that spelling). Continuous integration runs this on Linux too (`apple-optimized.yml`, after a push to `main` that changes the package or what its tests read, each night and by hand; a pull request and a merge train run the debug build only), but only a Mac has the Apple compiler, so it is run on a Mac before an Apple release is cut. A failed run on `main` opens an issue labelled `area:apple`, or comments on the open one.
 
