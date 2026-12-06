@@ -50,7 +50,7 @@ final class NativeSession {
     let orgChart: OrgChartStore
     /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
     let outcomes: OutcomesStore
-    let unitBudgets: UnitBudgetsStore
+    let unitBudgets: UnitBudgetKit
     /// The owner's screen of all the work: read from the node at each refresh, and nothing of it kept on the device.
     let tickets: TicketsStore
     /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
@@ -149,7 +149,7 @@ final class NativeSession {
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
-        unitBudgets = UnitBudgetsStore(source: client)
+        unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client))
         tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox)
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)

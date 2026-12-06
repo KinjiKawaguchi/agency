@@ -8,7 +8,7 @@ public struct OrganizationScreen: View {
     private let orgChart: OrgChartStore
     private let tickets: TicketsStore
     private let outcomes: OutcomesStore?
-    private let budgets: UnitBudgetsStore?
+    private let budgets: UnitBudgetKit?
     private let costs: CostsStore
     private let talk: TalkKit?
     private let onOpenConversation: (ConversationRoute) -> Void
@@ -31,7 +31,7 @@ public struct OrganizationScreen: View {
     ///   - onOpenRequest: shows a request of the viewer in the inbox (the link on the page of a member who waits for their answer), by its desk key.
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
-        orgChart: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetsStore? = nil, costs: CostsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>,
+        orgChart: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, budgets: UnitBudgetKit? = nil, costs: CostsStore, talk: TalkKit? = nil, page: Binding<OrganizationPage>,
         unitToOpen: Binding<UnitRoute?> = .constant(nil), onOpenConversation: @escaping (ConversationRoute) -> Void = { _ in },
         onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
     ) {
