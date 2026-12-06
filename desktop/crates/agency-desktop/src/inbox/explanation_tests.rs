@@ -81,7 +81,7 @@ fn every_part_is_drawn_in_the_authors_order_in_place_of_the_context(cx: &mut Tes
     let places: Vec<_> = parts
         .iter()
         .map(|part| {
-            app.bounds(*part)
+            app.bounds(part)
                 .unwrap_or_else(|| panic!("{part} is drawn"))
         })
         .collect();

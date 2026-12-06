@@ -103,7 +103,7 @@ cases = [
      'each_key_of_the_lists_is_made_printable_by_its_own_kind'),
     ("rich-requests", "lib.rs", ".is_some_and(|about| about.has_capability(RICH_REQUESTS));", ".is_some();",
      "an_explanation_is_kept_only_from_a_node_that_lists_rich_requests"),
-    ("rich-dropped", "lib.rs", "Ok(if is_rich {", "Ok(if true {",
+    ("rich-dropped", "lib.rs", "if is_rich {", "if true {",
      "an_explanation_is_kept_only_from_a_node_that_lists_rich_requests"),
     ("printable-lines", "printable.rs", "marked(text, &SET.text_keeps)", "marked(text, &[])",
      "every_case_of_the_shared_file_is_drawn_as_it_says"),
