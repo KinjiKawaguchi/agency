@@ -66,6 +66,12 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     var takesRemovals = true
     /// When set, the node makes the removal in this org only.
     var removesOnlyIn: String?
+    /// When set, the list leaves this org out once a removal has been sent, as a node does for an org it cannot read.
+    var omitsOrgAfterRemove: String?
+    /// When set, the list leaves this org out once the earlier key's addition has been sent.
+    var omitsOrgAfterAdd: String?
+    private var hasRemoved = false
+    private var hasAdded = false
     /// When set, the list cannot be read once a removal has been sent.
     var listFailsAfterRemove = false
     /// Other devices' requests that wait on the node, listed before the new key's own.
@@ -93,7 +99,8 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
     func devices() async throws -> DeviceList {
         if lock.withLock({ listFailing }) { throw Failure(description: "the node cannot be reached") }
         return lock.withLock {
-            let parts = orgs.sorted { $0.key < $1.key }.map { org, devices in
+            let left = orgs.filter { org, _ in !(hasRemoved && org == omitsOrgAfterRemove) && !(hasAdded && org == omitsOrgAfterAdd) }
+            let parts = left.sorted { $0.key < $1.key }.map { org, devices in
                 let items = devices.map { #"{"addedAt":"2026-11-24T12:00:00Z","id":"\#($0.id)","label":"iPhone","publicKey":"\#($0.key)"}"# }
                 return #"{"org":"\#(org)","devices":[\#(items.joined(separator: ","))]}"#
             }
@@ -121,6 +128,7 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
         lock.withLock { addedKeys.append(request.publicKey) }
         if addFails { throw Failure(description: "Face ID is locked out") }
         if let addError { throw addError }
+        lock.withLock { hasAdded = true }
         if takesAdditions {
             lock.withLock { for org in orgs.keys where addsOnlyIn == nil || org == addsOnlyIn { orgs[org]?.append(("d-new", new)) } }
         }
@@ -134,6 +142,7 @@ private final class FakeNode: PairingClient, DeviceAdder, DeviceRemover, @unchec
             if takesRemovals {
                 for target in plan.targets where removesOnlyIn == nil || target.org == removesOnlyIn { orgs[target.org]?.removeAll { $0.id == target.deviceID } }
             }
+            hasRemoved = true
             if listFailsAfterRemove { listFailing = true }
         }
         return []
@@ -308,6 +317,36 @@ struct KeyMoverTests {
         #expect(outcome == .movedEarlierKept(Ja.Key.Move.removalNotTaken))
         #expect(!rig.journal.steps.contains("deleteEarlier"))
         #expect(rig.node.listedKeys(in: "beta").contains(earlierSigner.publicKey.string))
+    }
+
+    @Test("a list that leaves an org out after the removal is no proof of that org: the removal was taken in one and held in the other, and the handle stays")
+    func listWithoutAnOrgKeepsTheHandle() async throws {
+        let rig = rig(orgs: ["acme", "beta"]) { _, node in
+            node.removesOnlyIn = "acme"
+            node.omitsOrgAfterRemove = "beta"
+        }
+        let outcome = try await rig.mover.move()
+        #expect(outcome == .movedEarlierKept(Ja.Key.Move.orgNotRead))
+        #expect(!rig.journal.steps.contains("deleteEarlier"))
+        #expect(rig.node.listedKeys(in: "beta").contains(earlierSigner.publicKey.string))
+    }
+
+    @Test("a list that leaves an org out after the addition does not say the new key is where the earlier one is: the earlier key stays in use")
+    func listWithoutAnOrgIsNotATakenAddition() async throws {
+        let rig = rig(orgs: ["acme", "beta"]) { _, node in
+            node.addsOnlyIn = "acme"
+            node.omitsOrgAfterAdd = "beta"
+        }
+        let outcome = try await rig.mover.move()
+        #expect(outcome == .additionNotTaken)
+        #expect(rig.journal.steps == ["stage", "request", "add"])
+    }
+
+    @Test("an org that the list leaves out and that did not list the earlier key at the start does not stop the move")
+    func anOrgOutsideTheStartIsNotHeldAgainst() async throws {
+        let rig = rig(orgs: ["acme", "beta"]) { _, node in node.omitsOrgAfterRemove = "other" }
+        let outcome = try await rig.mover.move()
+        #expect(outcome == .moved)
     }
 
     @Test("a list that cannot be read after the removal is no proof that it was made: the handle stays")

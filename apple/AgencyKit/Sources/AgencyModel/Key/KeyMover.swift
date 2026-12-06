@@ -71,17 +71,19 @@ public struct KeyMover {
         guard kept == .noneKept else { throw KeyMoveError.decisionsKept(kept) }
         let new = try stagedKey()
         var list = try await node.devices()
-        if !Self.isListedWhereListed(new.publicKey, earlier: earlier, in: list) {
+        // The orgs that list the earlier key as the move starts. Every later read is held to them: a read that leaves one out says nothing of it.
+        let start = Self.orgs(listing: earlier, in: list)
+        if !Self.isListedWhereListed(new.publicKey, earlier: earlier, start: start, in: list) {
             try await ask(new, in: list)
             list = try await node.devices()
             guard let request = list.requests.first(where: { $0.publicKey == new.publicKey.string }) else { throw KeyMoveError.notAsked(Ja.Key.Move.noRequest) }
             try await addWithEarlierKey(request)
             list = try await node.devices()
             // Only a list that holds the new key where the earlier one is says the node has taken it: an answer that says "held" or "queued" does not.
-            guard Self.isListedWhereListed(new.publicKey, earlier: earlier, in: list) else { return .additionNotTaken }
+            guard Self.isListedWhereListed(new.publicKey, earlier: earlier, start: start, in: list) else { return .additionNotTaken }
         }
         try vault.promoteStagedKey(host: host)
-        return await removeEarlier(in: list)
+        return await removeEarlier(in: list, start: start)
     }
 
     /// The earlier key signs the addition of the new one. A key that cannot sign (not a cancel, which says nothing) leaves the new key's code to be approved elsewhere.
@@ -105,14 +107,16 @@ public struct KeyMover {
         if case .failed(let reason) = pairing.status { throw KeyMoveError.notAsked(reason) }
     }
 
-    /// The earlier key signs its own removal, and its handle is deleted only when the node's list, read again, holds it in no org. A removal the node
-    /// answered is not one it has made: it may be held for the root's presence. Past the promotion the new key is in use, so a failure here is not a
-    /// failure of the move: the earlier entry stays listed and its handle stays, and the person is told.
-    private func removeEarlier(in start: DeviceList) async -> KeyMoveOutcome {
-        if Self.lists(earlier, in: start) {
-            if let reason = await signRemoval(in: start) { return .movedEarlierKept(reason) }
+    /// The earlier key signs its own removal, and its handle is deleted only when the node's list, read again, has every org that listed it as the move
+    /// started (`start`) and holds it in none. A removal the node answered is not one it has made: it may be held for the root's presence, and a list can
+    /// leave an org out. Past the promotion the new key is in use, so a failure here is not a failure of the move: the earlier entry stays listed and its
+    /// handle stays, and the person is told.
+    private func removeEarlier(in current: DeviceList, start: Set<String>) async -> KeyMoveOutcome {
+        if Self.lists(earlier, in: current) {
+            if let reason = await signRemoval(in: current) { return .movedEarlierKept(reason) }
             let list: DeviceList
             do { list = try await node.devices() } catch { return .movedEarlierKept(DeskStore.reason(error)) }
+            guard Self.holdsEvery(start, in: list) else { return .movedEarlierKept(Ja.Key.Move.orgNotRead) }
             guard !Self.lists(earlier, in: list) else { return .movedEarlierKept(Ja.Key.Move.removalNotTaken) }
         }
         do {
@@ -155,10 +159,21 @@ public struct KeyMover {
         list.orgs.contains { $0.devices.contains { $0.publicKey == key.string } }
     }
 
-    /// Whether the node lists `key` in every org that lists the earlier key, and in some org at all (the earlier key may be gone from the list by now: another
-    /// device or the terminal may have removed it).
-    static func isListedWhereListed(_ key: DevicePublicKey, earlier: DevicePublicKey, in list: DeviceList) -> Bool {
-        func holds(_ org: OrgDevices, _ one: DevicePublicKey) -> Bool { org.devices.contains { $0.publicKey == one.string } }
-        return list.orgs.contains { holds($0, key) } && list.orgs.filter { holds($0, earlier) }.allSatisfy { holds($0, key) }
+    /// The orgs of the list that hold `key`.
+    static func orgs(listing key: DevicePublicKey, in list: DeviceList) -> Set<String> {
+        Set(list.orgs.filter { $0.devices.contains { $0.publicKey == key.string } }.map(\.org))
+    }
+
+    /// Whether the list has every org of `orgs`: a list can leave one out (the node answers none for a directory it cannot read, and skips an entry that does
+    /// not parse), and what it says of the others is then no proof of that one.
+    static func holdsEvery(_ orgs: Set<String>, in list: DeviceList) -> Bool {
+        orgs.isSubset(of: Set(list.orgs.map(\.org)))
+    }
+
+    /// Whether the list has every org that listed the earlier key as the move started (`start`), lists `key` in some org at all, and in every org that
+    /// still lists the earlier key (it may be gone from an org by now: another device or the terminal may have removed it).
+    static func isListedWhereListed(_ key: DevicePublicKey, earlier: DevicePublicKey, start: Set<String>, in list: DeviceList) -> Bool {
+        guard holdsEvery(start, in: list) else { return false }
+        return !orgs(listing: key, in: list).isEmpty && orgs(listing: earlier, in: list).isSubset(of: orgs(listing: key, in: list))
     }
 }
