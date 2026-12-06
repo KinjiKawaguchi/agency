@@ -24,6 +24,8 @@ pub const MAX_WAIT_SECONDS: u32 = 15;
 pub const MAX_ANSWERED: usize = 20;
 /// The most characters of a feed's cursor.
 pub const MAX_CURSOR: usize = 128;
+/// The longest reason word a `refused` entry carries.
+pub const MAX_REASON_WORD: usize = 32;
 
 /// The input of `message`: the message as the member's device signed it, the org definition version the team's
 /// node holds (the latest one the root signed), and the node's names for the writer. The runtime checks the
@@ -57,6 +59,9 @@ pub enum ConversationEntryKind {
     Delivered,
     /// The message did not reach the session before it expired, and never will.
     Expired,
+    /// The message was taken and then refused before it reached the session (the runtime's own check, which may come
+    /// after it took the message), and never will: `refusedBecause` may say why in one word.
+    Refused,
     /// The agent's reply to the messages it answers.
     Reply,
     /// A reply that looked as if it held a secret, held back: its text is not in the feed or anywhere else.
@@ -78,7 +83,7 @@ pub struct ConversationEntry {
     pub member: Id,
     /// The agent: its `talkWith`.
     pub participant: String,
-    /// The message a `delivered` or an `expired` entry is about.
+    /// The message a `delivered`, an `expired` or a `refused` entry is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<EnvelopeId>,
     /// The messages a `reply` or a `held` entry answers: 1 to 20.
@@ -87,6 +92,10 @@ pub struct ConversationEntry {
     /// A reply's text, and only a reply's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Why a `refused` entry's message was refused, and only a refused one's: one word of 1 to 32 letters `a-z`. A reader
+    /// keeps only a word it knows (docs/protocol.md, "agency-runtime/1") and shows its own words for it, never this text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused_because: Option<String>,
 }
 
 /// The answer of `conversation`: the entries after the cursor the node sent, oldest first.
@@ -149,9 +158,16 @@ impl ConversationEntry {
             return Err(format!("entry {}: malformed agent", self.id));
         }
         let answered = (1..=MAX_ANSWERED).contains(&self.in_reply_to.len());
+        let names_message =
+            self.message.is_some() && self.in_reply_to.is_empty() && self.text.is_none();
+        let is_refused = self.kind == ConversationEntryKind::Refused;
+        if self.refused_because.is_some() && !is_refused {
+            return Err(format!("entry {}: a reason on a {:?}", self.id, self.kind));
+        }
         let is_well_formed = match self.kind {
-            ConversationEntryKind::Delivered | ConversationEntryKind::Expired => {
-                self.message.is_some() && self.in_reply_to.is_empty() && self.text.is_none()
+            ConversationEntryKind::Delivered | ConversationEntryKind::Expired => names_message,
+            ConversationEntryKind::Refused => {
+                names_message && self.refused_because.as_deref().is_none_or(is_reason_word)
             }
             ConversationEntryKind::Reply => {
                 answered
@@ -172,6 +188,11 @@ impl ConversationEntry {
             Err(format!("entry {}: malformed {:?}", self.id, self.kind))
         }
     }
+}
+
+/// A refusal's reason as a feed says it: 1 to 32 letters `a-z`, a word and never a sentence.
+fn is_reason_word(raw: &str) -> bool {
+    (1..=MAX_REASON_WORD).contains(&raw.len()) && raw.bytes().all(|b| b.is_ascii_lowercase())
 }
 
 /// A feed's cursor: 1 to 128 characters of ASCII letters, digits, `-` and `_`, opaque to the node.
