@@ -34,6 +34,8 @@ export interface Formatters {
   shortDate: (date: string) => string
   /** "Mar 31, 2027" from `YYYY-MM-DD`: a day with its year, for a date that may be far off */
   calendarDate: (date: string) => string
+  /** "Dec 4, 2026" from a moment: its day with the year, in the viewer's time zone */
+  dayWithYear: (iso: string) => string
 }
 
 export function createFormatters(locale: Locale, now: () => number = Date.now): Formatters {
@@ -46,6 +48,7 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
   const numberFormat = new Intl.NumberFormat(locale)
   const shortDateFormat = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const calendarDateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const dayWithYearFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
 
   const unknown = (locale === 'ja' ? jaTime : enTime).unknown
   /** The formatted time, or the word for one that cannot be read. */
@@ -95,5 +98,6 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
     percent: (value) => `${Math.round(value)}%`,
     shortDate: (date) => when(dayStart(date), (moment) => shortDateFormat.format(moment)),
     calendarDate: (date) => when(dayStart(date), (moment) => calendarDateFormat.format(moment)),
+    dayWithYear: (iso) => when(iso, (moment) => dayWithYearFormat.format(moment)),
   }
 }
