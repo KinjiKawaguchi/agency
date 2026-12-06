@@ -53,6 +53,15 @@ in_place_of() {
   "$@"
   rm -rf "$place"
 }
+# broken_config <what is wrong> <sed script> <text the output must hold>: the same for release-please-config.json.
+broken_config() {
+  fresh_root
+  sed -i "$2" "$place/root/release-please-config.json"
+  if cmp -s release-please-config.json "$place/root/release-please-config.json"; then fail "$1: the change did not apply"; return; fi
+  run
+  [ "$status" -eq 1 ] || fail "$1: wanted a failure, got $status: $output"
+  case "$output" in *"$3"*) ;; *) fail "$1: the output does not hold '$3': $output" ;; esac
+}
 # spawn <command> [argument...]: runs the case in the background, in a place of its own, when fewer than $jobs_at_once are running.
 spawn() {
   mine || return 0
@@ -61,13 +70,14 @@ spawn() {
   cases=$((cases + 1))
 }
 
-# fresh_root: a copy of the workflow files and of the snapshot's pull request script, in $place/root.
+# fresh_root: a copy of the workflow files, of release-please's configuration and of the snapshot's pull request script, in $place/root.
 fresh_root() {
   rm -rf "$place/root"
   mkdir -p "$place/root/.github/workflows"
   cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/release-sbom.yml .github/workflows/release-android.yml .github/workflows/android-play-internal.yml .github/workflows/release-resolve-ref.yml .github/workflows/ci.yml .github/workflows/release-desktop.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$place/root/.github/workflows/"
   mkdir -p "$place/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$place/root/scripts/release/"
+  cp release-please-config.json "$place/root/"
 }
 run() { status=0; output="$("$check_script" "$place/root" 2>&1)" || status=$?; }
 
@@ -220,7 +230,23 @@ spawn broken "the fetch does not take the tag from the environment" release.yml 
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "a run with a tag from another branch goes on" release.yml 's|\[ "$REF" = refs/heads/main \]|true|' "does not refuse a run with a tag that is not from main"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "a release that has files is built again" release.yml 's|\[ "$files" -eq 0 \]|true|' "does not refuse a release that already has files"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "a published release is built again" release.yml 's|\[ "$status" -ne 0 \] \|\| { echo "the release $TAG is published|true \|\| { echo "the release $TAG is published|' "does not refuse a release that is published"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release is not looked up by its tag" release.yml 's|releases/tags/$TAG|releases/latest|' "does not look the release up by its tag"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "any failure of the lookup goes on" release.yml 's|\*"HTTP 404"\*) ;;|*) ;;|' "does not stop when the lookup fails for another reason"
+spawn broken "the publish job is gone" release.yml 's|^  publish:|  announce:|' "'publish' job of release.yml does not"
+spawn broken "the release is published before its files are attached" release.yml '/^  publish:/,$ s|needs: \[resolve, attach\]|needs: [resolve]|' "does not wait for the 'attach' job"
+spawn broken "the publish job runs without a tag" release.yml '/^  publish:/,$ s|if: inputs.tag != ..$|if: true|' "does not run only for a tag"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release is published without looking for its files" release.yml 's|scripts/release/publish.sh "$TAG"|gh release edit "$TAG" --draft=false|' "does not publish through scripts/release/publish.sh"
+spawn broken "the publish job may write more" release.yml '/^  publish:/,$ s|contents: write|contents: write\n      id-token: write|' "'publish' job of release.yml has permissions other than exactly"
+spawn broken_config "the node release is not a draft" '0,/"draft": true,/{/"draft": true,/d}' "does not make the node release a draft"
+spawn broken_config "the node release has no tag of its own while it is a draft" '0,/"force-tag-creation": true/{/"force-tag-creation": true/d}' "does not make the node release a draft"
+spawn broken "the publish checkout keeps the token" release.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'publish' job does not set persist-credentials: false"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the publish job checks out another commit" release.yml '/^  publish:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'publish' job of release.yml does not check out the commit"
 spawn broken "the release check may write" release.yml '/^  unattached:/,/^  resolve:/ s|contents: read|contents: write|' "'unattached' job of release.yml has permissions other than exactly 'contents: read'"
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the release check takes any tag" release.yml 's|\[\[ "\$TAG" =~ \^v\[0-9\]+\\.\[0-9\]+\\.\[0-9\]+\$ \]\]|true|' "does not refuse a tag that is not v<major>.<minor>.<patch>"
