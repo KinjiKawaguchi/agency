@@ -315,6 +315,12 @@ impl TeamRuntime for FakeRuntime {
     async fn tickets(&self, _: &HostedTeam) -> Result<Tickets, RuntimeError> {
         self.fail().await
     }
+    async fn members(
+        &self,
+        _: &HostedTeam,
+    ) -> Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError> {
+        self.fail().await
+    }
     async fn message(
         &self,
         _: &HostedTeam,
@@ -417,6 +423,31 @@ async fn a_read_of_a_teams_tickets_is_its_own_call_series() {
             row("runtime tickets", "timeout", None, 1),
         ],
         "a runtime that does not offer tickets (404) is no call"
+    );
+}
+
+#[tokio::test]
+async fn a_read_of_a_teams_members_is_its_own_call_series() {
+    let (recorder, _dir) = recorder();
+    for (error, delay) in [
+        (failure_of(503), Duration::ZERO),
+        (failure_of(503), SHORT),
+        (failure_of(404), Duration::ZERO),
+    ] {
+        let runtime = TimedRuntime::new(
+            Arc::new(FakeRuntime { error, delay }),
+            recorder.clone(),
+            SHORT,
+        );
+        let _ = runtime.members(&team()).await;
+    }
+    assert_eq!(
+        series(&recorder),
+        [
+            row("runtime members", "error", None, 1),
+            row("runtime members", "timeout", None, 1),
+        ],
+        "a runtime that does not offer members (404) is no call"
     );
 }
 

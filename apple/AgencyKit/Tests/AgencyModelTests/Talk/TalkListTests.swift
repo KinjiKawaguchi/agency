@@ -105,6 +105,9 @@ struct TalkListTests {
         #expect(TalkList.totalUnread(counted, unavailable: []) == 3)
         // The list a search or a chosen team leaves does not change it: the total is asked of the whole list.
         #expect(TalkList.filtered(counted, by: TalkListFilter(query: "lead")).count == 1 && TalkList.totalUnread(counted, unavailable: []) == 3)
+        // The largest counts a node can say add up without a trap.
+        let largest = try (1...3).map { try Self.agent("Agent \($0)", "App", unread: "9007199254740991") }
+        #expect(TalkList.totalUnread(largest, unavailable: []) == 3 * 9_007_199_254_740_991)
         // One agent without a count: a partial sum is a floor, not the total.
         let oneMissing = [try Self.agent("Lead", "App", unread: "2"), try Self.agent("SWE 1", "App")]
         #expect(TalkList.totalUnread(oneMissing, unavailable: []) == nil)

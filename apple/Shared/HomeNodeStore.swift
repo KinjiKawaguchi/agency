@@ -100,6 +100,8 @@ enum HomeNodeSecrets {
         AccessTokenStore(host: host).clear()
         do {
             try SecureEnclaveSigner.deleteKey(host: host)
+            // The note of the key last used goes with the key: adding the node again is a first launch, not a key that is gone. A key that stays keeps its note.
+            KeyNoteDefaults().forget(host: host)
         } catch {
             // The key stays in the Keychain for this host: forgetting the node goes on, and adding it again finds the same key.
             SecureEnclaveVault.logger.error("The device key could not be deleted when the node was forgotten: \("\(error)", privacy: .public)")

@@ -1,4 +1,4 @@
-import { OUTCOMES_PERIODS } from '../outcomes/useOutcomesAccess'
+import { OUTCOMES_PERIODS } from '../units/tabs/results/useOutcomesAccess'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'

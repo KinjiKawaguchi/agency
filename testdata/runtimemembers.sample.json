@@ -1,0 +1,9 @@
+{
+  "members": [
+    { "name": "alice", "running": true, "source": "max-1", "standby": null },
+    { "name": "bob", "running": true, "source": "max-1", "standby": null },
+    { "name": "carol", "running": true, "source": "max-2", "standby": { "reason": "usage", "since": "2026-12-01T00:00:00Z" } },
+    { "name": "dan", "running": false, "source": null, "standby": null },
+    { "name": "erin", "running": true, "source": null, "standby": null }
+  ]
+}

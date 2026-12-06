@@ -111,7 +111,7 @@ public struct DeviceChangeSender: Sendable {
         }
         // All of them are signed on one confirmation, before the first is sent: the person is asked once for what the confirmation listed.
         let texts = try changes.map { try signedText(kind: .device, body: $0.json) }
-        let signatures = try await signer.signEach(texts, reason: Ja.Devices.Remove.faceIDReason(plan.label))
+        let signatures = try await signer.signEach(texts, reason: Ja.Devices.Remove.faceIDReason(plan.label, orgs: plan.targets.count))
         var results: [DeviceChangeResult] = []
         for (index, target) in plan.targets.enumerated() {
             let signed = SignedDeviceChange(change: changes[index], signer: target.signer, signature: signatures[index].base64EncodedString())

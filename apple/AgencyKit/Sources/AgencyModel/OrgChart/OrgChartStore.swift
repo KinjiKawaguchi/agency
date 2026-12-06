@@ -16,21 +16,24 @@ extension NodeClient: OrgChartSource {}
 @MainActor
 @Observable
 public final class OrgChartStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
-    public private(set) var loading: Loading = .idle
-    /// Whether a read has finished at least once. Set once and never reset: a refresh under way, a failed one or a cancelled one
-    /// does not make the screen unread again, so an account with nothing in it keeps saying so instead of going back to bars.
-    public private(set) var hasAnswered = false
+    /// The orgs of the account: `loading` until the first read has answered, then the orgs. A refresh under way, a failed one or a cancelled one does not take them back
+    /// (a failed one is the same orgs with `refreshFailed`), so an account with nothing in it keeps saying so instead of going back to bars.
+    public private(set) var orgsRead: Reading<[OrgRef], String> = .loading
+    /// Whether a read of the account is under way now.
+    public private(set) var isReading = false
     /// The Access session ended: the sign-in has to run again before anything else works.
     public internal(set) var needsSignIn = false
     public private(set) var account: AccountRef?
-    public private(set) var orgs: [OrgRef] = []
+    public var orgs: [OrgRef] { orgsRead.whole ?? [] }
+
+    /// Why the last read of the account failed, in words: it has not been read, or it has and a refresh failed. `nil` when the last read worked.
+    public var failureReason: String? {
+        switch orgsRead {
+        case .unreadable(let failures): failures.first?.why
+        case .complete(_, let refreshFailed): refreshFailed
+        case .loading, .partial: nil
+        }
+    }
 
     @ObservationIgnored let source: any OrgChartSource
     @ObservationIgnored let retry: RetryPolicy
@@ -78,12 +81,12 @@ public final class OrgChartStore {
     }
 
     private func reload() async {
-        let before = loading
-        loading = .loading
+        isReading = true
+        defer { isReading = false }
         do {
             let me = try await source.me()
             account = me.account
-            orgs = me.orgs
+            orgsRead = .complete(me.orgs)
             needsSignIn = false
             let keys = Set(me.orgs.flatMap { org in org.teams.map { TeamReader.key(org: org.id, team: $0.id) } })
             memberStates = memberStates.filter { keys.contains($0.key) }
@@ -92,17 +95,19 @@ public final class OrgChartStore {
             async let chartsRead: Void = readCharts()
             await readTeams(of: me.orgs, readBy: me.account.id)
             await chartsRead
-            hasAnswered = true
-            loading = .loaded
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            orgsRead = failed(Ja.Desk.signInEnded)
         } catch where DeskStore.isCancelled(error) {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            loading = .failed(DeskStore.reason(error))
+            orgsRead = failed(DeskStore.reason(error))
         }
+    }
+
+    /// The orgs after a read that failed: the orgs that were read stay, with the reason, and an account never read is unreadable.
+    private func failed(_ reason: String) -> Reading<[OrgRef], String> {
+        orgsRead.whole.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
     }
 
     private func readTeams(of orgs: [OrgRef], readBy account: String) async {

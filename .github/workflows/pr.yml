@@ -47,6 +47,7 @@ jobs:
       e2e: ${{ steps.pick.outputs.e2e }}
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
+      android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
