@@ -133,6 +133,10 @@ impl Running {
         self.opened.describe_plugins().await
     }
 
+    pub async fn read_plugins(&self) -> usize {
+        self.opened.read_plugins().await.unwrap()
+    }
+
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
     pub fn app(&self) -> axum::Router {
         self.opened
