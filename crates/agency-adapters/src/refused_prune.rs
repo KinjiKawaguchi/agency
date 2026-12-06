@@ -8,7 +8,6 @@ use agency_proto::clock::{self, Duration};
 use std::fs;
 use std::time::SystemTime;
 
-const REFUSED: &str = "refused";
 const EXTENSION: &str = ".json";
 
 impl DataDir {
@@ -21,7 +20,7 @@ impl DataDir {
             return Ok(());
         };
         let oldest_kept = SystemTime::from(now - Duration::days(i64::from(keep_days)));
-        let dir = self.root().join(REFUSED);
+        let dir = self.dir("refused");
         let Ok(entries) = fs::read_dir(&dir) else {
             return Ok(());
         };
@@ -74,7 +73,7 @@ mod tests {
     #[test]
     fn a_parcel_just_inside_30_days_stays_and_one_just_past_goes() {
         let (dir, data) = data();
-        let refused = dir.path().join("node").join(REFUSED);
+        let refused = dir.path().join("node").join("refused");
         at_age(&refused.join("inside.json"), Span::from_secs(30 * DAY - 1));
         at_age(&refused.join("exactly.json"), Span::from_secs(30 * DAY));
         at_age(&refused.join("past.json"), Span::from_secs(30 * DAY + 1));
@@ -97,7 +96,7 @@ mod tests {
     #[test]
     fn the_limit_is_the_days_it_is_given() {
         let (dir, data) = data();
-        let refused = dir.path().join("node").join(REFUSED);
+        let refused = dir.path().join("node").join("refused");
         at_age(&refused.join("a.json"), Span::from_secs(8 * DAY));
         data.prune_refused_parcels(30, NOW).unwrap();
         assert!(refused.join("a.json").exists());
@@ -110,17 +109,17 @@ mod tests {
         let (dir, data) = data();
         let root = dir.path().join("node");
         let old = Span::from_secs(400 * DAY);
-        at_age(&root.join(REFUSED).join("p.json"), old);
-        at_age(&root.join(REFUSED).join("notes.txt"), old);
-        at_age(&root.join(REFUSED).join("p.json.tmp"), old);
-        at_age(&root.join(REFUSED).join("folder").join("q.json"), old);
+        at_age(&root.join("refused").join("p.json"), old);
+        at_age(&root.join("refused").join("notes.txt"), old);
+        at_age(&root.join("refused").join("p.json.tmp"), old);
+        at_age(&root.join("refused").join("folder").join("q.json"), old);
         at_age(&root.join("outbox").join("waiting.json"), old);
         at_age(&root.join("decisions").join("log.json"), old);
         at_age(
             &root.join("audit").join("acme").join("2020-01-01.jsonl"),
             old,
         );
-        let folder = root.join(REFUSED).join("folder.json");
+        let folder = root.join("refused").join("folder.json");
         fs::create_dir_all(&folder).unwrap();
         File::open(&folder)
             .unwrap()
@@ -128,20 +127,20 @@ mod tests {
             .unwrap();
         let elsewhere = dir.path().join("elsewhere.json");
         at_age(&elsewhere, old);
-        std::os::unix::fs::symlink(&elsewhere, root.join(REFUSED).join("link.json")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, root.join("refused").join("link.json")).unwrap();
 
         data.prune_refused_parcels(30, NOW).unwrap();
 
         let stays = |path: &Path| path.symlink_metadata().is_ok();
         assert!(
-            !stays(&root.join(REFUSED).join("p.json")),
+            !stays(&root.join("refused").join("p.json")),
             "the parcel goes"
         );
         for kept in [
-            root.join(REFUSED).join("notes.txt"),
-            root.join(REFUSED).join("p.json.tmp"),
-            root.join(REFUSED).join("folder").join("q.json"),
-            root.join(REFUSED).join("link.json"),
+            root.join("refused").join("notes.txt"),
+            root.join("refused").join("p.json.tmp"),
+            root.join("refused").join("folder").join("q.json"),
+            root.join("refused").join("link.json"),
             folder,
             elsewhere,
             root.join("outbox").join("waiting.json"),
@@ -156,7 +155,7 @@ mod tests {
     fn a_missing_folder_and_a_time_that_is_not_one_are_no_error_and_no_deletion() {
         let (dir, data) = data();
         data.prune_refused_parcels(30, NOW).unwrap();
-        let refused = dir.path().join("node").join(REFUSED);
+        let refused = dir.path().join("node").join("refused");
         at_age(&refused.join("p.json"), Span::from_secs(400 * DAY));
         data.prune_refused_parcels(30, "not a time").unwrap();
         assert!(refused.join("p.json").exists());
@@ -166,7 +165,7 @@ mod tests {
     fn a_parcel_that_cannot_be_deleted_is_the_error() {
         use std::os::unix::fs::PermissionsExt;
         let (dir, data) = data();
-        let refused = dir.path().join("node").join(REFUSED);
+        let refused = dir.path().join("node").join("refused");
         at_age(&refused.join("a.json"), Span::from_secs(400 * DAY));
         fs::set_permissions(&refused, fs::Permissions::from_mode(0o500)).unwrap();
         let is_root = fs::write(refused.join("probe"), "").is_ok();

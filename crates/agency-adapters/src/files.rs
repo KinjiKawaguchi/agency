@@ -159,7 +159,7 @@ impl DataDir {
         Ok(key)
     }
 
-    fn dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn dir(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 
