@@ -84,6 +84,9 @@ pub enum RootChangeKind {
     AddMember,
     AddDevice,
     RemoveDevice,
+    /// A device of a member gets a new label (docs/protocol.md, "Devices"): `member` is the person, `device` the
+    /// device's id, and `label` the new label.
+    RenameDevice,
     /// A seat becomes a member the root's node hosts, with the device of the person who claimed it: `member` is the
     /// seat's id, `label` the device's label, and `device` its id.
     ClaimSeat,
