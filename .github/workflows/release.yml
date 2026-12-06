@@ -1,13 +1,13 @@
 name: release
 
-# Release builds of the node for Linux. Each build is a workflow artifact: a tarball and a Debian package
+# Release builds of the node for Linux and for macOS (Apple silicon). Each build is a workflow artifact: a tarball and a Debian package
 # with the binary and documentation, each with a SHA-256, and the lists of what the node is made of (SBOMs).
 # A tagged release also gets SHA256SUMS over all of them, signed. Run it by hand from the
 # Actions tab; a pull request that changes this file or the unit script runs it too, so the file is tested
 # before it is merged. For a tagged release it is called by release-please.yml with the tag, and then
 # attaches the builds to that release. Run by hand from main with the tag of a release that has no files yet, it builds that
-# release's files again and attaches them (docs/releasing.md, "Building a release's files again"). The macOS builds are made on
-# a Mac, by scripts/release-macos.sh.
+# release's files again and attaches them (docs/releasing.md, "Building a release's files again"). The macOS build is made on a
+# hosted Apple silicon runner, so it is listed in SHA256SUMS and signed with the others.
 on:
   workflow_dispatch:
     inputs:
@@ -40,17 +40,19 @@ concurrency:
   cancel-in-progress: ${{ inputs.tag == '' }}
 
 jobs:
-  # A release's files are attached once, by a run from main. A run with a tag (release-please's call, or a run by hand that
-  # builds the files again) goes on only from main, whose release.yml is the identity that docs/releasing.md checks the
-  # signature against, and only while the release has no file, so that no build replaces files that were already
-  # downloaded and checked. With no tag there is nothing to check.
+  # A release is a draft while its files are attached, and is published when all of them are (the publish job). A run with a tag
+  # (release-please's call, or a run by hand that builds the files again) goes on only from main, whose release.yml is the identity that
+  # docs/releasing.md checks the signature against, and only while the release is not published, so that no build replaces files that
+  # were already downloaded and checked, and only for the tag of a node release (v<major>.<minor>.<patch>): the tags of the other apps
+  # (desktop-v*, android-v*, apple-v*) have builds of their own. A draft is not found by its tag with this job's token, so a release that
+  # is found is a published one. With no tag there is nothing to check.
   unattached:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
-      - name: Check that the release has no files yet
+      - name: Check that the release is not published
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -58,9 +60,15 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           [ -n "$TAG" ] || exit 0
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a node release's files are attached for a tag v<major>.<minor>.<patch>, not for $TAG (the other apps' tags have builds of their own)" >&2; exit 1; }
           [ "$REF" = refs/heads/main ] || { echo "a release's files are built from main, whose release.yml signs them; this run is from $REF" >&2; exit 1; }
-          files="$(gh release view "$TAG" --json assets --jq '.assets | length')" || { echo "there is no release $TAG to attach files to" >&2; exit 1; }
-          [ "$files" -eq 0 ] || { echo "the release $TAG already has $files files: a release's files are attached once" >&2; exit 1; }
+          status=0
+          found="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .tag_name 2>&1)" || status=$?
+          [ "$status" -ne 0 ] || { echo "the release $TAG is published: a published release is given no file" >&2; exit 1; }
+          case "$found" in
+            *"HTTP 404"*) ;;
+            *) echo "the release $TAG could not be looked up: $found" >&2; exit 1 ;;
+          esac
 
   # The commit of the tag, named once (release-resolve-ref.yml): every job below builds and signs that commit, never a branch that
   # has the name of the tag.
@@ -159,10 +167,57 @@ jobs:
           scripts/release/debian-check.sh dist/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.package.outputs.name }}
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', steps.package.outputs.name) || steps.package.outputs.name }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}
+
+  # The macOS build, on a hosted Apple silicon runner: the web client, the node from the lockfile, the start-up check, and the tarball with
+  # its checksum file. It is listed in SHA256SUMS and signed with the Linux builds (attach), and no file is made on a person's machine.
+  macos:
+    needs: resolve
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Check that this is an Apple silicon runner
+        run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # The node embeds the web client, so it is built first.
+      - name: Build the web client
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the node
+        run: cargo build --release --locked -p agency-node
+      - name: Check that the build runs and serves the web client
+        run: scripts/release/smoke-test.sh target/release/agency
+      - name: Package
+        id: package
+        env:
+          RELEASE_FLAG: ${{ inputs.tag != '' && '--release' || '' }}
+        run: |
+          args=()
+          [ -z "$RELEASE_FLAG" ] || args+=(--release)
+          scripts/release/package.sh target/release/agency macos arm64 dist ${args[@]+"${args[@]}"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', steps.package.outputs.name) || steps.package.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}
 
   # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
@@ -177,7 +232,7 @@ jobs:
   # signed with this workflow's identity (Sigstore keyless signing: no key is kept anywhere).
   attach:
     if: inputs.tag != ''
-    needs: [resolve, linux, sbom]
+    needs: [resolve, linux, macos, sbom]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -193,12 +248,41 @@ jobs:
           merge-multiple: true
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums
+        env:
+          TAG: ${{ inputs.tag }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+          REF: ${{ github.ref }}
         run: |
-          scripts/release/checksums.sh dist
+          # A called workflow runs as the caller's repository and ref, and its signature names the workflow it runs, not the caller:
+          # a signature is made only for a run of this repository's main (docs/releasing.md, "Checking a release").
+          [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
+          scripts/release/checksums.sh dist "$TAG"
           cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      # The release is a draft here (the 'unattached' job refused a published one), which nobody has downloaded from: a run that failed half
+      # way is run again and replaces its own files.
       - name: Attach the builds to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" dist/* --clobber
+
+  # The release is published when every file of it is attached (scripts/release/publish.sh names what a release holds), and not before.
+  publish:
+    needs: [resolve, attach]
+    if: inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: scripts/release/publish.sh "$TAG"

@@ -365,12 +365,18 @@ jobs:
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums
         if: inputs.tag != ''
+        env:
+          REPOSITORY_ID: ${{ github.repository_id }}
+          REF: ${{ github.ref }}
         run: |
+          # A called workflow runs as the caller's repository and ref, and its signature names the workflow it runs, not the caller:
+          # a signature is made only for a run of this repository's main (docs/releasing.md, "Checking a release").
+          [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
           scripts/release/checksums.sh dist
           cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ needs.build.outputs.name }}
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', needs.build.outputs.name) || needs.build.outputs.name }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 30
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}

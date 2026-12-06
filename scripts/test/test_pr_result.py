@@ -36,11 +36,21 @@ WORKFLOW_OF = {
     'area-desktop-installer': 'desktop-words.yml',
     'area-desktop-words': 'desktop-words.yml',
     'area-mutation-rust': 'mutation-rust.yml',
-    'area-mutation-web': 'mutation-web.yml',
     'area-proofs-kani': 'proto-kani.yml',
     'area-proofs-tla': 'tla-model.yml',
     'area-macos': 'macos.yml',
 }
+
+
+# The condition of a job that is not only "its area is picked". A pick made by a picker that had no area `kani` has no output for it, and the Kani proofs ran
+# with the TLA+ models then (the area `proofs`): the pull request that adds the area is judged by that picker. The follow-up pull request removes the second term.
+CONDITION_OF = {
+    'area-proofs-kani': "needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')",
+}
+
+
+# What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
+INPUTS_OF = {'area-mutation-rust': {'with': {'shards': False}}}
 
 
 def run_needs(picked: set[str], results: dict[str, str] | None = None, changes: str = 'success') -> dict:
@@ -227,7 +237,7 @@ class PrYml(unittest.TestCase):
                 with self.subTest(area=area, job=job):
                     self.assertIn(job, self.jobs)
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
-                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
+                    self.assertEqual(self.jobs[job]['if'], CONDITION_OF.get(job, f"needs.changes.outputs.{area} == 'true'"))
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
                     self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
@@ -271,11 +281,13 @@ class PrYml(unittest.TestCase):
 
     def test_a_proof_that_fails_fails_the_pull_request_that_picked_it(self) -> None:
         # agency#2013: the proofs are judged, the mutants are not.
-        self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-kani', 'area-proofs-tla'))
-        self.assertNotIn('proofs', RESULT.ADVISORY_AREA_JOBS)
-        for job in RESULT.AREA_JOBS['proofs']:
-            with self.subTest(job=job):
-                self.assertFalse(RESULT.verdict(run_needs({'proofs'}, {job: 'failure'}))[0])
+        self.assertEqual(RESULT.AREA_JOBS['kani'], ('area-proofs-kani',))
+        self.assertEqual(RESULT.AREA_JOBS['proofs'], ('area-proofs-tla',))
+        for area in ('kani', 'proofs'):
+            self.assertNotIn(area, RESULT.ADVISORY_AREA_JOBS)
+            for job in RESULT.AREA_JOBS[area]:
+                with self.subTest(job=job):
+                    self.assertFalse(RESULT.verdict(run_needs({area}, {job: 'failure'}))[0])
 
     def test_no_job_that_pr_result_judges_lets_itself_fail(self) -> None:
         # A job with continue-on-error reports a failure as a success to the workflow that calls it, so pr-result would pass a proof that failed.
@@ -331,6 +343,7 @@ class PrYml(unittest.TestCase):
         self.assertIn('set -o pipefail', step['run'])
         self.assertEqual(step['env']['BASE_SHA'], '${{ github.event.pull_request.base.sha }}')
         self.assertEqual(step['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
+        self.assertEqual(step['env']['HEAD_REF'], '${{ github.event.pull_request.head.ref }}', 'the picker knows a merge train by its branch')
 
     def merge_commit_repo(self, folder: str) -> tuple[Path, dict[str, str]]:
         """A repository as a pull request's run finds it: the base predates the scripts, the default branch gets them (`v1`), the pull request (which
@@ -494,7 +507,8 @@ class PrAdvisoryYml(unittest.TestCase):
                     self.assertEqual(self.jobs[job]['needs'], 'pick-advisory')
                     self.assertEqual(self.jobs[job]['if'], f"needs.pick-advisory.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
-                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'})
+                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'} | set(INPUTS_OF.get(job, {})))
+                    self.assertEqual(self.jobs[job].get('with'), INPUTS_OF.get(job, {}).get('with'))
                     self.assertNotIn(job, self.pr, 'a job of pr.yml would hold its run open for the half hour the mutants take')
 
     def test_the_jobs_are_the_advisory_ones_and_the_picker(self) -> None:

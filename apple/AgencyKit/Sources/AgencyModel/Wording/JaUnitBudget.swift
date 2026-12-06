@@ -26,6 +26,37 @@ extension Ja {
         public static func share(_ amount: String, _ total: String) -> String { "合計 \(total) のうち \(amount) を使用" }
         /// Names joined as the web joins them (`Intl.ListFormat('ja')`).
         public static func names(_ names: [String]) -> String { names.joined(separator: "、") }
+        public static let subscriptions = "契約"
+        public static let allowance = "100%（枠の全部）"
+        public static func threshold(_ percent: String) -> String { "しきい値 \(percent)" }
+        public static func usageLabel(_ percent: String) -> String { "枠の \(percent) を使用" }
+        public static func thresholdLabel(_ used: String, _ threshold: String) -> String { "枠の \(used) を使用、しきい値は \(threshold)" }
+        public static let thisNode = "このノード"
+        public static let home = "ホーム"
+        public static let readableLess = "読めます（使用量とリセットだけ）"
+        public static let unreadable = "読めません"
+        public static let notShared = "共有されていません"
+        public static let notSupported = "対応していません"
+        public static let couldNotRead = "読み込めませんでした。"
+        public static let notShown = "このノードは、使用状況を見せない設定です。"
+        public static func cannotShare(_ release: String) -> String { "\(release) は、契約を共有できません。" }
+        public static let noSubscriptions = "このノードで表示する契約はありません。"
+        public static let unavailable = "このノードの契約を読み込めませんでした。"
+        public static let allocation = "予算の配分"
+        public static let notSet = "未設定"
+        public static func unitCap(_ amount: String) -> String { "この単位の予算 \(amount)" }
+        public static func unitCapPercent(_ amount: String) -> String { "この単位の予算 \(amount)（100%）" }
+        public static func givenTotal(_ amount: String) -> String { "配った合計 \(amount)" }
+        public static let allocationEmpty = "この単位の予算が決まると、下の単位への配分が、ここで見えます。"
+        public static let allocationUncapped = "この単位の週次予算は、まだ決まっていません。棒の右端は、下の単位に配った合計です。"
+        public static func allocationWithin(_ cap: String, _ given: String, _ rest: String) -> String {
+            "この単位の週次予算 \(cap) のうち、\(given) を下の単位に配っています。残り \(rest)。右の % は、この単位の予算に対する割合です。"
+        }
+        public static func allocationOver(_ cap: String, _ given: String) -> String {
+            "この単位の週次予算 \(cap) に対して、下の単位に \(given) を配っています。右の % は、この単位の予算に対する割合です。"
+        }
+        public static let overAllocation = "配った分が、この単位の予算を超えています"
+        public static func overAllocationDetail(_ given: String, _ cap: String) -> String { "下の単位の予算の合計 \(given)、この単位の予算 \(cap)。" }
         /// The node's answer had no row for the unit; the web throws a malformed answer, the app says so in words of its own.
         public static let noRow = "このノードの答えに、この単位の予算がありませんでした。"
     }

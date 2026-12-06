@@ -306,6 +306,52 @@ async fn a_runtimes_refusal_is_final_and_kept_as_refused() {
 }
 
 #[tokio::test]
+async fn a_record_of_taken_messages_that_cannot_be_read_takes_no_copy_and_is_not_written_over() {
+    let (alice, memory, phone) = ready().await;
+    let signed = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, signed.clone()).await, Ok(Accepted::Applied));
+    let path = alice.data_dir().join("messages-taken.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a record of ids";
+    std::fs::write(&path, broken).unwrap();
+
+    assert_eq!(send(&alice, signed.clone()).await, Err(ErrorKind::Unavailable), "a copy");
+    let other = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, other.clone()).await, Err(ErrorKind::Unavailable), "a new one");
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(memory.lock().unwrap().messages.len(), 1, "nothing was handed again");
+    std::fs::write(&path, good).unwrap();
+    assert_eq!(send(&alice, signed).await, Ok(Accepted::Duplicate));
+    assert_eq!(send(&alice, other).await, Ok(Accepted::Applied));
+}
+
+#[tokio::test]
+async fn a_conversation_that_cannot_be_read_takes_no_message_and_is_not_written_over() {
+    let (alice, memory, phone) = ready().await;
+    assert_eq!(
+        send(&alice, by_phone(&alice, &phone, "lead")).await,
+        Ok(Accepted::Applied)
+    );
+    let path = alice.data_dir().join("conversations/acme/app.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a conversation";
+    std::fs::write(&path, broken).unwrap();
+
+    let next = by_phone(&alice, &phone, "lead");
+    assert_eq!(send(&alice, next.clone()).await, Err(ErrorKind::Unavailable));
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(memory.lock().unwrap().messages.len(), 1, "nothing was handed over");
+    assert!(
+        !alice.node.store().is_message_taken(&next.body.id).unwrap(),
+        "the id is not taken for a message that was not kept"
+    );
+    std::fs::write(&path, good).unwrap();
+    assert_eq!(send(&alice, next).await, Ok(Accepted::Applied));
+}
+
+#[tokio::test]
 async fn a_runtime_that_cannot_act_now_frees_the_slot_for_the_next_try() {
     let (alice, memory, phone) = ready().await;
     memory.lock().unwrap().refuses_message = Some(agency_proto::runtime::RuntimeError {
@@ -317,7 +363,7 @@ async fn a_runtime_that_cannot_act_now_frees_the_slot_for_the_next_try() {
         send(&alice, signed.clone()).await,
         Err(ErrorKind::Unavailable)
     );
-    assert!(!alice.node.store().is_message_taken(&signed.body.id));
+    assert!(!alice.node.store().is_message_taken(&signed.body.id).unwrap());
     assert!(alice
         .node
         .store()

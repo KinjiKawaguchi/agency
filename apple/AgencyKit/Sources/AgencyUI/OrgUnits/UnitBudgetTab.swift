@@ -9,6 +9,7 @@ import SwiftUI
 struct UnitBudgetTab: View {
     let budgets: UnitBudgetsStore
     let spend: TeamSpendStore
+    let funding: OrgFundingStore
     let org: String
     let unit: String
     let tree: UnitTree
@@ -21,7 +22,9 @@ struct UnitBudgetTab: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 weekly
+                allocation
                 breakdown
+                subscriptions
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
@@ -30,6 +33,7 @@ struct UnitBudgetTab: View {
         .polling {
             await budgets.refresh(org: org)
             await spend.refresh(org: org, unit: unit, teams: teams)
+            await funding.refresh(org: org)
         }
         .coveredWhenInactive()
     }
@@ -57,6 +61,20 @@ struct UnitBudgetTab: View {
     }
 
     @ViewBuilder
+    private var allocation: some View {
+        if !tree.childrenOf(unit).isEmpty, budgets.access(of: org) != .none {
+            region(Ja.UnitBudget.allocation) {
+                switch budgets.allocation(of: unit, in: tree, org: org) {
+                case .loading: UnitBudgetLoading()
+                case .allocation(let allocation): UnitAllocationView(allocation: allocation, onOpen: onOpenUnit)
+                case .failed(let reason): FailedRegion(what: Ja.UnitBudget.allocation, why: reason) { Task { await budgets.refresh(org: org) } }
+                case .signInEnded: signInEnded
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var breakdown: some View {
         if !tree.childrenOf(unit).isEmpty {
             switch spend.read(org: org, unit: unit) {
@@ -68,6 +86,27 @@ struct UnitBudgetTab: View {
                 let rows = UnitSpend.breakdown(of: unit, in: tree, readings: readings)
                 if total.differentWeeks == nil, !rows.isEmpty {
                     region(Ja.UnitBudget.breakdown) { UnitBreakdownView(rows: rows, total: total, labels: labels, onOpen: onOpenUnit) }
+                }
+            }
+        }
+    }
+
+    /// The subscriptions of the nodes the unit's teams run on.
+    @ViewBuilder
+    private var subscriptions: some View {
+        if UnitSubscriptionsAccess.isShown(funding: funding.access(of: org), spend: spend.read(org: org, unit: unit)) {
+            region(Ja.UnitBudget.subscriptions) {
+                switch funding.read(org: org) {
+                case .loading: UnitBudgetLoading(isQuiet: true)
+                case .none: EmptyView()
+                case .failed(let reason): FailedRegion(what: Ja.UnitBudget.subscriptions, why: reason) { Task { await funding.refresh(org: org) } }
+                case .ready(let answer):
+                    let nodes = UnitSubscriptions.nodes(of: unit, in: tree, funding: answer, now: Date())
+                    if nodes.isEmpty {
+                        Text(Ja.UnitBudget.unavailable).font(.subheadline).foregroundStyle(.secondary).wrapping()
+                    } else {
+                        UnitSubscriptionsView(nodes: nodes, now: Date(), onTryAgain: { Task { await funding.refresh(org: org) } })
+                    }
                 }
             }
         }
@@ -94,7 +133,24 @@ struct UnitBudgetTab: View {
 
 /// While the first read is awaited: the heading above is real, the amounts are bars.
 private struct UnitBudgetLoading: View {
+    /// A region that has no amount: two bars and no figure.
+    var isQuiet = false
+
     var body: some View {
+        if isQuiet {
+            VStack(alignment: .leading, spacing: 8) {
+                Color.secondary.opacity(0.2).frame(height: 16)
+                Color.secondary.opacity(0.2).frame(width: 160, height: 16)
+            }
+            .redacted(reason: .placeholder)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Ja.Loading.loading)
+        } else {
+            amounts
+        }
+    }
+
+    private var amounts: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("00月00日 から").font(.caption)
             Text("$00,000").font(.title.weight(.bold))

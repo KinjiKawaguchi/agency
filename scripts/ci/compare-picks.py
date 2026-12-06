@@ -44,7 +44,9 @@ AREA_JOBS = {
     "desktop-words": ("desktop-words",),
     "desktop-mutants": ("desktop-mutants",),
     "mutation": ("mutation-rust", "mutation-web"),
-    "proofs": ("proofs-kani", "proofs-tla"),
+    "mutation-python": ("mutation-python",),
+    "proofs": ("proofs-tla",),
+    "kani": ("proofs-kani",),
     "macos": ("macos",),
     "apple-build": ("apple-build",),
 }
@@ -54,7 +56,7 @@ FILTERED_WORKFLOWS = {
     "android-client.yml": "android", "android-inbox.yml": "android", "android-protocol.yml": "android-protocol", "release-android.yml": "android",
     "desktop-prototype.yml": "desktop", "release-desktop.yml": "desktop", "desktop-windows-installer.yml": "desktop",
     "mutation-rust.yml": "mutation", "mutation-web.yml": "mutation",
-    "proto-kani.yml": "proofs", "tla-model.yml": "proofs",
+    "proto-kani.yml": "kani", "tla-model.yml": "proofs",
 }
 FAILED = {"failure", "timed_out", "startup_failure"}  # a cancelled run is a push that replaced the head, not a failed check
 PAGES = 5

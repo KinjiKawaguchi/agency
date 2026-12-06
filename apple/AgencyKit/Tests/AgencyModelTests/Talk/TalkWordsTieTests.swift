@@ -35,6 +35,7 @@ struct TalkWordsTieTests {
             ("youWrote", [], W.youWrote),
             ("replyFrom", ["Lead"], W.replyFrom("Lead")),
             ("held", [], W.held),
+            ("writtenAgain", [], W.writtenAgain),
             ("message.queued", ["Lead"], W.Message.queued("Lead")),
             ("message.queuedAway", ["Lead"], W.Message.queuedAway("Lead")),
             ("message.expired", [], W.Message.expired),

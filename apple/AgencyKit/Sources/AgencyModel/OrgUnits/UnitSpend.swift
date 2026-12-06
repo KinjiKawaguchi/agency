@@ -69,8 +69,8 @@ public struct UnitSpend: Equatable, Sendable {
 /// Whether a unit's 予算 tab is offered (the web's `useBudgetAccess`): one part that can be read keeps it, a part still awaited holds its place, and a part whose read failed keeps it with
 /// the failure. It is not offered when every part has nothing to tell.
 public enum UnitBudgetTabAccess {
-    public static func of(weekly: TabAccess, spend: TabAccess) -> TabAccess {
-        let parts = [weekly, spend]
+    public static func of(weekly: TabAccess, spend: TabAccess, funding: TabAccess) -> TabAccess {
+        let parts = [weekly, spend, funding]
         for answer in [TabAccess.available, .loading, .unknown] where parts.contains(answer) { return answer }
         return .none
     }

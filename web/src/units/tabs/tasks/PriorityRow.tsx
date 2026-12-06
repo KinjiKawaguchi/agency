@@ -3,7 +3,8 @@ import type { ShownTicket } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
 import { sourceOf } from './order'
 import { usePrioritySender } from './usePrioritySender'
-import { PriorityIcon, priorityWord } from './icons'
+import { PriorityIcon } from './icons'
+import { priorityWord } from './priorityWord'
 import '../../../i18n/areas/unitTasks'
 
 /** The five priorities the owner picks from in the detail; clearing the task's own value is offered beside them when it has one. */

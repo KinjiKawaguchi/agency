@@ -53,6 +53,15 @@ in_place_of() {
   "$@"
   rm -rf "$place"
 }
+# broken_config <what is wrong> <sed script> <text the output must hold>: the same for release-please-config.json.
+broken_config() {
+  fresh_root
+  sed -i "$2" "$place/root/release-please-config.json"
+  if cmp -s release-please-config.json "$place/root/release-please-config.json"; then fail "$1: the change did not apply"; return; fi
+  run
+  [ "$status" -eq 1 ] || fail "$1: wanted a failure, got $status: $output"
+  case "$output" in *"$3"*) ;; *) fail "$1: the output does not hold '$3': $output" ;; esac
+}
 # spawn <command> [argument...]: runs the case in the background, in a place of its own, when fewer than $jobs_at_once are running.
 spawn() {
   mine || return 0
@@ -61,13 +70,14 @@ spawn() {
   cases=$((cases + 1))
 }
 
-# fresh_root: a copy of the workflow files and of the snapshot's pull request script, in $place/root.
+# fresh_root: a copy of the workflow files, of release-please's configuration and of the snapshot's pull request script, in $place/root.
 fresh_root() {
   rm -rf "$place/root"
   mkdir -p "$place/root/.github/workflows"
   cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/release-sbom.yml .github/workflows/release-android.yml .github/workflows/android-play-internal.yml .github/workflows/release-resolve-ref.yml .github/workflows/ci.yml .github/workflows/release-desktop.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$place/root/.github/workflows/"
   mkdir -p "$place/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$place/root/scripts/release/"
+  cp release-please-config.json "$place/root/"
 }
 run() { status=0; output="$("$check_script" "$place/root" 2>&1)" || status=$?; }
 
@@ -98,12 +108,30 @@ if mine; then
   [ "$status" -eq 0 ] || fail "a comment after the setting fails the check: $output"
 fi
 
+spawn broken "a Linux or macOS build of a run with no tag keeps the name of a release's file" release.yml '0,/pr-unverified-/s//unverified-/' "release.yml names 1 of its 2 installer uploads pr-unverified"
+spawn broken "the Android build of a run with no tag keeps the name of a release's file" release-android.yml 's/pr-unverified-/unverified-/' "release-android.yml names 0 of its 1 installer uploads pr-unverified"
+spawn broken "the desktop build of a run with no tag keeps the name of a release's file" release-desktop.yml 's/pr-unverified-/unverified-/' "release-desktop.yml names 0 of its 1 installer uploads pr-unverified"
+spawn broken "a Linux or macOS build of a run with no tag is kept 30 days" release.yml '0,/retention-days: .*inputs.tag/s//retention-days: 30 #/' "release.yml keeps 1 of its 2 installer uploads for one day"
+spawn broken "the Android build of a run with no tag is kept 30 days" release-android.yml 's/retention-days: \$.*inputs.tag.*/retention-days: 30/' "release-android.yml keeps 0 of its 1 installer uploads for one day"
+spawn broken "an upload of the desktop workflow is kept 30 days whatever the run" release-desktop.yml '0,/retention-days: 1$/s//retention-days: 30/' "release-desktop.yml keeps an upload for 30 days whatever the run"
 spawn broken "the SBOM script is not run" release-sbom.yml 's|scripts/release/sbom.sh|true|' "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh"
 spawn broken "the SBOM job is gone from the release workflow" release.yml '/^  sbom:/,/^  # Attaches the builds/{/^  sbom:/d;/^  # Attaches the builds/!d}' "release.yml has no job 'sbom'"
 spawn broken "the release workflow does not call release-sbom.yml" release.yml 's|uses: ./.github/workflows/release-sbom.yml|uses: ./.github/workflows/other.yml|' "release.yml has no job 'sbom' that calls release-sbom.yml"
 spawn broken "the SBOM job is gone from release-sbom.yml" release-sbom.yml 's|^  sbom:|  lists:|' "release-sbom.yml has no job 'sbom'"
 spawn broken "the lists are not uploaded" release-sbom.yml 's|actions/upload-artifact|actions/cache|' "does not upload its lists"
-spawn broken "attach does not wait for the SBOMs" release.yml 's|needs: \[resolve, linux, sbom\]|needs: linux|' "does not wait for the 'sbom' job"
+spawn broken "attach does not wait for the SBOMs" release.yml 's|needs: \[resolve, linux, macos, sbom\]|needs: [resolve, linux, macos]|' "does not wait for the 'linux', 'macos' and 'sbom' jobs"
+spawn broken "attach does not wait for the macOS build" release.yml 's|needs: \[resolve, linux, macos, sbom\]|needs: [resolve, linux, sbom]|' "does not wait for the 'linux', 'macos' and 'sbom' jobs"
+spawn broken "the macOS build is gone" release.yml '/^  macos:/,/^  sbom:/{/^  macos:/s|macos:|mac:|}' "no job 'macos' that runs on an Apple silicon runner"
+spawn broken "the macOS build runs on another runner" release.yml '/^  macos:/,/^  sbom:/ s|runs-on: macos-15|runs-on: macos-15-intel|' "no job 'macos' that runs on an Apple silicon runner"
+spawn broken "the macOS runner is not checked" release.yml '/^  macos:/,/^  sbom:/ s|Darwin-arm64|Darwin-x86_64|' "does not check that the runner is Apple silicon"
+spawn broken "the macOS build does not wait for the commit" release.yml '/^  macos:/,/^  sbom:/ s|needs: resolve|needs: []|' "'macos' job of release.yml does not wait for the 'resolve' job"
+spawn broken "the macOS node is not built from the lockfile" release.yml '/^  macos:/,/^  sbom:/ s|cargo build --release --locked|cargo build --release|' "does not build the node from the lockfile"
+spawn broken "the macOS build is not started" release.yml '/^  macos:/,/^  sbom:/ s|scripts/release/smoke-test.sh|true|' "does not check that the build runs and serves"
+spawn broken "the macOS build is packed for Intel" release.yml '/^  macos:/,/^  sbom:/ s|macos arm64 dist|macos x86_64 dist|' "does not package the build for macOS on Apple silicon"
+spawn broken "the macOS files are not uploaded" release.yml '/^  macos:/,/^  sbom:/ s|actions/upload-artifact|actions/cache|' "'macos' job of release.yml does not upload its files"
+spawn broken "the macOS checkout keeps the token" release.yml '/^  macos:/,/^  sbom:/ s|persist-credentials: false|persist-credentials: true|' "'macos' job does not set persist-credentials: false"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the macOS build checks out another commit" release.yml '/^  macos:/,/^  sbom:/ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'macos' job of release.yml does not check out the commit"
 spawn broken "the checksums are not written" release.yml 's|scripts/release/checksums.sh|true|' "does not write the checksums"
 spawn broken "the checksums are not signed" release.yml 's|cosign sign-blob|true|' "does not sign SHA256SUMS"
 spawn broken "the bundle has another name" release.yml 's|SHA256SUMS.sigstore.json|SHA256SUMS.sig|' "SHA256SUMS.sigstore.json"
@@ -126,6 +154,10 @@ spawn broken "the setting has another value than false" release-sbom.yml 's|pers
 spawn broken "a second checkout, written as a named step, keeps the token" release.yml '/^  linux:/,/^  sbom:/ s|^      - name: Trust the checkout|      - name: Fetch again\n        uses: actions/checkout@v0\n      - name: Trust the checkout|' "'linux' job does not set persist-credentials: false"
 spawn broken "the caller gives no id-token" release-please.yml 's|id-token: write|id-token: none|' "does not give id-token: write"
 
+spawn broken "a change of the Gradle files does not start the Android release build" release-android.yml "/'android\\/gradle\\/\\*\\*'/d" "release-android.yml does not start on a pull request that changes android/gradle/**"
+spawn broken "a change of the Gradle build scripts does not start the Android release build" release-android.yml "/android\\/\\*.gradle.kts/d" "release-android.yml does not start on a pull request that changes android/*.gradle.kts"
+spawn broken "a change of the Gradle properties does not start the Android release build" release-android.yml "/android\\/gradle.properties/d" "release-android.yml does not start on a pull request that changes android/gradle.properties"
+spawn broken "a change of the Gradle wrapper script does not start the Android release build" release-android.yml "/android\\/gradlew/d" "release-android.yml does not start on a pull request that changes android/gradlew*"
 spawn broken "the Android alignment is not checked" release-android.yml 's|android/release/check-alignment.sh|true|' "does not check the 16 KB alignment"
 spawn broken "the Android gate is not run" release-android.yml 's|android/release/emulator-gate.sh|true|' "does not run the start-up gate"
 spawn broken "the Android signing does not wait for the gate" release-android.yml 's|needs: \[resolve, build, gate\]|needs: build|' "does not wait for the 'gate' job"
@@ -208,8 +240,57 @@ spawn broken "the fetch does not take the tag from the environment" release.yml 
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "a run with a tag from another branch goes on" release.yml 's|\[ "$REF" = refs/heads/main \]|true|' "does not refuse a run with a tag that is not from main"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "a release that has files is built again" release.yml 's|\[ "$files" -eq 0 \]|true|' "does not refuse a release that already has files"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "a published release is built again" release.yml 's|\[ "$status" -ne 0 \] \|\| { echo "the release $TAG is published|true \|\| { echo "the release $TAG is published|' "does not refuse a release that is published"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release is not looked up by its tag" release.yml 's|releases/tags/$TAG|releases/latest|' "does not look the release up by its tag"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "any failure of the lookup goes on" release.yml 's|\*"HTTP 404"\*) ;;|*) ;;|' "does not stop when the lookup fails for another reason"
+spawn broken "the publish job is gone" release.yml 's|^  publish:|  announce:|' "'publish' job of release.yml does not"
+spawn broken "the release is published before its files are attached" release.yml '/^  publish:/,$ s|needs: \[resolve, attach\]|needs: [resolve]|' "does not wait for the 'attach' job"
+spawn broken "the publish job runs without a tag" release.yml '/^  publish:/,$ s|if: inputs.tag != ..$|if: true|' "does not run only for a tag"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release is published without looking for its files" release.yml 's|scripts/release/publish.sh "$TAG"|gh release edit "$TAG" --draft=false|' "does not publish through scripts/release/publish.sh"
+spawn broken "the publish job may write more" release.yml '/^  publish:/,$ s|contents: write|contents: write\n      id-token: write|' "'publish' job of release.yml has permissions other than exactly"
+spawn broken_config "the node release is not a draft" '0,/"draft": true,/{/"draft": true,/d}' "does not make the node release a draft"
+spawn broken_config "the node release has no tag of its own while it is a draft" '0,/"force-tag-creation": true/{/"force-tag-creation": true/d}' "does not make the node release a draft"
+spawn broken "the publish checkout keeps the token" release.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'publish' job does not set persist-credentials: false"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the publish job checks out another commit" release.yml '/^  publish:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'publish' job of release.yml does not check out the commit"
 spawn broken "the release check may write" release.yml '/^  unattached:/,/^  resolve:/ s|contents: read|contents: write|' "'unattached' job of release.yml has permissions other than exactly 'contents: read'"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release check takes any tag" release.yml 's|\[\[ "\$TAG" =~ \^v\[0-9\]+\\.\[0-9\]+\\.\[0-9\]+\$ \]\]|true|' "does not refuse a tag that is not v<major>.<minor>.<patch>"
+# shellcheck disable=SC2016  # $TAG is the text of the workflow
+spawn broken "the checksums are made without the tag" release.yml 's|checksums.sh dist "\$TAG"|checksums.sh dist|' "does not give its tag to the checksums"
+spawn broken "the Play verify takes any run" android-play-internal.yml 's|android/release/check-run.sh|true|' "does not take only a run of this repository's main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Play signature is not checked for a repository" android-play-internal.yml 's|--certificate-github-workflow-repository|--certificate-oidc-issuer|' "does not check the repository the signature was made for"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Play signature is not checked for a ref" android-play-internal.yml 's|--certificate-github-workflow-ref refs/heads/main|--certificate-oidc-issuer https://x|' "does not check the ref the signature was made for"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release signs without the repository check" release.yml '/^  attach:/,$ s|REPOSITORY_ID: ${{ github.repository_id }}|REPOSITORY_ID: 1|' "does not refuse a run that is not of the repository"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release signs for any ref" release.yml '/^  attach:/,$ s|\[ "$REF" = refs/heads/main \]|true|' "does not compare the run's ref with refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release compares no repository id" release.yml '/^  attach:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|true|' "does not compare the repository's id with a number"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release names another repository id" release.yml '/^  attach:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release signs without the repository check" release-android.yml '/^  sign:/,$ s|REPOSITORY_ID: ${{ github.repository_id }}|REPOSITORY_ID: 1|' "does not refuse a run that is not of the repository"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release signs for any ref" release-android.yml '/^  sign:/,$ s|\[ "$REF" = refs/heads/main \]|true|' "does not compare the run's ref with refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release compares no repository id" release-android.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|true|' "does not compare the repository's id with a number"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release names another repository id" release-android.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release signs without the repository check" release-desktop.yml '/^  sign:/,$ s|REPOSITORY_ID: ${{ github.repository_id }}|REPOSITORY_ID: 1|' "does not refuse a run that is not of the repository"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release signs for any ref" release-desktop.yml '/^  sign:/,$ s|\[ "$REF" = refs/heads/main \]|true|' "does not compare the run's ref with refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release compares no repository id" release-desktop.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|true|' "does not compare the repository's id with a number"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release names another repository id" release-desktop.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
 spawn broken "the builds do not wait for the release check" release.yml '/^  resolve:/,/^  linux:/ {/needs: unattached/d}' "does not wait for the 'unattached' job"
 spawn broken "a run by hand takes no tag" release.yml '/^  workflow_dispatch:/,/^  workflow_call:/ {/^    inputs:/d;/^      tag:/d;/^        /d}' "has no 'tag' input"
 spawn broken "the SBOMs are not made for the named commit" release.yml 's|sha: ${{ needs.resolve.outputs.sha }}|sha: ""|' "does not pass the commit that release-resolve-ref.yml named to release-sbom.yml"

@@ -27,16 +27,38 @@ struct UnitBudgetWordsTieTests {
             ("self", [], Ja.UnitBudget.ownSpend),
             ("total", ["T"], Ja.UnitBudget.total("T")),
             ("share", ["A", "T"], Ja.UnitBudget.share("A", "T")),
+            ("subscriptions", [], Ja.UnitBudget.subscriptions),
+            ("allowance", [], Ja.UnitBudget.allowance),
+            ("threshold", ["P"], Ja.UnitBudget.threshold("P")),
+            ("usageLabel", ["P"], Ja.UnitBudget.usageLabel("P")),
+            ("thresholdLabel", ["U", "T"], Ja.UnitBudget.thresholdLabel("U", "T")),
+            ("thisNode", [], Ja.UnitBudget.thisNode),
+            ("home", [], Ja.UnitBudget.home),
+            ("readableLess", [], Ja.UnitBudget.readableLess),
+            ("unreadable", [], Ja.UnitBudget.unreadable),
+            ("notShared", [], Ja.UnitBudget.notShared),
+            ("notSupported", [], Ja.UnitBudget.notSupported),
+            ("couldNotRead", [], Ja.UnitBudget.couldNotRead),
+            ("notShown", [], Ja.UnitBudget.notShown),
+            ("cannotShare", ["R"], Ja.UnitBudget.cannotShare("R")),
+            ("noSubscriptions", [], Ja.UnitBudget.noSubscriptions),
+            ("unavailable", [], Ja.UnitBudget.unavailable),
+            ("allocation", [], Ja.UnitBudget.allocation),
+            ("notSet", [], Ja.UnitBudget.notSet),
+            ("unitCap", ["C"], Ja.UnitBudget.unitCap("C")),
+            ("unitCapPercent", ["C"], Ja.UnitBudget.unitCapPercent("C")),
+            ("givenTotal", ["G"], Ja.UnitBudget.givenTotal("G")),
+            ("allocationEmpty", [], Ja.UnitBudget.allocationEmpty),
+            ("allocationUncapped", [], Ja.UnitBudget.allocationUncapped),
+            ("allocationWithin", ["C", "G", "R"], Ja.UnitBudget.allocationWithin("C", "G", "R")),
+            ("allocationOver", ["C", "G"], Ja.UnitBudget.allocationOver("C", "G")),
+            ("overAllocation", [], Ja.UnitBudget.overAllocation),
+            ("overAllocationDetail", ["G", "C"], Ja.UnitBudget.overAllocationDetail("G", "C")),
         ]
     }
 
-    /// Words of the web's budget tab that a later part of this tab draws (the allocation, the subscriptions).
-    private static let notBuilt: Set<String> = [
-        "allocation", "notSet", "unitCap", "unitCapPercent", "givenTotal", "allocationEmpty", "allocationUncapped", "allocationWithin", "allocationOver",
-        "overAllocation", "overAllocationDetail", "subscriptions",
-        "allowance", "threshold", "usageLabel", "thresholdLabel", "thisNode", "home", "readableLess", "unreadable", "notShared", "notSupported",
-        "couldNotRead", "notShown", "cannotShare", "noSubscriptions", "unavailable", "unsupported",
-    ]
+    /// Words of the web's budget tab that the app does not draw: `unsupported` replaces the whole tab on the web when the node offers none of its reads, and the app then offers no tab.
+    private static let notBuilt: Set<String> = ["unsupported"]
 
     @Test("each word of the tab is the web's, read from the web's file")
     func same() throws {

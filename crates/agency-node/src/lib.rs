@@ -10,6 +10,8 @@ pub mod mcp;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;
+pub mod said_once;
+pub mod store_files;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
 };
@@ -507,13 +509,6 @@ impl Opened {
     ) -> anyhow::Result<Router> {
         // A node that answers requests never waits on a command's lock of an org's versions.
         self.node.serves();
-        // A node that serves counts the uses of the deprecated app handoff from now on (`agency status` shows them).
-        if let Err(error) = agency_core::deprecated_handoffs::start_counting(&self.node) {
-            self.logger.warn(
-                "start",
-                &format!("the deprecated handoffs are not counted: {error}"),
-            );
-        }
         let access = self.access()?;
         let is_public = access.is_some();
         let api = ClientApi {
