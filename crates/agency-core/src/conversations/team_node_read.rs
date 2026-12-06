@@ -65,11 +65,8 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
             .map_err(unanswered)?;
         checked(&feed, org, team)?;
         let _intake = node.intake();
-        let merged = merge_runtime(
-            node.store().conversation(org, team),
-            &feed.entries,
-            node.now(),
-        );
+        let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
+        let merged = merge_runtime(kept, &feed.entries, node.now());
         read = read.and(&merged);
         store(node, org, team, merged.records)?;
         let marks = ConversationMarks {
@@ -122,7 +119,7 @@ mod tests {
         let locked = body
             .find("let _intake = node.intake();")
             .expect("read_team_node takes the intake");
-        let read = body.find("node.store().conversation(org, team)").unwrap();
+        let read = body.find("conversation_to_keep(node, org, team)").unwrap();
         let stored = body.find("store(node, org, team, merged.records)").unwrap();
         assert!(
             locked < read && read < stored,

@@ -229,6 +229,19 @@ async fn no_file_holds_a_key() {
 }
 
 #[tokio::test]
+async fn an_export_of_a_decision_log_that_cannot_be_read_fails_and_writes_nothing() {
+    let (alice, _) = alice_with_records().await;
+    std::fs::write(alice.data_dir().join("decisions.json"), "{ not a log").unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("export");
+
+    let error = export_to(&alice.node, &id("acme"), &to).unwrap_err().to_string();
+
+    assert!(error.contains("decisions.json"), "{error}");
+    assert!(!to.exists(), "no export without its decisions");
+}
+
+#[tokio::test]
 async fn a_directory_that_holds_something_is_refused_and_left_as_it_is() {
     let (alice, _) = alice_with_records().await;
     let dir = tempfile::tempdir().unwrap();

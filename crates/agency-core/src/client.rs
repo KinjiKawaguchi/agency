@@ -409,7 +409,7 @@ pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> Re
     // Read deep enough that the caller's own decisions fill the limit when others' are among them.
     let visible = node
         .store()
-        .recent_decisions(MAX_LOG_LIMIT)
+        .recent_decisions(MAX_LOG_LIMIT)?
         .into_iter()
         .filter(|record| record.is_by(&caller.account(node), &node.account()))
         .filter(|record| membership_of(node, caller, &record.org).is_ok())
@@ -429,7 +429,7 @@ pub fn decision_entry(node: &Node, id: &str) -> Result<DecisionEntry> {
         node.store().refused_parcels()?,
     );
     node.store()
-        .recent_decisions(usize::MAX)
+        .recent_decisions(usize::MAX)?
         .into_iter()
         .find(|record| {
             record.id.as_str() == id
