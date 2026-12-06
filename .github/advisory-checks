@@ -11,8 +11,6 @@ pr-changes
 area-mutation-rust / mutation-rust
 area-mutation-web / mutation-web
 area-macos / test
-area-apple-build / build
-area-apple-build / build-latest
 area-desktop-mutants / mutants
 renovate-go
 renovate-stop

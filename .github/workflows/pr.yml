@@ -184,7 +184,7 @@ jobs:
     if: needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/macos.yml
 
-  # The Mac app and the iPhone app built with Xcode (apple-build.yml). It reports and is not waited for, until the day it is judged (agency#2668).
+  # The Mac app and the iPhone app built with Xcode (apple-build.yml), judged by pr-result (agency#2668).
   area-apple-build:
     needs: changes
     if: needs.changes.outputs.apple-build == 'true'
@@ -197,7 +197,7 @@ jobs:
   # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     timeout-minutes: 5

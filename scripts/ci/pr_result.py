@@ -43,6 +43,8 @@ AREA_JOBS = {
     'web': ('area-web',),
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
+    # The Mac app and the iPhone app built with Xcode: a pull request that breaks either is red (agency#2668).
+    'apple-build': ('area-apple-build',),
     'android': ('area-android-client', 'area-android-inbox'),
     'android-protocol': ('area-android-protocol',),
     # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.
@@ -57,7 +59,6 @@ ADVISORY_AREA_JOBS = {
     'desktop-mutants': ('area-desktop-mutants',),
     'mutation': ('area-mutation-rust', 'area-mutation-web'),
     'macos': ('area-macos',),
-    'apple-build': ('area-apple-build',),
 }
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
