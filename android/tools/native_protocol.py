@@ -39,11 +39,18 @@ def environment(output: Path) -> dict[str, str]:
     return env
 
 
-def build_native(output: Path, env: dict[str, str]) -> dict:
+MANIFEST = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
+RELEASE = ["cargo", "build", "--locked", "--manifest-path", MANIFEST, "--release"]
+
+
+def build_host(output: Path, env: dict[str, str]) -> dict:
+    """The library for this machine, which JVM tests load through JNA, and the Kotlin generated from it: what compiling needs."""
     target = Path(env["CARGO_TARGET_DIR"])
-    manifest = str(REPOSITORY / "crates/agency-client-protocol/Cargo.toml")
-    cargo = ["cargo", "build", "--locked", "--manifest-path", manifest, "--release"]
-    host_time = run(cargo + ["--lib", "--features", "bindgen"], env, output / "logs/rust-host.log")
+    manifest, cargo = MANIFEST, RELEASE
+    # The library for this machine is not shipped either: the Kotlin generated from it is the same with or without whole-program optimization,
+    # and the JVM tests that load it call the same code. The Android libraries keep the release profile as it is.
+    unshipped = dict(env, CARGO_PROFILE_RELEASE_LTO="false", CARGO_PROFILE_RELEASE_CODEGEN_UNITS="16")
+    host_time = run(cargo + ["--lib", "--features", "bindgen"], unshipped, output / "logs/rust-host.log")
     # The generator is a tool of the build and is not shipped: what it writes is read from the library's metadata, so the
     # release profile's whole-program optimization (a minute of linking) buys nothing for it, and the development profile
     # reuses what `cargo test --all-features` built.
@@ -55,7 +62,12 @@ def build_native(output: Path, env: dict[str, str]) -> dict:
     run([str(target / "debug/uniffi-bindgen"), "generate", "--no-format", "--library",
          str(host / LIBRARY), "--language", "kotlin", "--out-dir", str(output / "generated")],
         env, output / "logs/bindgen.log")
-    metrics = {"host_and_generator_seconds": round(host_time + generator_time, 2)}
+    return {"host_and_generator_seconds": round(host_time + generator_time, 2)}
+
+
+def build_android_libraries(output: Path, env: dict[str, str]) -> dict:
+    """The two Android libraries an APK packs: only packaging needs them, and only they need the NDK."""
+    target, cargo, metrics = Path(env["CARGO_TARGET_DIR"]), RELEASE, {}
     tools = Path(env["ANDROID_HOME"]) / f"ndk/{NDK}/toolchains/llvm/prebuilt/linux-x86_64/bin"
     targets = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")]
     cross = dict(env, CARGO_PROFILE_RELEASE_STRIP="symbols")
@@ -76,14 +88,24 @@ def build_native(output: Path, env: dict[str, str]) -> dict:
     return metrics
 
 
+def build_native(output: Path, env: dict[str, str]) -> dict:
+    return {**build_host(output, env), **build_android_libraries(output, env)}
+
+
+PARTS = {"all": ("native", build_native), "host": ("host", build_host), "android": ("android-libraries", build_android_libraries)}
+
 
 def main() -> None:
     output = Path(sys.argv[1])
     if not output.is_absolute():
         raise ValueError("native output must be an absolute disposable directory")
+    part = sys.argv[2] if len(sys.argv) > 2 else "all"
+    if part not in PARTS:
+        raise ValueError(f"the part is one of {', '.join(PARTS)}, not {part!r}")
     output.mkdir(parents=True, exist_ok=True)
-    metrics = build_native(output, environment(output))
-    (output / "timings-native.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    name, build = PARTS[part]
+    metrics = build(output, environment(output))
+    (output / f"timings-{name}.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2), flush=True)
 
 
