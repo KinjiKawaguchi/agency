@@ -50,7 +50,7 @@ private fun DeltaValue(row: agency.android.client.inbox.explanation.DeltaRow, wo
 
 @Composable
 internal fun TableView(part: Part.Table, words: InboxWords) {
-    PartHeading(part.title)
+    ExplanationHeading(part.title)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val tableWidth = maxOf(140.dp * part.columns.size, maxWidth)
         Column(Modifier.horizontalScroll(rememberScrollState()).testTag("explanation-table")) {
@@ -93,7 +93,7 @@ internal fun BarsView(part: Part.Bars) {
 
 @Composable
 internal fun ChecklistView(part: Part.Checklist, words: InboxWords) {
-    PartHeading(part.title)
+    ExplanationHeading(part.title)
     part.items.forEach { item ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(words.text(if (item.done) "explanation.done" else "explanation.todo"), style = MaterialTheme.typography.labelSmall)

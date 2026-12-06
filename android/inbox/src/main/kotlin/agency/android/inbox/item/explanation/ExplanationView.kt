@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.testTag
 
 /** Author text and isolated static mocks within the post, separate from application controls. */
 @Composable
@@ -38,7 +37,12 @@ private fun BackgroundView(background: Background, words: InboxWords) {
         }
         if (background.terms.isNotEmpty()) {
             BackgroundHeading(words.text("explanation.terms"))
-            background.terms.forEach { BackgroundRow(it.term, it.meaning) }
+            background.terms.forEach {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ExplanationHeading(it.term, MaterialTheme.typography.labelMedium)
+                    ExplanationText(it.meaning, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }
@@ -62,10 +66,15 @@ internal fun PartHeading(text: String?) {
 }
 
 @Composable
+internal fun ExplanationHeading(text: String?, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge) {
+    if (!text.isNullOrBlank()) ExplanationText(text, style = style.copy(fontWeight = FontWeight.Medium))
+}
+
+@Composable
 private fun PartView(part: Part, author: String, words: InboxWords) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (part) {
-            is Part.Text -> { PartHeading(part.title); ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium) }
+            is Part.Text -> { ExplanationHeading(part.title); ExplanationText(part.text, style = MaterialTheme.typography.bodyMedium) }
             is Part.Delta -> DeltaView(part, words)
             is Part.Table -> TableView(part, words)
             is Part.Bars -> BarsView(part)

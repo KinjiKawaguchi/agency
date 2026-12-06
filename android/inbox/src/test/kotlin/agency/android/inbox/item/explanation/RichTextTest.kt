@@ -18,6 +18,12 @@ class RichTextTest {
         assertEquals(0, text.getStringAnnotations("explanation-url", 0, text.length).size)
     }
 
+    @Test fun markdownLabelsThatLookLikeAddressesRemainWrittenText() {
+        val text = explanationText("[https://shown.example/help](https://target.example/help)")
+        assertEquals("[https://shown.example/help](https://target.example/help)", text.text)
+        assertEquals(0, text.getStringAnnotations("explanation-url", 0, text.length).size)
+    }
+
     @Test fun unsupportedMarkdownTargetRemainsLiteral() {
         val text = explanationText("[run](javascript:alert(1)) [read](file:///tmp/a)")
         assertEquals(0, text.getStringAnnotations("explanation-url", 0, text.length).size)

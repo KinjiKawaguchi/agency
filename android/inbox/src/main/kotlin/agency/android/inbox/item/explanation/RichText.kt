@@ -27,7 +27,8 @@ internal fun explanationText(text: String): AnnotatedString = buildAnnotatedStri
         val target = rawMatch.value.trimEnd('.', ',', ';', ':', '!', '?')
         val label = target
         val end = next.range.first + target.length
-        if (isMarkdownTarget(text, next.range.first) || isHostOnly(target) && !hasAllowedHostBoundary(text, end)) {
+        val markdownLabel = rawMatch.value.endsWith(']') && end < text.length && text[end] == '('
+        if (isMarkdownTarget(text, next.range.first) || markdownLabel || isHostOnly(target) && !hasAllowedHostBoundary(text, end)) {
             append(text.substring(next.range.first, end)); cursor = end; continue
         }
         val host = runCatching { URI(target).host }.getOrNull()
