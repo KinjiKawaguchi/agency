@@ -260,7 +260,7 @@ async fn a_node_that_is_an_account_only_hosting_teams_does_not_read_the_teams_on
         "an account that only hosts teams reads no team's view"
     );
     assert_eq!(
-        agency_core::views::waiting_lines(&bob.node),
+        agency_core::views::waiting_lines(&bob.node).unwrap(),
         Vec::<String>::new()
     );
 }

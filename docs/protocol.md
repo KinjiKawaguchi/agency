@@ -1445,6 +1445,8 @@ An app that crashed or hung reports it to its owner's own node, and to no one el
 
 A client (web, iOS, desktop) talks to its home node under `/api`. The node answers as its own account: only orgs that account belongs to are visible, and anything else is 404. A **guest** is the exception (below).
 
+A route that answers from every org of the node covers every org or fails: when the node's orgs cannot all be read, the answer is 500 naming the file (never its content), and never a list with an org left out.
+
 **Guests.** A member this node hosts (`people[].hostedBy: "root"`, see "Org definition") has no node of its own, and its clients talk to this node signed in through Access as that member.
 - The node keeps, in `guests/` of its data directory and never in the definition, which sign-in email is which hosted member of which org (lowercased, compared exactly). It admits an Access sign-in as that guest only while this node is the org's root and the definition still lists the member as hosted; otherwise the sign-in is what it was before. The owner (`access.ownerEmail`, or with `oidc` the subject `oidc.ownerSubject`) always wins: the owner is never a guest. A direct local request is never a guest.
 - A hosted member answers only for teams that run on the node that hosts it (the root's node): a request of a team on another node is not shown to it, and a team of another node is 404 for it (decided on #518; revisit when an org needs it).

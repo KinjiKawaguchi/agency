@@ -383,7 +383,9 @@ pub async fn body(response: Response) -> (StatusCode, Value) {
 /// Adds a first device for the node's account, as `agency device-add` does, and returns its key.
 pub async fn device(running: &Running) -> agency_proto::AccountKey {
     let key = agency_proto::AccountKey::generate();
-    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None)
+        .await
+        .unwrap();
     assert!(
         added
             .iter()

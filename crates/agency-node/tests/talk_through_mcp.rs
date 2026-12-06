@@ -140,6 +140,7 @@ async fn a_team_here_the_agents_mcp_answer_is_the_reply_the_owner_reads() {
     assert_eq!(list["agents"][0]["isAwaitingReply"], false, "{list}");
     assert_eq!(
         replies_for(&alice.node)
+        .unwrap()
             .iter()
             .map(|reply| (reply.talk_with.as_str(), reply.is_held))
             .collect::<Vec<_>>(),
@@ -189,7 +190,7 @@ async fn a_team_on_another_node_the_agents_mcp_answer_comes_home_to_the_owner() 
         "a first answer carries no mark: {conversation}"
     );
     assert_eq!(conversation["isAwaitingReply"], false);
-    assert_eq!(replies_for(&alice.node).len(), 1);
+    assert_eq!(replies_for(&alice.node).unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -215,6 +216,7 @@ async fn an_answer_the_harness_holds_reaches_the_owner_as_held_with_no_text() {
     );
     assert_eq!(
         replies_for(&alice.node)
+        .unwrap()
             .iter()
             .map(|reply| reply.is_held)
             .collect::<Vec<_>>(),
@@ -335,5 +337,5 @@ async fn two_messages_answered_one_after_the_other_are_two_replies_each_to_its_o
         ],
         "{conversation}"
     );
-    assert_eq!(replies_for(&alice.node).len(), 2);
+    assert_eq!(replies_for(&alice.node).unwrap().len(), 2);
 }
