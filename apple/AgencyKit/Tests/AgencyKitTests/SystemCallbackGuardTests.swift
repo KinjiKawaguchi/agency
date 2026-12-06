@@ -52,6 +52,10 @@ struct SystemCallbackGuardTests {
             why: "the handler is called with a constant, and the notification centre allows it from any thread; no state of the app is touched"
         ),
         Exception(
+            file: "AgencyKit/Sources/AgencyModel/Metrics/NodeSpeedStore.swift", kind: "nonisolated", snippet: "nonisolated static let noReason",
+            why: "not a callback: a constant empty string that the main-actor store reads, so any thread may read it and no state of the app is touched"
+        ),
+        Exception(
             file: "Shared/Push/BadgeKeeper.swift", kind: "nonisolated", snippet: "showOnIcon",
             why: "not a callback: a helper that starts one task and touches no state of the app, so any thread may call it"
         ),
