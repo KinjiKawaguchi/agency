@@ -15,19 +15,18 @@ import androidx.compose.ui.unit.dp
 
 /** Native confirmation, with full-width actions so the destructive verb stays readable on a phone. */
 @Composable
-internal fun DisconnectDialog(prompt: DisconnectPrompt, onConfirm: () -> Unit, onCancel: () -> Unit) {
+internal fun DisconnectDialog(prompt: DisconnectRead, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val snapshot = prompt.snapshot
     AlertDialog(onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.disconnect_title), style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading)) },
         text = {
-            when (prompt) {
-                DisconnectPrompt.Checking -> CircularProgressIndicator()
-                is DisconnectPrompt.Confirm -> key(prompt.snapshot) { DisconnectConsequences(prompt.snapshot) }
-            }
+            if (snapshot == null) CircularProgressIndicator()
+            else key(snapshot) { DisconnectConsequences(snapshot) }
         },
         confirmButton = {
             Column(Modifier.fillMaxWidth()) {
-                if (prompt is DisconnectPrompt.Confirm) TextButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(disconnectAction(prompt.snapshot)), color = MaterialTheme.colorScheme.error)
+                if (snapshot != null) TextButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(disconnectAction(snapshot)), color = MaterialTheme.colorScheme.error)
                 }
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.disconnect_cancel)) }
             }
