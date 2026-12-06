@@ -167,9 +167,22 @@ export class TestNode {
   /**
    * Approves the device that asked to be added, as the person does at the node's terminal: `agency device-add` takes a `y` only when it is typed at
    * a terminal, so it runs under `script`, which gives it a pseudo-terminal (Linux, util-linux).
+   *
+   * The browser asks over the network and the page shows its pairing code from its own key, so the node can still be without the request when this is called: the command
+   * then refuses with "no device is waiting to be added" and changes nothing. That refusal, and only that, is asked again every half second until the node holds the request,
+   * within `DEVICE_WAITS_WITHIN_MS`; any other failure, or the same refusal after that, is the test's failure.
    */
-  approveDevice(): Promise<string> {
-    return this.atTerminal(['device-add'])
+  async approveDevice(): Promise<string> {
+    const giveUpAt = Date.now() + DEVICE_WAITS_WITHIN_MS
+    for (;;) {
+      try {
+        return await this.atTerminal(['device-add'])
+      } catch (error) {
+        const isNoRequestYet = error instanceof Error && error.message.includes(NO_DEVICE_WAITING)
+        if (!isNoRequestYet || Date.now() >= giveUpAt) throw error
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      }
+    }
   }
 
   /**
@@ -212,6 +225,10 @@ const STOP_WITHIN_MS = 5_000
 
 /** How long a command at the terminal has to finish: one that asks nothing it expects, or hangs, fails the test instead of the whole run. */
 export const TERMINAL_WITHIN_MS = 30_000
+/** What `agency device-add` says when the node holds no request of a device (crates/agency-node/src/device_cli.rs). */
+const NO_DEVICE_WAITING = 'no device is waiting to be added'
+/** How long `approveDevice` waits for the node to hold the request of the browser that asked. */
+const DEVICE_WAITS_WITHIN_MS = 20_000
 
 /** Where the node asks for a root key's passphrase: twice for a new key, and once to open one (again after a wrong one, until it gives up). */
 const PASSPHRASE_PROMPT = /(?:New passphrase|Passphrase) for the root key of [^\s:]+: |Again: /g
