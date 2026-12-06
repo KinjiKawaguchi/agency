@@ -5,9 +5,9 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
-# The integration tests build as four binaries (tests/node/part_*.rs), each file in tests/ a module of the part its name
-# hashes to (the crate agency-node-test-list): the node and its dependencies are linked four times instead of once a
-# file. A file listed below as a [[test]] of its own stays one, for a test that changes the process (its environment)
+# The integration tests build as three binaries (tests/node/part_*.rs), one for each job of rust.yml that runs them, each
+# file in tests/ a module of the part its name hashes to (the crate agency-node-test-list): the node and its
+# dependencies are linked three times instead of once a file. A file listed below as a [[test]] of its own stays one, for a test that changes the process (its environment)
 # under the tests next to it.
 autotests = false
 
@@ -30,10 +30,6 @@ path = "tests/node/part_1.rs"
 [[test]]
 name = "node_2"
 path = "tests/node/part_2.rs"
-
-[[test]]
-name = "node_3"
-path = "tests/node/part_3.rs"
 
 # Sets HTTP_PROXY and clears NO_PROXY for the whole process.
 [[test]]

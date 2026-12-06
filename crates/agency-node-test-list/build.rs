@@ -3,9 +3,10 @@
 //! (`tests/node/built_once.rs`).
 use std::path::{Path, PathBuf};
 
-/// How many test binaries the files are spread over: as many as the CPUs of a CI runner, so that they compile at
-/// once. A file's part is a hash of its name, so a new file moves no other one.
-const PARTS: u64 = 4;
+/// How many test binaries the files are spread over: one for each of the jobs of rust.yml that run agency-node's test
+/// targets (`scripts/ci/rust_test_parts.py`, parts 2 to 4), so that each job builds one of them, and on one machine they
+/// compile at once. A file's part is a hash of its name, so a new file moves no other one.
+const PARTS: u64 = 3;
 
 /// The files that agency-node's Cargo.toml builds as test binaries of their own: each `path = "tests/<name>.rs"`.
 fn own_binaries(manifest: &str) -> Vec<String> {
