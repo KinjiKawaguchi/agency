@@ -4,6 +4,7 @@
 //! that the team runs here; its freshness; that the member is the team's owner; that its id was not taken before; the
 //! rate; and that the team's runtime offers that agent now. Only then is the runtime given its words.
 use super::{refusal, store, with_state, ConversationRecord, MessageState, RecordEntry};
+use crate::agent_keys::mapping_here;
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -216,6 +217,9 @@ fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<(
 
 /// The team's runtime offers that agent now: a participant of kind `agent` whose `talkWith` is the message's `to`.
 pub(crate) async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
+    if mapping_here(node, &hosted.org, &hosted.team, to).is_removed() {
+        return Err(Error::not_found(refusal::NO_AGENT));
+    }
     let view = views::runtime_view(node, hosted).await?;
     let is_offered = view
         .people
