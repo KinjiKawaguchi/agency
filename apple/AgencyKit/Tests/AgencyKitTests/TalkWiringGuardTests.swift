@@ -84,7 +84,7 @@ struct TalkWiringGuardTests {
         ("Shared/Shell/ShellScreen.swift", "seeInOrg: seeInOrg", "the talk is given the link"),
         ("Shared/Shell/ShellScreen.swift", "unitToOpen: Bindable(model.router).unitToOpen,", "the organization screen is given the unit it is asked to open on"),
         ("Shared/Shell/ShellScreen.swift", "budgets: session.unitBudgets,", "the organization screen is given the unit budgets, so that the budget tab of a unit is offered"),
-        ("Shared/Native/NativeSession.swift", "unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client))", "the unit budgets are read from the home node"),
+        ("Shared/Native/NativeSession.swift", "unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client))", "the unit budgets are read from the home node"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, budgets: budgets, talk: talkEntry, toOpen: $unitToOpen, onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox, onSignInAgain: onSignInAgain)", "the page of units takes the unit the link names, and shows a request the viewer's answer holds up"),
         ("Shared/Shell/ShellScreen.swift", "onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() },", "the organization screen opens a request of the viewer on the desk, and the whole inbox from the owner's own page"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "set: { unitToOpen = nil; page = $0 }", "the viewer's own choice of a page forgets a link that was not taken"),
