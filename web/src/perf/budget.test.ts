@@ -1,4 +1,4 @@
-import { ceilingUsed, chunkName, lazyImports, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
+import { ceilingNotes, ceilingOf, chunkName, lazyImports, loadOf, overBudget, staticImports, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
 const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, firstDeskMs: { cold: 3000, warm: 1500 } }
@@ -133,9 +133,37 @@ describe('the files a script asks for later', () => {
   })
 })
 
-describe('the ceiling on all the script', () => {
-  it('says how much of it the script uses, styles left out', () => {
-    expect(ceilingUsed([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_000), asset('x-12345678.css', 90_000, false, 'css')], budget)).toBe(0.9)
+describe('the ceilings that a release looks at', () => {
+  const none = [asset('index-AbCdEfGh.js', 80_000, true), asset('index-AbCdEfGh.css', 8_000, true, 'css'), asset('Markdown-12345678.js', 40_000)]
+
+  it('are none for a client with room everywhere', () => {
+    expect(ceilingNotes(none, budget)).toEqual([])
+  })
+
+  it('name the script every page loads when less than 1 kB of room is left, and not at exactly 1 kB', () => {
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 99_000, true)], budget)).toEqual([])
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 99_001, true)], budget)).toEqual(['The script every page loads is 99.0 kB gzipped; its ceiling is 100.0 kB, 1.0 kB of room left.'])
+  })
+
+  it('name the style, and a chunk against its own limit or the default, in that order', () => {
+    const found = ceilingNotes([asset('index-AbCdEfGh.js', 99_500, true), asset('index-AbCdEfGh.css', 9_500, true, 'css'), asset('Markdown-12345678.js', 49_500), asset('Other-12345678.js', 19_500)], budget)
+    expect(found).toHaveLength(5)
+    expect(found[0]).toContain('script every page loads')
+    expect(found[1]).toContain('style every page loads')
+    expect(found[2]).toMatch(/chunk Markdown is 49\.5 kB gzipped; its ceiling is 50\.0 kB, 0\.5 kB of room left/)
+    expect(found[3]).toMatch(/chunk Other is 19\.5 kB gzipped; its ceiling is 20\.0 kB/)
+    expect(found[4]).toContain('All the script is 105% of its ceiling')
+  })
+
+  it('count what a chunk needs, as the limit does, and show no negative room for a ceiling that is passed', () => {
+    const found = ceilingNotes([asset('Tab-12345678.js', 19_000, false, 'js', ['Part-12345678.js']), asset('Part-12345678.js', 1_500)], budget)
+    expect(found.some((one) => one.includes('chunk Tab is 20.5 kB') && one.includes('0.0 kB of room left'))).toBe(true)
+  })
+
+  it('name all the script when it is past 90% of its ceiling, and not at 90%', () => {
+    const roomy: Budget = { ...budget, loadDefaultGzip: 1_000_000 }
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_000), asset('x-12345678.css', 90_000, false, 'css')], roomy)).toEqual([])
+    expect(ceilingNotes([asset('index-AbCdEfGh.js', 80_000, true), asset('A-12345678.js', 64_001)], roomy)).toEqual(['All the script is 90% of its ceiling (144.0 kB of 160.0 kB).'])
   })
 })
 
@@ -146,9 +174,18 @@ describe('the name of a chunk', () => {
   })
 })
 
-describe('the margin of a budget', () => {
-  it('is a tenth over what was measured, rounded up to the kilobyte', () => {
-    expect([184_050, 10_101, 48_648, 232_698].map(withMargin)).toEqual([203_000, 12_000, 54_000, 256_000])
-    expect(withMargin(1000)).toBe(2000)
+describe('the ceiling for a weight', () => {
+  it('is room for as much growth again, at least 2 kB, rounded up to 100 B', () => {
+    expect(ceilingOf(49_124, 296)).toBe(51_200)
+    expect(ceilingOf(28_042, 5_003)).toBe(33_100)
+    expect(ceilingOf(5_161, 148)).toBe(7_200)
+    expect(ceilingOf(6_307, 1_246)).toBe(8_400)
+    expect(ceilingOf(4_243, 0)).toBe(6_300)
+  })
+
+  it('is exact when the sum is a multiple of 100, and takes the growth when it is the larger room', () => {
+    expect(ceilingOf(1_000, 0)).toBe(3_000)
+    expect(ceilingOf(1_000, 2_000)).toBe(3_000)
+    expect(ceilingOf(1_000, 2_001)).toBe(3_100)
   })
 })
