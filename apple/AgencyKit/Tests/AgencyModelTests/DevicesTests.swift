@@ -100,11 +100,25 @@ private final class FakePoster: DeviceChangePoster, @unchecked Sendable {
     var result: Result<DeviceChangeResult, Error> = .success(DeviceChangeResult(outcome: .applied, message: nil))
     /// What the next submissions answer, one each, before `result` is used.
     var queue: [Result<DeviceChangeResult, Error>] = []
+    /// What the node lists of itself.
+    var capabilities: [String] = []
     private var _submitted: [SignedDeviceChange] = []
+    private var _firsts: [SignedDeviceChange] = []
     private var _calls: [String] = []
     private var times = 0
 
     init(devices: DeviceList) { self.devices = devices }
+
+    /// What went to `POST /api/devices/first`.
+    var firsts: [SignedDeviceChange] { lock.withLock { _firsts } }
+    func about() async throws -> About { About(capabilities: capabilities) }
+    func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
+        let next = lock.withLock { () -> Result<DeviceChangeResult, Error> in
+            _firsts.append(change)
+            return queue.isEmpty ? result : queue.removeFirst()
+        }
+        return try next.get()
+    }
 
     var submitted: [SignedDeviceChange] { lock.withLock { _submitted } }
     var calls: [String] { lock.withLock { _calls } }
@@ -401,7 +415,9 @@ private final class FakeSource: DevicesSource, @unchecked Sendable {
     private let lock = NSLock()
     var result: Result<DeviceList, Error>
     var held: Result<[RootChangeRef], Error> = .success([])
+    var capabilities: [String] = []
     init(_ result: Result<DeviceList, Error>) { self.result = result }
+    func about() async throws -> About { About(capabilities: capabilities) }
 
     /// Whether the next read waits, after it has taken its answer, until `releaseRead()`: an older read that ends after a newer one.
     private var holdsNext = false

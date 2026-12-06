@@ -14,7 +14,9 @@ public enum DeviceFacts {
     }
 
     /// What approving a request for `key` from this device does: it adds the key to each org that lacks it and that holds this device (this
-    /// device signs there as the id the node gave it), and the other orgs that lack it still wait, for a device that is in them to approve.
+    /// device signs there as the id the node gave it); to each org where the account has no device yet, through the home node, when it offers that and this
+    /// device's key is kept in hardware (this device signs as the id it has in an org that lists it); and the other orgs that lack it still wait,
+    /// for a device that is in them to approve.
     public struct AddPlan: Equatable, Sendable {
         public struct Target: Equatable, Sendable {
             public let org: String
@@ -27,31 +29,46 @@ public enum DeviceFacts {
             }
         }
 
-        public init(targets: [Target], waits: [String]) {
+        public init(targets: [Target], firsts: [Target] = [], waits: [String]) {
             self.targets = targets
+            self.firsts = firsts
             self.waits = waits
         }
 
         public let targets: [Target]
+        /// The orgs where the account has no device yet and the home node adds the key for this device's approval: the signer is this device's id in another org.
+        public let firsts: [Target]
         /// The orgs that lack the key and that this device is not added to: it cannot add the key there.
         public let waits: [String]
 
         public var adds: [String] { targets.map(\.org) }
+        public var addsFirst: [String] { firsts.map(\.org) }
         /// Whether approving here adds the key anywhere.
-        public var canApprove: Bool { !targets.isEmpty }
+        public var canApprove: Bool { !targets.isEmpty || !firsts.isEmpty }
     }
 
-    public static func addPlan(_ list: DeviceList, key: String, ownKey: String) -> AddPlan {
+    /// - Parameter offersFirst: this device may approve an account's first device in an org (the node offers it, and this device's key is kept in hardware).
+    public static func addPlan(_ list: DeviceList, key: String, ownKey: String, offersFirst: Bool = false) -> AddPlan {
         var targets: [AddPlan.Target] = []
+        var firsts: [AddPlan.Target] = []
         var waits: [String] = []
+        // The id this device has in the first org that lists it: it signs a first device's approval as that, in whichever org it is listed.
+        let ownAnywhere = list.orgs.lazy.compactMap { deviceID(in: list, key: ownKey, org: $0.org) }.first
         for org in orgsLacking(list, key: key) {
             if let signer = deviceID(in: list, key: ownKey, org: org) {
                 targets.append(.init(org: org, signer: signer))
+            } else if offersFirst, let signer = ownAnywhere, isWithoutDevice(list, org: org) {
+                firsts.append(.init(org: org, signer: signer))
             } else {
                 waits.append(org)
             }
         }
-        return AddPlan(targets: targets, waits: waits)
+        return AddPlan(targets: targets, firsts: firsts, waits: waits)
+    }
+
+    /// Whether the account has no device at all in `org`: only then is a device's first approval the account key's to sign.
+    static func isWithoutDevice(_ list: DeviceList, org: String) -> Bool {
+        list.orgs.contains { $0.org == org && $0.devices.isEmpty }
     }
 
     /// Requests to add some other device, which this one can confirm.

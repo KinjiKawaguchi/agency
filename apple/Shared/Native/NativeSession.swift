@@ -115,7 +115,7 @@ final class NativeSession {
         devices = signer.flatMap { signer in
             sender.map { sender in
                 DevicesStore(
-                    source: client, adder: sender, ownKey: signer.publicKey, earlierKey: earlierKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
+                    source: client, adder: sender, ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
                 )
             }
         }

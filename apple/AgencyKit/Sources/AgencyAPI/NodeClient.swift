@@ -277,6 +277,13 @@ public actor NodeClient {
         return try await write("POST", "/api/devices/changes", body: body)
     }
 
+    /// Sends the approval of an account's first device in an org, signed by a hardware device the person has in another org of this node, which signs the add with
+    /// the account key (`docs/protocol.md`, "A first device, from another org's device"). The change's time must come from `nodeNow()`.
+    public func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
+        let body = Data(try CanonicalJSON.encode(change.json).utf8)
+        return try await write("POST", "/api/devices/first", body: body)
+    }
+
     /// Fetches the write token and the node's time (the clock offset is kept for `nodeNow()`).
     @discardableResult
     public func refreshSession() async throws -> Session {

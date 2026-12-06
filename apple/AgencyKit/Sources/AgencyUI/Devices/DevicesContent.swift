@@ -200,7 +200,8 @@ struct PlanLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if plan.canApprove {
-                Text(Ja.Devices.Plan.adds(plan.adds)).font(.footnote).wrapping()
+                if !plan.adds.isEmpty { Text(Ja.Devices.Plan.adds(plan.adds)).font(.footnote).wrapping() }
+                if !plan.addsFirst.isEmpty { Text(Ja.Devices.Plan.firsts(plan.addsFirst)).font(.footnote).wrapping() }
                 if !plan.waits.isEmpty { Text(Ja.Devices.Plan.waits(plan.waits)).font(.footnote).foregroundStyle(.secondary).wrapping() }
             } else if !plan.waits.isEmpty {
                 Text(Ja.Devices.Plan.nothingHere(plan.waits)).font(.footnote).foregroundStyle(Theme.warning).wrapping()

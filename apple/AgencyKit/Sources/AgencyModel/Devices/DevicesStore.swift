@@ -6,6 +6,8 @@ import Observation
 /// Where the devices screen reads from. `NodeClient` is the real one.
 public protocol DevicesSource: Sendable {
     func devices() async throws -> DeviceList
+    /// What the node says of itself, for the capability `firstDeviceApproval`.
+    func about() async throws -> About
     /// The changes the root's node holds for its owner to sign (`Me.rootChanges`), so that a request this device approved is still
     /// known to be held after the screen is opened again.
     func heldChanges() async throws -> [RootChangeRef]
@@ -63,6 +65,10 @@ public final class DevicesStore {
     @ObservationIgnored private let source: any DevicesSource
     @ObservationIgnored private let adder: any DeviceAdder
     @ObservationIgnored private let ownKey: String
+    /// Whether this device's key is kept in hardware, which a first device's approval needs (the node refuses any other).
+    @ObservationIgnored private let isKeyInHardware: Bool
+    /// Whether the node lists `firstDeviceApproval`, as of the last read that could say.
+    @ObservationIgnored private var offersFirst: Bool?
     /// The key this app had before it was moved to a new one, while its handle is kept: the row that lists it is named.
     @ObservationIgnored private let earlierKey: String?
     @ObservationIgnored private let remover: (any DeviceRemover)?
@@ -81,6 +87,7 @@ public final class DevicesStore {
         self.source = source
         self.adder = adder
         self.ownKey = ownKey?.string ?? ""
+        isKeyInHardware = false
         remover = nil
         earlierKey = nil
         keptDecisions = { _ in .noneKept }
@@ -92,9 +99,10 @@ public final class DevicesStore {
     ///     (this device, or an earlier key of it that was made again), or that cannot be read now. A device is not removed while any are,
     ///     since removing its key would make each of them fail for good.
     public init(
-        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, earlierKey: DevicePublicKey? = nil, remover: (any DeviceRemover)? = nil,
-        keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
+        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, isKeyInHardware: Bool = false, earlierKey: DevicePublicKey? = nil,
+        remover: (any DeviceRemover)? = nil, keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
     ) {
+        self.isKeyInHardware = isKeyInHardware
         self.keptDecisions = keptDecisions
         self.source = source
         self.adder = adder
@@ -111,6 +119,9 @@ public final class DevicesStore {
         let mine = generation
         do {
             let list = try await source.devices()
+            guard mine == generation else { return }
+            // What the node lists is asked once per screen: a node that cannot say now is asked again with the next read, and until it has said, nothing is offered.
+            if offersFirst == nil, let about = try? await source.about() { offersFirst = about.has(.firstDeviceApproval) }
             guard mine == generation else { return }
             apply(list)
             let held = await readHeldAtNode()
@@ -131,7 +142,7 @@ public final class DevicesStore {
         self.list = list
         rows = DeviceFacts.rows(list, ownKey: ownKey, earlierKey: earlierKey)
         requests = DeviceFacts.requestsFromOthers(list, ownKey: ownKey)
-        plans = Dictionary(requests.map { ($0.publicKey, DeviceFacts.addPlan(list, key: $0.publicKey, ownKey: ownKey)) }, uniquingKeysWith: { first, _ in first })
+        plans = Dictionary(requests.map { ($0.publicKey, DeviceFacts.addPlan(list, key: $0.publicKey, ownKey: ownKey, offersFirst: offersFirst == true && isKeyInHardware)) }, uniquingKeysWith: { first, _ in first })
         let waiting = Set(requests.map(\.publicKey))
         confirmed = confirmed.filter { waiting.contains($0.key) }
         heldHere = heldHere.filter { waiting.contains($0.key) }
@@ -264,6 +275,7 @@ public final class DevicesStore {
 }
 
 private struct NoDevices: DevicesSource, DeviceAdder {
+    func about() async throws -> About { About(capabilities: []) }
     func devices() async throws -> DeviceList { throw NodeError.notSignedIn }
     func heldChanges() async throws -> [RootChangeRef] { throw NodeError.notSignedIn }
     func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }

@@ -64,11 +64,27 @@ extension Ja {
 
         public static let unknownCustody = "追加を求めたブラウザやアプリが知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。"
 
+        /// What the home node answers when it refuses the approval of an account's first device in an org (`POST /api/devices/first`).
+        public enum FirstDevice {
+            public static func refused(status: Int, org: String) -> String {
+                switch status {
+                case 403: "\(org) の最初のブラウザやアプリは、このアプリからは追加できません。同じノードの別の組織に、Face ID などで守られた鍵で追加されているアプリが必要です。"
+                case 404: "\(org) は、このアカウントの組織ではありません。"
+                case 409: "\(org) には、すでにこのアカウントのブラウザかアプリが追加されています。そのどれかで承認してください。"
+                default: "\(org) への追加が、ノードに受け取られませんでした。追加を求め直してから、もう一度承認してください。"
+                }
+            }
+        }
+
         /// What approving a request does, said before the tap, in the web's words (`devicesPage.plan` in `ja/devices.ts`, agency#2733).
         public enum Plan {
             public static func adds(_ orgs: [String]) -> String { "承認すると、\(list(orgs)) に追加されます。" }
             public static func waits(_ orgs: [String]) -> String {
                 "\(list(orgs)) では、まだ追加されません。\(list(orgs)) に追加済みのブラウザかアプリで、そこでも承認してください。"
+            }
+            /// The orgs where the account has no device yet, which this app adds the key to through the home node.
+            public static func firsts(_ orgs: [String]) -> String {
+                "\(list(orgs)) には、まだブラウザもアプリも追加されていません。承認すると、このアプリの鍵で、最初のブラウザやアプリとして追加されます。"
             }
             /// This app is in none of the orgs that lack the key, so it adds nothing.
             public static func nothingHere(_ orgs: [String]) -> String {
