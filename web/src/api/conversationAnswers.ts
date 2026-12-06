@@ -102,6 +102,7 @@ const stateOf = (value: unknown): PersonState | undefined => STATES.find((one) =
 const custodiesOf = (value: unknown): readonly Custody[] => (value === undefined ? [] : CUSTODIES.filter((one) => asList(value, 'taken custodies').includes(one)))
 
 /** A count the node gives of the replies not read: a whole number from 0; anything else is not a count and is left out (never 0 in its place). */
+// Stryker disable next-line ConditionalExpression: Number.isInteger is false for anything that is not a number, so the typeof only narrows the type for the comparison; the same line with it taken out is no different to a caller.
 const count = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined)
 
 /** The hit of a search: the entry's id and time, its kind, and its line made printable. One that lacks a part is left out, as the agent then has only its own last line. */
