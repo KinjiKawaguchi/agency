@@ -253,6 +253,8 @@ impl RuntimeCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agency_proto::org::{Root, TeamPlace};
+    use agency_proto::{AccountKey, Custody, OrgDefinition};
 
     fn id(raw: &str) -> Id {
         Id::parse(raw).unwrap()
@@ -266,5 +268,95 @@ mod tests {
         assert_eq!(team.addressee(None), &id("alice"));
         assert_eq!(team.addressee(Some("reviewer")), &id("bob"));
         assert_eq!(team.addressee(Some("someone-else")), &id("alice"));
+    }
+
+    fn team_saying(custody: Option<Vec<Custody>>) -> HostedTeam {
+        let runtime = RuntimeCommand::of(vec!["true".into()]);
+        let team = HostedTeam::new(id("acme"), id("app"), id("alice"), runtime);
+        custody.map_or(team.clone(), |custody| team.with_talk_custody(custody))
+    }
+
+    /// acme in units, its team `app` with `custody` as its `talk` (`None`: no `talk`).
+    fn definition_saying(custody: Option<Vec<Custody>>) -> OrgDefinition {
+        let root = Root::new(id("alice"), AccountKey::from_seed([1; 32]).public());
+        let flat = OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            root,
+            "2026-11-24T12:00:00Z".into(),
+        )
+        .with_teams(vec![TeamPlace::new(
+            id("app"),
+            "App",
+            "https://one.example.com",
+        )]);
+        let mut org = agency_proto::org_units::lift(&flat).unwrap();
+        let at = org.units().position(|unit| unit.id == id("app")).unwrap();
+        org.units_mut()[at] = org.units_mut()[at].clone().with_talk_custody(custody);
+        org
+    }
+
+    #[test]
+    fn custodies_are_written_as_config_and_the_definition_write_them() {
+        assert_eq!(custody_words(&[]), "[]");
+        assert_eq!(custody_words(&[Custody::Hardware]), r#"["hardware"]"#);
+        assert_eq!(
+            custody_words(&[Custody::Hardware, Custody::Browser]),
+            r#"["hardware", "browser"]"#
+        );
+        assert_eq!(custody_words(&[Custody::File]), r#"["file"]"#);
+    }
+
+    #[test]
+    fn a_node_setting_the_definition_overrides_is_named_with_the_definitions_words() {
+        let team = team_saying(Some(vec![Custody::Hardware, Custody::Browser]));
+        let definition = definition_saying(Some(vec![Custody::Hardware]));
+        assert_eq!(
+            team.talk_overridden(Some(&definition)),
+            Some(
+                r#"teams acme/app talk.custody in config.json is not read: the org's definition says ["hardware"]"#
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn a_node_setting_is_not_named_when_it_agrees_or_there_is_nothing_to_override() {
+        let browsers = vec![Custody::Hardware, Custody::Browser];
+        let agreeing = definition_saying(Some(browsers.clone()));
+        assert_eq!(
+            team_saying(Some(browsers.clone())).talk_overridden(Some(&agreeing)),
+            None,
+            "the same list"
+        );
+        assert_eq!(
+            team_saying(Some(browsers.clone())).talk_overridden(Some(&definition_saying(None))),
+            None,
+            "the definition sets nothing, so the node's is the one read"
+        );
+        assert_eq!(
+            team_saying(Some(browsers)).talk_overridden(None),
+            None,
+            "no definition at hand"
+        );
+        assert_eq!(
+            team_saying(None).talk_overridden(Some(&agreeing)),
+            None,
+            "the node says nothing"
+        );
+    }
+
+    #[test]
+    fn a_wrong_setting_is_a_problem_and_a_right_one_or_none_is_not() {
+        let wrong = team_saying(Some(vec![Custody::Hardware, Custody::File]));
+        let problem = wrong.talk_problem(None).unwrap();
+        assert!(problem.contains("teams acme/app talk"), "{problem}");
+        assert!(problem.contains("custody lists file"), "{problem}");
+        assert_eq!(team_saying(None).talk_problem(None), None);
+        assert_eq!(
+            wrong.talk_problem(Some(&definition_saying(Some(vec![Custody::Hardware])))),
+            None,
+            "the definition's setting is read instead"
+        );
     }
 }
