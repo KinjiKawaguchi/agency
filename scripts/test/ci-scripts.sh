@@ -97,6 +97,21 @@ mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Ru
   status=$?
   set -e
 }
+# The diff is made with rename detection whatever the checkout's configuration says: a file that moved adds none of the lines it keeps.
+repo="$work/rename-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
+printf '[workspace]\nmembers = ["src"]\n' > "$repo/Cargo.toml"
+printf 'fn a() {}\nfn b() {}\nfn c() {}\n' > "$repo/src/a.rs"
+git -C "$repo" init -q -b main
+git -C "$repo" config diff.renames false
+git -C "$repo" add -A
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
+git -C "$repo" checkout -q -b change
+git -C "$repo" mv src/a.rs src/b.rs
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m move
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
+(cd "$repo" && FAKE_STATE="$work/state" FAKE_MODE=caught FAKE_LIST_NONE=1 PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_WORK="$work/mutants-run" "$mutants_script" main > "$work/rename-output" 2>&1) || true
+expect "a moved file is a rename in the diff of the run, whatever diff.renames says" "$(grep -c '^rename from src/a.rs$' "$work/mutants-run/changes.diff")" 1
+expect "and the diff adds no line of it" "$(grep -c '^+fn ' "$work/mutants-run/changes.diff" || true)" 0
 summary_has() { case "$(cat "$work/summary")" in *"$2"*) ;; *) fail "$1: the summary lacks '$2': $(cat "$work/summary")" ;; esac; }
 
 mutants caught

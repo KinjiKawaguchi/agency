@@ -54,5 +54,6 @@ internal data class HostState(
     val drafts: Map<RequestKey, ItemDraft> = emptyMap(),
     val decisions: HostDecisions? = null, val canTalk: Boolean = false,
     val messages: agency.android.app.talk.host.HostMessages? = null,
+    val organizations: agency.android.app.admission.OrganizationHomeNode? = null,
     val recoveryAddress: String? = null, val disconnecting: Boolean = false,
 )

@@ -7,6 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OrganizationDiscoveryTest {
+    @Test fun readerKeepsTheWireAccountAndGuestIdentity() {
+        for (guest in listOf(false, true)) {
+            val reader: Organizations = ChartFixture(guest = guest).client.organizations()
+            assertEquals("alice", reader.account)
+            assertEquals(guest, reader.isGuest)
+        }
+    }
+
     @Test fun oneBadOrganizationIdFailsDiscoveryRatherThanReturningNoOrganizations() {
         val original = Json.parseToJsonElement(fixture("me")).jsonObject
         val orgs = original.getValue("orgs").jsonArray
