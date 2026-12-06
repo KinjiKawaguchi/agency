@@ -10,6 +10,8 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     public let version: Int
     /// The org's head (a `ChartMember.id`); `nil` when the org has none.
     public let head: String?
+    /// The member the reader is (`ChartMember.id`), as the node places the account on the chart; `nil` when the account has no member and for a node that does not say, which marks no one.
+    public let viewer: String?
     /// Every unit, a parent before the units in it.
     public let units: [ChartUnit]
     /// Every person and agent drawn.
@@ -17,11 +19,12 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     /// How the org is written: `2` when in units. `nil` when the node does not say (an older node), which is read as 1.
     public let shape: ChartShape?
 
-    public init(org: String, label: String, version: Int, head: String? = nil, units: [ChartUnit], members: [ChartMember], shape: Int? = nil) {
+    public init(org: String, label: String, version: Int, head: String? = nil, viewer: String? = nil, units: [ChartUnit], members: [ChartMember], shape: Int? = nil) {
         self.org = org
         self.label = label
         self.version = version
         self.head = head
+        self.viewer = viewer
         self.units = units
         self.members = members
         self.shape = shape.map(ChartShape.init(number:))
