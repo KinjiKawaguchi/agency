@@ -11,8 +11,11 @@ fun Exec.buildsProtocol(part: String) {
     commandLine("python3", rootProject.file("tools/native_protocol.py"), nativeOutput.get().asFile, part)
 }
 // What compiling and the JVM tests need: the Kotlin generated from the library, and the library for this machine that the tests load.
+// A build that is told the outputs are there (the workflow restores them from a cache of the same inputs, ORG_GRADLE_PROJECT_protocolNativePrebuilt) does not build them.
+val protocolNativePrebuilt = providers.gradleProperty("protocolNativePrebuilt").isPresent
 val generateProtocol = tasks.register<Exec>("generateProtocol") {
     buildsProtocol("host")
+    onlyIf { !protocolNativePrebuilt }
     outputs.dir(nativeOutput.map { it.dir("generated") })
     outputs.dir(nativeOutput.map { it.dir("host-libs") })
 }

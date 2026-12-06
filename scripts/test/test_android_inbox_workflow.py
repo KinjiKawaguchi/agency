@@ -75,7 +75,8 @@ class TwoJobs(unittest.TestCase):
 
     def test_the_test_job_restores_the_shared_rust_cache_and_never_saves_it(self) -> None:
         # Saved under the shared key, a cache without the Android targets would take the place of the one native-protocol-16k saves.
-        rust = [step for step in jobs()['compose-inbox']['steps'] if 'setup-rust' in step.get('uses', '')]
+        # The first setup-rust is the toolchain alone, for the key of the native outputs (test_compose_inbox_native.py).
+        rust = [step for step in jobs()['compose-inbox']['steps'] if 'setup-rust' in step.get('uses', '') and step['with'].get('cache') != 'false']
         self.assertEqual(len(rust), 1)
         self.assertEqual(rust[0]['with']['shared-key'], 'android-native')
         self.assertEqual(rust[0]['with']['save-cache'], 'never')
