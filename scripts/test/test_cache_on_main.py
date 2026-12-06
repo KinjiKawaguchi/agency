@@ -20,7 +20,8 @@ RESTORES = 'actions/cache/restore@'
 class TheAction(unittest.TestCase):
     def test_a_run_of_main_saves_and_every_other_run_only_restores(self) -> None:
         saving, restoring = ACTION['runs']['steps']
-        self.assertEqual((saving['if'], restoring['if']), ("github.ref == 'refs/heads/main'", "github.ref != 'refs/heads/main'"))
+        self.assertEqual((saving['if'], restoring['if']), ("github.ref == 'refs/heads/main' && inputs.save != 'false'", "github.ref != 'refs/heads/main' || inputs.save == 'false'"))
+        self.assertEqual(ACTION['inputs']['save']['default'], 'true', 'a job saves on main unless it says it only restores')
         self.assertTrue(saving['uses'].startswith(SAVES))
         self.assertTrue(restoring['uses'].startswith(RESTORES))
 

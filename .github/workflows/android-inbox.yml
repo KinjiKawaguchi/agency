@@ -204,6 +204,13 @@ jobs:
           python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true --parallel --continue
           :inbox:assembleDebug :inbox:testDebugUnitTest :app:testDebugUnitTest
           :app:testReleaseUnitTest --tests agency.android.app.admission.ReleaseAdmissionTest --console=plain
+      # The cache of Gradle's dependencies that main saves is shared with compose-previews, which does not save it (the entry of the job that ended first was the one kept,
+      # and the previews do not resolve the unit tests' classpaths, so a pull request's tests fetched them from Maven Central on every run: agency#2826). A run of main
+      # and a run by hand resolve the previews' dependencies as well, so that this one entry holds both jobs' needs; a failure here leaves the entry smaller and fails nothing.
+      - name: Fetch what the previews need, for the cache that main saves
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:validateDebugScreenshotTest --console=plain
       - name: Keep test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -241,9 +248,12 @@ jobs:
       # The entry of compose-inbox, under the same key: one entry of over a gigabyte, not two, in the repository's 10 GB. On main the job that ends first
       # saves it and the other one's save is skipped. Both start from the entry restored before, which holds what both fetch; what one of them fetches new
       # after a change of the build files is fetched by it again in each run until the next change saves a new entry.
+      # The one entry of the two jobs is saved by compose-inbox alone, which also fetches what this job needs (a step after its tests): the job of main that ended first
+      # saved it, this one with no test dependencies, and a pull request's unit tests then fetched Robolectric from Maven Central on every run (agency#2826).
       - name: Cache Compose dependencies
         uses: ./.github/actions/cache-on-main
         with:
+          save: 'false'
           path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-inbox-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |

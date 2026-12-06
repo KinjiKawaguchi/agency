@@ -1,6 +1,7 @@
 import { focusManager, onlineManager, QueryClient, QueryObserver } from '@tanstack/react-query'
-import { ApiError, type ApiClient } from './client'
-import { outcomesQuery, POLL_MS } from './queries'
+import { ApiError, type ApiClient } from '../client'
+import { POLL_MS } from '../queries'
+import { outcomesQuery } from './outcomes'
 
 // A read that the node refused (403, 404) is the same at every read: coming back to the window, or the connection returning, does not ask the owner's numbers of the node again. A read that
 // failed in another way is asked again, and so is one that has gone stale.
@@ -12,7 +13,7 @@ function node(...answers: Array<Error | typeof answer>) {
     const next = answers[Math.min(reads.mock.calls.length - 1, answers.length - 1)]
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next as typeof answer)
   })
-  return { api: { outcomes: reads } as unknown as ApiClient, reads }
+  return { api: { calls: () => ({ outcomes: reads }) } as unknown as ApiClient, reads }
 }
 
 async function open(api: ApiClient) {

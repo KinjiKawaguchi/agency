@@ -40,6 +40,8 @@ public final class OrgChartStore {
     @ObservationIgnored private let flight = SingleFlight()
     /// The `org/team` keys that have been read at least once, so that a team that was read keeps its last answer until it can be read again.
     private var memberStates: [String: MemberStates] = [:]
+    /// The last view of each team that was read, by `org/team`: what a member's page says of their presence and of the requests that hold them up.
+    private var snapshots: [String: TeamSnapshot] = [:]
     /// The `org/team` keys whose first read is still going: a state that is not there for want of one is yet to come. A team whose read has finished, whatever it answered, is out of it for
     /// good, so that a team that cannot be read does not bring the placeholder back at every poll.
     private var statesPending: Set<String> = []
@@ -67,6 +69,11 @@ public final class OrgChartStore {
         memberStates.filter { $0.key.hasPrefix(org + "/") }.values.reduce(into: MemberStates()) { $0.merge($1) }
     }
 
+    /// The views of the teams of an org that have been read, in the order of their keys.
+    public func snapshots(of org: String) -> [TeamSnapshot] {
+        snapshots.filter { $0.key.hasPrefix(org + "/") }.sorted { $0.key < $1.key }.map(\.value)
+    }
+
     /// Whether a team of an org is still being read for the first time, so that a member's state may yet come: a state that is not there is then a placeholder. A team that has been read
     /// once, even to a failure, is not waited for again.
     public func isReadingStates(of org: String) -> Bool {
@@ -90,6 +97,7 @@ public final class OrgChartStore {
             needsSignIn = false
             let keys = Set(me.orgs.flatMap { org in org.teams.map { TeamReader.key(org: org.id, team: $0.id) } })
             memberStates = memberStates.filter { keys.contains($0.key) }
+            snapshots = snapshots.filter { keys.contains($0.key) }
             statesAsked = statesAsked.intersection(keys)
             statesPending = keys.subtracting(memberStates.keys).subtracting(statesAsked)
             async let chartsRead: Void = readCharts()
@@ -117,6 +125,7 @@ public final class OrgChartStore {
             switch result {
             case .success(let snapshot):
                 memberStates[key] = UnitMembers.states(from: [snapshot])
+                snapshots[key] = snapshot
             case .failure(let error):
                 // A team that was read keeps its last answer until it can be read again.
                 if TeamFailure(error: error).signInEnded { needsSignIn = true }
