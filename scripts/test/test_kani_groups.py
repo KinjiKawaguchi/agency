@@ -116,10 +116,12 @@ class TheCachesTest(unittest.TestCase):
         self.assertEqual(triggers['push']['branches'], ['main'])
         self.assertEqual(sorted(triggers['push']['paths']), ['.github/actions/**', '.github/workflows/proto-kani.yml', 'scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'])
 
-    def test_a_pull_request_cancels_its_older_run_and_a_run_on_main_is_not_cancelled(self) -> None:
+    def test_a_pull_request_and_a_push_to_main_cancel_the_older_run_and_no_other_run_is_cancelled(self) -> None:
+        # The groups are evaluated for each event by test_workflow_concurrency.py.
+        main = "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani'"
         concurrency = workflow()['concurrency']
-        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' }}")
-        self.assertEqual(concurrency['group'], 'proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}')
+        self.assertEqual(concurrency['cancel-in-progress'], "${{ github.event_name == 'pull_request' || (" + main + ") }}")
+        self.assertEqual(concurrency['group'], "proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (" + main + ") && 'main' || github.sha }}")
 
     def test_the_build_goes_through_the_action_that_only_main_saves(self) -> None:
         self.assertEqual(step_named('Restore the build of main')['uses'], './.github/actions/cache-on-main')
