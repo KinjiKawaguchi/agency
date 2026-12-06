@@ -14,6 +14,8 @@ export interface Asset {
   isInitial: boolean
   /** The files this one needs before it runs: what it imports statically (`import ... from`), not what it asks for later (`import()`). */
   imports?: readonly string[]
+  /** The files this one asks for later (`import()`): when one of them loads, this one and all it needs are in the browser already. */
+  lazyImports?: readonly string[]
   raw: number
   gzip: number
 }
@@ -85,19 +87,48 @@ export function staticImports(source: string): string[] {
   return [...new Set([...source.matchAll(/(?:\bfrom|\bimport)\s*["']\.\/([^"'/]+\.js)["']/g)].map((found) => found[1] ?? ''))]
 }
 
-/** What loading `asset` takes: its own size and that of every lazy file it needs, directly or through another, and nothing the script every page loads already has. */
-export function loadOf(asset: Asset, byFile: ReadonlyMap<string, Asset>): { gzip: number; files: string[] } {
+/** The files this one asks for later, as `./name.js`: `import("./x.js")` and `` import(`./x.js`) ``, the forms a build writes for a lazy screen. */
+export function lazyImports(source: string): string[] {
+  // stand-in-ok(index): a group of the pattern that always matched, read from the built script; no value of the node
+  return [...new Set([...source.matchAll(/\bimport\s*\(\s*[`"']\.\/([^`"'/]+\.js)[`"']\s*\)/g)].map((found) => found[1] ?? ''))]
+}
+
+/** The lazy files `file` needs to run, itself among them, each once: what it imports statically, directly or through another, and nothing every page has. */
+function neededBy(file: string, byFile: ReadonlyMap<string, Asset>): Map<string, Asset> {
   const seen = new Map<string, Asset>()
-  const visit = (file: string): void => {
-    const one = byFile.get(file)
-    if (one === undefined) throw new Error(`${file} is imported and is not in the build`)
-    if (one.isInitial || seen.has(file)) return
-    seen.set(file, one)
+  const visit = (name: string): void => {
+    const one = byFile.get(name)
+    if (one === undefined) throw new Error(`${name} is imported and is not in the build`)
+    if (one.isInitial || seen.has(name)) return
+    seen.set(name, one)
     // stand-in-ok(index): no file to follow when a script imports none; read from the built script, no value of the node
     for (const next of one.imports ?? []) visit(next)
   }
-  visit(asset.file)
-  return { gzip: [...seen.values()].reduce((total, one) => total + one.gzip, 0), files: [...seen.keys()] }
+  visit(file)
+  return seen
+}
+
+/**
+ * What the browser has already when `file` loads: a chunk is asked for by the code of another (its `import()`), so what that one needs is
+ * in the browser first. Where several ask for it, only what all of them need; where one of them is loaded with every page, nothing more
+ * than the script every page has.
+ */
+function loadedBefore(file: string, byFile: ReadonlyMap<string, Asset>): Set<string> {
+  // stand-in-ok(index): no file to ask for when a script has no import(); read from the built script, no value of the node
+  const askers = [...byFile.values()].filter((one) => one.file !== file && (one.lazyImports ?? []).includes(file))
+  const [first, ...rest] = askers.map((one) => neededBy(one.file, byFile))
+  if (first === undefined) return new Set()
+  return new Set([...first.keys()].filter((name) => rest.every((other) => other.has(name))))
+}
+
+/**
+ * What loading `asset` takes: its own size and that of every lazy file it needs, directly or through another, and nothing the browser has
+ * already when it is asked for: the script every page loads, and what the chunk that asks for it needs (a tab is not charged for its page).
+ */
+export function loadOf(asset: Asset, byFile: ReadonlyMap<string, Asset>): { gzip: number; files: string[] } {
+  const there = loadedBefore(asset.file, byFile)
+  const files = [...neededBy(asset.file, byFile).values()].filter((one) => one.file === asset.file || !there.has(one.file))
+  return { gzip: files.reduce((total, one) => total + one.gzip, 0), files: files.map((one) => one.file) }
 }
 
 /** `Markdown-BvnFk_b2.js` is `Markdown`: the hash Vite adds is dropped. */

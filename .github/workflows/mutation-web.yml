@@ -19,9 +19,10 @@ jobs:
   mutation-web:
     # The daemon's train drafts run the required checks and nothing else.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
-    # The first run of all the web tests (web/stryker.config.json: dryRunTimeoutMinutes) comes before any mutant, which then take as long again.
-    timeout-minutes: 60
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    # The first run of the tests (web/stryker.config.json: dryRunTimeoutMinutes) comes before any mutant. It is the tests nearest to the changed files, seconds,
+    # unless no test is near any of them: then it is every test that reaches them, which can be half the suite and takes minutes on a busy runner.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

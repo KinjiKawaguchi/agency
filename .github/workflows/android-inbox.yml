@@ -80,13 +80,79 @@ jobs:
         with:
           node-version: '24'
           install: none
-      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It is told where cargo builds (the cache joins
-      # the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's), and a run of main saves it.
+      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It names the crate's own workspace, since the
+      # cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
+      # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's); a run of main saves it.
       - uses: ./.github/actions/setup-rust
         with:
           shared-key: android-native
-          workspaces: . -> ../../_temp/android-native/cargo
+          workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
+      # The tests' Android runtime (a jar of Maven Central) is kept apart from the Gradle cache, under a key of its version: a run that finds it makes no
+      # request to Central for it, and one that does not fetches it once. Every run, from the cache or not, checks the jar against the sha256 pinned in
+      # android/gradle/robolectric-sdk.sha256 and stops on a mismatch: with -ProbolectricSdkDir Gradle does not resolve the jar, so its own checks do not
+      # cover it. The cache is saved when the run passes, and a pull request reads the one main saved.
+      - name: Read the version of the Robolectric runtime the tests pin
+        id: robolectric-version
+        run: |
+          set -euo pipefail
+          versions="$(sed -n 's/.*robolectricSdk("org.robolectric:android-all-instrumented:\([^"]*\)").*/\1/p' android/app/build.gradle.kts android/inbox/build.gradle.kts | sort -u)"
+          test -n "$versions"
+          test "$(printf '%s\n' "$versions" | wc -l)" -eq 1
+          printf 'version=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+      # Under GRADLE_USER_HOME, whose path is the same on the hosted runners and on freccia: a cache is found only by the same path (runner.temp is not).
+      - name: Cache the Robolectric runtime
+        id: robolectric-cache
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/robolectric-sdk
+          key: robolectric-sdk-${{ steps.robolectric-version.outputs.version }}
+      - name: Fetch the Robolectric runtime that is not cached
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
+          name="android-all-instrumented-$VERSION.jar"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          mkdir -p "$directory"
+          if [[ -f "$directory/$name" ]] && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+            printf 'ROBOLECTRIC_SOURCE=cache\n' >> "$GITHUB_ENV"
+            exit 0
+          fi
+          rm -f "$directory/$name"
+          # Maven Central, then Google's mirror of it: Central answers HTTP 429 to a runner address that asks too often, the mirror does not. A jar counts only
+          # when it is the pinned one, so where it came from does not matter.
+          for repository in https://repo.maven.apache.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            if curl --fail --silent --show-error --location --max-time 300 --retry 2 --retry-max-time 60 --output "$directory/$name" \
+                "$repository/org/robolectric/android-all-instrumented/$VERSION/$name" \
+              && (cd "$directory" && sha256sum --check --strict --quiet "$pin"); then
+              printf 'ROBOLECTRIC_SOURCE=download\n' >> "$GITHUB_ENV"
+              exit 0
+            fi
+            rm -f "$directory/$name"
+          done
+          if grep -Fq "  $name" "$pin"; then
+            echo "::error title=Robolectric runtime::no repository served the jar that the pin names"
+          else
+            echo "::error title=Robolectric runtime::the pin names another version; set it to the sha256 that Maven Central publishes for $name"
+          fi
+          exit 1
+      - name: Check the Robolectric runtime against its pinned checksum and point the tests at it
+        env:
+          VERSION: ${{ steps.robolectric-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          directory="$GRADLE_USER_HOME/robolectric-sdk"
+          pin="$PWD/android/gradle/robolectric-sdk.sha256"
+          test "$(wc -l < "$pin")" -eq 1
+          (cd "$directory" && sha256sum --check --strict "$pin")
+          printf 'ORG_GRADLE_PROJECT_robolectricSdkDir=%s\n' "$directory" >> "$GITHUB_ENV"
+          if [[ "${ROBOLECTRIC_SOURCE:-}" == cache || "${CACHE_HIT:-}" == true ]]; then
+            printf 'Robolectric runtime %s, checked against the pinned checksum: from the cache, no request to Maven Central.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'Robolectric runtime %s, checked against the pinned checksum: fetched from a repository.\n' "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Install Android compile packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       - name: Check the shared words
