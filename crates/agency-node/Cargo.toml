@@ -5,6 +5,11 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
+# The integration tests build as three binaries (tests/node/part_*.rs), one for each job of rust.yml that runs them, each
+# file in tests/ a module of the part its name hashes to (the crate agency-node-test-list): the node and its
+# dependencies are linked three times instead of once a file. A file listed below as a [[test]] of its own stays one, for a test that changes the process (its environment)
+# under the tests next to it.
+autotests = false
 
 [lib]
 name = "agency_node"
@@ -13,6 +18,33 @@ path = "src/lib.rs"
 [[bin]]
 name = "agency"
 path = "src/main.rs"
+
+[[test]]
+name = "node_0"
+path = "tests/node/part_0.rs"
+
+[[test]]
+name = "node_1"
+path = "tests/node/part_1.rs"
+
+[[test]]
+name = "node_2"
+path = "tests/node/part_2.rs"
+
+# Sets HTTP_PROXY and clears NO_PROXY for the whole process.
+[[test]]
+name = "loopback_no_proxy"
+path = "tests/loopback_no_proxy.rs"
+
+# Sets the variables a plugin's settings read from the environment.
+[[test]]
+name = "plugins_api"
+path = "tests/plugins_api.rs"
+
+# Sets the variable of a plugin's key that describe is run with.
+[[test]]
+name = "plugins_describe"
+path = "tests/plugins_describe.rs"
 
 [dependencies]
 reqwest.workspace = true
@@ -27,11 +59,14 @@ clap.workspace = true
 futures-util.workspace = true
 rpassword.workspace = true
 rust-embed.workspace = true
+# A private key file opened and checked as ssh does (key_file): openat without following links, fstat, the ACL.
+rustix = { version = "1", features = ["fs", "process"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-std", "io-util"] }
 
 [dev-dependencies]
+agency-node-test-list = { path = "../agency-node-test-list" }
 agency-adapters = { workspace = true, features = ["test-routes"] }
 async-trait.workspace = true
 base64.workspace = true

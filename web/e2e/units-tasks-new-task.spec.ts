@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // The sheet that asks for a new task in the states a reviewer looks at: nothing typed (the button disabled), a title past 200 characters (the counter and its line), a unit of two
 // teams (the project choices change with the team), and each of the two refusals told where decisions are, with the way to discard it (a refusal is not sent again).
@@ -67,11 +67,11 @@ for (const theme of ['light', 'dark'] as const) {
       const sheet = page.getByRole('dialog', { name: '新しいタスク' })
       await expect(sheet.getByRole('button', { name: '作る' })).toBeDisabled()
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/new-task-sheet-empty-${theme}-${width.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/new-task-sheet-empty-${theme}-${width.name}.png`, animations: 'disabled' })
       await sheet.getByLabel('題').fill('あ'.repeat(201))
       await expect(sheet.getByText('題は 200 字までです。')).toBeVisible()
       await expect(sheet.getByRole('button', { name: '作る' })).toBeDisabled()
-      await page.screenshot({ path: `${DIRECTORY}/new-task-sheet-too-long-${theme}-${width.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/new-task-sheet-too-long-${theme}-${width.name}.png`, animations: 'disabled' })
     })
 
     test(`draws the sheet of a unit with two teams before and after the team is changed, in ${theme} at ${width.name} width`, async ({ page, request }) => {
@@ -81,11 +81,11 @@ for (const theme of ['light', 'dark'] as const) {
       const sheet = page.getByRole('dialog', { name: '新しいタスク' })
       await expect(sheet.getByLabel('チーム')).toHaveValue('app')
       await expect(sheet.getByLabel('プロジェクト').locator('option')).toHaveCount(2)
-      await page.screenshot({ path: `${DIRECTORY}/new-task-sheet-teams-app-${theme}-${width.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/new-task-sheet-teams-app-${theme}-${width.name}.png`, animations: 'disabled' })
       await sheet.getByLabel('チーム').selectOption('site')
       await expect(sheet.getByLabel('プロジェクト').locator('option')).toHaveCount(2)
       await expect(sheet.getByLabel('プロジェクト')).toContainText('Launch the site')
-      await page.screenshot({ path: `${DIRECTORY}/new-task-sheet-teams-site-${theme}-${width.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/new-task-sheet-teams-site-${theme}-${width.name}.png`, animations: 'disabled' })
     })
 
     for (const [status, name, sentence] of [
@@ -107,7 +107,7 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(tray.getByRole('button', { name: '再送信' })).toHaveCount(0)
         await expect(tray.getByRole('button', { name: '破棄' })).toBeVisible()
         expect(await pageScrollsSideways(page)).toBe(false)
-        await page.screenshot({ path: `${DIRECTORY}/new-task-refused-${name}-${theme}-${width.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/new-task-refused-${name}-${theme}-${width.name}.png`, animations: 'disabled' })
       })
     }
   }

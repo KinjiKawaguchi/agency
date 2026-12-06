@@ -68,7 +68,7 @@ pub async fn run(node: &Node, org: &Id, team: &Id, files: HarnessFiles) -> Resul
             Error::not_found(format!("this node runs no team {team} of org {org}"))
         })?;
     let doc = load(node, org)?;
-    let mut checks = vec![custody(&hosted), kill_switch(&hosted)];
+    let mut checks = vec![custody(&hosted, &doc.body), kill_switch(&hosted)];
     checks.extend(by_hand());
     checks.extend(root_key(node, &doc));
     checks.push(owner_device(&doc.body, &hosted.owner));
@@ -103,9 +103,13 @@ pub fn by_hand() -> Vec<Check> {
     .collect()
 }
 
-/// The team's `talk` on this node: left out (hardware only) or exactly `["hardware"]`.
-pub fn custody(hosted: &HostedTeam) -> Check {
+/// The team's `talk`: the org's definition's when it sets it, else this node's, left out (hardware only) or exactly
+/// `["hardware"]`.
+pub fn custody(hosted: &HostedTeam, definition: &OrgDefinition) -> Check {
     let what = "the team's talk.custody";
+    if let Some(set) = definition.talk_custody(&hosted.team) {
+        return org_custody(what, &set);
+    }
     let Some(talk) = &hosted.talk else {
         return Check::new(
             what,
@@ -117,7 +121,7 @@ pub fn custody(hosted: &HostedTeam) -> Check {
         let says = "is empty: the owner's messages to this team are off until it lists hardware (agent messages are not: only runtime.talk.enabled false in the harness stops them)";
         return Check::new(what, Outcome::Failed, says);
     }
-    if let Err(why) = hosted.talk_custody() {
+    if let Err(why) = hosted.talk_custody(None) {
         return Check::new(
             what,
             Outcome::Failed,
@@ -132,6 +136,19 @@ pub fn custody(hosted: &HostedTeam) -> Check {
         );
     }
     Check::new(what, Outcome::Passed, "[\"hardware\"]")
+}
+
+/// The team's `talk` as the org's definition sets it, which the root key signed and checked: only a list that lets more
+/// than the hardware write is a finding.
+fn org_custody(what: &str, set: &[Custody]) -> Check {
+    if set == [Custody::Hardware] {
+        return Check::new(what, Outcome::Passed, "set by the org: [\"hardware\"]");
+    }
+    Check::new(
+        what,
+        Outcome::Failed,
+        "the org lets browsers write: while agents run as this node's OS user, a browser here keeps its key where they can read it; let only the hardware write from the team's screen",
+    )
 }
 
 /// How messages to this team are stopped at once: a step to try by hand, which nothing here can test.

@@ -61,14 +61,37 @@ impl TalkSettings {
     }
 }
 
-/// The custodies a device may have to write to a team's agents when the team says nothing: the hardware only.
-pub const DEFAULT_TALK_CUSTODY: [agency_proto::Custody; 1] = [agency_proto::Custody::Hardware];
+use agency_proto::team_talk::DEFAULT_TALK_CUSTODY;
+
+/// A list of custodies as `config.json` and the definition write it: `["hardware", "browser"]`.
+pub fn custody_words(custody: &[agency_proto::Custody]) -> String {
+    let names: Vec<String> = custody
+        .iter()
+        .map(|one| {
+            let name = match one {
+                agency_proto::Custody::Hardware => "hardware",
+                agency_proto::Custody::Browser => "browser",
+                agency_proto::Custody::File => "file",
+            };
+            format!("\"{name}\"")
+        })
+        .collect();
+    format!("[{}]", names.join(", "))
+}
 
 impl HostedTeam {
-    /// The custodies a device may have to write to this team's agents: the default (`DEFAULT_TALK_CUSTODY`, the hardware
-    /// only) when the team says nothing, or why its setting takes none. A setting that is wrong turns messages off for
-    /// this team only, and never stops the node, which serves everything else.
-    pub fn talk_custody(&self) -> Result<Vec<agency_proto::Custody>, String> {
+    /// The custodies a device may have to write to this team's agents. The org's definition says it when it sets the
+    /// team's `talk` (`units[].team.talk`, the root's alone); this node's own `talk` is read only while it does not, and
+    /// gives the default (`DEFAULT_TALK_CUSTODY`, the hardware only) when it says nothing too. Without the definition at
+    /// hand (`None`), the node's own setting. Otherwise, why the node's setting takes none: a setting that is wrong
+    /// turns messages off for this team only, and never stops the node, which serves everything else.
+    pub fn talk_custody(
+        &self,
+        definition: Option<&agency_proto::OrgDefinition>,
+    ) -> Result<Vec<agency_proto::Custody>, String> {
+        if let Some(set) = definition.and_then(|definition| definition.talk_custody(&self.team)) {
+            return Ok(set);
+        }
         match &self.talk {
             None => Ok(DEFAULT_TALK_CUSTODY.to_vec()),
             Some(talk) => talk
@@ -77,9 +100,27 @@ impl HostedTeam {
         }
     }
 
-    /// Why messages to this team's agents are off, when its `talk` setting is wrong: for the log and `agency status`.
-    pub fn talk_problem(&self) -> Option<String> {
-        self.talk_custody().err()
+    /// Why messages to this team's agents are off, when the setting read is wrong: for the log and `agency status`.
+    pub fn talk_problem(&self, definition: Option<&agency_proto::OrgDefinition>) -> Option<String> {
+        self.talk_custody(definition).err()
+    }
+
+    /// This node's own `talk` when the org's definition sets the team's and the two differ: it is not read, and
+    /// `agency status` says so, so that the owner takes it out.
+    pub fn talk_overridden(
+        &self,
+        definition: Option<&agency_proto::OrgDefinition>,
+    ) -> Option<String> {
+        let set = definition?.talk_custody(&self.team)?;
+        let own = self.talk.as_ref()?;
+        (own.custody != set).then(|| {
+            format!(
+                "teams {}/{} talk.custody in config.json is not read: the org's definition says {}",
+                self.org,
+                self.team,
+                custody_words(&set)
+            )
+        })
     }
 
     /// The same team, taking messages from devices of these custodies.

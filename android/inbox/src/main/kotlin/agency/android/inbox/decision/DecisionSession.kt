@@ -9,7 +9,8 @@ import java.time.Duration
 class DecisionSession constructor(initial: DecisionFlow, private val jobs: CoroutineScope,
     private val submit: suspend (DecisionAttempt) -> DecisionResult, private val preference: (Boolean) -> Unit,
     internal val clock: Clock = Clock.systemUTC(), private val onSignInRequired: () -> Unit = {},
-    private val onDiscard: suspend (DecisionCommand) -> Unit = {}) {
+    private val onDiscard: suspend (DecisionCommand) -> Unit = {},
+    private val canSendNow: (DecisionCommand) -> Boolean = { true }) {
     var state by mutableStateOf(initial)
         private set
 
@@ -18,7 +19,38 @@ class DecisionSession constructor(initial: DecisionFlow, private val jobs: Corou
         val changed = state.confirmBefore != next.confirmBefore
         state = next
         if (changed) preference(next.confirmBefore)
+        scheduleRetries()
     }
+
+    private var retryTimer: Job? = null
+
+    /** Call when the host can send again (a fresh sign-in, an org paired): a decision that waits for it is tried at its time. */
+    fun wake() = scheduleRetries()
+
+    /**
+     * A decision that did not reach the node is sent again by itself, at its time ([RecentDecision.nextTryAt]; at once when it has none, as one
+     * kept from an earlier session), as the web and the iPhone do. The timer tries every decision due by the time it waited for, so a clock that
+     * stands still cannot make it wait again for nothing.
+     */
+    private fun scheduleRetries() {
+        retryTimer?.cancel()
+        val waiting = state.recent.filter { isSentAgainByItself(it) && it.command.id !in discarding && canSendNow(it.command) }
+        if (waiting.isEmpty()) return
+        val now = clock.instant()
+        val first = waiting.minOf { it.nextTryAt ?: now }
+        retryTimer = jobs.launch {
+            delay(Duration.between(now, first).toMillis().coerceAtLeast(0))
+            retryTimer = null
+            waiting.filter { (it.nextTryAt ?: now) <= first }.forEach { entry ->
+                val current = state.recent.firstOrNull { it.command.id == entry.command.id }
+                if (current != null && isSentAgainByItself(current) && current.tries == entry.tries && current.command.id !in discarding)
+                    apply(state.retry(current.command.id, canSendNow(current.command), clock.instant()))
+            }
+        }
+    }
+
+    private fun isSentAgainByItself(entry: RecentDecision): Boolean =
+        (entry.result as? DecisionResult.Retryable)?.kind == RetryKind.SEND_AGAIN
 
     private var discarding: Set<String> = emptySet()
 

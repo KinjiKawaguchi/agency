@@ -1,7 +1,9 @@
 import type { ActivityEvent } from '../../../api/activityApi'
+import { ApiError } from '../../../api/errors'
 import { useApi } from '../../../api/context'
 import { mapReading, type Missing, type Reading } from '../../../reading/reading'
 import { useRead } from '../../../reading/useRead'
+import { activityCalls } from '../../../api/calls/activity'
 
 /** How far back a detail looks for what happened to a task: the last six hours. */
 export const EVENTS_HOURS = 6
@@ -27,6 +29,13 @@ export function eventsOfProject(events: readonly ActivityEvent[], ref: string): 
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
+/**
+ * Whether a failed read says that the team does not report activity: the node answers 404 for a team whose runtime does not offer it, and an older node for a route it does not have. That is
+ * not a read that failed (no retry changes it), and it is not "nothing happened" either.
+ */
+export const isNotReported = (reading: Reading<readonly ActivityEvent[]>): boolean =>
+  reading.status === 'unreadable' && reading.failures.some((failure) => failure.cause instanceof ApiError && failure.cause.status === 404)
+
 // Stryker disable next-line all: the name only keeps this read apart from the others of the app; nothing reads it
 const EVENTS_KEY = 'task-events'
 
@@ -43,7 +52,7 @@ export function useTeamEvents(org: string, team: string): Reading<readonly Activ
     {
       queryKey: [EVENTS_KEY, org, team],
       queryFn: async ({ signal }) => {
-        const read = await api.activity(org, team, new Date(Date.now() - EVENTS_HOURS * 3_600_000).toISOString(), signal)
+        const read = await api.calls(activityCalls).activity(org, team, new Date(Date.now() - EVENTS_HOURS * 3_600_000).toISOString(), signal)
         return { events: read.events, isCut: read.truncated }
       },
       staleTime: 30_000,

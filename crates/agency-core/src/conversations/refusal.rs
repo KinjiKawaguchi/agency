@@ -48,9 +48,54 @@ pub fn in_own_words(said: &str) -> String {
     }
 }
 
+/// The words a refused entry of a feed is kept in: the runtime's reason word when it is one of the protocol's, else none.
+pub fn runtime_refused(word: Option<&str>) -> String {
+    match word.and_then(|word| RUNTIME_REASONS.into_iter().find(|known| *known == word)) {
+        Some(word) => format!("{RUNTIME_REFUSED}: {word}"),
+        None => RUNTIME_REFUSED.to_owned(),
+    }
+}
+
+/// The one word a feed says of a refusal kept in `said`, for a reader on another node: the runtime's reason word, or the
+/// word of one of this node's own sentences that has one; none for any other.
+pub fn reason_word(said: &str) -> Option<&'static str> {
+    let word = match said {
+        CUSTODY => "custody",
+        OWNER_ONLY => "owner",
+        NOT_FRESH => "expired",
+        _ => said
+            .strip_prefix(RUNTIME_REFUSED)
+            .and_then(|rest| rest.strip_prefix(": "))?,
+    };
+    RUNTIME_REASONS.into_iter().find(|known| *known == word)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_feed_says_a_refusal_in_one_word_of_the_protocols_or_none() {
+        assert_eq!(reason_word(CUSTODY), Some("custody"));
+        assert_eq!(reason_word(OWNER_ONLY), Some("owner"));
+        assert_eq!(reason_word(NOT_FRESH), Some("expired"));
+        assert_eq!(
+            reason_word(&format!("{RUNTIME_REFUSED}: signature")),
+            Some("signature")
+        );
+        assert_eq!(reason_word(&format!("{RUNTIME_REFUSED}: anything")), None);
+        assert_eq!(reason_word(RUNTIME_REFUSED), None);
+        assert_eq!(reason_word(NO_AGENT), None);
+        assert_eq!(
+            runtime_refused(Some("custody")),
+            format!("{RUNTIME_REFUSED}: custody")
+        );
+        assert_eq!(
+            runtime_refused(Some("Your key is in a file")),
+            RUNTIME_REFUSED
+        );
+        assert_eq!(runtime_refused(None), RUNTIME_REFUSED);
+    }
 
     #[test]
     fn only_the_team_nodes_own_sentences_are_repeated() {

@@ -2,14 +2,18 @@
 //! version number: it checks the version as every node will, marks it with the org's sequencer key, and sends it out
 //! as it sends its own. The mark never asks for presence and never touches the root key.
 use crate::capabilities::check_before_signing;
+use crate::change_words::every_change;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{
     hold_versions, is_root, load, publish, refuse_new_hidden_labels, refuse_new_reserved_ids,
 };
+use crate::pending_root::{hold, RootChange};
 use crate::ports::UnitMark;
 use crate::unseen;
-use agency_proto::org::{verify_successor, SignedOrg};
+use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict};
+use agency_proto::org::{verify_successor, OrgDefinition, SignedOrg};
+use agency_proto::root_change::RootAnswer;
 use agency_proto::signed::Sequence;
 use agency_proto::unit_keys::{check_unmarked, sequence_text};
 use agency_proto::{clock, Id};
@@ -28,35 +32,153 @@ pub const ORG_MARKS_PER_DAY: usize = 600;
 /// version the root moved, few enough that a key, even a stolen one, cannot keep the root's node busy.
 pub const REQUESTS_PER_HOUR: usize = 120;
 
-/// Marks `doc`, a version of `org` that a unit's key signed, and keeps and sends it. Refused without a word of the org
-/// (404) unless the signature is the delegation's; refused with the reason for a stale, suspended, oversized or
+/// Marks `doc`, a version of `org` that a unit's key signed, and keeps and sends it; a version of an agent's key that
+/// arms, or removes more than its delegation allows, is held for the owner instead (202). Refused without a word of the
+/// org (404) unless the signature is the delegation's; refused with the reason for a stale, suspended, oversized or
 /// too-frequent version; 503 while a command holds the org's versions; 409 when the version is not the next one; and
 /// with the rule's words when it changes what that key may not.
 ///
 /// The mark is made last, once every check has passed, so no version this node refuses is ever marked.
-pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<SignedOrg> {
+pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<RootAnswer> {
     check_signed(node, org, &doc)?;
     check_sequencer_key(node, org)?;
     let _versions = hold_versions(node, org)?;
     let current = load(node, org)?;
     check_next(org, &current, &doc)?;
-    let unit = check_unmarked(&current, &doc).map_err(Error::bad_request)?;
-    // Under the lock, so that two requests at once cannot both pass the last mark a rate allows.
-    check_rates(node, org, &unit)?;
+    let judged = judge(node, org, &current, &doc)?;
+    // Under the lock, so that two requests at once cannot both pass the last mark a rate allows. A version held for the
+    // owner is no mark, so no rate counts it.
+    if judged.changes.is_none() {
+        check_rates(
+            node,
+            org,
+            &judged.unit,
+            rate_limits(&current.body, &judged.unit),
+        )?;
+    }
     doc.body.validate().map_err(Error::bad_request)?;
     refuse_new_hidden_labels(node, &doc.body)?;
     refuse_new_reserved_ids(node, &doc.body)?;
     // A unit's key changes no team's node and no field outside `unitShape`, so this refuses nothing today; it keeps a
     // field added later from reaching a node that does not list it.
     check_before_signing(node, &current.body, &doc.body)?;
+    if let Some(changes) = judged.changes {
+        return hold(
+            node,
+            org,
+            RootChange::Unit {
+                held: Box::new(doc),
+                changes,
+            },
+        );
+    }
     let marked = mark_with_sequencer(node, org, &current, doc)?;
     verify_successor(&current, &marked).map_err(Error::bad_request)?;
     // Indexed before it is kept and sent, under the lock: a crash between the two counts a mark that was not published
     // (which only spends some of the key's rate) rather than leaving one published uncounted.
-    let kept = UnitMark::new(marked.body.version, unit, node.now_text());
+    let kept = UnitMark::new(marked.body.version, judged.unit, node.now_text())
+        .with_removals(u32::try_from(judged.removals).unwrap_or(u32::MAX));
     node.store().add_unit_mark(org, &kept, &day_ago(node))?;
     publish(node, &marked)?;
-    Ok(marked)
+    Ok(RootAnswer::Signed(Box::new(marked)))
+}
+
+/// What the check made of a version: its unit, how many things it removes, and, when the owner must sign it, what it
+/// does in words (written here from the difference, never from the holder's words).
+struct Judged {
+    unit: Id,
+    removals: usize,
+    changes: Option<Vec<String>>,
+}
+
+/// Under the lock: that `doc` changes only what its key may, as every node will check it. A version of an agent's key
+/// that arms, or whose removals pass its delegation's limits for the version or for the hour, is for the owner to sign.
+fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<Judged> {
+    let delegation = doc
+        .unit
+        .as_ref()
+        .and_then(|unit| delegation_of(&current.body, unit));
+    let Some(delegation) = delegation else {
+        let unit = check_unmarked(current, doc).map_err(Error::bad_request)?;
+        return Ok(Judged {
+            unit,
+            removals: 0,
+            changes: None,
+        });
+    };
+    let (unit, change) = verdict(current, doc).map_err(Error::bad_request)?;
+    let removals = change.removals;
+    let is_over_the_limits = removals > delegation.removals_per_version as usize
+        || removed_this_hour(node, org, &unit) + removals > delegation.removals_per_hour as usize;
+    let is_for_the_owner = !change.arming.is_empty() || is_over_the_limits;
+    Ok(Judged {
+        unit,
+        removals,
+        changes: is_for_the_owner.then(|| every_change(&current.body, &doc.body)),
+    })
+}
+
+/// How many things the marks this node made for `unit` in the last hour removed.
+fn removed_this_hour(node: &Node, org: &Id, unit: &Id) -> usize {
+    let now = node.now();
+    node.store()
+        .unit_marks(org)
+        .iter()
+        .filter(|one| &one.unit == unit)
+        .filter(|one| clock::parse(&one.at).is_some_and(|at| (now - at).whole_seconds() <= 60 * 60))
+        .map(|one| one.removals as usize)
+        .sum()
+}
+
+/// The body the owner's root key signs for a held version of an agent's key: the holder's, as it was signed, while it is
+/// still the next version after the newest one and the delegation, the key and the rules it was checked against are still
+/// there. Anything else is dropped, and the holder signs again.
+pub(crate) fn held_body(
+    node: &Node,
+    current: &SignedOrg,
+    held: &SignedOrg,
+) -> Result<OrgDefinition> {
+    // `prev` names the digest of the version it follows, which fixes its number: it was checked as the next one when held.
+    if held.body.prev.as_deref() != Some(current.digest().as_str()) {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            "the org moved on after the holder signed this: it signs the change again",
+        ));
+    }
+    let unit = held
+        .unit
+        .as_ref()
+        .ok_or_else(|| Error::bad_request("a held version of a unit's key names no unit"))?;
+    let delegation = delegation_of(&current.body, unit).ok_or_else(|| {
+        Error::new(
+            ErrorKind::Conflict,
+            format!("unit {unit} is no longer delegated to an agent"),
+        )
+    })?;
+    if node
+        .store()
+        .suspended_unit_keys(&current.body.org)
+        .contains(unit)
+    {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!("the key of unit {unit} is suspended on this node"),
+        ));
+    }
+    check_agent_change(&current.body, &held.body, delegation).map_err(Error::bad_request)?;
+    held.body.validate().map_err(Error::bad_request)?;
+    refuse_new_hidden_labels(node, &held.body)?;
+    refuse_new_reserved_ids(node, &held.body)?;
+    check_before_signing(node, &current.body, &held.body)?;
+    Ok(held.body.clone())
+}
+
+/// How many versions of `unit`'s key this node marks in an hour and in a day: the delegation's own limits for an
+/// agent's key, and the node's for a person's.
+fn rate_limits(current: &OrgDefinition, unit: &Id) -> (usize, usize) {
+    delegation_of(current, unit).map_or((MARKS_PER_HOUR, MARKS_PER_DAY), |one| {
+        (one.per_hour as usize, one.per_day as usize)
+    })
 }
 
 /// Under the lock: `doc` is the next version. A root change held for the owner is no reason to wait: `sign_held`
@@ -143,17 +265,9 @@ fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
         || unseen::refused("a version for a unit's key that no delegation of this org signed");
     let current = load(node, org).map_err(|_| refused())?;
     let unit = doc.unit.as_ref().ok_or_else(refused)?;
-    let delegation = current
-        .body
-        .root
-        .delegations
-        .iter()
-        .find(|one| &one.unit == unit)
-        .ok_or_else(refused)?;
     let is_signed = doc.body.org == *org
         && doc.sequence.is_none()
-        && doc.signer == delegation.account
-        && doc.verify_unit(&delegation.public_key);
+        && is_signed_by_delegation(&current.body, unit, doc);
     if !is_signed || !is_root(node, &current) {
         return Err(refused());
     }
@@ -184,13 +298,32 @@ fn check_signed(node: &Node, org: &Id, doc: &SignedOrg) -> Result<()> {
     Ok(())
 }
 
+/// Whether `doc` is signed by the key the current version delegates `unit` to: a person's, or an agent's.
+fn is_signed_by_delegation(current: &OrgDefinition, unit: &Id, doc: &SignedOrg) -> bool {
+    if let Some(delegation) = current
+        .root
+        .delegations
+        .iter()
+        .find(|one| &one.unit == unit)
+    {
+        return doc.signer == delegation.account && doc.verify_unit(&delegation.public_key);
+    }
+    delegation_of(current, unit)
+        .is_some_and(|one| doc.signer == one.agent && doc.verify_agent_unit(&one.public_key))
+}
+
 fn day_ago(node: &Node) -> String {
     clock::format(node.now() - clock::Duration::days(1))
 }
 
 /// The rates, counted from this node's index of the marks it made (`UnitMark`), by when this node marked each: the
 /// signer's own `at` counts for nothing here, and nothing is read but a small file.
-fn check_rates(node: &Node, org: &Id, unit: &Id) -> Result<()> {
+fn check_rates(
+    node: &Node,
+    org: &Id,
+    unit: &Id,
+    (per_hour, per_day): (usize, usize),
+) -> Result<()> {
     let now = node.now();
     let (mut hour, mut day, mut org_day) = (0, 0, 0);
     for one in node.store().unit_marks(org) {
@@ -206,7 +339,7 @@ fn check_rates(node: &Node, org: &Id, unit: &Id) -> Result<()> {
             hour += usize::from(age <= 60 * 60);
         }
     }
-    if hour >= MARKS_PER_HOUR || day >= MARKS_PER_DAY || org_day >= ORG_MARKS_PER_DAY {
+    if hour >= per_hour || day >= per_day || org_day >= ORG_MARKS_PER_DAY {
         return Err(too_many(unit));
     }
     Ok(())

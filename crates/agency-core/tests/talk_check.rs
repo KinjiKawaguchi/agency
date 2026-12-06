@@ -135,16 +135,24 @@ fn failed(checks: &[Check]) -> Vec<String> {
 
 #[test]
 fn a_team_left_at_hardware_passes_and_any_other_custody_fails() {
-    assert_eq!(custody(&team()).outcome, Outcome::Passed, "left out");
+    assert_eq!(
+        custody(&team(), &org(vec![])).outcome,
+        Outcome::Passed,
+        "left out"
+    );
     let hardware = team().with_talk_custody(vec![Custody::Hardware]);
-    assert_eq!(custody(&hardware).outcome, Outcome::Passed);
+    assert_eq!(custody(&hardware, &org(vec![])).outcome, Outcome::Passed);
     for wider in [
         vec![Custody::Hardware, Custody::Browser],
         vec![Custody::File],
         vec![],
     ] {
         let team = team().with_talk_custody(wider.clone());
-        assert_eq!(custody(&team).outcome, Outcome::Failed, "{wider:?}");
+        assert_eq!(
+            custody(&team, &org(vec![])).outcome,
+            Outcome::Failed,
+            "{wider:?}"
+        );
     }
 }
 
@@ -324,7 +332,7 @@ fn the_way_back_and_the_live_rounds_are_steps_by_hand_never_passed() {
 
 #[test]
 fn an_empty_custody_is_said_to_stop_the_owners_messages_and_not_agent_messages() {
-    let off = custody(&team().with_talk_custody(vec![]));
+    let off = custody(&team().with_talk_custody(vec![]), &org(vec![]));
     assert_eq!(off.outcome, Outcome::Failed);
     assert!(
         off.says
@@ -516,4 +524,43 @@ fn the_store_of_write_records_is_the_one_this_node_expects_and_a_harness_without
         .unwrap();
     assert_eq!(writes.outcome, Outcome::NotHere, "{}", writes.says);
     assert!(failed(&all).is_empty(), "{:?}", failed(&all));
+}
+
+/// The org's definition in units, its team `app` taking messages from `custody` (`None`: it says nothing).
+fn in_units(custody: Option<Vec<Custody>>) -> OrgDefinition {
+    let written = org(vec![]).with_teams(vec![agency_proto::org::TeamPlace::new(
+        id("app"),
+        "App",
+        "https://alice.example",
+    )]);
+    let mut body = agency_proto::org_units::lift(&written).unwrap();
+    let at = body.units().position(|one| one.id == id("app")).unwrap();
+    let unit = body.units_mut()[at].clone();
+    body.units_mut()[at] = unit.with_talk_custody(custody);
+    body
+}
+
+#[test]
+fn the_orgs_setting_is_checked_in_place_of_this_nodes() {
+    let browsers = vec![Custody::Hardware, Custody::Browser];
+    let set = custody(&team(), &in_units(Some(vec![Custody::Hardware])));
+    assert_eq!(set.outcome, Outcome::Passed);
+    assert!(set.says.contains("set by the org"), "{}", set.says);
+    let wide = custody(&team(), &in_units(Some(browsers.clone())));
+    assert_eq!(wide.outcome, Outcome::Failed);
+    assert!(
+        wide.says.contains("the org lets browsers write"),
+        "{}",
+        wide.says
+    );
+    let own_wrong = team().with_talk_custody(vec![]);
+    assert_eq!(
+        custody(&own_wrong, &in_units(Some(vec![Custody::Hardware]))).outcome,
+        Outcome::Passed,
+        "this node's setting is not read while the org sets one"
+    );
+    assert_eq!(
+        custody(&own_wrong, &in_units(None)).outcome,
+        Outcome::Failed
+    );
 }

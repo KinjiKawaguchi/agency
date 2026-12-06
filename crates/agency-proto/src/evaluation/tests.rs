@@ -11,6 +11,10 @@ fn acme() -> Id {
     Id::parse("acme").unwrap()
 }
 
+/// Names that are made of the characters a repository name may have, and are still no repository: a part that is
+/// `.` or `..` is a path step, and would send a link or a request path elsewhere.
+const DOT_NAMES: [&str; 5] = ["../app", "acme/..", "./web", "acme/.", "../.."];
+
 #[test]
 fn a_new_feature_part_without_a_new_feature_is_refused() {
     let mut report = sample();
@@ -31,6 +35,17 @@ fn pull_requests_without_a_team_are_checked_by_team_and_in_the_orgs_part() {
         report.check(&acme, 14).unwrap_err()
     };
     assert!(refused(&|r| r.teams[0].without_team[0].repo = "app".into()).contains("owner/name"));
+    for bad in DOT_NAMES {
+        assert!(
+            refused(&|r| r.teams[0].without_team[0].repo = bad.into()).contains("owner/name"),
+            "a team's list: {bad}"
+        );
+        assert!(
+            refused(&|r| r.without_team.as_mut().unwrap().by_repository[0].repo = bad.into())
+                .contains("owner/name"),
+            "the org's part: {bad}"
+        );
+    }
     assert!(refused(&|r| r.teams[0].without_team.reverse()).contains("out of order"));
     assert!(refused(&|r| {
         r.teams[0].without_team[0].merged = MergedCounts::default();
@@ -219,7 +234,10 @@ fn refuses_repositories_that_are_not_well_formed_or_do_not_add_up_to_the_team() 
     assert!(
         refused(&|t| t.by_repository[1].repo = "acme/app".into()).contains("out of order or twice")
     );
-    for bad in ["acme", "acme/", "/web", "acme/we b", "acme/web/x", ""] {
+    for bad in ["acme", "acme/", "/web", "acme/we b", "acme/web/x", ""]
+        .into_iter()
+        .chain(DOT_NAMES)
+    {
         let bad = bad.to_owned();
         assert!(
             refused(&|t| t.by_repository[1].repo = bad.clone()).contains("owner/name"),

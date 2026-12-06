@@ -18,7 +18,7 @@ struct ReplyOpensConversationGuardTests {
 
     static let required: [(file: String, code: String, why: String)] = [
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", ".onChange(of: openConversation, initial: true) { _, route in guard let route else { return } conversations = [TalkTarget(org: route.org, team: route.team, talkWith: route.talkWith)] openConversation = nil }", "the screen opens the conversation the router keeps, and takes it once"),
-        ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "} else if talk.store.hasAnswered != true {", "before the list of agents is read the conversation is not said to be gone"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "} else if !talk.store.hasRead {", "before the list of agents is read the conversation is not said to be gone"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "_openConversation = openConversation", "the route the shell gives is the one the screen watches"),
         ("Shared/Shell/ShellScreen.swift", "openConversation: Bindable(model.router).openConversation,", "the shell gives the talk entry the router's route"),
     ]

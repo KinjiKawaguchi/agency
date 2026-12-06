@@ -1,22 +1,10 @@
 name: tla-model
 
-# TLC checks the bounded state models under spec/ and that each deliberate break
-# is caught (scripts/ci/check_tla.py). The check reports and does not block: it is not a required check of the merge
-# queue. Only ci.yml listens to merge_group.
+# TLC checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the plugin runner's slots (spec/plugin-slots), of the move of a
+# device key (spec/key-move) and of the Android app's organization reads (spec/android-organization-reads), and that
+# each deliberate break of a model is caught (scripts/ci/check_tla.py). pr.yml calls it when a change picks the proofs area, and pr-result counts it (agency#2013).
 on:
   workflow_call:
-  pull_request:
-    paths:
-      - '.github/workflows/tla-model.yml'
-      - 'scripts/ci/check_tla.py'
-      - 'scripts/test/test_check_tla.py'
-      - 'spec/owner-changes/**'
-      - 'spec/android-organization-reads/**'
-      - 'android/app/src/main/kotlin/agency/android/app/admission/**'
-      # The code the model stands for: a change to it runs the model, for its reviewer to ask whether the model
-      # still says what the code does.
-      - 'crates/agency-core/src/owner_changes.rs'
-      - 'crates/agency-core/src/pending_root.rs'
 
 permissions:
   contents: read
@@ -27,7 +15,7 @@ concurrency:
 
 jobs:
   held-owner-change:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,8 +28,5 @@ jobs:
       - name: Test the checker
         run: python3 -I -m unittest discover -s scripts/test -p 'test_check_tla.py'
       # The script fetches the TLA+ tools at a pinned release and refuses them unless their SHA-256 is the pinned one.
-      - name: Check the model and its deliberate breaks with TLC
+      - name: Check the models and their deliberate breaks with TLC
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4
-      - name: Check admitted organization reads and their deliberate breaks
-        if: ${{ !cancelled() }}
-        run: python3 -I scripts/ci/check_tla.py --spec-dir spec/android-organization-reads --module OrganizationReads --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4

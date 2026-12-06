@@ -25,21 +25,34 @@ fn check(what: &str, outcome: Outcome, says: impl Into<String>) -> Check {
     }
 }
 
+/// What the team's own runtime environment says of where the hooks are (never what the runtime answers): `SCRUM_SETTINGS`,
+/// a settings file, and `CLAUDE_CONFIG_DIR`, the Claude Code directory its members run under.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SettingsEnv<'a> {
+    pub settings: Option<&'a str>,
+    pub config_dir: Option<&'a str>,
+}
+
 /// The Claude Code settings files the harness installs its hooks into: `SCRUM_SETTINGS` when the team's runtime has
-/// it, else `settings.json` in each of the harness's `claudeConfigDirs` (`~/.claude` when it lists none).
+/// it, else `settings.json` of the team's `CLAUDE_CONFIG_DIR` (the directory its members run under; an empty one is
+/// Claude Code's own default and says nothing), else `settings.json` in each of the harness's `claudeConfigDirs`
+/// (`~/.claude` when it lists none).
 pub fn settings_files(
     config: &serde_json::Value,
-    settings: Option<&str>,
+    env: SettingsEnv<'_>,
     home: Option<&Path>,
 ) -> Vec<PathBuf> {
-    if let Some(one) = settings {
-        return vec![PathBuf::from(one)];
-    }
     let expand = |dir: &str| match (dir.strip_prefix("~/"), home) {
         (Some(rest), Some(home)) => home.join(rest),
         _ if dir == "~" => home.map(Path::to_path_buf).unwrap_or_default(),
         _ => PathBuf::from(dir),
     };
+    if let Some(one) = env.settings {
+        return vec![PathBuf::from(one)];
+    }
+    if let Some(dir) = env.config_dir.filter(|dir| !dir.is_empty()) {
+        return vec![expand(dir).join("settings.json")];
+    }
     let listed: Vec<String> = config
         .get("claudeConfigDirs")
         .and_then(serde_json::Value::as_array)

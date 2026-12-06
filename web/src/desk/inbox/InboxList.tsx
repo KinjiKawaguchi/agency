@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Me } from '../../api/clientApi'
+import type { UnreadTeam } from '../../api/queries'
 import { failureText } from '../../api/failure'
 import { useI18n } from '../../i18n'
 import { rootChangesOf } from '../../rootchange/changes'
@@ -15,7 +16,7 @@ import { InboxTop } from './InboxTop'
 import { InboxSkeleton } from './InboxSkeleton'
 import { LIST_KINDS, type ListKind } from './kinds'
 import { unreadOf, useSeen } from './seen'
-import { Summary } from './Summary'
+import { UnreadTeams } from './UnreadTeams'
 import './inbox.css'
 
 interface InboxListProps {
@@ -31,7 +32,10 @@ interface InboxListProps {
   onOrder: (keys: readonly string[]) => void
   /** Some team has not answered yet: what is told of them all is not known. */
   isLoading: boolean
+  /** No request could be read: the list says so in place of itself. */
   error: Error | null
+  /** The teams that could not be read while others were: each is said by its name, and what is counted is of the others only. */
+  unreadTeams: readonly UnreadTeam[]
   onRetry: () => void
   /** The team the page was opened for (a link from the overview): shown as a chip of the band that takes it away. */
   scope?: { label: string; onDrop: () => void } | undefined
@@ -75,7 +79,7 @@ export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: 
   return error === null ? <InboxSkeleton /> : <InboxFailed error={error} onRetry={onRetry} />
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, onRetry, scope }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, onRetry, scope }: InboxListProps) {
   const { t } = useI18n()
   const text = t.desk.inbox
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({})
@@ -125,10 +129,14 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     <section className="inbox" aria-labelledby="inbox-title">
       <header className="inbox-head">
         <h1 id="inbox-title">{text.title}</h1>
-        {(allCount === 0 && !isLoading) || error !== null ? null : <Summary requests={isLoading ? null : allCount} waiting={isLoading ? null : mine.reduce((sum, entry) => sum + entry.waiting, 0)} />}
       </header>
-      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null ? allCount : undefined} scope={scope} />
-      {error === null ? null : <InboxFailed error={error} onRetry={onRetry} />}
+      <InboxTop me={me} froms={froms} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && unreadTeams.length === 0 ? allCount : undefined} scope={scope} />
+      {/* When no team was read, the list's own failure says it once; otherwise each team that could not be read is said by its name. */}
+      {error === null ? (
+        <UnreadTeams teams={unreadTeams} isManyOrgs={me.orgs.length > 1} orgLabel={(org) => me.orgs.find((one) => one.id === org)?.label ?? org} />
+      ) : (
+        <InboxFailed error={error} onRetry={onRetry} />
+      )}
       {LIST_KINDS.map(group)}
       {shownCount === 0 && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
@@ -137,7 +145,8 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
               {text.noMatch.clear}
             </button>
           </NothingHere>
-        ) : (
+        ) : unreadTeams.length > 0 ? null : (
+          // Nothing waits only when every team was read: a team that could not be read is said above, and may hold requests.
           <NothingHere title={text.empty.title} text={text.empty.text} />
         )
       ) : null}

@@ -46,8 +46,21 @@ struct WebWords {
     func text(_ path: String, _ arguments: [String]) -> String? {
         guard let entry = entries[path] else { return nil }
         var result = entry.template
-        for (name, value) in zip(entry.parameters, arguments) { result = result.replacingOccurrences(of: "${\(name)}", with: value) }
+        for (name, value) in zip(entry.parameters, arguments) {
+            // A list that the word joins with the Japanese comma is given already joined.
+            result = result.replacingOccurrences(of: "${\(name)}", with: value).replacingOccurrences(of: "${\(name).join('、')}", with: value)
+        }
         return result
+    }
+
+    /// Where the app's words differ from the web's, one line each: a word the app says that is not the web's, and a key the app compares that the web does not have (a key
+    /// misspelled, or a word the web dropped). A word the web has that the app does not compare is not a difference: the app has not drawn it, and the part that draws it
+    /// compares it (so a change of the web's words alone never fails the app's tests).
+    func mismatches(_ pairs: [(key: String, args: [String], app: String)]) -> [String] {
+        pairs.compactMap { key, args, app in
+            guard let word = text(key, args) else { return "\(key): the web has no such word" }
+            return app == word ? nil : "\(key): the app says \(app), the web says \(word)"
+        }
     }
 
     // MARK: Reading

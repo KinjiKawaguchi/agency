@@ -8,6 +8,7 @@ use agency_core::devices::add_device;
 use agency_core::orgs::{amend, move_team};
 use agency_core::ErrorKind;
 use agency_proto::clock::Duration;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::AccountKey;
 use common::{alice, id, signed_answer, Running};
 
@@ -16,7 +17,7 @@ const ELSEWHERE: &str = "http://127.0.0.1:9";
 async fn with_phone() -> (Running, AccountKey) {
     let (alice, _) = alice().await;
     let phone = AccountKey::generate();
-    add_device(&alice.node, "Phone", &phone.public(), None).await;
+    add_device(&alice.node, "Phone", &phone.public(), None).await.unwrap();
     (alice, phone)
 }
 
@@ -39,6 +40,7 @@ async fn an_envelope_made_before_the_team_came_to_this_node_is_refused() {
         .await
         .unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest, "{refused:?}");
+    assert_eq!(refused.code, Some(RefusalCode::EnvelopeBeforeTeamHere));
     assert!(
         refused.message.contains("before the team came"),
         "{refused:?}"

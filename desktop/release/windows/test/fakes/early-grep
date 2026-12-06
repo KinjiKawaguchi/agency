@@ -1,0 +1,20 @@
+#!/bin/bash
+# A grep that stops reading at its first answer, linked as `grep` in a folder of its own at the front of PATH (run.sh). With -q it
+# reads its input one line at a time and stops at the first line the real grep selects, leaving the rest unread; without -q it is
+# the real grep. A script that decides by grep -q gets the same answer from it as from the real one, however early it stops.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+real="$(PATH="${PATH#"$here:"}" command -v grep)"
+quiet=0
+for word in "$@"; do
+  case "$word" in
+    --) break ;;
+    --*) ;;
+    -*q*) quiet=1 ;;
+  esac
+done
+[ "$quiet" = 1 ] || exec "$real" "$@"
+while IFS= read -r line || [ -n "$line" ]; do
+  "$real" "$@" <<<"$line" && exit 0
+done
+exit 1

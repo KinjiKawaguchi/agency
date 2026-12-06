@@ -1,0 +1,36 @@
+[
+  {
+    "property": "CutMemberIsMarkedInTheEnd",
+    "break": "the node's pass marks nothing (it runs and leaves the claim as it was)",
+    "edits": [
+      [
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = st\n"
+      ]
+    ]
+  },
+  {
+    "property": "CutMemberIsMarkedInTheEnd",
+    "break": "the node never runs its pass after a stop (and the owner is not assumed to confirm again)",
+    "edits": [
+      [
+        "\\/ Reject(l) \\/ NodeMarks(l)",
+        "\\/ Reject(l)"
+      ],
+      [
+        "    /\\ SF_vars(\\E l \\in Links : NodeMarks(l))",
+        "    /\\ TRUE"
+      ]
+    ]
+  },
+  {
+    "property": "CutMemberIsMarkedInTheEnd",
+    "break": "the node's pass looks at the end (a claim that ended while the run was stopped is left)",
+    "edits": [
+      [
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
+        "    /\\ st[l] = \"redeemed\"\n    /\\ ~Ended(l)\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n"
+      ]
+    ]
+  }
+]

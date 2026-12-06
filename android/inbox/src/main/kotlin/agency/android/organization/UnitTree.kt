@@ -18,9 +18,15 @@ internal class UnitTree(val units: List<ChartUnit>) {
 
     fun rows(folded: Set<String> = emptySet(), limits: Map<String, Int> = emptyMap()): List<UnitRow> = sequence {
         var pending: List<UnitRow> = children[null].orEmpty().map { row(it.id, 0, folded) }
+        var seen = emptySet<String>()
         while (pending.isNotEmpty()) {
             val next = pending.first()
             pending = pending.drop(1)
+            // A direct caller may bypass the reader's uniqueness and parent validation.
+            if (next is UnitRow.Unit) {
+                if (next.id in seen) continue
+                seen = seen + next.id
+            }
             yield(next)
             if (next is UnitRow.Unit && next.open) {
                 val kids = children[next.id].orEmpty()

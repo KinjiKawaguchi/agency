@@ -34,6 +34,8 @@ public final class DevicesStore {
     public var thisDeviceID: String? { rows.first { $0.isThisPhone }?.id }
     /// Requests to add some other device, which this one can confirm.
     public private(set) var requests: [DeviceRequest] = []
+    /// What approving each request does from this device, by the request's key, as of the last read.
+    public private(set) var plans: [String: DeviceFacts.AddPlan] = [:]
     public private(set) var isLoaded = false
     public private(set) var loadFailure: String?
     /// Requests being confirmed, by key.
@@ -61,10 +63,14 @@ public final class DevicesStore {
     @ObservationIgnored private let source: any DevicesSource
     @ObservationIgnored private let adder: any DeviceAdder
     @ObservationIgnored private let ownKey: String
+    /// The key this app had before it was moved to a new one, while its handle is kept: the row that lists it is named.
+    @ObservationIgnored private let earlierKey: String?
     @ObservationIgnored private let remover: (any DeviceRemover)?
     @ObservationIgnored private let keptDecisions: @MainActor (_ deviceID: String) -> KeptDecisions
     /// The node's list as last read, which a removal is worked out from.
     @ObservationIgnored private var list: DeviceList?
+    /// Which read is the newest, so that an older one that ends later does not put its answer over a newer.
+    @ObservationIgnored private var generation = 0
 
     /// A store with nothing to read and nothing to add: for a phone that has no key.
     public static var empty: DevicesStore {
@@ -76,6 +82,7 @@ public final class DevicesStore {
         self.adder = adder
         self.ownKey = ownKey?.string ?? ""
         remover = nil
+        earlierKey = nil
         keptDecisions = { _ in .noneKept }
     }
 
@@ -85,35 +92,53 @@ public final class DevicesStore {
     ///     (this device, or an earlier key of it that was made again), or that cannot be read now. A device is not removed while any are,
     ///     since removing its key would make each of them fail for good.
     public init(
-        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, remover: (any DeviceRemover)? = nil,
+        source: any DevicesSource, adder: any DeviceAdder, ownKey: DevicePublicKey, earlierKey: DevicePublicKey? = nil, remover: (any DeviceRemover)? = nil,
         keptDecisions: @escaping @MainActor (_ deviceID: String) -> KeptDecisions = { _ in .noneKept }
     ) {
         self.keptDecisions = keptDecisions
         self.source = source
         self.adder = adder
         self.ownKey = ownKey.string
+        self.earlierKey = earlierKey?.string
         self.remover = remover
     }
 
+    /// Reads the devices again. **Only the newest read counts**: the screen's poll, a pull to refresh and the reads after an add or a removal overlap, and an older one
+    /// that ends after a newer one is let go, so that a removed device does not come back, and a request that arrived since does not lose what this phone confirmed for it
+    /// (the older list is what `confirmed` and `heldHere` would be filtered by). It is checked after each wait, because each one is a place another read can end first.
     public func refresh() async {
+        generation += 1
+        let mine = generation
         do {
             let list = try await source.devices()
-            self.list = list
-            rows = DeviceFacts.rows(list, ownKey: ownKey)
-            requests = DeviceFacts.requestsFromOthers(list, ownKey: ownKey)
-            let waiting = Set(requests.map(\.publicKey))
-            confirmed = confirmed.filter { waiting.contains($0.key) }
-            heldHere = heldHere.filter { waiting.contains($0.key) }
-            // A removal's note goes with the device: it is gone when the node stops listing it, and not before.
-            let listed = Set(rows.map(\.id))
-            removalNotes = removalNotes.filter { listed.contains($0.key) }
-            removalFailures = removalFailures.filter { listed.contains($0.key) }
-            await readHeldAtNode()
+            guard mine == generation else { return }
+            apply(list)
+            let held = await readHeldAtNode()
+            guard mine == generation else { return }
+            if let held { heldAtNode = held }
             loadFailure = nil
             isLoaded = true
+        } catch where DeskStore.isCancelled(error) {
+            // The reload (or the screen going away) replaced this read: it says nothing about the node, so what was shown stays.
+            return
         } catch {
+            guard mine == generation else { return }
             loadFailure = DeskStore.reason(error)
         }
+    }
+
+    private func apply(_ list: DeviceList) {
+        self.list = list
+        rows = DeviceFacts.rows(list, ownKey: ownKey, earlierKey: earlierKey)
+        requests = DeviceFacts.requestsFromOthers(list, ownKey: ownKey)
+        plans = Dictionary(requests.map { ($0.publicKey, DeviceFacts.addPlan(list, key: $0.publicKey, ownKey: ownKey)) }, uniquingKeysWith: { first, _ in first })
+        let waiting = Set(requests.map(\.publicKey))
+        confirmed = confirmed.filter { waiting.contains($0.key) }
+        heldHere = heldHere.filter { waiting.contains($0.key) }
+        // A removal's note goes with the device: it is gone when the node stops listing it, and not before.
+        let listed = Set(rows.map(\.id))
+        removalNotes = removalNotes.filter { listed.contains($0.key) }
+        removalFailures = removalFailures.filter { listed.contains($0.key) }
     }
 
     public func dismissRemovedNotice() { removedNotice = nil }
@@ -132,7 +157,7 @@ public final class DevicesStore {
         guard let remover, let plan = removalPlan(for: row), !removing.contains(row.id), removalNotes[row.id] == nil else { return }
         removalFailures[row.id] = nil
         guard !plan.isBlocked else {
-            removalFailures[row.id] = Ja.Devices.Remove.failed(plan.refusal ?? Ja.Devices.Remove.cannotHere)
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: plan.refusal ?? Ja.Devices.Remove.cannotHere)
             return
         }
         removing.insert(row.id)
@@ -141,7 +166,7 @@ public final class DevicesStore {
         // is made again from it, before anything is signed. A plan that is not what was confirmed is not carried out.
         await refresh()
         guard loadFailure == nil, let current = removalPlan(for: row), current == plan else {
-            removalFailures[row.id] = loadFailure.map(Ja.Devices.Remove.failed) ?? Ja.Devices.Remove.listChanged
+            removalFailures[row.id] = loadFailure.map { Ja.Devices.Remove.failed(because: $0) } ?? Ja.Devices.Remove.listChanged
             return
         }
         do {
@@ -150,9 +175,9 @@ public final class DevicesStore {
             await refresh()
         } catch let partly as DeviceChangePartlyAnswered {
             say(partly.answered, of: plan, row: row, isComplete: false)
-            removalFailures[row.id] = Ja.Devices.Remove.failed(DeskStore.reason(partly.cause))
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: WriteFailure.tail(of: partly.cause))
         } catch {
-            removalFailures[row.id] = Ja.Devices.Remove.failed(DeskStore.reason(error))
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: WriteFailure.tail(of: error))
         }
     }
 
@@ -191,10 +216,11 @@ public final class DevicesStore {
         return words
     }
 
-    /// A read that fails leaves what was known: the screen is about devices, and a held change it cannot read is not an error here.
-    private func readHeldAtNode() async {
-        guard let changes = try? await source.heldChanges() else { return }
-        heldAtNode = Set(changes.filter { $0.kind == "addDevice" }.compactMap(\.device))
+    /// The devices the node holds an addition of for the owner, or `nil` when it cannot be read: a read that fails leaves what was known, since the screen is about
+    /// devices and a held change it cannot read is not an error here.
+    private func readHeldAtNode() async -> Set<String>? {
+        guard let changes = try? await source.heldChanges() else { return nil }
+        return Set(changes.filter { $0.kind == "addDevice" }.compactMap(\.device))
     }
 
     /// Adds the device that asked, after the person compared the codes. One request at a time.

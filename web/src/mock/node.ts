@@ -67,6 +67,8 @@ type MockNodeOptions = FeatureOptions & {
   rootChanges?: readonly HeldChange[]
   /** Orgs (by id) whose recovery was started and waits, as `GET /api/me` says it. */
   recoveries?: Readonly<Record<string, StartedRecovery>>
+  /** What the node says of an org's recovery key (`OrgRef.recoveryKey`), by org id: the state, or `'absent'` for a node that does not say. An org not listed has a key made ten days ago. */
+  recoveryKeys?: Readonly<Record<string, { isSet: boolean; madeAt?: string } | 'absent'>>
   /** The moment the sample is shifted to, so times read as "an hour ago" whenever the node starts. */
   now?: Date
   /** Replaces the sample TeamView of the `app` team (already in the node's time frame). */
@@ -78,7 +80,7 @@ type MockNodeOptions = FeatureOptions & {
   /** Makes the `site` team a stale copy that could not be refreshed for this reason. */
   siteError?: string
   /** Devices the account already has in its org, so a test can decide without going through adding one. */
-  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'>>
+  devices?: ReadonlyArray<Pick<Device, 'id' | 'label' | 'publicKey' | 'custody'> & { in?: readonly string[] }>
   /** The orgs that list the account's devices, where it is more than the one org (each lists the same devices). */
   deviceOrgs?: readonly string[]
   /** False to leave out the node's own command for approving a device, as the node does for anyone but its owner. */
@@ -173,6 +175,10 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   let recoveries: Readonly<Record<string, StartedRecovery>> = options.recoveries ?? {}
   let rootChanges: readonly HeldChange[] = options.rootChanges ?? []
 
+  const recoveryKeyOf = (org: string): Pick<Me['orgs'][number], 'recoveryKey'> => {
+    const said = options.recoveryKeys?.[org] ?? { isSet: true, madeAt: new Date(now.getTime() - 10 * 24 * 60 * MINUTE).toISOString() }
+    return said === 'absent' ? {} : { recoveryKey: said }
+  }
   const ownerMe: Me = {
     account: { id: 'alice', label: 'Alice', fingerprint: 'a1b2c3d4e5f6' },
     orgs: [
@@ -180,10 +186,11 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
         id: app.org,
         label: ORG_DEFINITION.label,
         isRoot: true,
+        ...recoveryKeyOf(app.org),
         teams: [app, siteTeamView(app)].map((view) => ({ id: view.team, label: view.label, location: view.team === 'site' ? 'remote' : 'local', viewer: 'owner' })),
       },
       ...(options.moreOrgs === true
-        ? MORE_ORGS.map((org) => ({ id: org.id, label: org.label, isRoot: true, teams: org.teams.map((team) => ({ id: team.id, label: team.label, location: team.location, viewer: 'owner' })) }))
+        ? MORE_ORGS.map((org) => ({ id: org.id, label: org.label, isRoot: true, ...recoveryKeyOf(org.id), teams: org.teams.map((team) => ({ id: team.id, label: team.label, location: team.location, viewer: 'owner' })) }))
         : []),
     ],
     funding: fundingSources(now),
@@ -218,8 +225,10 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   /** A write must carry the page's token and say it is JSON; answers the refusal, or the parsed body. */
   const readWrite = async (request: Request): Promise<Response | { body: unknown }> => {
     if (request.headers.get('x-agency-token') !== writeToken) return failure(403, 'missing or wrong write token')
-    if (request.method !== 'DELETE' && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
-    return { body: request.method === 'DELETE' ? null : await request.json().catch(() => null) }
+    // A write with no body (a DELETE, a switch) has nothing to say of its type.
+    const hasBody = request.method !== 'DELETE' && request.body !== null
+    if (hasBody && request.headers.get('content-type') !== 'application/json') return failure(415, 'Send the body as application/json.')
+    return { body: hasBody ? await request.json().catch(() => null) : null }
   }
 
   /** The node's own account, with the devices it holds: the signed routes check against them. */

@@ -6,7 +6,7 @@ import { resetNode } from './helpers'
 // How long the built client takes to draw the first request on the desk against the mock node, in one fixed setup so that a number
 // means the same on every run: headless Chromium with the processor slowed 4 times (a phone is not a laptop), the node on this
 // machine (the network is not what is measured), the median of 5 loads. Cold is a browser that has never seen the page; warm is the
-// same browser loading it again, with whatever it kept. The budget is in budget.json, with the sizes of the bundle.
+// same browser loading it again, with whatever it kept. The budget is in web/budget/, with the sizes of the bundle.
 const RUNS = 5
 const SLOWDOWN = 4
 
@@ -99,7 +99,7 @@ test('draws the first request of the desk within the budget, cold and warm', asy
   const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))})`
   console.log(line)
   if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Web client load**: ${line}\n`)
-  const budget = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget.json'), 'utf8')) as { firstDeskMs: { cold: number; warm: number } }
-  expect(numbers.cold.firstDeskMs, `cold: the first request of the desk. ${line}`).toBeLessThan(budget.firstDeskMs.cold)
-  expect(numbers.warm.firstDeskMs, `warm: the first request of the desk. ${line}`).toBeLessThan(budget.firstDeskMs.warm)
+  const limit = (name: string): number => Number(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget', `${name}.json`), 'utf8')))
+  expect(numbers.cold.firstDeskMs, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdMs'))
+  expect(numbers.warm.firstDeskMs, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmMs'))
 })

@@ -13,22 +13,26 @@ const labels = {
   empty_title: 'empty.title', empty_text: 'empty.text',
   no_match_title: 'noMatch.title', no_match_text: 'noMatch.text', no_match_clear: 'noMatch.clear',
   failed_title: 'failed.title', retry: 'failed.retry', failed_unreachable: 'failed.unreachable',
-  failed_refused: 'failed.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
+  failed_refused: 'app.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
   root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow', time_unknown: 'time.unknown',
   only_this_team: 'detail.onlyThisTeam', sign_here: 'detail.signHere', copy: 'detail.copy', copied: 'detail.copied',
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
+  background: 'explanation.background', about: 'explanation.about', why_now: 'explanation.whyNow',
+  if_nobody_decides: 'explanation.ifNobodyDecides', terms: 'explanation.terms',
+  mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
+  done: 'explanation.done', to_do: 'explanation.todo',
 }
 const templates = {
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
   drop_condition: ['applied.drop', ['what', '&str']],
   results: ['applied.results', ['shown', 'usize'], ['all', 'usize']],
-  summary: ['summary', ['requests', '&str'], ['waiting', '&str']],
   root_add_member: ['rootChanges.addMember', ['label', '&str'], ['member', '&str']],
   root_add_device: ['rootChanges.addDevice', ['label', '&str'], ['member', '&str']],
   root_remove_device: ['rootChanges.removeDevice', ['device', '&str'], ['member', '&str']],
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
+  caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
 }
 const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
@@ -123,9 +127,9 @@ export const stale = (expected, actual) => Object.keys(expected).filter(file => 
 
 export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
-  const { settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
+  const { app, settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
-  return { ...inbox, settings, time, rootChanges }
+  return { ...inbox, app, settings, time, rootChanges }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)

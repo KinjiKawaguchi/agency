@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 // Other home nodes are links. The page reads from its own origin only, never from another home node's.
 const OTHERS = JSON.stringify({
@@ -44,7 +44,7 @@ test('every request of every screen goes to this origin, and a listed node is on
   })
   // The listed node is not there; answer for it so the click can be seen to land.
   await page.route('https://work.example.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>work</title>' }))
-  for (const path of ['/desk', '/overview', '/org', '/people', '/costs', '/settings?item=node']) {
+  for (const path of ['/desk', '/org', '/costs', '/settings?item=node']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }
@@ -83,6 +83,6 @@ for (const view of [
     await expect(card.getByRole('button', { name: /^Remove A home node/ })).toHaveCount(1)
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await stickingOut(page)).toEqual([])
-    await card.screenshot({ path: `e2e-screenshots/home-nodes-from-node-${view.theme}-${view.name}.png`, animations: 'disabled' })
+    await screenshot(card, { path: `e2e-screenshots/home-nodes-from-node-${view.theme}-${view.name}.png`, animations: 'disabled' })
   })
 }

@@ -1,5 +1,7 @@
 package agency.android.organization
 
+import agency.android.client.reading.*
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -22,11 +24,12 @@ fun OrganizationTreeScreen(read: OrganizationTreeRead, onRetry: (String?) -> Uni
         BoxWithConstraints {
             Box(Modifier.width(if (maxWidth >= 720.dp) 360.dp else maxWidth).fillMaxHeight()) {
                 when (read) {
-                    OrganizationTreeRead.Loading -> Column(Modifier.padding(16.dp)) { TreeLoading(words, "org-loading") }
-                    OrganizationTreeRead.Failed -> Column(Modifier.padding(16.dp)) { TreeFailure(words) { onRetry(null) } }
-                    is OrganizationTreeRead.Ready -> if (read.branches.isEmpty()) {
+                    Reading.Loading -> Column(Modifier.padding(16.dp)) { TreeLoading(words, "org-loading") }
+                    is Reading.Unreadable -> Column(Modifier.padding(16.dp)) { TreeFailure(words) { onRetry(null) } }
+                    is Reading.Partial -> TreePane(read.readSoFar, words, onRetry, onSelect, listState)
+                    is Reading.Complete -> if (read.value.isEmpty()) {
                         Column(Modifier.padding(16.dp)) { TreeEmpty(words) }
-                    } else TreePane(read.branches, words, onRetry, onSelect, listState)
+                    } else TreePane(read.value, words, onRetry, onSelect, listState)
                 }
             }
         }

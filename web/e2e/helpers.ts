@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { queryOfFeatures, type AskedOfFeatures } from '../src/mock/features/index'
+import { keepsScreenshots } from '../src/test/screenshotSwitch'
 
 /** What a test may ask of the mock node: the features of the Client API (`src/mock/features`, each states how it is asked for), and the rest. */
 export interface NodeOptions extends AskedOfFeatures {
@@ -100,12 +101,15 @@ export async function enrolBrowser(page: Page, request: APIRequestContext, origi
 }
 
 /**
- * Elements that stick out past the edge of the screen without a scrolling box of their own around them.
+ * Elements that stick out past the edge of the screen without a scrolling box of their own around them, once the layout has settled.
  * `scrollWidth` alone can pass on a phone, where a browser widens its layout to fit wide content and then
  * shows the page zoomed out and swaying sideways, so the boxes are measured too.
+ *
+ * The page is measured again, a frame later, until two readings are the same: a measure taken in the frame a text was changed, or while a font or a style is
+ * still arriving, is a reading of a layout that is not the one a person sees (#2199). A box that sticks out for good gives the same reading twice and is returned.
  */
 export const stickingOut = (page: Page): Promise<string[]> =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
     const edge = document.documentElement.clientWidth
     const clipped = (element: Element): boolean => {
       for (let up = element.parentElement; up !== null && up !== document.body; up = up.parentElement) {
@@ -113,18 +117,31 @@ export const stickingOut = (page: Page): Promise<string[]> =>
       }
       return false
     }
-    const found: string[] = []
-    for (const element of Array.from(document.body.querySelectorAll('*'))) {
-      const style = getComputedStyle(element)
-      if (style.display === 'none' || style.position === 'fixed' || clipped(element)) continue
-      const box = element.getBoundingClientRect()
-      if (box.width === 0 || box.height === 0) continue
-      if (box.right > edge + 0.5 || box.left < -0.5) {
-        const text = (element.textContent ?? '').trim().slice(0, 30)
-        found.push(`${element.tagName.toLowerCase()}.${String(element.getAttribute('class') ?? '').split(' ')[0]} "${text}" ${Math.round(box.left)}..${Math.round(box.right)} of ${edge}`)
+    const measure = (): string[] => {
+      const found: string[] = []
+      for (const element of Array.from(document.body.querySelectorAll('*'))) {
+        const style = getComputedStyle(element)
+        if (style.display === 'none' || style.position === 'fixed' || clipped(element)) continue
+        const box = element.getBoundingClientRect()
+        if (box.width === 0 || box.height === 0) continue
+        if (box.right > edge + 0.5 || box.left < -0.5) {
+          const text = (element.textContent ?? '').trim().slice(0, 30)
+          found.push(`${element.tagName.toLowerCase()}.${String(element.getAttribute('class') ?? '').split(' ')[0]} "${text}" ${Math.round(box.left)}..${Math.round(box.right)} of ${edge}`)
+        }
       }
+      return found
     }
-    return found
+    const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    await document.fonts.ready
+    await nextFrame()
+    let last = measure()
+    for (let frames = 0; frames < 30; frames += 1) {
+      await nextFrame()
+      const now = measure()
+      if (JSON.stringify(now) === JSON.stringify(last)) return now
+      last = now
+    }
+    return last
   })
 
 /**
@@ -155,4 +172,14 @@ export async function decisionsTaken(page: Page, request: APIRequestContext, cou
   test.info().setTimeout(test.info().timeout + 60_000)
   await expect.poll(() => acceptedEnvelopes(request), { timeout: 30_000 }).toBe(count)
   await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem('agency.outbox') ?? '[]') as unknown[]).length), { timeout: 30_000 }).toBe(0)
+}
+
+/**
+ * Takes a screenshot for people to look at, unless the run leaves them out (`E2E_SCREENSHOTS=0`, `src/test/screenshotSwitch.ts`). Every screenshot of the
+ * tests goes through here, and what a test asserts is its own lines, not this one.
+ */
+export async function screenshot(target: Page, options: Parameters<Page['screenshot']>[0]): Promise<void>
+export async function screenshot(target: Locator, options: Parameters<Locator['screenshot']>[0]): Promise<void>
+export async function screenshot(target: Page | Locator, options: Parameters<Page['screenshot']>[0]): Promise<void> {
+  if (keepsScreenshots(process.env)) await target.screenshot(options)
 }

@@ -9,8 +9,8 @@ afterEach(() => {
 describe('the color the viewer chose', () => {
   it('is applied to every page by the bar, not only where the settings row is open', async () => {
     window.localStorage.setItem('agency.theme', 'dark')
-    renderApp({ path: '/overview' })
-    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    renderApp({ path: '/org' })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 })
