@@ -1,7 +1,9 @@
 import { focusManager } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
+import { createApiClient, type ApiClient } from '../api/client'
+import type { Transport } from '../api/calls/transport'
+import type { DeviceChangeCalls } from '../api/calls/deviceChanges'
 import { createMockNode } from '../mock/node'
 import { DEVICES_KEY, DEVICES_LIVE_MS, POLL_MS } from '../api/queries'
 import { currentQueryClient, memoryKeyStore, refreshQueries, renderApp } from '../test/render'
@@ -9,6 +11,7 @@ import { slowDeviceListAfterRequest } from '../test/slowNode'
 import { createTestNode } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair, type DeviceKey } from './deviceKey'
 import { settledDeviceKey } from './useDeviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
 
@@ -22,8 +25,18 @@ async function browserKey(store: ReturnType<typeof memoryKeyStore>): Promise<Dev
 /** What another device would do: ask the node to add it. */
 async function otherDeviceAsks(node: ReturnType<typeof createMockNode>, label: string): Promise<DeviceKey> {
   const key = await deviceKeyOf(await generateKeyPair())
-  await createApiClient((request) => node.handle(request)).requestDevice({ label, publicKey: key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label, publicKey: key.publicKey })
   return key
+}
+
+/** The client's `calls`, with each change a device sends counted: what the page sent, as against what it decided not to. */
+function countingChanges(real: ApiClient, onSent: () => void): ApiClient['calls'] {
+  return <T,>(feature: (transport: Transport) => T): T => {
+    const made = real.calls(feature)
+    if (feature !== (deviceChangeCalls as unknown)) return made
+    const changes = made as unknown as DeviceChangeCalls
+    return { ...changes, submitDeviceChange: (change: Parameters<DeviceChangeCalls['submitDeviceChange']>[0]) => (onSent(), changes.submitDeviceChange(change)) } as unknown as T
+  }
 }
 
 describe('devices screen', () => {
@@ -157,7 +170,7 @@ describe('devices screen', () => {
     const keyStore = memoryKeyStore()
     const real = createApiClient((request) => node.handle(request))
     const mine = await browserKey(keyStore)
-    await real.requestDevice({ label: 'Browser', publicKey: mine.publicKey })
+    await real.calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: mine.publicKey })
     node.addDeviceFromTerminal(mine.pairingCode)
     const phone = await otherDeviceAsks(node, 'Phone')
     // The phone is already in acme, where this device is added, and lacks only `lab`, where this device is not.
@@ -167,7 +180,7 @@ describe('devices screen', () => {
       return { ...list, orgs: [{ org: 'acme', devices: [...(list.orgs[0]?.devices ?? []), added] }, { org: 'lab', devices: [] }] }
     }
     let sent = 0
-    renderApp({ path: '/devices', node, keyStore, client: { ...real, devices, submitDeviceChange: (change) => { sent += 1; return real.submitDeviceChange(change) } } })
+    renderApp({ path: '/devices', node, keyStore, client: { ...real, devices, calls: countingChanges(real, () => { sent += 1 }) } })
     await user.click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
     expect(await screen.findByText(/Could not add the device: This device is not added to any organization that lacks the new one\./)).toBeInTheDocument()
     expect(sent).toBe(0)
@@ -292,7 +305,7 @@ describe('a device list that stays current while the screen is open', () => {
     const keyStore = memoryKeyStore()
     renderApp({ path: '/org', node, enrolled: false, keyStore, devicesPollMs: 50 })
     const key = await browserKey(keyStore)
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: key.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: key.publicKey })
     expect(await screen.findByText('This device is waiting to be added. Open it to see the code to confirm.')).toBeInTheDocument()
     node.addDeviceFromTerminal(key.pairingCode)
     await waitFor(() => expect(screen.queryByText('This device is waiting to be added. Open it to see the code to confirm.')).not.toBeInTheDocument())
@@ -353,7 +366,7 @@ describe('the prompt to add this device', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     const held = await browserKey(keyStore)
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.publicKey })
     renderApp({ path: '/desk', node, keyStore })
     expect(await screen.findByText('This device is waiting to be added. Open it to see the code to confirm.')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'See the code' }))
@@ -364,7 +377,7 @@ describe('the prompt to add this device', () => {
     const node = createMockNode()
     const keyStore = memoryKeyStore()
     const held = await browserKey(keyStore)
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.publicKey })
     node.addDeviceFromTerminal(held.pairingCode)
     renderApp({ path: '/desk', node, keyStore })
     await screen.findByRole('option', { name: /Add a second frontend agent/ })
