@@ -11,8 +11,8 @@ const SCALARS: BudgetFiles = {
   'initialCssGzip.json': '10000\n',
   'loadDefaultGzip.json': '20000\n',
   'totalJsGzip.json': '160000\n',
-  'firstDeskColdMs.json': '3000\n',
-  'firstDeskWarmMs.json': '1500\n',
+  'firstDeskColdPercentOfReference.json': '300\n',
+  'firstDeskWarmPercentOfReference.json': '150\n',
   'growthInitialJsGzip.json': '2000\n',
   'growthLoadGzip.json': '5000\n',
 }
@@ -26,7 +26,7 @@ describe('the budget read from its files', () => {
       loadGzip: { Markdown: 50_000, 'Settings-Page_2': 28_500 },
       loadDefaultGzip: 20_000,
       totalJsGzip: 160_000,
-      firstDeskMs: { cold: 3000, warm: 1500 },
+      firstDeskPercentOfReference: { cold: 300, warm: 150 },
       growth: { initialJsGzip: 2000, loadGzip: 5000 },
     })
   })

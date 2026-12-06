@@ -17,6 +17,8 @@ interface Load {
   firstDeskMs: number
   /** Whether the page was served through the worker, as a person who comes back is. */
   isControlled: boolean
+  /** The reference work, measured just before the browser of this load was made (see `referenceMs`). */
+  referenceMs: number
 }
 
 declare global {
@@ -30,6 +32,32 @@ async function slowDown(page: Page): Promise<void> {
   await session.send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN })
 }
 
+const median = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? -1
+const spread = (values: readonly number[]): string => `${Math.min(...values).toFixed(0)}/${median(values).toFixed(0)}/${Math.max(...values).toFixed(0)}`
+
+/**
+ * How long a fixed piece of script work takes in a browser slowed down as the loads are, in a page of its own: the speed of this run's processor as the test sees it. The work
+ * is the kind a page does while it starts (a document built, written out, read in and sorted), the same every time, with no wait on the network or the disk.
+ */
+async function referenceMs(browser: Browser): Promise<number> {
+  const context = await browser.newContext()
+  const blank = await context.newPage()
+  await slowDown(blank)
+  await blank.goto('about:blank')
+  const times = await blank.evaluate(() => {
+    const work = (): number => {
+      const start = performance.now()
+      const rows = Array.from({ length: 40_000 }, (_, index) => ({ id: `r-${index}`, title: `Request ${index * 7919 % 1000}`, tags: [index % 7, index % 11], at: new Date(index * 60_000).toISOString() }))
+      const read = JSON.parse(JSON.stringify(rows)) as typeof rows
+      read.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
+      return performance.now() - start
+    }
+    return Array.from({ length: 7 }, work)
+  })
+  await context.close()
+  return median(times.slice(2))
+}
+
 async function load(page: Page): Promise<Load> {
   await page.goto('/desk', { waitUntil: 'commit' })
   await page.waitForFunction(() => window.__firstDeskMs !== undefined, undefined, { timeout: 60_000 })
@@ -37,6 +65,7 @@ async function load(page: Page): Promise<Load> {
     firstContentfulPaintMs: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? -1,
     firstDeskMs: window.__firstDeskMs ?? -1,
     isControlled: navigator.serviceWorker.controller !== null,
+    referenceMs: -1,
   }))
 }
 
@@ -53,23 +82,23 @@ async function watchTheDesk(page: Page): Promise<void> {
   })
 }
 
-const median = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? -1
-const spread = (values: readonly number[]): string => `${Math.min(...values).toFixed(0)}/${median(values).toFixed(0)}/${Math.max(...values).toFixed(0)}`
 
 async function cold(browser: Browser): Promise<Load[]> {
   const loads: Load[] = []
   for (let run = 0; run < RUNS; run++) {
+    const reference = await referenceMs(browser)
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
     const page = await context.newPage()
     await watchTheDesk(page)
     await slowDown(page)
-    loads.push(await load(page))
+    loads.push({ ...(await load(page)), referenceMs: reference })
     await context.close()
   }
   return loads
 }
 
 async function warm(browser: Browser): Promise<Load[]> {
+  const reference = await referenceMs(browser)
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
   const page = await context.newPage()
   await watchTheDesk(page)
@@ -81,7 +110,7 @@ async function warm(browser: Browser): Promise<Load[]> {
   expect(ready, 'the worker is installed').toBe(true)
   await load(page)
   const loads: Load[] = []
-  for (let run = 0; run < RUNS; run++) loads.push(await load(page))
+  for (let run = 0; run < RUNS; run++) loads.push({ ...(await load(page)), referenceMs: reference })
   await context.close()
   expect(loads.every((one) => one.isControlled), 'every warm load is served through the worker').toBe(true)
   return loads
@@ -96,10 +125,12 @@ test('draws the first request of the desk within the budget, cold and warm', asy
     cold: { firstContentfulPaintMs: median(coldLoads.map((one) => one.firstContentfulPaintMs)), firstDeskMs: median(coldLoads.map((one) => one.firstDeskMs)) },
     warm: { firstContentfulPaintMs: median(warmLoads.map((one) => one.firstContentfulPaintMs)), firstDeskMs: median(warmLoads.map((one) => one.firstDeskMs)) },
   }
-  const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))})`
+  const reference = { cold: median(coldLoads.map((one) => one.referenceMs)), warm: median(warmLoads.map((one) => one.referenceMs)) }
+  const percentOfReference = { cold: (100 * numbers.cold.firstDeskMs) / reference.cold, warm: (100 * numbers.warm.firstDeskMs) / reference.warm }
+  const line = `load (processor ${SLOWDOWN}x slower, median of ${RUNS}): cold first paint ${numbers.cold.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.cold.firstDeskMs.toFixed(0)} ms; warm first paint ${numbers.warm.firstContentfulPaintMs.toFixed(0)} ms, first desk ${numbers.warm.firstDeskMs.toFixed(0)} ms (first desk, min/median/max of ${RUNS}: cold ${spread(coldLoads.map((one) => one.firstDeskMs))}; warm ${spread(warmLoads.map((one) => one.firstDeskMs))}; first paint: cold ${spread(coldLoads.map((one) => one.firstContentfulPaintMs))}; warm ${spread(warmLoads.map((one) => one.firstContentfulPaintMs))}; reference work, min/median/max: cold ${spread(coldLoads.map((one) => one.referenceMs))}; warm ${spread(warmLoads.map((one) => one.referenceMs))}; first desk as a percent of the reference work: cold ${percentOfReference.cold.toFixed(0)}, warm ${percentOfReference.warm.toFixed(0)})`
   console.log(line)
   if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n**Web client load**: ${line}\n`)
   const limit = (name: string): number => Number(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'budget', `${name}.json`), 'utf8')))
-  expect(numbers.cold.firstDeskMs, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdMs'))
-  expect(numbers.warm.firstDeskMs, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmMs'))
+  expect(percentOfReference.cold, `cold: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskColdPercentOfReference'))
+  expect(percentOfReference.warm, `warm: the first request of the desk. ${line}`).toBeLessThan(limit('firstDeskWarmPercentOfReference'))
 })

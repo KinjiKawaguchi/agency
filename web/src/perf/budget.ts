@@ -31,8 +31,11 @@ export interface Budget {
   loadDefaultGzip: number
   /** A ceiling for all the script of the client, initial and lazy, in gzip bytes. It has room on purpose: a screen's own limit is what holds its weight. */
   totalJsGzip: number
-  /** Milliseconds from the navigation to the first request drawn on the desk, in the fixed setup of e2e/load.spec.ts (median). */
-  firstDeskMs: { cold: number; warm: number }
+  /**
+   * The time from the navigation to the first request drawn on the desk, as a percent of the time a fixed piece of script work takes in the same run's browser, in the fixed setup of
+   * e2e/load.spec.ts (medians). It is relative so that a slow or busy machine, which slows both, does not move it: it moves with the client.
+   */
+  firstDeskPercentOfReference: { cold: number; warm: number }
   /** What one pull request may add to the weight, against the base it is made on (check-growth.ts). The base's number is the one that holds. */
   growth: Growth
 }
@@ -49,14 +52,14 @@ const SCALAR_LIMITS = [
   'initialCssGzip',
   'loadDefaultGzip',
   'totalJsGzip',
-  'firstDeskColdMs',
-  'firstDeskWarmMs',
+  'firstDeskColdPercentOfReference',
+  'firstDeskWarmPercentOfReference',
   'growthInitialJsGzip',
   'growthLoadGzip',
 ] as const
 
 function limitOf(path: string, text: string): number {
-  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (milliseconds for the first desk).`)
+  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (for the first desk, a percent of the time of the reference work).`)
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -90,7 +93,7 @@ export function budgetFromFiles(files: BudgetFiles): Budget {
     loadGzip: Object.fromEntries(chunks),
     loadDefaultGzip: limit('loadDefaultGzip'),
     totalJsGzip: limit('totalJsGzip'),
-    firstDeskMs: { cold: limit('firstDeskColdMs'), warm: limit('firstDeskWarmMs') },
+    firstDeskPercentOfReference: { cold: limit('firstDeskColdPercentOfReference'), warm: limit('firstDeskWarmPercentOfReference') },
     growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip') },
   }
 }
