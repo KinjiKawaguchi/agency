@@ -20,6 +20,8 @@ struct UnitsPage: View {
     /// "Talk to" on an agent the node says may be written to; `nil` offers none.
     var talk: TalkEntry?
     let onSignInAgain: () -> Void
+    /// Opens a request of the viewer in the inbox, by its desk key: the link on the page of a member who waits for their answer.
+    var onOpenRequest: (String) -> Void = { _ in }
     /// The unit a link names (the router's), until this page has taken it.
     private let toOpen: Binding<UnitRoute?>
 
@@ -28,6 +30,8 @@ struct UnitsPage: View {
     @State private var limits: [String: [String: Int]] = [:]
     @State private var selected: String?
     @State private var tab: UnitTab?
+    /// The member whose page is open, with the place of the tree it was opened from, which its way back goes to.
+    @State private var opened: OpenedMember?
     /// The org this page draws, once the viewer has chosen one here: the org chart page's own choice is not moved by it, so the two pages do not take each other's org.
     @State private var orgID: String?
     /// The unit the last link named: another org's tree is not this one's, except for the org the link chose.
@@ -39,8 +43,9 @@ struct UnitsPage: View {
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
         store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
-        onSignInAgain: @escaping () -> Void
+        onOpenRequest: @escaping (String) -> Void = { _ in }, onSignInAgain: @escaping () -> Void
     ) {
+        self.onOpenRequest = onOpenRequest
         self.store = store
         self.tickets = tickets
         self.outcomes = outcomes
@@ -49,6 +54,12 @@ struct UnitsPage: View {
         self.onSignInAgain = onSignInAgain
         _selected = State(initialValue: selected)
         _tab = State(initialValue: tab)
+    }
+
+    /// A member's page that is open: who, and the place (a unit's id, or `UnitMembers.orgPlace`) of the row it was opened from.
+    private struct OpenedMember: Equatable {
+        let id: String
+        let place: String
     }
 
     /// Whether the width is one the page stands beside the tree in; the width is the geometry of this layout pass, so that the first drawing has it.
@@ -84,6 +95,7 @@ struct UnitsPage: View {
         guard let link = toOpen.wrappedValue, store.orgs.contains(where: { $0.id == link.org }) else { return }
         requested = link
         orgID = link.org
+        opened = nil
         selected = link.unit
         tab = nil
         store.askForChartIfNeeded(of: link.org)
@@ -125,8 +137,10 @@ struct UnitsPage: View {
                     onSelect: { selected = $0 },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
+                    onOpenMember: { opened = OpenedMember(id: $0.member.id, place: $0.place) },
                     onTalk: { open($0) }
                 ),
+                member: opened.map { opened in memberPage(opened, chart: chart, tree: tree, grouped: grouped, org: org) },
                 page: { unit in
                     UnitPageView(unit: unit, head: head(of: unit, in: chart), access: { access(of: $0, org: org) }, requested: $tab) { tab in
                         frame(of: tab, unit: unit, chart: chart, tree: tree, states: states, org: org)
@@ -136,27 +150,35 @@ struct UnitsPage: View {
             )
         }
         // Another org's tree is not this one's: the chosen unit is only chosen where it is.
-        .onChange(of: org) { _, now in if requested?.org != now { selected = nil } }
+        .onChange(of: org) { _, now in
+            opened = nil
+            if requested?.org != now { selected = nil }
+        }
         .onChange(of: chosen == nil) { _, isGone in if isGone { selected = nil } }
     }
 
     /// The tree alone on a phone, with the page pushed over it once a unit is chosen; the tree and the page side by side from 720 points.
     @ViewBuilder
-    private func split<Tree: View, Page: View>(
-        _ tree: Tree, page: @escaping (ChartUnit?) -> Page, chart: OrgChartAnswer, chosen unit: ChartUnit?, isSplit: Bool
+    private func split<Tree: View, Page: View, Member: View>(
+        _ tree: Tree, member: Member?, page: @escaping (ChartUnit?) -> Page, chart: OrgChartAnswer, chosen unit: ChartUnit?, isSplit: Bool
     ) -> some View {
         if isSplit {
             HStack(alignment: .top, spacing: 0) {
                 tree.frame(width: Self.treeWidth)
                 Theme.hairline.frame(width: 1)
-                if unit == nil {
+                if let member {
+                    member.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else if unit == nil {
                     Text(Ja.OrgUnits.Page.choose).font(.subheadline).foregroundStyle(.secondary).wrapping().padding(Theme.gutter)
                 } else {
                     page(unit).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
         } else {
-            tree.navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })) {
+            tree.navigationDestination(isPresented: Binding(get: { member != nil }, set: { if !$0 { opened = nil } })) {
+                member
+            }
+            .navigationDestination(isPresented: Binding(get: { unit != nil }, set: { if !$0 { selected = nil } })) {
                 page(unit).navigationTitle(unit?.label ?? Ja.OrgUnits.Page.back)
             }
         }
@@ -190,6 +212,22 @@ struct UnitsPage: View {
         case .budget, .goal:
             EmptyView()
         }
+    }
+
+    /// The page of the member that is open: what the teams' views say of them, the unit it was opened from, and the ways out (back, the conversation, the request that waits).
+    private func memberPage(_ open: OpenedMember, chart: OrgChartAnswer, tree: UnitTree, grouped: [String: [UnitMember]], org: String) -> some View {
+        let member = chart.members.first { $0.id == open.id }
+        let page = member.map { MemberPage.of($0, in: chart, snapshots: store.snapshots(of: org), isReadingStates: store.isReadingStates(of: org)) }
+        let from = tree.units[open.place]
+        return MemberPageView(
+            page: page, backUnit: from, talk: member.flatMap { found in talk?.agents.first { $0.org == org && $0.orgAgent == found.id } },
+            onBack: {
+                opened = nil
+                if let from { selected = from.id }
+            },
+            onTalk: { self.open($0) }, onOpenRequest: onOpenRequest
+        )
+        .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
     }
 
     private func head(of unit: ChartUnit?, in chart: OrgChartAnswer) -> ChartMember? {
