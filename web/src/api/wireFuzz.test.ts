@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { STATUSES, attempt } from '../test/wireFuzz/harness'
 import { edgeInputs } from '../test/wireFuzz/edges'

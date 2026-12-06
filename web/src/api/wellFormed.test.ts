@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { ApiError, createApiClient } from './client'
 import { MalformedAnswer } from './malformedAnswer'
