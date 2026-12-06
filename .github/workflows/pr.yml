@@ -1,7 +1,8 @@
 name: pr
 
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
-# reusable workflow, and `pr-result` says whether every area that was picked passed and whether the title is one a release can be made from.
+# reusable workflow, and `pr-result` says whether every area that was picked passed, whether the title is one a release can be made from, and
+# whether two script files of one folder differ only by case (scripts/ci/check_case_twins.py).
 # pr-result is the one check the ruleset requires. This is the only workflow that runs the checks pr-result stands for on a pull request: the
 # others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
 # scripts/test/test_called_workflows.py lists them. The mutation area reports beside pr-result and is not waited for
@@ -242,6 +243,12 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/ci/check-pr-title.sh
+      # Two script files of one folder whose names differ only by case build on Linux and not on macOS, where an import cannot tell them apart
+      # (agency#1793). Every pull request is checked, whatever areas it picked: any area can add a script file. The check is the default branch's,
+      # as above, and reads only the names of the merge commit. A title or body edit changes no name, so it is not run again for one.
+      - name: No two script files of one folder differ only by case
+        if: ${{ always() && github.event_name == 'pull_request' && !(github.event.action == 'edited' && !github.event.changes.base) && steps.base.outcome == 'success' && hashFiles('scripts/ci/check_case_twins.py') != '' }}
+        run: python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"
       - name: Write the wait and run time of each job to the summary
         if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
