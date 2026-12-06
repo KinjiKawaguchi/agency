@@ -1,10 +1,10 @@
 //! Apple Push Notification service with token-based authentication: each request carries a provider
 //! JWT (ES256, signed with the `.p8` key, reused for 50 minutes) and goes over HTTP/2 to the production
 //! or sandbox host that matches the device token.
-use crate::push_facts::recovery_facts;
+use crate::push_facts::{recovery_facts, unit_facts};
 use agency_core::config::PushConfig;
 use agency_core::notice::{
-    recovery_text, request_text, root_change_text, team_node_key, team_node_name,
+    recovery_text, request_text, root_change_text, team_node_key, team_node_name, unit_text,
 };
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
@@ -245,6 +245,27 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
                 talk_with,
             ),
         ),
+        NoticeKind::Unit {
+            org,
+            unit,
+            agent,
+            label,
+            what,
+            is_removal,
+        } => {
+            let (title, body) = unit_text(
+                org,
+                unit,
+                agent,
+                label.as_deref(),
+                what.as_deref(),
+                *is_removal,
+            );
+            (
+                json!({ "title": title, "body": body }),
+                unit_facts(org, unit, agent, *is_removal),
+            )
+        }
         NoticeKind::TeamNode {
             org,
             team,

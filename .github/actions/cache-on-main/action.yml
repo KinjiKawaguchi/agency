@@ -14,19 +14,24 @@ inputs:
   restore-keys:
     description: The prefixes to fall back to, one on each line, newest match first.
     default: ''
+  save:
+    description: >-
+      'false' for a job that only restores, though it runs on main. A key is saved once, by the job of main that ends first and whatever the other jobs
+      that share the key would have added, so a job that does not hold everything the others need leaves the entry without it: one job saves, and it holds the union.
+    default: 'true'
 
 runs:
   using: composite
   steps:
     - id: on-main
-      if: github.ref == 'refs/heads/main'
+      if: github.ref == 'refs/heads/main' && inputs.save != 'false'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.path }}
         key: ${{ inputs.key }}
         restore-keys: ${{ inputs.restore-keys }}
     - id: elsewhere
-      if: github.ref != 'refs/heads/main'
+      if: github.ref != 'refs/heads/main' || inputs.save == 'false'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.path }}

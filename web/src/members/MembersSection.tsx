@@ -1,6 +1,7 @@
 import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
-import { meQuery, membersQuery } from '../api/queries'
+import { meQuery } from '../api/queries'
+import { membersQuery } from '../api/lazyQueries/members'
 import { useI18n } from '../i18n'
 import { completeOf, errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'

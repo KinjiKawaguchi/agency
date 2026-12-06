@@ -1,7 +1,7 @@
 import { keepPreviousData } from '@tanstack/react-query'
 import { ApiError } from '../../api/client'
 import { useApi } from '../../api/context'
-import { metricsQuery } from '../../api/queries'
+import { metricsQuery } from '../../api/lazyQueries/metrics'
 import { useI18n } from '../../i18n'
 import { inNodeReads } from '../../metrics/latency'
 import { NodeSpeedSection } from '../../metrics/NodeSpeedSection'
