@@ -21,25 +21,33 @@ extension NodeClient: TalkSource {}
 @MainActor
 @Observable
 public final class TalkStore {
-    public enum Loading: Equatable, Sendable {
-        case idle
-        case loading
-        case loaded
-        case failed(String)
-    }
-
-    public private(set) var loading: Loading = .idle
+    /// What the node said of the conversations: `loading` until the first read has answered, then the list, or `nil` when the node answered that there is none to read for this viewer
+    /// (a guest, a node without the capability, a refusal). A refresh under way, a failed one or a cancelled one does not take the list back (a failed one is the same list with `refreshFailed`).
+    public private(set) var read: Reading<ConversationList?, String> = .loading
+    /// Whether a read is under way now.
+    public private(set) var isReading = false
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
-    /// What was last read; `nil` when it was never read.
-    public private(set) var list: ConversationList?
+    /// What was last read; `nil` when it was never read, or the node has none to give this viewer.
+    public var list: ConversationList? { read.whole.flatMap { $0 } }
     /// When `list` was read.
     public private(set) var readAt: Date?
     /// Whether the node let the owner read the list at least once. Not while it loads, not on a refusal, not when the node does not list the capability, not for
     /// a guest, and not when the read failed before it ever worked. A failed read later does not take it back.
     public private(set) var isAvailable = false
-    /// Whether a read has finished at least once. Set once and never reset: a refresh under way or a failed one does not make the screen unread again.
-    public private(set) var hasAnswered = false
+    /// Whether a read has finished at least once.
+    public var hasRead: Bool {
+        if case .complete = read { return true }
+        return false
+    }
+    /// Why the last read failed, in words: it never worked, or it did and a refresh failed. `nil` when the last read worked.
+    public var failureReason: String? {
+        switch read {
+        case .unreadable(let failures): failures.first?.why
+        case .complete(_, let refreshFailed): refreshFailed
+        case .loading, .partial: nil
+        }
+    }
 
     @ObservationIgnored private let source: any TalkSource
     @ObservationIgnored private let retry: RetryPolicy
@@ -66,8 +74,8 @@ public final class TalkStore {
     }
 
     public func refresh() async {
-        let before = loading
-        loading = .loading
+        isReading = true
+        defer { isReading = false }
         do {
             let (source, retry) = (source, retry)
             let me = try await source.me()
@@ -76,31 +84,31 @@ public final class TalkStore {
             guard me.guest == nil else { return unavailableAnswer() }
             let about = try await retry.run { try await source.about() }
             guard about.capabilities.contains("agentMessages") else { return unavailableAnswer() }
-            let read = try await retry.run { try await source.conversations() }
-            list = read
+            let conversations = try await retry.run { try await source.conversations() }
+            read = .complete(conversations)
             readAt = now()
             isAvailable = true
-            hasAnswered = true
-            loading = .loaded
         } catch NodeError.http(403, _), NodeError.http(404, _) {
             // The node's answer to anyone who is not the owner: nothing to show, and nothing to say.
             unavailableAnswer()
         } catch let error as NodeError where error == .sessionExpired || error == .notSignedIn {
             needsSignIn = true
-            loading = .failed(Ja.Desk.signInEnded)
+            read = failed(Ja.Desk.signInEnded)
         } catch is CancellationError {
             // A read that was cancelled says nothing: what was there stays.
-            loading = before
         } catch {
-            loading = .failed(DeskStore.reason(error))
+            read = failed(DeskStore.reason(error))
         }
     }
 
+    /// The list after a read that failed: what was read stays, with the reason, and a read that never worked is unreadable.
+    private func failed(_ reason: String) -> Reading<ConversationList?, String> {
+        read.whole.map { .complete($0, refreshFailed: reason) } ?? .unreadable(failures: [ReadFailure(why: reason)])
+    }
+
     private func unavailableAnswer() {
-        list = nil
+        read = .complete(nil)
         readAt = nil
         isAvailable = false
-        hasAnswered = true
-        loading = .loaded
     }
 }
