@@ -1,6 +1,7 @@
-import { waitFor } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import type { RouterHistory } from '@tanstack/react-router'
 import type { OrgChart } from '../api/clientApi'
+import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { topUnitOf } from './OldPageAddress'
@@ -34,6 +35,16 @@ describe('an address of a page the unit page took over', () => {
   it('opens the org’s page at the tab when the node gives no chart, so that page says why', async () => {
     const { history } = renderApp({ path: '/overview', node: createTestNode(), enrolled: true })
     await waitFor(() => expect(where(history)).toBe('/org/acme?tab=state'))
+  })
+
+  it('goes nowhere while the account has not been read: the first org is not known yet, and the tree is not the answer', async () => {
+    const node = createTestNode({ chart: 'sample' })
+    const { client, release } = heldNode(node, ['/api/me'])
+    const { history } = renderApp({ path: '/overview', node, client, enrolled: true })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(where(history)).toBe('/overview')
+    await act(() => release())
+    await waitFor(() => expect(where(history)).toBe('/org/acme/product?tab=state'))
   })
 
   it('takes the place of the old address in the history, so that going back does not open it again', async () => {
