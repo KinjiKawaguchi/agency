@@ -32,6 +32,6 @@ jobs:
       - name: Put the changed lines wrong, one at a time
         working-directory: web
         env:
-          MUTATION_BASE: origin/${{ github.base_ref }}
+          MUTATION_BASE: origin/${{ github.base_ref || github.event.repository.default_branch }}
           MUTATION_MOST_LINES: 120
         run: node scripts/mutate-diff.ts
