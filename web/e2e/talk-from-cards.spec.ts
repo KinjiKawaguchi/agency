@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -42,14 +42,14 @@ for (const theme of ['light', 'dark'] as const) {
       const chartLink = page.getByRole('link', { name: 'Talk to App lead' }).first()
       await expect(chartLink).toBeVisible()
       await expect(page.getByRole('link', { name: 'Talk to Development lead' })).toHaveCount(0)
-      await page.screenshot({ path: `${DIRECTORY}/talk-from-chart-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-from-chart-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
       await page.goto(`/people?theme=${theme}`)
       const peopleLink = page.getByRole('link', { name: 'Talk to Backend' })
       await expect(peopleLink).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/talk-from-people-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-from-people-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
       await peopleLink.click()
       await expect(page).toHaveURL(/\/talk\/acme\/app\/swe-1$/)

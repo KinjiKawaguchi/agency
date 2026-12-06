@@ -1,22 +1,11 @@
 name: android-client
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-client.yml'
-      - 'android/*.gradle.kts'
-      - 'android/gradle.properties'
-      - 'android/gradle/**'
-      - 'android/gradlew*'
-      - 'android/tools/*gradle*'
-      - 'android/client/**'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/label-hidden-chars.json'
   push:
     branches: [main]
     paths:
       - '.github/workflows/android-client.yml'
+      - '.github/actions/**'
       - 'android/*.gradle.kts'
       - 'android/gradle.properties'
       - 'android/gradle/**'
@@ -41,6 +30,7 @@ concurrency:
 
 jobs:
   kotlin-client:
+    # Gradle fetches dependencies from Maven Central while the job runs, and Central answers 429 to freccia's one address: the job stays on a hosted runner (docs/ci-runners.md).
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -53,12 +43,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
-          cache-dependency-path: |
-            android/*.gradle.kts
-            android/gradle.properties
-            android/gradle/wrapper/gradle-wrapper.properties
-            android/client/build.gradle.kts
+      # A run of main saves the Gradle caches and every other run restores them: the cache that setup-java keeps (`cache: gradle`) is saved by each pull request's
+      # merge ref, 317 MB each, and filled the repository's 10 GB (agency#2400).
+      - name: Cache the Gradle dependencies and wrapper
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-client-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/client/build.gradle.kts') }}
+          restore-keys: |
+            android-client-gradle-${{ runner.os }}-${{ runner.arch }}-
       - name: Test dependency retry and recover from a forced HTTP 503
         run: |
           python3 android/tools/test_gradle_retry.py

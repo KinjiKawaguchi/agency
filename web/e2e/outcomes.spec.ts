@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 
@@ -31,10 +31,10 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await page.goto(`/outcomes?theme=${theme}`)
     await expect(page.getByRole('heading', { level: 1, name: 'Outcomes' })).toBeVisible()
     await expect(page.getByRole('article', { name: 'Monthly revenue' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2, name: 'Readings' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: 'Readings' })).toBeVisible()
     await expect(page.getByRole('article', { name: 'Monthly revenue' }).getByText('Cost on the same days')).toBeVisible()
     await expect(page.getByText('Too early: a change needs 14 days to show. It can be read from Dec 4.')).toBeVisible()
-    await page.screenshot({ path: `${DIRECTORY}/outcomes-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/outcomes-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
@@ -53,7 +53,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await expect(form.getByRole('alert')).toContainText('The number must be written with digits')
     await form.getByLabel('Number').fill('1400000')
     await form.getByLabel('Note (optional)').fill('Month closed')
-    await page.screenshot({ path: `${DIRECTORY}/outcomes-enter-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/outcomes-enter-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     await form.getByRole('button', { name: 'Save' }).click()
     await expect(revenue.locator('.oc-value')).toHaveText('¥1,400,000')
     await revenue.getByRole('button', { name: 'Show history' }).click()

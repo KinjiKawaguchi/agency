@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode } from './helpers'
+import { resetNode, screenshot } from './helpers'
 
 // The installed-app pieces, in a real browser against the built client under the node's security headers: the
 // manifest and the worker are served as what they are, the worker takes control, and it keeps built files and nothing else.
@@ -106,7 +106,7 @@ for (const theme of ['light', 'dark'] as const) {
       window.dispatchEvent(event)
     })
     await expect(page.getByRole('button', { name: 'Install Agency' })).toBeVisible()
-    await page.screenshot({ path: `e2e-screenshots/install-card-${theme}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `e2e-screenshots/install-card-${theme}.png`, fullPage: true, animations: 'disabled' })
     await page.getByRole('button', { name: 'Install Agency' }).click()
     await expect(page.getByRole('button', { name: 'Install Agency' })).toHaveCount(0)
   })

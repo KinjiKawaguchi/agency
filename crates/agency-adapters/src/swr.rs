@@ -169,6 +169,8 @@ impl<T: Clone + Send + 'static> Swr<T> {
 
     /// The answer for `team`: a young one as it is; an old one at once, with a refresh started; and, only
     /// with nothing usable in memory, one from a run that this read waits for (or joins, if one is in flight).
+    /// That run is a task of its own, so a reader that stops waiting (a list that gives up on a slow team) does
+    /// not cancel it: its answer is kept for the next read.
     pub async fn get(&self, team: &HostedTeam, run: Run<T>) -> Result<T, RuntimeError> {
         let slot = self.slot(team);
         match slot.look(self.fresh, self.max_stale) {
@@ -183,11 +185,20 @@ impl<T: Clone + Send + 'static> Swr<T> {
             }
             Look::Nothing => self.count(|counts| counts.cold += 1),
         }
-        let _flight = slot.flight.lock().await;
-        if let Look::Fresh(answer) = slot.look(self.fresh, self.max_stale) {
-            return answer;
-        }
-        slot.run_and_keep(&run, self.max_stale).await
+        let (fresh, max_stale) = (self.fresh, self.max_stale);
+        let joined = tokio::spawn(async move {
+            let _flight = slot.flight.clone().lock_owned().await;
+            if let Look::Fresh(answer) = slot.look(fresh, max_stale) {
+                return answer;
+            }
+            slot.run_and_keep(&run, max_stale).await
+        });
+        joined.await.unwrap_or_else(|_| {
+            Err(RuntimeError {
+                status: 500,
+                message: "the read of the team's runtime stopped".into(),
+            })
+        })
     }
 
     /// Drops what is kept for `team` after a decision, and starts a run at once, so the read that follows
@@ -202,5 +213,52 @@ impl<T: Clone + Send + 'static> Swr<T> {
             let _flight = flight.lock().await;
             let _ = slot.run_and_keep(&run, max_stale).await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_core::config::RuntimeCommand;
+
+    fn team() -> HostedTeam {
+        let id = |raw: &str| Id::parse(raw).unwrap();
+        HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec!["/nonexistent".into()]),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_cold_read_given_up_on_still_keeps_its_answer_for_the_next_read() {
+        let swr: Swr<u32> = Swr::new(Duration::from_secs(60), Duration::from_secs(600));
+        let release = Arc::new(tokio::sync::Notify::new());
+        let runs = Arc::new(AtomicU64::new(0));
+        let run: Run<u32> = {
+            let (release, runs) = (release.clone(), runs.clone());
+            Arc::new(move || {
+                let (release, runs) = (release.clone(), runs.clone());
+                Box::pin(async move {
+                    runs.fetch_add(1, Ordering::SeqCst);
+                    release.notified().await;
+                    Ok(7)
+                })
+            })
+        };
+        let given_up =
+            tokio::time::timeout(Duration::from_millis(50), swr.get(&team(), run.clone())).await;
+        assert!(given_up.is_err(), "the run waits to be released");
+        release.notify_one();
+        let next = tokio::time::timeout(Duration::from_secs(5), swr.get(&team(), run))
+            .await
+            .expect("the next read is answered");
+        assert_eq!(next.unwrap(), 7);
+        assert_eq!(
+            runs.load(Ordering::SeqCst),
+            1,
+            "the next read has the answer of the run given up on, not a run of its own"
+        );
     }
 }

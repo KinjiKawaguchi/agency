@@ -4,12 +4,22 @@ plugins {
 }
 
 val nativeOutput = rootProject.layout.buildDirectory.dir("../protocol-native")
-val buildProtocol = tasks.register<Exec>("buildProtocol") {
+fun Exec.buildsProtocol(part: String) {
     inputs.files(rootProject.file("../Cargo.toml"), rootProject.file("../Cargo.lock"))
     inputs.files(rootProject.fileTree("../crates/agency-client-protocol"), rootProject.fileTree("../crates/agency-proto"))
     inputs.file(rootProject.file("tools/native_protocol.py"))
-    outputs.dir(nativeOutput)
-    commandLine("python3", rootProject.file("tools/native_protocol.py"), nativeOutput.get().asFile)
+    commandLine("python3", rootProject.file("tools/native_protocol.py"), nativeOutput.get().asFile, part)
+}
+// What compiling and the JVM tests need: the Kotlin generated from the library, and the library for this machine that the tests load.
+val generateProtocol = tasks.register<Exec>("generateProtocol") {
+    buildsProtocol("host")
+    outputs.dir(nativeOutput.map { it.dir("generated") })
+    outputs.dir(nativeOutput.map { it.dir("host-libs") })
+}
+// The two Android libraries an APK packs, built with the NDK: a build that only compiles and tests does not wait for them.
+val buildProtocolLibraries = tasks.register<Exec>("buildProtocolLibraries") {
+    buildsProtocol("android")
+    outputs.dir(nativeOutput.map { it.dir("jniLibs") })
 }
 
 android {
@@ -19,14 +29,16 @@ android {
     ndkVersion = "28.2.13676358"
     defaultConfig { minSdk = 26; consumerProguardFiles("consumer-rules.pro") }
     sourceSets.getByName("main") {
-        java.srcDir(nativeOutput.map { it.dir("generated") })
-        jniLibs.srcDir(nativeOutput.map { it.dir("jniLibs") })
+        java.srcDir(generateProtocol.map { nativeOutput.get().dir("generated") })
+        jniLibs.srcDir(buildProtocolLibraries.map { nativeOutput.get().dir("jniLibs") })
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-tasks.named("preBuild") { dependsOn(buildProtocol) }
+tasks.named("preBuild") { dependsOn(generateProtocol) }
+// The Android plugin does not take the task from a source directory of native libraries: the task that reads them waits for it by name.
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }.configureEach { dependsOn(buildProtocolLibraries) }
 kotlin { jvmToolchain(17) }
 dependencies { implementation("net.java.dev.jna:jna:5.19.1@aar") }

@@ -9,6 +9,9 @@ struct UnitStateTab: View {
     let rows: [AgentRow]
     /// The teams are still being read: an agent with no reading yet is not one that has none.
     let isReading: Bool
+    /// The conversation with an org agent (`ChartMember.id`) when the node lists one, which the talk icon at the end of the row opens.
+    let talkAgent: (String) -> TalkableAgent?
+    let onTalk: (TalkableAgent) -> Void
 
     var body: some View {
         ScrollView {
@@ -20,7 +23,7 @@ struct UnitStateTab: View {
                         Text(Ja.UnitState.Agents.none).font(.subheadline).foregroundStyle(.secondary).wrapping()
                     } else {
                         ForEach(rows) { row in
-                            AgentStateRow(row: row, line: UnitAgentList.line(of: row, isReading: isReading))
+                            AgentStateRow(row: row, line: UnitAgentList.line(of: row, isReading: isReading), talk: talkAgent(row.member.id), onTalk: onTalk)
                         }
                     }
                 }
@@ -32,43 +35,45 @@ struct UnitStateTab: View {
     }
 }
 
-/// One agent: the icon with its state mark, the name, and the line that says what they are doing and since when, and the line the team's runtime gives.
+/// One agent: the icon with its state mark (its name for a screen reader says the state), the name, how long ago in the fewest words for what is working or idle (the time it
+/// began is its help and its label), the line the team's runtime gives, and at the end the talk icon when the node lists a conversation with them.
 struct AgentStateRow: View {
     let row: AgentRow
     let line: AgentStateLine
+    let talk: TalkableAgent?
+    let onTalk: (TalkableAgent) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .center, spacing: 10) {
             icon
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.member.label).font(.subheadline.weight(.semibold)).wrapping()
-                stateLine
-                if let note = row.reading?.note, !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).wrapping() }
+                HStack(spacing: 6) {
+                    Text(row.member.label).font(.subheadline.weight(.semibold)).wrapping()
+                    if let since = UnitAgentList.shownSince(line) { time(since) }
+                }
+                if case .reading = line { SkeletonLines(lines: 1) }
+                if case .unreadable = line { Text(Ja.UnitState.Agents.unreadable).font(.subheadline).foregroundStyle(.secondary) }
+                if let note = row.reading?.note, !note.isEmpty { AuthoredText(text: note).font(.caption).foregroundStyle(.secondary).wrapping() }
+            }
+            Spacer(minLength: 0)
+            if let talk {
+                IconButton(name: .chat) { onTalk(talk) }
+                    .accessibilityLabel(Ja.Talk.talkToAgent(row.member.label))
             }
         }
         .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func time(_ since: Date) -> some View {
+        Text(Ago.short(from: since, now: Date())).font(.caption).foregroundStyle(.secondary)
+            .help(Ja.UnitState.Agents.since(JaFormat.dateTime(since)))
+            .accessibilityLabel(Ja.UnitState.Agents.since(JaFormat.dateTime(since)))
     }
 
     @ViewBuilder
     private var icon: some View {
         if case .state(let state, _) = line { MarkedIcon(name: .agent, state: state.mark) } else { Icon(.agent).accessibilityLabel(Ja.Icon.word(.agent)) }
-    }
-
-    @ViewBuilder
-    private var stateLine: some View {
-        switch line {
-        case .state(let state, let since):
-            HStack(spacing: 4) {
-                Text(Ja.UnitState.state(state)).font(.subheadline).foregroundStyle(state == .working ? Color.green : Color.primary)
-                if let since { Text(Ja.UnitState.Agents.since(JaFormat.clock(since))).font(.caption).foregroundStyle(.secondary) }
-            }
-        case .reading:
-            // The state is the variable part: only it is a bar, the name above it is known.
-            SkeletonLines(lines: 1)
-        case .unreadable:
-            Text(Ja.UnitState.Agents.unreadable).font(.subheadline).foregroundStyle(.secondary)
-        }
     }
 }
 #endif

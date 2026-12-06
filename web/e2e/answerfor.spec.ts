@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -29,7 +29,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('option', { name: /Add a second frontend agent/ }).click()
       await expect(page.getByRole('heading', { level: 2, name: 'Add a second frontend agent' }).locator('..').getByText('Answer for Erin (outside counsel)')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/answerfor-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/answerfor-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }

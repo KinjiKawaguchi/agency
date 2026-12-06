@@ -38,6 +38,11 @@ public enum DevicePublicKey: Equatable, Sendable {
         }
     }
 
+    /// The key CryptoKit holds: it is a point on the curve already, so there is nothing to refuse.
+    public init(p256 key: P256.Signing.PublicKey) {
+        self = .p256(key.x963Representation)
+    }
+
     public init(p256X963 bytes: Data) throws {
         try self.init(string: Self.p256Prefix + bytes.base64EncodedString())
     }
@@ -114,8 +119,7 @@ public struct SoftwareP256Signer: DeviceSigner {
 
     public init(key: P256.Signing.PrivateKey) {
         rawPrivateKey = key.rawRepresentation
-        // A key CryptoKit made is always a valid point.
-        publicKey = try! DevicePublicKey(p256X963: key.publicKey.x963Representation)
+        publicKey = DevicePublicKey(p256: key.publicKey)
     }
 
     public init(rawPrivateKey: Data) throws {

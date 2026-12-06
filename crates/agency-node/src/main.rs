@@ -10,11 +10,13 @@ mod decide_cli;
 mod decisions_cli;
 mod dept_cli;
 mod device_cli;
+mod diagnostics_cli;
 mod directory_cli;
 mod funding_cli;
 mod funding_members;
 mod init_cli;
 mod invite_cli;
+mod key_file;
 mod kpi_cli;
 mod logs_cli;
 mod mcp_cli;
@@ -150,6 +152,8 @@ enum Command {
     AgentMessageRecord(agent_message_record_cli::AgentMessageRecordArgs),
     /// Prints the node's log (logs/node.jsonl and the closed files), oldest first, filtered; reads no key and needs no running node
     Logs(logs_cli::LogsArgs),
+    /// Prints the last crashes and hangs the owner's apps reported to this node, oldest first; reads no key and needs no running node
+    Diagnostics(diagnostics_cli::DiagnosticsArgs),
     /// Prints the node's own measurements (how long routes and calls take) as a table, from the files in the data directory; reads no key and needs no running node
     Metrics(metrics_cli::MetricsArgs),
     Progress(progress_cli::Progress),
@@ -217,6 +221,9 @@ async fn run(cli: Cli) -> Result<()> {
     if let Command::Metrics(args) = &cli.command {
         return metrics_cli::run(&data, args);
     }
+    if let Command::Diagnostics(args) = &cli.command {
+        return diagnostics_cli::run(&data, args);
+    }
     if let Command::Export(args) = &cli.command {
         if let Some(dir) = args.only_verifies() {
             return agency_node::export::verify_dir(dir);
@@ -232,6 +239,7 @@ async fn run(cli: Cli) -> Result<()> {
         | Command::AgentMessageRecord(_)
         | Command::AgentKey { .. }
         | Command::Metrics(_)
+        | Command::Diagnostics(_)
         | Command::Progress(_)
         | Command::PlanSuggest(_)
         | Command::Mcp(_) => {

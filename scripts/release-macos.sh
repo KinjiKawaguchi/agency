@@ -35,7 +35,7 @@ case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) fail "$tag is not a version tag such
 tag_commit="$(git rev-parse -q --verify "refs/tags/$tag^{commit}")" || fail "there is no tag $tag here; run: git fetch --tags"
 [ "$(git rev-parse HEAD)" = "$tag_commit" ] || fail "this checkout is not at $tag; run: git checkout $tag"
 [ -z "$(git status --porcelain)" ] || fail "the working tree has changes; the binary must be built from the tag as it is"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)"
 [ "v$version" = "$tag" ] || fail "Cargo.toml says version $version, not ${tag#v}"
 gh release view "$tag" >/dev/null || fail "there is no GitHub Release for $tag yet; merge the release pull request first"
 

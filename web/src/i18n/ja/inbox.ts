@@ -4,7 +4,6 @@ import type { Messages } from '../en'
 
 export const inbox: Messages['desk']['inbox'] = {
   title: 'インボックス',
-  summary: (requests, waiting) => `あなた宛てのリクエストが ${requests} 件あります。メンバー ${waiting} 人が返信を待っています。`,
   search: 'リクエストを検索',
   filter: '絞り込み',
   kindsLabel: '種類',
@@ -104,7 +103,7 @@ export const inbox: Messages['desk']['inbox'] = {
     commentOnly: 'コメントだけを送ります。',
     chose: (choice) => `「${choice}」を選びました。`,
     note: (text) => `補足: ${text}`,
-    hint: 'このブラウザで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、最初の 1 回だけ出ます。',
+    hint: 'このブラウザで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。',
     skip: '次回から、この確認を表示しない（設定でいつでも戻せます）',
     send: '署名して送る',
     cancel: 'やめる',
@@ -122,6 +121,10 @@ export const inbox: Messages['desk']['inbox'] = {
     retryingNow: 'まだ送れていません。まもなく再送します。',
     refusedLead: 'ノードが決定を受け付けませんでした。',
     discardNote: '破棄すると、書いた内容つきでリクエストが一覧に戻ります。',
+    notReached: 'ホームノードに届きません。',
+    expired: '署名から 7 日を過ぎています。破棄して、もう一度決めてください。',
+    unconfirmed: '送信の結果を確認できませんでした。届いている場合があります。届いていたときは、もう一度決めても、受け付けられません。',
+    signInEnded: 'サインインが切れています。サインインし直すと、この決定を送ります。',
   },
   settings: {
     title: '決める前の確認',

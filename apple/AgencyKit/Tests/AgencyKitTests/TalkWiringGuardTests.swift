@@ -48,7 +48,8 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await store.sendAgain(id)", "send again sends the same signed message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "store.discard($0)", "discard lets go of the message"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "TalkAccess.resolve(agent, deviceCustody: kit.deviceCustody)", "the composer is by the key and the node's custody"),
-        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "Text(verbatim: text).font(.body).multilineTextAlignment(.leading)", "a reply is drawn as plain text: never read as Markdown, so that no link in it is drawn or tappable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "AuthoredText(text: text).font(.body).multilineTextAlignment(.leading)", "a reply's words go through AuthoredText: never read as Markdown, links only as LinkedText allows, selectable"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "Pasteboard.copy(words)", "a whole message is copied from its menu, as written"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "case .item(.held(_, let at, _)): reply(at.date) { held }", "a held reply says in words that it was held"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", "MessageRow( entry: entry, agent: store.label, line: store.stateLine(of: entry), isBusy: store.isSigning,", "the thread's buttons know that a message is being signed"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", ".buttonStyle(.bordered) .font(.subheadline) .disabled(isBusy)", "and wait for it: nothing is sent or put in the composer meanwhile"),
@@ -64,7 +65,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Text(Ja.Talk.missing(org: $0.org, team: $0.team))", "the teams that could not be read are named under the notice"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "if store.saysNobodyTakesMessages {", "\"no agent takes messages\" is said only when every team was read"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "let shown = TalkList.filtered(store.agents, by: filter)", "the rows are the model's: what the words and the teams leave"),
-        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "TalkListHead(agents: store.agents, shown: shown, filter: $filter, showsCounts: store.unavailable.isEmpty)", "the numbers are left out while a team could not be read: its agents are not in the list, so they would be a floor that looks like the count"),
+        ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)", "the numbers are left out while a team could not be read: its agents are not in the list, so they would be a floor that looks like the count"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", "Face(label: agent.label, kind: .agent, presence: words.presence)", "a row's face has the ring of the state its team gives, and none for a state it does not give"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".accessibilityLabel(words.spoken)", "a screen reader says the name, team, state, a reply awaited and the last move, not the ring alone"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkListHead.swift", "if showsCounts { counts }", "the head counts only when the list is whole"),
@@ -73,7 +74,7 @@ struct TalkWiringGuardTests {
         ("Shared/Shell/ShellScreen.swift", "if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }", "the link is offered only once the page of units is, and leads to the router's unit"),
         ("Shared/Shell/ShellScreen.swift", "seeInOrg: seeInOrg", "the talk is given the link"),
         ("Shared/Shell/ShellScreen.swift", "unitToOpen: Bindable(model.router).unitToOpen,", "the organization screen is given the unit it is asked to open on"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "UnitsPage(store: orgChart, tickets: tickets, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)", "the page of units takes the unit the link names"),
+        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry, toOpen: $unitToOpen, onSignInAgain: onSignInAgain)", "the page of units takes the unit the link names"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "set: { unitToOpen = nil; page = $0 }", "the viewer's own choice of a page forgets a link that was not taken"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationThread.swift", ".notice(Theme.warning)", "an agent that is not running is a notice with a rule at its left, not a box"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "EntryDivider(isDashed: isKept)", "an entry kept on this device has a dashed line under it"),
@@ -89,13 +90,7 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/TalkPage.swift", ".accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)", "a screen reader hears that the row is the open one"),
         ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "return talk.entry { onOpenConversation(ConversationRoute(org: $0.org, team: $0.team, talkWith: $0.talkWith)) }", "a card's button shows the conversation in the talk entry"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", ".task { await talk.store.refresh() }", "the list is read when the entry opens"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "OrgChartPage(store: orgChart, talk: talkEntry,", "the chart is given the talk"),
-        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "PeoplePage(store: people, talk: talkEntry,", "the participants are given the talk"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/OrgChartScreen.swift", "talking: talk.flatMap { entry in org.map { ChartTalking(entry: entry, org: $0) } }", "the chart of one org, and of each org among all, knows who it can talk to"),
-        ("AgencyKit/Sources/AgencyUI/OrgChart/PeopleChartView.swift", "TalkToButton(agentLabel: node.member.label) { talking.entry.open(target) }", "the button on an agent's card opens"),
-        ("AgencyKit/Sources/AgencyUI/People/PeopleContent.swift", "talkTarget: talk?.target(org: section.team.view.org, team: section.team.view.team, talkWith: card.person.talkTarget)", "a participant's card is given its conversation"),
-        ("AgencyKit/Sources/AgencyUI/People/PeopleContent.swift", "onTalk: talk?.open", "and what opening does"),
-        ("AgencyKit/Sources/AgencyUI/People/ParticipantCardView.swift", "if let talkTarget, let onTalk { TalkToButton(agentLabel: card.person.label) { onTalk(talkTarget) }", "the participant's button is drawn only with a conversation, and opens it"),
+        ("AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift", "UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: talkEntry,", "the page of units is given the talk, so that a member of a unit offers \"Talk to\""),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", ".disabled(store.isSigning)", "the field cannot be typed in while Face ID is asked: `send()` clears the draft once the message is kept, and words typed meanwhile would go with it"),
         ("AgencyKit/Sources/AgencyUI/Talk/Composer.swift", ".disabled(!store.canSend)", "the button sends only what `canSend` says"),
         ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "await outbox.flush() await store.refresh()", "a conversation sends what is kept and due before it reads, so that the thread says what the node holds after it"),
@@ -131,8 +126,8 @@ struct TalkWiringGuardTests {
         #expect(Self.missing(in: files).isEmpty, Comment(rawValue: Self.missing(in: files).joined(separator: "\n")))
     }
 
-    /// What no source of the talk screens may hold: a reply is the agent's own words, shown as plain text. A string that is read as Markdown draws a link
-    /// in it and makes it tappable, and a key is looked up in the app's strings instead of shown as it is.
+    /// What no source of the talk screens may hold: a reply is the agent's own words, shown as written. A string that is read as Markdown makes its own links
+    /// (`LinkedText` is the one place that decides what is a link), and a key is looked up in the app's strings instead of shown as it is.
     static let forbidden = ["LocalizedStringKey", "AttributedString(markdown", "Text(.init("]
 
     static func hasForbidden(_ code: String) -> [String] { forbidden.filter { code.contains($0) } }

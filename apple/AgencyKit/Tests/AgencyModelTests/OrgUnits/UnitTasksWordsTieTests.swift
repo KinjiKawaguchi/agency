@@ -24,7 +24,7 @@ struct UnitTasksWordsTieTests {
         typealias W = Ja.UnitTasks.Filters
         let list: [Pair] = [
             ("filters.label", [], W.label), ("filters.priority", [], W.priority), ("filters.assignee", [], W.assignee), ("filters.project", [], W.project),
-            ("filters.all", [], W.all), ("filters.unassigned", [], W.unassigned), ("filters.noProject", [], W.noProject), ("filters.remove", [], W.remove),
+            ("filters.unassigned", [], W.unassigned), ("filters.noProject", [], W.noProject), ("filters.remove", [], W.remove),
         ]
         return list
     }
@@ -49,7 +49,7 @@ struct UnitTasksWordsTieTests {
             ("detail.back", [], W.back), ("detail.backTo", ["タスク"], W.backTo("タスク")), ("detail.textOnBoard", [], W.textOnBoard), ("detail.properties", [], W.properties),
             ("detail.state", [], W.state), ("detail.priority", [], W.priority), ("detail.assignee", [], W.assignee), ("detail.project", [], W.project), ("detail.none", [], W.none),
             ("detail.team", [], W.team), ("detail.points", [], W.points), ("detail.pullRequests", [], W.pullRequests), ("detail.openPullRequests", ["3"], W.openPullRequests("3")),
-            ("detail.noPullRequests", [], W.noPullRequests), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
+            ("detail.noPullRequests", [], W.noPullRequests), ("detail.cannotChange", [], W.cannotChange), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
         ]
         return list
     }
@@ -82,16 +82,18 @@ struct UnitTasksWordsTieTests {
         }
     }
 
-    /// The web's words of the board, the details, the new task and the choice of view: the app has none of those screens yet, and the slice that builds each compares its words here.
+    /// The web's words of the board, the details, the new task and the choice of view: the app has none of those screens yet, and the slice that builds each compares its words here. The same goes for the words of the web's filter chips, which the app's menus do not draw.
     private static let notBuiltYet: Set<String> = [
         "board.label",
         "board.more",
         "detail.activity",
         "detail.activityCut",
+        "detail.activityNotReported",
         "detail.activityUnavailable",
         "detail.aim",
         "detail.aimUnread",
-        "detail.cannotChange",
+        "detail.clear",
+        "detail.clearToProject",
         "detail.event.itemAdded.else",
         "detail.event.itemAdded.if",
         "detail.event.prMerged.else",
@@ -104,10 +106,17 @@ struct UnitTasksWordsTieTests {
         "detail.noAim",
         "detail.noTargetOf",
         "detail.noTasks",
+        "detail.notHandedOut",
         "detail.progress",
         "detail.progressEnd",
         "detail.readAgain",
         "detail.tally",
+        "filters.applied",
+        "filters.assigneeOf",
+        "filters.clearAll",
+        "filters.drop",
+        "filters.projectOf",
+        "filters.withCount",
         "newTask.cancel",
         "newTask.count",
         "newTask.create",

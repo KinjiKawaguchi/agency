@@ -134,3 +134,15 @@ pub fn plugin_vectors() -> Value {
         "rules": rule_states(),
     })
 }
+
+/// `pluginKeptKey` of the vectors: a key that a text holds only once it is made printable (a tab becomes the key's
+/// `?`). The tripwire looks at what would be kept as well as at what was read, so the answer is bad.
+pub fn plugin_kept_key() -> Value {
+    const KEPT_KEY: &str = "abcd?efgh";
+    let raw = r#"{"parts":[{"type":"source","text":"see abcd\tefgh"}],"measures":[]}"#;
+    let result = match read_answer(raw.as_bytes(), &[KEPT_KEY]) {
+        Ok(answer) => json!({ "read": answer }),
+        Err(bad) => json!({ "bad": word(&bad) }),
+    };
+    json!({ "key": KEPT_KEY, "answer": raw, "result": result })
+}

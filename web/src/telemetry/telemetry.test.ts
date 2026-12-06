@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { REPORT_EVERY_MS } from './reporter'
 import { createTelemetry } from './telemetry'
 

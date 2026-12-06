@@ -221,6 +221,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .federation
         .check(&config.url)
         .map_err(anyhow::Error::msg)?;
+    agency_core::config::check_plugins(&config.plugins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
     // A team's talk setting that is wrong turns messages off for that team only; the node starts and says why.
     for problem in config
@@ -447,6 +448,13 @@ impl Opened {
     ) -> anyhow::Result<Router> {
         // A node that answers requests never waits on a command's lock of an org's versions.
         self.node.serves();
+        // A node that serves counts the uses of the deprecated app handoff from now on (`agency status` shows them).
+        if let Err(error) = agency_core::deprecated_handoffs::start_counting(&self.node) {
+            self.logger.warn(
+                "start",
+                &format!("the deprecated handoffs are not counted: {error}"),
+            );
+        }
         let access = self.access()?;
         let is_public = access.is_some();
         let api = ClientApi {
@@ -461,6 +469,9 @@ impl Opened {
             client_notes: Default::default(),
             handoff: handoff::Codes::default(),
             claim_attempts: Default::default(),
+            diagnostics: Arc::new(agency_adapters::diagnostics::FileDiagnostics::new(
+                &self.data_dir,
+            )),
         };
         let refusals = RefusalLog::new(self.logger.sink(LogLevel::Warn, "refused"));
         let app = server::router_with_log(self.node.clone(), refusals)

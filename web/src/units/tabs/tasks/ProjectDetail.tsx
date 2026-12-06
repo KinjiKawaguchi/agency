@@ -56,7 +56,7 @@ export function ProjectDetail({ org, chart, unit, project, tasks, teamName, team
             <StateIcon state={epic.status} /> {t.unitTasks.states[epic.status]}
           </Property>
           <Property name={text.priority}>
-            <PriorityRow org={org} team={project.team} ticket={epic} />
+            <PriorityRow org={org} team={project.team} ticket={epic} isInProject={false} />
           </Property>
           <Property name={text.lead}>
             <span className="ut-tag">{epic.assignee ?? t.unitTasks.row.unassigned}</span>

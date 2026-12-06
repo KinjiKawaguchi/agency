@@ -31,13 +31,6 @@ impl Words {
         }
     }
 
-    pub fn summary(self, requests: &str, waiting: &str) -> String {
-        match self {
-            Self::English => format!("Requests for you: {requests}. Participants waiting for a reply: {waiting}."),
-            Self::Japanese => format!("あなた宛てのリクエストが {requests} 件あります。メンバー {waiting} 人が返信を待っています。"),
-        }
-    }
-
     pub fn root_add_member(self, label: &str, member: &str) -> String {
         match self {
             Self::English => format!("Add member {label} ({member})"),
@@ -77,6 +70,20 @@ impl Words {
         match self {
             Self::English => format!("Read the document (about {characters} characters)"),
             Self::Japanese => format!("文書を読む（約 {characters} 文字）"),
+        }
+    }
+
+    pub fn caution(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s caution"),
+            Self::Japanese => format!("{author} の注意"),
+        }
+    }
+
+    pub fn mock(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s mock"),
+            Self::Japanese => format!("{author} のモック"),
         }
     }
 
