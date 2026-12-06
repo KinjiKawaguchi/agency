@@ -259,10 +259,13 @@ fetch FAKE_HTTP_ERROR=1
 mentions "the tool is fetched over https, pinned by version" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/" "$(cat "$work/curl.log")"
 mentions "the failing HTTP status is an error" "--fail-with-body" "$(cat "$work/curl.log")"
 mentions "only https" "--proto =https" "$(cat "$work/curl.log")"
-printf '#!/bin/sh\nexit 0\n' > "$work/shims/sha256sum"
+# A sha256sum that reads the whole list it is given, as the real one does, keeps it, and says every file in it matches.
+printf '#!/bin/sh\ncat >> "%s"\nexit 0\n' "$work/sha256sum.list" > "$work/shims/sha256sum"
 chmod +x "$work/shims/sha256sum"
 fetch FAKE_BODY="a tool"
 expect "a download that matches its pin is kept" "$status" 0
+pins="$(sed -n 's/^tool_sha256=\(.*\)$/\1  appimagetool/p; s/^runtime_sha256=\(.*\)$/\1  runtime-x86_64/p' "$src/fetch-appimage-tools.sh")"
+expect "each file is checked against its own pin" "$(cat "$work/sha256sum.list")" "$pins"
 [ -x "$work/tools/appimagetool" ] || fail "the tool is not executable"
 [ -f "$work/tools/runtime-x86_64" ] || fail "the runtime is not written"
 rm "$work/shims/sha256sum"
