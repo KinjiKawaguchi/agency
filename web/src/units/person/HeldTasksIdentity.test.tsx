@@ -2,6 +2,9 @@ import { screen, waitFor } from '@testing-library/react'
 import { createApiClient } from '../../api/client'
 import { renderApp, currentQueryClient } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
+import { warmUnitPages } from '../../test/warmPages'
+
+beforeAll(warmUnitPages)
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -19,10 +22,11 @@ describe('the tasks an agent holds, when the teams that name it are not all read
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient(request => /\/teams\/[^/]+\/view$/.test(new URL(request.url).pathname) ? Promise.resolve(json({ error: 'The board is unavailable.' }, 503)) : node.handle(request))
     renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
-    const section = await screen.findByRole('region', { name: 'Tasks they hold' })
-    await waitFor(() => expect(section.querySelector('.skeleton')).toBeNull())
+    // The region is the bar of the loading code first and another element once drawn: it is asked for again at each try.
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('could not be read, so what they hold there is not known.'))
+    const section = screen.getByRole('region', { name: 'Tasks they hold' })
+    expect(section.querySelector('.skeleton')).toBeNull()
     expect(section).not.toHaveTextContent('Their tasks cannot be found, because no team names them.')
-    expect(section).toHaveTextContent('could not be read, so what they hold there is not known.')
   })
 })
 
