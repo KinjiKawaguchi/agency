@@ -161,6 +161,52 @@ struct PairingStoreTests {
         #expect(store.status == .waiting(code: "a652-124a-fda7", approval: .fromDevices(labels: ["MacBook", "iPad"])))
     }
 
+    /// The account's orgs, each with the devices it holds: `("acme", "d-1", "MacBook", key)`; an org with no device is `("beta", nil, ...)`.
+    private func listOfOrgs(_ orgs: [(org: String, devices: [(id: String, label: String, key: String)])], requests: [String] = []) -> Result<DeviceList, Error> {
+        let body = orgs.map { entry in
+            #"{"org":"\#(entry.org)","devices":[\#(entry.devices.map { #"{"addedAt":"2026-11-24T12:00:00Z","id":"\#($0.id)","label":"\#($0.label)","publicKey":"\#($0.key)"}"# }.joined(separator: ","))]}"#
+        }
+        let reqs = requests.map { #"{"deviceId":"d-r","label":"iPhone","pairingCode":"a652-124a-fda7","publicKey":"\#($0)","requestedAt":"2026-11-24T12:00:00Z"}"# }
+        return .success(try! JSONDecoder().decode(DeviceList.self, from: Data(#"{"orgs":[\#(body.joined(separator: ","))],"requests":[\#(reqs.joined(separator: ","))]}"#.utf8)))
+    }
+
+    @Test("a key that is a device of some orgs and not of others is ready, and names the orgs that lack it")
+    func lackingOrgs() async {
+        let client = FakeClient(list: listOfOrgs([
+            ("acme", [("d-me", "iPhone", key.string), ("d-mac", "MacBook", "k-mac")]), ("beta", [("d-mac-b", "MacBook", "k-mac")]), ("gamma", []),
+        ]))
+        let store = store(client)
+        await store.refresh()
+        #expect(store.status == .ready(orgs: ["acme"]))
+        #expect(store.lacking?.orgs == ["beta", "gamma"])
+        #expect(store.lacking?.isAsked == false)
+        #expect(store.lacking?.approval == .fromDevices(labels: ["MacBook"]), "approval is from the devices of the lacking orgs")
+    }
+
+    @Test("a key that is in every org lacks nothing, and one that is in none has no lacking orgs to name")
+    func nothingLacking() async {
+        let everywhere = store(FakeClient(list: listOfOrgs([("acme", [("d-me", "iPhone", key.string)]), ("beta", [("d-me", "iPhone", key.string)])])))
+        await everywhere.refresh()
+        #expect(everywhere.status == .ready(orgs: ["acme", "beta"]) && everywhere.lacking == nil)
+        let none = store(FakeClient(list: listOfOrgs([("acme", [("d-x", "Mac", "k-x")])])))
+        await none.refresh()
+        #expect(none.status == .notRequested && none.lacking == nil)
+    }
+
+    @Test("asking for the missing orgs keeps the key ready and marks the request as asked; a lacking org with no device is approved at the node")
+    func asksForTheMissing() async {
+        let ready = listOfOrgs([("acme", [("d-me", "iPhone", key.string)]), ("beta", [])])
+        let asked = listOfOrgs([("acme", [("d-me", "iPhone", key.string)]), ("beta", [])], requests: [key.string])
+        let client = FakeClient(list: ready)
+        let store = store(client)
+        await store.refresh()
+        client.list = asked
+        await store.requestAdd()
+        #expect(client.requests.map(\.key) == [key.string])
+        #expect(store.status == .ready(orgs: ["acme"]), "a phone that is a device somewhere stays one while it asks")
+        #expect(store.lacking == PairingStore.Lacking(orgs: ["beta"], isAsked: true, approval: .atTheNode(command: PairingStore.defaultCommand)))
+    }
+
     @Test("with no device in any org, approval is at the node's machine with the command")
     func approvalAtNode() async {
         let client = FakeClient(list: list(devices: [("acme", key.string)].filter { _ in false }, requests: [key.string]))
