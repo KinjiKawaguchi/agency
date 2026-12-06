@@ -55,11 +55,11 @@ pub struct Withdrawn {
     pub held_join: Option<String>,
 }
 
-/// The joins of `org` that wait for the owner's signature, each with the digest of the invite it used.
-fn held_joins(node: &Node, org: &Id) -> Result<Vec<(String, String)>> {
+/// The joins that wait for the owner's signature, each with the digest of the invite it used (a code is one invite's,
+/// whichever org it is for).
+fn held_joins(node: &Node) -> Result<Vec<(String, String)>> {
     Ok(waiting(node)?
         .into_iter()
-        .filter(|held| &held.org == org)
         .filter_map(|held| match &held.change {
             RootChange::Join { request } => {
                 Some((code_digest(&request.body.code), held.id.clone()))
@@ -95,7 +95,7 @@ pub async fn withdraw_invite(node: &Node, org: &Id, which: &str) -> Result<Withd
         ));
     }
     let _guard = node.write_lock().lock().await;
-    let held = held_joins(node, org)?;
+    let held = held_joins(node)?;
     let digest = digest_named(node, org, which, &held)?;
     let mut record = node
         .store()

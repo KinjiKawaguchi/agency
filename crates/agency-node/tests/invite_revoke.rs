@@ -252,3 +252,20 @@ async fn a_withdrawal_of_an_open_invite_names_no_held_join_even_when_another_inv
     let done = withdraw_invite(&alice.node, &acme(), &code_of(&open_link)).await.unwrap();
     assert_eq!(done.held_join, None, "{done:?}");
 }
+
+/// An invite that a held join of another org uses is not this org's to withdraw.
+#[tokio::test]
+async fn the_owner_of_one_org_does_not_withdraw_the_invite_a_held_join_of_another_org_uses() {
+    let (alice, _) = alice().await;
+    agency_core::orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
+    alice.root_keys.ask_presence(true);
+    let link = invite(&alice.node, &id("beta"), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    let joined = join(&bob.node, &link, |_| true).await.unwrap();
+    assert!(matches!(joined, Joined::Waiting(_)), "{joined:?}");
+
+    let refused = withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::NotFound, "{refused:?}");
+    let digest = code_digest(&code_of(&link));
+    assert!(!alice.node.store().load_invite(&digest).unwrap().withdrawn, "beta's invite is as it was");
+}
