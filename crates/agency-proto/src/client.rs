@@ -301,6 +301,11 @@ pub enum SnapshotSource {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         error: Option<String>,
+        /// Why that read failed, as a code (docs/protocol.md, "Reason codes"): a client says it in its viewer's
+        /// language and draws no `error` when it has one. Left out with no `error`, and by a node that gives none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        error_code: Option<crate::reason::ReasonCode>,
     },
 }
 
