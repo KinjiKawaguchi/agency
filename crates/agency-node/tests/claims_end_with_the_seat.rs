@@ -138,3 +138,36 @@ async fn a_link_that_cannot_be_ended_leaves_the_seat_in_the_org_and_a_retry_remo
     assert!(!carols_seat_is_in_the_org(&alice));
     assert!(links(&alice).is_empty());
 }
+
+/// The links end before the version that takes the seat is signed: a join the root key refuses to sign, at once or in a
+/// signing run, has ended them already, and it costs the owner only a new link.
+#[tokio::test]
+async fn a_join_the_root_key_does_not_sign_has_ended_the_links_of_its_seat() {
+    let alice = with_seats().await;
+    link_for(&alice, "carol", "carol@example.com");
+    let bob = node("bob", memory_runtime().0).await;
+    let invite = invite_for_seat(&alice.node, &acme(), id("carol"), Role::Member).unwrap();
+    alice.root_keys.refuse(true);
+    let refused = join(&bob.node, &invite, |_| true).await;
+    assert!(refused.is_err(), "{refused:?}");
+    assert!(carols_seat_is_in_the_org(&alice), "nothing was signed");
+    assert!(links(&alice).is_empty(), "the link ended before the signing: {:?}", links(&alice));
+}
+
+#[tokio::test]
+async fn a_signing_run_the_root_key_refuses_has_ended_the_links_of_the_seats_it_would_take() {
+    let alice = with_seats().await;
+    link_for(&alice, "carol", "carol@example.com");
+    alice.root_keys.ask_presence(true);
+    let bob = node("bob", memory_runtime().0).await;
+    let invite = invite_for_seat(&alice.node, &acme(), id("carol"), Role::Member).unwrap();
+    join(&bob.node, &invite, |_| true).await.unwrap();
+    assert_eq!(links(&alice), vec![id("carol")]);
+
+    alice.root_keys.refuse(true);
+    let held: Vec<String> = pending_root::waiting(&alice.node).unwrap().into_iter().map(|one| one.id).collect();
+    let run = pending_root::sign_held(&alice.node, &acme(), &held).await;
+    assert!(run.is_err(), "the key did not sign");
+    assert!(carols_seat_is_in_the_org(&alice), "nothing was signed");
+    assert!(links(&alice).is_empty(), "{:?}", links(&alice));
+}
