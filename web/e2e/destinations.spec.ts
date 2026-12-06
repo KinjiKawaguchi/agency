@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -57,7 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(card.getByRole('group', { name: 'Stop notices to Old iPad?' })).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await card.scrollIntoViewIfNeeded()
-      await card.screenshot({ path: `${DIRECTORY}/destinations-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(card, { path: `${DIRECTORY}/destinations-${theme}-${viewport.name}.png`, animations: 'disabled' })
       await card.getByRole('button', { name: 'Stop notices', exact: true }).click()
       await expect(page.getByText('Old iPad no longer gets notices.')).toBeVisible()
       await expect(card.getByText('Old iPad')).toHaveCount(0)

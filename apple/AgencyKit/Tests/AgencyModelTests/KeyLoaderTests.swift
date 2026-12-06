@@ -34,7 +34,9 @@ private final class ScriptedVault: KeyVault, @unchecked Sendable {
         }
     }
 
-    func open(_ handle: Data) throws -> any DeviceSigner {
+    var madeProtection: KeyProtection { .faceIDOrPasscode }
+
+    func open(_ handle: Data, protection: KeyProtection) throws -> any DeviceSigner {
         let works = lock.withLock { opens.count > 1 ? opens.removeFirst() : opens[0] }
         guard works else { throw Failure(description: "the handle does not open") }
         return signer
@@ -46,6 +48,17 @@ private final class ScriptedVault: KeyVault, @unchecked Sendable {
         if createFails { throw Failure(description: "no Secure Enclave") }
         return signer
     }
+}
+
+/// Where the key last used is noted, kept in memory.
+private final class MemoryNotes: KeyNoteStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var note: String?
+    init(_ note: String? = nil) { self.note = note }
+    var current: String? { lock.withLock { note } }
+    func read(host: String) -> String? { lock.withLock { note } }
+    func write(_ publicKey: String, host: String) { lock.withLock { note = publicKey } }
+    func forget(host: String) { lock.withLock { note = nil } }
 }
 
 private final class Log: @unchecked Sendable {
@@ -67,14 +80,64 @@ struct KeyLoaderTests {
         await KeyLoader(vault: vault, attempts: attempts, pause: { log.paused() }, record: { log.add($0) }).load(host: "node.example")
     }
 
+    private let key = try! SoftwareP256Signer(rawPrivateKey: Data(repeating: 0x0b, count: 32)).publicKey
+
+    private func load(_ vault: ScriptedVault, notes: MemoryNotes) async -> KeyLoad {
+        await KeyLoader(vault: vault, pause: {}, notes: notes).load(host: "node.example")
+    }
+
     private func isReady(_ load: KeyLoad) -> Bool {
         if case .ready = load { true } else { false }
     }
 
     @Test("a stored key that opens is the key, and nothing is made")
     func stored() async {
-        let vault = ScriptedVault(reads: [.found(handle)])
+        let vault = ScriptedVault(reads: [.found(handle, .faceID)])
         #expect(isReady(await load(vault)) && vault.createCount == 0 && vault.readCount == 1)
+    }
+
+    @Test("the words follow the key that is used: a stored key keeps what it was made with, and a new one takes what a key made now asks")
+    func protectionFollowsTheKey() async {
+        guard case .ready(_, let kept) = await load(ScriptedVault(reads: [.found(handle, .faceID)])) else { Issue.record("should be ready"); return }
+        #expect(kept == .faceID)
+        guard case .ready(_, let made) = await load(ScriptedVault(reads: [.notFound])) else { Issue.record("should be ready"); return }
+        #expect(made == .faceIDOrPasscode)
+    }
+
+    @Test("the key in use is noted whatever its kind, so that a restore to another phone, or a Mac after a migration, takes the path of a key that is gone")
+    func noteIsOfEveryKey() async {
+        let made = MemoryNotes()
+        _ = await load(ScriptedVault(reads: [.notFound]), notes: made)
+        #expect(made.current == key.string, "a key made now")
+        for protection in [KeyProtection.faceIDOrPasscode, .touchIDOrPasscode, .passcode, .faceID, .touchID, .touchIDOrPassword] {
+            let stored = MemoryNotes()
+            _ = await load(ScriptedVault(reads: [.found(handle, protection)]), notes: stored)
+            #expect(stored.current == key.string, "\(protection)")
+        }
+    }
+
+    @Test("a key that was in use and is gone from the Keychain is told, with the code of the one the node still lists, and none is made by itself")
+    func goneKeyIsNotMadeAgain() async {
+        let vault = ScriptedVault(reads: [.notFound])
+        guard case .gone(let gone) = await load(vault, notes: MemoryNotes(key.string)) else { Issue.record("should be gone"); return }
+        #expect(gone.previousCode == key.fingerprint.pairingCode)
+        #expect(vault.createCount == 0, "a new key is a new device to the node: the person chooses it")
+    }
+
+    @Test("with no note, or a note that is no key, a missing key is a first launch, and one is made")
+    func noNoteIsAFirstLaunch() async {
+        for note in [nil, "not a key"] {
+            let vault = ScriptedVault(reads: [.notFound])
+            #expect(isReady(await load(vault, notes: MemoryNotes(note))) && vault.createCount == 1, "note: \(note ?? "none")")
+        }
+    }
+
+    @Test("a note that was forgotten, as the person's choice of a new key does, lets one be made")
+    func forgottenNote() async {
+        let notes = MemoryNotes(key.string)
+        notes.forget(host: "node.example")
+        let vault = ScriptedVault(reads: [.notFound])
+        #expect(isReady(await load(vault, notes: notes)) && vault.createCount == 1)
     }
 
     @Test("a key is made only when there is none stored")
@@ -94,7 +157,7 @@ struct KeyLoaderTests {
 
     @Test("a read that fails for a reason that may pass is tried again, and a key that then reads is the key: nothing is made")
     func transientThenReads() async {
-        let vault = ScriptedVault(reads: [transient, transient, .found(handle)])
+        let vault = ScriptedVault(reads: [transient, transient, .found(handle, .faceID)])
         let log = Log()
         #expect(isReady(await load(vault, log: log)) && vault.createCount == 0 && vault.readCount == 3 && log.pauses == 2)
     }
@@ -118,16 +181,16 @@ struct KeyLoaderTests {
 
     @Test("a handle that is stored and does not open is not a missing key: it is tried again, then reported, and never replaced")
     func doesNotOpen() async {
-        let always = ScriptedVault(reads: [.found(handle)], opens: [false])
+        let always = ScriptedVault(reads: [.found(handle, .faceID)], opens: [false])
         guard case .unusable(let problem) = await load(always) else { Issue.record("should be unusable"); return }
         #expect(problem.reason == "the handle does not open" && always.createCount == 0 && always.readCount == 3)
-        let once = ScriptedVault(reads: [.found(handle)], opens: [false, true])
+        let once = ScriptedVault(reads: [.found(handle, .faceID)], opens: [false, true])
         #expect(isReady(await load(once)) && once.createCount == 0)
     }
 
     @Test("a handle stored between the read and the add is read, not replaced and not reported as a key that could not be made")
     func storedMeanwhile() async {
-        let vault = ScriptedVault(reads: [.notFound, .found(handle)])
+        let vault = ScriptedVault(reads: [.notFound, .found(handle, .faceID)])
         vault.createThrows = KeyCreateError.alreadyStored
         let log = Log()
         #expect(isReady(await load(vault, log: log)) && vault.createCount == 1 && vault.readCount == 2 && log.lines.isEmpty)

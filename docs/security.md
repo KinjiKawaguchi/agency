@@ -30,7 +30,7 @@ Who is trusted for what, what each can and cannot do, what a node never does, an
 - Trust a position in the network. The federation routes are checked by signatures, the Client API by a valid sign-in or a local request, and a request that fails before it is authenticated gets the same `404`, so that it cannot tell a stranger what the node holds.
 - Follow a redirect in an answer to its own requests, since a redirect would carry its signed requests elsewhere.
 - Apply a decision twice, or one that is older than 7 days.
-- Write a token, a key or a request body in its log, or send anything of its own to anyone (it has no telemetry; the timings a client reports go to its own node only).
+- Write a token, a key or a request body in its log, or send anything of its own to anyone (it has no telemetry; the timings and the crash reports a client sends go to its own node only).
 
 ## Attacks that were considered
 

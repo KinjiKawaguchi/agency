@@ -22,7 +22,7 @@ check_not() {
   shift
   if "$@" > /dev/null 2>&1; then fail "$description"; else pass "$description"; fi
 }
-contains() { printf '%s' "$1" | grep -Fq -- "$2"; }
+contains() { grep -Fq -- "$2" <<<"$1"; }
 
 # shellcheck source=../lib/common.sh
 . "$SCRIPTS/lib/common.sh"
@@ -464,6 +464,11 @@ check "a failed upload fails the script" [ "$STATUS" -ne 0 ]
 check "a failed upload says so" contains "$OUTPUT" "the export or the upload failed"
 check "a failed upload does not claim success" [ -z "$(printf '%s' "$OUTPUT" | grep -F 'is uploaded')" ]
 check "a failed upload still deletes build/" [ ! -e "$ROOT/apple/build" ]
+
+# shellcheck source=package-mtimes-checks.sh
+. "$HERE/package-mtimes-checks.sh"
+# shellcheck source=fuzz-size-checks.sh
+. "$HERE/fuzz-size-checks.sh"
 
 echo
 if [ "$FAILURES" -eq 0 ]; then

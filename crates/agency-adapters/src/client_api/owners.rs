@@ -73,6 +73,10 @@ mod tests {
         assert!(words(Method::POST, "/api/orgs/acme/outcomes/observations").is_some());
         assert!(words(Method::GET, "/api/metrics").is_some());
         assert!(words(Method::GET, "/api/orgs/acme/members").is_some());
+        assert_eq!(
+            words(Method::GET, "/api/orgs/acme/progress/projects"),
+            Some("only the node's owner may read the org's progress")
+        );
         for (method, path) in [
             (Method::GET, "/api/orgs/acme"),
             (Method::GET, "/api/orgs/acme/history/extra"),
@@ -157,6 +161,10 @@ mod tests {
                     "only the node's owner may read the org's progress"
                 ),
                 (
+                    "GET /api/orgs/{org}/progress/projects".to_owned(),
+                    "only the node's owner may read the org's progress"
+                ),
+                (
                     "GET /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
                     tools
                 ),
@@ -182,6 +190,10 @@ mod tests {
                 ),
                 ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),
+                (
+                    "POST /api/diagnostics".to_owned(),
+                    "only the node's owner may send diagnostics"
+                ),
                 (
                     "POST /api/orgs/{org}/outcomes/observations".to_owned(),
                     numbers

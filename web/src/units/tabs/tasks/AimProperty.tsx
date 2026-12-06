@@ -6,6 +6,7 @@ import { useApi } from '../../../api/context'
 import { failureText } from '../../../api/failure'
 import { orgDefinitionQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
+import { readAgain } from '../../../reading/readAgain'
 import { useRead } from '../../../reading/useRead'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { useShownTarget } from '../goal/shownTarget'
@@ -43,11 +44,11 @@ export function AimProperty({ org, chart, team, epic, teamName, isTeamsPage }: A
     return (
       <div role="alert" className="ut-aim-failed">
         <p>{text.aimUnread(reason)}</p>
-        <button type="button" className="btn small" onClick={() => void queryClient.invalidateQueries({ queryKey: definition.queryKey })}>{text.readAgain}</button>
+        <button type="button" className="btn small" onClick={() => void readAgain(queryClient, definition.queryKey)}>{text.readAgain}</button>
       </div>
     )
   }
-  // Not read yet (a read that starts again after a failure, with nothing read before, is not read yet until it fails again), or not whole: a bar, never "no aim".
+  // Not read yet (a read asked again from the button above starts over, and is not read yet until it answers or fails again), or not whole: a bar, never "no aim".
   if (read.status !== 'complete') return <Loading quiet><Skeleton kind="short" /></Loading>
   const aims = projectAims(read.value, chart, team, epic)
   if (aims.length === 0) return <>{text.noAim}</>

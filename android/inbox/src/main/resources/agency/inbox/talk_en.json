@@ -1,7 +1,7 @@
 {
   "list": "Agents",
   "unavailable": "This node does not offer conversations with agents.",
-  "empty": "No agent of your teams takes messages yet. A team’s harness has to be set to take them.",
+  "empty": "No agent of your teams takes messages yet. The owner of a team’s node turns messages on in that node’s configuration files.",
   "teamsMissing": "These teams could not be read, so their agents are not listed:",
   "awaitingReply": "Waiting for a reply",
   "noConversation": "Nothing written yet",
@@ -24,7 +24,7 @@
   "searching": "Searching…",
   "searchHint": "Names, teams and messages",
   "searchFailed": "The search could not be run.",
-  "nav.inbox": "Decisions",
+  "nav.inbox": "Inbox",
   "nav.talk": "Talk",
   "conversation.readFailed": "The conversation could not be read just now. What is shown is what was read last.",
   "conversationWith": "Conversation with {label}",

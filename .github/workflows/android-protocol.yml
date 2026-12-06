@@ -1,18 +1,6 @@
 name: android-protocol
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/android-protocol.yml'
-      - 'android/protocol-probe/**'
-      - 'android/protocol/consumer-rules.pro'
-      - 'android/tools/native_protocol.py'
-      - 'android/tools/gradle_retry.py'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'testdata/vectors.json'
-      - '.github/actions/**'
   push:
     branches: [main]
     paths:
@@ -20,12 +8,18 @@ on:
       - 'android/protocol-probe/**'
       - 'android/protocol/consumer-rules.pro'
       - 'android/tools/native_protocol.py'
+      - 'android/tools/native_key.py'
       - 'android/tools/gradle_retry.py'
       - 'crates/agency-proto/**'
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/config.toml'
       - 'testdata/vectors.json'
       - '.github/actions/**'
+  # Each night on main, so that the native outputs follow a new stable toolchain (part of their key) before a pull request needs them.
+  schedule:
+    - cron: '41 18 * * *'
   workflow_dispatch:
   workflow_call:
 
@@ -33,10 +27,10 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
-  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
-  # the group, and the newer one replaces the one that waits.
-  group: android-protocol-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # A new push to a pull request cancels its older run. After a push to main one run goes on and one waits: a train's commits in between are replaced by the
+  # newest, and the run that has started is not cancelled, since it saves the caches of main at its end. A merge group, a run by hand and a call by another
+  # workflow are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: android-protocol-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'android-protocol' && 'main' || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -57,15 +51,29 @@ jobs:
         run: |
           {
             printf 'PROBE_OUTPUT_DIR=%s/android-protocol\n' "$RUNNER_TEMP"
-            printf 'CARGO_TARGET_DIR=%s/android-protocol/cargo\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
             printf 'GRADLE_USER_HOME=%s/gradle\n' "$RUNNER_TEMP"
+            printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
           } >> "$GITHUB_ENV"
+      # The packages of the Android SDK install in the background from the start of the job, beside what restores and builds: the build packages first (the NDK,
+      # the platform, the build tools), which a step waits for before anything compiles; then the emulator and its 16 KB system image, and the boot of the
+      # emulator on one core, which Gradle's tasks run beside (two cores of four for the boot slowed every Gradle task by half). The runtime test at the end
+      # is the only one that needs the emulator: a step before it waits for the shell and fails if an install, KVM or the boot did.
+      - name: Start installing the Android packages and booting the emulator
+        run: |
+          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: the exit status of each part is what its status file holds
+          nohup setsid bash -c 'manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" > "$RUNNER_TEMP/sdk-install.log" 2>&1
+            echo $? > "$RUNNER_TEMP/sdk-install.status"
+            { "$manager" emulator "system-images;android-35;google_apis_ps16k;x86_64" && test -c /dev/kvm && sudo chmod 666 /dev/kvm && tools/runtime.sh boot; } \
+              > "$RUNNER_TEMP/emulator-boot.log" 2>&1
+            echo $? > "$RUNNER_TEMP/emulator-boot.status"' > /dev/null 2>&1 &
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
       - name: Cache protocol dependencies and Gradle wrapper
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache-on-main
         with:
           path: |
             ${{ env.GRADLE_USER_HOME }}/caches
@@ -73,33 +81,89 @@ jobs:
           key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-
+      # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
       - uses: ./.github/actions/setup-rust
         with:
-          cache: 'false'
           targets: aarch64-linux-android,x86_64-linux-android
           components: rustfmt,clippy
-      - name: Install Android build and runtime packages
+          cache: 'false'
+      # What the Rust crates build into (the library for this machine, the Kotlin made from it, the two Android libraries) is the same for the same inputs
+      # (tools/native_key.py): a run that finds the entries skips the Rust checks and the build. The run of main that passed saves them, under paths in the home
+      # directory that android-inbox.yml reads the host entry from too (a cache is found by the same path).
+      - name: Name the native outputs
+        id: native
+        run: python3 ../tools/native_key.py >> "$GITHUB_OUTPUT"
+      - name: Cache the native outputs for this machine
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.NATIVE_OUTPUT_DIR }}/host
+          key: android-native-host-${{ steps.native.outputs.key }}
+      - name: Cache the Android native libraries
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.NATIVE_OUTPUT_DIR }}/android
+          key: android-native-android-${{ steps.native.outputs.key }}
+      - name: Use the native outputs that were cached
+        id: cached
+        env:
+          NATIVE_KEY: ${{ steps.native.outputs.key }}
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' \
-            'emulator' 'system-images;android-35;google_apis_ps16k;x86_64'
-      - name: Check the Rust boundary and build both APK variants
+          if [ -e "$NATIVE_OUTPUT_DIR/host/complete" ] && [ -e "$NATIVE_OUTPUT_DIR/android/complete" ]; then
+            mkdir -p "$PROBE_OUTPUT_DIR"
+            cp -a "$NATIVE_OUTPUT_DIR/host/host-libs" "$NATIVE_OUTPUT_DIR/host/generated" "$NATIVE_OUTPUT_DIR/android/jniLibs" "$PROBE_OUTPUT_DIR/"
+            echo 'hit=true' >> "$GITHUB_OUTPUT"
+            echo "The native outputs of $NATIVE_KEY come from the cache: no Rust check and no Rust build in this run." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'hit=false' >> "$GITHUB_OUTPUT"
+          fi
+      # Both jobs build the same crate for the same targets into the same directory, and share one cache. It names the crate's own workspace, since the
+      # cache keeps only the dependencies of the workspace it is told (UniFFI and its generator are not ones of the repository's), and where cargo builds
+      # (the cache joins the target to the workspace directory, so this is the `_temp` directory of the runner, beside the checkout's); a run of main saves it.
+      - if: steps.cached.outputs.hit != 'true'
+        uses: ./.github/actions/setup-rust
+        with:
+          shared-key: android-native
+          workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
+          targets: aarch64-linux-android,x86_64-linux-android
+          components: rustfmt,clippy
+      - name: Wait for the Android build packages
+        run: |
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/sdk-install.status" ]; do sleep 1; done'
+          tr '\r' '\n' < "$RUNNER_TEMP/sdk-install.log" | grep -v '^\[' | tail -n 3
+          test "$(cat "$RUNNER_TEMP/sdk-install.status")" = 0
+      - name: Check the Rust boundary and build the native libraries
+        if: steps.cached.outputs.hit != 'true'
         run: |
           cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check
           cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features
           cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
-          python3 tools/build.py all
+          python3 tools/build.py native
+      - name: Keep the native outputs for the cache
+        if: steps.cached.outputs.hit != 'true'
+        run: |
+          mkdir -p "$NATIVE_OUTPUT_DIR/host" "$NATIVE_OUTPUT_DIR/android"
+          cp -a "$PROBE_OUTPUT_DIR/host-libs" "$PROBE_OUTPUT_DIR/generated" "$NATIVE_OUTPUT_DIR/host/"
+          cp -a "$PROBE_OUTPUT_DIR/jniLibs" "$NATIVE_OUTPUT_DIR/android/"
+          touch "$NATIVE_OUTPUT_DIR/host/complete" "$NATIVE_OUTPUT_DIR/android/complete"
+      - name: Test the host bindings
+        run: python3 tools/build.py host
+      - name: Build both APK variants
+        run: python3 tools/build.py android
       - name: Check size, ELF and ZIP alignment, and rejection tests
         run: |
           python3 tools/measure.py
           python3 tools/test_measure.py
-          shellcheck tools/runtime.sh
-      - name: Enable KVM on the disposable hosted runner
+          shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
+          tools/test_install_retry.sh
+      - name: Wait for the emulator to be started
         run: |
-          test -c /dev/kvm
-          sudo chmod 666 /dev/kvm
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/emulator-boot.status" ]; do sleep 1; done'
+          tr '\r' '\n' < "$RUNNER_TEMP/emulator-boot.log" | grep -v '^\[' | tail -n 5
+          test "$(cat "$RUNNER_TEMP/emulator-boot.status")" = 0
       - name: Load and call JNA and Rust on 16 KB Android
-        run: tools/runtime.sh
+        run: tools/runtime.sh test
       - name: Keep measurements and test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
