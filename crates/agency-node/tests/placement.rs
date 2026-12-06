@@ -29,7 +29,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
         }]
     );
     assert!(
-        pending(&alice.node).is_empty(),
+        pending(&alice.node).unwrap().is_empty(),
         "a new version is not sent to the place of a team that runs here"
     );
 
@@ -64,7 +64,7 @@ async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
     agency_core::outbox::deliver_due(&alice.node).await.unwrap();
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
     assert!(
-        pending(&alice.node).is_empty(),
+        pending(&alice.node).unwrap().is_empty(),
         "nothing sent to the stale place"
     );
 

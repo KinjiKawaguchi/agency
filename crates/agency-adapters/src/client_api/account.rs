@@ -93,8 +93,11 @@ async fn get_decisions(
         Some(Ok(limit)) => Some(limit),
         Some(Err(_)) => return refuse(StatusCode::BAD_REQUEST, "limit must be a number"),
     };
-    let log = agency_core::client::decision_log_of(&api.node, &caller_of(&admitted), limit);
-    json_response(StatusCode::OK, &log)
+    respond(agency_core::client::decision_log_of(
+        &api.node,
+        &caller_of(&admitted),
+        limit,
+    ))
 }
 
 /// One decision of the account with where it is now, which a client that sent it reads until it is applied,
