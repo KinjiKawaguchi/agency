@@ -12,6 +12,8 @@ on:
       - 'crates/agency-proto/**'
       - 'crates/agency-client-protocol/**'
       - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/config.toml'
       - 'testdata/vectors.json'
       - '.github/actions/**'
   workflow_dispatch:

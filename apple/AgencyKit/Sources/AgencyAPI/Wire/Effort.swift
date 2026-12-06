@@ -190,7 +190,7 @@ public struct OrgPlans: Decodable, Equatable, Sendable {
             guard let share = allocation[type.rawValue].flatMap(isCount) else { return nil }
             shares[type] = share
         }
-        guard shares.values.reduce(0, +) == 100 else { return nil }
+        guard WireNumber.sum(shares.values) == 100 else { return nil }
         return TeamPlan(allocation: shares, weeklyBudgetUsd: budget)
     }
 }

@@ -1,4 +1,4 @@
-import type { KpiInfo } from '../api/outcomesApi'
+import type { KpiInfo } from '../../../api/outcomesApi'
 import { formatKpiAxis, formatKpiChange, formatKpiValue } from './format'
 import { movementOf } from './movement'
 

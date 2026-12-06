@@ -43,7 +43,7 @@ export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject
             <StateIcon state={ticket.status} /> {t.unitTasks.states[ticket.status]}
           </Property>
           <Property name={text.priority}>
-            <PriorityRow org={org} team={task.team} ticket={ticket} />
+            <PriorityRow org={org} team={task.team} ticket={ticket} isInProject={task.project !== undefined} />
           </Property>
           <Property name={text.assignee}>
             <span className="ut-tag">{ticket.assignee ?? t.unitTasks.row.unassigned}</span>

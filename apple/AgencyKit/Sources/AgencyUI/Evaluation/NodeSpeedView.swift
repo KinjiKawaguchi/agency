@@ -13,7 +13,7 @@ public struct NodeSpeedSection: View {
     public var body: some View {
         if !store.isHidden {
             NodeSpeedContent(
-                days: store.days, answer: store.answer, hasAnswered: store.hasAnswered,
+                days: store.days, reading: store.reading, isAnyPeriodRead: store.isAnyPeriodRead,
                 onChooseDays: { days in Task { await store.choose(days: days) } },
                 onTryAgain: { Task { await store.refresh() } }
             )
@@ -25,16 +25,16 @@ public struct NodeSpeedSection: View {
 /// node does not measure or has measured nothing yet (which is not 0 ms), and every percentile written "at most".
 struct NodeSpeedContent: View {
     let days: Int
-    let answer: NodeSpeedAnswer?
-    /// Whether the node has answered any period: before that only a skeleton is drawn, no heading, lead or buttons.
-    let hasAnswered: Bool
+    let reading: NodeSpeedReading
+    /// Whether any period has been read: before that only a skeleton is drawn, no heading, lead or buttons.
+    let isAnyPeriodRead: Bool
     /// Whether each group is open to its routes from the start: for a rendering that shows them.
     var showsRoutes = false
     var onChooseDays: ((Int) -> Void)?
     var onTryAgain: (() -> Void)?
 
     var body: some View {
-        if !hasAnswered {
+        if !isAnyPeriodRead {
             SkeletonCard().accessibilityLabel(Ja.NodeSpeed.loading).padding(.top, 20)
         } else {
             section
@@ -54,19 +54,19 @@ struct NodeSpeedContent: View {
 
     @ViewBuilder
     private var result: some View {
-        switch answer {
-        case nil:
+        switch reading {
+        case .loading, .partial:
             SkeletonCard().accessibilityLabel(Ja.NodeSpeed.loading)
-        case .unavailable?:
+        case .complete(.unavailable, _):
             Text(Ja.NodeSpeed.unavailable).font(.subheadline).foregroundStyle(.secondary).wrapping()
-        case .couldNotAnswer?:
+        case .unreadable(let failures) where failures.first?.why == NodeSpeedStore.noReason:
             VStack(alignment: .leading, spacing: 6) {
                 Text(Ja.NodeSpeed.couldNotAnswer).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
                 if let onTryAgain { Button(Ja.Loading.tryAgain, action: onTryAgain).buttonStyle(.bordered).font(.subheadline) }
             }
-        case .failed(let reason)?:
-            FailedRegion(what: Ja.NodeSpeed.title, why: reason, onTryAgain: onTryAgain)
-        case .ready(let speed)?:
+        case .unreadable(let failures):
+            if let failure = failures.first { FailedRegion(what: Ja.NodeSpeed.title, why: failure.why, onTryAgain: onTryAgain) }
+        case .complete(.ready(let speed), _):
             NodeSpeedReady(speed: speed, showsRoutes: showsRoutes)
         }
     }

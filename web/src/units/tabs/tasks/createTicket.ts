@@ -1,7 +1,7 @@
 // What the owner's request to make a ticket is as a decision (docs/protocol.md, "Creating a ticket"): the answer the device signs, and what a title may be.
 // The place the ticket is made at (`createWith` of an epic, or of the team's tickets) is given by the node; nothing here derives one.
-import type { DecisionAnswer, PriorityChoice } from '../api/clientApi'
-import { printable } from '../shared/printable'
+import type { DecisionAnswer, PriorityChoice } from '../../../api/clientApi'
+import { printable } from '../../../shared/printable'
 import type { TicketScope } from './priorityDecision'
 
 /** The longest title the node takes, in characters (a ticket's `title` is at most this), counted once trimmed. */

@@ -4,6 +4,7 @@ mod detail;
 mod explanation;
 mod filters;
 mod identity;
+pub mod links;
 mod list;
 mod state;
 mod steps;

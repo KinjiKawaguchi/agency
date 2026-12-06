@@ -64,6 +64,25 @@ pub struct TeamSnapshot {
 }
 
 impl TeamSnapshot {
+    /// The same answer with no request's explanation, for a node that does not list `richRequests`.
+    pub(crate) fn without_explanations(self) -> Self {
+        Self {
+            view: TeamView {
+                requests: self
+                    .view
+                    .requests
+                    .into_iter()
+                    .map(|request| Request {
+                        explanation: None,
+                        ..request
+                    })
+                    .collect(),
+                ..self.view
+            },
+            ..self
+        }
+    }
+
     pub(crate) fn check(&self, route: &ReadRoute) -> Result<()> {
         if route
             != &(ReadRoute::TeamView {

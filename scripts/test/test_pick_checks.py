@@ -27,6 +27,7 @@ ALL = set(PICK.AREAS)
 EXAMPLES = {
     'it decides what runs': ('.github/workflows/pr.yml', ALL),
     'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
+    'the native protocol workflow: it runs, and is linted': ('.github/workflows/android-protocol.yml', {'android-protocol', 'workflows', 'repo'}),
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
@@ -44,19 +45,20 @@ EXAMPLES = {
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)':
-        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop'} | CLIENTS),
-    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
-    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo'} | CLIENTS),
+        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop', 'android-protocol'} | CLIENTS),
+    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs', 'android-protocol'} | CLIENTS),
+    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo', 'android-protocol'} | CLIENTS),
     'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'desktop'}),
-    'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
+    'the test vectors, which the native protocol library is tested against': ('testdata/vectors.json', {'rust', 'repo', 'android-protocol'} | CLIENTS),
+    'the list of the test vectors that changed': ('testdata/vectors-changed.txt', {'rust', 'repo'} | CLIENTS),
     "test data that the tests of every client read, the desktop's included": ('testdata/client/me.json', {'rust', 'repo', 'desktop'} | CLIENTS),
     'test data that the tests of every area but the desktop read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
     'design assets': ('design/icons/seal.svg', CLIENTS),
     'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it':
-        ('Cargo.toml', {'rust', 'mutation', 'proofs', 'android', 'desktop'}),
-    'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
-    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
+        ('Cargo.toml', {'rust', 'mutation', 'proofs', 'android', 'android-protocol', 'desktop'}),
+    'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android', 'android-protocol'}),
+    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
@@ -89,6 +91,8 @@ EXAMPLES = {
     "Apple words that the word check reads and the web's test of the push alert's words compares": ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'web', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
     "Android words that the word check reads and the web's test of the unconfirmed result compares": ('android/inbox/src/main/resources/agency/inbox/ja.json', {'android', 'web', 'repo'}),
+    'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox':
+        ('android/tools/native_protocol.py', {'android', 'android-protocol', 'repo'}),
     'the Android words tools, which a test of the picker reads for the web files they load': ('android/tools/inbox-words.mjs', {'android', 'repo'}),
     'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
     'the Apple apps and their scripts': ('apple/scripts/test/run.sh', {'apple'}),
@@ -301,7 +305,8 @@ class RulesTest(unittest.TestCase):
 
     def test_each_workflow_the_entry_calls_for_an_area_selects_that_area_when_it_changes(self):
         for area, workflows in {
-            'android': ('android-client', 'android-inbox', 'android-protocol'),
+            'android': ('android-client', 'android-inbox'),
+            'android-protocol': ('android-protocol',),
             'desktop': ('desktop-prototype', 'desktop-windows-installer'),
             'desktop-words': ('desktop-words',),
             'mutation': ('mutation-rust', 'mutation-web'),
@@ -310,6 +315,20 @@ class RulesTest(unittest.TestCase):
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
                     self.assertEqual(selected(f'.github/workflows/{workflow}.yml') - {PICK.IMPLIES.get(area)}, {area, 'workflows', 'repo'})
+
+    def test_the_native_protocol_check_is_picked_by_the_files_it_starts_on_main_for_and_by_no_other_android_change(self):
+        # The workflow starts on main for these paths: a pull request is held to the same list, so that main never runs a check the pull request skipped.
+        import yaml
+        workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-protocol.yml').read_text())
+        paths = (workflow.get(True) or workflow.get('on'))['push']['paths']
+        for path in paths:
+            with self.subTest(path):
+                sample = path.replace('**', 'x/y.z') if '**' in path else path
+                self.assertIn('android-protocol', selected(sample))
+        for path in ('android/app/A.kt', 'android/inbox/src/main/kotlin/A.kt', 'android/build.gradle.kts', 'android/tools/inbox-words.mjs', 'web/src/i18n/en/inbox.ts',
+                     'web/src/i18n/ja/desk.ts', 'web/src/icons/names.ts', 'testdata/vectors-changed.txt', 'android/release/test/run.sh', 'apple/App/Main.swift'):
+            with self.subTest(path):
+                self.assertNotIn('android-protocol', selected(path))
 
     def test_a_file_that_holds_macos_code_runs_the_macos_tests_and_the_rest_of_the_crates_do_not(self):
         for path in PICK.MACOS_CODE:
