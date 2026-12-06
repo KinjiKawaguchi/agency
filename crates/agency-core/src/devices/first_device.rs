@@ -144,13 +144,13 @@ pub async fn approve_first_device(
         .store()
         .load_org(&org)
         .ok_or_else(|| refused(Refused::NotMember))?;
-    let orgs = node.store().orgs();
+    let orgs = node.store().read_orgs()?;
     let rooted_here: Vec<&OrgDefinition> = orgs
         .iter()
         .filter(|doc| holds_root(node, doc))
         .map(|doc| &doc.body)
         .collect();
-    let requests = open_requests(node, &None);
+    let requests = open_requests(node, &None)?;
     let check = FirstDeviceCheck {
         account: &account,
         target: &target.body,

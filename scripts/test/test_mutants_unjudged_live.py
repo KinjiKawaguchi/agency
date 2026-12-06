@@ -134,15 +134,15 @@ class TheItemsOfTheHelper(unittest.TestCase):
                     self.assertEqual(items, json.loads((CAPTURED / f"{name}.items.json").read_text()))
 
 
-def declared_lines(source: str, target: str) -> list[tuple[int, int]]:
-    """The first and last line of each span of declarations that scripts/ci/rust-items finds in `source`, written as `src/lib.rs`, in order."""
+def declared_lines(source: str, target: str, key: str = "declarations") -> list[tuple[int, int]]:
+    """The first and last line of each span of `key` (declarations, or imports) that scripts/ci/rust-items finds in `source`, written as `src/lib.rs`, in order."""
     with tempfile.TemporaryDirectory() as folder:
         crate = pathlib.Path(folder)
         (crate / "src").mkdir()
         (crate / "src" / "lib.rs").write_text(source)
         done = subprocess.run(["cargo", "run", "--quiet", "--locked", "--manifest-path", str(RUST_ITEMS), "--", "src/lib.rs"],
                               cwd=crate, env={**os.environ, "CARGO_TARGET_DIR": target}, check=True, capture_output=True, text=True)
-        return sorted((span["start"][0], span["end"][0]) for span in json.loads(done.stdout)["src/lib.rs"]["declarations"])
+        return sorted((span["start"][0], span["end"][0]) for span in json.loads(done.stdout)["src/lib.rs"][key])
 
 
 @unittest.skipUnless(shutil.which("cargo"), "cargo is not installed")
@@ -152,6 +152,15 @@ class TheDeclarationsOfTheHelper(unittest.TestCase):
     def declared(self, source: str) -> list[tuple[int, int]]:
         with tempfile.TemporaryDirectory() as target:
             return declared_lines(source, target)
+
+    def imported(self, source: str) -> list[tuple[int, int]]:
+        with tempfile.TemporaryDirectory() as target:
+            return declared_lines(source, target, "imports")
+
+    def test_the_imports_are_the_use_and_the_mod_with_no_body_and_a_use_list_is_one_span(self):
+        source = "use a::b;\npub use c::{\n    d,\n    e,\n};\nmod f;\npub mod g {\n    pub fn h() {}\n}\npub struct I {\n    pub j: u8,\n}\nuse k::l as m;\n"
+        self.assertEqual(self.imported(source), [(1, 1), (2, 5), (6, 6)])  # `use k::l as m;` renames: no import
+        self.assertEqual(self.declared(source), [(1, 1), (2, 5), (6, 6), (7, 7), (9, 9), (10, 10), (11, 11), (12, 12)])
 
     def test_a_mod_with_no_body_and_no_attribute_is_a_declaration(self):
         self.assertEqual(self.declared("pub mod outer;\n"), [(1, 1)])

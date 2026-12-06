@@ -63,6 +63,7 @@ EXAMPLES = {
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
+    'the code the TLA+ model of the organization reads stands for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page names word for word: a web test reads the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),

@@ -65,7 +65,7 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits')
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
@@ -175,6 +175,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
+    (('android/app/src/main/kotlin/agency/android/app/admission/**',), ('android', 'proofs'), 'the code the TLA+ model of the organization reads stands for'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
     (('desktop/tools/**',), ('desktop', 'desktop-words', 'repo'), "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads"),

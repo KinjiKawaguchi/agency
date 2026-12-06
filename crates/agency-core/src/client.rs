@@ -114,7 +114,7 @@ fn funding(node: &Node) -> Vec<Funding> {
     funded.collect()
 }
 
-pub fn me(node: &Node) -> Me {
+pub fn me(node: &Node) -> Result<Me> {
     let config = node.config();
     let fingerprint = node.key().public().fingerprint();
     let account = AccountRef {
@@ -122,7 +122,7 @@ pub fn me(node: &Node) -> Me {
         label: config.account.label.clone(),
         fingerprint,
     };
-    let orgs = node.store().orgs().into_iter().filter_map(|doc| {
+    let orgs = node.store().read_orgs()?.into_iter().filter_map(|doc| {
         let person = doc.body.member(&config.account.id)?.clone();
         let teams = doc
             .body
@@ -138,7 +138,7 @@ pub fn me(node: &Node) -> Me {
             recovery_key: Some(crate::recovery_key_state::state(node, &doc)),
         })
     });
-    Me {
+    Ok(Me {
         account,
         orgs: orgs.collect(),
         funding: funding(node),
@@ -147,7 +147,7 @@ pub fn me(node: &Node) -> Me {
         home_nodes: None,
         root_changes: None,
         guest: None,
-    }
+    })
 }
 
 /// The recovery of `doc` that waits, if one does.

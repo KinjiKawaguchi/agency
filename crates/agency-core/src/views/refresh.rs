@@ -193,10 +193,10 @@ async fn refresh_definition(node: &Node, doc: &SignedOrg) {
 
 /// What `agency status` says of the teams whose node is being waited for: one line each, with since when its reads
 /// fail, how many failed, and when it is read next.
-pub fn waiting_lines(node: &Node) -> Vec<String> {
+pub fn waiting_lines(node: &Node) -> Result<Vec<String>> {
     let account = node.account();
     let mut lines = vec![];
-    for doc in node.store().orgs() {
+    for doc in node.store().read_orgs()? {
         if doc.body.member(&account).is_none() || !reads_teams(&doc.body, &account) {
             continue;
         }
@@ -222,7 +222,7 @@ pub fn waiting_lines(node: &Node) -> Vec<String> {
             ));
         }
     }
-    lines
+    Ok(lines)
 }
 
 /// Whether this node reads the teams on other nodes in `definition`: not when its account only hosts teams. Such an
@@ -285,7 +285,7 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
     let account = node.account();
     let orgs: Vec<SignedOrg> = node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter(|doc| doc.body.member(&account).is_some())
         .collect();

@@ -233,7 +233,10 @@ fn has_delegation_of_key(orgs: &[SignedOrg], key: &PublicKey) -> bool {
 /// not end: on the root's node the delegation is suspended too, on another node it is said to go on. The node is opened
 /// only when an org this node holds has such a delegation.
 fn suspend_delegations(data: &DataDir, grant: &AgentKeyGrant) -> Result<()> {
-    if !has_delegation_of_key(&data.orgs(), &grant.public_key) {
+    if !has_delegation_of_key(
+        &data.read_orgs().map_err(|error| anyhow!(error.message))?,
+        &grant.public_key,
+    ) {
         return Ok(());
     }
     let opened = agency_node::open(data.clone(), agency_node::Overrides::default())?;

@@ -47,6 +47,7 @@ struct WireType: Sendable {
         WireType(Evaluation.self, fixtures: ["client/evaluation", "evaluation.sample"]),
         WireType(Metrics.self, fixtures: ["metrics.sample"]),
         WireType(BudgetStatus.self, fixtures: ["budget.sample"]),
+        WireType(UnitBudgets.self, fixtures: ["unitbudgets.sample"]),
         WireType(TelemetryAnswer.self, fixtures: []),
         WireType(Effort.self, fixtures: ["effort.sample"]),
         WireType(Outcomes.self, fixtures: ["outcomes.sample"]),

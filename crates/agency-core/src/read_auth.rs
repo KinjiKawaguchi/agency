@@ -321,15 +321,16 @@ fn unbound_policy(
 
 /// Forgets the accounts that are no longer members of any org this node has: the ratchet is kept only for the
 /// members of the orgs the node holds, so it stays as small as they are, and a member who leaves and comes back
-/// starts without it. Called whenever a definition is kept (`push_devices::keep_org`).
-pub(crate) fn drop_departed_readers(node: &Node) {
+/// starts without it. Called whenever a definition is kept (`push_devices::keep_org`); when the orgs cannot all be read nothing is forgotten.
+pub(crate) fn drop_departed_readers(node: &Node) -> crate::error::Result<()> {
     let members: std::collections::BTreeSet<Id> = node
         .store()
-        .orgs()
+        .read_orgs()?
         .iter()
         .flat_map(|doc| doc.body.people.iter().map(|one| one.account.clone()))
         .collect();
     node.change_bound_readers(|kept| kept.retain(|account| members.contains(account)));
+    Ok(())
 }
 
 /// What `agency status` says of how this node takes signed reads, one line each, and none when it takes them all

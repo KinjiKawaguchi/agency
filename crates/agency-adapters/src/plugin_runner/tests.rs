@@ -611,6 +611,28 @@ async fn on_linux_a_command_can_add_at_most_the_bound_of_tasks_to_the_accounts()
 }
 
 #[tokio::test]
+async fn a_timed_out_command_is_reaped_before_the_call_returns() {
+    let bench = bench();
+    // It ignores TERM, so that it is still there when the grace ends and only the group's KILL ends it.
+    let script = "trap '' TERM\necho $$ > leader\nexec sleep 30\n";
+    let plugin = bench.plugin("stubborn", script, &[]);
+    let read = bench.runner.read(&plugin, &read_request()).await;
+    assert_eq!(read.unwrap_err(), PluginFailure::TimedOut);
+    let leader: i32 = std::fs::read_to_string(bench.working("stubborn").join("leader"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    // Asked at once: a command killed and not yet reaped is still in the process table, so a slot is given back only
+    // after the reap.
+    let leader = rustix::process::Pid::from_raw(leader).unwrap();
+    assert!(
+        rustix::process::test_kill_process(leader).is_err(),
+        "the command is not reaped when the call returns"
+    );
+}
+
+#[tokio::test]
 async fn an_endless_writer_is_a_bad_answer_before_its_timeout() {
     let bench = bench();
     let plugin = bench.plugin("endless", "exec yes\n", &[]);

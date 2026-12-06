@@ -53,15 +53,11 @@ pub fn temp_path(path: &Path) -> PathBuf {
     path.with_extension(format!("tmp-{}-{thread}", std::process::id()))
 }
 
+/// Writes `value` as the whole contents of `path`, synced, so that a power loss leaves the old file or the new one
+/// (`durable_write`).
 pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
-    let dir = path
-        .parent()
-        .ok_or_else(|| io_error(path, "no parent directory"))?;
-    fs::create_dir_all(dir).map_err(|error| io_error(dir, error))?;
-    let tmp = temp_path(path);
     let text = serde_json::to_string_pretty(value).map_err(|error| io_error(path, error))? + "\n";
-    fs::write(&tmp, text).map_err(|error| io_error(&tmp, error))?;
-    fs::rename(&tmp, path).map_err(|error| io_error(path, error))
+    crate::durable_write::write_synced(path, &text)
 }
 
 /// Reads every `.json` file in a directory, in name order, skipping files that do not parse.
@@ -367,10 +363,6 @@ impl OrgStore for DataDir {
         }
         all.retain(|_, units| !units.is_empty());
         write_json(&path, &all)
-    }
-
-    fn orgs(&self) -> Vec<SignedOrg> {
-        read_all(&self.dir("orgs"))
     }
 
     fn read_orgs(&self) -> Result<Vec<SignedOrg>> {

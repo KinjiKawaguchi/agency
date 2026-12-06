@@ -125,7 +125,7 @@ async fn add_cli_device(node: &Node, data: &DataDir) -> Result<()> {
         Some(agency_proto::Custody::File),
         None,
     )
-    .await;
+    .await?;
     if report("CLI", added) {
         let input = DeviceRequestInput {
             label: "CLI".into(),
@@ -161,7 +161,7 @@ async fn add_requested_device(node: &Node, data: &DataDir) -> Result<()> {
         if crate::prompt::confirm(&question) {
             report(
                 &request.label,
-                agency_core::devices::add_requested_device(node, request, signer.as_ref()).await,
+                agency_core::devices::add_requested_device(node, request, signer.as_ref()).await?,
             );
         }
     }
