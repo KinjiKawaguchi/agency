@@ -120,6 +120,30 @@ describe('the counts on the entries', () => {
     expect(badgeOf(link)?.textContent).toBe('1')
   })
 
+  it('shows a placeholder, not a warning, on Settings while the waiting devices are read', async () => {
+    const node = createTestNode()
+    const { client, release } = heldNode(node, ['/api/devices'])
+    renderApp({ path: '/org', node, client, enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    await waitFor(() => expect(entry(main, 'Settings').querySelector('.nav-count.skeleton-count')).not.toBeNull())
+    expect(badgeOf(entry(main, 'Settings'))?.classList.contains('nav-unreadable')).toBe(false)
+    await act(() => release())
+    await waitFor(() => expect(entry(main, 'Settings').querySelector('.skeleton-count')).toBeNull())
+  })
+
+  it('does not count the request of this browser itself among those waiting to be approved', async () => {
+    const node = createTestNode()
+    renderApp({ path: '/org', node, enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
+    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'This browser again', publicKey: TEST_DEVICE.publicKey })
+    const key = await deviceKeyOf(await generateKeyPair())
+    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
+    window.dispatchEvent(new Event('visibilitychange'))
+    const link = await within(main).findByRole('link', { name: 'Settings, 1 waiting to be approved' })
+    expect(badgeOf(link)?.textContent).toBe('1')
+  })
+
   it('shows a warning mark on Settings when the waiting devices cannot be read', async () => {
     const { client } = flakyNode([{ match: '/api/devices', exact: true }])
     renderApp({ path: '/org', client, enrolled: true, retryDelays: [0, 0] })
