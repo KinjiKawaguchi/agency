@@ -96,13 +96,6 @@ public enum Ja {
         public static func chose(_ choice: String) -> String { "「\(choice)」を選びました。" }
         public static let commented = "コメントしました。"
 
-        public static func queuedDetail(attempts: Int, retry: String?) -> String {
-            let tried = attempts == 0 ? "まだ届いていません。" : "\(attempts) 回試しました。"
-            let next = retry.map { "次の再送は \($0) です。" } ?? "まもなく再送します。"
-            return tried + next
-        }
-
-        public static func lastError(_ reason: String) -> String { "直近のエラー: \(reason)" }
         public static func refusedDetail(_ reason: String) -> String { "チームのノードが受け付けませんでした: \(reason)" }
         public static func unavailable(_ reason: String) -> String { "最近の決定を読み込めませんでした: \(reason)" }
     }
