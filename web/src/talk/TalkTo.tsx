@@ -31,8 +31,8 @@ export function TalkToOrgAgent({ org, member, className, isIcon = false }: { org
 }
 
 /** "Talk to" on a team's participant, only when its team's view gives it a `talkWith` and the node lists it. */
-export function TalkToParticipant({ org, team, talkWith, className }: { org: string; team: string; talkWith: string | undefined; className: string }) {
+export function TalkToParticipant({ org, team, talkWith, className, isIcon = false }: { org: string; team: string; talkWith: string | undefined; className: string; isIcon?: boolean }) {
   const agents = useTalkableAgents()
   const agent = talkWith === undefined ? undefined : participantEntry(agents, org, team, talkWith)
-  return agent === undefined ? null : <TalkLink agent={agent} className={className} isIcon={false} />
+  return agent === undefined ? null : <TalkLink agent={agent} className={className} isIcon={isIcon} />
 }
