@@ -239,7 +239,7 @@ final class NativeSession {
     /// read. Registering a known token only updates it, so a change of the kinds is told the same way.
     func registerPush(_ registration: PushRegistration) async {
         ownPushToken.value = registration.token
-        guard desk.loading == .loaded else { return }
+        guard desk.readEnd == .loaded else { return }
         await readAbout()
         let device: String?
         switch PushDeviceChoice.decide(about: nodeAbout, thisDeviceID: devices?.thisDeviceID, registered: registeredPush?.device) {

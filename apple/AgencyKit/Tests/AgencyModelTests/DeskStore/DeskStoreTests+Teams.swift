@@ -37,7 +37,7 @@ extension DeskStoreTests {
         }
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
         #expect(store.items.count == 2)
         #expect(store.teamFailures == ["acme/web": "no replica yet"])
     }
@@ -93,7 +93,7 @@ extension DeskStoreTests {
         #expect(tries.count == 3)
         #expect(store.items.count == 2)
         #expect(store.teamFailures.isEmpty)
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
     }
 
     @Test("a team that keeps failing is reported after the waits are used up, and keeps its last answer")

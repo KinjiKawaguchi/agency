@@ -71,7 +71,7 @@ public struct DeskScreen: View {
         }
         // What is open is dropped when the request leaves the inbox (decided, or no longer the owner's), or when a read has ended without it.
         .onChange(of: store.items) { keepOpen() }
-        .onChange(of: store.loading) { keepOpen() }
+        .onChange(of: store.readEnd) { keepOpen() }
         .task {
             await pairing?.refresh()
             await store.refresh()
@@ -148,7 +148,7 @@ public struct DeskScreen: View {
     // MARK: What both layouts share
 
     private var isRead: Bool { store.hasAnswer && store.scope(scope) != .reading }
-    private var isLoading: Bool { store.loading == .idle || store.loading == .loading }
+    private var isLoading: Bool { store.readEnd == nil }
 
     private func reload() async {
         await store.refresh()
@@ -203,7 +203,7 @@ public struct DeskScreen: View {
                 Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
             }
             .card()
-        } else if case .failed(let reason) = store.loading {
+        } else if case .failed(let reason) = store.readEnd {
             VStack(alignment: .leading, spacing: 8) {
                 Text(Ja.Desk.loadFailed(reason)).font(.subheadline).foregroundStyle(Theme.danger).wrapping()
                 Button(Ja.Inbox.readAgain) { Task { await store.refresh() } }.buttonStyle(.bordered)
