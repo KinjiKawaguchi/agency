@@ -772,3 +772,15 @@ async fn a_copy_of_a_refused_message_is_a_duplicate_and_not_told_again() {
     );
     assert!(app.lock().unwrap().agent_messages.is_empty());
 }
+
+#[tokio::test]
+async fn a_team_that_moved_away_takes_no_notice_of_an_agent_message() {
+    let (alice, app, bob, _) = two_teams().await;
+    let kept = kept_on(&bob, "app", &bob.node.now_text(), 40);
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
+        .unwrap();
+    let (status, said) = notice(&bob, &alice, "web", &kept.id).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{said}");
+    assert!(said["error"].as_str().unwrap().contains("http://127.0.0.1:9"), "{said}");
+    assert!(app.lock().unwrap().agent_messages.is_empty());
+}

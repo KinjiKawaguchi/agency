@@ -335,6 +335,34 @@ pub fn alice_on(running: Running, memory: &Arc<Mutex<MemoryRuntimeState>>) -> Ru
     running
 }
 
+/// As `alice`, but the org's definition has placed the team at `place` from its first version: alice's node hosts it in
+/// its configuration while no version ever placed it on this node (a definition that lags behind the node's setup).
+pub async fn alice_placed_elsewhere(place: &str) -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
+    let (runtime, memory) = memory_runtime();
+    let running = node("alice", runtime).await;
+    memory
+        .lock()
+        .unwrap()
+        .requests
+        .push(("r-1".into(), "Make a key?".into()));
+    let node = &running.node;
+    orgs::create(node, id("acme"), "Acme".into()).unwrap();
+    orgs::add_team(
+        node,
+        &id("acme"),
+        TeamPlace::new(id("app"), "app", place.to_owned()),
+    )
+    .unwrap();
+    node.update_config(|config| {
+        let runtime = RuntimeCommand::of(vec!["/nonexistent".into()]);
+        config
+            .teams
+            .push(HostedTeam::new(id("acme"), id("app"), id("alice"), runtime))
+    })
+    .unwrap();
+    (running, memory)
+}
+
 /// Makes bob the one to decide `request` in alice's team: he is the runtime name `reviewer` there, and
 /// the request is addressed to that name. Only a request's addressee decides it.
 pub fn for_bob(alice: &Running, memory: &Arc<Mutex<MemoryRuntimeState>>, request: &str) {

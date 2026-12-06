@@ -91,6 +91,10 @@
     {
       "code": "targetMissing",
       "status": 409
+    },
+    {
+      "code": "teamMovedAway",
+      "status": 409
     }
   ]
 }

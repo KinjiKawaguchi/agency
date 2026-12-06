@@ -58,11 +58,13 @@ pub enum RefusalCode {
     TargetsFull,
     /// The unit has no such target.
     TargetMissing,
+    /// The team's current version places it on another node than this one, which held it before.
+    TeamMovedAway,
 }
 
 impl RefusalCode {
     /// Every code, in the order the protocol lists them.
-    pub const ALL: [RefusalCode; 23] = [
+    pub const ALL: [RefusalCode; 24] = [
         Self::Invalid,
         Self::EnvelopeElsewhere,
         Self::EnvelopeExpired,
@@ -86,6 +88,7 @@ impl RefusalCode {
         Self::TargetExists,
         Self::TargetsFull,
         Self::TargetMissing,
+        Self::TeamMovedAway,
     ];
 
     /// The HTTP status this code goes with: 400 for the codes of an input the node cannot take, 409 for those of a
@@ -114,7 +117,8 @@ impl RefusalCode {
             | Self::KpiUnlisted
             | Self::TargetExists
             | Self::TargetsFull
-            | Self::TargetMissing => 409,
+            | Self::TargetMissing
+            | Self::TeamMovedAway => 409,
         }
     }
 
@@ -153,6 +157,7 @@ impl RefusalCode {
             Self::TargetExists => "targetExists",
             Self::TargetsFull => "targetsFull",
             Self::TargetMissing => "targetMissing",
+            Self::TeamMovedAway => "teamMovedAway",
         }
     }
 

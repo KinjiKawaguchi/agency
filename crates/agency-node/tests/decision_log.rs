@@ -381,3 +381,37 @@ async fn an_entry_made_before_the_device_was_kept_has_no_signer() {
     let stored = std::fs::read_to_string(alice.data_dir().join("decisions.json")).unwrap();
     assert!(!stored.contains("signer"), "{stored}");
 }
+
+#[tokio::test]
+async fn a_decision_kept_before_its_team_moved_away_is_refused_there_and_says_to_decide_again() {
+    let (alice, memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    common::for_bob(&alice, &memory, "r-1");
+    let key = device(&bob).await;
+    let (status, _) = body(
+        post(&bob, ENVELOPES, &titled(&bob, &key, "r-1", "First"))
+            .header("x-agency-token", TOKEN)
+            .send()
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "kept for alice's node");
+    // The team moves to another node before the decision is sent; bob's node still has it going to alice's.
+    alice
+        .clock
+        .advance(agency_proto::clock::Duration::minutes(1));
+    bob.clock.advance(agency_proto::clock::Duration::minutes(1));
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
+        .unwrap();
+    agency_core::outbox::deliver_due(&bob.node).await.unwrap();
+
+    let log = decisions(&bob, "").await;
+    assert_eq!(log["entries"][0]["state"]["kind"], "refused", "{log}");
+    let said = log["entries"][0]["state"]["message"].as_str().unwrap();
+    assert!(
+        said.contains("moved to http://127.0.0.1:9") && said.contains("made again"),
+        "{said}"
+    );
+    assert!(memory.lock().unwrap().applied.is_empty(), "nothing was applied");
+}

@@ -576,3 +576,23 @@ fn a_team_that_says_nothing_of_talk_takes_hardware_keys_only() {
     );
     assert_eq!(team.talk_problem(None), None);
 }
+
+#[tokio::test]
+async fn a_team_that_moved_away_takes_no_message_for_its_agents() {
+    let (alice, memory, phone) = ready().await;
+    alice.clock.advance(agency_proto::clock::Duration::minutes(1));
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), "http://127.0.0.1:9".into())
+        .unwrap();
+    let signed = by_phone(&alice, &phone, "lead");
+    let refused = accept_message(&alice.node, &id("acme"), &id("app"), signed)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Conflict, "{refused:?}");
+    assert_eq!(
+        refused.code,
+        Some(agency_proto::refusal::RefusalCode::TeamMovedAway)
+    );
+    assert!(refused.message.contains("http://127.0.0.1:9"), "{refused:?}");
+    assert!(memory.lock().unwrap().messages.is_empty(), "nothing reached the runtime");
+    assert!(alice.node.store().conversation(&id("acme"), &id("app")).is_empty());
+}

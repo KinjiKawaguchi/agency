@@ -37,6 +37,7 @@ pub async fn accept_notice(
         &path,
     )?;
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if from_team == team {
         return Err(Error::bad_request(
             "an agent of the same team is written to through its harness",
