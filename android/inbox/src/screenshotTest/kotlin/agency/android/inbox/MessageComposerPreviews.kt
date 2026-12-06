@@ -37,7 +37,7 @@ private fun ComposerExample(draftSaveFailed: Boolean = false, draftUnreadable: B
                 else "Yes. The items can also be read on a phone.", inReplyTo = listOf("m"))), readAt = "now")
     InboxTheme {
         Column(Modifier.fillMaxSize()) {
-            ConversationScreen(ConversationState(conversation = answer, reading = false), {}, {}, {},
+            ConversationScreen(ConversationState(read = agency.android.client.reading.Reading.Complete(answer)), {}, {}, {},
                 Modifier.weight(1f), active = false)
             MessageComposer(state, {}, {}, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), onAdd = {},
                 draftSaveFailed = draftSaveFailed, draftUnreadable = draftUnreadable)
