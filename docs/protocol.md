@@ -345,7 +345,7 @@ A person's first device in an org is added with the account key, which only thei
 - it is for this node's account, in an org the account belongs to, where the account has **no device yet** (after the first, a device of that org approves, 409 otherwise);
 - it adds a key an **open request of the account** names, by its pairing code (the device id), with a custody no higher than the request said (400 otherwise);
 - it is fresh, as a device change is;
-- it is signed by a device of the account whose key is kept in **hardware**, listed in **another org whose root key is on this node** (403 otherwise). Another org's root lists whatever devices it likes for its members, so a device it lists never makes this node use the account key; and a browser key can be read by a program running as the same OS user, which could make a request and approve it, code and all.
+- it is signed by a device of the account whose key is kept in **hardware**, listed in **another org of the account whose root key this node can be shown to hold at that moment** (403 otherwise). Another org's root lists whatever devices it likes for its members, so a device it lists never makes this node use the account key; and a browser key can be read by a program running as the same OS user, which could make a request and approve it, code and all.
 
 The home node then signs the same add with the account key, as `agency device-add` does, and sends it to the org's root node. The answer is `DeviceChangeResult`. A key held apart from files that the account key adds waits for the root's presence (key custody, below), so where the org's root key asks presence that step is `agency root-sign` on its node.
 

@@ -113,6 +113,37 @@ async fn a_device_of_an_org_whose_root_key_is_elsewhere_never_approves() {
     assert!(devices_in(&alice, "beta").is_empty());
 }
 
+/// A keychain that cannot answer counts as not holding a root key: a locked one, with the approver's org rooted
+/// elsewhere, is refused, as it is when unlocked.
+#[tokio::test]
+async fn a_locked_keychain_never_stands_for_a_root_key_held_elsewhere() {
+    let (alice, phone, _, laptop) = ready().await;
+    let mut elsewhere = alice.node.store().load_org(&id("acme")).unwrap();
+    elsewhere.body.root.public_key = AccountKey::generate().public();
+    alice.replace_kept_version(&elsewhere);
+    alice.root_keys.lock(true);
+    let error = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    assert!(devices_in(&alice, "beta").is_empty());
+}
+
+/// An org whose root is another account is not this account's, even with its root key on this node.
+#[tokio::test]
+async fn a_device_of_an_org_rooted_by_another_account_never_approves() {
+    let (alice, phone, _, laptop) = ready().await;
+    let mut other = alice.node.store().load_org(&id("acme")).unwrap();
+    other.body.root.account = id("bob");
+    alice.replace_kept_version(&other);
+    let error = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
+    assert!(devices_in(&alice, "beta").is_empty());
+}
+
 #[tokio::test]
 async fn an_org_with_a_device_already_is_approved_from_one_of_its_own() {
     let (alice, phone, _, laptop) = ready().await;

@@ -2,7 +2,7 @@
 //! protocol takes a first device only signed by the account key, which this home node holds, so the home node signs the
 //! add with it, and only for an approval it can trust as the person's own:
 //!
-//! - signed by a device of this account listed in an org whose root key is on this node, so that no other org's
+//! - signed by a device of this account listed in an org whose root key this node can be shown to hold at that moment, so that no other org's
 //!   root, which lists whatever devices it likes for its members, can make this node use the account key;
 //! - that device's key kept in hardware: a browser key can be read by a program running as the same OS user, which
 //!   could make a request and approve it, pairing code and all;
@@ -15,11 +15,10 @@
 use super::{add_change, open_requests, submit_device_change, DeviceRequestRecord};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::orgs::is_root;
 use agency_proto::client::DeviceChangeResult;
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::message::is_fresh_at;
-use agency_proto::org::OrgDefinition;
+use agency_proto::org::{OrgDefinition, SignedOrg};
 use agency_proto::{Custody, Device, DeviceChange, DeviceOp, Id, Kind, Signed};
 
 /// Why an approval of a first device is refused, each a fixed sentence (no key, no id of another org).
@@ -148,7 +147,7 @@ pub async fn approve_first_device(
     let orgs = node.store().orgs();
     let rooted_here: Vec<&OrgDefinition> = orgs
         .iter()
-        .filter(|doc| is_root(node, doc))
+        .filter(|doc| holds_root(node, doc))
         .map(|doc| &doc.body)
         .collect();
     let requests = open_requests(node, &None);
@@ -174,6 +173,16 @@ pub async fn approve_first_device(
         node.key(),
     )?;
     submit_device_change(node, signed).await
+}
+
+/// Whether this node can be shown to hold `doc`'s root key now: its own key, or one its root key store answers it keeps.
+/// A store that cannot answer (a locked keychain) counts as not holding it, so a first device is never approved on a
+/// root key that may be elsewhere.
+fn holds_root(node: &Node, doc: &SignedOrg) -> bool {
+    let root = &doc.body.root;
+    root.account == node.account()
+        && (root.public_key == node.key().public()
+            || node.root_keys().holds(&doc.body.org, &root.public_key))
 }
 
 #[cfg(test)]
