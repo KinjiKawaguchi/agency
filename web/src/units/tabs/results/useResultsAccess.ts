@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { TabAccess, TabProps } from '..'
 import { useApi } from '../../../api/context'
-import { outcomesQuery } from '../../../api/queries'
+import { outcomesQuery } from '../../../api/lazyQueries/outcomes'
 import { isNotTheOwner } from './useOutcomesAccess'
 import { useReadDetail } from '../../../reading/useRead'
 

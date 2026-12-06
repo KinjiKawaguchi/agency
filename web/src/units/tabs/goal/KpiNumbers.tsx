@@ -5,7 +5,7 @@ import { ApiError } from '../../../api/client'
 import { useApi } from '../../../api/context'
 import { failureText } from '../../../api/failure'
 import type { KpiInfo } from '../../../api/outcomesApi'
-import { numberHistoryQuery } from '../../../api/queries'
+import { numberHistoryQuery } from '../../../api/lazyQueries/outcomes'
 import { useI18n } from '../../../i18n'
 import { IconButton } from '../../../icons/IconButton'
 import { formatKpiValue } from '../results/format'
@@ -14,6 +14,7 @@ import { Loading, Skeleton } from '../../../shared/Skeleton'
 import { useToast } from '../../../shared/Toasts'
 import '../../../i18n/areas/outcomes'
 import '../../../i18n/areas/durationUnits'
+import { outcomesCalls } from '../../../api/calls/outcomes'
 
 /**
  * The line where the owner enters a number of a KPI for a day: the number, the day (the node's today unless changed), close, and save. The write is the owner's
@@ -28,7 +29,7 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
   const [form, setForm] = useState({ date: today, value: '', note: '' })
   const [problem, setProblem] = useState<Problem | undefined>(undefined)
   const save = useMutation({
-    mutationFn: (input: Parameters<typeof api.enterNumber>[1]) => api.enterNumber(org, input),
+    mutationFn: (input: Parameters<ReturnType<typeof outcomesCalls>['enterNumber']>[1]) => api.calls(outcomesCalls).enterNumber(org, input),
     onSuccess: (entry) => {
       toast(text.saved(formatKpiValue(entry.value, kpi, locale, t.durationUnits), entry.date))
       setForm((now) => ({ ...now, value: '' }))

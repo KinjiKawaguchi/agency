@@ -1,4 +1,4 @@
-import { ticketsQuery } from '../../../api/queries'
+import { ticketsQuery } from '../../../api/lazyQueries/tickets'
 import { useOwnerAccess, type OrgAccess, type OwnerAccessByOrg } from '../../../reading/useOwnerAccess'
 
 /**
