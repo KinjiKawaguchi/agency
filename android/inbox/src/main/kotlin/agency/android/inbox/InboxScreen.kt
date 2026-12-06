@@ -33,6 +33,7 @@ fun InboxScreen(
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
     val snapshot = (read as? InboxRead.Ready)?.snapshot
+    val partialRead = snapshot?.teams?.any { it.source.error != null } == true
     val decided = recent?.entries.orEmpty()
     val entries = remember(snapshot, words, decided) { snapshot?.entries(words)?.filterNot { entry ->
         entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
@@ -42,13 +43,13 @@ fun InboxScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words.text("title"), fontSize = 26.sp, modifier = Modifier.semantics { heading() })
-        if (read !is InboxRead.Failed) InboxSummary(words, entries?.size, snapshot?.waitingPeople)
-        InboxControls(snapshot, entries, ui.conditions, words) { onChange(ui.copy(conditions = it)) }
+        if (read !is InboxRead.Failed && !partialRead) InboxSummary(words, entries?.size, snapshot?.waitingPeople)
+        InboxControls(snapshot, entries, ui.conditions, words, partialRead) { onChange(ui.copy(conditions = it)) }
         when (read) {
             InboxRead.Loading -> InboxSkeleton(words)
             is InboxRead.Failed -> InboxFailure(words, onRetry)
             is InboxRead.Ready -> key(ui.conditions) {
-                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, onChange, onRetry, recent) { entry ->
+                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, partialRead, onChange, onRetry, recent) { entry ->
                     onChange(ui.open(entry)); onOpen(entry)
                 }
             }
@@ -59,6 +60,7 @@ fun InboxScreen(
 @Composable
 private fun InboxRows(
     snapshot: InboxSnapshot, entries: List<InboxEntry>, ui: InboxListState, words: InboxWords, showExcerpt: Boolean,
+    partialRead: Boolean,
     onChange: (InboxListState) -> Unit, onRetry: () -> Unit, recent: RecentDecisionGroup?, onOpen: (InboxEntry) -> Unit,
 ) {
     val decisions = recent?.entries.orEmpty().filter { it.matches(ui.conditions) }
@@ -67,7 +69,7 @@ private fun InboxRows(
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
-        if (groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
+        if (!partialRead && groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
             InboxEmpty(words, ui.conditions.narrowed) { onChange(ui.copy(conditions = InboxConditions())) }
         }
         groups.forEach { group ->
