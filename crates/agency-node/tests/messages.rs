@@ -170,7 +170,7 @@ async fn another_members_device_cannot_sign_with_the_owners_account() {
     let (alice, memory, _) = ready().await;
     let bob = joined_bob(&alice).await;
     let bobs = AccountKey::generate();
-    add_device(&bob.node, "Bob's phone", &bobs.public(), None).await;
+    add_device(&bob.node, "Bob's phone", &bobs.public(), None).await.unwrap();
     let forged = written(
         &alice,
         &bobs,

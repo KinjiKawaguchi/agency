@@ -12,6 +12,7 @@ import { answerOf } from '../rootchange/changes'
 import { useToast } from '../shared/Toasts'
 import { signChange } from './changes'
 import type { DeviceKey } from './deviceKey'
+import { deviceWriteFailure } from './deviceWriteFailure'
 import { pairingCodeOf } from './fingerprint'
 import { QueuedDecisions } from './QueuedDecisions'
 import { queuedCount } from './queuedCount'
@@ -120,7 +121,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
       if (waiting.length === 0) toast(stillIn.length > 0 ? words.removedFrom(device.label, removedFrom.join(', ')) : plan.isThisDevice ? words.removedThis : words.removed(device.label))
       onDone([...new Set([...waiting, ...left])])
     },
-    onError: (failure) => toast(isRemoved.current ? words.newKeyFailed(messageOf(failure)) : words.failed(messageOf(failure)), 'error'),
+    onError: (failure) => toast(isRemoved.current ? words.newKeyFailed(messageOf(failure)) : deviceWriteFailure(t, words.failed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return (

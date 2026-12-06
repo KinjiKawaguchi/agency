@@ -107,7 +107,7 @@ fn device_id(key: &AccountKey) -> String {
 /// An account with two devices: the first added by the terminal, the second by the first.
 async fn with_two_devices(running: &Running, account: &str) -> (AccountKey, AccountKey) {
     let (phone, laptop) = (AccountKey::generate(), AccountKey::generate());
-    add_device(&running.node, "Phone", &phone.public(), None).await;
+    add_device(&running.node, "Phone", &phone.public(), None).await.unwrap();
     change(running, account, add_op(&laptop, "Laptop"), &phone).await;
     (phone, laptop)
 }
@@ -323,7 +323,7 @@ async fn a_removal_the_roots_node_returns_drops_the_registrations_here_too() {
     common::for_bob(&alice, &memory, "r-1");
     with_web_push(&bob);
     let (laptop, phone) = (AccountKey::generate(), AccountKey::generate());
-    add_device(&bob.node, "Laptop", &laptop.public(), None).await;
+    add_device(&bob.node, "Laptop", &laptop.public(), None).await.unwrap();
     change(&bob, "bob", add_op(&phone, "Phone"), &laptop).await;
     register_token(&bob, TOKEN_HEX, Some(&device_id(&phone))).await;
     register_browser(&bob, ENDPOINT, Some(&device_id(&phone))).await;

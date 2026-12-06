@@ -33,3 +33,11 @@ struct SecureEnclaveVault: KeyVault {
         try SecureEnclaveSigner.create(host: host)
     }
 }
+
+extension SecureEnclaveVault: KeyMoveVault {
+    func stageNewKey(host: String) throws -> any DeviceSigner { try SecureEnclaveSigner.stage(host: host) }
+
+    func promoteStagedKey(host: String) throws { try SecureEnclaveSigner.promoteStaged(host: host) }
+
+    func deleteEarlierKey(host: String) throws { try SecureEnclaveSigner.deleteEarlier(host: host) }
+}

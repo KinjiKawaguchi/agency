@@ -20,7 +20,7 @@ fn held_ids(alice: &Running) -> Vec<String> {
 
 async fn held_device_for_bob(alice: &Running, bob: &Running, label: &str) -> AccountKey {
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, label, &key.public(), None).await;
+    let added = add_device(&bob.node, label, &key.public(), None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Pending
             && result.message.as_deref().is_some_and(|text| text.contains("agency root-sign"))),
@@ -381,7 +381,7 @@ async fn one_account_holds_at_most_five_changes_in_an_org() {
         held_device_for_bob(&alice, &bob, label).await;
     }
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, "Six", &key.public(), None).await;
+    let added = add_device(&bob.node, "Six", &key.public(), None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Failed(error))] if error.message.contains("already wait")),
         "{added:?}"

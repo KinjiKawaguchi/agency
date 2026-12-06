@@ -240,14 +240,15 @@ pub fn check_agent_change(
     Ok(verdict)
 }
 
-/// Who may write to a team's agents is the root's alone (`units[].team.talk`): a team that the version keeps or adds
-/// says what it said before, and a team added says nothing. An agent's key may move a team or take it away, never
-/// let more devices write to the agents, its own among them.
+/// Who may write to a team's agents is the root's alone (`units[].team.talk`): in a version an agent's key signs, every
+/// unit says of it what it said before. A team added says nothing, and a team whose `talk` the root set stays a team
+/// with that `talk`, so no run of such versions changes the setting either. An agent's key may move a team, or take
+/// away one whose `talk` the root never set; it never lets more devices write to the agents, its own among them.
 fn check_talk(before: &OrgDefinition, after: &OrgDefinition) -> Result<(), String> {
-    let changed = after
+    let changed = before
         .units
         .iter()
-        .filter(|unit| unit.team.is_some())
+        .chain(&after.units)
         .find(|unit| after.talk_custody(&unit.id) != before.talk_custody(&unit.id));
     match changed {
         Some(unit) => Err(format!(

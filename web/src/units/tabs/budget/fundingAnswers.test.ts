@@ -13,6 +13,10 @@ describe('funding for a unit budget', () => {
       expect(readBudgetFunding({ ...budgetFunding, funding: { nodes: [budgetFunding.funding.nodes[0], node] } }).funding.nodes[1]).toEqual(node)
     }
   })
+  it('cuts the reason a node could not be read, which the other node wrote, at 200 characters', () => {
+    const node = { node: { origin: 'https://away.example.test', label: 'Away' }, isHome: false, state: 'unreachable', reason: `${'because '.repeat(60)}end` }
+    expect(readBudgetFunding({ ...budgetFunding, funding: { nodes: [budgetFunding.funding.nodes[0], node] } }).funding.nodes[1]).toEqual({ ...node, reason: `${'because '.repeat(25).trimEnd()}…` })
+  })
   it.each([
     {}, { ...budgetFunding, funding: {} }, { ...budgetFunding, thresholds: undefined },
     { ...budgetFunding, thresholds: [{ source: 'plan', sevenDayThreshold: -1 }] },

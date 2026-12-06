@@ -209,6 +209,46 @@ struct TalkSnapshotTests {
         #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
     }
 
+    /// A conversation of `pairs` messages each answered, a day apart, so that the thread is longer than the eight entries that show at first.
+    private func longConversation(pairs: Int) async throws -> ConversationStore {
+        let entries = (1...pairs).flatMap { number -> [String] in
+            let day = String(format: "%02d", number)
+            return [
+                #"{"kind":"message","id":"m-\#(number)","at":"2026-11-\#(day)T09:00:00Z","text":"Question \#(number)","state":"delivered"}"#,
+                #"{"kind":"reply","id":"r-\#(number)","at":"2026-11-\#(day)T09:05:00Z","text":"Answer \#(number)","inReplyTo":["m-\#(number)"]}"#,
+            ]
+        }
+        let json = #"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","state":"working","readAt":"2026-11-27T09:00:00Z","isAwaitingReply":false,"entries":["#
+            + entries.joined(separator: ",") + "]}"
+        let store = ConversationStore(
+            org: "acme", team: "app", talkWith: "lead", agentLabel: "Lead", source: OneConversation(answer: decode(ConversationAnswer.self, json)),
+            outbox: MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody()), drafts: MemoryTalkDrafts(), retry: .never
+        )
+        await store.refresh()
+        return store
+    }
+
+    @Test("a long conversation shows its newest eight with the way to the earlier ones, and all of it once they are asked for, on a phone, an iPad and a Mac window")
+    func theLongThread() async throws {
+        let store = try await longConversation(pairs: 10)
+        #expect(store.thread.count == 20 && store.hiddenCount == 12 && store.shownThread.count == ConversationStore.shownAtFirst, "twenty entries, the newest eight shown")
+        for (name, device) in [("phone", Snapshot.phoneWidth), ("ipad", 820), ("mac", 640)] {
+            for scheme in [ColorScheme.light, .dark] {
+                let view = VStack(alignment: .leading, spacing: 0) {
+                    ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
+                    Composer(store: store, access: .allowed)
+                }
+                let folded = Snapshot.capture("talk-long-folded-\(name)", view, scheme: scheme, width: device)
+                #expect(!folded.png.isEmpty && folded.size.width == device, "the folded thread is \(folded.size.width) points wide on the \(name), the window is \(device)")
+            }
+        }
+        let foldedHeight = Snapshot.render(ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })).size.height
+        store.showAll()
+        #expect(store.hiddenCount == 0 && store.shownThread.count == 20)
+        let openHeight = Snapshot.render(ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })).size.height
+        #expect(openHeight > foldedHeight, "asking for the earlier entries draws them (\(foldedHeight) points folded, \(openHeight) open)")
+    }
+
     @Test("the composer says why words cannot be sent, and why none can be written")
     func theComposer() async throws {
         let hidden = try await conversation(draft: "hello\u{202E}")

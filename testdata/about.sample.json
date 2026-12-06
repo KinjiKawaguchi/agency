@@ -32,6 +32,7 @@
     "createTicket",
     "deviceCustody",
     "effort",
+    "firstDeviceApproval",
     "fundingForecast",
     "fundingReads",
     "history",

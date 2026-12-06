@@ -171,4 +171,6 @@ impl PluginRunner for CommandPlugins {
 }
 
 #[cfg(test)]
+mod environment_properties;
+#[cfg(test)]
 mod tests;

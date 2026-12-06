@@ -400,6 +400,10 @@ impl TimedRuntime {
 
 #[async_trait]
 impl TeamRuntime for TimedRuntime {
+    fn offer_definition(&self, definition: std::sync::Arc<agency_proto::org::SignedOrg>) {
+        self.inner.offer_definition(definition);
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.call("runtime view", self.inner.view(team)).await
     }

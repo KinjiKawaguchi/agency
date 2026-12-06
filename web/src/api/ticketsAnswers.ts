@@ -6,6 +6,7 @@ import type { Priority } from './clientApi'
 import type { WorkStatus } from './teamview'
 import { MalformedAnswer } from './malformedAnswer'
 import { printable } from '../shared/printable'
+import { peerText } from '../shared/peerText'
 
 type Raw = Record<string, unknown>
 
@@ -146,7 +147,7 @@ export function readTickets(raw: unknown): OrgTicketsAnswer {
     teams: asList(given.teams, 'teams').map(team),
     unavailable: asList(given.unavailable, 'unavailable teams').map((one) => {
       const entry = asObject(one, 'unavailable team')
-      return { team: text(entry.team, 'unavailable team'), reason: printable(text(entry.reason, 'reason')) }
+      return { team: text(entry.team, 'unavailable team'), reason: peerText(text(entry.reason, 'reason')) }
     }),
   }
 }
