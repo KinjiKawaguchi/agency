@@ -7,7 +7,9 @@ mod common;
 
 use agency_proto::agent_unit_keys::{check_agent_change, note_ok, verdict, Arming, Verdict};
 use agency_proto::keys::AccountKey;
-use agency_proto::org::{verify_successor, OrgDefinition, Person, Role, SignedOrg, Succession};
+use agency_proto::org::{
+    verify_successor, Custody, OrgDefinition, Person, Role, SignedOrg, Succession,
+};
 use agency_proto::org_units::{Agent, OrgUnit};
 use agency_proto::seat::{External, Seat};
 use common::agent_unit_key_vectors::*;
@@ -163,6 +165,26 @@ fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
         Refused,
         Box::new(|b| {
             *unit_mut(b, "dev") = unit_mut(b, "dev").clone().with_team("https://dev.example")
+        }),
+    );
+    add(
+        "lets browsers write to the agents of a team in the reach",
+        Refused,
+        Box::new(|b| {
+            *unit_mut(b, "night") = unit_mut(b, "night")
+                .clone()
+                .with_team("https://night.example")
+                .with_talk_custody(Some(vec![Custody::Hardware, Custody::Browser]))
+        }),
+    );
+    add(
+        "says the default of who writes to a team's agents, which the root alone says",
+        Refused,
+        Box::new(|b| {
+            *unit_mut(b, "night") = unit_mut(b, "night")
+                .clone()
+                .with_team("https://night.example")
+                .with_talk_custody(Some(vec![Custody::Hardware]))
         }),
     );
     add(
