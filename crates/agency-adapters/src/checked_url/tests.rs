@@ -2,7 +2,7 @@
 //! local listener that records what it was sent.
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -74,11 +74,21 @@ async fn the_mapped_loopback_the_unspecified_shared_and_multicast_addresses_are_
 
 #[tokio::test]
 async fn an_address_the_url_names_is_checked_without_a_lookup() {
+    // Every form a url may write an address in: dotted, one decimal number, short, hex, octal, and IPv6 in brackets.
     for url in [
         "https://127.0.0.1/",
         "https://2130706433/",
+        "https://127.1/",
+        "https://0x7f.1/",
+        "https://0x7f000001/",
+        "https://0177.0.0.1/",
+        "https://10.0x1.1/",
         "https://[::ffff:7f00:1]/",
+        "https://[::ffff:127.0.0.1]/",
         "https://[::1]:8443/",
+        "https://[0:0:0:0:0:0:0:1]/",
+        "https://[64:ff9b::7f00:1]/",
+        "https://[2001:0:4136:e378:8000:63bf:80ff:fffe]/",
     ] {
         let (outcome, asked) = refused(url, vec!["8.8.8.8"]).await;
         assert_eq!(outcome.unwrap_err(), UrlRefused::NotPublic, "{url}");

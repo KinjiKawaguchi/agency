@@ -31,6 +31,9 @@ fn only_addresses_on_the_public_internet_are_public() {
         "::ffff:10.0.0.1",
         "2001:db8::1",
         "2002:7f00:1::1",
+        "2001::1",
+        "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+        "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
         "ff02::1",
     ] {
         assert!(!public(refused), "{refused} is not public");
@@ -40,6 +43,7 @@ fn only_addresses_on_the_public_internet_are_public() {
         "142.250.1.1",
         "172.32.0.1",
         "100.128.0.1",
+        "2001:200::1",
         "2a00:1450::1",
         "2606:4700::1",
     ] {
@@ -49,8 +53,8 @@ fn only_addresses_on_the_public_internet_are_public() {
 
 // A property over generated addresses (agency#1944): an IPv4 address is public exactly when it is in none of the
 // ranges below, written from the special-purpose registry (RFC 6890 and its updates), not from the code; and no IPv6
-// form that carries an IPv4 address (mapped, compatible, NAT64, 6to4), nor any IPv6 address outside global unicast, is
-// public, whatever the IPv4 address. What is assumed: the registry's ranges are the ones meant by "not public" in
+// form that carries an IPv4 address (mapped, compatible, NAT64, 6to4, Teredo), nor any IPv6 address outside global
+// unicast or in the protocol assignments (`2001::/23`), is public, whatever the IPv4 address. What is assumed: the registry's ranges are the ones meant by "not public" in
 // docs/protocol.md ("Plugins") and in web push.
 use proptest::prelude::*;
 
@@ -97,8 +101,9 @@ fn v4() -> impl Strategy<Value = u32> {
     prop_oneof![any::<u32>(), proptest::sample::select(edges)]
 }
 
-/// The IPv6 forms that carry `v4`: mapped, compatible, NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`).
-fn carried(v4: u32) -> [Ipv6Addr; 4] {
+/// The IPv6 forms that carry `v4`: mapped, compatible, NAT64 (`64:ff9b::/96`), 6to4 (`2002::/16`), and Teredo
+/// (`2001::/32`) as its server and, inverted, as its client.
+fn carried(v4: u32) -> [Ipv6Addr; 6] {
     let [a, b, c, d] = v4.to_be_bytes();
     let high = u16::from_be_bytes([a, b]);
     let low = u16::from_be_bytes([c, d]);
@@ -107,6 +112,8 @@ fn carried(v4: u32) -> [Ipv6Addr; 4] {
         Ipv6Addr::new(0, 0, 0, 0, 0, 0, high, low),
         Ipv6Addr::new(0x64, 0xff9b, 0, 0, 0, 0, high, low),
         Ipv6Addr::new(0x2002, high, low, 0, 0, 0, 0, 1),
+        Ipv6Addr::new(0x2001, 0, high, low, 0, 0, 0, 1),
+        Ipv6Addr::new(0x2001, 0, 0x0808, 0x0808, 0x8000, 0, !high, !low),
     ]
 }
 
@@ -131,5 +138,14 @@ proptest! {
         if segments[0] & 0xe000 != 0x2000 {
             prop_assert!(!is_public(IpAddr::V6(address)), "{address} is not public");
         }
+    }
+
+    #[test]
+    fn no_ipv6_address_of_the_protocol_assignments_is_public(low in any::<[u16; 7]>()) {
+        let mut segments = [0x2001; 8];
+        segments[1..].copy_from_slice(&low);
+        segments[1] %= 0x0200;
+        let address = Ipv6Addr::from(segments);
+        prop_assert!(!is_public(IpAddr::V6(address)), "{address} is not public");
     }
 }
