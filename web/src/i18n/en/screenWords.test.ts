@@ -28,6 +28,6 @@ describe('the English words of the screens', () => {
   it('are read in full: the walk reaches the text of a value that is a function', () => {
     const texts = shownTexts(en, 'en').map(([path]) => path)
     expect(texts).toContain('en.tickets.title')
-    expect(texts).toContain('en.overview.loadFailed')
+    expect(texts).toContain('en.people.epicBar')
   })
 })

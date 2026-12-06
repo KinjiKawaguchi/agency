@@ -2,8 +2,18 @@
 import type { Messages } from '../en'
 
 export const outcomes: Messages['outcomes'] = {
+  title: 'KPI',
+  lead: '組織の仕事が何を生んでいるかを示す数値と、それぞれの仕事が完了した日の前後で数値がどう動いたかです。このページが見えるのはあなただけで、数値はこのノードの外に出ません。',
+  note: '指標の変化を読むための数値です。会計用ではありません。',
+  org: '組織',
+  period: '期間',
   days: (count) => `${count} 日`,
+  noOrgs: 'まだどの組織にも属していません。',
+  retry: 'もう一度試す',
+  measures: '指標',
+  noMeasures: 'この組織には、まだ指標がありません。',
   noNumbers: 'この期間の数値はありません。',
+  noNumbersAny: 'まだ数値が入っていません。',
   lastNumber: (value, date) => `最後の数値: ${value}（${date}）`,
   lastNumberIn: (date) => `最後に入れた数値: ${date}`,
   higher: '高いほうが良い指標です。',
@@ -20,6 +30,15 @@ export const outcomes: Messages['outcomes'] = {
     lead: (word) => word,
     from: (word, change, base, date) => `${date} の ${base} から ${change} ${word}。`,
     same: (base, date) => `${date} の ${base} から変わっていません。`,
+  },
+  cost: {
+    title: '同じ日の費用',
+    series: '費用',
+    day: (date, cost) => `${date}: ${cost}`,
+    unavailable: 'この期間の費用を読み込めませんでした。',
+    none: 'この期間の費用は報告されていません。',
+    noCost: '費用の報告なし',
+    partial: (count) => `報告できなかった ${count} チームを除きます。`,
   },
   enter: {
     open: '数値を入れる',

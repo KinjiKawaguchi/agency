@@ -1,8 +1,18 @@
 // The outcomes screen.
 
 export const outcomes = {
+  title: 'Outcomes',
+  lead: 'The numbers of what the org’s work achieves, and how they stood around the day each piece of work shipped. Only you see this page: the numbers stay on this node.',
+  note: 'The figures are for reading how a measure moves, not for accounting.',
+  org: 'Organization',
+  period: 'Period',
   days: (count: number) => `${count} days`,
+  noOrgs: 'You belong to no org yet.',
+  retry: 'Try again',
+  measures: 'Measures',
+  noMeasures: 'This org states no measure yet.',
   noNumbers: 'No number in this period.',
+  noNumbersAny: 'No number has been entered yet.',
   lastNumber: (value: string, date: string) => `Last number: ${value}, ${date}.`,
   lastNumberIn: (date: string) => `Last number entered: ${date}`,
   higher: 'Higher is better.',
@@ -19,6 +29,15 @@ export const outcomes = {
     lead: (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
     from: (word: string, change: string, base: string, date: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)} ${change} since ${date} (${base}).`,
     same: (base: string, date: string) => `Unchanged since ${date} (${base}).`,
+  },
+  cost: {
+    title: 'Cost on the same days',
+    series: 'Cost',
+    day: (date: string, cost: string) => `${date}: ${cost}`,
+    unavailable: 'The cost of these days could not be read.',
+    none: 'No cost is reported for these days.',
+    noCost: 'no cost reported',
+    partial: (count: number) => `Without ${count} ${count === 1 ? 'team' : 'teams'} that could not report.`,
   },
   enter: {
     open: 'Enter a number',
