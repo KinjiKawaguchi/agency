@@ -210,10 +210,18 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         answers_for,
         agent_parties,
         person_parties,
+        is_not_found,
         ..
     } = replica;
     let Some(view) = view else {
         let why = error.unwrap_or_else(|| "not read yet".to_owned());
+        // The team's node answered that it runs no such team: an answer, which reading again does not change, so not a
+        // 503 that a client takes as "try again in a moment".
+        if is_not_found {
+            return Err(Error::not_found(format!(
+                "{org}/{team} is not running on the node the org names for it: {why}"
+            )));
+        }
         return Err(Error::new(
             ErrorKind::Unavailable,
             format!("no replica of {org}/{team} yet: {why}"),
