@@ -2,6 +2,7 @@
 //! read by another node"): this node's own sources, and each other node of the account's orgs as it answered this
 //! node's signed read of its funding, or why it shows nothing. One refresh makes at most `MAX_READS` reads, and the
 //! answer is kept for `KEPT_FOR`, so a screen that is refreshed does not send a burst of reads each time.
+mod forecasts;
 mod peer_words;
 mod same_as;
 
@@ -26,6 +27,7 @@ use agency_proto::funding_overview::{
 };
 use agency_proto::reason::ReasonCode;
 use agency_proto::Id;
+use forecasts::with_forecasts;
 use peer_words::{shown_of_home, shown_of_peer, Shown};
 use std::collections::BTreeMap;
 
@@ -58,7 +60,7 @@ pub async fn funding_overview(node: &Node) -> Result<FundingOverview> {
     let now = node.now();
     if let Some(kept) = node.kept_funding_overview() {
         if kept.config == config && now - kept.at < KEPT_FOR {
-            return Ok(kept.overview);
+            return Ok(with_forecasts(kept.overview, now));
         }
     }
     let overview = read_all(node).await?;
@@ -67,7 +69,7 @@ pub async fn funding_overview(node: &Node) -> Result<FundingOverview> {
         config,
         overview: overview.clone(),
     });
-    Ok(overview)
+    Ok(with_forecasts(overview, now))
 }
 
 /// The node's configuration as text, held beside a kept answer only to tell that it changed (in memory, never shown).
