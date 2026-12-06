@@ -1,9 +1,10 @@
 //! Withdrawing an invite and listing the ones still open (agency#2977). The code is never kept, so the owner names
 //! an invite by its id: the start of the digest it is kept under.
-use super::{is_open, open_invite, InviteRecord};
+use super::{is_open, InviteRecord};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{is_root, load};
+use crate::pending_root::{waiting, RootChange};
 use agency_proto::invite::code_digest;
 use agency_proto::{Id, Role};
 
@@ -45,10 +46,47 @@ pub fn open_invites(node: &Node, org: &Id) -> Vec<OpenInvite> {
     open
 }
 
-/// On the root key's node: withdraws an invite that has not been used, named by its code or by its id
-/// (`open_invites`). A join with it is refused from then on, as for a code no invite has. The write lock is held
-/// from the check to the write, as for a join, so an invite is either used by a join or withdrawn, never both.
-pub async fn withdraw_invite(node: &Node, org: &Id, which: &str) -> Result<OpenInvite> {
+/// What the owner withdrew: the invite, and the join that used it and waits for the owner's signature, if there is one.
+/// Withdrawing signs nothing, so that join stays held until the owner signs or refuses it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Withdrawn {
+    pub invite: OpenInvite,
+    /// The handle of the held join (`agency root-sign` lists it; `agency root-sign --refuse <handle>` drops it).
+    pub held_join: Option<String>,
+}
+
+/// The joins of `org` that wait for the owner's signature, each with the digest of the invite it used.
+fn held_joins(node: &Node, org: &Id) -> Result<Vec<(String, String)>> {
+    Ok(waiting(node)?
+        .into_iter()
+        .filter(|held| &held.org == org)
+        .filter_map(|held| match &held.change {
+            RootChange::Join { request } => {
+                Some((code_digest(&request.body.code), held.id.clone()))
+            }
+            _ => None,
+        })
+        .collect())
+}
+
+/// Whether the invite kept under `digest` can be withdrawn: it is open, or a held join has used it and it has not
+/// been withdrawn yet (a refused or expired held join would give it back, so it is withdrawn now).
+fn is_withdrawable(
+    node: &Node,
+    org: &Id,
+    digest: &str,
+    record: &InviteRecord,
+    held: &[(String, String)],
+) -> bool {
+    let is_held = held.iter().any(|(held_digest, _)| held_digest == digest);
+    is_open(node, org, record) || (is_held && &record.org == org && !record.withdrawn)
+}
+
+/// On the root key's node: withdraws an invite that has not been used, or that only a held join has used, named by
+/// its code or by its id (`open_invites`). A join with it is refused from then on, as for a code no invite has, and
+/// a held join that used it does not give it back when it is refused. The write lock is held from the check to the
+/// write, as for a join, so an invite is either used by a join or withdrawn, never both.
+pub async fn withdraw_invite(node: &Node, org: &Id, which: &str) -> Result<Withdrawn> {
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -57,15 +95,23 @@ pub async fn withdraw_invite(node: &Node, org: &Id, which: &str) -> Result<OpenI
         ));
     }
     let _guard = node.write_lock().lock().await;
-    let digest = digest_named(node, org, which)?;
+    let held = held_joins(node, org)?;
+    let digest = digest_named(node, org, which, &held)?;
     let mut record = node
         .store()
         .load_invite(&digest)
-        .filter(|record| is_open(node, org, record))
+        .filter(|record| is_withdrawable(node, org, &digest, record, &held))
         .ok_or_else(|| no_open_invite(which))?;
     record.withdrawn = true;
     node.store().save_invite(&digest, &record)?;
-    Ok(listed(&digest, record))
+    let held_join = held
+        .into_iter()
+        .find(|(held_digest, _)| held_digest == &digest)
+        .map(|(_, handle)| handle);
+    Ok(Withdrawn {
+        invite: listed(&digest, record),
+        held_join,
+    })
 }
 
 fn no_open_invite(which: &str) -> Error {
@@ -74,10 +120,11 @@ fn no_open_invite(which: &str) -> Error {
     ))
 }
 
-/// The digest of the open invite that `which` names: its code, or the start of its digest (its id).
-fn digest_named(node: &Node, org: &Id, which: &str) -> Result<String> {
+/// The digest of the invite that `which` names: its code, or the start of its digest (its id).
+fn digest_named(node: &Node, org: &Id, which: &str, held: &[(String, String)]) -> Result<String> {
     let by_code = code_digest(which);
-    if open_invite(node, org, which).is_some() {
+    let by_code_record = node.store().load_invite(&by_code);
+    if by_code_record.is_some_and(|record| is_withdrawable(node, org, &by_code, &record, held)) {
         return Ok(by_code);
     }
     let is_id = which.len() >= MOST_SHORT_ID && which.chars().all(|c| c.is_ascii_hexdigit());
@@ -89,7 +136,9 @@ fn digest_named(node: &Node, org: &Id, which: &str) -> Result<String> {
         .store()
         .invites()
         .into_iter()
-        .filter(|(digest, record)| digest.starts_with(&wanted) && is_open(node, org, record))
+        .filter(|(digest, record)| {
+            digest.starts_with(&wanted) && is_withdrawable(node, org, digest, record, held)
+        })
         .map(|(digest, _)| digest);
     match (named.next(), named.next()) {
         (Some(digest), None) => Ok(digest),

@@ -18,7 +18,7 @@ use agency_proto::{Id, JoinRequest, Kind, OrgDefinition, Person, Role, Signed};
 use serde::{Deserialize, Serialize};
 
 mod withdraw;
-pub use withdraw::{open_invites, withdraw_invite, OpenInvite};
+pub use withdraw::{open_invites, withdraw_invite, OpenInvite, Withdrawn};
 
 pub const INVITE_DAYS: i64 = 7;
 /// How far a join request's time may be from the root node's clock, either way.

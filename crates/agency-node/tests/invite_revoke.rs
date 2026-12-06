@@ -48,7 +48,8 @@ async fn the_owner_lists_the_open_invites_and_withdraws_one_by_its_id() {
     assert!(listed[0].id != listed[1].id);
 
     let gone = withdraw_invite(&alice.node, &acme(), &listed[1].id).await.unwrap();
-    assert_eq!(gone, listed[1]);
+    assert_eq!(gone.invite, listed[1]);
+    assert_eq!(gone.held_join, None);
     let left = open_invites(&alice.node, &acme());
     assert_eq!(left, vec![listed[0].clone()]);
 
@@ -211,4 +212,43 @@ fn the_commands_list_the_open_invites_and_withdraw_one() {
         let record = opened.node.store().load_invite(&code_digest(&code_of(text))).unwrap();
         assert!(record.withdrawn, "{text}");
     }
+}
+
+/// With a root key that asks for the owner's presence, a join holds the invite it uses. Withdrawing it then marks the
+/// invite as withdrawn and names the held join, which stays held: refusing it does not give the invite back.
+#[tokio::test]
+async fn an_invite_a_held_join_uses_is_withdrawn_and_stays_withdrawn_when_that_join_is_refused() {
+    let (alice, _) = alice().await;
+    alice.root_keys.ask_presence(true);
+    let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    let joined = join(&bob.node, &link, |_| true).await.unwrap();
+    assert!(matches!(joined, Joined::Waiting(_)), "{joined:?}");
+    let held = agency_core::pending_root::waiting(&alice.node).unwrap();
+    assert_eq!(held.len(), 1);
+
+    let done = withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap();
+    assert_eq!(done.held_join.as_deref(), Some(held[0].id.as_str()), "{done:?}");
+    assert_eq!(agency_core::pending_root::waiting(&alice.node).unwrap().len(), 1, "revoke signs and drops nothing");
+    let again = withdraw_invite(&alice.node, &acme(), &code_of(&link)).await.unwrap_err();
+    assert_eq!(again.kind, ErrorKind::NotFound, "already withdrawn: {again:?}");
+
+    agency_core::pending_root::refuse(&alice.node, &held[0].id).unwrap();
+    assert!(open_invites(&alice.node, &acme()).is_empty(), "the refused join did not give the invite back");
+    let carol = node("carol", memory_runtime().0).await;
+    let refused = join(&carol.node, &link, |_| true).await;
+    assert!(refused.is_err(), "a second join with the withdrawn code: {refused:?}");
+}
+
+/// A held join of another org's invite, or one that is not held at all, is not named by a withdrawal.
+#[tokio::test]
+async fn a_withdrawal_of_an_open_invite_names_no_held_join_even_when_another_invite_is_held() {
+    let (alice, _) = alice().await;
+    alice.root_keys.ask_presence(true);
+    let held_link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let open_link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
+    let bob = node("bob", memory_runtime().0).await;
+    join(&bob.node, &held_link, |_| true).await.unwrap();
+    let done = withdraw_invite(&alice.node, &acme(), &code_of(&open_link)).await.unwrap();
+    assert_eq!(done.held_join, None, "{done:?}");
 }

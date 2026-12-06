@@ -399,7 +399,7 @@ agency invites --org acme
 agency invite-revoke --org acme 3f9a0c2e51b7
 ```
 
-A join with a withdrawn invite is refused as for a code that does not exist. An invite that was used, has ended, or was withdrawn already is not listed and is not withdrawn again. If the first characters you give name more than one invite, the command says so and withdraws none: give more of the id.
+A join with a withdrawn invite is refused as for a code that does not exist. When the root key asks for your presence, a join that used the invite may already wait for your signature: withdrawing the invite still works, names that join, and signs nothing; the join stays held until you sign it or refuse it with `agency root-sign --refuse <handle>`, and a refused join does not give the withdrawn invite back. An invite that was used, has ended, or was withdrawn already is not listed and is not withdrawn again. If the first characters you give name more than one invite, the command says so and withdraws none: give more of the id.
 
 ### End a person's access
 

@@ -90,12 +90,24 @@ fn line_of(one: &invites::OpenInvite) -> String {
 }
 
 pub async fn revoke(node: &Node, args: InviteRevoke) -> Result<()> {
-    let withdrawn = invites::withdraw_invite(node, &id(&args.org)?, &args.invite).await?;
-    println!(
-        "Withdrew the invite {}; a join with it is refused now.",
-        withdrawn.id
-    );
+    let done = invites::withdraw_invite(node, &id(&args.org)?, &args.invite).await?;
+    println!("{}", revoked_words(&done));
     Ok(())
+}
+
+/// What the owner is told of a withdrawal: a join that used the invite and waits for the owner's signature stays held,
+/// since withdrawing signs nothing, and the owner is told how to drop it.
+fn revoked_words(done: &invites::Withdrawn) -> String {
+    let mut words = format!(
+        "Withdrew the invite {}; a join with it is refused now.",
+        done.invite.id
+    );
+    if let Some(handle) = &done.held_join {
+        words.push_str(&format!(
+            "\nA join that used it waits for your signature: {handle}.\nWithdrawing signs nothing. If you do not want that join, refuse it: agency root-sign --refuse {handle}"
+        ));
+    }
+    words
 }
 
 pub async fn join_org(node: &Node, args: Join) -> Result<()> {
@@ -121,4 +133,44 @@ fn confirm_join(definition: &agency_proto::OrgDefinition) -> bool {
         definition.org,
         definition.root.account
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::revoked_words;
+    use agency_core::invites::{OpenInvite, Withdrawn};
+    use agency_proto::Role;
+
+    fn withdrawn(held_join: Option<&str>) -> Withdrawn {
+        Withdrawn {
+            invite: OpenInvite {
+                id: "3f9a0c2e51b7".into(),
+                role: Role::Member,
+                department: None,
+                seat: None,
+                expires_at: "2026-12-01T12:00:00Z".into(),
+            },
+            held_join: held_join.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn a_withdrawal_says_what_it_did() {
+        assert_eq!(
+            revoked_words(&withdrawn(None)),
+            "Withdrew the invite 3f9a0c2e51b7; a join with it is refused now."
+        );
+    }
+
+    #[test]
+    fn a_withdrawal_that_finds_a_held_join_names_it_and_says_how_to_refuse_it() {
+        let words = revoked_words(&withdrawn(Some("h-1")));
+        assert!(
+            words.starts_with("Withdrew the invite 3f9a0c2e51b7;"),
+            "{words}"
+        );
+        assert!(words.contains("waits for your signature: h-1."), "{words}");
+        assert!(words.contains("Withdrawing signs nothing"), "{words}");
+        assert!(words.ends_with("agency root-sign --refuse h-1"), "{words}");
+    }
 }
