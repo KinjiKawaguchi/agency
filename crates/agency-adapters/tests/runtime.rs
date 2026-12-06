@@ -281,3 +281,57 @@ async fn times_each_decision_as_its_own_call_series_by_how_the_runtime_answered(
         "an answer of the runtime, a refusal too, is `ok`; a failure is `error`; reading the view is not a decision"
     );
 }
+
+const MEMBERS: &str = include_str!("../../../testdata/runtimemembers.sample.json");
+
+#[tokio::test]
+async fn members_is_asked_only_when_listed_and_read_each_time() {
+    let fake = Fake::new();
+    let team = fake.team("app");
+    let runtimes = CommandRuntime::default();
+    // A runtime that does not list the op is not run for it.
+    let error = runtimes.members(&team).await.unwrap_err();
+    assert_eq!(error.status, 404);
+    assert!(!fake.read("calls").contains("members"));
+
+    fake.answer(
+        "describe",
+        r#"{"result":{"runtimes":["agency-runtime/1"],"ops":["describe","view","decide","members"],"label":"App"}}"#,
+        0,
+    );
+    fake.answer("members", &format!(r#"{{"result":{MEMBERS}}}"#), 0);
+    let runtimes = CommandRuntime::default();
+    let members = runtimes.members(&team).await.unwrap();
+    assert_eq!(members.members.len(), 5);
+    assert_eq!(
+        members.working_by_source(),
+        std::collections::BTreeMap::from([("max-1".to_owned(), 2)])
+    );
+    assert_eq!(
+        fake.inputs("members"),
+        [
+            serde_json::json!({ "runtime": "agency-runtime/1", "org": "acme", "team": "app", "op": "members" })
+        ]
+    );
+
+    runtimes.members(&team).await.unwrap();
+    assert_eq!(
+        fake.started("members"),
+        2,
+        "who runs now is not kept: each read asks the runtime"
+    );
+
+    fake.answer("members", "not json", 1);
+    let failed = runtimes.members(&team).await.unwrap_err();
+    assert_eq!(failed.status, 503);
+    fake.answer(
+        "members",
+        r#"{"result":{"members":[{"name":"a","running":"yes"}]}}"#,
+        0,
+    );
+    let malformed = runtimes.members(&team).await.unwrap_err();
+    assert_eq!(
+        malformed.status, 503,
+        "a running that is not a boolean is no answer"
+    );
+}

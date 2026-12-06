@@ -87,7 +87,8 @@ pub struct Ask {
     pub tool: Option<Tool>,
     /// How far back the rate looks.
     pub lookback: Duration,
-    /// How many sessions run on each source now, by source id; a source not named has no `sessions`.
+    /// How many sessions ran on each source, by source id; a source not named has no `sessions`. `forecast_of_node`
+    /// fills in what the node's teams say for a source the caller gave no count for.
     pub running: BTreeMap<String, u32>,
 }
 
@@ -101,9 +102,67 @@ impl Default for Ask {
     }
 }
 
-/// The forecast of this node's own sources now.
-pub fn forecast_of_node(node: &crate::node::Node, ask: &Ask) -> Result<Vec<Forecast>, String> {
-    forecast(&node.config().funding, node.funding(), ask, node.now())
+/// The forecast of this node's own sources now. A source the caller gave no count for (`Ask::running`) has the count
+/// the node's teams give from their members (`members`); a caller's count for a source wins.
+pub async fn forecast_of_node(
+    node: &crate::node::Node,
+    ask: &Ask,
+) -> Result<Vec<Forecast>, String> {
+    let sources = node.config().funding;
+    let counted = if needs_the_runtimes(ask, &sources) {
+        counted_by_teams(node).await
+    } else {
+        None
+    };
+    forecast(
+        &sources,
+        node.funding(),
+        &ask_with(ask, counted, &sources),
+        node.now(),
+    )
+}
+
+/// Whether some source that has a forecast has no count of the caller, so that the teams' runtimes are asked.
+fn needs_the_runtimes(ask: &Ask, sources: &[FundingConfig]) -> bool {
+    sources
+        .iter()
+        .any(|source| source.collector.is_some() && !ask.running.contains_key(source.id.as_str()))
+}
+
+/// How many members work on each source, from the runtime of every team this node hosts, added up. Nothing when
+/// any team does not answer (or its runtime does not report members): a sum without it would be too low, and a count
+/// that is not known is never shown as a number.
+async fn counted_by_teams(node: &crate::node::Node) -> Option<BTreeMap<String, u32>> {
+    let teams: Vec<_> = node
+        .config()
+        .teams
+        .into_iter()
+        .filter(|team| node.runs_here(&team.org, &team.team))
+        .collect();
+    let answers =
+        futures_util::future::join_all(teams.iter().map(|team| node.runtime().members(team))).await;
+    let mut counted = BTreeMap::new();
+    for answer in answers {
+        for (source, count) in answer.ok()?.working_by_source() {
+            *counted.entry(source).or_insert(0) += count;
+        }
+    }
+    Some(counted)
+}
+
+/// `ask`, with the teams' count for each source of this node that the caller gave none for. A source the node does
+/// not have is another node's, and is left out.
+fn ask_with(ask: &Ask, counted: Option<BTreeMap<String, u32>>, sources: &[FundingConfig]) -> Ask {
+    let mut running = ask.running.clone();
+    for (source, count) in counted.into_iter().flatten() {
+        if sources.iter().any(|one| one.id.as_str() == source) {
+            running.entry(source).or_insert(count);
+        }
+    }
+    Ask {
+        running,
+        ..ask.clone()
+    }
 }
 
 /// A forecast for each source that has a collector, in order.

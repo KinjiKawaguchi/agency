@@ -436,6 +436,13 @@ impl TeamRuntime for TimedRuntime {
         self.call("runtime participantMetrics", read).await
     }
 
+    async fn members(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError> {
+        self.call("runtime members", self.inner.members(team)).await
+    }
+
     async fn activity(
         &self,
         team: &HostedTeam,
