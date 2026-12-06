@@ -40,5 +40,5 @@ or fairness. The finite model abstracts the queue to one message and due time to
 a Boolean; multiple rows and exact milliseconds are checked by JVM tests.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-message-delivery --module Delivery
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```

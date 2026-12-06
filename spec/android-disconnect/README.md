@@ -37,7 +37,7 @@ and the inspector contract. It does not prove filesystem enumeration, fsync
 semantics, device power-loss behavior, or cancellation of an already dispatched HTTP request.
 The message and draft stores and delivery controller have their own models.
 
-Run `python3 -I scripts/ci/check_tla.py --spec-dir spec/android-disconnect --module Disconnect`.
+Run `python3 -I scripts/ci/check_tla.py`, which checks every model of its `MODELS`, this one included.
 Twelve deliberate breaks exercise ignored categories, unknown treated as zero,
 missing snapshot recheck, stale callbacks, omitted store retirement, early admission, lost intent, skipped recovery and
 premature journal completion. JVM criteria separately

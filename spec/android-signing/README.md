@@ -53,5 +53,5 @@ abstracts the org/team pair; exact separator and identifier formatting are held
 by those JVM criteria. Physical prompt layout is not proved.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-signing --module MessageSigning
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```

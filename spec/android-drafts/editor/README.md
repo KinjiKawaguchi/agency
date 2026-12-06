@@ -35,5 +35,5 @@ writes are not cancelled merely because the screen changed. No eventual IO,
 message delivery, cryptography, or real app host wiring is proved here.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-drafts/editor --module DraftEditor
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```

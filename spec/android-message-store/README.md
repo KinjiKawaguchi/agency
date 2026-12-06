@@ -39,7 +39,7 @@ cancellation or liveness. The host must still cancel and join sending work befor
 retirement; an HTTP request already dispatched cannot be withdrawn.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-message-store --module MessageRetention
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```
 
 Run through the shared heavy-command gate. The `tla-model` workflow runs the

@@ -30,5 +30,5 @@ The model does not prove transport, signatures, credential encryption, filesyste
 durability, or UI lifecycle handling. Those boundaries have separate checks.
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-talk-admission --module TalkAdmission
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```

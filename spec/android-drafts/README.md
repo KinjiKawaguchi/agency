@@ -37,7 +37,7 @@ can contain text that the signing boundary refuses.
 Run through the project's heavy-command gate:
 
 ```sh
-python3 -I scripts/ci/check_tla.py --spec-dir spec/android-drafts --module MessageDrafts
+python3 -I scripts/ci/check_tla.py   # every model of MODELS, this one included
 ```
 
 The `tla-model` workflow runs this model and its deliberate breaks. Changes to
