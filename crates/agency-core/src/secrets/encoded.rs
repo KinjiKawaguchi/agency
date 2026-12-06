@@ -63,7 +63,8 @@ fn base64_value(byte: u8) -> u8 {
     }
 }
 
-/// `encoded` read `width` bits a character by `value`, with the bits that make no whole byte dropped.
+/// `encoded` read `width` bits a character by `value`, with the bits that make no whole byte dropped. The bits already
+/// made into a byte stay above `count`: a byte takes only the eight below it, and a shift past 32 bits drops the oldest.
 fn decoded(encoded: &[u8], width: u32, value: impl Fn(u8) -> u8) -> Vec<u8> {
     let (bytes, _, _) = encoded.iter().fold(
         (Vec::new(), 0u32, 0u32),
@@ -72,7 +73,7 @@ fn decoded(encoded: &[u8], width: u32, value: impl Fn(u8) -> u8) -> Vec<u8> {
             match count >= 8 {
                 true => {
                     bytes.push((bits >> (count - 8)) as u8);
-                    (bytes, bits & ((1 << (count - 8)) - 1), count - 8)
+                    (bytes, bits, count - 8)
                 }
                 false => (bytes, bits, count),
             }
