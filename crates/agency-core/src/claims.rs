@@ -622,18 +622,6 @@ pub async fn mark_hosted_claims(node: &Node) -> Result<Vec<(Id, Id)>> {
     Ok(marked)
 }
 
-/// Ends every claim link made for `seat`, in whatever state it stands: a seat that is removed has no link left to
-/// redeem, so that a seat added again under the same id starts with none. The links are found from the claims
-/// themselves, not from the index of links by seat, which names one link and is written after it.
-pub(crate) fn end_for_seat(node: &Node, org: &Id, seat: &Id) -> Result<()> {
-    for (digest, record) in node.store().claims() {
-        if &record.org == org && &record.seat == seat {
-            node.store().remove_claim(&digest)?;
-        }
-    }
-    node.store().remove_claim_for_seat(org, seat)
-}
-
 /// The owner refuses the claim of `seat`: the pending claim is dropped, and the link stays spent (a new link is
 /// needed). Not found when none waits.
 pub async fn reject(node: &Node, org: &Id, seat: &Id) -> Result<()> {
