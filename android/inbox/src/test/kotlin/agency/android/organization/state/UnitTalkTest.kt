@@ -17,6 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 @RunWith(RobolectricTestRunner::class)
@@ -55,6 +57,28 @@ class UnitTalkTest {
         compose.runOnIdle { talk = OrganizationTalk({ error("private diagnostic") }, {}) }
         compose.onNodeWithContentDescription("Talk to Reviewer").assertDoesNotExist()
         compose.onNodeWithText("Reviewer").assertExists()
+    }
+
+    @Test fun `a new session draws no link of the one before it while its list is read`() {
+        val held = HeldReads()
+        var talk by mutableStateOf(OrganizationTalk({ listOf(reviewer) }, {}))
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, States, held, talk) } }
+        compose.onNodeWithText("Product").performClick()
+        compose.runOnIdle { held.runAll() }
+        compose.onNodeWithContentDescription("Talk to Reviewer").assertExists()
+
+        compose.runOnIdle { talk = OrganizationTalk({ listOf(reviewer.copy(label = "Reviewer B")) }, {}) }
+        compose.onNodeWithContentDescription("Talk to Reviewer").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Talk to Reviewer B").assertDoesNotExist()
+        compose.runOnIdle { held.runAll() }
+        compose.onNodeWithContentDescription("Talk to Reviewer B").assertExists()
+    }
+
+    /** Runs the reads only when the test says so, so that a read can be held without waiting on a clock. */
+    private class HeldReads : CoroutineDispatcher() {
+        private val queued = ArrayDeque<Runnable>()
+        override fun dispatch(context: CoroutineContext, block: Runnable) { queued.addLast(block) }
+        fun runAll() { while (queued.isNotEmpty()) queued.removeFirst().run() }
     }
 
     private fun chart() = agency.android.organization.chart().copy(
