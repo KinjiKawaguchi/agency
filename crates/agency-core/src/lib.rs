@@ -88,6 +88,7 @@ pub mod seats;
 pub mod secrets;
 pub mod ships;
 pub mod signed_decisions;
+pub(crate) mod strict_records;
 pub mod talk_check;
 pub mod talk_custody_changes;
 pub mod targets;

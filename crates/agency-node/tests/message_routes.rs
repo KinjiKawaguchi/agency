@@ -464,3 +464,70 @@ async fn a_runtimes_refusal_on_this_node_is_kept_once_in_the_runtimes_place() {
         "one record, the team's own: {kept:?}"
     );
 }
+
+const BROKEN_CONVERSATION: &str = "{ not a conversation";
+
+fn break_conversation(alice: &Running, team: &str) -> (std::path::PathBuf, String) {
+    let path = alice
+        .data_dir()
+        .join(format!("conversations/acme/{team}.json"));
+    let good = std::fs::read_to_string(&path).unwrap_or_default();
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, BROKEN_CONVERSATION).unwrap();
+    (path, good)
+}
+
+#[tokio::test]
+async fn a_message_is_not_kept_while_the_conversation_cannot_be_read_and_it_is_not_written_over() {
+    let (alice, _, phone) = ready().await;
+    place_web_elsewhere(&alice);
+    let url = "/api/orgs/acme/teams/web/messages";
+    let first = written(&alice, &phone, "web", "What I signed");
+    assert_eq!(send(&alice, url, &first).await.0, StatusCode::ACCEPTED);
+    let (path, good) = break_conversation(&alice, "web");
+    let waiting = agency_core::outbox::pending(&alice.node).unwrap().len();
+
+    let next = written(&alice, &phone, "web", "And this");
+    let (status, answer) = send(&alice, url, &next).await;
+
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{answer}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN_CONVERSATION);
+    assert_eq!(
+        agency_core::outbox::pending(&alice.node).unwrap().len(),
+        waiting,
+        "no parcel goes out for a message that was not kept"
+    );
+    std::fs::write(&path, good).unwrap();
+    assert_eq!(send(&alice, url, &next).await.0, StatusCode::ACCEPTED);
+}
+
+#[tokio::test]
+async fn a_refusal_of_a_team_on_this_node_is_not_written_into_a_conversation_it_cannot_read() {
+    let (alice, memory, browser) = ready_with(agency_proto::Custody::Browser).await;
+    let signed = written(&alice, &browser, "app", "Where are we?");
+    assert_eq!(
+        send(&alice, MESSAGES, &signed).await.0,
+        StatusCode::ACCEPTED
+    );
+    let (path, _) = break_conversation(&alice, "app");
+
+    deliver_due(&alice.node).await.unwrap();
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN_CONVERSATION);
+    assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+#[tokio::test]
+async fn what_a_team_node_answers_is_not_written_into_a_conversation_this_node_cannot_read() {
+    let (alice, _, phone) = ready().await;
+    place_web_at(&alice, &refusing_node("no".to_owned()).await);
+    let signed = written(&alice, &phone, "web", "hi");
+    let url = "/api/orgs/acme/teams/web/messages";
+    assert_eq!(send(&alice, url, &signed).await.0, StatusCode::ACCEPTED);
+    let (path, _) = break_conversation(&alice, "web");
+
+    // The pass cannot settle the parcel and says so; it is tried again.
+    let _ = deliver_due(&alice.node).await;
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN_CONVERSATION);
+}

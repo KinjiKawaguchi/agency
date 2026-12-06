@@ -114,7 +114,7 @@ async fn a_node_read_lately_without_the_capability_is_not_sent_a_priority() {
     );
     assert!(refused.message.contains("needs an update"));
     assert!(
-        alice.node.store().recent_decisions(10).is_empty(),
+        alice.node.store().recent_decisions(10).unwrap().is_empty(),
         "nothing is logged or queued for it"
     );
     let answer = keep(&alice, &key, EnvelopeKind::Answer, 2).await.unwrap();
@@ -170,7 +170,7 @@ async fn a_node_read_lately_without_createticket_is_not_sent_a_new_ticket() {
         refused.message
     );
     assert!(refused.message.contains("a ticket being created"));
-    assert!(alice.node.store().recent_decisions(10).is_empty());
+    assert!(alice.node.store().recent_decisions(10).unwrap().is_empty());
     let priority = keep(&alice, &key, EnvelopeKind::Prioritize, 5)
         .await
         .unwrap();

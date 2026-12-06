@@ -272,7 +272,7 @@ pub(crate) async fn accept_envelope_for(
         );
     }
     let _guard = node.write_lock().lock().await;
-    if node.store().is_applied(&envelope.id) {
+    if crate::strict_records::is_applied(node, &envelope.id)? {
         return Ok((Accepted::Duplicate, None));
     }
     if matches!(

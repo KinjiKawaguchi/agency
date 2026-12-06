@@ -95,6 +95,7 @@ pub async fn decide_signed(
 ) -> Result<Decided> {
     let (doc, place) = check_signed(node, account, org, team, &signed)?;
     let envelope = &signed.body;
+    crate::strict_records::decision_log_is_readable(node)?;
     let is_local = node.runs_here(org, team);
     let record = DecisionRecord::of(&signed, note, is_local);
     if !is_local {
