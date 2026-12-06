@@ -54,6 +54,7 @@
     "readAudience",
     "richRequests",
     "signOut",
+    "talkCustodyChanges",
     "targetChanges",
     "teamNodeNotices",
     "teamTalkCustody",
