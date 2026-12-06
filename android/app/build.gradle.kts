@@ -89,11 +89,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     // The Android AAR contains only Android dispatch libraries; JVM tests need the host JNA runtime.
     testRuntimeOnly("net.java.dev.jna:jna:5.19.1@jar")
-    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
