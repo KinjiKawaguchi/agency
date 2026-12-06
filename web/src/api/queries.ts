@@ -23,6 +23,16 @@ export type TeamState = { status: 'loading' } | { status: 'failed'; error: Error
 /** What a read of a team answers: a team that could not be read is an answer, so that the others are still shown. */
 export type TeamResult = Exclude<TeamState, { status: 'loading' }>
 
+/**
+ * The node said the team is not there (404: a team the org lists that no node runs). That is its answer, the same at every read until the org
+ * changes: the poll does not read it again, and a team that could not be read says no time it will be tried again, only its button.
+ */
+export function isNotThere(state: TeamState | undefined): boolean {
+  // Stryker disable next-line all: it narrows the type; a state that is not failed has no error, so the line below answers false for it as well.
+  if (state?.status !== 'failed') return false
+  return state.error instanceof ApiError && state.error.status === 404
+}
+
 const retryDelaysOf = (meta: Record<string, unknown> | undefined): readonly number[] =>
   Array.isArray(meta?.retryDelays) ? (meta.retryDelays as number[]) : RETRY_DELAYS_MS
 
@@ -39,7 +49,7 @@ const FAILING_FROM = 3
  * One read of a team's view. A retryable failure (the node answers 503 while the view is not ready) is
  * tried again with backoff, and the query stays pending meanwhile: it is loading, not failed. When the
  * tries are used up the failure is the answer, unless there is an earlier view to keep showing; the next poll
- * tries again. An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
+ * tries again, unless the node said the team is not there (`isNotThere`). An aborted read throws, as every read does. While it is tried again it says it is failing (`TEAM_FAILING_KEY`) once its tries have failed for about 7 seconds.
  */
 export const teamQuery = (api: ApiClient, org: string, team: string) =>
   queryOptions({
@@ -62,7 +72,7 @@ export const teamQuery = (api: ApiClient, org: string, team: string) =>
     },
     // Fresh for half a poll: a region that has just suspended on this read must not read it again as it mounts.
     staleTime: POLL_MS / 2,
-    refetchInterval: POLL_MS,
+    refetchInterval: (query) => (isNotThere(query.state.data) ? false : POLL_MS),
     retry: false,
   })
 
