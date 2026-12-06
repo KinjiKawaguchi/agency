@@ -66,17 +66,19 @@ struct UnitTaskDetailView: View {
     /// Where the priority is decided: `nil` where the app has no store of decisions, and the row only shows it.
     var priority: (org: String, store: TicketsStore)?
     let onBack: () -> Void
+    /// What the way back is named for: the list it was opened from, or the page of the member whose task it was opened from.
+    var backName: String = Ja.UnitTasks.Detail.back
     @AccessibilityFocusState private var isHeadingFocused: Bool
 
     var body: some View {
         let detail = UnitTaskDetail(task: task, teamName: teamName)
         VStack(alignment: .leading, spacing: Theme.spacing) {
             Button(action: onBack) {
-                Text(Ja.UnitTasks.Detail.backTo(Ja.UnitTasks.Detail.back)).font(.subheadline).frame(minHeight: 44, alignment: .leading)
+                Text(Ja.UnitTasks.Detail.backTo(backName)).font(.subheadline).frame(minHeight: 44, alignment: .leading)
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.accentColor)
-            .accessibilityLabel(Ja.UnitTasks.Detail.backTo(Ja.UnitTasks.Detail.back))
+            .accessibilityLabel(Ja.UnitTasks.Detail.backTo(backName))
             if let unanswered {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Ja.UnitTasks.teamsMissing).font(.subheadline).wrapping()
