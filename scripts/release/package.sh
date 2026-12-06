@@ -21,7 +21,7 @@ case "$os" in linux | macos) ;; *) usage ;; esac
 case "$arch" in x86_64 | arm64) ;; *) usage ;; esac
 [ -x "$binary" ] || { echo "$binary is not an executable file" >&2; exit 1; }
 
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)"
 name="agency-$version"
 if [ "$release" -eq 0 ]; then name="$name-$(git rev-parse --short=7 HEAD)"; fi
 name="$name-$os-$arch"

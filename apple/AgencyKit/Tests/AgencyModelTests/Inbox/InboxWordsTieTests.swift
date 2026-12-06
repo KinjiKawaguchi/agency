@@ -28,9 +28,11 @@ struct InboxWordsTieTests {
             ("applied.drop", ["acme"], W.drop("acme")),
             ("applied.clear", [], W.clearAll),
             ("applied.results", ["2", "5"], W.matches(2, of: 5)),
+            ("applied.matching", ["2"], W.matching(2)),
             ("applied.none", [], W.noMatches),
             ("card.from", ["Lead"], W.from("Lead")),
             ("card.waiting", ["2"], W.membersWaiting(2)),
+            ("card.newReplies", ["3"], W.newReplies(3)),
             ("card.signOnRoot", [], W.signAt),
             ("card.othersLine", ["Frontend"], W.othersWaiting("Frontend")),
             ("card.othersLineUnnamed", [], W.othersWaitingUnnamed),
@@ -71,7 +73,7 @@ struct InboxWordsTieTests {
     /// decide, the bar, the posts, the confirmation, what was decided, the explanation (and the words of its mock, which the app draws with its own), and the list's sort order, the words of a hit and the web's own failure
     /// title (the app's failure is the desk's banner).
     private static let notInTheListYet: Set<String> = [
-        "card.posts", "card.newReplies", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "filters.withCount", "applied.matching", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title", "failed.unreachable", "failed.refused", "failed.other",
+        "card.posts", "filters.sort", "filters.sortRecent", "filters.sortWaiting", "filters.withCount", "card.hit", "card.hitFirst", "card.hitDocument", "card.hitOption", "failed.title", "failed.unreachable", "failed.refused", "failed.other",
         "detail.back", "detail.onlyThisTeam", "detail.signHere", "detail.copy", "detail.copied", "box.keys", "decided.failedNote", "thread.writing", "thread.chose", "thread.readDocument",
         "confirm.hint", "decided.commentOnly", "decided.resendFor", "decided.discardFor", "explanation.deltaTo", "explanation.source",
         "explanation.mockDrawing", "explanation.mockNotDrawn", "via.agentKey", "via.revokedAgentKey", "via.agentKeyTitle", "via.revokedAgentKeyTitle",

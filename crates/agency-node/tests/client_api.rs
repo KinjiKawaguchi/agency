@@ -331,7 +331,7 @@ async fn reports_funding_usage_from_the_usage_file() {
     let file = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(
         file.path(),
-        r#"{"five_hour":{"utilization":41.6,"resets_at":"2026-11-24T15:00:00Z"}}"#,
+        r#"{"five_hour":{"utilization":41.6,"resets_at":"2026-11-24T15:00:00Z"},"seven_day":{"utilization":30,"resets_at":"2026-11-24T11:00:00Z"}}"#,
     )
     .unwrap();
     // `readAt` is when the file was written, not when it was asked for.
@@ -361,10 +361,17 @@ async fn reports_funding_usage_from_the_usage_file() {
         .unwrap();
     let (_, me) = body(get(&alice, "/api/me").send().await.unwrap()).await;
     let expected = json!([
-        { "id": "max", "label": "Max", "kind": "subscription", "windows": [{ "name": "fiveHour", "lengthHours": 5, "utilization": 42, "resetsAt": "2026-11-24T15:00:00Z" }], "readAt": "2026-11-24T11:57:00Z" },
+        { "id": "max", "label": "Max", "kind": "subscription", "windows": [
+            { "name": "fiveHour", "lengthHours": 5, "utilization": 42, "resetsAt": "2026-11-24T15:00:00Z",
+              "forecast": { "projectedAtReset": 105, "fullAt": "2026-11-24T14:45:42Z", "status": "willRunOut" } },
+            { "name": "sevenDay", "lengthHours": 168, "utilization": 30, "resetsAt": "2026-11-24T11:00:00Z" }
+        ], "readAt": "2026-11-24T11:57:00Z" },
         { "id": "api", "label": "API", "kind": "apiKey", "windows": [] }
     ]);
-    assert_eq!(me["funding"], expected);
+    assert_eq!(
+        me["funding"], expected,
+        "a window that ran out of its reset an hour ago has no forecast"
+    );
 }
 
 #[tokio::test]

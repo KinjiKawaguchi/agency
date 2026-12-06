@@ -3,7 +3,7 @@ export const talk = {
   title: 'Agents you can talk to',
   lead: 'Write to an agent of one of your teams. Its reply comes back here.',
   unavailable: 'This node does not offer conversations with agents.',
-  empty: 'No agent of your teams takes messages yet. A team’s harness has to be set to take them.',
+  empty: 'No agent of your teams takes messages yet. The owner of a team’s node turns messages on in that node’s configuration files.',
   teamsMissing: 'These teams could not be read, so their agents are not listed:',
   missing: (org: string, team: string) => `${org} / ${team}`,
   list: 'Agents',
@@ -14,6 +14,11 @@ export const talk = {
   // The head of the list: the search and the team choices are icon buttons (the words of the icons name them), what is counted is an icon and a number.
   head: {
     searchHint: 'Names and teams',
+    searchHintNode: 'Names, teams and messages',
+    searching: 'Searching…',
+    searchFailed: (reason: string) => `The search could not be run: ${reason}`,
+    searchBefore: 'Below is the list from before the search.',
+    searchAgain: 'Read again',
     teams: 'Teams',
     agents: (count: number, shown: string) => `${shown} ${count === 1 ? 'agent' : 'agents'}`,
     waiting: (count: number, shown: string) => `${shown} ${count === 1 ? 'conversation is' : 'conversations are'} waiting for a reply`,

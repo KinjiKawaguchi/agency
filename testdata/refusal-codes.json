@@ -1,0 +1,96 @@
+{
+  "codes": [
+    {
+      "code": "invalid",
+      "status": 400
+    },
+    {
+      "code": "envelopeElsewhere",
+      "status": 400
+    },
+    {
+      "code": "envelopeExpired",
+      "status": 400
+    },
+    {
+      "code": "envelopeBeforeTeamHere",
+      "status": 400
+    },
+    {
+      "code": "newerDecisionApplied",
+      "status": 400
+    },
+    {
+      "code": "numberDateOutOfRange",
+      "status": 400
+    },
+    {
+      "code": "budgetAboveLimit",
+      "status": 400
+    },
+    {
+      "code": "conflict",
+      "status": 409
+    },
+    {
+      "code": "observationsFull",
+      "status": 409
+    },
+    {
+      "code": "budgetAlreadySet",
+      "status": 409
+    },
+    {
+      "code": "budgetNotSet",
+      "status": 409
+    },
+    {
+      "code": "kpiExists",
+      "status": 409
+    },
+    {
+      "code": "kpiUnchanged",
+      "status": 409
+    },
+    {
+      "code": "kpiStillAimed",
+      "status": 409
+    },
+    {
+      "code": "kpiStillTargeted",
+      "status": 409
+    },
+    {
+      "code": "planMissing",
+      "status": 409
+    },
+    {
+      "code": "aimMissing",
+      "status": 409
+    },
+    {
+      "code": "aimExists",
+      "status": 409
+    },
+    {
+      "code": "aimsFull",
+      "status": 409
+    },
+    {
+      "code": "kpiUnlisted",
+      "status": 409
+    },
+    {
+      "code": "targetExists",
+      "status": 409
+    },
+    {
+      "code": "targetsFull",
+      "status": 409
+    },
+    {
+      "code": "targetMissing",
+      "status": 409
+    }
+  ]
+}

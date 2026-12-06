@@ -1,4 +1,4 @@
-import type { TaggedEvent } from './stream'
+import type { TaggedEvent } from '../activity/stream'
 
 export const BIN_MS = 5 * 60_000
 export const BINS = 12

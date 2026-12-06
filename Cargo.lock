@@ -53,11 +53,13 @@ dependencies = [
  "getrandom 0.4.3",
  "hkdf",
  "jsonwebtoken",
+ "libc",
  "objc2",
  "objc2-foundation",
  "objc2-local-authentication",
  "p256",
  "reqwest",
+ "rustix",
  "scrypt",
  "security-framework",
  "serde",
@@ -76,6 +78,7 @@ dependencies = [
  "agency-proto",
  "async-trait",
  "futures-util",
+ "proptest",
  "serde",
  "serde_json",
  "unicode-normalization",
@@ -87,6 +90,7 @@ version = "0.7.0"
 dependencies = [
  "agency-adapters",
  "agency-core",
+ "agency-node-test-list",
  "agency-proto",
  "anyhow",
  "async-trait",
@@ -110,6 +114,10 @@ dependencies = [
  "tokio-rustls",
  "tower",
 ]
+
+[[package]]
+name = "agency-node-test-list"
+version = "0.7.0"
 
 [[package]]
 name = "agency-proto"

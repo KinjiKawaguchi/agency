@@ -73,4 +73,33 @@ class InboxInteractionTest {
         compose.onNodeWithText("Read again").performClick()
         compose.onNodeWithText("Make a key?").assertExists()
     }
+
+    @Test fun unreadableTeamHidesSummaryAndEmptyState() {
+        val base = fixtureInbox()
+        val team = base.teams.single().copy(
+            view = base.teams.single().view.copy(requests = emptyList()), mine = emptyList(),
+            source = base.teams.single().source.copy(error = "unreachable"),
+        )
+        val partial = base.copy(me = base.me.copy(rootChanges = emptyList()), teams = listOf(team))
+        var ui by mutableStateOf(InboxListState())
+        compose.setContent {
+            InboxTheme { InboxScreen(InboxRead.Ready(partial), ui, { ui = it }, {}, {}) }
+        }
+        compose.onNodeWithText("Requests for you", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No requests", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Read again").performScrollTo().assertExists()
+    }
+
+    @Test fun unreadableTeamShowsMatchingCountWithoutTotal() {
+        val base = fixtureInbox()
+        val team = base.teams.single().copy(source = base.teams.single().source.copy(error = "unreachable"))
+        val partial = base.copy(teams = listOf(team))
+        var ui by mutableStateOf(InboxListState())
+        compose.setContent {
+            InboxTheme { InboxScreen(InboxRead.Ready(partial), ui, { ui = it }, {}, {}) }
+        }
+        compose.onNode(hasSetTextAction()).performTextInput("key")
+        compose.onNodeWithText("1 request matches.").assertExists()
+        compose.onNodeWithText("of", substring = true).assertDoesNotExist()
+    }
 }

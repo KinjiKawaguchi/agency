@@ -47,6 +47,7 @@ jobs:
       e2e: ${{ steps.pick.outputs.e2e }}
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
+      android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
       desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
@@ -122,9 +123,10 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-inbox.yml
 
+  # The native protocol library and its 16 KB runtime test (android-protocol.yml): picked by the files that workflow starts on main for.
   area-android-protocol:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android-protocol == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
   # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
@@ -240,3 +242,64 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: python3 -I -B scripts/ci/pr_result.py timings >> "$GITHUB_STEP_SUMMARY"
+
+  # A pull request of Renovate whose judged job fails in the same step on two pushes in a row is red for its own change (a bump that needs a change in this
+  # repository): Renovate rebases the branch it merges itself whenever main moves, and would run every picked area again every few minutes. This labels it
+  # `stop-updating` (renovate.json: stopUpdatingLabel) and comments what failed, once main is not red (scripts/ci/renovate_stop.py; agency#2540). It writes
+  # to the pull request, so it is not one of the jobs that may run on the runners on freccia (docs/ci-runners.md), and it runs the default branch's script
+  # as pr-result does. It runs after pr-result and changes none of its result.
+  renovate-stop:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'failure' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      # No action runs here: the job holds a token that writes to the pull request, and this file comes from the pull request. The repository is public,
+      # so git needs no credentials to read the merge commit, whose first parent is the default branch.
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
+      - name: Label the branch and say what failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I -B scripts/ci/renovate_stop.py
+
+  # A pull request of Renovate that has passed gets the go that an author gives at green (a comment that names the head, then the label merge-ready), when
+  # Renovate has said that it would merge it, so that the merge queue merges it with the others and Renovate does not move main under them
+  # (scripts/ci/renovate_go.py; agency#2588). renovate-go.yml does the same when Renovate's comment comes after the checks. It writes to the pull request, so it
+  # runs hosted and runs the default branch's script, with no action, as renovate-stop does.
+  renovate-go:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'success' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: renovate-go-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
+      - name: Give the go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 -I -B scripts/ci/renovate_go.py
