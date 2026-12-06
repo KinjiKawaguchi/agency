@@ -17,10 +17,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 
 /** Selection belongs to this admitted organization session, not to an account-independent shell. */
 @Composable
-internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, source: UnitStates) {
+internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, source: UnitStates,
+    reads: CoroutineContext = Dispatchers.IO) {
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     BackHandler(enabled = selection != null) { selection = null }
     val scroll = rememberLazyListState()
@@ -33,7 +36,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                 { org, unit -> selection = TreePosition(org, unit) },
                 Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll)
             if (selection != null && chart != null) {
-                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide) { selection = null } }
+                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads) { selection = null } }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
                 Text(words.text("page.choose"), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

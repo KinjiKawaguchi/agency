@@ -6,13 +6,14 @@ import agency.android.inbox.InboxTheme
 import agency.android.organization.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
@@ -37,12 +38,13 @@ class UnitPageHostTest {
                 }
             }
         }
-        compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null) } }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("App").fetchSemanticsNodes().isNotEmpty() }
+        compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null, EmptyCoroutineContext) } }
+        compose.onNodeWithText("App").assertExists()
         assertEquals(0, reads.get())
         compose.onNodeWithText("App").performClick()
         compose.onNodeWithText("State").assertIsSelected()
-        compose.waitUntil(5000) { reads.get() >= 2 }
+        compose.waitForIdle()
+        assertTrue(reads.get() >= 2)
         compose.onNodeWithText("No agent gives a state.").assertExists()
         compose.onNodeWithText("Nothing has happened in this unit yet.").assertExists()
     }

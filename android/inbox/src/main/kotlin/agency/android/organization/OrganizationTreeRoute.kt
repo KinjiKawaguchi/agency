@@ -65,6 +65,6 @@ internal fun OrganizationTreeRouteContent(load: () -> OrganizationTreeSource, on
         }
     }
     val states = source?.unitStates
-    if (states != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, states)
+    if (states != null && onSelect == null) agency.android.organization.state.OrganizationBrowser(read, retry, states, reads)
     else OrganizationTreeScreen(read, retry, onSelect)
 }

@@ -1,20 +1,21 @@
 package agency.android.organization.state
 
 import agency.android.client.organization.state.*
-import agency.android.organization.*
 import agency.android.inbox.InboxTheme
+import agency.android.organization.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
@@ -39,7 +40,7 @@ class UnitPageRouteTest {
                 try { check(release.await(10, TimeUnit.SECONDS)) } finally { completed.countDown() }
             }
         }
-        compose.setContent { InboxTheme { if (open) UnitPageRoute(sample(), "Product", source, true, { open = false }) } }
+        compose.setContent { InboxTheme { if (open) UnitPageRoute(sample(), "Product", source, true) { open = false } } }
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.onNodeWithText("Units").performClick()
@@ -51,19 +52,19 @@ class UnitPageRouteTest {
     }
     @Test fun aNewSourceCannotReuseTheOldSourcesEvents() {
         var source by mutableStateOf(source("First session"))
-        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", source, true, {}) } }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("First session").fetchSemanticsNodes().isNotEmpty() }
+        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", source, true, EmptyCoroutineContext) {} } }
+        compose.onNodeWithText("First session").assertExists()
         compose.runOnIdle { source = source("Second session") }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Second session").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Second session").assertExists()
         compose.onNodeWithText("First session").assertDoesNotExist()
     }
     @Test fun aTeamAddedToTheSameUnitGetsItsOwnReading() {
         var chart by mutableStateOf(sample().copy(units = listOf(unit("Product"))))
         val source = source("New team event")
-        compose.setContent { InboxTheme { UnitPageRoute(chart, "Product", source, true, {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart, "Product", source, true, EmptyCoroutineContext) {} } }
         compose.onNodeWithText("Nothing has happened in this unit yet.").assertExists()
         compose.runOnIdle { chart = sample() }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("New team event").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("New team event").assertExists()
     }
     private fun source(text: String) = object : UnitStates {
         override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
