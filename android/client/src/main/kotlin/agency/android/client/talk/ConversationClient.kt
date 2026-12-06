@@ -7,20 +7,35 @@ import agency.android.client.text.trimNodeWhitespace
 class ConversationClient internal constructor(
     private val capabilities: Set<String>,
     private val owner: Boolean,
+    override val account: String,
     private val get: (String) -> NodeResponse,
     private val post: (String, String) -> NodeResponse,
-) {
-    val isGuest: Boolean get() = !owner
-    val available: Boolean get() = owner && "agentMessages" in capabilities
-    val canSearch: Boolean get() = available && "conversationSearch" in capabilities
-    val canMarkRead: Boolean get() = available && "conversationUnread" in capabilities
+) : Conversations {
+    override val isGuest: Boolean get() = !owner
+    override val available: Boolean get() = owner && "agentMessages" in capabilities
+    override val canSearch: Boolean get() = available && "conversationSearch" in capabilities
+    override val canMarkRead: Boolean get() = available && "conversationUnread" in capabilities
 
-    fun list(): ConversationList {
+    /** The host must retain this verified document before calling, and keep it until Accepted. */
+    override fun send(submission: SignedMessageSubmission): MessageSendResult {
+        requireAvailable()
+        requireNode(submission.account == account, Failure.NOT_ADMITTED)
+        return try { messageResult(post(submission.path, submission.body)) }
+        catch (failure: NodeFailure) {
+            when (failure.reason) {
+                Failure.TRANSPORT -> MessageSendResult.Retryable()
+                Failure.NOT_ADMITTED -> MessageSendResult.SignInRequired
+                else -> MessageSendResult.Unexpected()
+            }
+        }
+    }
+
+    override fun list(): ConversationList {
         requireAvailable()
         return readList(accepted(get("/api/conversations")), search = false)
     }
 
-    fun search(query: String): ConversationList {
+    override fun search(query: String): ConversationList {
         requireAvailable()
         requireNode(canSearch, Failure.UPDATE_NODE)
         requireNode(validScalars(query, 100) && trimNodeWhitespace(query).isNotEmpty(), Failure.INVALID_INPUT)
@@ -28,7 +43,7 @@ class ConversationClient internal constructor(
         return readList(accepted(response), search = true)
     }
 
-    fun conversation(key: ConversationKey): Conversation {
+    override fun conversation(key: ConversationKey): Conversation {
         requireAvailable()
         val conversation = decode<Conversation>(accepted(get(key.path())))
         requireNode(conversation.key == key)
@@ -37,7 +52,7 @@ class ConversationClient internal constructor(
     }
 
     /** Call only for an entry actually shown, never just because its conversation was fetched. */
-    fun markRead(key: ConversationKey, through: String): ReadMarked {
+    override fun markRead(key: ConversationKey, through: String): ReadMarked {
         requireAvailable()
         requireNode(canMarkRead, Failure.UPDATE_NODE)
         requireNode(validScalars(through, 200) && through.none(Char::isISOControl), Failure.INVALID_INPUT)

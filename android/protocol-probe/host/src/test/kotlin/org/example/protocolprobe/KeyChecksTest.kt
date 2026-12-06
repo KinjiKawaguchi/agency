@@ -10,4 +10,8 @@ class KeyChecksTest {
     @Test fun preparedEnvelopesMatchSharedSignaturesAcrossJna() = checkEnvelopes()
 
     @Test fun unsupportedSignedBodiesAreRefusedAcrossJna() = checkInvalidEnvelopes()
+
+    @Test fun preparedMessagesMatchSharedSignaturesAcrossJna() = checkMessages()
+
+    @Test fun malformedMessagesAreRefusedAcrossJna() = checkInvalidMessages()
 }

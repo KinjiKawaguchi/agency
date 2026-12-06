@@ -40,6 +40,16 @@ def envelope_cases(vectors: dict) -> list:
                              ensure_ascii=False, separators=(",", ":"))] for case in all_cases]
 
 
+def message_cases(vectors: dict) -> list:
+    cases = [[vectors[name]["canonical"], vectors[name]["signer"],
+              vectors[name].get("publicKey", vectors["device"]["publicKey"]),
+              vectors[name]["signature"]]
+             for name in ["message", "messageWithReply", "messageP256"]]
+    return [case + [json.dumps({"body": json.loads(case[0]), "signer": case[1],
+                              "signature": case[3]}, sort_keys=True,
+                             ensure_ascii=False, separators=(",", ":"))] for case in cases]
+
+
 def kotlin(value: str | bool) -> str:
     return json.dumps(value).replace("$", "\\$")
 
@@ -59,5 +69,7 @@ def generate_fixtures(output: Path, repository: Path) -> None:
         + records("validKeys", "KeyCase", key_cases(vectors))
         + f"val invalidKeys = listOf(\n{rejected}\n)\n\n"
         + records("envelopes", "EnvelopeCase", envelope_cases(vectors))
+        + records("messages", "MessageCase", message_cases(vectors))
+        + "val envelopeSignature = " + kotlin(vectors["p256Device"]["commentSignature"]) + "\n"
         + "val otherKindSignature = " + kotlin(vectors["messageP256"]["signature"]) + "\n"
     )
