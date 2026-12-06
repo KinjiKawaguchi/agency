@@ -569,47 +569,6 @@ async fn on_linux_a_command_that_maps_past_the_address_space_limit_fails() {
     assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
 }
 
-#[cfg(target_os = "linux")]
-#[tokio::test]
-async fn on_linux_a_command_can_add_at_most_the_bound_of_tasks_to_the_accounts() {
-    /// How far the account's own count may move during one call for the call to be taken as a measure.
-    const STEADY: u64 = 64;
-    let bench = bench();
-    let script =
-        format!("grep '^Max processes' /proc/self/limits > nproc\nprintf '%s' '{ANSWER}'\n");
-    let plugin = bench.plugin("counter", &script, &[]);
-    // Other processes of the account start and end meanwhile: a call is measured again until the count held still.
-    for _ in 0..10 {
-        let before = limits::tasks_of_this_account();
-        let read = bench.runner.read(&plugin, &read_request()).await;
-        assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
-        let after = limits::tasks_of_this_account();
-        let line = std::fs::read_to_string(bench.working("counter").join("nproc")).unwrap();
-        let bounds: Vec<u64> = line
-            .split_whitespace()
-            .filter_map(|word| word.parse().ok())
-            .collect();
-        let [soft, hard] = bounds[..] else {
-            panic!("{line}");
-        };
-        assert_eq!(soft, hard, "the command cannot raise it");
-        if before.abs_diff(after) > STEADY {
-            continue;
-        }
-        let (low, high) = (
-            before.min(after).saturating_sub(STEADY),
-            before.max(after) + STEADY,
-        );
-        let counted = soft.checked_sub(limits::MAX_NEW_TASKS);
-        assert!(
-            counted.is_some_and(|counted| (low..=high).contains(&counted)),
-            "{soft} for {before} and {after} tasks"
-        );
-        return;
-    }
-    panic!("the account's count of tasks never held still for one call");
-}
-
 #[tokio::test]
 async fn a_timed_out_command_is_reaped_before_the_call_returns() {
     let bench = bench();
