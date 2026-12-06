@@ -43,7 +43,8 @@ jobs:
   # A release's files are attached once, by a run from main. A run with a tag (release-please's call, or a run by hand that
   # builds the files again) goes on only from main, whose release.yml is the identity that docs/releasing.md checks the
   # signature against, and only while the release has no file, so that no build replaces files that were already
-  # downloaded and checked. With no tag there is nothing to check.
+  # downloaded and checked, and only for the tag of a node release (v<major>.<minor>.<patch>): the tags of the other apps (desktop-v*, android-v*,
+  # apple-v*) have builds of their own. With no tag there is nothing to check.
   unattached:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -58,6 +59,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           [ -n "$TAG" ] || exit 0
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a node release's files are attached for a tag v<major>.<minor>.<patch>, not for $TAG (the other apps' tags have builds of their own)" >&2; exit 1; }
           [ "$REF" = refs/heads/main ] || { echo "a release's files are built from main, whose release.yml signs them; this run is from $REF" >&2; exit 1; }
           files="$(gh release view "$TAG" --json assets --jq '.assets | length')" || { echo "there is no release $TAG to attach files to" >&2; exit 1; }
           [ "$files" -eq 0 ] || { echo "the release $TAG already has $files files: a release's files are attached once" >&2; exit 1; }
@@ -194,13 +196,14 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the checksums
         env:
+          TAG: ${{ inputs.tag }}
           REPOSITORY_ID: ${{ github.repository_id }}
           REF: ${{ github.ref }}
         run: |
           # A called workflow runs as the caller's repository and ref, and its signature names the workflow it runs, not the caller:
           # a signature is made only for a run of this repository's main (docs/releasing.md, "Checking a release").
           [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
-          scripts/release/checksums.sh dist
+          scripts/release/checksums.sh dist "$TAG"
           cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
       - name: Attach the builds to the release
         env:

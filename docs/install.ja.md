@@ -53,15 +53,39 @@ cp target/release/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~
 
 ソースからビルドする代わりに、リリースビルドを使えます。リリースごとに、macOS 用（Apple シリコンの `arm64` だけ）と Linux 用（`x86_64` と `arm64`）のビルドがあります（`uname -m` は、`x86_64` か、Linux の arm64 では `aarch64` を表示します）。Intel の Mac 向けのリリースビルドはないので、[ソースからビルド](#ソースからのビルド)してください。Linux のビルドには glibc 2.34 以降が必要です。Debian 12 以降と Ubuntu 22.04 以降なら Debian パッケージを入れられます。リリースの作り方は [releasing.md](releasing.md) にあります。
 
+#### ファイルを誰が作ったかを確かめる
+
+リリースは、含むすべてのファイルの SHA-256 を `SHA256SUMS` に載せ、このリポジトリのリリースワークフローがその一覧に署名します（Sigstore を使い、鍵はどこにも置きません。署名は [cosign](https://docs.sigstore.dev/cosign/) で確かめます）。ダウンロードしたファイルの横にある `.sha256` は、ダウンロードが欠けていないことを示すだけです。リリースのファイルを変えられる人は、そのファイルも変えられるからです。署名された一覧は、誰がそのファイルを作ったか、そしてリリースにあるのがそのファイルであることを示します。ダウンロードしたものに合わせて 3 つの値を設定し（`<owner>/<repo>` はこのリポジトリです）、一覧とその署名をファイルと一緒にダウンロードして、確認を実行します。
+
+```sh
+repo=<owner>/<repo>
+tag=v1.2.3                                  # リリース
+file=agency-1.2.3-linux-x86_64.tar.gz       # ダウンロードしたファイル
+gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/release\.yml@refs/heads/main\$" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref refs/heads/main
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # Mac では shasum -a 256 -c
+```
+
+確認は、署名したワークフローに加えて、署名した実行がこのリポジトリの `main` のものであることも指定します。合格すると、cosign が `Verified OK` を出し、自分のタグを含む行 `# agency release v1.2.3` が表示され、`<ファイル>: OK` が出ます。どれかのコマンドが別の出力をしたり、何も出さなかったり、失敗したりしたら、そのファイルをインストールしないでください。2 つ目の行は、署名された一覧が作られたリリースを示します。ダウンロードしたバージョンと同じでなければなりません。古いリリースの一覧を新しいリリースのファイルの横に置く、という差し替えを見つけるためです。cosign 2 では `verify-blob` に `--new-bundle-format` が必要です（[releasing.md](releasing.md) の「Checking a release」）。
+
+`# agency release <tag>` の行は、v0.9.0 より後に作られたリリースの `SHA256SUMS` にあります。v0.9.0 とそれ以前のリリースでは、`cosign` と `awk` のコマンドだけを実行し、バージョンはファイル名（`agency-<バージョン>-...`）から取ってください。Mac では最後のコマンドを `shasum -a 256 -c` で実行します。システムの `sha256sum` は、標準入力から一覧を読めないからです。
+
+macOS のビルドはリリースワークフローが作ったものではなく、`SHA256SUMS` に載っておらず、署名もありません。`.sha256` はダウンロードが欠けていないことを示すだけです。Mac で動かすものを誰が作ったかを知るには、[ソースからビルド](#ソースからのビルド)してください。
+
 #### Debian パッケージ（Linux）
 
 Debian とその派生ディストリビューションでは、まず使っているアーキテクチャ向けのパッケージを入れます。`agency` は `/usr/bin/agency` に、この文書とライセンスは `/usr/share/doc/agency/` に入ります。システムサービスは入らず、アカウントも作りません。
 
-1. リリースから `.deb` とその `.sha256` をダウンロードします。GitHub CLI なら `gh release download <タグ> --repo <このリポジトリ> --pattern 'agency_*_<arch>.deb*'` です。`<arch>` は `amd64` か `arm64` です。
-2. 確かめてインストールします。
+1. リリースから `.deb` をダウンロードします（上の確認が、一覧と一緒にダウンロードします。`file=agency_<バージョン>_<arch>.deb` で、`<arch>` は `amd64` か `arm64` です）。
+2. 上のとおりに確かめてから、インストールします。
 
 ```sh
-sha256sum -c agency_*.deb.sha256
 sudo apt install ./agency_*.deb
 agency --version
 ```
@@ -71,11 +95,10 @@ agency --version
 
 #### tarball（macOS または Linux）
 
-1. お使いのマシンに合った tarball とその `.sha256` を、リリースからダウンロードします。GitHub CLI なら `gh release download <タグ> --repo <このリポジトリ> --pattern 'agency-*-<os>-<arch>.tar.gz*'` です。`<os>` は `macos` か `linux` です。
-2. 確かめて展開し、前の節と同じ方法でバイナリを置きます。
+1. お使いのマシンに合った tarball を、リリースからダウンロードします（上の確認が、一覧と一緒にダウンロードします。`file=agency-<バージョン>-<os>-<arch>.tar.gz` で、`<os>` は `macos` か `linux` です）。
+2. Linux の tarball は上のとおりに確かめてから、展開し、前の節と同じ方法でバイナリを置きます。
 
 ```sh
-shasum -a 256 -c agency-*.tar.gz.sha256   # Linux では sha256sum -c
 tar xzf agency-*.tar.gz
 mkdir -p ~/.local/bin
 cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.local/bin/agency
