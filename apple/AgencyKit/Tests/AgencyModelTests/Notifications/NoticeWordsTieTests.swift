@@ -10,8 +10,10 @@ struct NoticeWordsTieTests {
 
     private func compare(_ file: String, _ pairs: [Pair]) throws {
         let web = try WebWords.named(file)
-        let differences = web.mismatches(pairs)
-        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+        for (key, args, app) in pairs {
+            let word = try #require(web.text(key, args), "the web has no \(key)")
+            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
+        }
     }
 
     @Test("each banner is the web's, for one and for many")

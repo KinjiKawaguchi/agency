@@ -132,13 +132,27 @@ jobs:
           timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/sdk-install.status" ]; do sleep 1; done'
           tr '\r' '\n' < "$RUNNER_TEMP/sdk-install.log" | grep -v '^\[' | tail -n 3
           test "$(cat "$RUNNER_TEMP/sdk-install.status")" = 0
-      - name: Check the Rust boundary and build the native libraries
+      # The checks of the Rust boundary (debug profile) and the build of the libraries (release profile) do not read each other's output: they run side by side,
+      # one shell for the checks in the background and the build in the step, and a step after the build waits for the checks and fails the job if one failed.
+      - name: Start the Rust checks beside the native build
         if: steps.cached.outputs.hit != 'true'
         run: |
-          cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check
-          cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features
-          cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
-          python3 tools/build.py native
+          # shellcheck disable=SC2016 # the inner shell expands this, after the step has ended: the exit status of the whole chain is what the status file holds
+          nohup setsid bash -c '
+            cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check \
+              && cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features \
+              && cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
+            echo $? > "$RUNNER_TEMP/rust-checks.status"' > "$RUNNER_TEMP/rust-checks.log" 2>&1 &
+      - name: Build the native libraries
+        if: steps.cached.outputs.hit != 'true'
+        run: python3 tools/build.py native
+      - name: Wait for the Rust checks
+        if: steps.cached.outputs.hit != 'true'
+        run: |
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/rust-checks.status" ]; do sleep 1; done'
+          cat "$RUNNER_TEMP/rust-checks.log"
+          test "$(cat "$RUNNER_TEMP/rust-checks.status")" = 0
       - name: Keep the native outputs for the cache
         if: steps.cached.outputs.hit != 'true'
         run: |

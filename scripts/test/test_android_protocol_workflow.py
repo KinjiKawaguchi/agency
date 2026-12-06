@@ -6,7 +6,10 @@ install or the boot failed, or a broken install would read as a failed test of t
 """
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -47,7 +50,8 @@ def index_running(command: str) -> int:
 
 class AndroidProtocolJob(unittest.TestCase):
     def test_every_check_is_still_a_command_of_the_job(self) -> None:
-        lines = [line.strip() for step in steps() for line in step.get('run', '').splitlines()]
+        # A command of a chain (`a \\` newline `&& b`) is one line of its own once the continuation is taken off.
+        lines = [line.strip().removeprefix('&& ').removesuffix(' \\') for step in steps() for line in step.get('run', '').splitlines()]
         for command in CHECKS:
             with self.subTest(command):
                 self.assertIn(command, lines)
@@ -98,6 +102,47 @@ class AndroidProtocolJob(unittest.TestCase):
         self.assertLess(index_running('python3 tools/build.py host'), wait)
         self.assertLess(index_running('python3 tools/build.py android'), wait)
         self.assertEqual([at for at, step in enumerate(steps()) if 'runtime.sh boot' in step.get('run', '') and '&' not in step['run']], [], 'the boot is not a step of its own that Gradle waits for')
+
+    def step_named(self, name: str) -> tuple[int, dict]:
+        at = next(at for at, step in enumerate(steps()) if step.get('name') == name)
+        return at, steps()[at]
+
+    def test_the_rust_checks_run_beside_the_native_build_and_the_cache_is_kept_only_after_they_passed(self) -> None:
+        start, _ = self.step_named('Start the Rust checks beside the native build')
+        build, build_step = self.step_named('Build the native libraries')
+        wait, wait_step = self.step_named('Wait for the Rust checks')
+        keep, _ = self.step_named('Keep the native outputs for the cache')
+        self.assertLess(start, build)
+        self.assertEqual(build, index_running('python3 tools/build.py native'))
+        self.assertLess(build, wait)
+        self.assertLess(wait, keep, 'a failed check keeps nothing')
+        self.assertLess(wait, index_running('python3 tools/build.py host'))
+        self.assertIn('until [ -s "$RUNNER_TEMP/rust-checks.status" ]', wait_step['run'])
+        self.assertRegex(wait_step['run'], r'test "\$\(cat "\$RUNNER_TEMP/rust-checks.status"\)" = 0\s*$')
+        for name in ('Start the Rust checks beside the native build', 'Build the native libraries', 'Wait for the Rust checks'):
+            self.assertEqual(self.step_named(name)[1]['if'], "steps.cached.outputs.hit != 'true'")
+
+    def run_checks(self, failing: str | None) -> str:
+        """The status the background shell of the checks writes, with a `cargo` that fails at the subcommand `failing` and records the order it was called in."""
+        script = self.step_named('Start the Rust checks beside the native build')[1]['run']
+        with tempfile.TemporaryDirectory() as folder:
+            # A function in the file that every non-interactive bash reads first (BASH_ENV), so that no executable is written and run at once.
+            functions = Path(folder) / 'functions.sh'
+            functions.write_text(f'cargo() {{ echo "$1" >> "$RUNNER_TEMP/calls"; [ "$1" != "{failing}" ]; }}\n')
+            env = {'PATH': os.environ['PATH'], 'RUNNER_TEMP': folder, 'BASH_ENV': str(functions)}
+            subprocess.run(['bash', '-e', '-c', script], env=env, check=True, capture_output=True, text=True)
+            status = Path(folder) / 'rust-checks.status'
+            for _ in range(900):
+                if status.exists() and status.read_text().strip():
+                    break
+                subprocess.run(['sleep', '0.1'], check=True)
+            return status.read_text().strip() + ' ' + (Path(folder) / 'calls').read_text().replace('\n', ' ').strip()
+
+    def test_the_status_of_the_checks_is_the_status_of_the_whole_chain(self) -> None:
+        self.assertEqual(self.run_checks(None), '0 fmt test clippy')
+        self.assertEqual(self.run_checks('fmt'), '1 fmt', 'a failed format check ends the chain')
+        self.assertEqual(self.run_checks('test'), '1 fmt test')
+        self.assertEqual(self.run_checks('clippy'), '1 fmt test clippy')
 
     def test_the_android_cache_names_the_workspace_the_native_library_is_built_in(self) -> None:
         # The cache keeps the dependencies of the workspace it is told and deletes every other one before it saves: told another

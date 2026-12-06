@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The state tab's words are the web's, letter for letter, read from `web/src/i18n/ja/unitState.ts`; the words of the stream (`flow`, `status`, `live`) come with the slice that draws it,
-/// and a new word of the web's does not fail here: the slice that draws it compares it.
+/// and a new word of the web's fails here until it is compared or named as that slice's.
 @Suite("The state tab's words are the web's")
 struct UnitStateWordsTieTests {
     private static func pairs() -> [(key: String, args: [String], app: String)] {
@@ -17,11 +17,24 @@ struct UnitStateWordsTieTests {
         ]
     }
 
+    private static let ofTheStream = ["flow.", "status.", "live"]
+
     @Test("each word of the tab is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.named("unitState")
-        let differences = web.mismatches(Self.pairs())
-        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+        for (key, args, app) in Self.pairs() {
+            let word = try #require(web.text(key, args), "the web has no \(key)")
+            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
+        }
+    }
+
+    @Test("every word of the web's tab is compared here, or is the stream's")
+    func nothingUnseen() throws {
+        let web = try WebWords.named("unitState")
+        let seen = Set(Self.pairs().map(\.key))
+        let unseen = web.entries.keys.filter { key in !seen.contains(key) && !Self.ofTheStream.contains { key.hasPrefix($0) } }
+        #expect(unseen.isEmpty, "unseen: \(unseen.sorted())")
+        #expect(seen.subtracting(web.entries.keys).isEmpty, "gone from the web: \(seen.subtracting(web.entries.keys).sorted())")
     }
 
     @Test("the word of a state is the one the Talk screen and the web say")
