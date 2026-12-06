@@ -24,7 +24,7 @@ const KEY_ENV: &str = "AGENCY_PLUGINS_READS_TEST_TOKEN";
 const KEY_VALUE: &str = "reads-k3y-value";
 
 /// Answers a describe from `describe.json`, and a read as the file `mode` says: `ok` (from `answer.json`), `bad` (not
-/// JSON), `fail` (exit 1) or `slow` (past its second). Each call is noted in `calls`, and a read's request in `request`.
+/// JSON), `fail` (exit 1), `slow` (past its second) or `late` (from `answer.json` after a second, noted as `answered`). Each call is noted in `calls`, and a read's request in `request`.
 const SCRIPT: &str = r#"dir="$1"
 request=$(cat)
 case "$request" in
@@ -35,6 +35,7 @@ case "$request" in
        bad) printf 'not json' ;;
        fail) exit 1 ;;
        slow) sleep 5 ;;
+       late) sleep 1; cat "$dir/answer.json"; echo answered >> "$dir/calls" ;;
      esac ;;
 esac
 "#;
@@ -76,20 +77,21 @@ fn set_mode(dir: &Path, mode: &str) {
     std::fs::write(dir.join("mode"), mode).unwrap();
 }
 
+/// The plugin's script, describe and answer in `dir`, reading `ok`.
+fn plugin_files(dir: &Path) {
+    std::fs::write(dir.join("deps.sh"), SCRIPT).unwrap();
+    std::fs::write(dir.join("describe.json"), described(true).to_string()).unwrap();
+    std::fs::write(dir.join("answer.json"), answer().to_string()).unwrap();
+    set_mode(dir, "ok");
+}
+
 /// Alice's node with `acme` in the units `product` and `app`, and `entry` (made from the plugin's directory) available,
 /// described and on.
 async fn with_plugin(entry: impl Fn(&Path) -> PluginConfig) -> (Running, TempDir) {
     let (alice, _) = with_guest().await;
     in_units(&alice, &["app"]);
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("deps.sh"), SCRIPT).unwrap();
-    std::fs::write(
-        dir.path().join("describe.json"),
-        described(true).to_string(),
-    )
-    .unwrap();
-    std::fs::write(dir.path().join("answer.json"), answer().to_string()).unwrap();
-    set_mode(dir.path(), "ok");
+    plugin_files(dir.path());
     let plugins = vec![entry(dir.path())];
     alice
         .node
@@ -138,6 +140,25 @@ fn calls(dir: &Path) -> usize {
 
 fn later(alice: &Running, seconds: i64) {
     alice.clock.advance(Duration::seconds(seconds));
+}
+
+fn reads(dir: &Path) -> usize {
+    calls_since(dir, 0)
+        .iter()
+        .filter(|call| *call == "read")
+        .count()
+}
+
+/// Waits until `check` holds, for at most 20 seconds.
+async fn until(what: &str, check: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !check() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{what}: not within 20 s"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
 }
 
 fn mode(path: &Path) -> u32 {
@@ -311,7 +332,8 @@ async fn nothing_is_read_for_a_plugin_off_or_no_longer_available_or_a_unit_no_lo
 }
 
 #[tokio::test]
-async fn detaching_takes_the_kept_answer_away_and_attaching_again_reads_at_once() {
+async fn detaching_takes_the_kept_answer_away_and_attaching_again_reads_once_five_minutes_have_passed(
+) {
     let (alice, _dir) = attached().await;
     alice.read_plugins().await;
     let kept = alice.data_dir().join("plugin-answers/acme/app/deps.json");
@@ -327,7 +349,157 @@ async fn detaching_takes_the_kept_answer_away_and_attaching_again_reads_at_once(
         }
     );
     attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
-    assert_eq!(alice.read_plugins().await, 1, "read at once");
+    later(&alice, 300);
+    assert_eq!(
+        alice.read_plugins().await,
+        1,
+        "read once 5 minutes have passed"
+    );
+}
+
+#[tokio::test]
+async fn attaching_again_however_reads_no_sooner_than_five_minutes_after_the_last_read() {
+    let (alice, dir) = attached().await;
+    assert_eq!(alice.read_plugins().await, 1);
+    later(&alice, 10);
+    attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
+    assert_eq!(alice.read_plugins().await, 0, "made again as it was");
+    attach(&alice, json!({ "settings": { "repos": ["acme/web"] } })).await;
+    assert_eq!(
+        alice.read_plugins().await,
+        0,
+        "made again with other settings"
+    );
+    let (status, _) = owner(&alice, Method::DELETE, ATTACHED, None).await;
+    assert_eq!(status, 204);
+    attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
+    assert_eq!(alice.read_plugins().await, 0, "taken away and made again");
+    later(&alice, 289);
+    assert_eq!(alice.read_plugins().await, 0, "299 seconds after the read");
+    later(&alice, 1);
+    assert_eq!(alice.read_plugins().await, 1, "300 seconds after the read");
+    assert_eq!(reads(dir.path()), 2);
+}
+
+#[tokio::test]
+async fn a_plugin_that_waits_for_its_timeout_holds_back_only_its_own_reads() {
+    let (alice, dir) = attached().await;
+    in_units(&alice, &["app", "web"]);
+    let slow = tempfile::tempdir().unwrap();
+    plugin_files(slow.path());
+    set_mode(slow.path(), "slow");
+    let lint = PluginConfig::command(
+        id("lint"),
+        "Lint",
+        "Lint findings",
+        deps(slow.path()).command.unwrap(),
+    )
+    .with_timeout_seconds(2);
+    alice
+        .node
+        .update_config(|config| config.plugins.push(lint))
+        .unwrap();
+    alice.describe_plugins().await.unwrap();
+    owner(&alice, Method::POST, "/api/plugins/lint/on", None).await;
+    for unit in ["product", "app", "web"] {
+        let body = json!({ "settings": { "repos": ["acme/app"] }, "everySeconds": 300 });
+        let path = format!("/api/orgs/acme/units/{unit}/plugins/lint");
+        let (status, made) = owner(&alice, Method::PUT, &path, Some(body)).await;
+        assert_eq!(status, 200, "{made}");
+    }
+
+    assert_eq!(alice.start_due_plugin_reads(), 4);
+    until("the quick plugin's read", || read_of(&alice).last.is_some()).await;
+    later(&alice, 300);
+    assert_eq!(
+        alice.start_due_plugin_reads(),
+        1,
+        "the quick plugin's next read, and none of the slow plugin's still under way"
+    );
+    until("the quick plugin's next read", || reads(dir.path()) == 2).await;
+    assert!(
+        reads(slow.path()) < 3,
+        "the quick plugin waited for the slow one"
+    );
+    let lint_of = |unit: &str| AttachmentOf {
+        org: id("acme"),
+        unit: id(unit),
+        plugin: id("lint"),
+    };
+    until("the slow plugin's reads", || {
+        ["product", "app", "web"]
+            .iter()
+            .all(|unit| reading(&alice.node, &lint_of(unit)).last.is_some())
+    })
+    .await;
+    assert_eq!(reads(slow.path()), 3, "each slow read once");
+}
+
+#[tokio::test]
+async fn a_read_describes_the_plugin_at_most_once() {
+    let (alice, dir) = attached().await;
+    alice.read_plugins().await;
+    // The entry changes, so the read describes the plugin first, and that describe speaks another exchange.
+    let other = json!({ "plugins": ["other/1"], "settings": [], "rules": [] });
+    std::fs::write(dir.path().join("describe.json"), other.to_string()).unwrap();
+    let changed = deps(dir.path()).with_timeout_seconds(2);
+    alice
+        .node
+        .update_config(|config| config.plugins = vec![changed])
+        .unwrap();
+    later(&alice, 300);
+    let before = calls(dir.path());
+    assert_eq!(alice.read_plugins().await, 1);
+    assert_eq!(
+        calls_since(dir.path(), before),
+        ["describe"],
+        "described once, not run"
+    );
+    assert_eq!(
+        read_of(&alice).last.unwrap().failure,
+        Some(UnreadableReason::Failed)
+    );
+    // It speaks agency-plugin/1 again and its read fails: described before the read, and not again after it.
+    std::fs::write(
+        dir.path().join("describe.json"),
+        described(true).to_string(),
+    )
+    .unwrap();
+    set_mode(dir.path(), "fail");
+    later(&alice, 300);
+    let before = calls(dir.path());
+    assert_eq!(alice.read_plugins().await, 1);
+    assert_eq!(calls_since(dir.path(), before), ["describe", "read"]);
+}
+
+#[tokio::test]
+async fn the_answer_of_a_read_whose_attachment_was_made_again_meanwhile_is_not_kept() {
+    let (alice, dir) = with_plugin(|dir| deps(dir).with_timeout_seconds(5)).await;
+    set_mode(dir.path(), "late");
+    attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
+    assert_eq!(alice.start_due_plugin_reads(), 1);
+    until("the read", || reads(dir.path()) == 1).await;
+    attach(&alice, json!({ "settings": { "repos": ["acme/web"] } })).await;
+    until("the answer", || {
+        calls_since(dir.path(), 0).contains(&"answered".to_owned())
+    })
+    .await;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    assert_eq!(
+        read_of(&alice),
+        Reading {
+            kept: None,
+            last: None
+        },
+        "an answer of the settings before"
+    );
+    assert_eq!(alice.read_plugins().await, 0, "the read ran the plugin");
+    later(&alice, 300);
+    set_mode(dir.path(), "ok");
+    assert_eq!(alice.read_plugins().await, 1);
+    let request = std::fs::read_to_string(dir.path().join("request")).unwrap();
+    assert!(request.contains("acme/web"), "{request}");
+    assert!(read_of(&alice).kept.is_some());
 }
 
 #[tokio::test]
