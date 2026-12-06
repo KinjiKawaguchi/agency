@@ -215,21 +215,32 @@ jobs:
           key: android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-
-      - name: Install build and emulator packages
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            'platforms;android-36' 'build-tools;36.0.0' 'emulator' \
-            'system-images;android-35;google_apis;x86_64'
-      - name: Build the real WebView tests
-        run: python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
       - name: Enable KVM on the disposable hosted runner
         run: |
           test -c /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Draw mocks and refuse external actions
+      - name: Install build packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+      # The emulator and its system image are not needed to build the tests: they install and the emulator boots beside the build, and
+      # the script installs the tests when the next step has made the file that says they are built.
+      - name: Start the emulator beside the build of the tests
         run: |
           shellcheck android/inbox/tools/mock-emulator.sh
-          android/inbox/tools/mock-emulator.sh
+          mkdir -p "$ANDROID_OUTPUT_DIR/mock-runtime"
+          export MOCK_TESTS_BUILT_FILE="$ANDROID_OUTPUT_DIR/tests-built"
+          setsid nohup bash -c '
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64" \
+              && android/inbox/tools/mock-emulator.sh
+            echo $? > "$1"' _ "$ANDROID_OUTPUT_DIR/mock-runtime/run.status" > "$ANDROID_OUTPUT_DIR/mock-runtime/run.log" 2>&1 &
+      - name: Build the real WebView tests
+        run: |
+          python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain
+          touch "$ANDROID_OUTPUT_DIR/tests-built"
+      - name: Draw mocks and refuse external actions
+        run: |
+          for _ in $(seq 1 900); do [ -s "$ANDROID_OUTPUT_DIR/mock-runtime/run.status" ] && break; sleep 1; done
+          cat "$ANDROID_OUTPUT_DIR/mock-runtime/run.log"
+          [ "$(cat "$ANDROID_OUTPUT_DIR/mock-runtime/run.status" 2>/dev/null)" = 0 ]
       - name: Keep real WebView captures and results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
