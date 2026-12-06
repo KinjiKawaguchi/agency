@@ -19,8 +19,42 @@ struct SystemCallbackTests {
     private final class Seen: @unchecked Sendable {
         private let lock = NSLock()
         private var things: [String] = []
-        func add(_ thing: String) { lock.withLock { things.append(thing) } }
+        private var waiters: [(count: Int, resume: @Sendable () -> Void)] = []
+
+        func add(_ thing: String) {
+            let due = lock.withLock { () -> [@Sendable () -> Void] in
+                things.append(thing)
+                let ready = waiters.filter { things.count >= $0.count }.map(\.resume)
+                waiters.removeAll { things.count >= $0.count }
+                return ready
+            }
+            for resume in due { resume() }
+        }
+
         var all: [String] { lock.withLock { things } }
+
+        /// Resumes a continuation once, whichever of the thing and the limit comes first.
+        private final class Once: @unchecked Sendable {
+            private let lock = NSLock()
+            private var continuation: CheckedContinuation<Void, Never>?
+            init(_ continuation: CheckedContinuation<Void, Never>) { self.continuation = continuation }
+            func resume() { lock.withLock { let taken = continuation; continuation = nil; return taken }?.resume() }
+        }
+
+        /// Waits until `count` things were seen, and gives up only after `limit`. The main queue is served by a thread that other tests running at the same time can
+        /// hold for seconds, so the wait ends when the thing comes: a run that passes costs no more than a short one.
+        func wait(forCount count: Int, limit: Duration = .seconds(30)) async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let once = Once(continuation)
+                let isReached = lock.withLock { () -> Bool in
+                    if things.count >= count { return true }
+                    waiters.append((count, { once.resume() }))
+                    return false
+                }
+                if isReached { once.resume(); return }
+                Task { try? await Task.sleep(for: limit); once.resume() }
+            }
+        }
     }
 
     /// The thread the main actor runs on, which is the process's main thread where the system's main queue is served by it.
@@ -34,7 +68,7 @@ struct SystemCallbackTests {
         let main = await Self.mainActorThread()
         let handler = SystemCallback.toMain { seen.add(Self.place(of: ObjectIdentifier(Thread.current), mainIs: main)) }
         await fromAnotherThread { handler() }
-        for _ in 0..<200 where seen.all.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        await seen.wait(forCount: 1)
         #expect(seen.all == ["main"])
     }
 
@@ -45,7 +79,7 @@ struct SystemCallbackTests {
         let main = await Self.mainActorThread()
         let handler: @Sendable (Thing) -> Void = SystemCallback.toMain { (thing: Thing) in seen.add("\(thing.name) \(Self.place(of: ObjectIdentifier(Thread.current), mainIs: main))") }
         await fromAnotherThread { handler(Thing()) }
-        for _ in 0..<200 where seen.all.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+        await seen.wait(forCount: 1)
         #expect(seen.all == ["task main"])
     }
 
@@ -76,7 +110,7 @@ struct SystemCallbackTests {
         #expect(tokens.count == 1)
         await fromAnotherThread { center.post(name: name, object: nil) }
         await fromAnotherThread { center.post(name: name, object: nil) }
-        for _ in 0..<200 where seen.all.count < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+        await seen.wait(forCount: 2)
         #expect(seen.all == ["main", "main"])
         for token in tokens { center.removeObserver(token) }
         await fromAnotherThread { center.post(name: name, object: nil) }
@@ -92,7 +126,7 @@ struct SystemCallbackTests {
         let tokens = SystemCallback.observe(names, in: center) { note in seen.add(note.name.rawValue) }
         #expect(tokens.count == 2)
         for name in names { center.post(name: name, object: nil) }
-        for _ in 0..<200 where seen.all.count < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+        await seen.wait(forCount: 2)
         #expect(Set(seen.all) == Set(names.map(\.rawValue)))
         for token in tokens { center.removeObserver(token) }
     }
