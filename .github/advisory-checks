@@ -8,7 +8,10 @@
 # workflow produces, so a job renamed or split is edited here in the same pull request.
 # pr-result, the one required check, judges the jobs of pr.yml it stands for: they are not listed. The mutants report beside it.
 pr-changes
+pick-advisory
 area-mutation-rust / mutation-rust
 area-mutation-web / mutation-web
 area-macos / test
 area-desktop-mutants / mutants
+renovate-go
+renovate-stop

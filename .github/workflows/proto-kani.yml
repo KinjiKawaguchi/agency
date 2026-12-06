@@ -19,9 +19,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A run on main is a verdict on its commit and saves the caches: a later push does not cancel it.
-  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the newest
+  # holds the others. A run on main saves the caches at its end, and the newer run, which has the same key, saves them in its place. A merge group, a run by hand
+  # and a call by another workflow are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') }}
 
 jobs:
   # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). There is one group: every harness runs in the same `cargo kani` on parallel threads,
@@ -33,7 +35,9 @@ jobs:
       fail-fast: false
       matrix:
         group: [all]
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-24.04' }}
+    # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
+    # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       KANI_VERSION: '0.68.0'

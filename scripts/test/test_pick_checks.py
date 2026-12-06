@@ -27,11 +27,14 @@ ALL = set(PICK.AREAS)
 EXAMPLES = {
     'it decides what runs': ('.github/workflows/pr.yml', ALL),
     'an Android check workflow: it runs, and is linted': ('.github/workflows/android-inbox.yml', {'android', 'workflows', 'repo'}),
+    'the native protocol workflow: it runs, and is linted': ('.github/workflows/android-protocol.yml', {'android-protocol', 'workflows', 'repo'}),
     'a desktop check workflow: it runs, and is linted': ('.github/workflows/desktop-windows-installer.yml', {'desktop', 'workflows', 'repo'}),
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
+    'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
+    'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
     'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
@@ -44,21 +47,23 @@ EXAMPLES = {
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)':
-        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop'} | CLIENTS),
-    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs'} | CLIENTS),
-    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo'} | CLIENTS),
+        ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop', 'android-protocol'} | CLIENTS),
+    'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs', 'android-protocol'} | CLIENTS),
+    'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo', 'android-protocol'} | CLIENTS),
     'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'desktop'}),
-    'the test vectors': ('testdata/vectors.json', {'rust', 'repo'} | CLIENTS),
+    'the test vectors, which the native protocol library is tested against': ('testdata/vectors.json', {'rust', 'repo', 'android-protocol'} | CLIENTS),
+    'the list of the test vectors that changed': ('testdata/vectors-changed.txt', {'rust', 'repo'} | CLIENTS),
     "test data that the tests of every client read, the desktop's included": ('testdata/client/me.json', {'rust', 'repo', 'desktop'} | CLIENTS),
     'test data that the tests of every area but the desktop read': ('testdata/teamview.sample.json', {'rust', 'repo'} | CLIENTS),
     'the TypeScript bindings generated from the Rust types': ('bindings/Part.ts', {'rust', 'web'}),
     'design assets': ('design/icons/seal.svg', CLIENTS),
     'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it':
-        ('Cargo.toml', {'rust', 'mutation', 'proofs', 'android', 'desktop'}),
-    'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android'}),
-    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android'}),
+        ('Cargo.toml', {'rust', 'mutation', 'proofs', 'android', 'android-protocol', 'desktop'}),
+    'the dependencies of the workspace': ('Cargo.lock', {'rust', 'mutation', 'proofs', 'android', 'android-protocol'}),
+    'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
+    'the refusals the web page names word for word: a web test reads the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
     'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo'}),
@@ -83,15 +88,18 @@ EXAMPLES = {
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
     'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
     'the web client': ('web/tsconfig.json', {'web'}),
-    'Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
-    'Swift words that the word check reads': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'repo'}),
-    'Apple words that the word check reads': ('apple/Shared/ja.lproj/InfoPlist.strings', {'apple', 'repo'}),
-    "Apple words that the word check reads and the web's test of the push alert's words compares": ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'web', 'repo'}),
+    'Swift words that the desktop client and the word check read, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'apple-build', 'desktop', 'repo'}),
+    'Swift words that the word check reads, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'apple-build', 'repo'}),
+    'Apple words that the word check reads, and the apps are built with': ('apple/Shared/ja.lproj/InfoPlist.strings', {'apple', 'apple-build', 'repo'}),
+    "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares": ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'apple-build', 'web', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
     "Android words that the word check reads and the web's test of the unconfirmed result compares": ('android/inbox/src/main/resources/agency/inbox/ja.json', {'android', 'web', 'repo'}),
+    'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox':
+        ('android/tools/native_protocol.py', {'android', 'android-protocol', 'repo'}),
     'the Android words tools, which a test of the picker reads for the web files they load': ('android/tools/inbox-words.mjs', {'android', 'repo'}),
     'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
-    'the Apple apps and their scripts': ('apple/scripts/test/run.sh', {'apple'}),
+    'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from': ('apple/scripts/test/run.sh', {'apple'}),
+    'the Apple apps and their scripts; the apps are built from it': ('apple/App/Main.swift', {'apple', 'apple-build'}),
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
@@ -100,8 +108,8 @@ EXAMPLES = {
     'the desktop client': ('desktop/README.md', {'desktop'}),
     'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
+    'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text': ('docs/protocol.md', {'rust', 'web', 'repo', 'apple'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
-    'read by Rust tests and by the web test of the age after which a decision is not sent': ('docs/protocol.md', {'rust', 'web', 'repo'}),
     'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),
@@ -139,7 +147,7 @@ class RulesTest(unittest.TestCase):
     def test_one_area_per_kind_of_change(self):
         self.assertEqual(selected('web/src/app/shell.ts'), {'web', 'e2e', 'mutation'})
         self.assertEqual(selected('crates/agency-core/src/lib.rs'), {'rust', 'e2e', 'mutation'})
-        self.assertEqual(selected('apple/App/Main.swift'), {'apple'})
+        self.assertEqual(selected('apple/App/Main.swift'), {'apple', 'apple-build'})
         self.assertEqual(selected('android/app/build.gradle.kts'), {'android'})
         self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words'})
         self.assertEqual(selected('docs/security.md'), {'repo'})
@@ -151,13 +159,24 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'mutation', 'repo'})
 
+    def test_the_apps_are_built_for_a_file_they_are_built_from_and_not_for_a_test_a_script_or_a_note(self):
+        for path in ('apple/App/Main.swift', 'apple/Mac/AgencyMacApp.swift', 'apple/NotificationService/NotificationService.swift', 'apple/Widgets/DeskWidget.swift',
+                     'apple/AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift', 'apple/AgencyKit/Package.swift',
+                     'apple/AgencyKit/Package.resolved', 'apple/project.yml', 'apple/Config/Shared.xcconfig', 'apple/Shared/ja.lproj/Localizable.strings'):
+            with self.subTest(path=path):
+                self.assertIn('apple-build', selected(path))
+        for path in ('apple/AgencyKit/Tests/AgencyUITests/DeskScreenTests.swift', 'apple/scripts/testflight.sh', 'apple/scripts/test/run.sh',
+                     'apple/testflight/what-to-test.ja.txt', 'apple/CHANGELOG.md', 'apple/NOTES.md', 'crates/agency-proto/src/lib.rs', 'web/src/i18n/ja/inbox.ts', 'docs/apple.md'):
+            with self.subTest(path=path):
+                self.assertNotIn('apple-build', selected(path))
+
     def test_a_web_only_change_runs_no_rust_apple_android_or_desktop(self):
         picked = selected('web/src/app/shell.ts', 'web/src/components/Row.tsx')
         self.assertFalse(picked & {'rust', 'apple', 'android', 'desktop', 'proofs'})
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants'}, 'the desktop builds agency-proto (desktop-decide)')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build'}, 'the desktop builds agency-proto (desktop-decide)')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_every_crate_the_desktop_builds_from_outside_desktop_runs_the_desktop_checks(self):
@@ -301,7 +320,8 @@ class RulesTest(unittest.TestCase):
 
     def test_each_workflow_the_entry_calls_for_an_area_selects_that_area_when_it_changes(self):
         for area, workflows in {
-            'android': ('android-client', 'android-inbox', 'android-protocol'),
+            'android': ('android-client', 'android-inbox'),
+            'android-protocol': ('android-protocol',),
             'desktop': ('desktop-prototype', 'desktop-windows-installer'),
             'desktop-words': ('desktop-words',),
             'mutation': ('mutation-rust', 'mutation-web'),
@@ -310,6 +330,20 @@ class RulesTest(unittest.TestCase):
             for workflow in workflows:
                 with self.subTest(workflow=workflow):
                     self.assertEqual(selected(f'.github/workflows/{workflow}.yml') - {PICK.IMPLIES.get(area)}, {area, 'workflows', 'repo'})
+
+    def test_the_native_protocol_check_is_picked_by_the_files_it_starts_on_main_for_and_by_no_other_android_change(self):
+        # The workflow starts on main for these paths: a pull request is held to the same list, so that main never runs a check the pull request skipped.
+        import yaml
+        workflow = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-protocol.yml').read_text())
+        paths = (workflow.get(True) or workflow.get('on'))['push']['paths']
+        for path in paths:
+            with self.subTest(path):
+                sample = path.replace('**', 'x/y.z') if '**' in path else path
+                self.assertIn('android-protocol', selected(sample))
+        for path in ('android/app/A.kt', 'android/inbox/src/main/kotlin/A.kt', 'android/build.gradle.kts', 'android/tools/inbox-words.mjs', 'web/src/i18n/en/inbox.ts',
+                     'web/src/i18n/ja/desk.ts', 'web/src/icons/names.ts', 'testdata/vectors-changed.txt', 'android/release/test/run.sh', 'apple/App/Main.swift'):
+            with self.subTest(path):
+                self.assertNotIn('android-protocol', selected(path))
 
     def test_a_file_that_holds_macos_code_runs_the_macos_tests_and_the_rest_of_the_crates_do_not(self):
         for path in PICK.MACOS_CODE:
@@ -480,7 +514,7 @@ class ChangeTest(unittest.TestCase):
         self.write('web/src/a.ts', 'y\n')
         self.write('apple/App/Main.swift')
         head = self.commit('change')
-        self.assertEqual(self.picked(base, head), {'web', 'e2e', 'mutation', 'apple'})
+        self.assertEqual(self.picked(base, head), {'web', 'e2e', 'mutation', 'apple', 'apple-build'})
 
     def test_a_deleted_file_still_selects_its_area(self):
         self.write('android/app/A.kt')

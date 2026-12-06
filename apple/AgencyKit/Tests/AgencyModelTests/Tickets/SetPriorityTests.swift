@@ -20,11 +20,19 @@ private final class Source: TicketsSource, @unchecked Sendable {
     }
 }
 
-/// A signing that stays open until `release()`, and no longer: the test waits on this event and not on a length of time.
+/// Set when a task has returned, so that a test waits on that event.
+private final class Returned: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isSet = false
+    var isMarked: Bool { lock.withLock { isSet } }
+    func mark() { lock.withLock { isSet = true } }
+}
+
+/// A signing that stays open until `release()`, and no longer: the test waits on this event and not on a length of time. Every signing that is open when it is released ends.
 private final class SigningHold: @unchecked Sendable {
     private let lock = NSLock()
     private var isReleased = false
-    private var waiting: CheckedContinuation<Void, Never>?
+    private var waiting: [CheckedContinuation<Void, Never>] = []
 
     func wait() async {
         await withCheckedContinuation { continuation in
@@ -33,7 +41,7 @@ private final class SigningHold: @unchecked Sendable {
                 lock.unlock()
                 continuation.resume()
             } else {
-                waiting = continuation
+                waiting.append(continuation)
                 lock.unlock()
             }
         }
@@ -42,10 +50,10 @@ private final class SigningHold: @unchecked Sendable {
     func release() {
         lock.lock()
         isReleased = true
-        let continuation = waiting
-        waiting = nil
+        let continuations = waiting
+        waiting = []
         lock.unlock()
-        continuation?.resume()
+        continuations.forEach { $0.resume() }
     }
 }
 
@@ -64,7 +72,7 @@ private final class Signer: DeskSigner, @unchecked Sendable {
         if let fails { throw fails }
         lock.withLock { seen.append(decision) }
         let id = String(format: "%032x", lock.withLock { seen.count })
-        let envelope = decision.envelope(id: id, account: "alice", at: "2026-11-24T12:00:00Z")
+        let envelope = decision.envelope(id: id, account: "alice", at: Timestamp.string(from: Date()))
         try envelope.validate()
         return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
     }
@@ -215,8 +223,16 @@ struct SetPriorityTests {
         let first = Task { await store.setPriority(.high, of: ticket) }
         await waitUntil { store.settingPriority.contains(ticket.id) }
         #expect(store.settingPriority.contains(ticket.id))
-        await store.setPriority(.low, of: ticket)
+        // The second pick is a task of its own that the test waits for as an event: without the guard it would sign, queue behind the held signing and never return,
+        // and the wait then fails after its limit (with the signing released after it) instead of the test hanging.
+        let secondReturned = Returned()
+        let second = Task {
+            await store.setPriority(.low, of: ticket)
+            secondReturned.mark()
+        }
+        await waitUntil { secondReturned.isMarked }
         hold.release()
+        await second.value
         await first.value
         #expect(signer.decisions.count == 1 && signer.decisions.first?.choice == "high")
         #expect(outbox.entries.count == 1 && store.settingPriority.isEmpty)

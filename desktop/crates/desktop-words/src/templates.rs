@@ -73,6 +73,20 @@ impl Words {
         }
     }
 
+    pub fn caution(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s caution"),
+            Self::Japanese => format!("{author} の注意"),
+        }
+    }
+
+    pub fn mock(self, author: &str) -> String {
+        match self {
+            Self::English => format!("{author}’s mock"),
+            Self::Japanese => format!("{author} のモック"),
+        }
+    }
+
     pub fn posts(self, count: usize) -> String {
         match self {
             Self::English => if count == 1 { "1 post".to_owned() } else { format!("{count} posts") },

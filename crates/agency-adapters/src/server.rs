@@ -227,7 +227,7 @@ async fn post_definition(
 }
 
 /// A version a unit's key signed, for the root's node to mark and send out (agency#684): answered with the marked
-/// version. The signature is checked before anything else and before the lock, so a version no delegation signed is
+/// version, or (`202`) with the handle of a version of an agent's key that the owner must sign. The signature is checked before anything else and before the lock, so a version no delegation signed is
 /// refused as an unknown org is.
 async fn post_unit_version(
     State(fed): Shared,
@@ -241,7 +241,7 @@ async fn post_unit_version(
         let doc: SignedOrg = parse_body(&bytes)?;
         agency_core::unit_versions::mark(&fed.node, &org, doc)
     })();
-    respond(&fed, &method, &uri, result)
+    respond_root(&fed, &method, &uri, result)
 }
 
 async fn post_join(

@@ -29,11 +29,11 @@ extension DeskStoreTests {
         await store.refresh()
         #expect(store.needsSignIn)
         #expect(store.items.count == 2)
-        if case .failed = store.loading {} else { Issue.record("loading should have failed") }
+        if case .failed = store.readEnd {} else { Issue.record("the read should have ended in failure") }
         source.set(me: .success(Fixture.decode(Me.self, "me")))
         await store.refresh()
         #expect(!store.needsSignIn)
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
     }
 
     @Test("no Access token yet asks for a sign-in the same way")
@@ -51,7 +51,7 @@ extension DeskStoreTests {
         await store.refresh()
         source.set(me: .failure(NodeError.http(status: 502, message: nil)))
         await store.refresh()
-        #expect(store.loading == .failed("HTTP 502"))
+        #expect(store.readEnd == .failed("HTTP 502"))
         #expect(!store.needsSignIn)
         #expect(store.items.count == 2)
     }
@@ -61,7 +61,7 @@ extension DeskStoreTests {
         source.set(decisions: .failure(NodeError.http(status: 500, message: "boom")))
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
         #expect(store.recentFailure == "boom")
         source.set(decisions: .success(Fixture.decode(DecisionLog.self, "decision-log")))
         await store.refresh()

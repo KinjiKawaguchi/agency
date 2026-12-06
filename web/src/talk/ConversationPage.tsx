@@ -18,7 +18,10 @@ import { CustodyNotice } from './CustodyNotice'
 import { Entry, KeptEntry } from './entries'
 import { presenceOf } from './presence'
 import { readInterval } from './readInterval'
+import { useOnScreen } from './useOnScreen'
+import { useReadMark } from './useReadMark'
 import { useScrollToEnd } from './useScrollToEnd'
+import { useTalkCapabilities } from './useTalkCapabilities'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -67,6 +70,12 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   const chat = useRef<HTMLDivElement>(null)
   // What comes at the bottom takes the owner there: the first time the thread is drawn, a message sent, a reply that arrives.
   useScrollToEnd(total, conversation.readAt !== undefined, chat)
+  // The newest entry of the conversation that the node holds, once it has been on the screen, is what the owner has read: the node counts the replies after it, and keeps the mark for every client.
+  const [end, setEnd] = useState<HTMLLIElement | null>(null)
+  const { canCountUnread } = useTalkCapabilities()
+  const isEndOnScreen = useOnScreen(end)
+  // Only the open conversation is marked, and only once its thread is drawn: entries the node holds while the team's node has not been read are shown as a skeleton, and a skeleton is not seen.
+  useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: isEndOnScreen && conversation.readAt !== undefined, isOffered: canCountUnread })
   return (
     <div className="talk-chat" ref={chat}>
       <Header conversation={conversation} org={org} team={team} />
@@ -108,6 +117,8 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
             {shownKept.map((entry) => (
               <KeptEntry key={entry.id} entry={entry} />
             ))}
+            {/* The end of the thread, which takes no room: what the read mark waits to see on the screen. */}
+            <li ref={setEnd} className="talk-end" aria-hidden="true" />
           </ol>
         </>
       )}

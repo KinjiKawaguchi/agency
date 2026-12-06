@@ -67,12 +67,12 @@ public enum EvaluationSeries {
     }
 
     /// The pull requests merged in a day: those counted by type, and the ones that revert another.
-    public static func pullRequestsMerged(_ day: DayEvaluation) -> Int { day.merged.total + day.reverts }
+    public static func pullRequestsMerged(_ day: DayEvaluation) -> Int { WireNumber.adding(day.merged.total, day.reverts) }
 
     /// Cost per merged pull request over the trailing window; `nil` while nothing was merged in it.
     public static func rollingCostPerPullRequest(_ rows: [DayEvaluation], window: Int) -> [Double?] {
         trailing(rows, window: window).map { span in
-            let merged = span.reduce(0) { $0 + pullRequestsMerged($1) }
+            let merged = WireNumber.sum(span.map(pullRequestsMerged))
             return merged == 0 ? nil : span.reduce(0) { $0 + $1.costUsd } / Double(merged)
         }
     }

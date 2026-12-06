@@ -52,7 +52,7 @@ jobs:
 
   # The Linux scripts: the systemd unit script, tested against paths that need quoting and verified by
   # systemd-analyze, and the scripts that build the release tarball. The macOS deploy and release scripts are
-  # tested here too, against stand-ins, since the one macOS job on GitHub's runners (macos.yml) runs Rust tests only.
+  # tested here too, against stand-ins, since the macOS jobs on GitHub's runners (macos.yml, apple-build.yml) run Rust tests and the Xcode build only.
   linux-scripts:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     env:

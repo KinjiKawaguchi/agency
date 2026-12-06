@@ -168,7 +168,7 @@ describe('a subscription card', () => {
 
   it('says its facts in Japanese as facts, not sentences', () => {
     show({ windows: [reading('sevenDay', 84, 60)], threshold: 80, same: [{ source: '契約B', node: 'ノードB' }] }, 'ja')
-    expect(within(facts()).getByTitle('このペースで上限の目安に届く時刻')).toHaveTextContent(/ に 80%$/)
+    expect(within(facts()).getByTitle('このペースでしきい値に届く時刻')).toHaveTextContent(/ に 80%$/)
     expect(within(facts()).getByText(/^リセット .+（あと 3 日 12 時間）$/)).toBeInTheDocument()
     expect(screen.getByTitle('ノードの申告で、確かめられません')).toHaveTextContent('ノードB の 契約B と同じ')
     expect(document.body.textContent).not.toMatch(/達します|ごろ/)

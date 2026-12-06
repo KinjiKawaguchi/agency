@@ -64,13 +64,13 @@ test('shows a notification of the browser for what is new while the page is hidd
   // Another device is already added, so that this one can approve the one that asks next.
   await askToBeAdded(page, 'Laptop')
   await confirmInTerminal(request, page)
-  await page.goto('/overview')
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  await page.goto('/evaluation')
+  await expect(page.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeVisible()
   await page.evaluate(() => window.localStorage.setItem('agency.osNotices', 'on'))
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Evaluation' })).toBeVisible()
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }))
-  const other = await browser.newContext({ baseURL: page.url().replace(/\/overview.*$/, '') })
+  const other = await browser.newContext({ baseURL: page.url().replace(/\/evaluation.*$/, '') })
   try {
     await askToBeAdded(await other.newPage(), 'Phone')
     // The page reads again every 30 seconds, hidden or not, once it is on.

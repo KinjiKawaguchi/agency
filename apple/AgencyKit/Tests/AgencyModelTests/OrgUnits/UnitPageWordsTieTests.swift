@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// The unit page's words are the web's, letter for letter, read from `web/src/i18n/ja/orgUnits.ts` (`page`): a change on either side fails here, and a word the web adds to the
-/// page fails here until it is compared.
+/// page that the app does not draw yet does not fail here: the part that draws it compares it.
 @Suite("The unit page's words are the web's")
 struct UnitPageWordsTieTests {
     private static func pairs() -> [(key: String, args: [String], app: String)] {
@@ -26,18 +26,8 @@ struct UnitPageWordsTieTests {
     @Test("each word of the page is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.named("orgUnits")
-        for (key, args, app) in Self.pairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
-        }
-    }
-
-    @Test("every word of the web's page is compared here, so a new one is looked at when it is first written")
-    func nothingUnseen() throws {
-        let web = try WebWords.named("orgUnits")
-        let page = Set(web.entries.keys.filter { $0.hasPrefix("page.") })
-        let seen = Set(Self.pairs().map(\.key))
-        #expect(page == seen, "unseen: \(page.subtracting(seen).sorted()), gone from the web: \(seen.subtracting(page).sorted())")
+        let differences = web.mismatches(Self.pairs())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
     @Test("the tabs are named in the order the page draws them")

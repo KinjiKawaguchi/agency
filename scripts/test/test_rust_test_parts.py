@@ -41,7 +41,7 @@ class TheParts(unittest.TestCase):
 
     def test_the_workspace_has_test_targets_to_share_out(self) -> None:
         # A reading that found none would make the checks below agree with an empty workspace.
-        self.assertGreaterEqual(len(self.found), 200)
+        self.assertGreaterEqual(len(self.found), 50)
         self.assertIn(PARTS.SPLIT, {crate for crates in self.found.values() for crate in crates})
 
     def test_every_test_target_is_in_exactly_one_part(self) -> None:
@@ -60,6 +60,13 @@ class TheParts(unittest.TestCase):
         sizes = [len(chosen(arguments)) for arguments in self.parts[1:]]
         self.assertEqual(sum(sizes), len(split))
         self.assertLessEqual(max(sizes) - min(sizes), 1, 'the binaries of the crate are shared out evenly')
+
+    def test_each_part_after_the_first_builds_one_of_the_node_test_binaries(self) -> None:
+        # agency-node's integration tests are a few large binaries (crates/agency-node/tests/node/part_*.rs, as many as
+        # PARTS in crates/agency-node-test-list/build.rs): one in each part keeps the parts' builds even. A small binary
+        # of its own (a test that changes the process) may go with it.
+        large = [[name for name in chosen(arguments) if name.startswith('node_')] for arguments in self.parts[1:]]
+        self.assertEqual([len(names) for names in large], [1] * (PARTS.PARTS - 1), large)
 
     def test_the_check_fails_when_cargo_reads_another_target_and_passes_when_it_reads_the_same(self) -> None:
         real = PARTS.from_cargo

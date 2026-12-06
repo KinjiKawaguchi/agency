@@ -10,8 +10,13 @@
 //!    however its base64 is spelled (no padding, the URL-safe alphabet, white space, other trailing bits, a letter's
 //!    case), is admitted. The record is keyed on the signature and not on the key or the time: another call the same
 //!    key signs at the same millisecond is admitted.
+//! 4. **Callers.** A call with a key whose grant names addresses (`agency agent-key add --from`) is admitted exactly
+//!    when the caller's address is in one of them: its first bits, as many as the network's prefix length, are the
+//!    network's, in the same family (an IPv4 address written inside IPv6 counts as IPv4). A call whose address is not
+//!    known, or is not an address, is refused. A grant that names none admits a call from any address and from none.
 //!
-//! What is assumed and not proved here: Ed25519 itself (`verify_strict` and the base64 decoding are the production
+//! What is assumed and not proved here: that the caller's address is the one the server gives (the peer's, or the
+//! tunnel's `CF-Connecting-IP` for a peer on the node's machine, `agent_calls.rs`); Ed25519 itself (`verify_strict` and the base64 decoding are the production
 //! ones, run, not modelled), the node's clock (a test clock), a restart (`agent_key_calls.rs` covers the start bound),
 //! the rate and a full record (`calls.rs` and `admission.rs` cover them), and concurrent calls (the record is taken
 //! under one lock). The inputs are drawn from a fixed seed, so a run is the same on every machine; the bounds of the
@@ -22,7 +27,7 @@ use agency_core::agent_keys::{admit, Call, CallAuth, AHEAD_SECONDS};
 use agency_core::read_auth::SKEW_SECONDS;
 use agency_proto::agent_call::AgentCall;
 use agency_proto::clock::{self, Duration};
-use common::agent_keys::{audience, grant_in, key};
+use common::agent_keys::{audience, grant_from, grant_in, key};
 use common::{alice, id, Running};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
@@ -251,6 +256,83 @@ async fn a_signature_is_admitted_at_most_once_however_it_is_spelled_and_whenever
                     copy.signature
                 );
             }
+            Ok(())
+        })
+        .unwrap();
+}
+
+/// The networks the key of seed 3 is granted for, in `callers_admitted`.
+const NETWORKS: [&str; 2] = ["203.0.113.0/24", "2001:db8:40::/42"];
+
+/// The model of property 4: the caller's bits, written out, start with the network's first `prefix` bits.
+fn is_inside(caller: &str) -> bool {
+    let bits = |address: std::net::IpAddr| match address.to_canonical() {
+        std::net::IpAddr::V4(v4) => format!("{:032b}", u32::from(v4)),
+        std::net::IpAddr::V6(v6) => format!("{:0128b}", u128::from(v6)),
+    };
+    let Ok(caller) = caller.parse::<std::net::IpAddr>() else {
+        return false;
+    };
+    NETWORKS.iter().any(|network| {
+        let (address, prefix) = network.split_once('/').unwrap();
+        let (network, prefix) = (bits(address.parse().unwrap()), prefix.parse::<usize>().unwrap());
+        let caller = bits(caller);
+        caller.len() == network.len() && caller[..prefix] == network[..prefix]
+    })
+}
+
+/// Callers in and near the networks (a bit flipped on either side of the prefix), elsewhere, written inside IPv6, and
+/// what is not an address.
+fn callers() -> impl Strategy<Value = Option<String>> {
+    let v4 = (any::<u8>(), 0u32..32).prop_map(|(last, flip)| {
+        let address = (u32::from(std::net::Ipv4Addr::new(203, 0, 113, last))) ^ (1 << flip);
+        std::net::Ipv4Addr::from(address).to_string()
+    });
+    let v6 = (any::<u64>(), 0u32..128).prop_map(|(low, flip)| {
+        let base = u128::from("2001:db8:40::".parse::<std::net::Ipv6Addr>().unwrap()) | u128::from(low);
+        std::net::Ipv6Addr::from(base ^ (1 << flip)).to_string()
+    });
+    let mapped = any::<u8>().prop_map(|last| format!("::ffff:203.0.113.{last}"));
+    prop_oneof![
+        3 => v4.prop_map(Some),
+        3 => v6.prop_map(Some),
+        1 => mapped.prop_map(Some),
+        1 => any::<u32>().prop_map(|address| Some(std::net::Ipv4Addr::from(address).to_string())),
+        1 => "[0-9a-z.:/ ]{0,20}".prop_map(Some),
+        1 => Just(None),
+    ]
+}
+
+#[tokio::test]
+async fn a_call_is_admitted_exactly_when_its_caller_is_in_a_network_its_grant_names() {
+    let alice = granted().await;
+    grant_from(&alice, "app", 3, "backend", &NETWORKS);
+    let own = audience(&alice);
+    runner()
+        .run(&callers(), |caller| {
+            next_case(&alice);
+            let date = clock::format_millis(alice.node.now());
+            let call = |seed: u8| {
+                let auth = CallAuth {
+                    key: String::from(key(seed).public()),
+                    date: date.clone(),
+                    audience: own.clone(),
+                    signature: AgentCall::new("GET", TARGET, b"", &date, &own).sign(&key(seed)),
+                };
+                let call = Call {
+                    method: "GET",
+                    target: TARGET,
+                    body: b"",
+                    org: &id("acme"),
+                    team: &id("app"),
+                    name: "backend",
+                    caller: caller.as_deref(),
+                };
+                admit(&alice.node, &auth, &call).is_ok()
+            };
+            let expected = caller.as_deref().is_some_and(is_inside);
+            prop_assert_eq!(call(3), expected, "from {:?}", caller);
+            prop_assert!(call(1), "a grant that names no address admits a call from {:?}", caller);
             Ok(())
         })
         .unwrap();

@@ -10,6 +10,7 @@ import { KeyStoreProvider } from './context'
 import { useDeviceCustody, useSigningState } from './useDecide'
 import { DeviceKeyProvider, settledDeviceKey, useDeviceKey } from './useDeviceKey'
 import { useThisDeviceId } from './useThisDeviceId'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 type Node = ReturnType<typeof createMockNode>
 
@@ -24,7 +25,7 @@ async function browser(isAdded: boolean) {
   if (isAdded) {
     const held = await settledDeviceKey(keyStore)
     if (held.status !== 'ready') throw new Error('no key')
-    await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
+    await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
     node.addDeviceFromTerminal(held.key.pairingCode)
   }
   return { node, keyStore }

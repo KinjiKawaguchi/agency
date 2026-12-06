@@ -116,9 +116,9 @@ mutants caught FAKE_BUILD_SECONDS=30 FAKE_TEST_SECONDS=600.9
 # shellcheck disable=SC2016  # the backticks are for Markdown
 summary_has "a slow mutant" '| `crates/agency-core/src/a.rs:1:1` | CaughtMutant | 630 |'
 mutants caught FAKE_SLOW_NAME=b.rs:3:1 FAKE_SLOW_SECONDS=100
-expect "the longest mutant comes first in the table" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'b.rs:3:1')" 1
+expect "the longest mutant comes first in the table" "$(grep -n '^| `' "$work/summary" | sed -n 1p | grep -c 'b.rs:3:1')" 1
 mutants caught FAKE_SLOW_NAME=a.rs:1:1 FAKE_SLOW_SECONDS=100
-expect "and whichever it is" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'a.rs:1:1')" 1
+expect "and whichever it is" "$(grep -n '^| `' "$work/summary" | sed -n 1p | grep -c 'a.rs:1:1')" 1
 # The base is the one the pull request goes to: a pull request stacked on another branch is read against origin/<that branch>.
 mutants caught GITHUB_BASE_REF=stacked
 expect "a base from GITHUB_BASE_REF other than main is read" "$status" 0
@@ -371,7 +371,7 @@ mutants missed FAKE_MODE_WORKSPACE=broke
 expect "an error of the second pass is red even when the run only reports" "$status" 1
 summary_has "second pass broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
 mutants caught
-case "$output" in *"Room to build in (at the start)"*"Room to build in (at the end)"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
+case "$output" in *"Room to build in (at the start)"*"/tmp:"*"Room to build in (at the end)"*"/tmp:"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
 mutants nodiskmiss MUTANTS_BLOCKING=1
 expect "a first pass that ran out of disk is red" "$status" 1
 summary_has "out of disk, first pass" "**Out of disk:**"
@@ -381,6 +381,7 @@ mutants missed FAKE_MODE_WORKSPACE=nodisk
 expect "a second pass that ran out of disk is red even when the run only reports" "$status" 1
 summary_has "out of disk, second pass" "**Out of disk:**"
 summary_has "out of disk, the place" "Filesystem"
+summary_has "out of disk, the places it writes to" "/tmp:"
 case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"* | *"stopped on an error"*) fail "a second pass that ran out of disk is told as survivors or as an error of cargo-mutants: $(cat "$work/summary")" ;; esac
 mutants missed FAKE_MODE_WORKSPACE=junkout
 expect "outcomes of the second pass that cannot be read are an error" "$status" 1

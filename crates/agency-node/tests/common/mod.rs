@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 pub mod access;
 pub mod agent_keys;
+pub mod agent_unit;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;

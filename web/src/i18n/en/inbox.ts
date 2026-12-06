@@ -70,6 +70,10 @@ export const inbox = {
     blocked: (count: number) => (count === 1 ? '1 participant cannot go on until this is decided' : `${count} participants cannot go on until this is decided`),
     onlyThisTeam: 'Show only this team’s requests',
     nothingOpen: 'Open a request from the list.',
+    /** A request a notification or a link names that the list does not hold, once every team has been read: it was decided, or it no longer waits for the viewer. */
+    missing: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.',
+    /** The same, when some team could not be read, so the request may be in it. */
+    missingUnread: 'This request was not found. It may be in a team that could not be read.',
     signHere: 'To sign them together, run this on the root key’s node:',
     copy: 'Copy',
     copied: 'Copied.',
@@ -111,7 +115,7 @@ export const inbox = {
     commentOnly: 'Only a comment is sent.',
     chose: (choice: string) => `You chose “${choice}”.`,
     note: (text: string) => `Note: ${text}`,
-    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked only the first time.',
+    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.',
     skip: 'Do not ask again (you can turn it back on in the settings)',
     send: 'Sign and send',
     cancel: 'Cancel',

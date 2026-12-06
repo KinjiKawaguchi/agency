@@ -28,6 +28,11 @@ pub enum ChartMemberKind {
 pub struct ChartTeam {
     /// The origin of the node the team runs on.
     pub node: String,
+    /// Who may write to the team's agents, as the definition says (`units[].team.talk.custody`). Left out when it says
+    /// nothing: the team's node then reads its own setting, the hardware only unless its owner set more.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<crate::org::Custody>>")]
+    pub talk_custody: Vec<crate::org::Custody>,
 }
 
 /// How many people and agents are in a unit and in every unit under it, so that a screen that folds a unit shows

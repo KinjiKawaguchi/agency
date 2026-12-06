@@ -30,6 +30,8 @@ pub(super) enum Answer {
     },
     /// The fixture viewer, and this body as the one team's view.
     Team(Value),
+    /// The same, from a node that lists `richRequests`, so that a request's explanation is kept.
+    RichTeam(Value),
     Fail(Error),
     /// The fixture viewer in a second team, `web`, whose read fails with this error; `app` answers with its two
     /// requests the viewer's.
@@ -50,8 +52,11 @@ impl ReadTransport for Node {
     fn get(&self, route: &ReadRoute, _: &ClientIdentity) -> Result<ReadResponse> {
         let (mine, roots, reply) = match &self.0 {
             Answer::Inbox { mine, roots, reply } => (mine.clone(), *roots, *reply),
-            Answer::Team(body) => {
+            Answer::Team(body) | Answer::RichTeam(body) => {
                 let body = match route {
+                    ReadRoute::About if matches!(self.0, Answer::RichTeam(_)) => {
+                        json!({"capabilities": ["richRequests"]})
+                    }
                     ReadRoute::About => {
                         return Ok(ReadResponse {
                             status: 404,
@@ -131,6 +136,12 @@ impl Harness<'_> {
     /// way. The copy has its own search input: an input notifies its state on every paint, so one drawn in two
     /// windows would have each redraw the other without end.
     pub(super) fn shows(&mut self, selector: &'static str) -> bool {
+        self.bounds(selector).is_some()
+    }
+
+    /// Where the view's state as it is now, drawn once in a window of its own as `shows` draws it, puts the
+    /// selector, or nothing when it is not drawn.
+    pub(super) fn bounds(&mut self, selector: &'static str) -> Option<Bounds<gpui::Pixels>> {
         let account = self.account.clone();
         let (inbox, filters_open, opened, clock, read, words) =
             self.view.read_with(&*self.visual, |view, _| {
@@ -167,9 +178,9 @@ impl Harness<'_> {
             })
             .unwrap();
         let mut fresh = VisualTestContext::from_window(*window, &app);
-        let shown = fresh.debug_bounds(selector).is_some();
+        let bounds = fresh.debug_bounds(selector);
         fresh.update(|window, _| window.remove_window());
-        shown
+        bounds
     }
     pub(super) fn click(&mut self, selector: &'static str) {
         assert!(

@@ -8,9 +8,9 @@ extension DeskStoreTests {
     @Test("refresh reads the teams and the recent decisions, and counts what waits on the owner")
     func refresh() async {
         let store = makeStore()
-        #expect(store.loading == .idle)
+        #expect(store.readEnd == nil && !store.isReading)
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
         #expect(store.items.map(\.id) == ["acme:app:r-1", "acme:app:r-2"])
         #expect(store.waitingCount == 2)
         #expect(store.recent.count == 3)
@@ -40,7 +40,7 @@ extension DeskStoreTests {
         #expect(store.knownWaitingCount == 2)
         source.set(me: .failure(NodeError.http(status: 503, message: "down")))
         await store.refresh()
-        #expect(store.loading != .loaded)
+        #expect(store.readEnd != .loaded)
         #expect(store.hasAnswer)
         #expect(store.knownWaitingCount == 2)
     }
@@ -68,7 +68,7 @@ extension DeskStoreTests {
         source.holdNextMe()
         let refreshing = Task { await store.refresh() }
         await waitUntil { source.isHolding }
-        #expect(store.loading == .loading)
+        #expect(store.isReading && store.readEnd == nil)
         #expect(store.hasAnswer)
         #expect(store.knownWaitingCount == 0)
         source.release()
@@ -76,7 +76,7 @@ extension DeskStoreTests {
 
         source.set(me: .failure(NodeError.http(status: 503, message: "down")))
         await store.refresh()
-        #expect(store.loading != .loaded)
+        #expect(store.readEnd != .loaded)
         #expect(store.hasAnswer)
         #expect(store.knownWaitingCount == 0)
     }
@@ -96,7 +96,7 @@ extension DeskStoreTests {
         source.holdNextMe()
         let refreshing = Task { await store.refresh() }
         await waitUntil { source.isHolding }
-        #expect(store.loading == .loading)
+        #expect(store.isReading && store.readEnd == nil)
         #expect(store.isReadFailing, "a refresh under way is not a read that worked")
         source.release()
         await refreshing.value
@@ -109,16 +109,16 @@ extension DeskStoreTests {
     func cancelledRead(error: Error) async {
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded && !store.isReadFailing)
+        #expect(store.readEnd == .loaded && !store.isReadFailing)
         source.set(me: .failure(error))
         await store.refresh()
         #expect(!store.isReadFailing)
-        #expect(store.loading == .loaded, "the desk still shows what it read")
+        #expect(store.readEnd == .loaded, "the desk still shows what it read")
         #expect(store.hasAnswer)
         let first = makeStore()
         source.set(me: .failure(error))
         await first.refresh()
-        #expect(first.loading == .idle && !first.isReadFailing, "a first read that was cancelled has not failed either")
+        #expect(first.readEnd == nil && !first.isReading && !first.isReadFailing, "a first read that was cancelled has not failed either")
     }
 
     @Test("an expired sign-in and a sign-in that was never made are failed reads too")
@@ -148,7 +148,7 @@ extension DeskStoreTests {
         }
         let store = makeStore()
         await store.refresh()
-        #expect(store.loading == .loaded)
+        #expect(store.readEnd == .loaded)
         #expect(store.isReadFailing)
         source.set { _, _ in Fixture.decode(TeamSnapshot.self, "team-snapshot-local") }
         await store.refresh()
