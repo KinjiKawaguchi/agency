@@ -8,7 +8,7 @@ import type { KeptDecision } from './entry'
 import { loadOutbox, OUTBOX_STORAGE_KEY } from './storage'
 
 // State: sign-in paused, in the sending tray (a task's priority is a decision with no request to leave): said once at the head for decisions that wait together, on the row for one alone.
-beforeAll(warmUnitPages)
+beforeAll(() => warmUnitPages(['tasks']))
 
 const SIGNED_OUT = 'Your sign-in expired. Sign in again and this decision is sent.'
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname.endsWith('/envelopes')
