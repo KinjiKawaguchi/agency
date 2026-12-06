@@ -25,6 +25,8 @@ cleanup() {
   adb kill-server || true
 }
 trap cleanup EXIT
+# The caller says that the tests will not come by making `$MOCK_TESTS_BUILT_FILE.failed`: the run ends at once instead of waiting for them.
+build_failed() { [[ -n "${MOCK_TESTS_BUILT_FILE:-}" && -e "$MOCK_TESTS_BUILT_FILE.failed" ]]; }
 printf 'no\n' | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd --force --name mock \
   --package 'system-images;android-35;google_apis;x86_64' --device pixel_6 > "$output/avd.log" 2>&1
 adb start-server
@@ -35,6 +37,7 @@ adb start-server
 emulator_pid=$!
 booted=false
 for _ in {1..120}; do
+  build_failed && { echo 'The tests were not built'; exit 1; }
   kill -0 "$emulator_pid" 2>/dev/null || { echo 'Emulator exited'; exit 1; }
   timeout 5 "$sdk/platform-tools/adb" -P 4707 connect "$serial" >/dev/null 2>&1 || true
   if [[ "$(device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then booted=true; break; fi
@@ -43,7 +46,7 @@ done
 [[ "$booted" == true ]] || { echo 'Emulator did not boot'; exit 1; }
 # With MOCK_TESTS_BUILT_FILE set, the emulator is started while the tests are still being built, and the tests are installed once the caller has made that file.
 if [[ -n "${MOCK_TESTS_BUILT_FILE:-}" ]]; then
-  for _ in {1..900}; do [[ -e "$MOCK_TESTS_BUILT_FILE" ]] && break; sleep 1; done
+  for _ in {1..900}; do [[ -e "$MOCK_TESTS_BUILT_FILE" ]] && break; build_failed && break; sleep 1; done
   [[ -e "$MOCK_TESTS_BUILT_FILE" ]] || { echo 'The tests were not built'; exit 1; }
 fi
 device install -r "$ANDROID_OUTPUT_DIR/gradle/inbox/outputs/apk/androidTest/debug/inbox-debug-androidTest.apk"
