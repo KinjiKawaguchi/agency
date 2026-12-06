@@ -11,6 +11,7 @@ import agency.android.app.talk.signing.MessageAuthentication
 import agency.android.app.talk.storage.*
 import agency.android.client.node.NodeAddress
 import agency.android.client.pairing.*
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import java.io.File
 import java.time.Clock
@@ -62,7 +63,7 @@ class HostMessageShutdownTest {
         val model = HostModel(admission, Enrollment(keys), Dispatchers.IO, talkStorage = storage, messages = factory)
         try {
             model.connect(signing.context.scope.origin)
-            await { model.state.value.messages?.state?.value is KeptMessagesRead.Ready }
+            await { model.state.value.messages?.state?.value is Reading.Complete }
             val host = model.state.value.messages!!
             val editor = host.editor(key, "Worker")
             await { editor.state.value.durableRevision != null }

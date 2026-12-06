@@ -6,6 +6,8 @@ import agency.android.app.talk.outbox.*
 import agency.android.app.talk.signing.MessageSigningCancelled
 import agency.android.app.talk.storage.*
 import agency.android.client.node.*
+import agency.android.client.reading.Failure as ReadFailure
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.talk.composer.*
 import java.time.Clock
@@ -15,11 +17,10 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal sealed interface KeptMessagesRead {
-    data object Loading : KeptMessagesRead
-    data object Unreadable : KeptMessagesRead
-    class Ready(val entries: List<KeptMessage>) : KeptMessagesRead
-}
+/** The messages this app keeps for one connection, read from its own storage: no part of them is read alone. */
+internal typealias KeptMessagesRead = Reading<List<KeptMessage>, Nothing>
+
+private val KEPT_UNREADABLE: KeptMessagesRead = Reading.Unreadable(listOf(ReadFailure("the kept messages could not be read")))
 
 /** One admitted connection owns every editor, signing operation and delivery timer. Main dispatcher only. */
 internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
@@ -28,7 +29,7 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
 ) {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val jobs = CoroutineScope(parent.coroutineContext + job)
-    private val mutable = MutableStateFlow<KeptMessagesRead>(KeptMessagesRead.Loading)
+    private val mutable = MutableStateFlow<KeptMessagesRead>(Reading.Loading)
     val state = mutable.asStateFlow()
     private var editors: Map<ConversationKey, MessageDraftSession> = emptyMap()
     private var readiness: Map<String, MessageReadiness>? = null
@@ -54,7 +55,7 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     fun submit(key: ConversationKey) {
-        if (!live() || state.value !is KeptMessagesRead.Ready) return
+        if (!live() || state.value !is Reading.Complete) return
         val draft = editors[key] ?: return
         val attempt = draft.begin() ?: return
         jobs.launch {
@@ -138,7 +139,7 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     private fun mutate(action: suspend () -> Unit) {
-        if (!live() || state.value !is KeptMessagesRead.Ready) return
+        if (!live() || state.value !is Reading.Complete) return
         jobs.launch {
             try { storage.access(::live) { action(); publish() }; wake.trySend(Unit) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -177,7 +178,7 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     private suspend fun deliverUntilWaiting() {
-        while (live() && state.value is KeptMessagesRead.Ready) {
+        while (live() && state.value is Reading.Complete) {
             val next = try {
                 storage.access(::live) {
                     val worker = requireNotNull(delivery)
@@ -196,15 +197,15 @@ internal class HostMessages(private val scope: KeyScope, parent: CoroutineScope,
     }
 
     private suspend fun publish() {
-        mutable.value = KeptMessagesRead.Ready(requireNotNull(delivery).entries())
+        mutable.value = Reading.Complete(requireNotNull(delivery).entries())
         updateEditors()
     }
-    private fun unreadable() { delivery = null; mutable.value = KeptMessagesRead.Unreadable; updateEditors() }
+    private fun unreadable() { delivery = null; mutable.value = KEPT_UNREADABLE; updateEditors() }
     private fun updateEditors() { editors.forEach { (key, editor) -> editor.readiness(readiness(key)) } }
     private fun readiness(key: ConversationKey): MessageReadiness = when {
-        state.value == KeptMessagesRead.Unreadable -> MessageReadiness.KEPT_UNREADABLE
-        state.value !is KeptMessagesRead.Ready -> MessageReadiness.READING
-        (state.value as KeptMessagesRead.Ready).entries.any { it.phase == MessagePhase.SIGN_IN } -> MessageReadiness.SIGN_IN
+        state.value is Reading.Unreadable -> MessageReadiness.KEPT_UNREADABLE
+        state.value !is Reading.Complete -> MessageReadiness.READING
+        (state.value as Reading.Complete).value.any { it.phase == MessagePhase.SIGN_IN } -> MessageReadiness.SIGN_IN
         readiness == null -> MessageReadiness.READING
         else -> readiness?.get(key.org) ?: MessageReadiness.UNAVAILABLE
     }

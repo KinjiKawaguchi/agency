@@ -4,6 +4,7 @@ import agency.android.app.enrollment.KeyScope
 import agency.android.app.talk.drafts.*
 import agency.android.app.talk.outbox.*
 import agency.android.app.talk.storage.*
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.talk.composer.*
 import java.io.File
@@ -54,7 +55,7 @@ class MessageHostStateTest {
         val editor = host.editor(key, "Worker"); runCurrent(); editor.edit("new text"); runCurrent()
         assertFalse(editor.state.value.composition.canSubmit)
         assertEquals("new text", drafts.read(DraftScope(f.scope, key)).text)
-        host.refresh(); runCurrent(); assertEquals(KeptMessagesRead.Unreadable, host.state.value)
+        host.refresh(); runCurrent(); assertTrue(host.state.value is Reading.Unreadable)
         failRead = false; host.refresh(); runCurrent()
         assertTrue(editor.state.value.composition.canSubmit)
         assertEquals(original, messages.read(f.scope).entries.single().document)
@@ -66,7 +67,7 @@ class MessageHostStateTest {
         val editor = host.editor(key, "Worker"); runCurrent(); editor.edit("message"); runCurrent()
         host.submit(key); runCurrent(); val original = messages.read(f.scope).entries.single().document
         failRead = true; host.refresh(); runCurrent()
-        assertEquals(KeptMessagesRead.Unreadable, host.state.value)
+        assertTrue(host.state.value is Reading.Unreadable)
         assertFalse(editor.state.value.composition.canSubmit)
         assertEquals(original, messages.read(f.scope).entries.single().document)
         advanceTimeBy(60_000); runCurrent(); assertEquals(1, posts)
