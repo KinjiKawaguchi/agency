@@ -504,3 +504,97 @@ pub async fn finish_joins(node: &Node) -> Result<Vec<Joined>> {
     }
     Ok(done)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::org::{PendingRoot, Root};
+    use agency_proto::AccountKey;
+
+    fn id(raw: &str) -> Id {
+        Id::parse(raw).unwrap()
+    }
+
+    fn key(seed: u8) -> AccountKey {
+        AccountKey::from_seed([seed; 32])
+    }
+
+    /// Version 1 of an org whose root key has the seed 1 and whose recovery key has the seed 2.
+    fn first() -> SignedOrg {
+        let mut root = Root::new(id("alice"), key(1).public());
+        root.recovery = Some(key(2).public());
+        let body = OrgDefinition::new(
+            id("acme"),
+            "Acme".into(),
+            root,
+            "2026-12-01T00:00:00Z".into(),
+        );
+        Signed::sign(Kind::Org, body, id("alice"), &key(1)).unwrap()
+    }
+
+    fn next(
+        current: &SignedOrg,
+        change: impl FnOnce(&mut OrgDefinition),
+        signer: &AccountKey,
+    ) -> SignedOrg {
+        let mut body = OrgDefinition::successor_of(current, "2026-12-01T01:00:00Z".into());
+        change(&mut body);
+        Signed::sign(Kind::Org, body, id("alice"), signer).unwrap()
+    }
+
+    #[test]
+    fn a_version_the_root_key_signed_is_taken_into_the_chain() {
+        let last = first();
+        verify_chained(&last, &next(&last, |_| {}, &key(1))).unwrap();
+    }
+
+    #[test]
+    fn a_version_that_does_not_follow_the_last_is_refused() {
+        let last = first();
+        let two = next(&last, |_| {}, &key(1));
+        let error = verify_chained(&last, &next(&two, |_| {}, &key(1))).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest);
+        assert!(
+            error.message.contains("not the next version"),
+            "{}",
+            error.message
+        );
+    }
+
+    #[test]
+    fn a_version_nobody_with_a_key_signed_is_refused() {
+        let last = first();
+        let error = verify_chained(&last, &next(&last, |_| {}, &key(9))).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest);
+    }
+
+    #[test]
+    fn a_recovery_in_between_is_not_taken_while_joining() {
+        let last = first();
+        let start = next(
+            &last,
+            |body| {
+                body.root.pending = Some(PendingRoot {
+                    public_key: Some(key(3).public()),
+                    recovery: None,
+                    sequencer: None,
+                });
+            },
+            &key(2),
+        );
+        assert_eq!(
+            verify_successor(&last, &start).unwrap(),
+            Succession::RecoveryStart,
+            "the recovery key's version is a valid recovery start"
+        );
+        let error = verify_chained(&last, &start).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::BadRequest);
+        assert!(
+            error
+                .message
+                .contains("recovery of the root key is under way"),
+            "{}",
+            error.message
+        );
+    }
+}
