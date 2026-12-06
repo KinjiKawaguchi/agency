@@ -1,5 +1,5 @@
 import '../../../../i18n/areas/teamTalk'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { TabProps } from '../..'
 import type { Me } from '../../../../api/clientApi'
@@ -43,15 +43,31 @@ export default function OwnerTalkCustody({ org, chart, unit }: TabProps) {
   return <div className="us-custody" role="group" aria-label={t.teamTalk.title}>
     <div className="us-h">{t.teamTalk.title}</div>
     <p>{now}</p>
-    {waiting ? <div role="status" className="us-custody-held">
-      <p>{letsBrowsers(held.custody) ? t.teamTalk.waitingBrowsers : t.teamTalk.waitingHardware}</p>
-      <p>{t.teamTalk.signOn[0]}<code>agency root-sign</code>{t.teamTalk.signOn[1]}</p>
-    </div> : null}
-    {browsers ? null : <p className="muted">{t.teamTalk.browserCaution}</p>}
-    <TalkFailure error={mutation.error} />
-    <button className="btn" disabled={waiting || mutation.isPending || refused} onClick={() => mutation.mutate(!browsers)}>
-      {browsers ? t.teamTalk.onlyHardware : t.teamTalk.letBrowsers}
-    </button>
+    {waiting ? <HeldChange letsBrowsers={letsBrowsers(held.custody)} /> : <>
+      <TalkFailure error={mutation.error} />
+      {browsers ? null : <p>{t.teamTalk.browserCaution}</p>}
+      <button className="btn" disabled={mutation.isPending || refused} onClick={() => mutation.mutate(!browsers)}>
+        {browsers ? t.teamTalk.onlyHardware : t.teamTalk.letBrowsers}
+      </button>
+    </>}
+  </div>
+}
+
+/** A change waiting for the root key: what it does once signed, and the command that signs it. No control: the node has no way to withdraw a held change. */
+function HeldChange({ letsBrowsers }: { letsBrowsers: boolean }) {
+  const { t } = useI18n()
+  const [isCopied, setIsCopied] = useState(false)
+  const copy = () => {
+    void navigator.clipboard?.writeText('agency root-sign').then(() => setIsCopied(true), () => undefined)
+  }
+  return <div role="status" className="us-custody-held">
+    <p>{letsBrowsers ? t.teamTalk.waitingBrowsers : t.teamTalk.waitingHardware}</p>
+    <p>{t.teamTalk.signOn}</p>
+    <div className="us-custody-cmd">
+      <code>agency root-sign</code>
+      <button type="button" className="btn quiet" onClick={copy}>{t.teamTalk.copy}</button>
+    </div>
+    {isCopied ? <p className="hint">{t.teamTalk.copied}</p> : null}
   </div>
 }
 

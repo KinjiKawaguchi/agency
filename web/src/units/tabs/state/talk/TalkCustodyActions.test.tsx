@@ -42,7 +42,7 @@ function show(options: { unit?: string; custody?: Custody[]; root?: boolean; cap
   render(<I18nProvider initial={options.locale ?? 'en'}><ApiProvider client={api}><QueryClientProvider client={client}><Suspense fallback="Reading">
     <TalkCustodyActions org="acme" chart={chart} unit={options.unit ?? 'app'} />
   </Suspense></QueryClientProvider></ApiProvider></I18nProvider>)
-  return { writes, client }
+  return { writes, client, signed: async () => { rootChanges = undefined; await client.invalidateQueries({ queryKey: ['me'] }) } }
 }
 
 describe('who may write to a team’s agents, on its status tab', () => {
@@ -56,7 +56,8 @@ describe('who may write to a team’s agents, on its status tab', () => {
     expect(await screen.findByText('Waiting for the root key: browsers can write once it is signed.')).toBeInTheDocument()
     expect(screen.getByText('agency root-sign')).toBeInTheDocument()
     expect(screen.getByText('Only browsers and apps that keep their key in hardware.'), 'the setting stays the org’s until it is signed').toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Let browsers write' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Let browsers write' }), 'no dead button while it is held').toBeNull()
+    expect(screen.queryByText(/no agent runs on the same machine/), 'nor the caution').toBeNull()
   })
 
   it('takes browsers out with the hardware-only list', async () => {
@@ -70,14 +71,23 @@ describe('who may write to a team’s agents, on its status tab', () => {
 
   it('says the org has not decided where its definition says nothing, which is not the hardware only', async () => {
     show({ custody: undefined, locale: 'ja' })
-    expect(await screen.findByText(/組織はまだ決めていません/)).toBeInTheDocument()
+    expect(await screen.findByText('組織はまだ決めていません。チームのノードの設定に従います。')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ブラウザからも書けるようにする' })).toBeInTheDocument()
   })
 
-  it('shows a change already held on the owner’s desk, and keeps the button off until it is signed', async () => {
-    show({ custody: ['hardware'], held: [held(['hardware', 'browser'])] })
+  it('shows a change already held on the owner’s desk with only its command, and the button again once it is signed', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const { signed } = show({ custody: ['hardware'], held: [held(['hardware', 'browser'])] })
     expect(await screen.findByText('Waiting for the root key: browsers can write once it is signed.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Let browsers write' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Let browsers write' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(writeText).toHaveBeenCalledWith('agency root-sign')
+    expect(await screen.findByText('Copied.')).toBeInTheDocument()
+    await signed()
+    expect(await screen.findByRole('button', { name: 'Let browsers write' })).toBeEnabled()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('says the node’s refusal with its reason', async () => {

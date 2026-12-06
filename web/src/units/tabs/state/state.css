@@ -40,3 +40,7 @@
 .us-custody p { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .us-custody-held { margin: 12px 0 0; border-left: 3px solid var(--hold); padding: 2px 12px 6px; }
 .us-custody .btn { margin-top: 12px; }
+.us-custody-cmd { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; padding: 8px 12px; border-radius: var(--radius-panel); background: var(--raised); font-family: var(--mono); font-size: 13px; overflow-x: auto; }
+.us-custody-cmd code { white-space: nowrap; user-select: all; }
+.us-custody-held { align-self: stretch; }
+.us-custody-cmd .btn { margin-top: 0; }
