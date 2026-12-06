@@ -1,10 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
+import type { Outcomes } from '../../../api/outcomesApi'
 import { outcomesQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { isNotTheOwner } from '../results/useOutcomesAccess'
+import { errorOf, type Reading } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { goalsOf } from './goalModel'
 import { GoalCard, type Numbers } from './GoalCard'
 import '../../../i18n/areas/unitGoal'
@@ -16,6 +17,16 @@ import './kpiNumbers.css'
 /** How many days of a KPI's numbers the course draws: the Results tab's. */
 const DAYS = 90
 
+// Stryker disable next-line ObjectLiteral,StringLiteral: the card draws nothing for `none`, as for any state it does not know, so only the name tells it from a made-up one
+const NONE: Numbers = { state: 'none' }
+
+/** What the card draws of the numbers: the answer, a bar while it is read, nothing for a viewer the node refuses them to, and that they could not be read. */
+function numbersOf(read: Reading<Outcomes>): Numbers {
+  if (read.status === 'complete') return { state: 'ready', outcomes: read.value }
+  if (read.status !== 'unreadable') return { state: 'loading' }
+  return isNotTheOwner(errorOf(read.failures)) ? NONE : { state: 'failed' }
+}
+
 /**
  * The targets of a unit, and for the owner the course of each KPI's numbers beside them. The targets are in the signed definition, so every reader sees them;
  * the numbers are the owner's, and for anyone else this part is not drawn and not explained.
@@ -23,9 +34,9 @@ const DAYS = 90
 export default function GoalTab({ org, chart, unit }: TabProps) {
   const api = useApi()
   const { t } = useI18n()
-  const read = useQuery(outcomesQuery(api, org, DAYS))
+  const read = useRead(outcomesQuery(api, org, DAYS))
   const goals = goalsOf(chart, unit)
-  const numbers: Numbers = read.data !== undefined ? { state: 'ready', outcomes: read.data } : read.isPending ? { state: 'loading' } : isNotTheOwner(read.error) ? { state: 'none' } : { state: 'failed' }
+  const numbers = numbersOf(read)
   return (
     <section className="unit-goal">
       <h3>{t.unitGoal.title}</h3>
