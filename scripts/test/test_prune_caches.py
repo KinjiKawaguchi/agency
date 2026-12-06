@@ -96,12 +96,12 @@ class WhatIsStale(unittest.TestCase):
 
 
 class TheGradleCaches(unittest.TestCase):
-    KINDS = ('android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64',
+    KINDS = ('android-client-gradle-Linux-X64', 'android-inbox-gradle-Linux-X64', 'android-inbox-wrapper-Linux-X64', 'android-mock-gradle-Linux-X64', 'android-protocol-gradle-Linux-X64',
              'setup-java-Linux-x64-gradle', 'setup-java-Linux-x64-gradle-wrapper')
 
     def test_each_gradle_key_keeps_its_newest_entry_on_main(self) -> None:
         caches = [cache(10 * index + n, gradle(prefix, n), n) for index, prefix in enumerate(self.KINDS, 1) for n in (1, 2, 3)]
-        self.assertEqual([one['id'] for one in pc.stale(caches)], sorted(10 * index + n for index in range(1, 7) for n in (1, 2)))
+        self.assertEqual([one['id'] for one in pc.stale(caches)], sorted(10 * index + n for index in range(1, 8) for n in (1, 2)))
 
     def test_the_keys_of_one_job_are_kinds_of_their_own(self) -> None:
         # The files of the three Android jobs hash alike, but each job's gradle and wrapper entries belong to it.
