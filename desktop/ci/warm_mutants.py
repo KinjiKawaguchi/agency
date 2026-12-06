@@ -2,8 +2,8 @@
 
 A mutant runs `cargo test --locked -p <package> <test>`. That builds the package's dependencies with the features that package alone
 asks for, which are not the features of the workspace build (`cargo test --workspace`): the first mutant of a package would build them
-again (up to 170 crates for desktop-components, 56 s). This builds them once, a package at a time, as the mutants do, in the run of main
-that saves the cache (the `inbox` job of desktop-prototype.yml), so that the mutants restore them.
+again (up to 170 crates for desktop-components, 56 s). This builds them once, a package at a time, as the mutants do, in the `warm-mutants` job of
+desktop-prototype.yml on main, whose cache (desktop-mutants) only desktop-mutants.yml restores.
 
     python ci/warm_mutants.py
 
