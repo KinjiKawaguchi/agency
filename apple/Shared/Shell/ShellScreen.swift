@@ -22,7 +22,7 @@ struct ShellScreen: View {
             OrganizationScreen(
                 orgChart: session.orgChart, tickets: session.tickets, outcomes: session.outcomes, costs: session.costs, talk: talkKit, page: Bindable(model.router).organizationPage,
                 unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) },
-                onOpenRequest: { model.router.openRequest($0) }, onSignInAgain: signInAgain
+                onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() }, onSignInAgain: signInAgain
             )
         case .settings:
             SettingsEntry(
