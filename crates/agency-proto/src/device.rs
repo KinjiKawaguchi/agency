@@ -1,10 +1,10 @@
-//! Device keys: the keys a person's clients hold, and the only keys that sign decisions. A device is added
-//! or removed by a signed device change (kind `device`), which the org's root node writes into the next
+//! Device keys: the keys a person's clients hold, and the only keys that sign decisions. A device is added,
+//! removed or renamed by a signed device change (kind `device`), which the org's root node writes into the next
 //! org definition version.
 use crate::envelope::{is_fresh_at, Envelope};
 use crate::ids::Id;
 use crate::keys::PublicKey;
-use crate::org::{Custody, Device, OrgDefinition, Person};
+use crate::org::{label_ok_to_write, Custody, Device, OrgDefinition, Person};
 use crate::signed::{Kind, Signed};
 use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,12 @@ pub enum DeviceOp {
     /// Removes the device and revokes its key.
     Remove {
         device: Id,
+    },
+    /// Gives the device a new label and changes nothing else of it: its key, its custody and the time it was
+    /// added stay, and no key is revoked.
+    Rename {
+        device: Id,
+        label: String,
     },
 }
 
@@ -126,7 +132,7 @@ pub fn custody_needs_presence(
     let signer = signer_custody(person, &signed.signer).unwrap_or(Custody::File);
     let target = match &change.op {
         DeviceOp::Add { device } => device.custody(),
-        DeviceOp::Remove { device } => person
+        DeviceOp::Remove { device } | DeviceOp::Rename { device, .. } => person
             .devices
             .iter()
             .find(|listed| &listed.id == device)
@@ -138,10 +144,12 @@ pub fn custody_needs_presence(
     Some(match change.op {
         DeviceOp::Add { .. } => "it adds a key kept better than the key that signed it",
         DeviceOp::Remove { .. } => "it removes a key kept better than the key that signed it",
+        DeviceOp::Rename { .. } => "it renames a key kept better than the key that signed it",
     })
 }
 
-/// The definition with the change applied. A removed device's key is revoked, so it can never sign again.
+/// The definition with the change applied. A removed device's key is revoked, so it can never sign again. A rename
+/// changes the label of one of the person's own devices and nothing else, and only to a label a node may write.
 fn apply(current: &OrgDefinition, change: &DeviceChange) -> Result<OrgDefinition, String> {
     let mut next = current.clone();
     let person = next
@@ -159,6 +167,20 @@ fn apply(current: &OrgDefinition, change: &DeviceChange) -> Result<OrgDefinition
                 .ok_or_else(|| format!("no device {device}"))?;
             let removed = person.devices.remove(index);
             next.revoked.push(removed.public_key);
+        }
+        DeviceOp::Rename { device, label } => {
+            if !label_ok_to_write(label) {
+                return Err("the label is not one a device may have".into());
+            }
+            let listed = person
+                .devices
+                .iter_mut()
+                .find(|one| &one.id == device)
+                .ok_or_else(|| format!("no device {device}"))?;
+            if &listed.label == label {
+                return Err(format!("the device {device} already has this label"));
+            }
+            listed.label.clone_from(label);
         }
     }
     Ok(next)
