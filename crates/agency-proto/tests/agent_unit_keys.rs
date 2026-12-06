@@ -5,7 +5,9 @@
 //! applies every edit of a catalogue, alone and two at a time, and checks that for each one the check accepted.
 mod common;
 
-use agency_proto::agent_unit_keys::{check_agent_change, note_ok, verdict, Arming, Verdict};
+use agency_proto::agent_unit_keys::{
+    check_agent_change, note_ok, taken_back, verdict, Arming, Verdict,
+};
 use agency_proto::keys::AccountKey;
 use agency_proto::org::{
     verify_successor, Custody, OrgDefinition, Person, Role, SignedOrg, Succession,
@@ -1747,4 +1749,93 @@ fn the_retired_agent_ids_are_read_back_as_they_were_set() {
     assert!(none.retired_agents().is_empty());
     let retired = none.with_retired_agents(vec![id("old"), id("older")]);
     assert_eq!(retired.retired_agents(), [id("old"), id("older")]);
+}
+
+/// Taking back is exact: after any version the check accepts, or two of them, `taken_back` to the version before gives
+/// that version's definition again, and what the root changed outside the reach in between stays.
+#[test]
+fn a_take_back_returns_the_reach_to_the_earlier_version_and_leaves_the_rest() {
+    let entries = catalogue();
+    let delegation = scout_delegation();
+    let mut taken = 0;
+    for (first_name, _, first) in &entries {
+        for (second_name, _, second) in std::iter::once(&(
+            "",
+            Outcome::Marked,
+            Box::new(|_: &mut OrgDefinition| {}) as Edit,
+        ))
+        .chain(entries.iter())
+        {
+            let mut body = OrgDefinition::successor_of(&base(), AT.into());
+            first(&mut body);
+            second(&mut body);
+            let what = format!("{first_name} + {second_name}");
+            match check_agent_change(&base().body, &body, &delegation) {
+                Ok(found) if found.arming.is_empty() => {}
+                _ => continue,
+            }
+            let mut expected = base().body.clone();
+            expected.version = body.version;
+            expected.prev = body.prev.clone();
+            expected.at = body.at.clone();
+            assert_eq!(
+                taken_back(body.clone(), &base().body, &delegation),
+                expected,
+                "{what}"
+            );
+            let mut meanwhile = body.clone();
+            meanwhile.label = "Renamed by the root".into();
+            expected.label = "Renamed by the root".into();
+            assert_eq!(
+                taken_back(meanwhile, &base().body, &delegation),
+                expected,
+                "{what}, with a change of the root's in between"
+            );
+            taken += 1;
+        }
+    }
+    assert!(taken > 20, "the property is not vacuous: {taken} versions");
+}
+
+/// A take-back leaves alone the people a delegation never changes: the owner, wherever they are placed, and a member
+/// outside the reach, whatever the root changed about them since.
+#[test]
+fn a_take_back_leaves_the_owner_and_the_members_outside_the_reach_as_they_are() {
+    let delegation = scout_delegation();
+    let place = |body: &mut OrgDefinition, name: &str, unit: &str| {
+        let before = person_mut(body, name).clone();
+        let moved = body.person_in(before, Some(id(unit)));
+        *person_mut(body, name) = moved;
+    };
+    let mut earlier = base().body.clone();
+    place(&mut earlier, "owner", "ops");
+    person_mut(&mut earlier, "bob").label = "Bob".into();
+    let mut current = OrgDefinition::successor_of(&base(), AT.into());
+    add_helper(&mut current);
+    place(&mut current, "owner", "dev");
+    person_mut(&mut current, "bob").label = "Robert".into();
+    let restored = taken_back(current, &earlier, &delegation);
+    let find = |name: &str| {
+        restored
+            .people
+            .iter()
+            .find(|one| one.id == id(name))
+            .unwrap()
+    };
+    assert_eq!(
+        restored.unit_of(find("owner")),
+        Some(id("dev")),
+        "the owner is never moved"
+    );
+    let owners = restored.people.iter().filter(|one| one.id == id("owner"));
+    assert_eq!(owners.count(), 1, "and never twice");
+    assert_eq!(
+        find("bob").label,
+        "Robert",
+        "a member outside the reach is as the root left them"
+    );
+    assert!(
+        restored.agents().iter().all(|one| one.id != id("helper")),
+        "and what the holder added is gone"
+    );
 }
