@@ -1,10 +1,13 @@
 name: pr
 
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
-# reusable workflow, and `pr-result` says whether every area that was picked passed. It runs beside ci.yml, which still runs everything and
-# whose checks are the required ones; pr-result and the jobs here are advisory (.github/advisory-checks) until the ruleset requires pr-result.
-# The mutation and proof areas report beside pr-result and are not waited for; merge_group is not listened to
-# (no queue is used: the merge daemon's trains are pull requests).
+# reusable workflow, and `pr-result` says whether every area that was picked passed, whether the title is one a release can be made from, and
+# whether two script files of one folder differ only by case (scripts/ci/check_case_twins.py).
+# pr-result is the one check the ruleset requires. This is the only workflow that runs the checks pr-result stands for on a pull request: the
+# others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
+# scripts/test/test_called_workflows.py lists them. The checks that report beside pr-result (the mutants, the macOS tests) are pr-advisory.yml's: this run
+# ends at pr-result, and a run of the next push or edit never waits for a mutation job (.github/advisory-checks); the proof areas
+# are counted (agency#2013). merge_group is not listened to (no queue is used: the merge daemon's trains are pull requests).
 #
 # A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
 # (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
@@ -35,7 +38,7 @@ jobs:
   # diff starts: it can predate the picker.
   changes:
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       repo: ${{ steps.pick.outputs.repo }}
@@ -45,9 +48,11 @@ jobs:
       e2e: ${{ steps.pick.outputs.e2e }}
       workflows: ${{ steps.pick.outputs.workflows }}
       android: ${{ steps.pick.outputs.android }}
+      android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
-      mutation: ${{ steps.pick.outputs.mutation }}
+      desktop-words: ${{ steps.pick.outputs.desktop-words }}
       proofs: ${{ steps.pick.outputs.proofs }}
+      apple-build: ${{ steps.pick.outputs.apple-build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,34 +122,32 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-inbox.yml
 
+  # The native protocol library and its 16 KB runtime test (android-protocol.yml): picked by the files that workflow starts on main for.
   area-android-protocol:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android-protocol == 'true'
     uses: ./.github/workflows/android-protocol.yml
 
-  # The desktop client's prototype and the Windows installer (desktop-prototype.yml, desktop-windows-installer.yml).
+  # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
   area-desktop-prototype:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     uses: ./.github/workflows/desktop-prototype.yml
 
+  # A stand-in that exists only so that the pr_result.py of main before this job's pull request (agency#2342), which waits for a job of this name
+  # when the desktop is picked, accepts that pull request; it runs the words check. The follow-up pull request removes it.
   area-desktop-installer:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    uses: ./.github/workflows/desktop-windows-installer.yml
+    uses: ./.github/workflows/desktop-words.yml
 
-  # The mutants and the proofs report and do not judge: pr-result does not wait for them (they take longest) and does not look at them. They skip a
-  # train branch themselves (the mutation workflows), and a red one is read by whoever reads the checks.
-  area-mutation-rust:
+  # The desktop's words against the web's (desktop-words.yml): Node only, picked by a change to the desktop or to the web's words it reads.
+  area-desktop-words:
     needs: changes
-    if: needs.changes.outputs.mutation == 'true'
-    uses: ./.github/workflows/mutation-rust.yml
+    if: needs.changes.outputs.desktop-words == 'true'
+    uses: ./.github/workflows/desktop-words.yml
 
-  area-mutation-web:
-    needs: changes
-    if: needs.changes.outputs.mutation == 'true'
-    uses: ./.github/workflows/mutation-web.yml
-
+  # The proofs of a change that picks them (the protocol crate, the TLA+ model and the code it stands for) are counted by pr-result (agency#2013).
   area-proofs-kani:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
@@ -155,16 +158,22 @@ jobs:
     if: needs.changes.outputs.proofs == 'true'
     uses: ./.github/workflows/tla-model.yml
 
+  # The Mac app and the iPhone app built with Xcode (apple-build.yml), judged by pr-result (agency#2668).
+  area-apple-build:
+    needs: changes
+    if: needs.changes.outputs.apple-build == 'true'
+    uses: ./.github/workflows/apple-build.yml
+
   # Runs whatever the other jobs did (`always()`): a failed or cancelled job is a failure here, and so is a job skipped that the pick selected
-  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The script is the default branch's, not the
-  # pull request's own: a pull request cannot change what its result is made of (one that changes the script is picked by the rule that
-  # selects everything, and a reviewer reads it). It is the default branch as this run was made, the first parent of the merge commit the run is
-  # for, not the tip now: this file and the script are then always of one moment, however many changes to either landed since the run began, and
+  # (scripts/ci/pr_result.py). A pull request whose change selects nothing still gets this check. The scripts are the default branch's, not the
+  # pull request's own: a pull request cannot change what its result is made of (one that changes them is picked by the rule that selects
+  # everything, and a reviewer reads it). They are the default branch as this run was made, the first parent of the merge commit the run is
+  # for, not the tip now: this file and the scripts are then always of one moment, however many changes to either landed since the run began, and
   # a run that is run again judges as it did.
   pr-result:
-    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer]
+    needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
     if: always()
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -177,6 +186,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: Go to the default branch of the merge commit
+        id: base
         if: github.event_name == 'pull_request'
         run: git checkout -q --detach HEAD^1
       - name: Every area the change picked passed, and the others were left out
@@ -194,6 +204,24 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
         run: python3 -I -B scripts/ci/pr_result.py mirror
+      # A pull request's title is the commit title of its squash merge, and releases are made from those titles (docs/releasing.md). An edit of
+      # the title or the body runs this workflow again (`edited`): the step above then follows the areas of the earlier run, never its title
+      # check, and this step checks the title as it is now. The title and the body are text that anyone can write: they come in the environment,
+      # never in the script's text. A run by hand has no pull request, and no title to check. It runs whatever the verdict was, but only once the
+      # checkout is the default branch's: otherwise the script would be the pull request's own.
+      - name: Check the title and the breaking-change footer
+        if: always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: scripts/ci/check-pr-title.sh
+      # Two script files of one folder whose names differ only by case build on Linux and not on macOS, where an import cannot tell them apart
+      # (agency#1793). Every pull request is checked, whatever areas it picked: any area can add a script file. The check is the default branch's,
+      # as above, and reads only the names of the merge commit. A title or body edit changes no name, so it is not run again for one.
+      - name: No two script files of one folder differ only by case
+        if: ${{ always() && github.event_name == 'pull_request' && !(github.event.action == 'edited' && !github.event.changes.base) && steps.base.outcome == 'success' && hashFiles('scripts/ci/check_case_twins.py') != '' }}
+        run: python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"
       - name: Write the wait and run time of each job to the summary
         if: ${{ always() && !(github.event.action == 'edited' && !github.event.changes.base) }}
         env:
@@ -201,3 +229,64 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: python3 -I -B scripts/ci/pr_result.py timings >> "$GITHUB_STEP_SUMMARY"
+
+  # A pull request of Renovate whose judged job fails in the same step on two pushes in a row is red for its own change (a bump that needs a change in this
+  # repository): Renovate rebases the branch it merges itself whenever main moves, and would run every picked area again every few minutes. This labels it
+  # `stop-updating` (renovate.json: stopUpdatingLabel) and comments what failed, once main is not red (scripts/ci/renovate_stop.py; agency#2540). It writes
+  # to the pull request, so it is not one of the jobs that may run on the runners on freccia (docs/ci-runners.md), and it runs the default branch's script
+  # as pr-result does. It runs after pr-result and changes none of its result.
+  renovate-stop:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'failure' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      # No action runs here: the job holds a token that writes to the pull request, and this file comes from the pull request. The repository is public,
+      # so git needs no credentials to read the merge commit, whose first parent is the default branch.
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
+      - name: Label the branch and say what failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I -B scripts/ci/renovate_stop.py
+
+  # A pull request of Renovate that has passed gets the go that an author gives at green (a comment that names the head, then the label merge-ready), when
+  # Renovate has said that it would merge it, so that the merge queue merges it with the others and Renovate does not move main under them
+  # (scripts/ci/renovate_go.py; agency#2588). renovate-go.yml does the same when Renovate's comment comes after the checks. It writes to the pull request, so it
+  # runs hosted and runs the default branch's script, with no action, as renovate-stop does.
+  renovate-go:
+    needs: pr-result
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.user.login == 'renovate[bot]' && needs.pr-result.result == 'success' && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: renovate-go-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
+      - name: Give the go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 -I -B scripts/ci/renovate_go.py

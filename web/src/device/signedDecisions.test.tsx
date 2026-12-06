@@ -4,13 +4,14 @@ import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
 import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const PROPOSAL = 'r-20261124-113000-c3d4'
 
 async function enrol(node: ReturnType<typeof createMockNode>, keyStore: ReturnType<typeof memoryKeyStore>): Promise<string> {
   const held = await settledDeviceKey(keyStore)
   if (held.status !== 'ready') throw new Error('no key')
-  await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
   node.addDeviceFromTerminal(held.key.pairingCode)
   return `d-${held.key.pairingCode.replaceAll('-', '')}`
 }
@@ -20,6 +21,9 @@ async function approve(user: ReturnType<typeof userEvent.setup>): Promise<void> 
   await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
+
+/** The org the open request is in is named: the key may be in another org of the account, and only this one lacks it. */
+const ADD_IN_ORG = /^Add this device in .+ to decide or comment there\. What you wrote is kept\.$/
 
 describe('deciding with the device key', () => {
   it('signs the decision with the key and sends it as an envelope the node accepts, notes beside it', async () => {
@@ -82,8 +86,8 @@ describe('deciding with the device key', () => {
     renderApp({ node, enrolled: false })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
-    const prompt = await screen.findByText('Add this device to decide or comment. What you wrote is kept.')
-    expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toHaveAttribute('href', '/devices')
+    const prompt = await screen.findByText(ADD_IN_ORG)
+    expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toHaveAttribute('href', '/settings?item=browsers#add-to-orgs')
     expect(screen.queryByRole('button', { name: /^Decide with/ })).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Start next week.')
     expect(node.envelopes()).toHaveLength(0)
@@ -94,9 +98,11 @@ describe('deciding with the device key', () => {
     const node = createMockNode()
     renderApp({ node, enrolled: false })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await screen.findByText('Add this device to decide or comment. What you wrote is kept.')
+    await screen.findByText(ADD_IN_ORG)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
-    expect(await screen.findAllByText('Add this device to decide or comment. What you wrote is kept.')).toHaveLength(2)
+    // The toast of the refused send says it without an org; the box keeps naming the one that lacks the key.
+    expect(await screen.findByText('Add this device to decide or comment. What you wrote is kept.')).toBeInTheDocument()
+    expect(screen.getByText(ADD_IN_ORG)).toBeInTheDocument()
     expect(node.envelopes()).toHaveLength(0)
     expect(screen.getByRole('radio', { name: /Approve/ })).toBeChecked()
   })
@@ -107,7 +113,7 @@ describe('deciding with the device key', () => {
     const keyStore = memoryKeyStore()
     renderApp({ node, keyStore })
     await user.click(await screen.findByRole('radio', { name: /Approve/ }))
-    await screen.findByText('Add this device to decide or comment. What you wrote is kept.')
+    await screen.findByText(ADD_IN_ORG)
     await enrol(node, keyStore)
     window.dispatchEvent(new Event('visibilitychange'))
     await user.click(await screen.findByRole('button', { name: 'Decide with “Approve”' }))

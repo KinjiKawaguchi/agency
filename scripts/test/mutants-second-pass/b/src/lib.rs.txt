@@ -1,0 +1,3 @@
+pub fn quad(x: u32) -> u32 { a::double(a::double(x)) }
+#[cfg(test)]
+mod tests { use super::*; #[test] fn q() { assert_eq!(quad(3), 12); assert!(!a::is_big(5)); } }

@@ -25,6 +25,9 @@ public enum NotificationLink: Equatable, Sendable {
     case reply(org: String, team: String, talkWith: String)
     /// A reply whose conversation the payload does not name by identifiers this app takes: the list of conversations.
     case replies
+    /// A push this app cannot place (a payload that is not its own, a type it does not know, an identifier that is odd): the inbox, where what waits is.
+    /// It is only ever made by `NotificationTap.opening(userInfo:)`; no payload names it.
+    case inbox
 
     /// The org the notification is about, when it names one.
     public var org: String? {
@@ -35,7 +38,7 @@ public enum NotificationLink: Equatable, Sendable {
         case .root(let org): org
         case .teamNode(let org): org
         case .reply(let org, _, _): org
-        case .devices, .replies: nil
+        case .devices, .replies, .inbox: nil
         }
     }
 

@@ -3,18 +3,27 @@ mod about;
 mod error;
 mod identity;
 pub mod inbox;
+mod origin;
 mod printable;
+mod signed_in;
+pub mod signin;
 mod transport;
 
 pub use about::{About, Compatibility};
 pub use error::{Error, Result};
 pub use identity::{CLIENT_API, ClientIdentity, Platform};
+pub use origin::NodeOrigin;
+pub use printable::{printable, printable_text};
+pub use signed_in::{MAX_TOKEN_BYTES, SignedInTransport, TOKEN_HEADER, Token};
 pub use transport::{
     DevelopmentTransport, MAX_RESPONSE_BYTES, ReadResponse, ReadRoute, ReadTransport,
 };
 
-use inbox::{InboxSnapshot, Me, TeamSnapshot};
+use inbox::{FailedTeam, InboxSnapshot, Me, TeamSnapshot};
 use printable::made_printable;
+
+/// The capability under which a node gives requests their explanation (protocol.md, "Rich requests").
+const RICH_REQUESTS: &str = "richRequests";
 
 /// Admission belongs to the transport adapter; every inbox read checks discovery first.
 pub struct ReadClient<T> {
@@ -38,32 +47,64 @@ impl<T: ReadTransport> ReadClient<T> {
         About::read(&accepted(response)?).map(Some)
     }
 
-    /// An update requirement stops before /api/me or any team read.
+    /// An update requirement stops before /api/me or any team read, and discovery or /api/me failing fails the
+    /// whole read. A team whose read fails is kept apart with its error, so the teams read are still shown. A request's
+    /// explanation is kept only when the node lists `richRequests`, as the web draws it only then: a node that does not
+    /// list it has none to give, and the request's `context` says what it says.
     pub fn inbox(&self) -> Result<InboxSnapshot> {
-        if let Some(about) = self.about()? {
+        let about = self.about()?;
+        if let Some(about) = &about {
             about.check(&self.identity).require_compatible()?;
         }
+        let is_rich = about
+            .as_ref()
+            .is_some_and(|about| about.has_capability(RICH_REQUESTS));
         let me = Me::read(&accepted(self.get(&ReadRoute::Me)?)?)?;
-        let teams = me
+        let reads: Vec<_> = me
             .orgs
             .iter()
             .flat_map(|org| {
-                org.teams.iter().map(move |team| ReadRoute::TeamView {
-                    org: org.id.clone(),
-                    team: team.id.clone(),
-                })
+                org.teams
+                    .iter()
+                    .map(move |team| (org.id.clone(), team.id.clone()))
             })
-            .map(|route| {
-                let bytes = accepted(self.get(&route)?)?;
-                let team: TeamSnapshot = serde_json::from_value(made_printable(
-                    serde_json::from_slice(&bytes).map_err(|_| Error::InvalidResponse)?,
-                ))
-                .map_err(|_| Error::InvalidResponse)?;
-                team.check(&route)?;
-                Ok(team)
+            .map(|(org, team)| {
+                let read = self
+                    .team(&ReadRoute::TeamView {
+                        org: org.clone(),
+                        team: team.clone(),
+                    })
+                    .map(|read| {
+                        if is_rich {
+                            read
+                        } else {
+                            read.without_explanations()
+                        }
+                    });
+                (org, team, read)
             })
-            .collect::<Result<Vec<_>>>()?;
-        InboxSnapshot::new(me, teams)
+            .collect();
+        let (read, failed): (Vec<_>, Vec<_>) =
+            reads.into_iter().partition(|(_, _, read)| read.is_ok());
+        let teams = read
+            .into_iter()
+            .filter_map(|(_, _, read)| read.ok())
+            .collect();
+        let failed_teams = failed
+            .into_iter()
+            .filter_map(|(org, team, read)| read.err().map(|error| FailedTeam { org, team, error }))
+            .collect();
+        InboxSnapshot::new(me, teams, failed_teams)
+    }
+
+    fn team(&self, route: &ReadRoute) -> Result<TeamSnapshot> {
+        let bytes = accepted(self.get(route)?)?;
+        let team: TeamSnapshot = serde_json::from_value(made_printable(
+            serde_json::from_slice(&bytes).map_err(|_| Error::InvalidResponse)?,
+        ))
+        .map_err(|_| Error::InvalidResponse)?;
+        team.check(route)?;
+        Ok(team)
     }
 
     fn get(&self, route: &ReadRoute) -> Result<ReadResponse> {

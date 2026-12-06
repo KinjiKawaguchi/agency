@@ -7,6 +7,7 @@ use agency_proto::create_ticket::{NewTicket, TicketCreated};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
+use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::tickets::Tickets;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
@@ -17,6 +18,9 @@ use async_trait::async_trait;
 /// those with a default body too, or the node would run the default instead of the adapter.
 #[async_trait]
 pub trait TeamRuntime: Send + Sync {
+    /// The org's definition this node holds now (the root's latest version), offered before a read of a team, for
+    /// the runtime to be handed with its next `view` (agency#2834). A runtime that takes none ignores it.
+    fn offer_definition(&self, _definition: std::sync::Arc<agency_proto::org::SignedOrg>) {}
     /// The team's view as its people read it: the open requests whose turn is the addressee's only.
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A
@@ -44,6 +48,15 @@ pub trait TeamRuntime: Send + Sync {
         Err(RuntimeError {
             status: 404,
             message: "the team runtime does not report participant metrics".into(),
+        })
+    }
+
+    /// The team's members, each with whether its session runs, the funding source it runs on and its standby: what the
+    /// funding forecast counts its sessions from. A runtime that does not report them answers 404.
+    async fn members(&self, _team: &HostedTeam) -> Result<RuntimeMembers, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not report its members".into(),
         })
     }
 

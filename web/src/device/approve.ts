@@ -1,4 +1,4 @@
-import type { ApiClient } from '../api/client'
+import type { DeviceChangeCalls } from '../api/calls/deviceChanges'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { answerOf } from '../rootchange/changes'
 import { addChangeFor, signChange } from './changes'
@@ -14,6 +14,16 @@ export interface ApprovalWords {
   pending: string
 }
 
+/** What approving a request from this device does: the orgs it adds the device to (those that lack the key and that this device belongs to), and the orgs that wait after it, for a device of theirs. */
+export function approvalPlanOf(list: DeviceList, request: DeviceRequest, signerKey: string): { adds: Array<{ org: string; signerId: string }>; waits: string[] } {
+  const lacking = orgsLacking(list, request.publicKey)
+  const adds = lacking.flatMap((org) => {
+    const signerId = deviceIdIn(list, signerKey, org)
+    return signerId === undefined ? [] : [{ org, signerId }]
+  })
+  return { adds, waits: lacking.filter((org) => !adds.some((one) => one.org === org)) }
+}
+
 /**
  * Approves a device that asked to be added, from this device: the new device is added to every org that lacks it (each org holds its own list of
  * devices, and only an org that holds this device's key accepts its signature). Returns what is still waiting, one line for each org whose root's
@@ -24,7 +34,7 @@ export interface ApprovalWords {
  * cannot say, whoever calls this and whatever the screen shows.
  */
 export async function approveRequest(input: {
-  api: Pick<ApiClient, 'submitDeviceChange'>
+  api: Pick<DeviceChangeCalls, 'submitDeviceChange'>
   request: DeviceRequest
   deviceKey: DeviceKey
   list: DeviceList
@@ -35,10 +45,7 @@ export async function approveRequest(input: {
   const { api, request, deviceKey, list, account, words, onWaiting } = input
   if (account === undefined) throw new Error(words.accountUnknown)
   if (claimOf(request).status === 'unknown') throw new Error(words.claimsUnknown)
-  const orgs = orgsLacking(list, request.publicKey).flatMap((org) => {
-    const signerId = deviceIdIn(list, deviceKey.publicKey, org)
-    return signerId === undefined ? [] : [{ org, signerId }]
-  })
+  const orgs = approvalPlanOf(list, request, deviceKey.publicKey).adds
   if (orgs.length === 0) throw new Error(words.nowhereToAdd)
   const waiting: string[] = []
   for (const { org, signerId } of orgs) {

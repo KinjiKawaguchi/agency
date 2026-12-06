@@ -51,11 +51,11 @@ struct UnitTasksTab: View {
     private var board: some View {
         if let read = tickets.orgs.first(where: { $0.id == org }) {
             switch (read.answer, read.failure) {
-            case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale)
+            case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, store: tickets)
             case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
             case (nil, nil): UnitTasksSkeleton()
             }
-        } else if case .failed(let why) = tickets.loading {
+        } else if let why = tickets.failureReason {
             FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
         } else {
             UnitTasksSkeleton()
@@ -123,6 +123,10 @@ struct UnitTasksView: View {
     @State private var showDone: Bool
     /// Whether the answer is whole for every team that answered: false while the last read failed and the tasks are the earlier ones.
     private let isWhole: Bool
+    /// Where the priority of a task is decided from its detail; `nil` where the app has none, and the detail only shows it.
+    private let store: TicketsStore?
+    /// The org the answer is of: the node reads and decides by it.
+    private let org: String
     /// The task whose detail is open, as it was last read; the one that was opened last, kept after the way back (marked in the list and the board); and the row the way back gives the screen reader's focus.
     @State private var opened: UnitTask?
     @State private var selected: String?
@@ -137,10 +141,12 @@ struct UnitTasksView: View {
     ///   - opened: the task whose detail is open to start with.
     init(
         chart: OrgChartAnswer, tree: UnitTree, unit: String, answer: OrgTicketsAnswer, shown: Shown = .tasks, filters: TaskFilters = .none,
-        layout: Layout = .list, showDone: Bool = false, isWhole: Bool = true, opened: UnitTask? = nil
+        layout: Layout = .list, showDone: Bool = false, isWhole: Bool = true, opened: UnitTask? = nil, store: TicketsStore? = nil
     ) {
         self.chart = chart
         self.isWhole = isWhole
+        self.store = store
+        self.org = answer.org
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
         items = UnitTaskItems.items(of: scoped.teams)
@@ -157,7 +163,7 @@ struct UnitTasksView: View {
             switch opened.map(resolution) {
             case .shown(let task)?:
                 UnitTabScroll {
-                    UnitTaskDetailView(task: task, teamName: label(of: task.team), unanswered: scoped.unavailable.first { $0.team == task.team }.map { label(of: $0.team) }, onBack: close)
+                    UnitTaskDetailView(task: task, teamName: label(of: task.team), unanswered: scoped.unavailable.first { $0.team == task.team }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close)
                         .onChange(of: task) { _, now in opened = now }
                 }
             case .closed?:
