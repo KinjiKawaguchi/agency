@@ -1,4 +1,5 @@
 // The frame of every screen: the app’s own messages, the menu, the settings, the person, the time, and what shows while a page loads.
+import type { ReasonCode } from '../../api/clientApi'
 
 export const app = {
   name: 'Agency',
@@ -6,7 +7,19 @@ export const app = {
   replica: {
     staleCopy: (when: string, reason: string) => `Showing a copy of this team from ${when}. Its node could not be reached: ${reason}`,
     neverRead: (reason: string) => `This team’s node has not been read yet: ${reason}`,
+    // When the node gave a code for the failure, its sentence is the one of `reasonCodes`, and the node's own text is not drawn.
+    staleCopyFor: (when: string, cause: string) => `Showing a copy of this team from ${when}. ${cause}`,
+    neverReadFor: (cause: string) => `This team has not been read yet. ${cause}`,
   },
+  /** Why a node could not give what another node holds, as each code of the protocol's list says it (docs/glossary.md, "Reason code"); each stands alone after the screen's own line. */
+  reasonCodes: {
+    couldNotReach: 'This node could not get an answer from the team’s node.',
+    refused: 'The team’s node answered with an error.',
+    notServed: 'The team’s node does not offer what was asked.',
+    badAnswer: 'The team’s node gave an answer that could not be used.',
+    notAsked: 'This node has not asked the team’s node yet.',
+    unknown: 'The reason is not known.',
+  } satisfies Record<ReasonCode, string>,
   // The line at the top of every screen: short, with no reason (the team's own notice gives that).
   notice: {
     copy: (when: string) => `A copy from ${when}`,
