@@ -4,7 +4,7 @@ import { DetailShell, Property } from './DetailShell'
 import { StateIcon } from './icons'
 import { PriorityRow } from './PriorityRow'
 import { type Project, type Task } from './taskModel'
-import { eventsOf, useTeamEvents } from './useTaskEvents'
+import { eventsOf, isNotReported, useTeamEvents } from './useTaskEvents'
 import '../../../i18n/areas/unitTasks'
 
 interface DetailProps {
@@ -87,7 +87,7 @@ function TaskEvents({ org, team, reference }: { org: string; team: string; refer
           <Skeleton />
         </Loading>
       ) : events.status === 'unreadable' ? (
-        <p className="muted" role="status">{text.activityUnavailable}</p>
+        <p className="muted" role="status">{isNotReported(events) ? text.activityNotReported : text.activityUnavailable}</p>
       ) : (
         <EventList
           events={eventsOf(events.status === 'complete' ? events.value : events.readSoFar, reference)}
