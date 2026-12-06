@@ -53,7 +53,8 @@ class MockWebViewJob(unittest.TestCase):
         # A `wait` runs after a failed step as well, so the script has to end by itself: it stops at the file `tests-built.failed`, in the boot and in the wait for the tests.
         build = self.one(lambda step: ':inbox:assembleDebugAndroidTest' in step.get('run', ''), 'the build of the tests')
         script = steps()[build]['run']
-        self.assertRegex(script, r'assembleDebugAndroidTest[^\n]*\\\n\s*\|\| \{ touch "\$ANDROID_OUTPUT_DIR/tests-built\.failed"; exit 1; \}')
+        self.assertRegex(script, r'assembleDebugAndroidTest[^\n]*\\\n\s*\|\| \{ mkdir -p "\$ANDROID_OUTPUT_DIR" && touch "\$ANDROID_OUTPUT_DIR/tests-built\.failed"; exit 1; \}')
+        # The directory may not be made yet when the build fails at its start: the mark makes it.
         self.assertLess(script.index('tests-built.failed'), script.index('touch "$ANDROID_OUTPUT_DIR/tests-built"\n'))
         emulator = EMULATOR.read_text()
         self.assertIn('build_failed() { [[ -n "${MOCK_TESTS_BUILT_FILE:-}" && -e "$MOCK_TESTS_BUILT_FILE.failed" ]]; }', emulator)

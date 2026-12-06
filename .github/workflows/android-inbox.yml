@@ -306,7 +306,7 @@ jobs:
         run: |
           # A failed build says so to the script that waits for it, which ends its run at once: the wait below fails the job after it, and does not wait for the tests.
           python3 android/tools/gradle_retry.py android/gradlew -p android -Pcompose=true :inbox:assembleDebugAndroidTest --console=plain \
-            || { touch "$ANDROID_OUTPUT_DIR/tests-built.failed"; exit 1; }
+            || { mkdir -p "$ANDROID_OUTPUT_DIR" && touch "$ANDROID_OUTPUT_DIR/tests-built.failed"; exit 1; }
           touch "$ANDROID_OUTPUT_DIR/tests-built"
       - name: Draw mocks and refuse external actions
         wait: mocks
