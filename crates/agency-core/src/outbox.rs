@@ -218,6 +218,16 @@ pub(crate) fn settle(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<
     Ok(())
 }
 
+/// How many days a refused parcel is kept for people to read (the decision log and the desk show it as refused), counted
+/// from the day it was refused. After that the node deletes it: it holds the text of a decision.
+pub const REFUSED_KEEP_DAYS: u32 = 30;
+
+/// Deletes the refused parcels that have been kept `REFUSED_KEEP_DAYS` days.
+pub fn prune_refused_parcels(node: &Node) -> Result<()> {
+    node.store()
+        .prune_refused(REFUSED_KEEP_DAYS, &node.now_text())
+}
+
 /// Why an envelope that stayed in the outbox past its acceptance period is refused.
 pub const EXPIRED_REASON: &str = "expired before it was delivered";
 
