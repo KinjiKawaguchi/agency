@@ -119,6 +119,40 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
     }
 }
 
+/// The entries of the versions an agent's unit key signed among the newest `count` versions of `org`, signed at or after
+/// `since`, oldest first. It loads those versions and the one before them, and no older one, so that the push pass that
+/// asks every 30 seconds does not read a long history each time.
+pub(crate) fn recent_agent_entries(
+    node: &Node,
+    org: &Id,
+    count: u64,
+    since: OffsetDateTime,
+) -> Result<Vec<HistoryEntry>> {
+    let current = load(node, org)?;
+    let first = current.body.version.saturating_sub(count);
+    let mut before: Option<SignedOrg> = first
+        .checked_sub(1)
+        .and_then(|version| node.store().load_org_version(org, version));
+    let mut entries = vec![];
+    for version in first..=current.body.version {
+        let Some(doc) = node.store().load_org_version(org, version) else {
+            before = None;
+            continue;
+        };
+        let is_recent = clock::parse(&doc.body.at).is_some_and(|at| at >= since);
+        if is_recent
+            && before
+                .as_ref()
+                .and_then(|before| agent_version(before, &doc))
+                .is_some()
+        {
+            entries.push(entry(before.as_ref(), &doc));
+        }
+        before = Some(doc);
+    }
+    Ok(entries)
+}
+
 /// Whether a read of the history asks for `version`, which `doc` is (none when this node does not keep it) and `before`
 /// is the last one kept before it.
 fn is_wanted(
