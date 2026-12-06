@@ -109,7 +109,7 @@ private final class Clock: @unchecked Sendable {
 private func pending(_ number: Int, item: String? = nil, at date: Date) -> PendingDecision {
     let envelope = DecisionEnvelope(
         id: "id-\(number)", kind: .answer, org: "acme", team: "app", target: "r-\(number)", text: "ok", choice: "a",
-        account: "alice", at: "2026-11-27T10:00:00Z"
+        account: "alice", at: Timestamp.string(from: date)
     )
     let signed = SignedDecision(envelope: envelope, signer: "d-1", signature: "c2ln", title: "Title \(number)", choiceLabel: "Yes")
     return PendingDecision(itemID: item ?? "acme:app:r-\(number)", signed: signed, isComment: false, createdAt: date)
@@ -498,7 +498,7 @@ struct DecisionOutboxTests {
     func roundTrip() throws {
         let entry = decision(1)
         #expect(entry.signed.envelope == DecisionEnvelope(
-            id: "id-1", kind: .answer, org: "acme", team: "app", target: "r-1", text: "ok", choice: "a", account: "alice", at: "2026-11-27T10:00:00Z"
+            id: "id-1", kind: .answer, org: "acme", team: "app", target: "r-1", text: "ok", choice: "a", account: "alice", at: Timestamp.string(from: clock.now)
         ))
         #expect(entry.signed.signer == "d-1" && entry.signed.signature == "c2ln" && entry.signed.title == "Title 1" && entry.signed.choiceLabel == "Yes")
         let decoded = try JSONDecoder().decode(PendingDecision.self, from: JSONEncoder().encode(entry))
