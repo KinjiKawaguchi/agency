@@ -16,7 +16,7 @@ public enum EffortAnalysis {
     }
 
     /// A share as the screen writes it, in whole percent. The bar's figure and the gap to the plan both come from this one rounding.
-    public static func shownShare(_ share: Double) -> Int { Int(share.rounded()) }
+    public static func shownShare(_ share: Double) -> Int { WireNumber.rounded(share) }
 
     /// Percentage points above (+) or below (-) the plan, from the share as shown.
     public static func pointsFromPlan(share: Double, intended: Int) -> Int { shownShare(share) - intended }
