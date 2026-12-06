@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { Skeleton } from '../shared/Skeleton'
-import { TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
+import { HEAD_ACTIONS, TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
 import { UNIT_TABS, type UnitTab } from './unitTabs'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -93,13 +93,22 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
           <Skeleton kind="short" />
         </div>
       ) : (
-        <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
-          {tabs.map((one) => (
-            <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
-              {text.tabs[one]}
-            </Link>
-          ))}
-        </nav>
+        <div className="unit-tabbar">
+          <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
+            {tabs.map((one) => (
+              <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+                {text.tabs[one]}
+              </Link>
+            ))}
+          </nav>
+          <div className="unit-actions" role="group" aria-label={text.actionsLabel(shown.label)}>
+            <Suspense fallback={null}>
+              {HEAD_ACTIONS.filter((one) => tabs.includes(one.tab)).map(({ tab: owner, view: Action }) => (
+                <Action key={owner} org={org} chart={chart} unit={unit} />
+              ))}
+            </Suspense>
+          </div>
+        </div>
       )}
       <div className="unit-frame" role="region" aria-label={text.tabs[tab]}>
         {View === undefined ? null : (
