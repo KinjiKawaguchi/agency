@@ -349,16 +349,22 @@ pub(crate) fn wanting(
     node: &Node,
     notice: &Notice,
     whose: Option<&agency_proto::client::GuestRef>,
-) -> Vec<WebSubscription> {
+) -> Result<Vec<WebSubscription>> {
     let Some(key) = vapid_key(node) else {
-        return vec![];
+        return Ok(vec![]);
     };
-    node.store()
-        .web_subscriptions()
-        .into_iter()
-        .filter(|one| one.key_id == key.key_id && notice.is_wanted_by(&one.events))
-        .filter(|one| one.guest.as_ref() == whose)
-        .collect()
+    let mut devices = crate::push_devices::CurrentDevices::new(node);
+    let mut wanting = vec![];
+    for one in node.store().web_subscriptions() {
+        let is_wanted = one.key_id == key.key_id
+            && notice.is_wanted_by(&one.events)
+            && one.guest.as_ref() == whose;
+        // A subscription of a device the orgs no longer list gets nothing, whether or not it was dropped yet.
+        if is_wanted && devices.holds(whose, one.device.as_ref())? {
+            wanting.push(one);
+        }
+    }
+    Ok(wanting)
 }
 
 #[cfg(test)]
