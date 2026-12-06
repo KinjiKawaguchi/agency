@@ -30,8 +30,6 @@ export const nav: Messages['nav'] = {
   desk: 'インボックス',
   org: '単位',
   organization: '組織',
-  costs: '費用',
-  evaluation: '評価',
   settings: '設定',
   tickets: 'タスク',
   talk: '会話',

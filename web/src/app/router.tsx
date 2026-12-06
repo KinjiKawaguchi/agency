@@ -15,7 +15,6 @@ import { lazyPage } from './lazyPage'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
 const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
-const CostsPage = lazyPage(() => import('../costs/CostsPage').then((page) => ({ default: page.CostsPage })))
 const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').then((page) => ({ default: page.EvaluationPage })))
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
@@ -137,7 +136,6 @@ const unitsRoute = createRoute({
     throw redirect({ to: '/org/{-$org}/{-$unit}', params: address.params, search: address.search, replace: true })
   },
 })
-const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
 
 const evaluationRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -154,10 +152,10 @@ const evaluationRoute = createRoute({
 })
 
 /**
- * The pages the unit page took over (#2168): each old address opens the tab of the org's top unit that has what the page had. `?org=` keeps its org; the rest of an old
+ * The pages the unit page took over (#2168, #2169): each old address opens the tab of the org's top unit that has what the page had. `?org=` keeps its org; the rest of an old
  * address (the results page's `days`) names nothing the tab has.
  */
-const oldPage = (path: '/overview' | '/people' | '/live' | '/tickets' | '/outcomes', tab: 'state' | 'tasks' | 'results') => {
+const oldPage = (path: '/overview' | '/people' | '/live' | '/tickets' | '/outcomes' | '/costs', tab: 'state' | 'tasks' | 'results' | 'budget') => {
   const route = createRoute({
     getParentRoute: () => rootRoute,
     path,
@@ -174,6 +172,7 @@ const peopleRoute = oldPage('/people', 'state')
 const liveRoute = oldPage('/live', 'state')
 const ticketsRoute = oldPage('/tickets', 'tasks')
 const outcomesRoute = oldPage('/outcomes', 'results')
+const costsRoute = oldPage('/costs', 'budget')
 
 const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
 /** The list alone: what stands beside it is chosen by the conversation route below, so the list keeps what was typed in its search as a conversation is opened. */
