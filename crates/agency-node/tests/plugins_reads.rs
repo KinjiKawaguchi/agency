@@ -301,8 +301,10 @@ async fn settings_the_plugins_current_describe_does_not_take_are_settings_change
         read.last.unwrap().failure,
         Some(UnreadableReason::SettingsChanged)
     );
-    // The owner attaches it again with settings it takes: it is read at once.
+    // The owner attaches it again with settings it takes: it is read once 5 minutes have passed since the describe.
     attach(&alice, json!({ "settings": { "level": "high" } })).await;
+    assert_eq!(alice.read_plugins().await, 0, "the describe ran the plugin");
+    later(&alice, 300);
     assert_eq!(alice.read_plugins().await, 1);
     assert_eq!(read_of(&alice).last.unwrap().failure, None);
 }
@@ -470,6 +472,67 @@ async fn a_read_describes_the_plugin_at_most_once() {
     let before = calls(dir.path());
     assert_eq!(alice.read_plugins().await, 1);
     assert_eq!(calls_since(dir.path(), before), ["describe", "read"]);
+}
+
+#[tokio::test]
+async fn a_plugin_whose_describe_fails_is_described_once_in_five_minutes_however_attached() {
+    let (alice, dir) = attached().await;
+    alice.read_plugins().await;
+    let other = json!({ "plugins": ["other/1"], "settings": [], "rules": [] });
+    std::fs::write(dir.path().join("describe.json"), other.to_string()).unwrap();
+    let changed = deps(dir.path()).with_timeout_seconds(2);
+    alice
+        .node
+        .update_config(|config| config.plugins = vec![changed])
+        .unwrap();
+    later(&alice, 300);
+    let before = calls(dir.path());
+    assert_eq!(alice.read_plugins().await, 1);
+    // With no describe, an attachment with no settings and no limits is taken.
+    let bare = json!({ "everySeconds": 300 });
+    for _ in 0..29 {
+        later(&alice, 10);
+        let (status, made) = owner(&alice, Method::PUT, ATTACHED, Some(bare.clone())).await;
+        assert_eq!(status, 200, "{made}");
+        assert_eq!(
+            alice.read_plugins().await,
+            0,
+            "within 5 minutes of the describe"
+        );
+    }
+    later(&alice, 10);
+    assert_eq!(
+        alice.read_plugins().await,
+        1,
+        "5 minutes after the describe"
+    );
+    assert_eq!(calls_since(dir.path(), before), ["describe", "describe"]);
+}
+
+#[tokio::test]
+async fn a_read_whose_answer_cannot_be_kept_still_holds_back_the_next() {
+    let (alice, dir) = attached().await;
+    // The kept answers' directory is a file, so the answer cannot be written.
+    let answers = alice.data_dir().join("plugin-answers");
+    assert!(!answers.exists());
+    std::fs::write(&answers, "").unwrap();
+    assert_eq!(alice.start_due_plugin_reads(), 1);
+    let log = alice.data_dir().join("logs/node.jsonl");
+    until("the read's failure in the log", || {
+        std::fs::read_to_string(&log)
+            .unwrap_or_default()
+            .contains("a plugin read could not be kept")
+    })
+    .await;
+    later(&alice, 10);
+    assert_eq!(alice.start_due_plugin_reads(), 0, "the next tick");
+    later(&alice, 290);
+    assert_eq!(
+        alice.start_due_plugin_reads(),
+        1,
+        "5 minutes after the read"
+    );
+    until("the second read", || reads(dir.path()) == 2).await;
 }
 
 #[tokio::test]

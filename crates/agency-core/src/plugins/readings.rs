@@ -1,6 +1,6 @@
 //! What the node knows of the reads of the attachments since it started, in memory only: how the last read of each
-//! attachment as it is now ended, when a read last ran each plugin for an org and a unit (however it was attached since),
-//! which attachments are being read, and when the next read may start.
+//! attachment as it is now ended, when a read last ran each plugin for an org and a unit (however it was attached
+//! since), which attachments are being read, and when the next read may start.
 use super::reads::AttachmentOf;
 use crate::node::Node;
 use agency_proto::clock::{Duration, OffsetDateTime};
@@ -23,8 +23,9 @@ pub struct LastRead {
 #[derive(Default)]
 struct Known {
     last: HashMap<AttachmentOf, LastRead>,
-    /// When the last read that ran the plugin ended, for its org, unit and plugin. Making an attachment again or taking
-    /// it away does not clear it, so that neither starts a read sooner than the protocol's floor.
+    /// When the last read that ran the plugin's command (a describe or a read) ended, for its org, unit and plugin.
+    /// Making an attachment again or taking it away does not clear it, so that neither starts a read sooner than the
+    /// protocol's floor.
     ran: HashMap<AttachmentOf, OffsetDateTime>,
     reading: HashSet<AttachmentOf>,
     next_start: Option<OffsetDateTime>,
@@ -43,17 +44,13 @@ impl Readings {
         self.known().ran.get(attachment).copied()
     }
 
-    /// Notes how a read ended; `has_run` when it ran the plugin's `read`.
-    pub(super) fn ended(&self, attachment: &AttachmentOf, last: LastRead, has_run: bool) {
-        let mut known = self.known();
-        if has_run {
-            known.ran.insert(attachment.clone(), last.ended);
-        }
-        known.last.insert(attachment.clone(), last);
+    /// Notes how the last read of an attachment ended.
+    pub(super) fn ended(&self, attachment: &AttachmentOf, last: LastRead) {
+        self.known().last.insert(attachment.clone(), last);
     }
 
-    /// When a read of the attachment last ran the plugin, without how its last read ended.
-    pub(super) fn ran_only(&self, attachment: &AttachmentOf, ended: OffsetDateTime) {
+    /// Notes that a read of the attachment that ran the plugin's command ended at `ended`.
+    pub(super) fn ran_at(&self, attachment: &AttachmentOf, ended: OffsetDateTime) {
         self.known().ran.insert(attachment.clone(), ended);
     }
 
