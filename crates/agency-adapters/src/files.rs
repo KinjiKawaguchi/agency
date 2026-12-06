@@ -385,8 +385,8 @@ impl PendingRootStore for DataDir {
         write_json(&self.pending_root_path(&change.id), change)
     }
 
-    fn pending_roots(&self) -> Vec<PendingRootChange> {
-        read_all(&self.dir("pending-root"))
+    fn pending_roots(&self) -> Result<Vec<PendingRootChange>> {
+        crate::strict_read::read_all_strict(&self.dir("pending-root"), |_| true)
     }
 
     fn remove_pending_root(&self, id: &str) -> Result<()> {
@@ -400,8 +400,8 @@ impl PendingRootStore for DataDir {
         )
     }
 
-    fn waiting_joins(&self) -> Vec<WaitingJoin> {
-        read_all(&self.dir("waiting-joins"))
+    fn waiting_joins(&self) -> Result<Vec<WaitingJoin>> {
+        crate::strict_read::read_all_strict(&self.dir("waiting-joins"), |_| true)
     }
 
     fn remove_waiting_join(&self, org: &Id) -> Result<()> {
@@ -528,8 +528,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn pending_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("outbox"))
+    fn pending_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("outbox"), |_| true)
     }
 
     fn remove_parcel(&self, id: &str) -> Result<()> {
@@ -543,8 +543,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn refused_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("refused"))
+    fn refused_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
     }
 }
 
@@ -563,8 +563,8 @@ impl GuestStore for DataDir {
     }
 
     /// The records in `guests/`, one file each (the notified lists are in a directory of their own).
-    fn guests(&self) -> Vec<Guest> {
-        read_all(&self.dir("guests"))
+    fn guests(&self) -> Result<Vec<Guest>> {
+        crate::strict_read::read_all_strict(&self.dir("guests"), |_| true)
     }
 
     /// `guests/notified/<sha256 of org/member>.json`.

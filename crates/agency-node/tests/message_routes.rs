@@ -103,7 +103,7 @@ async fn the_home_node_checks_the_account_the_signature_and_the_time_before_it_k
         "sent to app, written for web"
     );
     assert!(
-        alice.node.store().pending_parcels().is_empty(),
+        alice.node.store().pending_parcels().unwrap().is_empty(),
         "nothing was kept"
     );
 }
@@ -201,7 +201,7 @@ async fn a_message_still_in_the_outbox_after_its_hour_expires_and_is_not_sent() 
         RecordEntry::Message { state: MessageState::Expired, reason: None, .. })),
         "{kept:?}"
     );
-    let refused = alice.node.store().refused_parcels();
+    let refused = alice.node.store().refused_parcels().unwrap();
     assert_eq!(
         refused[0].last_error.as_deref(),
         Some(agency_core::outbox::EXPIRED_REASON)
@@ -214,7 +214,7 @@ async fn a_message_for_a_team_the_org_does_not_have_is_not_found_and_nothing_is_
     let signed = written(&alice, &phone, "nope", "hi");
     let (status, answer) = send(&alice, "/api/orgs/acme/teams/nope/messages", &signed).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{answer}");
-    assert!(alice.node.store().pending_parcels().is_empty());
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -249,7 +249,7 @@ async fn a_guest_never_sends_a_message() {
     )
     .await;
     assert_eq!(status, 403, "{answer}");
-    assert!(alice.node.store().pending_parcels().is_empty());
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
 }
 
 /// A team's node that refuses every message with `said`.
@@ -335,7 +335,7 @@ async fn a_member_copy_without_its_parcel_goes_out_again_once_and_is_kept_once()
             .0,
         StatusCode::ACCEPTED
     );
-    let waiting = alice.node.store().pending_parcels();
+    let waiting = alice.node.store().pending_parcels().unwrap();
     assert_eq!(
         waiting
             .iter()

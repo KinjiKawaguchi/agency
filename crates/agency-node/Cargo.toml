@@ -46,6 +46,10 @@ path = "tests/plugins_api.rs"
 name = "plugins_describe"
 path = "tests/plugins_describe.rs"
 
+[[test]]
+name = "plugins_reads"
+path = "tests/plugins_reads.rs"
+
 [dependencies]
 reqwest.workspace = true
 agency-adapters.workspace = true

@@ -311,6 +311,9 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
 
 /// How long the delivery connectors wait before looking again at a day that is not settled.
 const CONNECTOR_RETRY: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long after a pass of plugin reads the node looks again for one that is due. Every attachment is read at most
+/// every 300 seconds, so this is how late a due read may start.
+const PLUGIN_TICK: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The built web client (`web/dist`), embedded at compile time. Empty when it was not built.
 #[derive(rust_embed::RustEmbed)]
@@ -338,6 +341,34 @@ impl Opened {
         agency_core::plugins::describe_all(&self.node, self.plugins.as_ref())
             .await
             .map_err(anyhow::Error::msg)
+    }
+
+    /// Reads every plugin attachment that is due (see `agency_core::plugins::read_due`), to its end, and answers how
+    /// many it read.
+    pub async fn read_plugins(&self) -> agency_core::error::Result<usize> {
+        agency_core::plugins::read_due(&self.node, self.plugins.as_ref()).await
+    }
+
+    /// Reads the attachments that are due, again and again, `PLUGIN_TICK` after each pass has ended. A pass that cannot
+    /// read the switches and attachments is said in the log once, until one can again.
+    pub fn start_plugin_reads(&self) {
+        let node = self.node.clone();
+        let plugins = Arc::clone(&self.plugins);
+        let log = self.logger.sink(LogLevel::Warn, "plugins");
+        tokio::spawn(async move {
+            let mut said = false;
+            loop {
+                match agency_core::plugins::read_due(&node, plugins.as_ref()).await {
+                    Ok(_) => said = false,
+                    Err(error) if !said => {
+                        log(&format!("the plugins could not be read: {error}"));
+                        said = true;
+                    }
+                    Err(_) => {}
+                }
+                tokio::time::sleep(PLUGIN_TICK).await;
+            }
+        });
     }
 
     /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
