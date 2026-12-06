@@ -72,6 +72,8 @@ pub struct Node {
     agent_calls: crate::agent_keys::AgentCalls,
     /// The outbox's lanes a delivery has in hand (see `outbox::deliver_due`); in memory only.
     outbox_lanes: crate::outbox::LanesInFlight,
+    /// The last describe of each available plugin (see `plugins::describe_all`), in memory only.
+    plugin_descriptions: crate::plugins::Descriptions,
 }
 
 /// An origin as the node writes it (`home_node_origin`), or as it was given when it is no such origin.
@@ -130,6 +132,7 @@ impl Node {
             held_answers: crate::agent_tools::HeldAnswers::default(),
             agent_calls: crate::agent_keys::AgentCalls::new(started_at),
             outbox_lanes: crate::outbox::LanesInFlight::default(),
+            plugin_descriptions: crate::plugins::Descriptions::default(),
         };
         node.remember_own_origin()?;
         crate::conversations::begin_reads(&node)?;
@@ -347,6 +350,10 @@ impl Node {
         &self.left_out_said
     }
 
+    pub(crate) fn plugin_descriptions(&self) -> &crate::plugins::Descriptions {
+        &self.plugin_descriptions
+    }
+
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
         &self.held_answers
     }
@@ -404,6 +411,14 @@ impl Node {
 
     pub fn now(&self) -> OffsetDateTime {
         self.ports.clock.now()
+    }
+
+    /// Done once `wait` has passed on the wall clock (`Clock::sleep`).
+    pub(crate) fn sleep(
+        &self,
+        wait: std::time::Duration,
+    ) -> futures_util::future::BoxFuture<'static, ()> {
+        self.ports.clock.sleep(wait)
     }
 
     /// The node's time zone, as the offset from UTC now.

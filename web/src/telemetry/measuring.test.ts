@@ -1,6 +1,9 @@
+// @vitest-environment jsdom
 import { ApiError, createApiClient } from '../api/client'
 import { SignInExpiredError } from '../api/session'
 import type { Sample } from './samples'
+import { outcomesCalls } from '../api/calls/outcomes'
+import { activityCalls } from '../api/calls/activity'
 
 const json = (status: number, body: unknown = {}): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
@@ -29,7 +32,7 @@ describe('how long the page’s calls took, as the client tells it', () => {
 
   it('is the class of the answer when the node refuses or fails: 4xx and 5xx, as the calls that were refused took', async () => {
     const refused = measuring(() => json(403, { error: 'only the owner' }), 5)
-    await expect(refused.api.outcomes('acme', 30)).rejects.toBeInstanceOf(ApiError)
+    await expect(refused.api.calls(outcomesCalls).outcomes('acme', 30)).rejects.toBeInstanceOf(ApiError)
     expect(refused.samples).toEqual([{ route: 'GET /api/orgs/{org}/outcomes', status: '4xx', ms: 5 }])
     const failing = measuring(() => json(503, { error: 'busy' }), 40)
     await expect(failing.api.me()).rejects.toBeInstanceOf(ApiError)
@@ -48,7 +51,7 @@ describe('how long the page’s calls took, as the client tells it', () => {
       controller.abort()
       return Promise.reject(new DOMException('aborted', 'AbortError'))
     })
-    await expect(api.activity('acme', 'app', '2026-11-24T10:00:00Z', controller.signal)).rejects.toBeDefined()
+    await expect(api.calls(activityCalls).activity('acme', 'app', '2026-11-24T10:00:00Z', controller.signal)).rejects.toBeDefined()
     expect(samples).toEqual([])
   })
 

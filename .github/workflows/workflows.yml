@@ -27,18 +27,39 @@ jobs:
           shellcheck -x scripts/ci/check-zizmor-ignores.sh scripts/test/zizmor-ignores.sh
           scripts/ci/check-zizmor-ignores.sh
           scripts/test/zizmor-ignores.sh
-      # The binary is the release's, checked against the checksum written here. actionlint runs shellcheck on the scripts of the
-      # steps, which the runner has. The runner label ubuntu-26.04 is named in .github/actionlint.yaml.
-      - name: Install actionlint
-        env:
-          ACTIONLINT_VERSION: 1.7.12
-          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      # actionlint 1.7.12 is the newest release and does not know GitHub's parallel steps (background, wait, wait-all, cancel, parallel), which upstream has
+      # not merged a change for. So the binary is built here from upstream's tagged commit, by its hash, with a patch of this repository on it
+      # (.github/actionlint/, which says where the patch is from and how to drop it): no binary of anyone else's, and nothing built from a fork's branch. A run
+      # of main saves the build under a key of the pins, the patch and the script; every other run restores it, or builds it.
+      - name: Read the pins of the actionlint build
+        id: pins
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check -
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          . .github/actionlint/pin.env
+          echo "go-version=$GO_VERSION" >> "$GITHUB_OUTPUT"
+      - name: Restore the patched actionlint
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ~/actionlint-patched
+          key: actionlint-patched-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actionlint/**', 'scripts/ci/build-actionlint.sh') }}
+      - name: Look for the patched actionlint
+        id: restored
+        run: |
+          if [ -x "$HOME/actionlint-patched/actionlint" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; else echo "found=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.restored.outputs.found != 'true'
+        with:
+          go-version: ${{ steps.pins.outputs.go-version }}
+          cache: false
+      - name: Build actionlint from the pinned commit with the patch
+        if: steps.restored.outputs.found != 'true'
+        run: scripts/ci/build-actionlint.sh "$HOME/actionlint-patched"
+      - name: Check that the built actionlint knows the parallel steps
+        run: |
+          shellcheck -x scripts/ci/build-actionlint.sh scripts/ci/check-actionlint-patch.sh scripts/test/actionlint-patch.sh
+          scripts/test/actionlint-patch.sh
+          scripts/ci/check-actionlint-patch.sh "$HOME/actionlint-patched/actionlint"
       - name: Check the workflows with actionlint
-        run: '"$RUNNER_TEMP/actionlint"'
+        run: '"$HOME/actionlint-patched/actionlint"'
       - name: Check the workflows with zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:

@@ -31,7 +31,7 @@ private fun ShowLayout(start: Int = 0, picked: String? = null, selected: Boolean
     var draft by remember { mutableStateOf(ItemDraft(item.key, choice = picked)) }
     InboxTheme {
         InboxLayoutScreen(isSelected, list = { layout ->
-            InboxScreen(InboxRead.Ready(snapshot), ui, { ui = it }, {}, { isSelected = true }, showExcerpt = layout.isSplit)
+            InboxScreen(inboxReading(snapshot), ui, { ui = it }, {}, { isSelected = true }, showExcerpt = layout.isSplit)
         }, item = { layout ->
             ItemPresentation(item, draft, true, { draft = it }, {}, { isSelected = false }, {}, {}, layout,
                 listState = rememberLazyListState(start))

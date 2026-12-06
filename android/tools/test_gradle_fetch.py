@@ -1,4 +1,4 @@
-"""Prove a real Gradle build recovers from a Maven repository returning HTTP 503.
+"""Prove a real Gradle build recovers from a Maven repository returning HTTP 503, for a library and for a plugin.
 
 Uses a throwaway project/cache and a loopback repository; no Android SDK is needed.
 Only the wrapper distribution is reused. Run through the build resource gate locally.
@@ -69,6 +69,27 @@ tasks.register('verifyFetch') { doLast { println 'FETCH_OK' } }
     return home
 
 
+def plugin_project(root, port):
+    """A build whose one plugin comes from the repository through its marker, as com.android.application does from Google."""
+    marker = root / 'repository/test/fixture/test.fixture.gradle.plugin/1'
+    marker.mkdir(parents=True)
+    (marker / 'test.fixture.gradle.plugin-1.pom').write_text(
+        '<project><modelVersion>4.0.0</modelVersion><groupId>test.fixture</groupId>'
+        '<artifactId>test.fixture.gradle.plugin</artifactId><version>1</version><packaging>pom</packaging>'
+        '<dependencies><dependency><groupId>test.fixture</groupId><artifactId>plugin</artifactId>'
+        '<version>1</version></dependency></dependencies></project>')
+    home = project(root, port)
+    (root / 'settings.gradle').write_text('''
+pluginManagement { repositories { maven { url 'http://127.0.0.1:PORT/'; allowInsecureProtocol = true } } }
+rootProject.name = 'plugin-recovery'
+'''.replace('PORT', str(port)))
+    (root / 'build.gradle').write_text('''
+plugins { id 'test.fixture' version '1' apply false }
+tasks.register('verifyFetch') { doLast { println 'FETCH_OK' } }
+''')
+    return home
+
+
 class FetchTest(unittest.TestCase):
     def test_real_gradle_recovers_after_repository_failure(self):
         with tempfile.TemporaryDirectory(prefix='gradle-fetch-') as directory:
@@ -83,6 +104,52 @@ class FetchTest(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join()
+
+    def test_real_gradle_waits_out_a_plugin_repository_down_for_two_attempts(self):
+        with tempfile.TemporaryDirectory(prefix='gradle-plugin-') as directory:
+            root = Path(directory)
+            server = repository(root / 'repository')
+            home = plugin_project(root, server.server_port)
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                self.check_plugin_recovery(root, home, server)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
+
+    def check_plugin_recovery(self, root, home, server):
+        run = gradle_retry.run
+        commands = []
+
+        def attempt(command):
+            result = run(command)
+            commands.append((command, result[0]))
+            # The repository answers 503 to every request of the first two Gradle invocations.
+            server.available = len(commands) >= 2
+            return result
+
+        summary = root / 'summary'
+        with patch.dict(os.environ, GRADLE_USER_HOME=str(home),
+                        GITHUB_STEP_SUMMARY=str(summary)), \
+                patch.object(gradle_retry, 'run', side_effect=attempt), \
+                patch.object(gradle_retry.time, 'sleep') as sleep, \
+                redirect_stdout(io.StringIO()) as output:
+            status = gradle_retry.main([str(ROOT / 'android/gradlew'), '-p', str(root),
+                                       '--no-daemon', '--max-workers=2', '--console=plain',
+                                       'verifyFetch'])
+        print(output.getvalue(), end='')
+        self.assertEqual(status, 0)
+        self.assertEqual([code == 0 for _, code in commands], [False, False, True])
+        self.assertTrue(all('--refresh-dependencies' not in command for command, _ in commands))
+        self.assertEqual([call.args for call in sleep.call_args_list], [(30,), (60,)])
+        self.assertGreater(server.failures, 0)
+        self.assertIn('was not found in any of the following sources', output.getvalue())
+        self.assertIn('FETCH_OK', output.getvalue())
+        self.assertIn('Recovered on retry.', summary.read_text())
+        gradle_retry.report(f'Forced plugin HTTP 503 recovery passed: attempts={len(commands)}, '
+                            f'failed HTTP requests={server.failures}')
 
     def check_recovery(self, root, home, server):
         run = gradle_retry.run

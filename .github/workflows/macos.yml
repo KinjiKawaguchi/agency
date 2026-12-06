@@ -4,7 +4,7 @@ name: macos
 # keychain stores). No other job runs on macOS, so nothing else tests that code. Only the tests inside the crates run (`--lib`), where that code and its tests
 # live: the integration tests of the node that start a server behind a certificate of their own (agency-node `claim_refused`, `oidc_issuer`, `oidc_provider`)
 # are refused by macOS's certificate check.
-# A pull request runs it through pr.yml (`area-macos`) when a file named in MACOS_CODE of scripts/ci/pick-checks.py changes. It also runs after each merge
+# A pull request runs it through pr-advisory.yml (`area-macos`) when a file named in MACOS_CODE of scripts/ci/pick-checks.py changes. It also runs after each merge
 # to main and every Monday: a macOS runner can wait long, so a push that follows another replaces the run of the one before it (a run of main is for the
 # tip, and the tip holds the earlier merge), and a pull request's run is never cancelled for another's.
 on:
@@ -22,7 +22,7 @@ jobs:
   test:
     runs-on: macos-latest
     timeout-minutes: 45
-    # The group is the job's and not the workflow's: a called workflow's group would be read in the caller's name, and a group the caller (pr.yml) also
+    # The group is the job's and not the workflow's: a called workflow's group would be read in the caller's name, and a group the caller (pr-advisory.yml) also
     # holds waits for itself for ever.
     concurrency:
       group: macos-${{ github.event_name == 'push' && 'main' || github.run_id }}

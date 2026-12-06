@@ -21,7 +21,7 @@ extension DeskStore {
         if let team = teams.first(where: { $0.view.org == scope.org && $0.view.team == scope.team }) { return .team(label: team.view.label) }
         if teamFailures[scope.key] != nil { return .team(label: NodeLabel.shown(scope.team)) }
         // A team not read yet is not a team that is not there: "missing" is said only once every team has answered.
-        return hasAnswered ? .missing(id: NodeLabel.shown(scope.team)) : .reading
+        return isSettled ? .missing(id: NodeLabel.shown(scope.team)) : .reading
     }
 
     /// The pile for `scope`: the team's requests, and the whole pile only when the account has no such team (never an empty one for a team that is not there, and never

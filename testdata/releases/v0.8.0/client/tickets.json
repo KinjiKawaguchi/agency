@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-11-24T12:00:00Z",
+  "org": "acme",
+  "teams": [
+    {
+      "createWith": "app",
+      "epics": [
+        {
+          "assignee": "lead",
+          "children": [
+            {
+              "assignee": "alice",
+              "effectivePriority": "high",
+              "points": 3,
+              "prioritizeWith": "app#12",
+              "pullRequests": [],
+              "ref": "app#12",
+              "status": "done",
+              "team": "App",
+              "title": "Store the passkey's public key"
+            },
+            {
+              "assignee": "bob",
+              "effectivePriority": "high",
+              "points": 5,
+              "prioritizeWith": "app#13",
+              "pullRequests": [
+                {
+                  "number": 41,
+                  "repo": "acme/app",
+                  "title": "feat(web): ask for a passkey on the sign-in page"
+                }
+              ],
+              "ref": "app#13",
+              "status": "inProgress",
+              "team": "App",
+              "title": "Ask for a passkey on the sign-in page"
+            },
+            {
+              "effectivePriority": "low",
+              "points": 1,
+              "priority": "low",
+              "pullRequests": [],
+              "ref": "site#7",
+              "status": "backlog",
+              "team": "Site",
+              "title": "Explain passkeys on the help page"
+            }
+          ],
+          "createWith": "app#10",
+          "effectivePriority": "high",
+          "prioritizeWith": "app#10",
+          "priority": "high",
+          "pullRequests": [],
+          "ref": "app#10",
+          "status": "inProgress",
+          "team": "App",
+          "title": "Sign in with a passkey"
+        }
+      ],
+      "generatedAt": "2026-11-24T12:00:00Z",
+      "org": "acme",
+      "team": "app",
+      "withoutEpic": [
+        {
+          "points": 1,
+          "prioritizeWith": "app#20",
+          "pullRequests": [],
+          "ref": "app#20",
+          "status": "next",
+          "team": "App",
+          "title": "Fix the date on the invoice page"
+        },
+        {
+          "effectivePriority": "deferred",
+          "prioritizeWith": "app#21",
+          "priority": "deferred",
+          "pullRequests": [],
+          "ref": "app#21",
+          "status": "backlog",
+          "team": "App",
+          "title": "Try a dark theme"
+        }
+      ]
+    }
+  ],
+  "unavailable": []
+}

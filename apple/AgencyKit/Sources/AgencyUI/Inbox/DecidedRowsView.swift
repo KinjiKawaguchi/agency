@@ -4,19 +4,25 @@ import SwiftUI
 
 /// What the owner decided lately: a card for each, saying what was chosen. Nothing says how far a decision has got; a decision that did not get through says
 /// so, with the reason as it was given. One that may still get through has the button that sends it again; one the node received and refused for good has only the
-/// button that discards it, since sending it again would be refused again.
+/// button that discards it, since sending it again would be refused again. While the sign-in is gone nothing is sent: the group says so once at its head, or the row
+/// does when it stands alone (`DecidedPause`).
 struct DecidedRowsView: View {
     let rows: [DecidedRow]
     let failure: String?
     let now: Date
+    var isSignInEnded = false
     let onSendAgain: (String) -> Void
     let onDiscard: (String) -> Void
     var words = ""
 
     var body: some View {
+        let pause = DecidedPause(isSignInEnded: isSignInEnded, rows: rows)
         VStack(alignment: .leading, spacing: 8) {
             if let failure {
                 Text(Ja.Recent.unavailable(failure)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
+            }
+            if let head = pause.headLine {
+                Text(head).font(.footnote).foregroundStyle(Theme.warning).wrapping()
             }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 6) {
@@ -27,14 +33,13 @@ struct DecidedRowsView: View {
                     }
                     Text(InboxHighlight.text(row.title, words: words)).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
                     if let line = row.line { Text(InboxHighlight.text(line, words: words)).font(.footnote).foregroundStyle(.secondary).lineLimit(3).wrapping() }
-                    if case .failed(let reason, let canSendAgain, let canDiscard) = row.outcome {
-                        if canDiscard {
-                            Text(Ja.InboxItem.decidedRefused).font(.footnote).foregroundStyle(.secondary).wrapping()
-                        } else if let waiting = row.waitingLine(at: now) {
-                            Text(waiting).font(.footnote).foregroundStyle(.secondary).wrapping()
+                    ForEach(Array(row.details(at: now, pause: pause).enumerated()), id: \.offset) { _, detail in
+                        switch detail {
+                        case .said(let text): Text(text).font(.footnote).foregroundStyle(.secondary).wrapping()
+                        case .reason(let text): Text(text).font(.caption).foregroundStyle(.secondary).wrapping()
                         }
-                        if let reason { Text(reason).font(.caption).foregroundStyle(.secondary).wrapping() }
-                        if canDiscard { Text(Ja.InboxItem.discardNote).font(.footnote).foregroundStyle(.secondary).wrapping() }
+                    }
+                    if case .failed(_, let canSendAgain, let canDiscard) = row.outcome {
                         HStack(spacing: 8) {
                             if canSendAgain { Button(Ja.InboxItem.resend) { onSendAgain(row.id) }.buttonStyle(.borderedProminent) }
                             if canDiscard { Button(Ja.InboxItem.discard, role: .destructive) { onDiscard(row.id) }.buttonStyle(.bordered) }

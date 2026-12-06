@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -84,7 +84,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('.talk-interim')).toHaveText('and tell me what fai')
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/talk-voice-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-voice-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
       // Nothing was sent by the recognition: only the owner's press does that, with what is in the field and not what is still guessed.
       expect(sent).toEqual([])

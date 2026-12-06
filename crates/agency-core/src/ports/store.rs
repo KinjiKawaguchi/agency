@@ -2,6 +2,7 @@
 use super::{ConfigStore, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
+use crate::deprecated_handoffs::DeprecatedHandoffs;
 use crate::devices::DeviceRequestRecord;
 use crate::error::Result;
 use crate::invites::InviteRecord;
@@ -58,6 +59,9 @@ pub trait OrgStore {
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
     fn orgs(&self) -> Vec<SignedOrg>;
+    /// Every org of the node, or an error when the orgs cannot all be read: an answer that must say it covers every
+    /// org uses this, and not `orgs`, which leaves out what it cannot read. A node with no orgs yet has none.
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>>;
     /// One version of an org's definition, from the history this node kept.
     fn load_org_version(&self, org: &Id, version: u64) -> Option<SignedOrg>;
     /// Notes when this node took a version that starts a recovery, by its own clock.
@@ -332,6 +336,12 @@ pub trait ClientsSeenStore {
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
 }
 
+/// How often the deprecated form of the app handoff was used (`deprecated_handoffs`), kept in the data directory.
+pub trait DeprecatedHandoffStore {
+    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs>;
+    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()>;
+}
+
 pub trait ReplicaStore {
     fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica>;
     fn save_replica(&self, org: &Id, team: &Id, replica: &Replica) -> Result<()>;
@@ -375,6 +385,7 @@ pub trait Store:
     + AboutStore
     + BoundReaderStore
     + ClientsSeenStore
+    + DeprecatedHandoffStore
     + OwnOriginStore
     + GuestStore
     + AuditStore
@@ -403,6 +414,7 @@ impl<
             + AboutStore
             + BoundReaderStore
             + ClientsSeenStore
+            + DeprecatedHandoffStore
             + OwnOriginStore
             + GuestStore
             + AuditStore

@@ -44,7 +44,7 @@ case "$(created)" in *"--label fix-main"*) ;; *) fail "the pull request is not o
 case "$(created)" in *"--title test: keep the data of v0.8.0"*"--head test/keep-data-v0.8.0"*|*"--head test/keep-data-v0.8.0"*"--title test: keep the data of v0.8.0"*) ;; *) fail "the title or the branch is wrong: $(created)" ;; esac
 case "$(created)" in *"--base main"*) ;; *) fail "the pull request is not against main: $(created)" ;; esac
 git -C "$work/remote.git" rev-parse --verify -q refs/heads/test/keep-data-v0.8.0 >/dev/null || fail "the branch was not pushed"
-[ "$(told)" = "branch=test/keep-data-v0.8.0" ] || fail "the branch is not said to the job that runs ci.yml: '$(told)'"
+[ "$(told)" = "branch=test/keep-data-v0.8.0" ] || fail "the branch is not said to the job that runs pr.yml: '$(told)'"
 files="$(git -C "$work/remote.git" diff --name-only main refs/heads/test/keep-data-v0.8.0 | sort | tr '\n' ' ')"
 [ "$files" = "testdata/releases/v0.8.0/client/me.json testdata/releases/v0.8.0/data/alice/config.json " ] || fail "the branch holds more or less than the snapshot: $files"
 [ "$(git -C "$work/remote.git" log -1 --format=%s refs/heads/test/keep-data-v0.8.0)" = "test: keep the data of v0.8.0" ] || fail "the commit has another title"
@@ -63,18 +63,18 @@ fresh; snapshot v0.8.0; FAKE_PR_FAILS_ONCE=1 run v0.8.0
 run v0.8.0
 [ "$status" -eq 0 ] || fail "the rerun after a pull request that could not be made: wanted success, got $status: $output"
 [ -n "$(created)" ] || fail "the rerun does not make the pull request when the branch exists and has none"
-[ "$(told)" = "branch=test/keep-data-v0.8.0" ] || fail "the rerun does not say the branch to the job that runs ci.yml: '$(told)'"
+[ "$(told)" = "branch=test/keep-data-v0.8.0" ] || fail "the rerun does not say the branch to the job that runs pr.yml: '$(told)'"
 [ "$(grep -c ' push ' "$work/state/git-calls")" -eq 1 ] || fail "the branch was pushed again: $(grep ' push ' "$work/state/git-calls")"
 
 fresh; snapshot v0.8.0; run v0.8.0; run v0.8.0
 [ "$status" -eq 0 ] && [ "$(grep -c . "$work/state/prs")" -eq 1 ] || fail "a second run of a finished snapshot made another pull request: $status"
-[ "$(told)" = "$(printf 'branch=test/keep-data-v0.8.0\nbranch=test/keep-data-v0.8.0')" ] || fail "a second run does not say the branch again, so a missing run of ci.yml would never be made: '$(told)'"
+[ "$(told)" = "$(printf 'branch=test/keep-data-v0.8.0\nbranch=test/keep-data-v0.8.0')" ] || fail "a second run does not say the branch again, so a missing run of pr.yml would never be made: '$(told)'"
 
 fresh; run v0.8.0
 [ "$status" -eq 0 ] && [ -z "$(created)" ] && [ -z "$(told)" ] || fail "nothing new: wanted success, no pull request and no branch told, got $status and '$(created)' '$(told)': $output"
 git -C "$work/remote.git" rev-parse --verify -q refs/heads/test/keep-data-v0.8.0 >/dev/null && fail "nothing new pushed a branch"
 
-# The branch and its pull request exist: nothing is made again, and the branch is said, so that the job that runs ci.yml makes a missing run.
+# The branch and its pull request exist: nothing is made again, and the branch is said, so that the job that runs pr.yml makes a missing run.
 fresh; snapshot v0.8.0; git -C "$work/clone" push -q origin HEAD:refs/heads/test/keep-data-v0.8.0; echo pr > "$work/state/prs"; run v0.8.0
 if [ "$status" -ne 0 ] || [ -n "$(created)" ] || [ "$(told)" != "branch=test/keep-data-v0.8.0" ]; then fail "a finished snapshot: wanted success, nothing made and the branch said, got $status, '$(created)', '$(told)': $output"; fi
 

@@ -27,6 +27,7 @@ use agency_adapters::metrics::calls::{TimedGh, TimedNotifier, TimedPeers, TimedR
 use agency_adapters::metrics::serve::record_request;
 use agency_adapters::metrics::Recorder;
 use agency_adapters::peers::HttpPeers;
+use agency_adapters::plugin_runner::CommandPlugins;
 use agency_adapters::refusal_log::RefusalLog;
 use agency_adapters::root_keys::FileRootKeys;
 use agency_adapters::runtime::CommandRuntime;
@@ -173,6 +174,8 @@ pub struct Opened {
     launch: Option<Launch>,
     logger: Logger,
     recorder: Recorder,
+    /// Runs the commands of `plugins` of `config.json`, one plugin at a time and a few at once.
+    plugins: Arc<CommandPlugins>,
 }
 
 /// A node signs people in from outside in one way, `access` or `oidc`, never both, and with a setting that is
@@ -223,15 +226,16 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         .map_err(anyhow::Error::msg)?;
     agency_core::config::check_plugins(&config.plugins).map_err(anyhow::Error::msg)?;
     let logger = Logger::open(data_dir.join("logs"), config.logging.clone(), clock.clone());
-    // A team's talk setting that is wrong turns messages off for that team only; the node starts and says why.
+    // A team's talk setting that is wrong turns messages off for that team only, while the org's definition sets none
+    // (`agency status` reads both); the node starts and says why.
     for problem in config
         .teams
         .iter()
-        .filter_map(agency_core::config::HostedTeam::talk_problem)
+        .filter_map(|team| team.talk_problem(None))
     {
         logger.warn(
             "talk",
-            &format!("the owner's messages to its agents are off: {problem}"),
+            &format!("the owner's messages to its agents are off unless the org's definition sets the team's talk: {problem}"),
         );
     }
     let recorder = Recorder::new(data_dir.join("metrics"), clock.clone());
@@ -288,6 +292,10 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         node.set_build(build);
     }
     agency_core::connectors::check_units(&node).map_err(anyhow::Error::msg)?;
+    let plugins = Arc::new(CommandPlugins::new(
+        &data_dir,
+        logger.sink(LogLevel::Warn, "plugins"),
+    ));
     Ok(Opened {
         node,
         data_dir,
@@ -297,6 +305,7 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
         launch,
         logger,
         recorder,
+        plugins,
     })
 }
 
@@ -321,6 +330,14 @@ impl Opened {
     /// The node's log.
     pub fn logger(&self) -> &Logger {
         &self.logger
+    }
+
+    /// Describes every plugin of `config.json` (see `agency_core::plugins::describe_all`). `Err` names the entry whose
+    /// settings its plugin does not take, and then the node does not start.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        agency_core::plugins::describe_all(&self.node, self.plugins.as_ref())
+            .await
+            .map_err(anyhow::Error::msg)
     }
 
     /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
@@ -448,6 +465,13 @@ impl Opened {
     ) -> anyhow::Result<Router> {
         // A node that answers requests never waits on a command's lock of an org's versions.
         self.node.serves();
+        // A node that serves counts the uses of the deprecated app handoff from now on (`agency status` shows them).
+        if let Err(error) = agency_core::deprecated_handoffs::start_counting(&self.node) {
+            self.logger.warn(
+                "start",
+                &format!("the deprecated handoffs are not counted: {error}"),
+            );
+        }
         let access = self.access()?;
         let is_public = access.is_some();
         let api = ClientApi {
@@ -462,6 +486,9 @@ impl Opened {
             client_notes: Default::default(),
             handoff: handoff::Codes::default(),
             claim_attempts: Default::default(),
+            diagnostics: Arc::new(agency_adapters::diagnostics::FileDiagnostics::new(
+                &self.data_dir,
+            )),
         };
         let refusals = RefusalLog::new(self.logger.sink(LogLevel::Warn, "refused"));
         let app = server::router_with_log(self.node.clone(), refusals)

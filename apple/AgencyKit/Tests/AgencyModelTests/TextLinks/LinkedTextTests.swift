@@ -116,10 +116,11 @@ struct LinkedTextTests {
         }
     }
 
-    @Test("a backslash ends the address: what is a link is what stands before it, and the host after it is not the target")
+    @Test("a backslash ends the address, and it is not on the list of what may follow a host: no link, and the host after it is never the target")
     func backslash() {
         let attributed = LinkedText.attributed("https://good.test\\@evil.test/x", repository: nil)
-        #expect(links(attributed) == ["https://good.test"], "the link is the characters that are drawn as one")
+        #expect(links(attributed).isEmpty, "a host that something not on the list follows is not linked")
+        #expect(links(LinkedText.attributed("https://good.test\\@evil.test/x and https://other.test/y", repository: nil)) == ["https://other.test/y"], "the rest of the text keeps its links")
         #expect(URL(string: "https://good.test\\@evil.test/x").map(LinkTarget.isOpenable) != true)
     }
 
@@ -134,6 +135,73 @@ struct LinkedTextTests {
     func nonAsciiHost() {
         #expect(links(LinkedText.attributed("https://exаmple.com/x", repository: nil)).isEmpty, "a Cyrillic а in the host")
         #expect(links(LinkedText.attributed("https://日本語.jp/", repository: nil)).isEmpty)
+    }
+
+    /// A match that is only a scheme and a host is a link only when white space, the end of the text, ASCII punctuation that ends a sentence or a closing bracket follows it.
+    /// The tests generate what follows from the Unicode categories, so that no list of characters written here limits what is held; the Cyrillic letters are written as escapes.
+    private static let assigned: [Unicode.Scalar] = (0x80...0x10FFFF).compactMap { Unicode.Scalar($0) }.filter { $0.properties.generalCategory != .unassigned }
+
+    private static func isSeparator(_ scalar: Unicode.Scalar) -> Bool {
+        [.spaceSeparator, .lineSeparator, .paragraphSeparator].contains(scalar.properties.generalCategory) || scalar.value == 0x85
+    }
+
+    @Test("what follows a scheme and a host decides: every assigned scalar above ASCII that is not white space ends the host's link, in every category")
+    func afterAHostByCategory() {
+        let categories: [Unicode.GeneralCategory] = [.otherPunctuation, .dashPunctuation, .nonspacingMark, .spacingMark, .format]
+        for category in categories {
+            #expect(Self.assigned.contains { $0.properties.generalCategory == category }, "the generated set has \(category)")
+        }
+        var wrong: [String] = []
+        for scalar in Self.assigned {
+            let follower = String(scalar)
+            for text in ["http://a.b" + follower + "d.com", "https://a.b." + follower + "d"] {
+                let linked = !links(LinkedText.attributed(text, repository: nil)).isEmpty
+                if linked != Self.isSeparator(scalar) { wrong.append("U+" + String(scalar.value, radix: 16, uppercase: true) + " in " + text.debugDescription) }
+            }
+        }
+        #expect(wrong.isEmpty, Comment(rawValue: wrong.prefix(8).joined(separator: ", ") + " (\(wrong.count))"))
+    }
+
+    @Test("a mark that combines with the last character of the host does not make a link of the host")
+    func combiningMarkAfterAHost() {
+        for mark in ["\u{0301}", "\u{200D}", "\u{FE0F}", "\u{E0100}"] {
+            #expect(links(LinkedText.attributed("https://a.b" + mark, repository: nil)).isEmpty, "\(mark.unicodeScalars.map(\.value))")
+            #expect(links(LinkedText.attributed("see http://a.b." + mark + " now", repository: nil)).isEmpty, "\(mark.unicodeScalars.map(\.value))")
+        }
+    }
+
+    @Test("a character on the list that carries a combining mark is not on the list, and a line break of two characters is")
+    func listedCharacterWithAMark() {
+        for follower in [" \u{0323}", "\"\u{0323}", ">\u{0301}"] {
+            #expect(links(LinkedText.attributed("see https://a.b" + follower + "x", repository: nil)).isEmpty, "\(follower.unicodeScalars.map(\.value))")
+        }
+        #expect(links(LinkedText.attributed("see https://a.b\r\nnext", repository: nil)) == ["https://a.b"])
+        #expect(links(LinkedText.attributed("see https://a.b \u{0323}", repository: nil)).isEmpty)
+    }
+
+    @Test("the allow-list after a host is white space, the end of the text, ASCII sentence punctuation and closing brackets, and no other ASCII character")
+    func asciiAfterAHost() {
+        let allowed = Set(" \t\n\r\u{0B}\u{0C}.,;:!?'\")]}>".unicodeScalars)
+        for value in UInt8(0)...127 {
+            let scalar = Unicode.Scalar(value)
+            #expect(LinkScanner.mayFollowAHost(scalar) == allowed.contains(scalar), "U+\(String(value, radix: 16))")
+        }
+        for follower in ["\"", ">", "}", " ", "\n"] {
+            #expect(links(LinkedText.attributed("see https://a.b" + follower + "x", repository: nil)) == ["https://a.b"], "\(follower.debugDescription)")
+        }
+        for follower in ["<", "{", "|", "\\", "^", "`"] {
+            #expect(links(LinkedText.attributed("see https://a.b" + follower + "x", repository: nil)).isEmpty, "\(follower.debugDescription)")
+        }
+    }
+
+    @Test("a host followed by the end of a sentence, a space or the end of the text is still a link, for http and https")
+    func hostOnlyBeforeAnEnd() {
+        #expect(links(LinkedText.attributed("see http://a.b.", repository: nil)) == ["http://a.b"])
+        #expect(links(LinkedText.attributed("see https://a.b. Next", repository: nil)) == ["https://a.b"])
+        #expect(links(LinkedText.attributed("see http://a.b, then", repository: nil)) == ["http://a.b"])
+        #expect(links(LinkedText.attributed("http://a.b", repository: nil)) == ["http://a.b"])
+        #expect(links(LinkedText.attributed("(http://a.b)", repository: nil)) == ["http://a.b"])
+        #expect(links(LinkedText.attributed("https://a.b\u{3000}next", repository: nil)) == ["https://a.b"])
     }
 
     /// A run as the Markdown parser makes it: its words, and the address when it is a link.
@@ -217,5 +285,12 @@ struct LinkedTextTests {
     func noLinks() {
         #expect(runs(LinkedText.attributed("nothing to open here", repository: nil)).count == 1)
         #expect(LinkedText.attributed("", repository: nil).characters.isEmpty)
+    }
+
+    @Test("the scanner's pattern compiles, so that the text is never left as one piece for want of it")
+    func patternCompiles() {
+        #expect(LinkScanner.expression != nil)
+        #expect(LinkScanner.pieces(in: "see https://example.com/a and #12", repository: nil).count > 1)
+        #expect(LinkScanner.pieces(in: "", repository: nil).isEmpty)
     }
 }

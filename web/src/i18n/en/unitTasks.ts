@@ -50,6 +50,7 @@ export const unitTasks = {
     noActivity: 'Nothing has happened in the last 6 hours.',
     activityCut: 'The last 6 hours hold more than the node gives at once, so the newest may be missing here.',
     activityUnavailable: 'The activity could not be read.',
+    activityNotReported: 'This team does not report activity.',
     event: {
       itemAdded: (who: string | undefined) => (who === undefined ? 'Added.' : `Added, for ${who}.`),
       statusChanged: (from: string, to: string) => `Went from ${from} to ${to}.`,
@@ -70,6 +71,9 @@ export const unitTasks = {
     noPullRequests: 'None',
     effectiveFromProject: (name: string) => `What counts now is the project’s “${name}”.`,
     cannotChange: '(This board cannot change it from here.)',
+    clearToProject: 'Clear it (take the project’s)',
+    clear: 'Clear it',
+    notHandedOut: 'Not handed out',
     aim: 'Aim',
     noAim: 'This project has no aim yet.',
     aimUnread: (reason: string) => `Could not read the aim: ${reason}`,

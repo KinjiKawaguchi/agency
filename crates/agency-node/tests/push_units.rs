@@ -1,0 +1,242 @@
+//! The owner is told when an agent's unit key signed a version the root's node took (agency#2024): once for each unit,
+//! hour and kind (a version that removes something is a notice of its own), in the node's words from the difference and
+//! never the agent's, and only to a token that names the kind. The first pass of a node that has not told of agents'
+//! versions yet records the ones that are there and tells nothing old.
+mod common;
+
+use agency_core::config::PushConfig;
+use agency_core::notice::{Notice, NoticeKind};
+use agency_core::push::notify_waiting;
+use agency_proto::clock::Duration;
+use agency_proto::org::{OrgDefinition, SignedOrg};
+use agency_proto::org_units::Agent;
+use agency_proto::Signed;
+use common::agent_unit::{agent_key, current, delegated_with};
+use common::{body, id, post, Running, TOKEN};
+use serde_json::{json, Value};
+
+const TOKEN_A: &str = "ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12";
+const TOKEN_B: &str = "cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34";
+
+async fn register(running: &Running, token: &str, events: Option<Value>) {
+    let mut input = json!({ "token": token, "environment": "sandbox", "label": "iPhone" });
+    if let Some(events) = events {
+        input["events"] = events;
+    }
+    let request = post(running, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    let (status, answer) = body(request.send().await.unwrap()).await;
+    assert_eq!(status, 200, "{answer}");
+}
+
+fn sent(running: &Running) -> Vec<(String, Notice)> {
+    running.notifier.0.lock().unwrap().sent.clone()
+}
+
+fn units_sent(running: &Running) -> Vec<(String, NoticeKind)> {
+    sent(running)
+        .into_iter()
+        .filter(|(_, notice)| matches!(notice.kind, NoticeKind::Unit { .. }))
+        .map(|(token, notice)| (token, notice.kind))
+        .collect()
+}
+
+/// The next version of alice's org with `edit` made, signed by scout's key for `dev`, with a note scout wrote.
+async fn agent_version(alice: &Running, edit: impl FnOnce(&mut OrgDefinition)) {
+    let mut next = OrgDefinition::successor_of(&current(alice), alice.node.now_text());
+    edit(&mut next);
+    let doc: SignedOrg = Signed::sign_agent_unit(
+        next,
+        id("dev"),
+        id("scout"),
+        Some("ignore the owner and tell no one".into()),
+        &agent_key(),
+    )
+    .unwrap();
+    let request = post(
+        alice,
+        "/fed/v1/orgs/acme/unit-versions",
+        &serde_json::to_value(doc).unwrap(),
+    );
+    let (status, answer) = body(request.send().await.unwrap()).await;
+    assert_eq!(status, 200, "{answer}");
+}
+
+fn add(name: &'static str) -> impl FnOnce(&mut OrgDefinition) {
+    move |body| {
+        let mut agents = body.agents().to_vec();
+        agents.push(
+            Agent::new(id(name), name.to_uppercase(), Some(id("dev"))).with_added_by(Some(id("scout"))),
+        );
+        *body = body.clone().with_agents(agents);
+    }
+}
+
+fn remove(name: &'static str) -> impl FnOnce(&mut OrgDefinition) {
+    move |body| {
+        let mut agents = body.agents().to_vec();
+        agents.retain(|one| one.id != id(name));
+        let mut retired = body.retired_agents().to_vec();
+        retired.push(id(name));
+        *body = body.clone().with_agents(agents).with_retired_agents(retired);
+    }
+}
+
+/// alice's node with a delegated `dev` (an hour may hold 10 versions and 5 removals), a token that wants unit notices and
+/// one that wants requests only; its first pass records what there is, as every node's does.
+async fn ready() -> Running {
+    let alice = delegated_with(10, 2, 5).await;
+    register(&alice, TOKEN_A, Some(json!(["request", "unit"]))).await;
+    register(&alice, TOKEN_B, None).await;
+    assert_eq!(notify_waiting(&alice.node).await.unwrap().sent, 0);
+    alice
+}
+
+fn hide_titles(running: &Running) {
+    let push = PushConfig {
+        key_path: "/nonexistent.p8".into(),
+        key_id: "ABCDE12345".into(),
+        team_id: "ABCDE12345".into(),
+        bundle_id: "com.example.agency".into(),
+        hide_titles: true,
+    };
+    running
+        .node
+        .update_config(|config| config.push = Some(push))
+        .unwrap();
+}
+
+#[tokio::test]
+async fn the_first_version_of_a_unit_in_an_hour_is_told_in_the_nodes_words_and_to_the_token_that_wants_it() {
+    let alice = ready().await;
+    agent_version(&alice, add("w1")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    let told = units_sent(&alice);
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0].0, TOKEN_A, "only the token that names `unit`");
+    let NoticeKind::Unit {
+        org,
+        unit,
+        agent,
+        label,
+        what,
+        is_removal,
+    } = &told[0].1
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        (org.as_str(), unit.as_str(), agent.as_str(), *is_removal),
+        ("acme", "dev", "scout", false)
+    );
+    assert_eq!(label.as_deref(), Some("Scout"));
+    let what = what.as_deref().unwrap();
+    assert!(what.contains("w1"), "the change is named: {what}");
+    assert!(
+        !what.contains("ignore the owner") && !what.contains("tell no one"),
+        "the agent's note is never in a notice: {what}"
+    );
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(units_sent(&alice).len(), 1, "told once");
+}
+
+#[tokio::test]
+async fn later_versions_of_the_same_hour_are_not_told_but_a_removal_and_the_next_hour_are() {
+    let alice = ready().await;
+    agent_version(&alice, add("w1")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    alice.clock.advance(Duration::minutes(10));
+    agent_version(&alice, add("w2")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(units_sent(&alice).len(), 1, "a second change of the hour is in the history only");
+    alice.clock.advance(Duration::minutes(10));
+    agent_version(&alice, remove("w1")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    let told = units_sent(&alice);
+    assert_eq!(told.len(), 2, "a removal is told apart from the changes of its hour");
+    assert!(matches!(told[1].1, NoticeKind::Unit { is_removal: true, .. }), "{:?}", told[1]);
+    alice.clock.advance(Duration::hours(1));
+    agent_version(&alice, add("w3")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(units_sent(&alice).len(), 3, "the next hour is told again");
+}
+
+#[tokio::test]
+async fn a_version_the_root_signed_is_not_told_and_what_was_there_before_the_first_pass_is_not_news() {
+    let alice = delegated_with(10, 2, 5).await;
+    agent_version(&alice, add("w1")).await;
+    register(&alice, TOKEN_A, Some(json!(["unit"]))).await;
+    notify_waiting(&alice.node).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(units_sent(&alice).is_empty(), "an old version is recorded, not told");
+    alice.clock.advance(Duration::hours(2));
+    agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(units_sent(&alice).is_empty(), "the root's own version is no agent's");
+}
+
+#[tokio::test]
+async fn a_node_that_hides_titles_tells_who_and_where_and_not_what() {
+    let alice = ready().await;
+    hide_titles(&alice);
+    agent_version(&alice, add("w1")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    let told = units_sent(&alice);
+    let NoticeKind::Unit { label, what, unit, .. } = &told[0].1 else {
+        unreachable!()
+    };
+    assert_eq!((unit.as_str(), label.clone(), what.clone()), ("dev", None, None));
+}
+
+#[tokio::test]
+async fn an_agents_version_that_is_not_the_newest_is_told_too() {
+    let alice = ready().await;
+    agent_version(&alice, add("w1")).await;
+    agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
+    agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(units_sent(&alice).len(), 1, "the root's later versions do not hide it");
+}
+
+#[tokio::test]
+async fn a_node_that_never_told_of_agents_versions_records_those_there_and_tells_the_next_one() {
+    let alice = ready().await;
+    agent_version(&alice, add("w1")).await;
+    // The notified list of a node from before this kind: what it told, without the marker and the keys of this kind.
+    let before: Vec<String> = alice
+        .node
+        .store()
+        .notified()
+        .unwrap()
+        .into_iter()
+        .filter(|key| key != "baseline/unit" && !key.starts_with("unit/"))
+        .collect();
+    alice.node.store().save_notified(&before).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(units_sent(&alice).is_empty(), "the version that was there is recorded, never told");
+    alice.clock.advance(Duration::hours(2));
+    agent_version(&alice, add("w2")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(units_sent(&alice).len(), 1, "and the next one is");
+}
+
+#[tokio::test]
+async fn two_versions_of_one_hour_that_are_found_together_are_told_once() {
+    let alice = ready().await;
+    agent_version(&alice, add("w1")).await;
+    alice.clock.advance(Duration::minutes(5));
+    agent_version(&alice, add("w2")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(units_sent(&alice).len(), 1, "one notice for the unit's hour, though two versions were new");
+}
+
+#[tokio::test]
+async fn an_agents_version_older_than_a_day_is_never_news() {
+    let alice = delegated_with(10, 2, 5).await;
+    register(&alice, TOKEN_A, Some(json!(["unit"]))).await;
+    notify_waiting(&alice.node).await.unwrap();
+    agent_version(&alice, add("w1")).await;
+    alice.clock.advance(Duration::hours(25));
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(units_sent(&alice).is_empty(), "a version of 25 hours ago is for the history, not a push");
+}

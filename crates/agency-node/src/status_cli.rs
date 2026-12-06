@@ -141,8 +141,13 @@ pub async fn status(node: &Node, data: &DataDir) {
             team.runtime.command.join(" "),
             agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
         );
-        if let Some(problem) = team.talk_problem() {
+        let doc = node.store().load_org(&team.org);
+        let definition = doc.as_ref().map(|doc| &doc.body);
+        if let Some(problem) = team.talk_problem(definition) {
             println!("  The owner's messages to its agents are off: {problem}");
+        }
+        if let Some(unread) = team.talk_overridden(definition) {
+            println!("  {unread}; take it out of config.json");
         }
     }
     warn_misplaced(node, |line| println!("{line}"));

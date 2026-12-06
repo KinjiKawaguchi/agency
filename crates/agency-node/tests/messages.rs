@@ -531,7 +531,7 @@ async fn a_wrong_talk_setting_turns_messages_off_for_that_team_only_and_the_node
             .node
             .hosted(&id("acme"), &id("app"))
             .unwrap()
-            .talk_problem()
+            .talk_problem(None)
             .unwrap();
         assert!(problem.contains(wanted), "{problem}");
         let error = accept_message(
@@ -570,9 +570,9 @@ fn a_team_that_says_nothing_of_talk_takes_hardware_keys_only() {
         agency_core::config::RuntimeCommand::of(vec!["/nonexistent".into()]),
     );
     assert_eq!(
-        team.talk_custody(),
+        team.talk_custody(None),
         Ok(vec![agency_proto::Custody::Hardware]),
         "absent means the default, not nothing"
     );
-    assert_eq!(team.talk_problem(), None);
+    assert_eq!(team.talk_problem(None), None);
 }

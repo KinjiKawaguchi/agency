@@ -36,7 +36,7 @@ class HostTalkScreenTest {
             compose.runOnIdle { assertFalse(model.talk.state.value.reading) }
             compose.onNodeWithText("Agents").assertExists()
             compose.onNodeWithText("Make a key?").assertDoesNotExist()
-            compose.onNodeWithText("Decisions").performClick()
+            compose.onNodeWithText("Inbox").performClick()
             compose.onNodeWithText("Make a key?").assertExists()
             compose.onNodeWithText("Talk").performClick()
             compose.runOnIdle { model.disconnect() }
