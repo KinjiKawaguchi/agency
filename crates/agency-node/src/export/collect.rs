@@ -47,7 +47,7 @@ pub fn version_files(chain: &[SignedOrg]) -> Result<Vec<ExportFile>> {
 
 /// The decisions this node kept for the org, oldest first.
 pub fn decisions(node: &Node, org: &Id) -> Result<ExportFile> {
-    let mut records = node.store().recent_decisions(usize::MAX);
+    let mut records = node.store().recent_decisions(usize::MAX)?;
     records.retain(|record| &record.org == org);
     records.reverse();
     ExportFile::json(DECISIONS_PATH, &records)

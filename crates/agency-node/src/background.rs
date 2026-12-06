@@ -2,6 +2,7 @@
 //! nodes hold (replicas, peers, definitions, held joins), telling the owner and guests what is new (push),
 //! delivering the outbox, and reading the conversations of the teams it runs (`conversation_reads`). A team node
 //! that does not answer slows only the first: notifications and queued decisions keep their pace.
+use crate::said_once::SaidOnce;
 use agency_adapters::logging::Logger;
 use agency_adapters::system::OutboxWake;
 use agency_core::invites::finish_joins;
@@ -59,9 +60,10 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
         retell,
     );
     crate::conversation_reads::start(node.clone(), logger.clone());
+    let said = Arc::new(SaidOnce::default());
     tokio::spawn(async move {
         loop {
-            tokio::spawn(outbox(node.clone(), logger.clone()));
+            tokio::spawn(outbox(node.clone(), logger.clone(), said.clone()));
             wake.wait(schedule.outbox).await;
         }
     });
@@ -135,9 +137,24 @@ async fn push(node: Arc<Node>, logger: Logger) {
     }
 }
 
-async fn outbox(node: Arc<Node>, logger: Logger) {
-    if let Err(error) = deliver_due(&node).await {
-        logger.warn("outbox", &format!("retrying the outbox failed: {error}"));
+/// One pass of the outbox. Passes run at every ring of the bell, so a failure that goes on (a file that cannot be read)
+/// is logged once, until a pass succeeds (`SaidOnce`).
+async fn outbox(node: Arc<Node>, logger: Logger, said: Arc<SaidOnce>) {
+    if let Some(line) = outbox_line(&said, &deliver_due(&node).await) {
+        logger.warn("outbox", &line);
+    }
+}
+
+/// The line a pass of the outbox logs: none when it succeeded, or when it failed as the pass before it did.
+fn outbox_line<T>(said: &SaidOnce, pass: &agency_core::Result<T>) -> Option<String> {
+    match pass {
+        Ok(_) => {
+            said.clear();
+            None
+        }
+        Err(error) => {
+            Some(format!("retrying the outbox failed: {error}")).filter(|line| said.is_new(line))
+        }
     }
 }
 
@@ -158,6 +175,29 @@ pub async fn prune_audit(node: Arc<Node>, logger: Logger) {
         logger.warn(
             "audit",
             &format!("dropping the old days of the decision record failed: {error}"),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_core::Error;
+
+    #[test]
+    fn a_failing_outbox_pass_is_logged_once_until_one_succeeds() {
+        let said = SaidOnce::default();
+        let failed = |why: &str| -> agency_core::Result<()> { Err(Error::internal(why)) };
+        let first = outbox_line(&said, &failed("outbox of this node could not be read"));
+        assert!(first.is_some_and(|line| line.contains("could not be read")));
+        assert_eq!(
+            outbox_line(&said, &failed("outbox of this node could not be read")),
+            None
+        );
+        assert_eq!(outbox_line(&said, &Ok(())), None, "a success says nothing");
+        assert!(
+            outbox_line(&said, &failed("outbox of this node could not be read")).is_some(),
+            "after a success the same failure is said again"
         );
     }
 }
