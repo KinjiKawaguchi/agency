@@ -45,6 +45,14 @@ class TheModuleInWhatQuintPrinted(unittest.TestCase):
 
 
 class ThePinnedApalache(unittest.TestCase):
+    def test_the_pinned_file_is_what_the_download_gives(self):
+        answer = mock.MagicMock()
+        answer.__enter__.return_value.read.return_value = b"the pinned file"
+        with mock.patch.object(lowering.urllib.request, "urlopen", return_value=answer) as opened, \
+             mock.patch.object(lowering, "APALACHE_SHA256", hashlib.sha256(b"the pinned file").hexdigest()):
+            self.assertEqual(lowering.fetch_apalache(), b"the pinned file")
+        opened.assert_called_once_with(lowering.APALACHE_URL)
+
     def test_a_download_that_is_not_the_pinned_file_is_refused(self):
         answer = mock.MagicMock()
         answer.__enter__.return_value.read.return_value = b"not apalache"
@@ -61,7 +69,7 @@ class ThePinnedApalache(unittest.TestCase):
             dist = lowering.apalache_dist(home)
             self.assertEqual(dist, home / f"apalache-dist-{lowering.APALACHE_VERSION}")
             self.assertTrue((dist / "apalache" / "bin" / "apalache-mc").exists())
-            lowering.apalache_dist(home)
+            self.assertEqual(lowering.apalache_dist(home), dist)
             self.assertEqual(fetched.call_count, 1)
 
     def test_a_directory_not_made_from_the_pinned_file_is_made_again(self):
@@ -74,8 +82,10 @@ class ThePinnedApalache(unittest.TestCase):
             (stale / "apalache" / "bin").mkdir(parents=True)
             (stale / "apalache" / "bin" / "apalache-mc").write_text("another program")
             (stale / lowering.PINNED_MARK).write_text("another hash")
+            (stale / "left over").write_text("from the other distribution")
             lowering.apalache_dist(home)
             self.assertEqual(fetched.call_count, 1)
+            self.assertFalse((stale / "left over").exists(), "what the other distribution left is still there")
             self.assertEqual((stale / "apalache" / "bin" / "apalache-mc").read_bytes(), b"#!/bin/sh\n")
 
     def test_a_vendored_module_that_is_not_the_one_in_the_distribution_is_named(self):
@@ -101,18 +111,33 @@ class ThePinnedApalache(unittest.TestCase):
 
 class TheCompile(unittest.TestCase):
     def lower_with(self, printed, code=0, error=""):
+        """What `lower` gives and the mocks it ran with, for a Quint that prints `printed`; `read` is the source it was given in its directory."""
+        read = []
+
+        def run(command, **kwargs):
+            read.append((pathlib.Path(kwargs["cwd"]) / "M.qnt").read_text())
+            return mock.Mock(stdout=printed, stderr=error, returncode=code)
+
         with tempfile.TemporaryDirectory() as work, \
              mock.patch.object(lowering, "QUINT", pathlib.Path("/bin/true")), \
-             mock.patch.object(lowering, "apalache_dist"), \
-             mock.patch.object(lowering.subprocess, "run", return_value=mock.Mock(stdout=printed, stderr=error, returncode=code)) as run:
+             mock.patch.object(lowering, "apalache_dist") as dist, \
+             mock.patch.object(lowering.subprocess, "run", side_effect=run) as called:
             module = lowering.lower("module M {}", "M", pathlib.Path(work))
-            return module, run
+            self.assertEqual(dist.call_args.args, (pathlib.Path(work),))
+        self.assertEqual(read, ["module M {}"])
+        return module, called
 
     def test_the_compiler_runs_with_the_pinned_apalache_home_and_no_other_environment(self):
         _, run = self.lower_with(PRINTED)
         environment = run.call_args.kwargs["env"]
         self.assertEqual(set(environment), {"PATH", "QUINT_HOME", "HOME"})
-        self.assertEqual(run.call_args.args[0][1:4], ["compile", "--target", "tlaplus"])
+        self.assertEqual(run.call_args.args[0][1:], ["compile", "--target", "tlaplus", "--main", "M", "M.qnt"])
+        keywords = run.call_args.kwargs
+        self.assertEqual((keywords["capture_output"], keywords["text"], keywords["check"], keywords["timeout"]), (True, True, False, 600))
+
+    def test_the_module_is_what_the_compiler_printed(self):
+        module, _ = self.lower_with(PRINTED)
+        self.assertEqual(module, lowering.module_of(PRINTED, "M"))
 
     def test_a_compile_that_downloads_anything_fails(self):
         with self.assertRaisesRegex(lowering.LoweringError, "downloaded something"):
@@ -121,6 +146,12 @@ class TheCompile(unittest.TestCase):
     def test_a_compile_that_fails_says_where(self):
         with self.assertRaisesRegex(lowering.LoweringError, "quint compile failed for M: .*type error"):
             self.lower_with("", code=1, error="type error\n")
+
+    def test_what_a_failed_compile_says_is_its_last_six_lines(self):
+        lines = "".join(f"line {number}\n" for number in range(1, 9))
+        with self.assertRaises(lowering.LoweringError) as caught:
+            self.lower_with("", code=1, error=lines)
+        self.assertTrue(str(caught.exception).endswith("line 3 | line 4 | line 5 | line 6 | line 7 | line 8"), str(caught.exception))
 
     def test_the_quint_of_the_lockfile_must_be_installed(self):
         with mock.patch.object(lowering, "QUINT", pathlib.Path("/no/such/quint")):

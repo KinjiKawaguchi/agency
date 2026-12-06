@@ -221,6 +221,53 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
         stale = lambda breaks: [{**breaks[0], "edits": [["no such text", "other"]]}] + breaks[1:]
         self.assertEqual(self.run_with_config("SeatLinks", lambda text: text, stale), 1)
 
+    def test_a_break_of_a_model_in_quint_that_does_not_compile_fails_and_the_model_still_runs(self):
+        def refusing_a_broken_source(source, name, _home):
+            if "Gone" in source:
+                raise check_tla.lowering.LoweringError("quint compile failed for the broken source")
+            return fake_lower(source, name, _home)
+
+        broken = {"invariant": "NoLiveLinkWithoutSeat", "break": "makeLink is gone", "edits": [["action makeLink", "action makeLinkGone"]]}
+        with mock.patch.object(check_tla.lowering, "lower", refusing_a_broken_source), \
+             mock.patch.object(check_tla, "source_of", lambda _dir, _name: ("action makeLink", True)), \
+             mock.patch.object(check_tla.json, "loads", lambda _text: [broken]):
+            failed, checks = check_tla.plan_model(check_tla.SPEC_ROOT / "seat-links", "SeatLinks", "SeatLinks", pathlib.Path("home"))
+        self.assertIn("SeatLinks: break 'makeLink is gone': quint compile failed for the broken source", failed)
+        self.assertEqual(len(checks), 1, "the model itself is still run")
+        self.assertIsNone(checks[0].one)
+
+    def test_a_model_in_tla_is_read_as_it_is(self):
+        source, is_quint = check_tla.source_of(check_tla.SPEC_ROOT / "key-move", "KeyMove")
+        self.assertFalse(is_quint)
+        self.assertEqual(source, (check_tla.SPEC_ROOT / "key-move" / "KeyMove.tla").read_text())
+        source, is_quint = check_tla.source_of(check_tla.SPEC_ROOT / "seat-links", "SeatLinks")
+        self.assertTrue(is_quint)
+
+    def test_the_vendored_modules_are_beside_the_module_of_every_run(self):
+        self.assertEqual(check_tla.VENDOR_DIR, check_tla.SPEC_ROOT / "vendor")
+        places = []
+
+        def recording_run(command, **kwargs):
+            places.append(sorted(path.name for path in pathlib.Path(kwargs["cwd"]).iterdir()))
+            return mock.Mock(stdout="", stderr="")
+
+        with mock.patch.object(check_tla.subprocess, "run", recording_run):
+            check_tla.tlc(pathlib.Path("tla2tools.jar"), 1, "M", "---- MODULE M ----\n====\n", "SPECIFICATION Spec\n")
+        self.assertEqual(places, [["Apalache.tla", "M.tla", "Variants.tla", "check.cfg", "tmp"]])
+
+    def test_the_vendored_modules_are_checked_only_when_a_model_in_quint_needs_them(self):
+        with tempfile.TemporaryDirectory() as work:
+            empty = pathlib.Path(work)
+            with mock.patch.object(check_tla, "SPEC_ROOT", empty), \
+                 mock.patch.object(check_tla.lowering, "apalache_dist", side_effect=AssertionError("fetched")):
+                self.assertEqual(check_tla.vendored_problems(empty), [])
+        with mock.patch.object(check_tla.lowering, "apalache_dist", return_value=pathlib.Path("dist")), \
+             mock.patch.object(check_tla.lowering, "check_vendored", return_value=["spec/vendor/Variants.tla is not the one"]):
+            self.assertEqual(check_tla.vendored_problems(pathlib.Path("home")), ["spec/vendor/Variants.tla is not the one"])
+        refusing = check_tla.lowering.LoweringError("not the pinned hash")
+        with mock.patch.object(check_tla.lowering, "apalache_dist", side_effect=refusing):
+            self.assertEqual(check_tla.vendored_problems(pathlib.Path("home")), ["not the pinned hash"])
+
     def test_a_model_in_quint_that_does_not_compile_fails_without_running_tlc(self):
         def refusing(_source, name, _home):
             raise check_tla.lowering.LoweringError(f"quint compile failed for {name}")
