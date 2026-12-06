@@ -101,3 +101,22 @@ extension UnitBudgetsStore {
         return entry.failure.map { .failed($0) } ?? .loading
     }
 }
+
+/// What the allocation region of a unit's 予算 tab holds.
+public enum UnitAllocationBody: Equatable, Sendable {
+    case loading
+    case allocation(UnitAllocation)
+    case failed(String)
+    case signInEnded
+}
+
+extension UnitBudgetsStore {
+    public func allocation(of unit: String, in tree: UnitTree, org: String) -> UnitAllocationBody {
+        if needsSignIn { return .signInEnded }
+        guard let entry = entries[org] else { return .loading }
+        if let answer = entry.answer {
+            return UnitAllocation.of(unit: unit, in: tree, budgets: answer).map { .allocation($0) } ?? .failed(Ja.UnitBudget.noRow)
+        }
+        return entry.failure.map { .failed($0) } ?? .loading
+    }
+}
