@@ -6,6 +6,7 @@ import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
 import { createApiClient } from '../api/client'
 import type { DecisionAnswer } from '../api/clientApi'
 import { createMockNode, MOCK_TOKEN } from './node'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const ANSWER: DecisionAnswer = { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: 'A request', text: 'Go.' }
 
@@ -13,7 +14,7 @@ async function nodeWithDevice() {
   const node = createMockNode()
   const api = createApiClient((request) => node.handle(request))
   const key = await deviceKeyOf(await generateKeyPair())
-  const asked = await api.requestDevice({ label: 'Laptop', publicKey: key.publicKey })
+  const asked = await api.calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
   node.addDeviceFromTerminal(asked.pairingCode)
   return { node, api, key, deviceId: asked.deviceId }
 }
@@ -26,17 +27,17 @@ describe('the mock node’s device routes', () => {
     const node = createMockNode()
     const api = createApiClient((request) => node.handle(request))
     const key = await deviceKeyOf(await generateKeyPair())
-    const asked = await api.requestDevice({ label: 'Laptop', publicKey: key.publicKey })
+    const asked = await api.calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: key.publicKey })
     expect(asked).toMatchObject({ pairingCode: key.pairingCode, deviceId: `d-${key.pairingCode.replaceAll('-', '')}` })
-    expect(await api.requestDevice({ label: 'Again', publicKey: key.publicKey })).toEqual(asked)
+    expect(await api.calls(deviceChangeCalls).requestDevice({ label: 'Again', publicKey: key.publicKey })).toEqual(asked)
     expect((await api.devices()).requests).toHaveLength(1)
   })
 
   it('refuses a request without a usable label or key', async () => {
     const api = createApiClient((request) => createMockNode().handle(request))
-    await expect(api.requestDevice({ label: ' ', publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' })).rejects.toThrow('label')
-    await expect(api.requestDevice({ label: 'x'.repeat(81), publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' })).rejects.toThrow('label')
-    await expect(api.requestDevice({ label: 'Laptop', publicKey: 'nope' })).rejects.toThrow('public key')
+    await expect(api.calls(deviceChangeCalls).requestDevice({ label: ' ', publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' })).rejects.toThrow('label')
+    await expect(api.calls(deviceChangeCalls).requestDevice({ label: 'x'.repeat(81), publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' })).rejects.toThrow('label')
+    await expect(api.calls(deviceChangeCalls).requestDevice({ label: 'Laptop', publicKey: 'nope' })).rejects.toThrow('public key')
   })
 
   it('accepts a decision signed by a device its org holds', async () => {
@@ -84,20 +85,20 @@ describe('the mock node’s device routes', () => {
     const node = createMockNode()
     const api = createApiClient((request) => node.handle(request))
     const first = await deviceKeyOf(await generateKeyPair())
-    const asked = await api.requestDevice({ label: 'First', publicKey: first.publicKey })
+    const asked = await api.calls(deviceChangeCalls).requestDevice({ label: 'First', publicKey: first.publicKey })
     const change = addChangeFor(asked, 'acme', 'alice', new Date())
-    await expect(api.submitDeviceChange(await signChange(first, asked.deviceId, change))).rejects.toThrow('terminal')
+    await expect(api.calls(deviceChangeCalls).submitDeviceChange(await signChange(first, asked.deviceId, change))).rejects.toThrow('terminal')
     expect((await api.devices()).orgs[0]?.devices).toEqual([])
   })
 
   it('adds a device when an existing one signs the change, and refuses a signature that does not match', async () => {
     const { api, key, deviceId } = await nodeWithDevice()
     const second = await deviceKeyOf(await generateKeyPair())
-    const asked = await api.requestDevice({ label: 'Phone', publicKey: second.publicKey })
+    const asked = await api.calls(deviceChangeCalls).requestDevice({ label: 'Phone', publicKey: second.publicKey })
     const change = addChangeFor(asked, 'acme', 'alice', new Date())
     const forged = await signChange(second, deviceId, change)
-    await expect(api.submitDeviceChange(forged)).rejects.toThrow('signature')
-    expect(await api.submitDeviceChange(await signChange(key, deviceId, change))).toEqual({ outcome: 'applied' })
+    await expect(api.calls(deviceChangeCalls).submitDeviceChange(forged)).rejects.toThrow('signature')
+    expect(await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(key, deviceId, change))).toEqual({ outcome: 'applied' })
     const list = await api.devices()
     expect(list.orgs[0]?.devices.map((one) => one.label)).toEqual(['Laptop', 'Phone'])
     expect(list.requests).toEqual([])
@@ -115,15 +116,15 @@ describe('the mock node’s device routes', () => {
       const node = createMockNode({ webPush: true, pushDevice })
       const api = createApiClient((request) => node.handle(request))
       const first = await deviceKeyOf(await generateKeyPair())
-      const asked = await api.requestDevice({ label: 'First', publicKey: first.publicKey })
+      const asked = await api.calls(deviceChangeCalls).requestDevice({ label: 'First', publicKey: first.publicKey })
       node.addDeviceFromTerminal(asked.pairingCode)
       const second = await deviceKeyOf(await generateKeyPair())
-      const phone = await api.requestDevice({ label: 'Phone', publicKey: second.publicKey })
-      await api.submitDeviceChange(await signChange(first, asked.deviceId, addChangeFor(phone, 'acme', 'alice', new Date())))
+      const phone = await api.calls(deviceChangeCalls).requestDevice({ label: 'Phone', publicKey: second.publicKey })
+      await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(first, asked.deviceId, addChangeFor(phone, 'acme', 'alice', new Date())))
       // A node that does not tie registrations refuses the field, so it is registered without one and nothing is tied.
       await api.registerPushSubscription({ endpoint: 'https://push.example.com/a', p256dh: 'P'.repeat(87), auth: 'A'.repeat(22), label: 'Phone', ...(pushDevice ? { device: phone.deviceId } : {}) })
       expect(node.pushSubscriptions()).toHaveLength(1)
-      await api.submitDeviceChange(await signChange(first, asked.deviceId, removeChangeFor('acme', 'alice', phone.deviceId, new Date())))
+      await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(first, asked.deviceId, removeChangeFor('acme', 'alice', phone.deviceId, new Date())))
       expect(node.pushSubscriptions(), `pushDevice ${pushDevice}`).toHaveLength(pushDevice ? 0 : 1)
     }
   })

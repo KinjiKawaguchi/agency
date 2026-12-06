@@ -7,10 +7,11 @@ import { DEVICES_KEY, TEAM_KEY } from '../api/queries'
 import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const askFrom = async (node: ReturnType<typeof createMockNode>, label: string) => {
   const key = await deviceKeyOf(await generateKeyPair())
-  await createApiClient((request) => node.handle(request)).requestDevice({ label, publicKey: key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label, publicKey: key.publicKey })
 }
 
 describe('what is new, said in the page', () => {
