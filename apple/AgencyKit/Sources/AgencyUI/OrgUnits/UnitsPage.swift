@@ -22,6 +22,8 @@ struct UnitsPage: View {
     let onSignInAgain: () -> Void
     /// Opens a request of the viewer in the inbox, by its desk key: the link on the page of a member who waits for their answer.
     var onOpenRequest: (String) -> Void = { _ in }
+    /// Opens the inbox on every team: the link on the owner's own page, of the requests that wait for their answer.
+    var onOpenInbox: () -> Void = {}
     /// The unit a link names (the router's), until this page has taken it.
     private let toOpen: Binding<UnitRoute?>
 
@@ -43,9 +45,10 @@ struct UnitsPage: View {
     ///   - toOpen: the unit a link names, which this page chooses (with its org) and then lets go of; `nil` names none.
     init(
         store: OrgChartStore, tickets: TicketsStore, outcomes: OutcomesStore? = nil, talk: TalkEntry? = nil, selected: String? = nil, tab: UnitTab? = nil, toOpen: Binding<UnitRoute?> = .constant(nil),
-        onOpenRequest: @escaping (String) -> Void = { _ in }, onSignInAgain: @escaping () -> Void
+        onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
+        self.onOpenInbox = onOpenInbox
         self.store = store
         self.tickets = tickets
         self.outcomes = outcomes
@@ -134,7 +137,7 @@ struct UnitsPage: View {
             split(
                 UnitTreeView(
                     tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org),
-                    onSelect: { selected = $0 },
+                    onSelect: { opened = nil; selected = $0 },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
                     onOpenMember: { opened = OpenedMember(id: $0.member.id, place: $0.place) },
@@ -225,7 +228,8 @@ struct UnitsPage: View {
                 opened = nil
                 if let from { selected = from.id }
             },
-            onTalk: { self.open($0) }, onOpenRequest: onOpenRequest
+            onTalk: { self.open($0) }, now: page.map { MemberNow.of($0, in: chart, reads: store.teamReads(of: org)) },
+            onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox
         )
         .navigationTitle(member?.label ?? Ja.OrgUnits.Page.back)
     }

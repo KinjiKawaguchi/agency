@@ -22,12 +22,12 @@ struct MemberPageSnapshotTests {
     }
 
     /// The page in a hosted window (a ScrollView is not drawn by `ImageRenderer`), and the picture of it.
-    private func hosted(_ name: String, _ page: MemberPage?, scheme: ColorScheme, width: CGFloat) -> NSBitmapImageRep {
-        let root = MemberPageView(page: page, backUnit: unit, talk: nil, onBack: {}, onTalk: { _ in }, onOpenRequest: { _ in })
-            .frame(width: width, height: 220, alignment: .topLeading).background(scheme == .dark ? Color(white: 0.08) : Color.white)
+    private func hosted(_ name: String, _ page: MemberPage?, now: MemberNow? = nil, scheme: ColorScheme, width: CGFloat) -> NSBitmapImageRep {
+        let root = MemberPageView(page: page, backUnit: unit, talk: nil, onBack: {}, onTalk: { _ in }, now: now, onOpenRequest: { _ in })
+            .frame(width: width, height: 340, alignment: .topLeading).background(scheme == .dark ? Color(white: 0.08) : Color.white)
         let host = NSHostingView(rootView: root)
         host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-        host.frame = CGRect(x: 0, y: 0, width: width, height: 220)
+        host.frame = CGRect(x: 0, y: 0, width: width, height: 340)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
         window.appearance = host.appearance
         window.contentView = host
@@ -45,10 +45,10 @@ struct MemberPageSnapshotTests {
     }
 
     /// Whether anything other than the panel's own colour is drawn in the top rows: the way back, the name, the kind.
-    private func isDrawn(_ rep: NSBitmapImageRep) -> Bool {
+    private func isDrawn(_ rep: NSBitmapImageRep, rows: Int = 200) -> Bool {
         let background = rep.colorAt(x: rep.pixelsWide - 5, y: rep.pixelsHigh - 5)?.usingColorSpace(.sRGB)
         for x in stride(from: 0, to: min(rep.pixelsWide, 600), by: 2) {
-            for y in 0..<min(rep.pixelsHigh, 200) {
+            for y in 0..<min(rep.pixelsHigh, rows) {
                 guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), let background else { continue }
                 if abs(color.redComponent - background.redComponent) + abs(color.greenComponent - background.greenComponent) + abs(color.blueComponent - background.blueComponent) > 0.1 { return true }
             }
@@ -75,6 +75,27 @@ struct MemberPageSnapshotTests {
             for width in Self.widths {
                 for (name, member) in cases {
                     #expect(isDrawn(hosted(name, member, scheme: scheme, width: width)), "\(name) is drawn (\(scheme), \(Int(width)))")
+                }
+            }
+        }
+    }
+
+    @Test("the viewer's own page says what waits for their answer, by team, with the way to the inbox; a loading read is a bar; a member with no state says why")
+    func now() {
+        let owner = ChartMember(id: "alice", label: "Alice", kind: .person, unit: "app", team: "app")
+        let own = page(owner, head: MemberPage.Head(word: .idle, since: nil))
+        let known = WaitingOnYou.known(perTeam: [.init(team: "App", count: 2), .init(team: "Docs", count: 1)], unread: ["Site"])
+        let cases: [(String, MemberPage, MemberNow)] = [
+            ("now-waiting", own, MemberNow(isViewer: true, waiting: known, unknown: nil)),
+            ("now-none", own, MemberNow(isViewer: true, waiting: .known(perTeam: [], unread: []), unknown: nil)),
+            ("now-loading", own, MemberNow(isViewer: true, waiting: .loading, unknown: nil)),
+            ("now-unreadable", page(lead, head: nil), MemberNow(isViewer: false, waiting: nil, unknown: .unreadable)),
+            ("now-team-failed", page(lead, head: nil), MemberNow(isViewer: false, waiting: nil, unknown: .teamFailed)),
+        ]
+        for scheme in Self.schemes {
+            for width in Self.widths {
+                for (name, member, now) in cases {
+                    #expect(isDrawn(hosted(name, member, now: now, scheme: scheme, width: width), rows: 300), "\(name) is drawn (\(scheme), \(Int(width)))")
                 }
             }
         }
