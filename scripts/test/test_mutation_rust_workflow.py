@@ -81,12 +81,19 @@ class MutationRustWorkflow(unittest.TestCase):
         self.assertEqual(shard_env['MUTANTS_MINUTES'], 38)
 
     def test_the_plan_and_the_shards_are_set_up_alike_and_both_leave_out_the_trains(self) -> None:
-        for name in ('plan', 'mutation-rust'):
-            with self.subTest(job=name):
-                self.assertEqual(self.jobs[name]['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+        self.assertEqual(self.jobs['plan']['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
+        self.assertEqual(self.jobs['mutation-rust']['if'], "${{ inputs.shards && !startsWith(github.head_ref, 'train/') }}")
         plan_steps = [step.get('uses', '').split('@')[0] for step in self.jobs['plan']['steps']]
         shard_steps = [step.get('uses', '').split('@')[0] for step in self.jobs['mutation-rust']['steps']]
         self.assertEqual([step for step in shard_steps if step], [step for step in plan_steps if step], 'the plan counts mutants as the shards will take them')
+
+    def test_a_pull_request_runs_no_shards_and_the_shards_stay_for_another_caller(self) -> None:
+        # Three runners cannot serve the shards of every pull request in the time of one (agency#3083): pr-advisory.yml gives `shards: false`.
+        call = yaml.safe_load((ROOT / '.github' / 'workflows' / 'pr-advisory.yml').read_text())['jobs']['area-mutation-rust']
+        self.assertEqual(call['with'], {'shards': False})
+        declared = yaml.safe_load((ROOT / '.github' / 'workflows' / 'mutation-rust.yml').read_text())[True]['workflow_call']['inputs']['shards']
+        self.assertEqual((declared['type'], declared['default']), ('boolean', True))
+        self.assertNotIn('inputs.shards', self.jobs['client-protocol'].get('if', ''), 'the protocol crate is judged for a pull request')
 
     def test_the_plans_check_is_advisory_by_the_name_the_file_lists(self) -> None:
         listed = [line.strip() for line in ADVISORY.read_text().splitlines() if line.strip() and not line.strip().startswith('#')]
