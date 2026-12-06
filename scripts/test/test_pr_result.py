@@ -221,7 +221,7 @@ class PrYml(unittest.TestCase):
         cls.jobs = cls.document['jobs']
 
     def test_every_area_of_the_script_has_a_job_that_calls_its_workflow_when_picked(self) -> None:
-        for area, jobs in {**RESULT.AREA_JOBS, **RESULT.ADVISORY_AREA_JOBS}.items():
+        for area, jobs in RESULT.AREA_JOBS.items():
             self.assertEqual(self.jobs['changes']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
             for job in jobs:
                 with self.subTest(area=area, job=job):
@@ -233,7 +233,7 @@ class PrYml(unittest.TestCase):
 
     def test_no_area_job_is_missing_from_the_script_or_from_what_pr_result_waits_for(self) -> None:
         area_jobs = {name for name in self.jobs if name.startswith('area-')}
-        self.assertEqual(area_jobs, RESULT.JUDGED_JOBS | RESULT.ADVISORY_JOBS)
+        self.assertEqual(area_jobs, RESULT.JUDGED_JOBS, 'the areas that report beside it are not in this run: they would hold it open')
         self.assertEqual(set(self.jobs['pr-result']['needs']), {'changes'} | RESULT.JUDGED_JOBS, 'it waits for what it judges and for nothing else')
 
     def test_every_workflow_the_entry_calls_can_be_called(self) -> None:
@@ -470,6 +470,53 @@ class TheRunByHand(unittest.TestCase):
         found = re.search(r"grep -qE '\^(test/keep-data-v\S+)\$'", text)
         self.assertIsNotNone(found)
         self.assertEqual('refs/heads/' + found.group(1), RESULT.DISPATCH_REF.pattern)
+
+
+class PrAdvisoryYml(unittest.TestCase):
+    """pr-advisory.yml holds the areas that report beside pr-result, so that pr.yml ends at pr-result and a mutation job never keeps its group."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.document = yaml.safe_load((PR_YML.parent / 'pr-advisory.yml').read_text())
+        cls.jobs = cls.document['jobs']
+        cls.pr = yaml.safe_load(PR_YML.read_text())['jobs']
+
+    def test_every_advisory_area_has_a_job_that_calls_its_workflow_when_picked(self) -> None:
+        for area, jobs in RESULT.ADVISORY_AREA_JOBS.items():
+            self.assertEqual(self.jobs['pick-advisory']['outputs'][area], f'${{{{ steps.pick.outputs.{area} }}}}')
+            for job in jobs:
+                with self.subTest(area=area, job=job):
+                    self.assertEqual(self.jobs[job]['needs'], 'pick-advisory')
+                    self.assertEqual(self.jobs[job]['if'], f"needs.pick-advisory.outputs.{area} == 'true'")
+                    self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
+                    self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'})
+                    self.assertNotIn(job, self.pr, 'a job of pr.yml would hold its run open for the half hour the mutants take')
+
+    def test_the_jobs_are_the_advisory_ones_and_the_picker(self) -> None:
+        self.assertEqual(set(self.jobs), {'pick-advisory'} | RESULT.ADVISORY_JOBS)
+        for area in RESULT.ADVISORY_AREA_JOBS:
+            self.assertNotIn(area, self.pr['changes']['outputs'], 'pr.yml does not pick what it does not run')
+
+    def test_the_picker_is_pr_ymls_step_for_step(self) -> None:
+        mine = next(step for step in self.jobs['pick-advisory']['steps'] if step.get('id') == 'pick')
+        theirs = next(step for step in self.pr['changes']['steps'] if step.get('id') == 'pick')
+        self.assertIn('git show "HEAD^1:scripts/ci/pick-checks.py"', mine['run'])
+        pull_request_branch = theirs['run'].split('\nelse\n', 1)[1].rsplit('\nfi', 1)[0]
+        self.assertEqual(mine['run'].split('set -o pipefail\n', 1)[1].strip(), '\n'.join(line.strip() for line in pull_request_branch.splitlines()))
+        self.assertEqual(mine['env'], {name: value for name, value in theirs['env'].items() if name in ('BASE_SHA', 'HEAD_SHA')})
+        self.assertEqual(self.jobs['pick-advisory']['steps'][0], self.pr['changes']['steps'][0], 'the same checkout')
+        self.assertEqual(self.jobs['pick-advisory']['runs-on'], self.pr['changes']['runs-on'])
+        self.assertEqual(self.jobs['pick-advisory']['if'], self.pr['changes']['if'])
+
+    def test_a_push_cancels_the_run_and_an_edit_of_the_title_or_body_neither_waits_nor_cancels(self) -> None:
+        concurrency = self.document['concurrency']
+        self.assertIs(concurrency['cancel-in-progress'], True)
+        self.assertIn("github.event.action == 'edited' && !github.event.changes.base && '-edit'", concurrency['group'])
+        self.assertTrue(concurrency['group'].startswith('pr-advisory-${{ github.event.pull_request.number }}'))
+
+    def test_it_listens_to_pull_requests_only_and_no_job_takes_a_secret_or_a_write(self) -> None:
+        self.assertEqual(set(self.document[True]), {'pull_request'})
+        self.assertEqual(self.document['permissions'], {'contents': 'read'})
 
 
 if __name__ == '__main__':

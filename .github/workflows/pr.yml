@@ -4,9 +4,9 @@ name: pr
 # reusable workflow, and `pr-result` says whether every area that was picked passed and whether the title is one a release can be made from.
 # pr-result is the one check the ruleset requires. This is the only workflow that runs the checks pr-result stands for on a pull request: the
 # others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
-# scripts/test/test_called_workflows.py lists them. The mutation area reports beside pr-result and is not waited for
-# (.github/advisory-checks); the proof areas are counted (agency#2013). merge_group is not listened to (no queue is used: the merge daemon's
-# trains are pull requests).
+# scripts/test/test_called_workflows.py lists them. The checks that report beside pr-result (the mutants, the macOS tests) are pr-advisory.yml's: this run
+# ends at pr-result, and a run of the next push or edit never waits for a mutation job (.github/advisory-checks); the proof areas
+# are counted (agency#2013). merge_group is not listened to (no queue is used: the merge daemon's trains are pull requests).
 #
 # A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
 # (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
@@ -50,10 +50,7 @@ jobs:
       android-protocol: ${{ steps.pick.outputs.android-protocol }}
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
-      desktop-mutants: ${{ steps.pick.outputs.desktop-mutants }}
-      mutation: ${{ steps.pick.outputs.mutation }}
       proofs: ${{ steps.pick.outputs.proofs }}
-      macos: ${{ steps.pick.outputs.macos }}
       apple-build: ${{ steps.pick.outputs.apple-build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -149,24 +146,6 @@ jobs:
     if: needs.changes.outputs.desktop-words == 'true'
     uses: ./.github/workflows/desktop-words.yml
 
-  # The desktop's deciding-line mutants (desktop-mutants.yml): advisory, picked by a change to the desktop's code or to the mutant scripts.
-  area-desktop-mutants:
-    needs: changes
-    if: needs.changes.outputs.desktop-mutants == 'true'
-    uses: ./.github/workflows/desktop-mutants.yml
-
-  # The mutants and the macOS tests report and do not judge: pr-result does not wait for them (they take longest, or wait for a macOS runner) and does not
-  # look at them. The mutation workflows skip a train branch themselves, and a red one is read by whoever reads the checks.
-  area-mutation-rust:
-    needs: changes
-    if: needs.changes.outputs.mutation == 'true'
-    uses: ./.github/workflows/mutation-rust.yml
-
-  area-mutation-web:
-    needs: changes
-    if: needs.changes.outputs.mutation == 'true'
-    uses: ./.github/workflows/mutation-web.yml
-
   # The proofs of a change that picks them (the protocol crate, the TLA+ model and the code it stands for) are counted by pr-result (agency#2013).
   area-proofs-kani:
     needs: changes
@@ -177,12 +156,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
     uses: ./.github/workflows/tla-model.yml
-
-  # The Rust tests on macOS, for the code that only macOS compiles (macos.yml).
-  area-macos:
-    needs: changes
-    if: needs.changes.outputs.macos == 'true'
-    uses: ./.github/workflows/macos.yml
 
   # The Mac app and the iPhone app built with Xcode (apple-build.yml), judged by pr-result (agency#2668).
   area-apple-build:
