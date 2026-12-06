@@ -35,6 +35,7 @@ struct UnitTreeGuardTests {
         ("UnitBudgetTab.swift", "switch budgets.body(of: unit, in: org) {", "the tab draws what the store says of this unit in this org, never an amount of its own"),
         ("UnitBudgetTab.swift", "let rows = UnitSpend.breakdown(of: unit, in: tree, readings: readings)", "the breakdown is the model's: the unit itself and the units directly below it"),
         ("UnitBudgetTab.swift", "if total.differentWeeks == nil, !rows.isEmpty {", "amounts of different weeks are never drawn as shares of one total"),
+        ("UnitBudgetTab.swift", "if !tree.childrenOf(unit).isEmpty, budgets.access(of: org) != .none {", "the allocation is drawn only for a unit with units below it, and only where the node gives the units' budgets"),
         ("UnitBudgetTab.swift", "switch budgets.allocation(of: unit, in: tree, org: org) {", "the split among the units below is the model's, from the node's answer"),
         ("UnitAllocationView.swift", "if allocation.isExceeded, let cap = allocation.cap {", "more given than the unit has is told in a notice, in the node's word, and nothing is refused"),
         ("UnitBudgetTab.swift", "case .loading: UnitBudgetLoading()", "the amounts are bars while the first read is awaited"),
