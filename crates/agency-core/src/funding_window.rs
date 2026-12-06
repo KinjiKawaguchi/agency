@@ -48,6 +48,7 @@ pub fn forecast_window(window: &UsageWindow, now: OffsetDateTime) -> Option<Wind
     Some(WindowForecast {
         projected_at_reset: projected.round() as u32,
         full_at: full_at.flatten(),
+        has_pace: Some(has_pace),
         status,
     })
 }
