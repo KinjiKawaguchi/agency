@@ -262,6 +262,8 @@ mentions "only https" "--proto =https" "$(cat "$work/curl.log")"
 # A sha256sum that reads the whole list it is given, as the real one does, keeps it, and says every file in it matches.
 printf '#!/bin/sh\ncat >> "%s"\nexit 0\n' "$work/sha256sum.list" > "$work/shims/sha256sum"
 chmod +x "$work/shims/sha256sum"
+(set -o pipefail; head -c 1000000 /dev/zero | "$work/shims/sha256sum") || fail "the sha256sum shim leaves its input unread"
+rm -f "$work/sha256sum.list"
 fetch FAKE_BODY="a tool"
 expect "a download that matches its pin is kept" "$status" 0
 pins="$(sed -n 's/^tool_sha256=\(.*\)$/\1  appimagetool/p; s/^runtime_sha256=\(.*\)$/\1  runtime-x86_64/p' "$src/fetch-appimage-tools.sh")"

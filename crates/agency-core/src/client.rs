@@ -16,9 +16,10 @@ use crate::views::{
 use agency_proto::client::{
     home_node_origin, AccountRef, DecisionEntry, DecisionLog, DecisionOutcome, DecisionResult,
     DecisionState, Funding, HomeNode, Me, OrgRef, SignedDecisionInput, SnapshotSource,
-    StartedRecovery, TeamLocation, TeamRef, TeamSnapshot, MAX_NOTE,
+    StartedRecovery, TeamLocation, TeamRef, TeamSnapshot, UsageWindow, MAX_NOTE,
 };
 use agency_proto::clock;
+use agency_proto::evaluation::is_repository;
 use agency_proto::org::{SignedOrg, TeamPlace};
 use agency_proto::view::AnswersFor;
 use agency_proto::{Id, OrgDefinition, Person, PublicKey, TeamView, Timestamp};
@@ -59,13 +60,49 @@ pub(crate) fn team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person
         label: place.label.clone(),
         location,
         viewer,
+        repository: None,
     }
+}
+
+/// The team as the node's owner reads it: `team_ref` and the repository a client links a bare `#123` to. A guest's
+/// `Me` is built with `team_ref` alone, since a repository's name is the owner's to give out.
+fn owner_team_ref(node: &Node, org: &Id, place: &TeamPlace, person: &Person) -> TeamRef {
+    TeamRef {
+        repository: node
+            .hosted(org, &place.id)
+            .and_then(|hosted| repository_of(&hosted)),
+        ..team_ref(node, org, place, person)
+    }
+}
+
+/// The repository a client links a bare `#123` to: the team's only one, on github.com. A team with none or several has no
+/// such repository, one on a GitHub Enterprise Server is not on the host a client links to, and a name not written
+/// `owner/name` (a typo in the configuration) is not one a client can link.
+fn repository_of(team: &crate::config::HostedTeam) -> Option<String> {
+    let site = team.delivery_source()?;
+    match site.repos.as_slice() {
+        [only] if site.host.is_none() && is_linkable(only) => Some(only.clone()),
+        _ => None,
+    }
+}
+
+/// Whether a client can build a link from `name`: written `owner/name` as the configuration's own check has it, and
+/// neither part a path step (`..` would send the link somewhere else on the host).
+fn is_linkable(name: &str) -> bool {
+    is_repository(name) && !name.split('/').any(|part| matches!(part, "." | ".."))
 }
 
 fn funding(node: &Node) -> Vec<Funding> {
     let sources = node.config().funding;
     let funded = sources.into_iter().map(|source| {
         let (windows, read_at) = node.funding().usage(&source);
+        let windows = windows
+            .into_iter()
+            .map(|window| UsageWindow {
+                forecast: crate::funding_window::forecast_window(&window, node.now()),
+                ..window
+            })
+            .collect();
         Funding {
             id: source.id,
             label: source.label,
@@ -90,7 +127,7 @@ pub fn me(node: &Node) -> Me {
         let teams = doc
             .body
             .teams()
-            .map(|place| team_ref(node, &doc.body.org, &place, &person))
+            .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
             .collect();
         Some(OrgRef {
             id: doc.body.org.clone(),
