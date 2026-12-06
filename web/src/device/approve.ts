@@ -1,4 +1,4 @@
-import type { ApiClient } from '../api/client'
+import type { DeviceChangeCalls } from '../api/calls/deviceChanges'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
 import { answerOf } from '../rootchange/changes'
 import { addChangeFor, signChange } from './changes'
@@ -34,7 +34,7 @@ export function approvalPlanOf(list: DeviceList, request: DeviceRequest, signerK
  * cannot say, whoever calls this and whatever the screen shows.
  */
 export async function approveRequest(input: {
-  api: Pick<ApiClient, 'submitDeviceChange'>
+  api: Pick<DeviceChangeCalls, 'submitDeviceChange'>
   request: DeviceRequest
   deviceKey: DeviceKey
   list: DeviceList

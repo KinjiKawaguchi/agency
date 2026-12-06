@@ -16,7 +16,7 @@ describe('the calls of the features', () => {
   it('are the shell’s alone: the calls of a page that loads on demand are made with `api.calls(module)` by that page, so that they are not in the script every page loads', () => {
     // A call added to this list is in the first script: add it only for a feature that script itself makes calls of (the notices, the outbox, the device the page runs on, telemetry).
     expect(Object.keys(featureCalls(transport)).sort()).toEqual(
-      ['conversation', 'conversations', 'devices', 'pushSubscriptions', 'pushTokens', 'registerPushSubscription', 'registerPushToken', 'removePushSubscription', 'removePushToken', 'reportTelemetry', 'requestDevice', 'sendMessage', 'submitDeviceChange', 'vapidKey'].sort(),
+      ['conversation', 'conversations', 'devices', 'registerPushSubscription', 'registerPushToken', 'removePushSubscription', 'reportTelemetry', 'sendMessage', 'vapidKey'].sort(),
     )
   })
 

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 import '../i18n/areas/all'
+import { keyLoadsEnded } from '../device/useDeviceKey'
 import { MOCK_TOKEN } from '../mock/node'
 import { failedAttempt, pageOf } from './failedAttempt'
 import { installShiftedClock } from './shiftedClock'
@@ -25,10 +26,12 @@ beforeEach(() => {
   document.head.append(meta)
 })
 
-afterEach(() => {
+afterEach(async () => {
   if (!hasPage) return
   document.head.querySelector('meta[name="agency-token"]')?.remove()
   cleanup()
+  // A device key still being made notes itself in the storage when it is done: the storage is cleared after that, not before, so that no test starts with a note of the last one's.
+  await keyLoadsEnded()
   window.localStorage.clear()
   window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')

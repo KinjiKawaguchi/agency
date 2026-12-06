@@ -18,6 +18,7 @@ import { queuedCount } from './queuedCount'
 import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from './removal'
 import { useReplaceDeviceKey } from './useDeviceKey'
 import '../i18n/areas/devicesPage'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure))
 
@@ -103,7 +104,7 @@ function Confirmation({ device, plan, ownKey, onDone, onCancel }: Pick<Props, 'd
       const waiting: string[] = []
       for (const { org, deviceId, signerId } of fresh.signedIn) {
         if (signerId === undefined) continue
-        const result = await api.submitDeviceChange(await signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())))
+        const result = await api.calls(deviceChangeCalls).submitDeviceChange(await signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())))
         const answer = answerOf(result)
         if (answer.status !== 'done') waiting.push(answer.status === 'pending' ? pendingWords : answer.message)
       }

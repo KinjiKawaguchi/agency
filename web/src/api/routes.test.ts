@@ -11,6 +11,8 @@ import { metricsCalls } from './calls/metrics'
 import { outcomesCalls } from './calls/outcomes'
 import { ticketsCalls } from './calls/tickets'
 import { usageCalls } from './calls/usage'
+import { destinationCalls } from './calls/destinations'
+import { deviceChangeCalls } from './calls/deviceChanges'
 
 describe('the target of a route template', () => {
   it('builds the path from the template, each value as one path segment, and keeps the template for what is reported', () => {
@@ -112,14 +114,14 @@ describe('what each call of the client asks the node for', () => {
     ['decisions', (api) => api.decisions(10), 'GET /api/decisions?limit=10'],
     ['registerPushToken', (api) => api.registerPushToken({ token: 'ab', environment: 'sandbox', label: 'x' }), 'POST /api/push/tokens'],
     ['vapidKey', (api) => api.vapidKey(), 'GET /api/push/vapid'],
-    ['pushSubscriptions', (api) => api.pushSubscriptions(), 'GET /api/push/subscriptions'],
+    ['pushSubscriptions', (api) => api.calls(destinationCalls).pushSubscriptions(), 'GET /api/push/subscriptions'],
     ['registerPushSubscription', (api) => api.registerPushSubscription({ endpoint: 'https://p.example/x', p256dh: 'a', auth: 'b', label: 'x' }), 'POST /api/push/subscriptions'],
     ['removePushSubscription', (api) => api.removePushSubscription('a b'), 'DELETE /api/push/subscriptions/a%20b'],
     ['devices', (api) => api.devices(), 'GET /api/devices'],
-    ['requestDevice', (api) => api.requestDevice({ label: 'x', publicKey: 'k' } as never), 'POST /api/devices/requests'],
+    ['requestDevice', (api) => api.calls(deviceChangeCalls).requestDevice({ label: 'x', publicKey: 'k' } as never), 'POST /api/devices/requests'],
     ['claimState', (api) => api.calls(claimCalls).claimState(), 'GET /api/claim'],
     ['about', (api) => api.about(), 'GET /api/about'],
-    ['removePushToken', (api) => api.removePushToken('0123456789abcdef'), 'DELETE /api/push/tokens/0123456789abcdef'],
+    ['removePushToken', (api) => api.calls(destinationCalls).removePushToken('0123456789abcdef'), 'DELETE /api/push/tokens/0123456789abcdef'],
   ]
   it.each(cases)('%s', async (_name, call, expected) => {
     expect(await asked(call)).toBe(expected)

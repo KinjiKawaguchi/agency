@@ -1,8 +1,8 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useApi } from '../../../api/context'
 import { meQuery } from '../../../api/queries'
+import { completeOf } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { TokenSection } from '../../../usage/TokenUsage'
 import '../../../theme/flat.css'
 
@@ -15,8 +15,9 @@ const FIRST_PERIOD = 14
  */
 export default function TokenUse({ org, teams }: { org: string; teams: ReadonlyArray<{ id: string; label: string }> }) {
   const [days, setDays] = useState<number>(FIRST_PERIOD)
-  const me = useQuery(meQuery(useApi()))
-  const readable = new Set(me.data?.orgs.find((one) => one.id === org)?.teams.map((one) => one.id))
+  // A team is listed once the node has said which are the viewer's: none is drawn before, and none when it could not say.
+  const me = completeOf(useRead(meQuery(useApi())))
+  const readable = new Set(me?.orgs.find((one) => one.id === org)?.teams.map((one) => one.id))
   return (
     <>
       {teams.filter((one) => readable.has(one.id)).map((one) => (
