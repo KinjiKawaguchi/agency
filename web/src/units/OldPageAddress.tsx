@@ -1,9 +1,9 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { Navigate } from '@tanstack/react-router'
 import { useApi } from '../api/context'
 import type { OrgChart } from '../api/clientApi'
 import { meQuery, orgChartQuery } from '../api/queries'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import type { UnitTab } from './unitTabs'
 
@@ -26,9 +26,9 @@ function Waiting() {
 /** The unit page of the org's top unit, at `tab`, once the chart has answered; the org's tree, at `tab`, when it has no one top or could not be read. */
 function ToTopUnit({ org, tab }: { org: string; tab: UnitTab }) {
   const api = useApi()
-  const chart = useQuery(orgChartQuery(api, org))
-  if (chart.isPending) return <Waiting />
-  const unit = chart.data === undefined ? undefined : topUnitOf(chart.data)
+  const chart = useRead(orgChartQuery(api, org))
+  if (chart.status === 'loading' || chart.status === 'partial') return <Waiting />
+  const unit = chart.status === 'complete' ? topUnitOf(chart.value) : undefined
   return <Navigate to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab }} replace />
 }
 
@@ -38,9 +38,9 @@ function ToTopUnit({ org, tab }: { org: string; tab: UnitTab }) {
  */
 export function OldPageAddress({ org, tab }: { org: string | undefined; tab: UnitTab }) {
   const api = useApi()
-  const me = useQuery(meQuery(api))
-  const chosen = org ?? me.data?.orgs[0]?.id
+  const me = useRead(meQuery(api))
+  const chosen = org ?? completeOf(me)?.orgs[0]?.id
   if (chosen !== undefined) return <ToTopUnit org={chosen} tab={tab} />
-  if (me.isPending) return <Waiting />
+  if (me.status === 'loading' || me.status === 'partial') return <Waiting />
   return <Navigate to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} search={{ tab }} replace />
 }
