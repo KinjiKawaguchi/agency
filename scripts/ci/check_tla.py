@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
-plugin runner's slots (spec/plugin-slots), of the move of a device key (spec/key-move) and of the Android app's
-organization reads (spec/android-organization-reads) with TLC.
+plugin runner's slots (spec/plugin-slots), of the move of a device key (spec/key-move), of the Android app's
+organization reads (spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor,
+signing, signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) with TLC.
 
 For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
 the configuration is not the module's own):
@@ -42,6 +43,14 @@ MODELS = (
     ("key-move", "KeyMove", "KeyMove"),
     ("plugin-slots", "PluginSlots", "PluginSlots"),
     ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
+    ("android-drafts", "MessageDrafts", "MessageDrafts"),
+    ("android-drafts/editor", "DraftEditor", "DraftEditor"),
+    ("android-signing", "MessageSigning", "MessageSigning"),
+    ("android-message-store", "MessageRetention", "MessageRetention"),
+    ("android-message-delivery", "Delivery", "Delivery"),
+    ("android-talk-admission", "TalkAdmission", "TalkAdmission"),
+    ("android-disconnect", "Disconnect", "Disconnect"),
+    ("android-voice", "VoiceCapture", "VoiceCapture"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 

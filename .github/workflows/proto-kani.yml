@@ -93,5 +93,5 @@ jobs:
           python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/harnesses"
           mapfile -t harnesses < "$RUNNER_TEMP/harnesses"
           # One thread for each harness: the same time on a 4-CPU slot as four threads (6 runs each, 82 to 104 s of proof), and 10 % faster on a slot without a quota.
-          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 6 | tee "$RUNNER_TEMP/kani.log"
+          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 7 | tee "$RUNNER_TEMP/kani.log"
           python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"

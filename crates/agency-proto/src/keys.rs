@@ -280,6 +280,6 @@ mod tests {
     }
 }
 
-#[cfg(kani)]
+#[cfg(any(kani, test))]
 #[path = "proofs/mod.rs"]
 mod proofs;
