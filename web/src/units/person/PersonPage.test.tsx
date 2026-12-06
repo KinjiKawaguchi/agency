@@ -77,11 +77,15 @@ describe('the page of a person or an agent', () => {
         withoutEpic: team.withoutEpic.map((one) => ({ ...one, assignee: 'lead' })),
       })),
     }
-    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en') => {
+    const openWith = (ticketsAnswer: () => Response, options: { tickets?: boolean } = { tickets: true }, locale: 'en' | 'ja' = 'en', moves: readonly object[] = []) => {
       const node = createTestNode({ chart: 'sample', activity: true, conversations: true, ...options })
       const client = createApiClient(async (request) => {
         if (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets') return ticketsAnswer()
         const answer = await node.handle(request)
+        if (moves.length > 0 && new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/teams/app/activity') {
+          const feed = await answer.json()
+          return new Response(JSON.stringify({ ...feed, events: [...feed.events, ...moves] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
+        }
         if (!isView(request)) return answer
         return new Response(JSON.stringify({ ...(await answer.json()), agentParties: [{ name: 'lead', id: 'app-lead' }] }), { status: answer.status, headers: { 'content-type': 'application/json' } })
       })
@@ -106,6 +110,17 @@ describe('the page of a person or an agent', () => {
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
       // The link says what it is for, in no sentence of its own: nothing else is in its line.
       expect(backlog.parentElement?.textContent).toBe('See 2 tasks in the backlog of App')
+    })
+
+    it('puts the moves of the tasks they hold in their recent activity, and the moves of no one else’s task', async () => {
+      const at = new Date(Date.now() - 60_000).toISOString()
+      openWith(ok(held), { tickets: true }, 'en', [
+        { id: 'move-held', at, kind: 'statusChanged', ref: 'app#13', title: 'Ask for a passkey on the sign-in page', from: 'next', to: 'inProgress' },
+        { id: 'move-other', at, kind: 'statusChanged', ref: 'app#999', title: 'A task of someone else', from: 'next', to: 'inProgress' },
+      ])
+      const now = await screen.findByRole('region', { name: 'What they are doing now' })
+      await waitFor(() => expect(within(now).getByText(/Ask for a passkey on the sign-in page/)).toBeInTheDocument(), { timeout: 5000 })
+      expect(within(now).queryByText(/A task of someone else/)).not.toBeInTheDocument()
     })
 
     it('says what the link of the backlog is for, in Japanese too, with no sentence around it', async () => {
