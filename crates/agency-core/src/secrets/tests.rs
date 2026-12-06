@@ -69,6 +69,25 @@ fn an_escape_is_read_whole_with_its_end_or_without_it_and_one_in_another_to_thre
     assert_eq!(unescaped("a&lt;b&lowbar;c&UnderBar;d&gt"), "a<b_c_d&gt");
 }
 
+/// Each reading of an encoded run on its own: the texts of the cases that are encoded are held by other rules too, so a
+/// wrong value of one character, or bits carried wrong from one byte to the next, would pass there unseen.
+#[test]
+fn an_encoded_run_decodes_to_its_bytes_exactly() {
+    use super::encoded::{decoded_base64, holds_encoded_marker};
+    assert_eq!(
+        decoded_base64(b"QUtJQUlPU0ZPRE5ON0VYQU1QTEU"),
+        b"AKIAIOSFODNN7EXAMPLE"
+    );
+    assert_eq!(decoded_base64(b"4K-AQQ"), [0xe0, 0xaf, 0x80, 0x41]);
+    // An AWS key id as hex: its capitals' codes end in digits (`A` is 41), so each digit is read by its value or the
+    // capital is read as another character.
+    let hex: String = "AKIAIOSFODNN7EXAMPLE"
+        .bytes()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    assert!(holds_encoded_marker(&hex));
+}
+
 /// Every character the look-alike table reads as another, by code point, each with what it reads as: the table is
 /// read through every character, so that no entry is added or lost without this list naming it.
 const LOOKALIKES: &str = "\
