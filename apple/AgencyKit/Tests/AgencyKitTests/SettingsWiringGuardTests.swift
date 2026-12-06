@@ -23,7 +23,7 @@ struct SettingsWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact) if layout.isSplit {", "the settings follow the width and the size class, as the inbox does, never the device"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }", "a row says its value from the model and is marked when it is the open one"),
         ("Shared/Native/SettingsEntry.swift", "open: $open) { row in detail(row) }", "the settings entry is the screen of rows, with no sheet to close"),
-        ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.answers[1])", "the speed row says the median of the last day, from what the node answered for it"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsSpeed(nodeSpeed?.reading(forDays: 1) ?? .loading)", "the speed row says the median of the last day, from what the node answered for it"),
         ("Shared/Native/SettingsEntry.swift", "SettingsGroups.offering(speed: nodeSpeed)", "the speed row is the owner's: left out when the node refuses it, and when there is none (the rule is the model's)"),
         ("Shared/Native/SettingsEntry.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),

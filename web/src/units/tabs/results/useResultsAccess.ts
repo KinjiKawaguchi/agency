@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { TabAccess, TabProps } from '..'
 import { useApi } from '../../../api/context'
 import { outcomesQuery } from '../../../api/queries'
-import { isNotTheOwner } from '../../../outcomes/useOutcomesAccess'
+import { isNotTheOwner } from './useOutcomesAccess'
 import { useReadDetail } from '../../../reading/useRead'
 
 /**

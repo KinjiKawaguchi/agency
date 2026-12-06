@@ -260,8 +260,9 @@ WebView on a disposable Linux emulator, checks an inline CSS card appears, saves
 phone/wide light/dark captures, and checks a hostile page cannot contact a loopback
 server through scripts, images, CSS, frames, forms, links or refresh. Run
 `:inbox:assembleDebugAndroidTest`, then `android/inbox/tools/mock-emulator.sh` on a
-Linux runner with KVM and Android 35 Google APIs. The `mock-webview` CI job runs it;
-JVM previews alone do not verify HTML rendering.
+Linux runner with KVM and Android 35 Google APIs. With `MOCK_TESTS_BUILT_FILE` set, the script boots
+the emulator at once and installs the tests when that file exists, so that the boot goes on while the
+tests are built. The `mock-webview` CI job runs it; JVM previews alone do not verify HTML rendering.
 
 `DecisionInboxScreen` and `rememberDecisionSession` provide the reusable decision
 flow. State is scoped to the canonical home-node identity and authenticated account.

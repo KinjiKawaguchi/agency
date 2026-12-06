@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { SignInExpiredError } from '../api/session'
 import { CannotSignError } from '../device/useDecide'
 import { I18nProvider, useI18n } from '../i18n'
-import { failureOfSigning } from './usePrioritySender'
+import { failureOfSigning } from '../units/tabs/tasks/usePrioritySender'
 
 const wordsOf = (locale: 'en' | 'ja', failure: unknown): string => {
   const wrapper = ({ children }: { children: ReactNode }) => <I18nProvider initial={locale}>{children}</I18nProvider>

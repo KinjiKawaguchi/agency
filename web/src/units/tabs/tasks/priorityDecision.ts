@@ -1,6 +1,6 @@
 // What the owner's pick of a priority is as a decision (docs/protocol.md, "Setting a ticket's priority"): the answer the device signs, and how the
 // node's refusal of it is told. The ticket's `prioritizeWith` is the target, given by the node; nothing here derives one.
-import type { DecisionAnswer, PriorityChoice } from '../api/clientApi'
+import type { DecisionAnswer, PriorityChoice } from '../../../api/clientApi'
 
 /** The org and the org team that answers for a ticket: the team a priority decision goes to, since its runtime writes the board. */
 export interface TicketScope {

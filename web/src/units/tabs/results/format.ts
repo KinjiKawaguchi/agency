@@ -1,6 +1,6 @@
-import { formatDuration, type DurationUnits } from '../evaluation/duration'
-import type { KpiInfo } from '../api/outcomesApi'
-import type { Locale } from '../i18n/locale'
+import { formatDuration, type DurationUnits } from '../../../evaluation/duration'
+import type { KpiInfo } from '../../../api/outcomesApi'
+import type { Locale } from '../../../i18n/locale'
 
 /**
  * A KPI's number in its own unit, as the node has it: money in its own ISO 4217 currency with that currency's decimals (and

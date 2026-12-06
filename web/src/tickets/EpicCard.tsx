@@ -1,8 +1,8 @@
 import type { ShownEpic } from '../api/ticketsAnswers'
 import { useI18n } from '../i18n'
-import { progressOf } from './order'
+import { progressOf } from '../units/tabs/tasks/order'
 import { PriorityPicker } from './PriorityPicker'
-import type { TicketScope } from './priorityDecision'
+import type { TicketScope } from '../units/tabs/tasks/priorityDecision'
 import { PriorityBadge, TicketRow } from './TicketRow'
 import '../i18n/areas/tickets'
 

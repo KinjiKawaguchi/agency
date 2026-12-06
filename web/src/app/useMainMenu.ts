@@ -1,7 +1,7 @@
 import { useRouterState } from '@tanstack/react-router'
-import { useOutcomesAccess } from '../outcomes/useOutcomesAccess'
+import { useOutcomesAccess } from '../units/tabs/results/useOutcomesAccess'
 import { useStanding } from '../guest/useStanding'
-import { useTicketsAccess } from '../tickets/useTicketsAccess'
+import { useTicketsAccess } from '../units/tabs/tasks/useTicketsAccess'
 import { GROUPS, GUEST_GROUPS, isOn, type Group, type PagePath } from './navGroups'
 
 export interface MainMenu {

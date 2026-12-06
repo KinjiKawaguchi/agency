@@ -60,7 +60,7 @@ struct UnitsPage: View {
                 banner
                 if let org = store.orgs.first(where: { $0.id == orgID }) ?? store.org {
                     content(of: org, isSplit: isSplit(geometry))
-                } else if store.hasAnswered {
+                } else if store.orgsRead.whole != nil {
                     UnitsEmptyView()
                 } else {
                     UnitsLoadingView()
@@ -236,7 +236,7 @@ struct UnitsPage: View {
             }
             .card()
             .padding(.horizontal, Theme.gutter)
-        } else if case .failed(let reason) = store.loading {
+        } else if let reason = store.failureReason {
             FailedRegion(what: Ja.OrgUnits.what, why: reason) { Task { await store.refresh() } }.card().padding(.horizontal, Theme.gutter)
         }
     }
