@@ -148,8 +148,9 @@ struct UnreadMark: View {
     }
 }
 
-/// One agent of the list: its face with the ring of what the team's runtime says it is doing, its name, team and state in words, that a reply is awaited, and when its
-/// conversation last moved. A flat row: a rule under it, nothing around it. A screen reader says all of it, as the ring and the dimming of a face are not the only way to know a state.
+/// One agent of the list: its face with the ring of what the team's runtime says it is doing (the state is that mark and no word on the screen), its name and team, that a
+/// reply is awaited, and when its conversation last moved. A flat row: a rule under it, nothing around it. A screen reader says all of it, the state in words too, as the ring and
+/// the dimming of a face are not the only way to know a state.
 struct TalkRow: View {
     let agent: TalkableAgent
     let words: TalkRowWords
@@ -164,12 +165,7 @@ struct TalkRow: View {
                     ExpandableTitle(text: words.name)
                     if words.isAwaitingReply { Tag(text: Ja.Talk.awaitingReply, color: Color.accentColor) }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(words.team).wrapping()
-                    if let state = words.state { Text(state) }
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                Text(words.team).wrapping().font(.footnote).foregroundStyle(.secondary)
                 if let hit = words.hit { Text(hit).font(.footnote).lineLimit(2).wrapping() }
                 Text(words.last).font(.caption).foregroundStyle(.secondary)
             }
