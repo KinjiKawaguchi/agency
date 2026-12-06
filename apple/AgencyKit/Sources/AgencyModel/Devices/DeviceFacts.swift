@@ -67,9 +67,11 @@ public enum DeviceFacts {
         public let addedAt: Instant
         public let orgs: [String]
         public let isThisPhone: Bool
+        /// The key this app had before it was moved to a new one (`KeyMover`), while the node still lists it.
+        public let isEarlierKey: Bool
     }
 
-    public static func rows(_ list: DeviceList, ownKey: String) -> [Row] {
+    public static func rows(_ list: DeviceList, ownKey: String, earlierKey: String? = nil) -> [Row] {
         var order: [String] = []
         var byID: [String: (device: Device, orgs: [String])] = [:]
         for org in list.orgs {
@@ -79,7 +81,7 @@ public enum DeviceFacts {
             }
         }
         return order.compactMap { id in byID[id] }
-            .map { Row(id: $0.device.id, label: $0.device.label, publicKey: $0.device.publicKey, addedAt: $0.device.addedAt, orgs: $0.orgs, isThisPhone: $0.device.publicKey == ownKey) }
+            .map { Row(id: $0.device.id, label: $0.device.label, publicKey: $0.device.publicKey, addedAt: $0.device.addedAt, orgs: $0.orgs, isThisPhone: $0.device.publicKey == ownKey, isEarlierKey: $0.device.publicKey == earlierKey) }
             .sorted { $0.addedAt > $1.addedAt }
     }
 }

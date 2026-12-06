@@ -1,0 +1,37 @@
+[
+  {
+    "invariant": "OldKeptWhileListed",
+    "break": "the old handle is deleted when the removal was answered 2xx, not when the node's version shows the old key removed",
+    "edits": [["    /\\ \\A o \\in Orgs : node[o].old = \"revoked\"\n    /\\ oldHandle' = FALSE", "    /\\ \\A o \\in Orgs : node[o].old = \"revoked\" \\/ rmReq[o] = \"held\"\n    /\\ oldHandle' = FALSE"]]
+  },
+  {
+    "invariant": "OldKeptWhileListed",
+    "break": "the old handle is deleted once the old key is removed in one org, not in every org of S",
+    "edits": [["    /\\ \\A o \\in Orgs : node[o].old = \"revoked\"\n    /\\ oldHandle' = FALSE", "    /\\ \\E o \\in Orgs : node[o].old = \"revoked\"\n    /\\ oldHandle' = FALSE"]]
+  },
+  {
+    "invariant": "OldKeptWhileListed",
+    "break": "the old key cannot sign, so its handle is deleted at once (make the key again, delete first), whatever the node lists",
+    "edits": [["    /\\ newHandle = \"inuse\"\n    /\\ \\A o \\in Orgs : node[o].old = \"revoked\"\n    /\\ oldHandle' = FALSE", "    /\\ ~oldUsable\n    /\\ oldHandle' = FALSE"]]
+  },
+  {
+    "invariant": "NewNeverLoadedBeforeAdded",
+    "break": "the staged account is added to the loader's look order",
+    "edits": [["    IF newHandle = \"inuse\" THEN \"new\"", "    IF newHandle # \"none\" THEN \"new\""]]
+  },
+  {
+    "invariant": "NewNeverLoadedBeforeAdded",
+    "break": "the new key is promoted when the node lists it in one org, not in every org of S",
+    "edits": [["    /\\ newHandle = \"staged\"\n    /\\ \\A o \\in Orgs : node[o].new = \"listed\"", "    /\\ newHandle = \"staged\"\n    /\\ \\E o \\in Orgs : node[o].new = \"listed\""]]
+  },
+  {
+    "invariant": "SomeKeyAlways",
+    "break": "the old key signs its own removal before the new key is the one in use",
+    "edits": [["SendRemove(o) ==\n    /\\ newHandle = \"inuse\"", "SendRemove(o) ==\n    /\\ newHandle # \"none\""]]
+  },
+  {
+    "invariant": "OneNewKey",
+    "break": "a launch makes a new key although one is already staged or in use",
+    "edits": [["Stage ==\n    /\\ newHandle = \"none\"\n    /\\ made < 2", "Stage ==\n    /\\ made < 2"]]
+  }
+]
