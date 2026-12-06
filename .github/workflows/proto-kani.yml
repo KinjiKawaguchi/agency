@@ -19,9 +19,11 @@ permissions:
   contents: read
 
 concurrency:
-  # A run on main is a verdict on its commit and saves the caches: a later push does not cancel it.
-  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push to a pull request cancels its older run, and so does a newer push to main: a train puts several commits on main at once, and the tree of the newest
+  # holds the others. A run on main saves the caches at its end, and the newer run, which has the same key, saves them in its place. A merge group, a run by hand
+  # and a call by another workflow are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: proto-kani-${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') }}
 
 jobs:
   # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). There is one group: every harness runs in the same `cargo kani` on parallel threads,
