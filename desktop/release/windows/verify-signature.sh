@@ -62,16 +62,18 @@ status="$(field status)"
 [ "$status" = Valid ] || { echo "$file does not carry a valid signature (Get-AuthenticodeSignature says '${status:-nothing}')" >&2; exit 1; }
 [ "$(field timestamp)" = True ] || { echo "$file is signed without a timestamp: the signature would stop being valid when the certificate expires" >&2; exit 1; }
 if [ -n "$signer$issuer" ]; then
-  if printf '%s\n%s\n' "$subject" "$issuers" | grep -vqE '^[A-Za-z0-9.]+=[^"\\]*$'; then
+  # Each check below reads its text from a here-string, which is whole before grep starts, so the answer is grep's alone, whatever
+  # order the processes run in.
+  if grep -vqE '^[A-Za-z0-9.]+=[^"\\]*$' <<<"$subject"$'\n'"$issuers"; then
     echo "$file: the name of the certificate has a line that is not a plain attribute (a quote, a backslash or a line break in a value): not accepted as '$signer$issuer'" >&2
     exit 1
   fi
 fi
 if [ -n "$signer" ]; then
-  printf '%s\n' "$subject" | grep -Fxq -- "O=$signer" || { echo "$file is signed, but not by $signer (the certificate's subject is '$(printf '%s' "$subject" | tr '\n' ',')')" >&2; exit 1; }
+  grep -Fxq -- "O=$signer" <<<"$subject" || { echo "$file is signed, but not by $signer (the certificate's subject is '$(printf '%s' "$subject" | tr '\n' ',')')" >&2; exit 1; }
 fi
 if [ -n "$issuer" ]; then
-  printf '%s\n' "$issuers" | grep -Fxq -- "O=$issuer" || { echo "$file is signed by a certificate that $issuer did not issue (the issuer is '$(printf '%s' "$issuers" | tr '\n' ',')')" >&2; exit 1; }
+  grep -Fxq -- "O=$issuer" <<<"$issuers" || { echo "$file is signed by a certificate that $issuer did not issue (the issuer is '$(printf '%s' "$issuers" | tr '\n' ',')')" >&2; exit 1; }
 fi
 if [ -n "$product_name" ] && [ "$(field product-name)" != "$product_name" ]; then
   echo "$file is named '$(field product-name)' in its version resource, not '$product_name'" >&2

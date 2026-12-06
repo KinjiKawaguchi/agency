@@ -32,6 +32,7 @@ struct InboxWordsTieTests {
             ("applied.none", [], W.noMatches),
             ("card.from", ["Lead"], W.from("Lead")),
             ("card.waiting", ["2"], W.membersWaiting(2)),
+            ("card.newReplies", ["3"], W.newReplies(3)),
             ("card.signOnRoot", [], W.signAt),
             ("card.othersLine", ["Frontend"], W.othersWaiting("Frontend")),
             ("card.othersLineUnnamed", [], W.othersWaitingUnnamed),

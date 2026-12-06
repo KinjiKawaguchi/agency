@@ -107,8 +107,20 @@ const IDENTIFIERS: [&str; 9] = [
     "blocks",
 ];
 
-/// What an agent or a person wrote with lines, as the web's `TEXT_KEYS`; an option's `text` is one line all the same.
-const TEXT_KEYS: [&str; 4] = ["context", "document", "detail", "text"];
+/// What an agent or a person wrote with lines: the web's `TEXT_KEYS`, and the texts of a request's explanation that
+/// the web's explanation model keeps with their lines (`textOf` in `web/src/desk/inbox/explanation/model.ts`). An
+/// option's `text` is one line all the same.
+const TEXT_KEYS: [&str; 9] = [
+    "context",
+    "document",
+    "detail",
+    "text",
+    "about",
+    "whyNow",
+    "ifNobodyDecides",
+    "meaning",
+    "fallback",
+];
 
 /// The key of the options, whose `text` is the one line an owner chooses by.
 const OPTIONS: &str = "options";
@@ -235,7 +247,17 @@ mod tests {
             "member",
             "device",
         ];
-        let texts = ["context", "document", "detail", "text"];
+        let texts = [
+            "context",
+            "document",
+            "detail",
+            "text",
+            "about",
+            "whyNow",
+            "ifNobodyDecides",
+            "meaning",
+            "fallback",
+        ];
         let mut answer = serde_json::Map::new();
         for key in lines.into_iter().chain(texts) {
             answer.insert(key.into(), json!("a\u{202E}b\nc"));

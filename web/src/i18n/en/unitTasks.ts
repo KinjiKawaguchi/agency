@@ -50,6 +50,7 @@ export const unitTasks = {
     noActivity: 'Nothing has happened in the last 6 hours.',
     activityCut: 'The last 6 hours hold more than the node gives at once, so the newest may be missing here.',
     activityUnavailable: 'The activity could not be read.',
+    activityNotReported: 'This team does not report activity.',
     event: {
       itemAdded: (who: string | undefined) => (who === undefined ? 'Added.' : `Added, for ${who}.`),
       statusChanged: (from: string, to: string) => `Went from ${from} to ${to}.`,

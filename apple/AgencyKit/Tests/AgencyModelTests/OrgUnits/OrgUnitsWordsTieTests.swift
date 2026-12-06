@@ -22,6 +22,8 @@ struct OrgUnitsWordsTieTests {
             ("empty.title", [], W.emptyTitle),
             ("empty.text", [], W.emptyText),
             ("what", [], W.what),
+            ("oldNode.title", [], W.oldNodeTitle),
+            ("oldNode.text", [], W.oldNodeText),
         ]
     }
 

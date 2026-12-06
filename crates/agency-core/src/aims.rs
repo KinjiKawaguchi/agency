@@ -6,6 +6,7 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::owner_changes::{self, OwnerChange};
 use agency_proto::envelope::is_target;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::{Id, OrgDefinition};
 
@@ -66,10 +67,10 @@ pub fn request(node: &Node, org: &Id, change: AimChange) -> Result<RootAnswer> {
         check_shape(&change)?;
         for kpi in change.kpis() {
             if !current.kpis.iter().any(|one| &one.id == kpi) {
-                return Err(Error::new(
-                    ErrorKind::Conflict,
-                    format!("the org lists no KPI {kpi}"),
-                ));
+                return Err(
+                    Error::new(ErrorKind::Conflict, format!("the org lists no KPI {kpi}"))
+                        .with_code(RefusalCode::KpiUnlisted),
+                );
             }
         }
         Ok(())
