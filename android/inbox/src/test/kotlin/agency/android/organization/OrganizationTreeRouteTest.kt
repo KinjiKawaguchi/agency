@@ -3,6 +3,7 @@ package agency.android.organization
 import agency.android.client.node.*
 import agency.android.client.organization.*
 import agency.android.inbox.InboxTheme
+import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assert.*
@@ -12,6 +13,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The route reads on `Dispatchers.IO`, real threads: a loaded machine takes seconds, so a wait is long and still ends a hung read. */
 private const val READ_WAIT_MS = 20_000L
@@ -34,6 +37,41 @@ class OrganizationTreeRouteTest {
         assertEquals(2, reads.get())
         compose.onNodeWithText("Nothing yet").assertDoesNotExist()
     }
+    @Test fun changingTheSessionDropsAnOldBlockedDiscovery() {
+        var session by mutableStateOf(0)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        fun source(label: String) = object : Organizations {
+            override val account = "alice"
+            override val isGuest = false
+            override val organizations = listOf(OrganizationRef("acme", label))
+            override fun chart(org: String): ChartRead = ChartRead.Ready(agency.android.organization.chart(org))
+        }
+        compose.setContent {
+            val current = session
+            InboxTheme { OrganizationTreeRoute(current, {
+                if (current == 0) {
+                    started.countDown()
+                    try { check(release.await(10, TimeUnit.SECONDS)); source("Old organization") }
+                    finally { finished.countDown() }
+                } else source("Current organization")
+            }, { _, _ -> }) }
+        }
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            compose.runOnIdle { session = 1 }
+            compose.waitUntil(READ_WAIT_MS) {
+                compose.onAllNodesWithText("Current organization").fetchSemanticsNodes().isNotEmpty()
+            }
+            release.countDown()
+            assertTrue(finished.await(5, TimeUnit.SECONDS))
+            compose.waitForIdle()
+            compose.onNodeWithText("Old organization").assertDoesNotExist()
+            compose.onNodeWithText("Current organization").assertExists()
+        } finally { release.countDown() }
+    }
+
     @Test fun retryReadsOnlyTheFailedOrganizationAndNeverTheDeniedOne() {
         val good = AtomicInteger(); val bad = AtomicInteger(); val denied = AtomicInteger()
         val source = OrganizationTreeSource(listOf("good", "bad", "denied").map { OrganizationRef(it, it) }) { org ->
