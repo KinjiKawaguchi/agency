@@ -113,9 +113,9 @@ test('confirms a second device from the first, by comparing codes', async ({ pag
 
 test('tells the owner on another screen that a device asks to be added, and marks the settings entry', async ({ page, request, browser }) => {
   await confirmInTerminal(request, await askToBeAdded(page, 'Laptop'))
-  await page.goto('/overview')
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-  const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/overview.*$/, '') })
+  await page.goto('/costs')
+  await expect(page.getByRole('heading', { level: 1, name: 'Costs' })).toBeVisible()
+  const phoneContext = await browser.newContext({ baseURL: page.url().replace(/\/costs.*$/, '') })
   try {
     await askToBeAdded(await phoneContext.newPage(), 'Phone')
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')))
