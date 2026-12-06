@@ -33,7 +33,8 @@ const READ_BELOW: &[&str] = &[
     // read in counters
     "conversation-reads.json",
     "decisions.json",
-    // read in counters
+    // a count that earlier releases kept of an app handoff that is gone: nothing reads it, and a snapshot that
+    // holds it is still a snapshot of a node that is read
     "deprecated-handoffs.json",
     "desk-refresh.json",
     // read by opening the node, which refuses a layout newer than its own

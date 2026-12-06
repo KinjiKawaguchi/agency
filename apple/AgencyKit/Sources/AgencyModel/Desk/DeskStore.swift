@@ -336,7 +336,7 @@ public final class DeskStore {
             Task { await outbox.flush() }
         } catch NodeError.sessionExpired {
             needsSignIn = true
-            sendFailures[id] = Ja.Outbox.signInEnded
+            sendFailures[id] = Ja.Outbox.signInEndedUnsent
         } catch OutboxError.notKept {
             sendFailures[id] = Ja.Outbox.notKept
         } catch where SigningFailure.isCancelled(error) {
