@@ -51,6 +51,7 @@ export const unitTasks: Messages['unitTasks'] = {
     noActivity: '直近 6 時間の動きは、ありません。',
     activityCut: '直近 6 時間の動きが、ノードが一度に返せる数を超えているため、新しいものが抜けているかもしれません。',
     activityUnavailable: '動きを読み込めませんでした。',
+    activityNotReported: 'このチームは、動きを知らせません。',
     event: {
       itemAdded: (who) => (who === undefined ? '追加されました。' : `${who} 向けに追加されました。`),
       statusChanged: (from, to) => `「${from}」から「${to}」になりました。`,

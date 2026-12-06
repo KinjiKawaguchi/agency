@@ -1,10 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import { useApi } from '../../../api/context'
+import type { Outcomes } from '../../../api/outcomesApi'
 import { outcomesQuery, readingsQuery } from '../../../api/queries'
 import { useI18n } from '../../../i18n'
 import { isNotTheOwner } from '../../../outcomes/useOutcomesAccess'
+import { errorOf, type Reading } from '../../../reading/reading'
+import { useRead } from '../../../reading/useRead'
 import { teamsOfUnit, treeOf } from '../../unitModel'
 import { goalsOf } from './goalModel'
 import { GoalCard, type Numbers } from './GoalCard'
@@ -18,6 +19,16 @@ import './kpiNumbers.css'
 /** How many days of a KPI's numbers the course draws: the Results tab's. */
 const DAYS = 90
 
+// Stryker disable next-line ObjectLiteral,StringLiteral: the card draws nothing for `none`, as for any state it does not know, so only the name tells it from a made-up one
+const NONE: Numbers = { state: 'none' }
+
+/** What the card draws of the numbers: the answer, a bar while it is read, nothing for a viewer the node refuses them to, and that they could not be read. */
+function numbersOf(read: Reading<Outcomes>): Numbers {
+  if (read.status === 'complete') return { state: 'ready', outcomes: read.value }
+  if (read.status !== 'unreadable') return { state: 'loading' }
+  return isNotTheOwner(errorOf(read.failures)) ? NONE : { state: 'failed' }
+}
+
 /**
  * The targets of a unit, and for the owner the course of each KPI's numbers beside them. The targets are in the signed definition, so every reader sees them;
  * the numbers are the owner's, and for anyone else this part is not drawn and not explained.
@@ -25,9 +36,9 @@ const DAYS = 90
 export default function GoalTab({ org, chart, unit }: TabProps) {
   const api = useApi()
   const { t } = useI18n()
-  const read = useQuery(outcomesQuery(api, org, DAYS))
+  const read = useRead(outcomesQuery(api, org, DAYS))
   const goals = goalsOf(chart, unit)
-  const numbers: Numbers = read.data !== undefined ? { state: 'ready', outcomes: read.data } : read.isPending ? { state: 'loading' } : isNotTheOwner(read.error) ? { state: 'none' } : { state: 'failed' }
+  const numbers = numbersOf(read)
   return (
     <section className="unit-goal">
       <h3>{t.unitGoal.title}</h3>
@@ -57,13 +68,13 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
 function UnitReadings({ org, chart, unit, numbers }: Pick<TabProps, 'org' | 'chart' | 'unit'> & { numbers: Numbers }) {
   const api = useApi()
   const { t } = useI18n()
-  const read = useQuery(readingsQuery(api, org))
+  const read = useRead(readingsQuery(api, org))
   // A viewer the node refuses the owner's numbers or readings to (403, 404) has no section at all: no heading, no bar, no sentence.
-  if (numbers.state === 'none' || isNotTheOwner(read.error)) return null
-  if (read.data === undefined && !read.isPending) return <p className="muted" role="status">{t.unitGoal.readingsUnread}</p>
+  if (numbers.state === 'none') return null
+  if (read.status === 'unreadable') return isNotTheOwner(errorOf(read.failures)) ? null : <p className="muted" role="status">{t.unitGoal.readingsUnread}</p>
   const teams = new Set(teamsOfUnit(treeOf(chart), unit))
   const labels = new Map(chart.units.map((one) => [one.id, one.label]))
-  const readings = read.data === undefined ? undefined : { ...read.data, readings: read.data.readings.filter((one) => teams.has(one.team)) }
+  const readings = read.status === 'complete' ? { ...read.value, readings: read.value.readings.filter((one) => teams.has(one.team)) } : undefined
   // Stryker disable next-line ArrayDeclaration: without the numbers no aim has a KPI to find, and a list holding no KPI finds none, as the empty one does
   const kpis = numbers.state === 'ready' ? numbers.outcomes.series.map((one) => one.kpi) : []
   return <ReadingsSection readings={readings} kpis={kpis} teamLabels={labels} none={t.unitGoal.readingsNone} />

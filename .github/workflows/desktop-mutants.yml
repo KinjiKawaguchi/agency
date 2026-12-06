@@ -35,12 +35,12 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.15'
-      # The build of the dependencies from the cache that desktop-prototype.yml saves on main.
+      # The build of each package the mutants test, from the cache that the `warm-mutants` job of desktop-prototype.yml saves on main.
       - uses: ./.github/actions/setup-rust
         with:
           save-cache: never
           workspaces: desktop -> ../../desktop-target
-          shared-key: desktop-prototype
+          shared-key: desktop-mutants
       - name: Install Linux build and display dependencies
         if: matrix.script == 'mutants'
         run: |
