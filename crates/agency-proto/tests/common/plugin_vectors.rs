@@ -31,7 +31,7 @@ fn word(bad: &BadAnswer) -> &'static str {
     }
 }
 
-const ANSWERS: [(&str, &str); 10] = [
+const ANSWERS: [(&str, &str); 9] = [
     (
         "parts, a part of a type the node does not know, hidden characters, and measures",
         r#"{"parts":[{"type":"text","title":"Ap\u202ep","text":"one\ntwo"},{"type":"gauge","value":3},{"type":"delta","rows":[{"label":"High","from":"2","to":"1","effect":"better"}]}],"measures":[{"id":"high","value":"1"},{"id":"coverage","value":"87.5"}],"later":true}"#,
@@ -59,10 +59,6 @@ const ANSWERS: [(&str, &str); 10] = [
     (
         "a part with no type",
         r#"{"parts":[{"text":"a"}],"measures":[]}"#,
-    ),
-    (
-        "a part of a type the node knows that does not parse",
-        r#"{"parts":[{"type":"table","title":"t","columns":"a","rows":[]}],"measures":[]}"#,
     ),
     (
         "paragraphs: a text and a caution keep their line breaks, a title and a source are one line",
@@ -149,4 +145,11 @@ pub fn plugin_kept_key() -> Value {
         Err(bad) => json!({ "bad": word(&bad) }),
     };
     json!({ "key": KEPT_KEY, "answer": raw, "result": result })
+}
+
+/// `pluginMalformedKnownPart` of the vectors: a part of a type the node knows that does not parse (a table whose
+/// columns are not a list). Unlike a part of a type it does not know, it is not left out: the whole answer is bad.
+pub fn plugin_malformed_known_part() -> Value {
+    let raw = r#"{"parts":[{"type":"table","title":"t","columns":"a","rows":[]}],"measures":[]}"#;
+    json!({ "answer": raw, "result": result(raw) })
 }
