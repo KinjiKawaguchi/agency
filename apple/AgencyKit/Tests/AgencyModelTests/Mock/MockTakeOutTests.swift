@@ -52,16 +52,21 @@ struct MockTakeOutTests {
         #expect(three == nil, "the third still changes it: the fallback")
     }
 
-    @Test("a pass that takes too long gives no page, and the time is the time given")
+    @Test("a pass that takes too long gives no page, and is told to stop")
     func timeout() async {
-        let clock = ContinuousClock()
-        let started = clock.now
+        let stopped = Flag()
+        // The pass would answer after twenty seconds, long past anything a busy runner can delay the time-out by: a time-out that does not come gives the page, and one that does not
+        // stop the pass leaves it running. No bound on how long the run took is read: that depends on the runner, and the page and the flag do not.
         let page = await MockTakeOut.run("a", timeout: .milliseconds(100), pass: { text in
-            try await Task.sleep(for: .seconds(30))
-            return text
+            try await withTaskCancellationHandler {
+                try await Task.sleep(for: .seconds(20))
+                return text
+            } onCancel: {
+                stopped.set()
+            }
         })
-        #expect(page == nil)
-        #expect(clock.now - started < .seconds(5), "it did not wait for the pass")
+        #expect(page == nil, "the time was up before the pass answered")
+        #expect(stopped.isSet, "the pass was told to stop, not waited for")
         #expect(MockSandbox.takeOutTimeout == .seconds(5))
     }
 
@@ -73,6 +78,13 @@ struct MockTakeOutTests {
         })
         #expect(page == "a")
     }
+}
+
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.lock(); value = true; lock.unlock() }
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }
 
 private actor Counter {

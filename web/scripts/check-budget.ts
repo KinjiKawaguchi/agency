@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
-import { budgetFromFiles, budgetProblems, ceilingUsed, chunkName, loadOf, staticImports, type Asset } from '../src/perf/budget.ts'
+import { budgetFromFiles, budgetProblems, ceilingNotes, chunkName, lazyImports, loadOf, staticImports, type Asset } from '../src/perf/budget.ts'
 import { readBudgetFiles } from './budgetFiles.ts'
 
 /** Where each limit lives, for a person whose pull request is over one or kept the old web/budget.json. */
@@ -17,8 +17,8 @@ const assets: Asset[] = readdirSync(join(dist, 'assets'))
   .filter((file) => /\.(js|css)$/.test(file))
   .map((file) => {
     const bytes = readFileSync(join(dist, 'assets', file))
-    const imports = file.endsWith('.css') ? [] : staticImports(bytes.toString('utf8'))
-    return { file, kind: file.endsWith('.css') ? 'css' : 'js', isInitial: initial.has(file), imports, raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length } satisfies Asset
+    const source = file.endsWith('.css') ? '' : bytes.toString('utf8')
+    return { file, kind: file.endsWith('.css') ? 'css' : 'js', isInitial: initial.has(file), imports: staticImports(source), lazyImports: lazyImports(source), raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length } satisfies Asset
   })
   .sort((a, b) => Number(b.isInitial) - Number(a.isInitial) || b.gzip - a.gzip)
 
@@ -39,9 +39,9 @@ if (existsSync(join(import.meta.dirname, '..', 'budget.json'))) {
 const budget = budgetFromFiles(readBudgetFiles(join(import.meta.dirname, '..', 'budget')))
 const found = budgetProblems(assets, budget)
 if (found.length > 0) {
-  console.error(`\nThe client does not meet its budget (web/budget/):\n- ${found.join('\n- ')}\nIf the weight is meant, say so in the same pull request, in the file of that limit.\n${WHERE}`)
+  console.error(`\nThe client does not meet its budget (web/budget/):\n- ${found.join('\n- ')}\nA limit is a ceiling with room in it, so a pull request that is over one has added a jump. If the weight is meant, raise the ceiling in the file of that limit and say in the pull request what grew (docs/releasing.md, step 7).\n${WHERE}`)
   process.exit(1)
 }
 console.log('Within the budget (web/budget/).')
-const used = ceilingUsed(assets, budget)
-if (used >= 0.9) console.log(`Note: all the script is ${Math.round(used * 100)}% of its ceiling (totalJsGzip). It is a ceiling with room, looked at when a release is made (docs/releasing.md); a pull request need not move it.`)
+const notes = ceilingNotes(assets, budget)
+if (notes.length > 0) console.log(`Note: ${notes.length === 1 ? 'a ceiling has' : `${notes.length} ceilings have`} little room left. A ceiling is looked at when a release is made (docs/releasing.md, step 7), and a pull request need not move it:\n- ${notes.join('\n- ')}`)

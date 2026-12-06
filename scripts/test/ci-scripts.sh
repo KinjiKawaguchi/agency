@@ -105,7 +105,7 @@ summary_has "all caught" "3 of 3 mutants judged (3 caught, 0 survived, 0 timed o
 summary_has "all caught" "Every mutant that compiled was caught by a test."
 expect "cargo mutants is asked for the listing of the diff, rust-items for the items of the changed file, and then cargo mutants is given the diff, the shard, the locked build and the output folder, and mutates in place" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/mutants-run/judged.diff
 run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- crates/agency-core/src/a.rs
-mutants --in-diff $work/mutants-run/judged.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+mutants --in-diff $work/mutants-run/judged.diff --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run --shard 0/1 --test-workspace=false"
 case "$(cat "$work/summary")" in *"no mutant is made of"*) fail "a change that every line of is taken in names lines: $(cat "$work/summary")" ;; esac
 
 # What each judged mutant cost is in the summary, the longest first, so that the shards can be sized from the runs.
@@ -116,9 +116,9 @@ mutants caught FAKE_BUILD_SECONDS=30 FAKE_TEST_SECONDS=600.9
 # shellcheck disable=SC2016  # the backticks are for Markdown
 summary_has "a slow mutant" '| `crates/agency-core/src/a.rs:1:1` | CaughtMutant | 630 |'
 mutants caught FAKE_SLOW_NAME=b.rs:3:1 FAKE_SLOW_SECONDS=100
-expect "the longest mutant comes first in the table" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'b.rs:3:1')" 1
+expect "the longest mutant comes first in the table" "$(grep -n '^| `' "$work/summary" | sed -n 1p | grep -c 'b.rs:3:1')" 1
 mutants caught FAKE_SLOW_NAME=a.rs:1:1 FAKE_SLOW_SECONDS=100
-expect "and whichever it is" "$(grep -n '^| `' "$work/summary" | head -1 | grep -c 'a.rs:1:1')" 1
+expect "and whichever it is" "$(grep -n '^| `' "$work/summary" | sed -n 1p | grep -c 'a.rs:1:1')" 1
 # The base is the one the pull request goes to: a pull request stacked on another branch is read against origin/<that branch>.
 mutants caught GITHUB_BASE_REF=stacked
 expect "a base from GITHUB_BASE_REF other than main is read" "$status" 0
@@ -143,7 +143,7 @@ summary_has "missed" "shard 2/4"
 case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
 # a caught mutant is not named as a survivor or a timeout: only the table of times (below them) has it
 case "$(sed '/Time of each judged mutant/,$d' "$work/summary")" in *"replace_f_with_true"*) fail "a caught mutant is listed: $(cat "$work/summary")" ;; esac
-expect "the shard and timeout are the ones asked for" "$(cat "$work/state/calls")" "mutants --in-diff $work/mutants-run/judged.diff --shard 2/4 --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output $work/mutants-run"
+expect "the shard and timeout are the ones asked for, first by the tests of the crate and then, for what they let through, by those of the workspace, each by its name and without the shard" "$(cat "$work/state/calls")" "$(printf 'mutants --in-diff %s/mutants-run/judged.diff --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output %s/mutants-run --shard 2/4 --test-workspace=false\nmutants --in-diff %s/mutants-run/judged.diff --no-shuffle --in-place --timeout 60 --cargo-arg=--locked --output %s/mutants-run --test-workspace=true --re ^crates/agency\\-core/src/units\\.rs:121:5:replace_is_exceeded_with_true$ --re ^crates/agency\\-core/src/b\\.rs:7:3:replace_g_with_false$' "$work" "$work" "$work" "$work")"
 
 mutants missed MUTANTS_BLOCKING=1
 expect "asked to block, a survivor fails the run" "$status" 1
@@ -325,10 +325,70 @@ case "$(cat "$work/summary")" in *"Not judged in time"*) fail "a run that judged
 mutants short MUTANTS_BLOCKING=1
 expect "a run that ended by itself with mutants left unjudged is red: only the time limit excuses that" "$status" 1
 mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
-expect "a survivor is red though the run was stopped at its limit" "$status" 1
+expect "a mutant the crate's tests let through, with no time left to judge it by the workspace's, is red when the run blocks" "$status" 1
 # shellcheck disable=SC2016  # the backticks are for Markdown
-summary_has "survivor at the limit" '- `crates/agency-core/src/a.rs:1:1:replace_f_with_true`'
-summary_has "survivor at the limit" "Not judged in time: 2 of 3 mutants"
+summary_has "no time left for the second pass" '- `crates/agency-core/src/a.rs:1:1:replace_f_with_true`'
+summary_has "no time left for the second pass" "**Not confirmed**"
+summary_has "no time left for the second pass" "1 not confirmed"
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with a mutant not confirmed says every mutant was caught: $(cat "$work/summary")" ;; esac
+case "$(sed '/\*\*Not confirmed/,$d' "$work/summary")" in *"replace_f_with_true"*) fail "a mutant not confirmed is listed as a survivor: $(cat "$work/summary")" ;; esac
+mutants slowmiss MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
+expect "a run that only reports is not red for a mutant it did not confirm" "$status" 0
+# The second pass is of the whole workspace: it catches what the crate's tests let through, or it does not.
+mutants missed MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=rescued
+expect "mutants the crate's tests let through and the workspace's tests catch are not survivors" "$status" 0
+summary_has "rescued" "4 of 4 mutants judged (3 caught, 0 survived, 0 timed out, 1 did not compile)"
+summary_has "rescued" "Every mutant that compiled was caught by a test."
+mutants missed MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=missed
+expect "a mutant the workspace's tests let through too is a survivor" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "survivor of both" '- `crates/agency-core/src/units.rs:121:5:replace_is_exceeded_with_true`'
+mutants caught MUTANTS_BLOCKING=1
+expect "nothing is judged a second time when the crate's tests caught every mutant" "$(cat "$work/state/calls" | grep -c -- '--test-workspace=true')" 0
+mutants missed MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=slowmiss MUTANTS_MINUTES=0.05 MUTANTS_SECOND_PASS_SECONDS=1 MUTANTS_STOP_SIGNAL=TERM
+expect "a second pass stopped at the limit leaves what it did not reach unconfirmed, and that is red when the run blocks" "$status" 1
+# shellcheck disable=SC2016  # the backticks are for Markdown
+summary_has "second pass stopped" '- `crates/agency-core/src/units.rs:121:5:replace_is_exceeded_with_true`'
+summary_has "second pass stopped" "**Not confirmed**"
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run with mutants not confirmed says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants noname
+expect "a survivor whose name cannot be read for the second pass is an error, never a clean answer" "$status" 1
+summary_has "no name" "cargo-mutants stopped on an error (exit 70), so this is not a complete answer."
+# The first pass stops early enough that the second has the time that is kept for it.
+mutants slowmiss MUTANTS_MINUTES=0.1 MUTANTS_SECOND_PASS_MINUTES=0.05 MUTANTS_SECOND_PASS_SECONDS=1 MUTANTS_STOP_SIGNAL=TERM FAKE_MODE_WORKSPACE=rescuedslow
+expect "the first pass is stopped before the limit, so that the second pass runs" "$(grep -c -- '--test-workspace=true' "$work/state/calls")" 1
+mutants brokemiss MUTANTS_BLOCKING=1
+expect "an error of the first pass is red" "$status" 1
+expect "and the tests of the workspace do not run after it" "$(grep -c -- '--test-workspace=true' "$work/state/calls")" 0
+mutants hung MUTANTS_BLOCKING=1
+expect "a mutant that timed out in the crate's tests is judged again by the workspace's" "$(grep -c -- '--test-workspace=true' "$work/state/calls")" 1
+# A run with only a survivor, or only a timeout, left after the second pass does not say that every mutant was caught.
+mutants missonly FAKE_MODE_WORKSPACE=missonly
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run whose only open mutant is a survivor says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants hung
+case "$(cat "$work/summary")" in *"Every mutant"*) fail "a run whose only open mutant is a timeout says every mutant was caught: $(cat "$work/summary")" ;; esac
+mutants missed FAKE_MODE_WORKSPACE=broke
+expect "an error of the second pass is red even when the run only reports" "$status" 1
+summary_has "second pass broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
+mutants caught
+case "$output" in *"Room to build in (at the start)"*"Room to build in (at the end)"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
+mutants nodiskmiss MUTANTS_BLOCKING=1
+expect "a first pass that ran out of disk is red" "$status" 1
+summary_has "out of disk, first pass" "**Out of disk:**"
+case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"*) fail "a run that ran out of disk names survivors: $(cat "$work/summary")" ;; esac
+expect "and the tests of the workspace do not run after it" "$(grep -c -- '--test-workspace=true' "$work/state/calls")" 0
+mutants missed FAKE_MODE_WORKSPACE=nodisk
+expect "a second pass that ran out of disk is red even when the run only reports" "$status" 1
+summary_has "out of disk, second pass" "**Out of disk:**"
+summary_has "out of disk, the place" "Filesystem"
+case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"* | *"stopped on an error"*) fail "a second pass that ran out of disk is told as survivors or as an error of cargo-mutants: $(cat "$work/summary")" ;; esac
+mutants missed FAKE_MODE_WORKSPACE=junkout
+expect "outcomes of the second pass that cannot be read are an error" "$status" 1
+summary_has "second pass junk" "cargo-mutants stopped on an error (exit 70), so this is not a complete answer."
+# The first pass reached the limit; what it left is not judged, though the second pass judges its survivor.
+mutants slowmiss MUTANTS_MINUTES=1 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 MUTANTS_SECOND_PASS_SECONDS=0 FAKE_MODE_WORKSPACE=rescuedslow
+expect "a run stopped at its limit is not red for the mutants it left, though its survivor is caught by the workspace's tests" "$status" 0
+summary_has "stopped, then second pass" "Not judged in time: 2 of 3 mutants"
 mutants slow MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1 FAKE_LIST_NONE=1
 expect "a line no mutant is made of is red though the run was stopped at its limit" "$status" 1
 mutants slowlisted MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM MUTANTS_BLOCKING=1
@@ -345,7 +405,7 @@ expect "a run stopped before the first mutant is red for a line no mutant is mad
 
 # The Rust coreutils' timeout (ubuntu-26.04) ends 137 after the limit where GNU's ends 124: the limit is still the limit.
 mkdir -p "$work/rust-timeout"
-real_timeout="$(command -v timeout)"
+real_timeout="$fakes/timeout"
 printf '#!/usr/bin/env bash\n"%s" "$@"\nexit 137\n' "$real_timeout" > "$work/rust-timeout/timeout"
 chmod +x "$work/rust-timeout/timeout"
 mutants slow PATH="$work/rust-timeout:$fakes:$PATH" MUTANTS_MINUTES=0.02 MUTANTS_STOP_SIGNAL=TERM
@@ -395,7 +455,7 @@ expect "the diff cargo-mutants is given is written relative to the workspace" "$
 expect "and has no path from the top" "$(grep -c "$workspace" "$work/mutants-run/judged-relative.diff")" 0
 expect "cargo mutants lists and mutates with that diff, rust-items reads the files by their paths from the top" "$(cat "$work/state/calls")" "mutants --list --json --in-diff $work/mutants-run/judged-relative.diff
 run --quiet --locked --manifest-path $PWD/scripts/ci/rust-items/Cargo.toml -- $workspace/src/keys.rs
-mutants --in-diff $work/mutants-run/judged-relative.diff --shard 0/1 --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run"
+mutants --in-diff $work/mutants-run/judged-relative.diff --no-shuffle --in-place --timeout 900 --cargo-arg=--locked --output $work/mutants-run --shard 0/1"
 expect "cargo mutants runs in the workspace and rust-items at the top" "$(sed "s#$work/tree#TOP#" "$work/state/dirs" | tr '\n' ' ')" "TOP/$workspace TOP TOP/$workspace "
 mutants caught MUTANTS_ROOT="$workspace" FAKE_LIST_NONE=1 FAKE_MUTANT_DIR=src MUTANTS_BLOCKING=1
 expect "a line of the workspace that no mutant is made of is named by its path from the top, and the blocking run is red" "$status" 1

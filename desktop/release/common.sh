@@ -18,7 +18,7 @@ die() {
 # The version of the desktop workspace, which release-please keeps (desktop/Cargo.toml, [workspace.package]).
 workspace_version() {
   local version
-  version="$(sed -n '/^\[workspace\.package\]/,/^\[/{s/^version = "\(.*\)"$/\1/p;}' desktop/Cargo.toml | head -n 1)"
+  version="$(sed -n '/^\[workspace\.package\]/,/^\[/{s/^version = "\(.*\)"$/\1/p;}' desktop/Cargo.toml | sed -n 1p)"
   [ -n "$version" ] || die "desktop/Cargo.toml has no [workspace.package] version"
   printf '%s\n' "$version"
 }
@@ -26,7 +26,7 @@ workspace_version() {
 # A field of the app crate's [package] table that the packages copy (description, homepage).
 crate_field() {
   local value
-  value="$(sed -n '/^\[package\]/,/^\[/{s/^'"$1"' = "\(.*\)"$/\1/p;}' "$crate_manifest" | head -n 1)"
+  value="$(sed -n '/^\[package\]/,/^\[/{s/^'"$1"' = "\(.*\)"$/\1/p;}' "$crate_manifest" | sed -n 1p)"
   [ -n "$value" ] || die "$crate_manifest has no $1 in [package]"
   printf '%s\n' "$value"
 }
@@ -37,7 +37,7 @@ package_version() { # package_version <release 0|1>
   local version
   version="$(workspace_version)" || exit 1
   if [ "$1" -eq 1 ]; then
-    git tag --points-at HEAD | grep -Fxq "desktop-v$version" || die "HEAD is not at the tag desktop-v$version"
+    grep -Fxq -- "desktop-v$version" <<<"$(git tag --points-at HEAD)" || die "HEAD is not at the tag desktop-v$version"
     printf '%s\n' "$version"
   else
     printf '%s+git%s\n' "$version" "$(git rev-parse --short=7 HEAD)"

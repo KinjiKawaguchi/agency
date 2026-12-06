@@ -2,7 +2,7 @@ import { catalogOf, registerWords } from './registry'
 
 describe('the catalog as far as it is loaded', () => {
   it('gives the words of an area that was loaded, in the language asked', () => {
-    expect(catalogOf('en').nav.desk).toBe('Decisions')
+    expect(catalogOf('en').nav.desk).toBe('Inbox')
     expect(catalogOf('ja').nav.desk).toBe('インボックス')
   })
 

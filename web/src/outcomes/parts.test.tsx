@@ -7,8 +7,8 @@ import { I18nProvider } from '../i18n'
 import { ToastProvider } from '../shared/Toasts'
 import { en } from '../i18n/en'
 import { KpiCard } from './KpiCard'
-import { ReadingsSection } from './ReadingsSection'
-import { refusalOf } from './refusal'
+import { ReadingsSection } from '../units/tabs/goal/ReadingsSection'
+import { refusalOf } from '../units/tabs/goal/refusal'
 
 const count: KpiInfo = { id: 'k', label: 'Open bugs', kind: 'product', unit: 'count', goodWhen: 'lower' }
 const draw = (series: KpiSeries) =>
@@ -66,7 +66,7 @@ const readings = (...list: Reading[]): Readings => ({ org: 'acme', generatedAt: 
 const read = (value: Readings) =>
   render(
     <I18nProvider initial="en">
-      <ReadingsSection readings={value} kpis={[count]} teamLabels={new Map()} />
+      <ReadingsSection readings={value} kpis={[count]} teamLabels={new Map()} none="No team of this org has an aim yet, so there is nothing to read." />
     </I18nProvider>,
   )
 
@@ -74,15 +74,15 @@ describe('the readings', () => {
   it('names no overlap when there is none, and colours the movement by the KPI’s good direction', () => {
     read(readings(ready))
     expect(screen.queryByText(/Cannot be told apart/)).not.toBeInTheDocument()
-    expect(document.querySelector('.oc-move.is-better')).not.toBeNull()
-    expect(document.querySelector('.oc-move')).toHaveTextContent('Fell −2 (−20%)better')
+    expect(document.querySelector('.unit-goal-move.is-better')).not.toBeNull()
+    expect(document.querySelector('.unit-goal-move')).toHaveTextContent('Fell −2 (−20%)better')
   })
 
   it('calls a reading whose change is written as 0 unchanged, and not coloured', () => {
     read(readings({ ...ready, before: { date: '2026-10-15', value: 10 }, after: { date: '2026-11-10', value: 10.001 }, change: 0.001, changeRatio: 0.0001 }, ))
-    expect(document.querySelector('.oc-move')).toHaveTextContent(/^Unchanged 0/)
-    expect(document.querySelector('.oc-move.is-better, .oc-move.is-worse')).toBeNull()
-    expect(document.querySelector('.oc-move')).not.toHaveTextContent('+')
+    expect(document.querySelector('.unit-goal-move')).toHaveTextContent(/^Unchanged 0/)
+    expect(document.querySelector('.unit-goal-move.is-better, .unit-goal-move.is-worse')).toBeNull()
+    expect(document.querySelector('.unit-goal-move')).not.toHaveTextContent('+')
   })
 
   it('names the overlapping work by its title where the answer has one', () => {
@@ -92,7 +92,7 @@ describe('the readings', () => {
 
   it('draws no numbers for a reading that is not ready, whatever it carries', () => {
     read(readings({ ...ready, state: 'tooEarly', readableFrom: '2026-12-04', before: undefined, after: undefined, change: undefined, changeRatio: undefined }))
-    expect(document.querySelector('.oc-move')).toBeNull()
+    expect(document.querySelector('.unit-goal-move')).toBeNull()
     expect(screen.getByText('Too early: a change needs 14 days to show. It can be read from Dec 4.')).toBeInTheDocument()
   })
 

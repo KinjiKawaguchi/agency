@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('heading', { level: 3, name: 'Deferred' })).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/tickets-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/tickets-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
     })
   }
 }
@@ -52,7 +52,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(loose.getByText('Done (2,424)')).toBeVisible()
     await expect(loose.locator('li.tk-ticket')).toHaveCount(21)
     expect(await pageScrollsSideways(page)).toBe(false)
-    await page.screenshot({ path: `${DIRECTORY}/tickets-folded-${theme}.png`, fullPage: true, animations: 'disabled' })
+    await screenshot(page, { path: `${DIRECTORY}/tickets-folded-${theme}.png`, fullPage: true, animations: 'disabled' })
     const fold = loose.locator('details', { hasText: 'Done (2,424)' })
     await fold.getByText('Done (2,424)').click()
     await expect(loose.locator('li.tk-ticket')).toHaveCount(21 + 2_424)

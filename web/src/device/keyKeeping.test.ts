@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { askToKeep, forgetKeyLost, keepingNow, recordKeyLoad, wasKeyLost } from './keyKeeping'
 
 const storage = (value: unknown): void => void Object.defineProperty(navigator, 'storage', { value, configurable: true })

@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "agency-adapters"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "aes-gcm",
  "agency-core",
@@ -53,11 +53,13 @@ dependencies = [
  "getrandom 0.4.3",
  "hkdf",
  "jsonwebtoken",
+ "libc",
  "objc2",
  "objc2-foundation",
  "objc2-local-authentication",
  "p256",
  "reqwest",
+ "rustix",
  "scrypt",
  "security-framework",
  "serde",
@@ -71,11 +73,12 @@ dependencies = [
 
 [[package]]
 name = "agency-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "agency-proto",
  "async-trait",
  "futures-util",
+ "proptest",
  "serde",
  "serde_json",
  "unicode-normalization",
@@ -83,10 +86,11 @@ dependencies = [
 
 [[package]]
 name = "agency-node"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "agency-adapters",
  "agency-core",
+ "agency-node-test-list",
  "agency-proto",
  "anyhow",
  "async-trait",
@@ -112,8 +116,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "agency-node-test-list"
+version = "0.8.0"
+
+[[package]]
 name = "agency-proto"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64",
  "ed25519-dalek",

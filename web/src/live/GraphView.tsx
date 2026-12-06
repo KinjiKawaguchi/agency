@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { edgesOf, keyOf, type Agent, type Edge, type Point, type Resolve } from './graph'
-import type { TaggedEvent } from './stream'
+import type { TaggedEvent } from '../activity/stream'
 import { useForceLayout } from './useForceLayout'
 import { useTicker } from './useTicker'
 import { initials } from '../people/identity'
