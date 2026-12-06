@@ -186,7 +186,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Documents and the model of the protocol.
     (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
     (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
-    (('docs/protocol.md',), ('rust', 'web', 'repo'), 'read by Rust tests and by the web test of the age after which a decision is not sent'),
+    (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),

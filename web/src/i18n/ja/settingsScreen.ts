@@ -17,6 +17,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
     notices: '通知とウィジェット',
     look: '配色と言語',
     voice: '声で入力',
+    recoveryKey: '復旧の鍵',
   },
   about: {
     members: '各組織にだれがいるか、そのブラウザとアプリ、まだ参加していない人、組織の鍵の署名を待つ変更を見ます。読むだけです。人の変更は、組織の鍵を持つ機械で agency から、ルートの署名つきの版として行います。',
@@ -29,6 +30,7 @@ export const settingsScreen: Messages['settingsScreen'] = {
     notices: 'あなたを待っているリクエストを、知らせる方法です。',
     look: 'このブラウザでの、アプリの見え方です。',
     voice: '話した言葉を、入力欄に文字で書き込みます。送るまで、何も送られません。',
+    recoveryKey: '組織の鍵をなくしたときに、組織を取り戻す鍵があるかどうかです。',
   },
   values: {
     count: (count) => `${count} つ`,
@@ -40,6 +42,18 @@ export const settingsScreen: Messages['settingsScreen'] = {
     off: 'オフ',
     unreadable: '読み込めません',
     notMeasured: '測定がありません',
+    keyMade: 'あります',
+    keyNotMade: 'まだありません',
+    keyNotKnown: '分かりません',
+  },
+  recoveryKey: {
+    made: (org) => `${org} の復旧の鍵があります。`,
+    madeOn: (org, date) => `${org} の復旧の鍵があります。${date} に作りました。`,
+    notMade: (org) => `${org} の復旧の鍵はまだありません。`,
+    notKnown: (org) => `このノードは、${org} の復旧の鍵があるかどうかを答えませんでした。`,
+    toMake: '作るには、組織の鍵のノードで、次を実行します。',
+    toReplace: '取り替えるには、組織の鍵のノードで、次を実行します。',
+    words: '24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。',
   },
   voice: {
     unavailable: 'このブラウザは、話した言葉を文字にできません。',

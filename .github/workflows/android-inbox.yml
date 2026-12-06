@@ -79,7 +79,7 @@ jobs:
         uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
       - uses: ./.github/actions/setup-rust
         with:
@@ -252,7 +252,7 @@ jobs:
         uses: ./.github/actions/cache-on-main
         with:
           path: ${{ env.GRADLE_USER_HOME }}/wrapper
-          key: android-inbox-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       # The runner image has both packages, and sdkmanager spends ten seconds reading its package lists before it finds nothing to do: it runs only when
       # one of them is missing (a package sdkmanager installed whole has its source.properties).
       - name: Install the Android compile packages the image lacks
@@ -310,15 +310,19 @@ jobs:
         run: |
           printf 'ANDROID_OUTPUT_DIR=%s/android-mocks\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME" >> "$GITHUB_ENV"
-      - name: Cache WebView test dependencies and Gradle wrapper
+      - name: Cache WebView test dependencies
         uses: ./.github/actions/cache-on-main
         with:
-          path: |
-            ${{ env.GRADLE_USER_HOME }}/caches
-            ${{ env.GRADLE_USER_HOME }}/wrapper
+          path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-mock-gradle-${{ runner.os }}-${{ runner.arch }}-
+      # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).
+      - name: Cache the Gradle wrapper
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Enable KVM on the disposable hosted runner
         run: |
           test -c /dev/kvm

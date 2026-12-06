@@ -131,7 +131,7 @@ class NoCacheIsSavedFromAPullRequestRef(unittest.TestCase):
 
     def test_the_gradle_jobs_restore_a_cache_that_main_saves(self) -> None:
         steps = steps_of(yaml.safe_load((WORKFLOWS / 'android-client.yml').read_text()))
-        self.assertEqual([step['uses'] for step in steps if step.get('uses', '').startswith('./.github/actions/cache-on-main')], ['./.github/actions/cache-on-main'])
+        self.assertEqual([step['uses'] for step in steps if step.get('uses', '').startswith('./.github/actions/cache-on-main')], ['./.github/actions/cache-on-main'] * 2, 'the dependencies and the wrapper')
         self.assertEqual([step for step in steps if 'cache' in (step.get('with') or {})], [], 'setup-java keeps no cache of its own')
 
 

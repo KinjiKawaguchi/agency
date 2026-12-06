@@ -231,6 +231,10 @@ mod tests {
                     talks
                 ),
                 (
+                    "POST /api/orgs/{org}/teams/{team}/talk-custody".to_owned(),
+                    "only the node's owner says who may write to a team's agents"
+                ),
+                (
                     "POST /api/orgs/{org}/units/{unit}/budget".to_owned(),
                     "only the node's owner changes a unit's budget"
                 ),

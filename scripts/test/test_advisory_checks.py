@@ -85,16 +85,16 @@ def covers(listed: str, check: str) -> bool:
 
 
 class TheEntryIsJudged(unittest.TestCase):
-    """pr-result is the one required check (agency#1837): what it stands for is judged, and only the mutants (the desktop's too), the macOS tests and the build of the Apple apps of pr.yml report beside it."""
+    """pr-result is the one required check (agency#1837): what it stands for is judged, and only the mutants (the desktop's too) and the macOS tests report beside it."""
 
-    ADVISORY_JOBS = {'area-mutation-rust', 'area-mutation-web', 'area-desktop-mutants', 'area-macos', 'area-apple-build'}
+    ADVISORY_JOBS = {'area-mutation-rust', 'area-mutation-web', 'area-desktop-mutants', 'area-macos'}
 
-    def test_only_the_checks_of_the_mutation_macos_and_apple_build_jobs_of_the_entry_are_advisory(self) -> None:
+    def test_only_the_checks_of_the_mutation_and_macos_jobs_of_the_entry_are_advisory(self) -> None:
         produced = {name for name in check_names(WORKFLOWS) if name.startswith('area-') or name in ('changes', 'pr-result')}
         listed = names_of(LIST.read_text())
         advisory = {name for name in produced if any(covers(entry, name) for entry in listed)}
         self.assertEqual(advisory, {name for name in produced if name.split(' / ')[0] in self.ADVISORY_JOBS})
-        self.assertTrue(advisory, 'the mutants, the macOS tests and the Apple build are not listed by the names pr.yml gives them')
+        self.assertTrue(advisory, 'the mutants and the macOS tests are not listed by the names pr.yml gives them')
 
     def test_pr_result_is_not_listed(self) -> None:
         self.assertEqual([entry for entry in names_of(LIST.read_text()) if covers(entry, 'pr-result') or covers(entry, 'changes')], [])

@@ -61,6 +61,32 @@ extension Ja {
 
         public static let unknownCustody = "追加を求めたブラウザやアプリが知らせた鍵の保管場所を、このアプリは知りません。アプリを更新してから、もう一度承認してください。"
 
+        /// What approving a request does, said before the tap, in the web's words (`devicesPage.plan` in `ja/devices.ts`, agency#2733).
+        public enum Plan {
+            public static func adds(_ orgs: [String]) -> String { "承認すると、\(list(orgs)) に追加されます。" }
+            public static func waits(_ orgs: [String]) -> String {
+                "\(list(orgs)) では、まだ追加されません。\(list(orgs)) に追加済みのブラウザかアプリで、そこでも承認してください。"
+            }
+            /// This app is in none of the orgs that lack the key, so it adds nothing.
+            public static func nothingHere(_ orgs: [String]) -> String {
+                "このアプリは \(list(orgs)) に追加されていないので、ここでは承認できません。\(list(orgs)) に追加済みのブラウザかアプリで承認してください。"
+            }
+            static func list(_ orgs: [String]) -> String { orgs.joined(separator: "、") }
+        }
+
+        /// This app's own key in some of the account's orgs and not in the others (agency#2733), in the web's words (`devicesPage.lacking`).
+        public enum Lacking {
+            public static let title = "まだ追加されていない組織"
+            public static func lead(_ orgs: [String]) -> String {
+                "このアプリは、\(Plan.list(orgs)) にはまだ追加されていません。そこで決めたり、メッセージを送ったりするには、そこにも追加してください。"
+            }
+            public static func waiting(_ orgs: [String]) -> String {
+                "\(Plan.list(orgs)) への追加を待っています。承認されると、この画面は自動で切り替わります。"
+            }
+            public static func ask(_ orgs: [String]) -> String { "\(Plan.list(orgs)) にも追加を求める" }
+            public static let asking = "追加を求めています…"
+        }
+
         public static func addedAs(_ id: String) -> String { "このアプリの ID は \(id) です。" }
         public static func addedOn(_ when: String) -> String { "\(when)に追加" }
         public static func requestedAt(_ when: String) -> String { "\(when)にリクエスト" }

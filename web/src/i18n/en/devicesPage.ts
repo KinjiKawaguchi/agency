@@ -18,6 +18,11 @@ export const devicesPage = {
   capabilities: (secure: string, crypto: string, storage: string) => `Secure page: ${secure} · WebCrypto: ${crypto} · IndexedDB: ${storage}`,
   failed: (reason: string) => `This device’s key could not be made or read: ${reason}`,
   notAdded: 'This device is not added yet. To decide or comment, it has to be added. Ask below, and the next screen says how it gets approved.',
+  lacking: {
+    title: 'Not added everywhere yet',
+    lead: (orgs: string) => `This device is not added in ${orgs}. To decide or send messages there, ask to be added there too.`,
+    waiting: (orgs: string) => `Waiting for you to approve this device in ${orgs}. This page updates by itself once it is approved.`,
+  },
   labelField: 'Name for this device',
   ask: 'Add this device',
   asking: 'Asking…',
@@ -44,6 +49,10 @@ export const devicesPage = {
   requestedAt: (when: string) => `asked ${when}`,
   codeOf: (label: string) => `Pairing code of ${label}`,
   compare: 'Compare this code with the one on the new device. If they differ in any character, do not add it.',
+  plan: {
+    adds: (orgs: string) => `Approving adds it in ${orgs}.`,
+    waits: (orgs: string) => `It still waits in ${orgs}: approve it there from a device that is added in ${orgs}.`,
+  },
   confirm: 'The codes match: approve it',
   confirming: 'Approving…',
   confirmed: (label: string) => `${label} is added.`,

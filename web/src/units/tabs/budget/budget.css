@@ -10,10 +10,6 @@
 .budget-unknown { grid-column: 2 / -1; }
 .budget-scale { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--ink-3); }
 .budget-funding-node { margin-top: 20px; }
-.budget-funding-node h4 { margin: 0; }
-.budget-subscription { border-top: 1px solid var(--border); padding: 16px 0; margin-top: 16px; }
-.budget-subscription h4 { font-size: 15px; }
-.budget-usage { font-variant-numeric: tabular-nums; }
 @media (max-width: 520px) {
   .budget-row { grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr) auto; gap: 8px; }
   .budget-share { display: none; }
@@ -33,3 +29,12 @@
 .budget-actions { display: contents; }
 .budget-actions .btn { min-height: 40px; }
 .budget-waiting, .budget-exceeded { flex-basis: 100%; order: 1; }
+
+/* The funding by node: the node's name with what is read of it beside it, then its sources or why there are none. Flat. */
+.budget-node-head { display: flex; gap: 10px; align-items: baseline; padding: 16px 0 4px; }
+.budget-node-head strong { font-weight: 650; }
+.budget-node-head small { color: var(--ink-3); font-size: 12px; }
+.budget-failed { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
+.budget-failed .icon-button { margin-left: auto; }
+.budget-quiet { display: flex; gap: 10px; align-items: center; margin: 0; padding: 6px 0 10px; color: var(--ink-3); font-size: 13px; }
+.budget-ring { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px dashed var(--ink-3); }

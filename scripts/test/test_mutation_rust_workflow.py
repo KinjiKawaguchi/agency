@@ -137,7 +137,7 @@ class ClientProtocolJob(unittest.TestCase):
         index = self.steps.index(look)
         for step in self.steps[index + 1:]:
             with self.subTest(step=step.get('name') or step.get('uses')):
-                self.assertEqual(step['if'], "${{ steps.touched.outputs.any == 'true' }}")
+                self.assertEqual(step['if'], "${{ steps.wanted.outputs.go == 'true' && (steps.touched.outputs.any == 'true') }}")
 
     def test_the_look_says_so_in_the_summary_when_there_is_nothing_to_judge(self) -> None:
         look = next(step for step in self.steps if step.get('id') == 'touched')

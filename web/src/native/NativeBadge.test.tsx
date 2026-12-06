@@ -77,7 +77,8 @@ describe('the app icon’s badge', () => {
       request.url.includes('/teams/site/view') ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })) : node.handle(request),
     )
     renderApp({ node, client, enrolled: true })
-    await screen.findByText('The node could not answer just now. Try again in a moment.')
+    // The team is said in its own place in the inbox, with why it could not be read.
+    await screen.findByText(/The node could not answer just now\. Try again in a moment\./)
     expect(native.setBadge).not.toHaveBeenCalled()
   })
 
