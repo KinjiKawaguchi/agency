@@ -501,6 +501,12 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             ..SignRun::default()
         });
     }
+    // A join with a seat invite takes the seat: its links end before anything is signed.
+    for one in &held {
+        if let RootChange::Join { request } = &one.change {
+            crate::invites::end_links_of_taken_seat(node, org, &request.body.code)?;
+        }
+    }
     let mut run = run_signatures(node, &current, &held)?;
     run.waiting = waiting;
     for (one, doc) in &run.signed {
@@ -615,6 +621,11 @@ fn next_body(
         RootChange::Join { request } => {
             let record = crate::invites::held_invite(node, &request.body)
                 .ok_or_else(|| Error::bad_request("its invite is no longer held for it"))?;
+            // The owner withdrew the invite after the join was held: the join is refused, as the owner's own refusal
+            // would, and signs nothing. The invite stays withdrawn.
+            if record.withdrawn {
+                return Err(Error::bad_request("its invite was withdrawn"));
+            }
             crate::invites::joined_body(node, doc, &request.body, &record).map(|body| (body, None))
         }
         RootChange::Device { change } => {

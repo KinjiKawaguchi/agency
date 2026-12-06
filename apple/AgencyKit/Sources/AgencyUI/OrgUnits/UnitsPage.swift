@@ -236,7 +236,7 @@ struct UnitsPage: View {
         case .budget:
             if let unit, let budgets {
                 UnitBudgetTab(
-                    budgets: budgets.budgets, spend: budgets.spend, org: org, unit: unit.id, tree: tree,
+                    budgets: budgets.budgets, spend: budgets.spend, funding: budgets.funding, org: org, unit: unit.id, tree: tree,
                     onOpenUnit: { opened = nil; selected = $0; self.tab = .budget }, onSignInAgain: onSignInAgain
                 )
             }

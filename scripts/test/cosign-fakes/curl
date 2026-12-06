@@ -1,0 +1,16 @@
+#!/bin/bash
+# Stands in for curl in scripts/test/fetch-cosign.sh: it writes FAKE_CONTENT to the file named by --output, and logs the URL.
+set -u
+out="" url=""
+args="$*"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --output) out="$2"; shift 2 ;;
+    --fail-with-body | --silent | --show-error | --location) shift ;;
+    --proto | --tlsv1.2) [ "$1" = --proto ] && shift; shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+echo "$url" >> "$FAKE_STATE/urls"
+echo "$args" >> "$FAKE_STATE/args"
+printf '%s' "$FAKE_CONTENT" > "$out"

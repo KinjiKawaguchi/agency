@@ -15,7 +15,10 @@
 .unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
 .unit-head h2 { margin: 0; font-size: 22px; }
 .unit-head p { margin: 2px 0 0; font-size: 14px; }
-.unit-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+.unit-tabbar { display: flex; align-items: flex-end; gap: 8px; border-bottom: 1px solid var(--border); }
+.unit-tabs { display: flex; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+.unit-actions { display: flex; align-items: center; flex: none; }
+.unit-actions:empty { display: none; }
 .unit-tabs a { min-height: 40px; margin-bottom: -1px; padding: 0 12px; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; color: var(--ink-2); font-size: 14px; }
 .unit-tabs a:hover { color: var(--ink); }
 .unit-tabs a[aria-current='page'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }

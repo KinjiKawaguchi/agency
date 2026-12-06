@@ -90,6 +90,8 @@ for (const language of ['en', 'ja']) {
     return [`icon.${key}`, match[1]]
   })
   const expected = {
+    'settings.input': settingsScreen.groups.input,
+    ...Object.fromEntries(['on', 'off', 'unavailable'].map(key => [`voice.value.${key}`, settingsScreen.values[key]])),
     ...Object.fromEntries(['use', 'language', 'agree', 'agreed'].map(key => [`voice.${key}`, settingsScreen.voice[key]])),
     'voice.japanese': settingsScreen.voice.languages['ja-JP'], 'voice.english': settingsScreen.voice.languages['en-US'],
     'voice.offTitle': talk.voice.offTitle, 'voice.failed': talk.voice.problems.failed,
@@ -105,6 +107,7 @@ for (const language of ['en', 'ja']) {
     'message.refused': typeof talk.message.refused === 'string' ? talk.message.refused : native[language]['message.refused'],
     noReplyYet: talk.noReplyYet,
     'nav.inbox': nav.desk, 'nav.talk': nav.talk,
+    'nav.organization': nav.organization, 'nav.settings': nav.settings, 'nav.label': nav.label,
     'conversation.readFailed': talk.readFailed,
     // What a composer says when the text holds a character it cannot send (`messageTextProblem` in the client module, HIDDEN).
     ...Object.fromEntries(['hidden', 'sending', 'custodyOff', 'custodyNames.hardware', 'custodyNames.browser', 'custodyNames.file']
