@@ -53,6 +53,14 @@ fn notices() -> Vec<Notice> {
             teams: 2,
             is_back: false,
         },
+        NoticeKind::Unit {
+            org: id("acme"),
+            unit: id("dev"),
+            agent: id("scout"),
+            label: Some(HIDING.into()),
+            what: Some(HIDING.into()),
+            is_removal: true,
+        },
     ];
     kinds
         .into_iter()

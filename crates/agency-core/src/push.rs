@@ -13,6 +13,7 @@ use crate::push_events::{
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
 use crate::push_team_nodes::team_node_candidates;
+use crate::push_units::unit_candidates;
 use crate::views::{mine, runtime_view, Reader, Replica};
 use crate::web_push::{failure_at, record_sends, Sent};
 use agency_proto::client::{
@@ -32,6 +33,9 @@ pub const NOTIFIED_KEPT: usize = 1000;
 /// a node that only notified requests: the device requests and refusals it finds the first time are
 /// recorded and not sent, so an upgrade does not announce the past.
 pub(crate) const KINDS_MARKER: &str = "baseline/device-decision";
+/// Told once the notified list has the agents' versions of the orgs that were there when the node first looked at them: a
+/// node that has this marker tells the next one, and one that has not only records them, so nothing old is told.
+pub(crate) const UNIT_MARKER: &str = "baseline/unit";
 /// Marks a notified list that has seen agents' replies. A list without it is from a node that did not tell of
 /// replies: the replies it finds the first time are recorded and not sent, so an upgrade does not announce the past.
 pub(crate) const REPLY_MARKER: &str = "baseline/reply";
@@ -559,11 +563,12 @@ pub(crate) fn is_hiding_titles(node: &Node) -> bool {
 /// The kind a notified key belongs to, which decides how many of them are kept.
 fn kind_of_key(key: &str) -> u8 {
     match key {
-        KINDS_MARKER | REPLY_MARKER => 3,
+        KINDS_MARKER | REPLY_MARKER | UNIT_MARKER => 3,
         _ if key.starts_with("reply/") => 4,
         _ if key.starts_with("device/") => 1,
         _ if key.starts_with("decision/") => 2,
         _ if key.starts_with("node/") => 5,
+        _ if key.starts_with("unit/") => 6,
         _ => 0,
     }
 }
@@ -571,7 +576,7 @@ fn kind_of_key(key: &str) -> u8 {
 /// The newest `NOTIFIED_KEPT` keys of each kind, in order, and the marker, so a burst of one kind never
 /// pushes out the keys of another (a request still waiting would be announced again).
 fn trimmed(keys: Vec<String>) -> Vec<String> {
-    let mut seen = [0usize; 6];
+    let mut seen = [0usize; 7];
     let mut kept: Vec<String> = keys
         .into_iter()
         .rev()
@@ -660,12 +665,15 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     others.extend(root_change_candidates(node, is_hidden));
     others.extend(decision_candidates(node, is_hidden));
     let replies = reply_candidates(node, is_hidden).await;
+    let units = unit_candidates(node, is_hidden);
     let Some(mut notified) = node.store().notified() else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         keys.extend(others.into_iter().map(|one| one.key));
         keys.extend(replies.into_iter().map(|one| one.key));
+        keys.extend(units.into_iter().map(|one| one.key));
         keys.push(KINDS_MARKER.to_owned());
         keys.push(REPLY_MARKER.to_owned());
+        keys.push(UNIT_MARKER.to_owned());
         node.store().save_desk_refresh(&DeskRefresh {
             waiting,
             at: clock::format(node.now()),
@@ -694,6 +702,12 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     } else {
         notified.extend(replies.into_iter().map(|one| one.key));
         notified.push(REPLY_MARKER.to_owned());
+    }
+    if notified.iter().any(|key| key == UNIT_MARKER) {
+        candidates.extend(units);
+    } else {
+        notified.extend(units.into_iter().map(|one| one.key));
+        notified.push(UNIT_MARKER.to_owned());
     }
     let fresh: Vec<Candidate> = candidates
         .iter()
