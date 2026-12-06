@@ -7,11 +7,13 @@
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
 mod described;
+mod readings;
 mod reads;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
-pub use reads::{read_due, reading, AttachmentOf, KeptAnswer, LastRead, Reading, Readings};
+pub use readings::{LastRead, Readings};
+pub use reads::{read_due, reading, start_due, AttachmentOf, KeptAnswer, Reading};
 pub use specs::fits;
 
 use crate::config::{NodeConfig, PluginConfig};
@@ -270,7 +272,8 @@ pub async fn attach(
 }
 
 /// An attachment made, made again or taken away: its kept answer, of settings that may no longer be its, goes, and so
-/// do its reads since the start, so that one made is read at once.
+/// does how its last read ended. When a read last ran the plugin for the unit stays, so that one made is read at once
+/// unless a read ran it within 5 minutes.
 fn made_again(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()> {
     let which = AttachmentOf {
         org: org.clone(),
