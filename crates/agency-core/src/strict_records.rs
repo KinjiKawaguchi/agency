@@ -24,6 +24,17 @@ pub(crate) fn is_message_taken(node: &Node, id: &EnvelopeId) -> Result<bool> {
     node.store().is_message_taken(id).map_err(|_| unreadable())
 }
 
+/// That the decision log can be read, before an effect that is to be logged: a decision that was sent or applied and
+/// then could not be logged would be in no record of what this node did.
+pub(crate) fn decision_log_is_readable(node: &Node) -> Result<()> {
+    node.store().recent_decisions(1).map(|_| ()).map_err(|_| {
+        Error::new(
+            ErrorKind::Unavailable,
+            "this node could not read the decision log now; send it again",
+        )
+    })
+}
+
 /// The `at` of the last priority decision applied to the ticket, if its record is still kept.
 pub(crate) fn last_prioritized(
     node: &Node,
