@@ -194,7 +194,8 @@ fn swept(command: libc::pid_t) {
     }
 }
 
-/// Sends KILL to each child of the reaper its children file lists (those that fit in one read).
+/// Sends KILL to each child of the reaper its children file lists whole in one read: the kernel writes a space after
+/// each pid, so a pid with none after it was cut by the end of the read, and is left to the next round.
 fn killed_children() {
     let mut list = [0u8; 4096];
     // SAFETY: a C string; the descriptor is closed below.
@@ -223,8 +224,5 @@ fn killed_children() {
         }
         pid = 0;
     }
-    if pid > 0 {
-        // SAFETY: a child of the reaper.
-        unsafe { libc::kill(pid, libc::SIGKILL) };
-    }
+    // Digits with no separator after them are a pid the read cut short, never killed: the next round reads it whole.
 }
