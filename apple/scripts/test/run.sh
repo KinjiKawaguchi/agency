@@ -22,7 +22,7 @@ check_not() {
   shift
   if "$@" > /dev/null 2>&1; then fail "$description"; else pass "$description"; fi
 }
-contains() { printf '%s' "$1" | grep -Fq -- "$2"; }
+contains() { grep -Fq -- "$2" <<<"$1"; }
 
 # shellcheck source=../lib/common.sh
 . "$SCRIPTS/lib/common.sh"

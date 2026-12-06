@@ -31,7 +31,7 @@ case "$arch:$machine" in
   *) echo "$binary is not a $arch Linux executable" >&2; exit 1 ;;
 esac
 
-cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)"
 if [ "$release" -eq 1 ]; then
   tag="$(git describe --exact-match --tags)" || {
     echo "HEAD is not at a release tag" >&2

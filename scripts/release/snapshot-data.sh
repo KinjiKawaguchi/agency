@@ -86,7 +86,7 @@ alice org-create --org acme --label Acme >/dev/null
 alice team-add --org acme --team app --label App --state-dir "$fixture/state" >/dev/null
 alice device-add --cli >/dev/null
 invite="$(alice invite --org acme)"
-link="$(printf '%s\n' "$invite" | grep -o 'agency:join[^ ]*' | head -n 1)"
+link="$(grep -o 'agency:join[^ ]*' <<<"$invite" | sed -n 1p)"
 [ -n "$link" ] || { echo "no invite link in: $invite" >&2; exit 1; }
 
 # The node itself is started here, not through the function above: `$!` must be its process, which `kill`
