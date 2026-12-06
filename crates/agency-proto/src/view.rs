@@ -140,7 +140,18 @@ pub struct Request {
     /// does not say so is read. A runtime lists the team's turn only when the node asks with `teamTurn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waiting: Option<RequestTurn>,
+    /// How the request reached the team's node, when it says so: `agent-key` (`VIA_AGENT_KEY`) for one an agent filed
+    /// with an agent key, `revoked-agent-key` (`VIA_REVOKED_AGENT_KEY`) once that key is revoked. The node that runs the
+    /// team sets it from its own record, never from the runtime. A reader shows a value it does not know as the plain
+    /// mark of `agent-key`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
 }
+
+/// `Request::via` of a request filed with an agent key.
+pub const VIA_AGENT_KEY: &str = "agent-key";
+/// `Request::via` of a request filed with an agent key that was revoked since.
+pub const VIA_REVOKED_AGENT_KEY: &str = "revoked-agent-key";
 
 /// Whose turn an open request is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -548,7 +559,7 @@ impl Request {
         ) {
             return Err("a request is answered with an answer or a judge".into());
         }
-        let optional = [&self.to, &self.issue].into_iter().flatten();
+        let optional = [&self.to, &self.issue, &self.via].into_iter().flatten();
         names(
             "a request's name",
             [&self.id, &self.from, &self.answer_with.target],

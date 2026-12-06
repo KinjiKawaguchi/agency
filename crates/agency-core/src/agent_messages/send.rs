@@ -1,5 +1,6 @@
 //! The sender's team's node keeps what its agent wrote and tells the addressee's team's node of it. An addressee on
-//! this node is handed it at once; one on another node reads it back from here (`serve`).
+//! this node is handed it at once; one on another node reads it back from here (`serve`). One that looks as if it
+//! holds a secret (`secrets::looks_secret`) is held back before it is kept.
 use super::{copies, is_kept, is_within, take, SentRecord, SentState, SENT_PER_TEN_MINUTES};
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
@@ -9,6 +10,7 @@ use crate::read_auth::sign_request_for_peer;
 use crate::routes;
 use agency_proto::agent_message::MessageFromAgent;
 use agency_proto::clock::Duration;
+use agency_proto::view::VIA_AGENT_KEY;
 use agency_proto::{EnvelopeId, Id};
 
 /// What an agent of a team on this node writes: to the agent `to` of `team`, as the agent `from` of `from_team`.
@@ -32,6 +34,16 @@ pub enum Sent {
 /// Keeps the agent message and tells the addressee's team's node of it. A refusal of that node is the sender's
 /// refusal; a node that cannot be reached leaves the message `queued`, which is `Sent::Queued`.
 pub async fn send(node: &Node, org: &Id, outgoing: Outgoing) -> Result<Sent> {
+    send_with_key(node, org, outgoing, None).await
+}
+
+/// `send`, for an agent that wrote with the agent key `agent_key` (a fingerprint): the record and the copy say so.
+pub async fn send_with_key(
+    node: &Node,
+    org: &Id,
+    outgoing: Outgoing,
+    agent_key: Option<&str>,
+) -> Result<Sent> {
     if !node.runs_here(org, &outgoing.from_team) {
         return Err(Error::not_found(format!(
             "team {} does not run on this node",
@@ -58,9 +70,27 @@ pub async fn send(node: &Node, org: &Id, outgoing: Outgoing) -> Result<Sent> {
         at: node.now_text(),
     };
     message.validate().map_err(Error::bad_request)?;
-    keep(node, &message).await?;
+    if crate::secrets::looks_secret(&message.text) {
+        return Err(held(node, &message));
+    }
+    keep(node, &message, agent_key).await?;
     let answer = deliver(node, &place.node, &message).await;
     settle(node, &message, answer).await
+}
+
+/// A message that looks as if it holds a secret goes nowhere and is kept nowhere: the agent is told to write it
+/// again without the secret, and the node's log says that one was held, never its text (agency#1947).
+fn held(node: &Node, message: &MessageFromAgent) -> Error {
+    node.journal().warn(
+        "agent-messages",
+        &format!(
+            "an agent message of {} of team {} to {} of team {} was held back: it looked as if it held a secret, and its text was not kept",
+            message.from, message.from_team, message.to, message.team
+        ),
+    );
+    Error::bad_request(
+        "your agent message looked as if it held a secret, so it was held back and not sent: write it again without the secret",
+    )
 }
 
 /// Hands it to the addressee's team: at once when that team runs here, by a notice to `origin` otherwise.
@@ -76,7 +106,7 @@ pub(super) async fn deliver(
 }
 
 /// Keeps it as `queued`, within the sender's rate, and in the copy for the root.
-async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
+async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let now = node.now();
     let kept: Vec<SentRecord> = node
@@ -105,10 +135,12 @@ async fn keep(node: &Node, message: &MessageFromAgent) -> Result<()> {
         reason: None,
         told_at: Some(node.now_text()),
         tries: 1,
+        agent_key: agent_key.map(str::to_owned),
     };
     node.store()
         .save_agent_messages_sent(&message.org, &[kept, vec![record]].concat())?;
-    copies::keep_copy(node, message, None)
+    let via = agent_key.map(|_| VIA_AGENT_KEY.to_owned());
+    copies::keep_copy(node, message, None, via)
 }
 
 /// Tells the addressee's team's node, at the address the org definition gives its team, with a POST signed as a read.

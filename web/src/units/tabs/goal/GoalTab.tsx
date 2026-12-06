@@ -18,6 +18,7 @@ import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/unitTargetEditor'
 import '../../../theme/flat.css'
 import './goal.css'
+import './kpiNumbers.css'
 
 const TargetSheet = lazy(() => import('./TargetSheet'))
 
@@ -62,7 +63,7 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
         <>
           {numbers.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
           {numbers.state === 'ready' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
-          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} goal={goal} numbers={numbers} edit={editOf(goal)} />)}</div>
+          <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} edit={editOf(goal)} />)}</div>
           {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
         </>
       )}

@@ -30,9 +30,21 @@ This repository is public. Never write names or details that point at a specific
 
 - Branch from `origin/main` (`feat/...`, `fix/...`, `refactor/...`, `docs/...`, `chore/...`) and open a pull request to `main`.
 - Commit messages and pull request titles follow Conventional Commits and say why the change is needed.
-- Pull request body: **Why**, **What**, and **How** only when the implementation needs explaining. End with `Closes #N` on its own line when the pull request completes an issue.
+- Pull request body: **Why**, **What**, **How** only when the implementation needs explaining, and **Property and proof** when the change is in one of the areas of the next section. End with `Closes #N` on its own line when the pull request completes an issue.
 - Attach screenshots to pull requests that change what the user sees.
 - Before opening a pull request: `cargo test`, `cargo clippy --all-targets`, and, for the web client, `npm test` and `npm run build`.
 - Merging goes through GitHub's merge queue: nobody merges a pull request by hand. When a pull request is approved and its checks are green, the lead adds it to the queue (the queue button, or `gh pr merge --auto`), which tests it together with the ones ahead of it on top of `main` and merges it when that passes; one that fails is taken out of the queue with its failing check named. Only `ci.yml` listens to `merge_group`, so that the required checks report for a queued group: a workflow that writes (a release, a tag, a comment, a branch) must not listen to it, since a group has not merged yet and may be thrown away.
 - Security-critical code (signature checks, membership, expiry, replay protection, store-and-forward) needs tests that fail when the deciding line is removed. Check this by mutating the line before you ask for review.
 - Mutation testing runs on the lines each pull request changes (`mutation-rust.yml` with cargo-mutants, `mutation-web.yml` with Stryker) and for now only reports: the summary of the run names every mutant no test caught, with its file and line. Read it before you ask for review. A survivor is a test to add, or a line that decides nothing: name it in `.cargo/mutants.toml`, or write `// Stryker disable next-line all: <why>` above it, so that the exclusion is a line in the diff.
+
+## Property and proof
+
+A pull request that changes one of these areas states the property it keeps, in its body under **Property and proof**, and adds or extends a machine check that the change cannot pass without:
+
+| Area | Proof |
+| --- | --- |
+| Signatures, succession, admission of a key (`agency-proto`, agent keys, claims) | A Kani harness on the production function, in `crates/agency-proto/src/proofs/` or the node's equivalent |
+| A lifecycle with states and concurrent steps (claims, pending root changes, the plugin runner's slots, the outbox) | A TLA+ model in `spec/`, checked by `tla-model`, with its names mapped to the code as `HeldOwnerChange.tla` does |
+| A rule over all inputs that is not worth a model (no key in any error, every text printable, an order kept) | A property test (proptest or fast-check) that generates the inputs |
+
+The property and its bounds are written next to the proof, as `docs/proto-proofs.md` does: what is proved and what is assumed. The proof is checked by breaking the line it protects: it must fail. Screens, words, and CI scripts keep tests and mutation; a proof there costs more than it finds.

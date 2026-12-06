@@ -77,6 +77,35 @@ pub fn view_tag_vector() -> serde_json::Value {
     serde_json::json!({ "answer": answer, "tag": answer.tag() })
 }
 
+/// `view_tag_vector` with the sample's first request filed by an agent with an agent key (`via`, agency#1167), so that
+/// the field is in a tag another implementation makes. The sample and `viewTag` stay as they were: `via` is skipped
+/// when absent, so the old bytes are still the tag of a view without it.
+pub fn view_tag_with_via_vector() -> serde_json::Value {
+    let sample = sample_answer();
+    let requests = sample
+        .view
+        .requests
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(at, request)| match at {
+            0 => agency_proto::view::Request {
+                via: Some(agency_proto::view::VIA_AGENT_KEY.into()),
+                ..request
+            },
+            _ => request,
+        })
+        .collect();
+    let answer = FederatedView {
+        view: agency_proto::TeamView {
+            requests,
+            ..sample.view
+        },
+        ..sample
+    };
+    serde_json::json!({ "answer": answer, "tag": answer.tag() })
+}
+
 /// What a node keeps of a funding source's account (`funding::subscription_hash`) and what it tells one reader of it
 /// (`funding::account_for`), for a fixed tool, id and reader key, so that another implementation makes the same values.
 pub fn funding_account_vector() -> serde_json::Value {

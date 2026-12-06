@@ -97,6 +97,12 @@ pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accep
             "the agent message expired, or its time is too far ahead",
         ));
     }
+    // A sender's node from before agency#1947 does not hold one back: this node does not hand it on.
+    if crate::secrets::looks_secret(&message.text) {
+        return Err(Error::bad_request(
+            "the agent message looked as if it held a secret, so it is not handed to the agent",
+        ));
+    }
     let hosted = node
         .hosted(&message.org, &message.team)
         .ok_or_else(|| Error::not_found(format!("team {} does not run here", message.team)))?;
@@ -152,7 +158,7 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
         .collect();
     node.store()
         .save_agent_messages_taken(&message.org, &message.team, &records)?;
-    copies::keep_copy(node, message, Some(node.now_text()))
+    copies::keep_copy(node, message, Some(node.now_text()), None)
 }
 
 /// Keeps the record and takes the id, within the addressee's rate. For an id taken already, what its copy is told.

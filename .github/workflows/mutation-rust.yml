@@ -6,22 +6,11 @@ name: mutation-rust
 # sets merge-ready, #1746). No check here is required and the merge daemon lists it as advisory, so a red one does not stop a merge by itself. scripts/ci/mutants-in-diff.sh says how a run is set, and scripts/ci/mutants-shards.sh how many shards a change has. The first share also goes red for an added line that no mutant is made of (a function under
 # `mutants::skip`, however spelled): it asks cargo-mutants which lines it makes mutants of (scripts/ci/mutants_unjudged.py).
 #
+# The root run reaches the Cargo workspace at the top of the repository and no other. A workspace of its own below it has a job of its own
+# (`client-protocol`: crates/agency-client-protocol, MUTANTS_ROOT), since cargo-mutants runs in one workspace; desktop/ has none yet.
+#
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
-  pull_request:
-    paths:
-      - '**.rs'
-      - Cargo.toml
-      - Cargo.lock
-      - .cargo/**
-      - scripts/ci/mutants-in-diff.sh
-      - scripts/ci/mutants_unjudged.py
-      - scripts/ci/rust-items/**
-      - scripts/test/mutants-unjudged/**
-      - scripts/test/test_mutants_unjudged_live.py
-      - scripts/ci/mutants-shards.sh
-      - .github/workflows/mutation-rust.yml
-      - '.github/actions/**'
   workflow_call:
 
 permissions:
@@ -32,14 +21,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # How many shards the change needs: a mutant takes 5 to 19 minutes (the workspace is built and tested again for each) and a shard stops at 20, so
-  # the shards are as many as the mutants need at two to a shard, up to twelve (scripts/ci/mutants-shards.sh; the run summary of each shard says what
+  # How many shards the change needs: a mutant is judged by the tests of its own crate, 10 to 200 seconds with the build, and the ones those let
+  # through are judged again by the tests of the whole workspace (8 to 11 minutes each, scripts/ci/mutants-in-diff.sh). A shard stops at 38 minutes (the job's 45 hold the set-up and the summary), of which the second pass keeps the last 19, so
+  # the shards are as many as the mutants need at five to a shard, up to twelve (scripts/ci/mutants-shards.sh; the run summary of each shard says what
   # each mutant cost, and these numbers are set from it). The name is the one the merge daemon lists as advisory.
   plan:
     name: mutation-rust / plan
     # The daemon's train drafts run the required checks and nothing else: each would start shards next to them.
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       shards: ${{ steps.shards.outputs.shards }}
@@ -52,13 +42,13 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-mutants@27.1.0
       - name: Count the mutants and set the shards
         id: shards
         env:
-          MUTANTS_PER_SHARD: 2
+          MUTANTS_PER_SHARD: 5
           MUTANTS_MAX_SHARDS: 12
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -68,8 +58,8 @@ jobs:
   mutation-rust:
     needs: plan
     if: ${{ !startsWith(github.head_ref, 'train/') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       # One share for each shard the plan set: MUTANTS_SHARD is k/n with k from 0.
@@ -86,17 +76,65 @@ jobs:
         with:
           save-cache: never
           shared-key: rust
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-mutants@27.1.0
       # The first share finds the added lines no mutant is made of by reading what this cargo-mutants lists (scripts/ci/mutants_unjudged.py): a
       # cargo-mutants that spells its answer or decides what to skip differently would blind that, so the answer for the probes is checked first.
+      # The second pass selects the mutants the first left open by name, since this cargo-mutants cuts `--iterate` into shards again from a shorter
+      # list (scripts/ci/mutants_open.py): the other live check runs both passes on a small workspace and compares what each judged.
       - name: Check that cargo-mutants and rust-items say what the probes captured
         if: ${{ startsWith(matrix.shard, '0/') }}
-        run: python3 -I -B -m unittest discover -s scripts/test -p test_mutants_unjudged_live.py
+        run: python3 -I -B -m unittest discover -s scripts/test -p 'test_mutants_*_live.py'
       - name: Put the changed lines wrong, one at a time
         env:
           MUTANTS_SHARD: ${{ matrix.shard }}
+          MUTANTS_MINUTES: 38
+          MUTANTS_BLOCKING: 1
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
+
+  # crates/agency-client-protocol has a [workspace] and a Cargo.lock of its own, so the run above never builds it and `--in-diff` finds none of its
+  # lines. This job runs cargo-mutants in that directory on the lines of its files (MUTANTS_ROOT), in one share: the crate is small, and one that
+  # needs more than the limit says so in the summary. The name is covered by the advisory `mutation-rust` the merge daemon lists.
+  client-protocol:
+    name: mutation-rust / client-protocol
+    if: ${{ !startsWith(github.head_ref, 'train/') }}
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'agency-mutants' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A change with no Rust line below the crate has nothing to judge here: it does not set up a toolchain to say so.
+      - name: Find out whether the change touches the crate
+        id: touched
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Its own statement: a diff that fails (a base that does not resolve) fails the step, and is not read as "no Rust line" inside a test.
+          changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
+          if [ -n "${changed}" ]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            echo "### Mutation testing of the Rust lines changed in crates/agency-client-protocol" >> "$GITHUB_STEP_SUMMARY"
+            printf '\nThis pull request changes no Rust line of crates/agency-client-protocol.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # The cache of the other jobs holds the target directory of the root workspace, which this crate does not use.
+      - if: ${{ steps.touched.outputs.any == 'true' }}
+        uses: ./.github/actions/setup-rust
+        with:
+          cache: 'false'
+      - if: ${{ steps.touched.outputs.any == 'true' }}
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Put the changed lines wrong, one at a time
+        if: ${{ steps.touched.outputs.any == 'true' }}
+        env:
+          MUTANTS_ROOT: crates/agency-client-protocol
           MUTANTS_MINUTES: 20
           MUTANTS_BLOCKING: 1
           BASE_REF: ${{ github.base_ref }}

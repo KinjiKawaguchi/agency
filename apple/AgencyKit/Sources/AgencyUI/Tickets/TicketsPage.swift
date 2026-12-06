@@ -68,7 +68,7 @@ private struct OrgTicketsView: View {
             }
             if !content.missing.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(Ja.Tickets.teamsMissing).font(.subheadline)
+                    Text(Ja.Tickets.teamsMissing).font(.subheadline).wrapping()
                     ForEach(content.missing, id: \.self) { Text($0).font(.footnote).wrapping() }
                 }
                 .padding(.leading, 8)

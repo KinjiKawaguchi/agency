@@ -51,7 +51,7 @@ struct UnitTasksTab: View {
     private var board: some View {
         if let read = tickets.orgs.first(where: { $0.id == org }) {
             switch (read.answer, read.failure) {
-            case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer)
+            case (let answer?, _): UnitTasksView(chart: chart, tree: tree, unit: unit, answer: answer, isWhole: !read.isStale, store: tickets)
             case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
             case (nil, nil): UnitTasksSkeleton()
             }
@@ -121,17 +121,32 @@ struct UnitTasksView: View {
     @State private var filters: TaskFilters
     @State private var layout: Layout
     @State private var showDone: Bool
+    /// Whether the answer is whole for every team that answered: false while the last read failed and the tasks are the earlier ones.
+    private let isWhole: Bool
+    /// Where the priority of a task is decided from its detail; `nil` where the app has none, and the detail only shows it.
+    private let store: TicketsStore?
+    /// The org the answer is of: the node reads and decides by it.
+    private let org: String
+    /// The task whose detail is open, as it was last read; the one that was opened last, kept after the way back (marked in the list and the board); and the row the way back gives the screen reader's focus.
+    @State private var opened: UnitTask?
+    @State private var selected: String?
+    @State private var focusRequest: String?
 
     /// - Parameters:
     ///   - shown: the list the switch starts at.
     ///   - filters: the narrowings the tab starts with.
     ///   - layout: how the tasks are drawn when they are the ones shown.
     ///   - showDone: whether the board has the column of the finished tasks.
+    ///   - isWhole: whether the answer is whole: a task that a whole answer no longer has closes its detail.
+    ///   - opened: the task whose detail is open to start with.
     init(
         chart: OrgChartAnswer, tree: UnitTree, unit: String, answer: OrgTicketsAnswer, shown: Shown = .tasks, filters: TaskFilters = .none,
-        layout: Layout = .list, showDone: Bool = false
+        layout: Layout = .list, showDone: Bool = false, isWhole: Bool = true, opened: UnitTask? = nil, store: TicketsStore? = nil
     ) {
         self.chart = chart
+        self.isWhole = isWhole
+        self.store = store
+        self.org = answer.org
         let scoped = UnitTasksScope.tasks(of: answer, teams: UnitTasksScope.teams(of: unit, in: tree))
         self.scoped = scoped
         items = UnitTaskItems.items(of: scoped.teams)
@@ -139,9 +154,47 @@ struct UnitTasksView: View {
         _filters = State(initialValue: filters)
         _layout = State(initialValue: layout)
         _showDone = State(initialValue: showDone)
+        _opened = State(initialValue: opened)
+        _selected = State(initialValue: opened?.key)
     }
 
     var body: some View {
+        Group {
+            switch opened.map(resolution) {
+            case .shown(let task)?:
+                UnitTabScroll {
+                    UnitTaskDetailView(task: task, teamName: label(of: task.team), unanswered: scoped.unavailable.first { $0.team == task.team }.map { label(of: $0.team) }, priority: store.map { (org, $0) }, onBack: close)
+                        .onChange(of: task) { _, now in opened = now }
+                }
+            case .closed?:
+                listing.onAppear(perform: close)
+            case nil:
+                listing
+            }
+        }
+        .environment(\.taskOpening, TaskOpening(selected: selected, focusRequest: focusRequest, open: open))
+    }
+
+    /// Whether the detail that is open is still there: a task that the whole answer for its team no longer has is gone, and one whose team did not answer stays as it was last read.
+    private func resolution(of task: UnitTask) -> UnitTaskDetail.Resolution {
+        let answered = !scoped.unavailable.contains { $0.team == task.team }
+        return UnitTaskDetail.resolve(key: task.key, in: items.tasks, lastRead: task, isWhole: isWhole && answered)
+    }
+
+    private func open(_ task: UnitTask) {
+        focusRequest = nil
+        selected = task.key
+        opened = task
+    }
+
+    /// The way back: to the list or the board it was opened from, with the screen reader on the row it came from.
+    private func close() {
+        focusRequest = selected
+        opened = nil
+    }
+
+    @ViewBuilder
+    private var listing: some View {
         // The team a task comes from is named only where tasks come from more than one team: in a unit of one team it would say the same on every row.
         let teamName: ((String) -> String)? = scoped.teams.count > 1 ? { label(of: $0) } : nil
         if scoped.hasTeam && !(items.tasks.isEmpty && items.projects.isEmpty) {
@@ -233,7 +286,7 @@ struct UnitTasksView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(Ja.UnitTasks.teamsMissing).font(.subheadline).wrapping()
             ForEach(teams, id: \.team) { one in
-                Text("・" + Ja.UnitTasks.missing(label(of: one.team), one.reason ?? Ja.UnitTasks.notNamed)).font(.subheadline).wrapping()
+                Text("・" + (one.reason == nil ? Ja.UnitTasks.notNamed(label(of: one.team)) : Ja.UnitTasks.missing(label(of: one.team)))).font(.subheadline).wrapping()
             }
         }
         .foregroundStyle(Theme.warning)

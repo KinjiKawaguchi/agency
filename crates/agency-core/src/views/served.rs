@@ -62,12 +62,21 @@ impl LeftOutSaid {
     }
 }
 
-/// The TeamView of a team this node hosts, read from its runtime.
+/// The TeamView of a team this node hosts, read from its runtime, with each request's `via` from this node's record.
 pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<TeamView> {
-    node.runtime()
+    let view = node
+        .runtime()
         .view(hosted)
         .await
-        .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))
+        .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
+    let asks = node.store().agent_asks().unwrap_or_else(|error| {
+        node.journal().warn(
+            "agent-keys",
+            &format!("agent-asks.json could not be read, so no request says it came with a key ({error})"),
+        );
+        vec![]
+    });
+    Ok(crate::agent_keys::marked(view, &asks))
 }
 
 /// The TeamView of a team this node hosts, for a signed read by a member of its org, with the reader's

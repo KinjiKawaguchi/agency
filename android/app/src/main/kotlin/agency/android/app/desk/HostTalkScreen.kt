@@ -1,0 +1,41 @@
+package agency.android.app.desk
+
+import agency.android.app.R
+import agency.android.talk.TalkWorkspace
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+
+@Composable
+internal fun HostTalkScreen(state: HostTalkState, model: HostModel, interactive: Boolean, modifier: Modifier) {
+    BackHandler {
+        if (state.selected != null) model.talk.select(null) else model.talk.hide()
+    }
+    val owner = LocalLifecycleOwner.current
+    var resumed by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            resumed = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    val client = state.client
+    if (client != null) TalkWorkspace(client, state.selected, model.talk::select, model.talk::deny, modifier,
+        active = resumed && LocalWindowInfo.current.isWindowFocused && interactive, refresh = state.refresh, readMarks = state.readMarks)
+    else Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        state.problem?.let {
+            ProblemText(it)
+            TextButton(onClick = model::openTalk, enabled = interactive) { Text(stringResource(R.string.read_again)) }
+        }
+    }
+}

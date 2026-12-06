@@ -23,7 +23,20 @@ describe('the menus', () => {
   it('has four entries, in this order: the inbox, talk, the organization and settings', async () => {
     renderApp({ path: '/desk' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['Decisions', 'Talk', 'Organization', 'Settings'])
+    expect(labels(main).map((text) => text?.replace(/\d+$/, ''))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings'])
+  })
+
+  it('draws no Agency mark in the frame, wide or narrow: the entries come first in the rail and the bar', async () => {
+    for (const matching of [[], ['(max-width: 719px)']]) {
+      stubMatchMedia(matching)
+      const { container, unmount } = renderApp({ path: '/desk' })
+      const main = await screen.findByRole('navigation', { name: 'Main menu' })
+      const frame = main.parentElement as HTMLElement
+      expect(frame.firstElementChild).toBe(main)
+      expect(screen.queryByRole('link', { name: 'Agency' })).not.toBeInTheDocument()
+      expect(container.querySelector('.brand-seal')).toBeNull()
+      unmount()
+    }
   })
 
   it('opens the organization at its first page, and lists its pages in a menu of its own', async () => {
@@ -82,22 +95,22 @@ describe('the counts on the entries', () => {
     renderApp({ path: '/overview', node, client, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
-    expect(entry(main, 'Decisions')).not.toHaveAttribute('aria-label')
+    expect(entry(main, 'Inbox')).not.toHaveAttribute('aria-label')
     expect(main.querySelector('.skeleton-count')?.getAttribute('aria-hidden')).toBe('true')
     await act(() => release())
     const link = await waitFor(() => {
-      const found = within(main).getByRole('link', { name: /^Decisions, \d+ waiting for your answer$/ })
+      const found = within(main).getByRole('link', { name: /^Inbox, \d+ waiting for your answer$/ })
       expect(badgeOf(found)?.textContent).toMatch(/^\d+\+?$/)
       return found
     })
-    expect(link.getAttribute('aria-label')).toMatch(/^Decisions, \d+ waiting for your answer$/)
+    expect(link.getAttribute('aria-label')).toMatch(/^Inbox, \d+ waiting for your answer$/)
   })
 
   it('shows a warning mark and no number, and says why in the name, once a team has failed to answer', async () => {
     const { client } = flakyNode([{ match: '/teams/site/view' }])
     renderApp({ path: '/overview', client, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    const link = await within(main).findByRole('link', { name: 'Decisions, The requests waiting for your answer cannot be read yet.' }, { timeout: 8000 })
+    const link = await within(main).findByRole('link', { name: 'Inbox, The requests waiting for your answer cannot be read yet.' }, { timeout: 8000 })
     expect(badgeOf(link)?.classList.contains('nav-unreadable')).toBe(true)
     expect(badgeOf(link)?.textContent).toBe('')
     expect(document.title).toBe('Agency')

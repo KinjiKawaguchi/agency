@@ -1,4 +1,5 @@
 import AgencyAPI
+import AgencyProtocol
 import Foundation
 
 extension Ja {
@@ -25,8 +26,9 @@ extension Ja {
         public static func blocked(_ count: Int) -> String { "止まっている項目 \(count) 件" }
         public static func usage(_ amount: String) -> String { "今週 \(amount) (API 換算)" }
         public static func dataFrom(_ relative: String) -> String { "\(relative) のデータ" }
-        public static func staleFrom(_ relative: String, reason: String) -> String { "\(relative) のデータです。チームのノードに接続できません: \(reason)" }
-        public static func neverRead(reason: String) -> String { "まだ読めていません: \(reason)" }
+        /// A reason inside a sentence is one line (`NodeLabel.shown`).
+        public static func staleFrom(_ relative: String, reason: String) -> String { "\(relative) のデータです。チームのノードに接続できません: \(NodeLabel.shown(reason))" }
+        public static func neverRead(reason: String) -> String { "まだ読めていません: \(NodeLabel.shown(reason))" }
         public static func loadFailed(_ reason: String) -> String { "このチームを読み込めませんでした: \(reason)" }
 
         public static func tag(_ attention: Attention) -> String? {

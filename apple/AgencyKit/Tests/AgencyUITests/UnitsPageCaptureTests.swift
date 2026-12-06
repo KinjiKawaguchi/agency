@@ -42,7 +42,9 @@ struct UnitsPageCaptureTests {
         /// From now the Access session has ended.
         func endSignIn() { lock.withLock { hasSignInEnded = true } }
 
-        func about() async throws -> About { About(capabilities: ["tickets"]) }
+        /// Whether the node lists the capability that takes priorities, for the detail that decides one.
+        var takesPriorities = false
+        func about() async throws -> About { About(capabilities: takesPriorities ? ["tickets", "prioritize"] : ["tickets"]) }
         func me() async throws -> Me {
             if lock.withLock({ hasSignInEnded }) { throw NodeError.sessionExpired }
             return try JSONDecoder().decode(Me.self, from: Data(#"""
@@ -51,10 +53,15 @@ struct UnitsPageCaptureTests {
         }
         func orgTickets(org: String) async throws -> OrgTicketsAnswer {
             if lock.withLock({ isDown }) { throw NodeError.http(status: 503, message: nil) }
-            func ticket(_ ref: String, _ title: String, _ status: String, priority: String? = nil, assignee: String? = nil, pull: Int? = nil) -> String {
+            func ticket(
+                _ ref: String, _ title: String, _ status: String, priority: String? = nil, inherited: String? = nil, assignee: String? = nil, pull: Int? = nil, points: Int? = nil
+            ) -> String {
                 var fields = [#""ref":"\#(ref)""#, #""title":"\#(title)""#, #""status":"\#(status)""#]
                 if let priority { fields.append(#""priority":"\#(priority)","effectivePriority":"\#(priority)""#) }
+                if let inherited { fields.append(#""effectivePriority":"\#(inherited)""#) }
                 if let assignee { fields.append(#""assignee":"\#(assignee)""#) }
+                if ref == "T-101" { fields.append(#""prioritizeWith":"\#(ref)""#) }
+                if let points { fields.append(#""points":\#(points)"#) }
                 let pulls = pull.map { #"[{"repo":"acme/app","number":\#($0),"title":"A change"}]"# } ?? "[]"
                 fields.append(#""pullRequests":\#(pulls)"#)
                 return "{" + fields.joined(separator: ",") + "}"
@@ -62,7 +69,7 @@ struct UnitsPageCaptureTests {
             func epic(_ base: String, _ children: [String]) -> String { String(base.dropLast()) + #","children":[\#(children.joined(separator: ","))]}"# }
             let app = #"""
             {"org":"acme","team":"app","generatedAt":"2026-12-02T12:00:00Z","epics":[\#(epic(ticket("E-1", "Epic: Sign-in screens", "inProgress", priority: "high", assignee: "lead"), [
-              ticket("T-101", "Build the sign-in form", "inProgress", priority: "highest", assignee: "swe", pull: 41), ticket("T-102", "Add the reset link", "next", priority: "medium"),
+              ticket("T-101", "Build the sign-in form", "inProgress", priority: "highest", assignee: "swe", pull: 41, points: 5), ticket("T-102", "Add the reset link", "next", inherited: "high"),
               ticket("T-103", "Draw the empty state", "done", priority: "low", assignee: "qa")]))],
             "withoutEpic":[\#(ticket("T-110", "Fix the crash on launch with a very long title that needs more than one line on a phone", "backlog", priority: "high"))]}
             """#
@@ -322,6 +329,89 @@ struct UnitsPageCaptureTests {
             // Wide enough for every column, the finished one too.
             let all = capture("units-tasks-board-all", try await tasksView(teamed, unit: "product", layout: .board, showDone: true), scheme: scheme, width: 1180, height: 520)
             #expect(isDrawn(all, x: 960...1160, y: 180...300), "the finished column is drawn at the right of the others (\(scheme))")
+        }
+    }
+
+    /// The detail of a task of the made-up org, opened over the tab. `without` takes a team's answer out of the read (the team did not answer), so that what shows is the task as it was last read.
+    private func detailView(_ ref: String, without team: String? = nil, isWhole: Bool = true, store: TicketsStore? = nil) async throws -> some View {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == ref })
+        let answer = team.map { gone in
+            OrgTicketsAnswer(
+                org: full.org, generatedAt: full.generatedAt, teams: full.teams.filter { $0.team != gone }, unavailable: [TicketsUnavailable(team: gone, reason: "the team's node does not answer")]
+            )
+        } ?? full
+        return UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: answer, isWhole: isWhole, opened: task, store: store)
+    }
+
+    @Test("a task's detail: its text and its properties, beside each other from 1000 points and one under the other below, with what the node left out said as the list says it")
+    func taskDetail() async throws {
+        for scheme in schemes {
+            for width in [390, 760, 1180] as [CGFloat] {
+                let full = capture("units-task-detail", try await detailView("T-101"), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(full, x: 20...(Int(width) - 20), y: 20...300), "the way back, the reference, the title and the properties at \(Int(width)) (\(scheme))")
+                let bare = capture("units-task-detail-bare", try await detailView("T-110"), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(bare, x: 20...(Int(width) - 20), y: 20...300), "a task with no assignee, no project and no points at \(Int(width)) (\(scheme))")
+                let inherited = capture("units-task-detail-project-priority", try await detailView("T-102"), scheme: scheme, width: width, height: 560)
+                #expect(isDrawn(inherited, x: 20...(Int(width) - 20), y: 20...300), "a priority that is the project's says so at \(Int(width)) (\(scheme))")
+                let kept = capture("units-task-detail-team-unanswered", try await detailView("T-101", without: "app"), scheme: scheme, width: width, height: 620)
+                #expect(isDrawn(kept, x: 20...(Int(width) - 20), y: 20...360), "a team that did not answer is named above, and the task stays as it was last read at \(Int(width)) (\(scheme))")
+            }
+        }
+    }
+
+    private struct StandInSigner: DeskSigner {
+        let failure: (any Error)?
+        func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
+            if let failure { throw failure }
+            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: "2026-12-04T12:00:00Z")
+            return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
+        }
+    }
+
+    private struct NotYetSubmitter: DecisionSubmitter {
+        let error: NodeError
+        func submit(_ decision: SignedDecision, org: String, team: String) async throws -> DecisionResult { throw error }
+    }
+
+    @Test("the priority of a task in its detail: a choice where it can be decided, the sentence where it cannot, nothing claimed where it is not known, and the line under it while a decision is kept or when it failed")
+    func taskPriority() async throws {
+        let states = ["choice", "cannot-change", "not-known", "sending", "waiting", "refused", "no-key"]
+        for scheme in schemes {
+            for width in [390, 1180] as [CGFloat] {
+                for name in states {
+                    let source = FakeTickets()
+                    source.takesPriorities = name != "cannot-change"
+                    let submitter = NotYetSubmitter(error: .http(status: name == "refused" ? 403 : 503, message: "the node's own words"))
+                    let signer = StandInSigner(failure: name == "no-key" ? CannotSignError(message: Ja.Key.Unusable.cannotDecide) : nil)
+                    let outbox = DecisionOutbox(storage: MemoryOutboxStorage(), submitter: submitter)
+                    let store = TicketsStore(source: source, signer: signer, outbox: outbox, retry: .never)
+                    if name != "not-known" { await store.refresh() }
+                    let full = try await FakeTickets().orgTickets(org: "acme")
+                    let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+                    if ["sending", "waiting", "refused", "no-key"].contains(name) {
+                        await store.setPriority(.low, of: task, in: "acme")
+                        if name != "sending" && name != "no-key" { for _ in 0..<300 where outbox.entries.first?.failure == nil { try await Task.sleep(for: .milliseconds(10)) } }
+                    }
+                    let rep = capture("units-task-priority-\(name)", try await detailView("T-101", store: store), scheme: scheme, width: width, height: 560)
+                    #expect(isDrawn(rep, x: 20...(Int(width) - 20), y: 20...360), "the properties at \(Int(width)) (\(name), \(scheme))")
+                }
+            }
+        }
+    }
+
+    @Test("a task that a whole answer no longer has closes its detail, and the list is drawn in its place")
+    func taskDetailGone() async throws {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+        let app = try #require(full.teams.first { $0.team == "app" })
+        let without = TeamTickets(
+            org: app.org, team: app.team, generatedAt: app.generatedAt, epics: app.epics.map { TicketEpic(ticket: $0.ticket, children: $0.children.filter { $0.ref != "T-101" }) }, withoutEpic: app.withoutEpic
+        )
+        let answer = OrgTicketsAnswer(org: full.org, generatedAt: full.generatedAt, teams: [without] + full.teams.filter { $0.team != "app" }, unavailable: full.unavailable)
+        for scheme in schemes {
+            let rep = capture("units-task-detail-gone", UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: answer, isWhole: true, opened: task), scheme: scheme, width: 390, height: 700)
+            #expect(isDrawn(rep, x: 20...370, y: 20...400), "the list is drawn where the detail was (\(scheme))")
         }
     }
 

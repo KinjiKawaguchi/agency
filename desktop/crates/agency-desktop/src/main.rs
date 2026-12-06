@@ -10,6 +10,7 @@ mod inbox;
 mod launch;
 mod shell;
 mod smoke;
+mod standard_error;
 mod startup;
 
 use gpui::{
@@ -29,8 +30,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if mode == Mode::Smoke {
-        smoke::start();
+    match mode {
+        Mode::Smoke => smoke::start(),
+        // A development run is one that hosted captures check: the renderer's lines go into their logs.
+        Mode::Development { .. } => standard_error::start(),
+        Mode::Normal => {}
     }
     Application::new().run(move |cx| {
         gpui_component::init(cx);

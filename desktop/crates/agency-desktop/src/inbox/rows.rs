@@ -1,28 +1,8 @@
 //! The groups and their rows. Identity is the scoped key; labels are only shown.
-use super::{InboxView, body::group_label};
-use desktop_inbox::{Excerpt, Group, ItemKey, Row, highlights};
+use super::{InboxView, body::group_label, element_ids::row_id};
+use desktop_inbox::{Excerpt, Group, Row, highlights};
 use gpui::{App, Div, FontWeight, HighlightStyle, SharedString, StyledText, div, prelude::*};
 use gpui_component::{ActiveTheme, button::*, list::ListItem};
-
-/// A stable element id for a row: its scoped key, never its labels.
-pub(super) fn row_id(key: &ItemKey) -> String {
-    let org = key.org();
-    match key {
-        ItemKey::Request { team, request } => format!(
-            "row-{}-{}-{}-{}-{request}",
-            org.account.origin(),
-            org.account.id(),
-            org.org,
-            team.team
-        ),
-        ItemKey::RootChange { change, .. } => format!(
-            "row-{}-{}-{}--{change}",
-            org.account.origin(),
-            org.account.id(),
-            org.org
-        ),
-    }
-}
 
 fn marked(text: String, query: &str, cx: &App) -> StyledText {
     let spans: Vec<_> = highlights(&text, query)
@@ -51,7 +31,9 @@ fn excerpt_text(excerpt: Excerpt) -> String {
 }
 
 impl InboxView {
-    pub(super) fn groups(&self, rows: &[&Row], cx: &mut Context<Self>) -> Div {
+    /// The groups of the rows shown. A group's count is drawn only when every team was read (`counted`): with a
+    /// team that failed it would count only part of the group.
+    pub(super) fn groups(&self, rows: &[&Row], counted: bool, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_col()
@@ -63,13 +45,18 @@ impl InboxView {
                     .copied()
                     .filter(|row| row.group == group)
                     .collect();
-                (!rows.is_empty()).then(|| self.group(group, &rows, cx))
+                (!rows.is_empty()).then(|| self.group(group, &rows, counted, cx))
             }))
     }
 
-    fn group(&self, group: Group, rows: &[&Row], cx: &mut Context<Self>) -> Div {
+    fn group(&self, group: Group, rows: &[&Row], counted: bool, cx: &mut Context<Self>) -> Div {
         let expanded = self.inbox.expanded(group);
-        let count = rows.len();
+        let count = if counted {
+            rows.len().to_string()
+        } else {
+            String::new()
+        };
+        let shown = count.clone();
         div()
             .flex()
             .flex_col()
@@ -80,18 +67,27 @@ impl InboxView {
                     .flex()
                     .debug_selector(move || {
                         format!(
-                            "group-{group:?}-{}-{count}",
-                            if expanded { "expanded" } else { "folded" }
+                            "group-{group:?}-{}-{}",
+                            if expanded { "expanded" } else { "folded" },
+                            if count.is_empty() {
+                                "uncounted"
+                            } else {
+                                &count
+                            }
                         )
                     })
                     .child(
                         Button::new(SharedString::from(format!("group-{group:?}")))
                             .ghost()
-                            .label(format!(
-                                "{} {}   {count}",
-                                if expanded { "▾" } else { "▸" },
-                                group_label(self.words, group),
-                            ))
+                            .label(
+                                format!(
+                                    "{} {}   {shown}",
+                                    if expanded { "▾" } else { "▸" },
+                                    group_label(self.words, group),
+                                )
+                                .trim_end()
+                                .to_owned(),
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.inbox = this.inbox.toggle_group(group);
                                 cx.notify();

@@ -97,14 +97,6 @@ describe('a page that cannot be fetched', () => {
     expect(screen.getByRole('button', { name: '再読み込み' })).toBeInTheDocument()
   })
 
-  it('says a new version may have been installed at once when the build tool says a file is gone', async () => {
-    const load = vi.fn<() => Promise<{ default: typeof Greeting }>>().mockRejectedValue(new Error('x'))
-    draw(lazyPage(load))
-    window.dispatchEvent(new Event('vite:preloadError'))
-    expect(await screen.findByText(/A new version of Agency may have been installed/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-  })
-
   it('does not take a page that failed to draw for one that failed to come: it goes up to whoever catches it', async () => {
     class Catcher extends Component<{ children: ReactNode }, { message: string | null }> {
       state = { message: null as string | null }

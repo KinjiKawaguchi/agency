@@ -25,6 +25,14 @@ def pr_yml(picked):
     return [run('changes')] + [run(f'area-{a} / test') if a in picked else run(f'area-{a}', 'skipped') for a in COMPARE.PR_AREAS]
 
 
+def pr_yml_of_ten(picked):
+    """The check runs of a pr.yml that calls all ten areas: a job under each job of a picked area, the skipped parent of each job of the others."""
+    runs = [run('changes')]
+    for area, jobs in COMPARE.AREA_JOBS.items():
+        runs += [run(f'area-{job} / test') if area in picked else run(f'area-{job}', 'skipped') for job in jobs]
+    return runs
+
+
 class FakeRepo:
     """The API of a repository with canned answers by path."""
 
@@ -51,6 +59,11 @@ class PickedByPrYmlTest(unittest.TestCase):
         runs = [run('changes')] + [run(f'area-{a}', 'success') for a in COMPARE.PR_AREAS]
         self.assertEqual(COMPARE.picked_by_pr_yml(runs), list(COMPARE.PR_AREAS))
 
+    def test_areas_skipped_because_changes_did_not_pass_are_not_a_pick_of_nothing(self):
+        for conclusion in ('cancelled', 'failure', None):
+            with self.subTest(conclusion):
+                self.assertIsNone(COMPARE.picked_by_pr_yml([run('changes', conclusion)] + ALL_SKIPPED))
+
     def test_a_head_without_changes_is_unknown(self):
         self.assertIsNone(COMPARE.picked_by_pr_yml(ALL_SKIPPED))
 
@@ -59,6 +72,52 @@ class PickedByPrYmlTest(unittest.TestCase):
 
     def test_the_old_checks_of_the_same_name_are_not_the_picks(self):
         self.assertIsNone(COMPARE.picked_by_pr_yml([run('changes'), run('repo / words'), run('web / test')]))
+
+
+class TenAreasTest(unittest.TestCase):
+    def test_the_areas_read_from_pr_yml_are_those_of_the_picker_and_the_first_six_are_the_old_ones(self):
+        self.assertEqual(set(COMPARE.AREA_JOBS), set(COMPARE.PICK.AREAS))
+        self.assertEqual(tuple(COMPARE.AREA_JOBS)[:len(COMPARE.PR_AREAS)], COMPARE.PR_AREAS)
+
+    def test_the_areas_of_the_four_later_jobs_are_picked_by_their_jobs(self):
+        runs = pr_yml_of_ten({'android', 'proofs'})
+        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['android', 'proofs'])
+        self.assertEqual(list(COMPARE.reported_by_pr_yml(runs)), list(COMPARE.AREA_JOBS))
+
+    def test_an_area_is_picked_when_any_job_of_it_ran(self):
+        runs = [run('changes')] + [run(f'area-{job}', 'skipped') for jobs in COMPARE.AREA_JOBS.values() for job in jobs if job != 'mutation-web']
+        runs.append(run('area-mutation-web / test'))
+        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['mutation'])
+
+    def test_a_run_made_before_the_four_were_called_reports_six_areas(self):
+        runs = pr_yml({'web'})
+        self.assertEqual(COMPARE.reported_by_pr_yml(runs), {'repo': False, 'rust': False, 'apple': False, 'web': True, 'e2e': False, 'workflows': False})
+        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['web'])
+
+    def test_an_area_with_only_some_of_its_jobs_there_is_not_finished(self):
+        runs = [each for each in pr_yml_of_ten({'android'}) if each['name'] not in ('area-android-protocol', 'area-android-protocol / test')]
+        self.assertIsNone(COMPARE.picked_by_pr_yml(runs))
+
+    def test_a_missing_job_of_the_first_six_is_not_finished_even_when_the_others_are_there(self):
+        runs = [each for each in pr_yml_of_ten({'web'}) if each['name'] != 'area-e2e']
+        self.assertIsNone(COMPARE.picked_by_pr_yml(runs))
+
+    def test_a_ten_area_run_under_a_changes_that_failed_is_no_pick(self):
+        self.assertIsNone(COMPARE.picked_by_pr_yml([run('changes', 'failure')] + pr_yml_of_ten(set())[1:]))
+
+    def test_drift_is_read_for_the_areas_the_run_reported_on(self):
+        picked = ['repo']
+        old = COMPARE.Row(7, 'a1b2c3d4', picked, ['repo', 'mutation'], {})
+        new = COMPARE.Row(7, 'a1b2c3d4', picked, ['repo', 'mutation'], {}, tuple(COMPARE.AREA_JOBS))
+        self.assertEqual(COMPARE.drift(old), [])
+        self.assertEqual(COMPARE.drift(new), ['mutation'])
+
+    def test_compare_gives_a_row_the_areas_its_run_reported(self):
+        gh = FakeRepo({'commits/h1/check-runs?per_page=100': pr_yml_of_ten({'repo'}), 'actions/runs?head_sha=h1&per_page=100': [],
+                       'commits/h2/check-runs?per_page=100': pr_yml({'repo'}), 'actions/runs?head_sha=h2&per_page=100': []})
+        rows = COMPARE.compare(gh, {8: ['h1', 'h2']}, lambda base, sha: ['repo', 'proofs'], lambda number: COMPARE.Base('main', 'base'))
+        self.assertEqual([row.read for row in rows], [tuple(COMPARE.AREA_JOBS), COMPARE.PR_AREAS])
+        self.assertEqual([COMPARE.verdict(row) for row in rows], ['drift proofs', 'ok'])
 
 
 class NeededAreasTest(unittest.TestCase):
@@ -114,7 +173,7 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(COMPARE.drift(self.row(['repo'], ['repo', 'android', 'mutation'], {})), [])
 
     def test_a_row_without_the_run_or_the_change_is_not_compared(self):
-        self.assertEqual(COMPARE.verdict(self.row(None, ['repo'], {})), 'not compared: pr.yml not finished')
+        self.assertEqual(COMPARE.verdict(self.row(None, ['repo'], {})), 'not compared: pr.yml not finished or `changes` did not pass')
         self.assertEqual(COMPARE.verdict(self.row(['repo'], None, {})), 'not compared: change not readable')
         self.assertEqual(COMPARE.wrong_skips(self.row(['repo'], None, {'web': ['x']})), [])
 
@@ -128,7 +187,7 @@ class TableTest(unittest.TestCase):
 
     def test_nothing_is_a_dash_and_an_unknown_is_a_question_mark(self):
         line = COMPARE.table([COMPARE.Row(2, 'ffff0000', None, [], {})]).splitlines()[2]
-        self.assertEqual(line, '| #2 | `ffff0000` | ? | - | - | not compared: pr.yml not finished |')
+        self.assertEqual(line, '| #2 | `ffff0000` | ? | - | - | not compared: pr.yml not finished or `changes` did not pass |')
 
 
 class ReadingGithubTest(unittest.TestCase):

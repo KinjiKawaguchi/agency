@@ -7,6 +7,7 @@
 //! notice ends in 429 for a pair of sender team and addressee, the rest of that pair waits for the next pass.
 use super::send::{deliver, set_state, settle};
 use super::{Sent, SentRecord, SentState};
+use crate::agent_keys;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
@@ -63,6 +64,11 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
         .into_iter()
         .filter(|record| record.state == SentState::Queued)
         .collect();
+    // The keys a grant holds now: a message written with any other is refused. Unread, no such message is told.
+    let holding = node
+        .store()
+        .agent_keys()
+        .map(|grants| agent_keys::holding(&grants, node.now()));
     // The pairs of sender team and addressee whose addressee answered 429 in this pass.
     let mut full: BTreeSet<(Id, Id, String)> = BTreeSet::new();
     for record in queued {
@@ -71,6 +77,18 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
             set_state(node, &message, SentState::Expired, None).await?;
             retold.expired += 1;
             continue;
+        }
+        match key_holds(&record, &holding) {
+            Some(true) => {}
+            Some(false) => {
+                set_state(node, &message, SentState::Refused, Some(KEY_GONE.into())).await?;
+                retold.refused += 1;
+                continue;
+            }
+            None => {
+                retold.waiting += 1;
+                continue;
+            }
         }
         let pair = (
             message.from_team.clone(),
@@ -106,6 +124,21 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
     Ok(())
 }
 
+/// Why a message written with an agent key that no longer holds a grant is refused.
+pub const KEY_GONE: &str = "the agent key it was written with was revoked or has expired";
+
+/// Whether the key `record` was written with still holds a grant: true for one written without a key, `None` when the
+/// grants could not be read.
+fn key_holds(record: &SentRecord, holding: &Result<BTreeSet<String>>) -> Option<bool> {
+    let Some(fingerprint) = &record.agent_key else {
+        return Some(true);
+    };
+    holding
+        .as_ref()
+        .ok()
+        .map(|holding| holding.contains(fingerprint))
+}
+
 /// Notes that the message is told now, once more.
 async fn mark_told(node: &Node, told: &SentRecord) -> Result<()> {
     let _guard = node.write_lock().lock().await;
@@ -136,6 +169,7 @@ mod tests {
 
     fn told(tries: u32) -> SentRecord {
         SentRecord {
+            agent_key: None,
             message: MessageFromAgent {
                 id: EnvelopeId::from_bytes([1; 16]),
                 org: Id::parse("acme").unwrap(),

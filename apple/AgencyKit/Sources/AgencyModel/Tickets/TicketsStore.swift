@@ -95,8 +95,12 @@ public final class TicketsStore {
     public private(set) var isAvailable = false
     /// Whether the owner may set a priority here: the node lists the capability `prioritize`, and this device can sign and keep a decision.
     public private(set) var canPrioritize = false
+    /// Whether the node lists the capability `prioritize`, as its `about` said at the last read of it; `nil` while that has not been read, and when it could not be: not known is not no.
+    public private(set) var listsPrioritize: Bool?
     /// Why the last pick of a priority was not sent, in words; `nil` when it was kept or none was made.
     public private(set) var priorityFailure: String?
+    /// The ticket (`TicketLine.id`) that `priorityFailure` is about.
+    public private(set) var priorityFailureTicket: String?
     /// The tickets (`TicketLine.id`) whose pick is being signed now.
     public private(set) var settingPriority: Set<String> = []
 
@@ -150,6 +154,7 @@ public final class TicketsStore {
             let me = try await source.me()
             needsSignIn = false
             let about = try await retry.run { try await source.about() }
+            listsPrioritize = about.capabilities.contains("prioritize")
             canPrioritize = about.capabilities.contains("prioritize") && signer != nil && outbox != nil
             guard about.capabilities.contains("tickets") else {
                 setOrgs([])
@@ -249,6 +254,18 @@ public final class TicketsStore {
 
     // MARK: Setting a priority
 
+    /// Whether decisions can be kept here at all: a store with no outbox only reads.
+    var hasDecisionOutbox: Bool { outbox != nil }
+
+    /// The decision kept on the device for a ticket's priority, if one is: there is one at most for each.
+    func keptDecision(org: String, team: String, target: String) -> PendingDecision? {
+        let itemID = PendingDecision.priorityItemID(org: org, team: team, target: target)
+        return outbox?.entries.first { $0.itemID == itemID }
+    }
+
+    /// Whether the outbox is sending the entry now.
+    func isSending(_ entry: PendingDecision) -> Bool { outbox?.sending.contains(entry.id) == true }
+
     /// Sets a ticket's priority: signs the pick (Face ID), keeps the signed decision on the device, and is done; the node is told from the
     /// outbox, as often as it takes, and the screen reads again once it has. The ticket shows the new value only when the node's answer says
     /// it: that read can come before the team's node has applied the pick (a team on another node answers it later), and then the next read
@@ -257,6 +274,7 @@ public final class TicketsStore {
         guard canPrioritize, let signer, let outbox, let target = ticket.prioritizeWith, !settingPriority.contains(ticket.id) else { return }
         settingPriority.insert(ticket.id)
         priorityFailure = nil
+        priorityFailureTicket = ticket.id
         defer { settingPriority.remove(ticket.id) }
         let decision = PreparedDecision(priority: choice, target: target, org: ticket.org, team: ticket.team, title: ticket.title)
         do {
@@ -268,6 +286,8 @@ public final class TicketsStore {
                 await outbox.flush()
                 await refresh()
             }
+        } catch let error as CannotSignError {
+            priorityFailure = error.message
         } catch NodeError.sessionExpired {
             needsSignIn = true
             priorityFailure = Ja.Outbox.signInEnded
@@ -275,8 +295,11 @@ public final class TicketsStore {
             priorityFailure = Ja.Outbox.notKept
         } catch OutboxError.alreadyDecided {
             priorityFailure = Ja.Tickets.alreadyKept
+        } catch let failure as SigningFailure {
+            // A cancelled confirmation is no failure and says nothing; a lock says what to do.
+            priorityFailure = failure.words
         } catch {
-            priorityFailure = Ja.Tickets.notSent(DeskStore.reason(error))
+            priorityFailure = Ja.Tickets.notSent
         }
     }
 }

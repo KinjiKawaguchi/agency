@@ -10,7 +10,7 @@ import { createTestNode } from '../test/testDevice'
 
 const TEAM_VIEW = /\/teams\/app\/view$/
 
-const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Decisions/ }).textContent ?? ''
+const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Inbox/ }).textContent ?? ''
 
 async function held(path: string, holds: ReadonlyArray<string | RegExp>, options: Parameters<typeof createTestNode>[0] = {}) {
   const node = createTestNode(options)
@@ -20,14 +20,14 @@ async function held(path: string, holds: ReadonlyArray<string | RegExp>, options
 }
 
 describe('a screen before the node has answered', () => {
-  it('has a placeholder for the count on the Decisions tab, then the number', async () => {
+  it('has a placeholder for the count on the Inbox tab, then the number', async () => {
     const { release } = await held('/overview', [TEAM_VIEW])
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
-    expect(waiting(main)).toBe('Decisions')
+    expect(waiting(main)).toBe('Inbox')
     expect(document.title).toBe('Agency')
     await release()
-    await waitFor(() => expect(waiting(main)).toMatch(/Decisions\d+/))
+    await waitFor(() => expect(waiting(main)).toMatch(/Inbox\d+/))
     expect(main.querySelector('.skeleton-count')).toBeNull()
     expect(document.title).toMatch(/^\(\d+\) /)
   })
@@ -35,13 +35,14 @@ describe('a screen before the node has answered', () => {
   it('does not say how many requests there are, or that there are none, until the teams have answered', async () => {
     const { release } = await held('/desk', [TEAM_VIEW])
     await screen.findByRole('heading', { level: 1, name: 'Inbox' })
-    // The sentence is the page's own, and each number the node has not given is a bar.
-    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).not.toBeNull())
-    expect(document.querySelector('.inbox-summary')?.textContent).toBe('Requests for you: . Participants waiting for a reply: .')
+    // Until the teams answer, the list is a shape: no group heading with a count, no sentence of the totals, and no "none".
+    await waitFor(() => expect(document.querySelector('.inbox-card-shape')).not.toBeNull())
+    expect(document.querySelector('.inbox-group-head')).toBeNull()
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
     expect(screen.queryByText('No requests')).not.toBeInTheDocument()
     await release()
-    await waitFor(() => expect(document.querySelector('.inbox-summary .skeleton')).toBeNull())
-    expect(document.querySelector('.inbox-summary')?.textContent).toMatch(/^Requests for you: \d+\. Participants waiting for a reply: \d+\.$/)
+    await waitFor(() => expect(document.querySelector('.inbox-group-head .count')?.textContent).toMatch(/^\d+$/))
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
   })
 
   it('has the shape of the open request, with no word of it, before the teams have answered', async () => {
@@ -144,6 +145,18 @@ describe('a screen before the node has answered', () => {
     expect(screen.queryByText(/this week|API price/i)).not.toBeInTheDocument()
     await release()
     await waitFor(() => expect(document.querySelector('.ov-teams .ov-line .skeleton')).toBeNull())
+  })
+
+  it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
+    const { release } = await held('/talk', [/\/api\/conversations$/], { conversations: true })
+    await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())
+    expect(document.querySelector('.talk-counts')).toBeNull()
+    expect(screen.queryByText(/\d+ agents?|waiting for a reply/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing written yet')).not.toBeInTheDocument()
+    await release()
+    await waitFor(() => expect(document.querySelector('.talk-counts')).not.toBeNull())
+    expect(document.querySelector('.talk-list-pane .skeleton')).toBeNull()
+    expect(screen.getByText('3 agents')).toBeInTheDocument()
   })
 
   it('does not let the overview lead pass for the whole when a team could not be read', async () => {

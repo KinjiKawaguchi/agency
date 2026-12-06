@@ -1,5 +1,6 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { queryOfFeatures, type AskedOfFeatures } from '../src/mock/features/index'
+import { keepsScreenshots } from '../src/test/screenshotSwitch'
 
 /** What a test may ask of the mock node: the features of the Client API (`src/mock/features`, each states how it is asked for), and the rest. */
 export interface NodeOptions extends AskedOfFeatures {
@@ -155,4 +156,14 @@ export async function decisionsTaken(page: Page, request: APIRequestContext, cou
   test.info().setTimeout(test.info().timeout + 60_000)
   await expect.poll(() => acceptedEnvelopes(request), { timeout: 30_000 }).toBe(count)
   await expect.poll(() => page.evaluate(() => (JSON.parse(window.localStorage.getItem('agency.outbox') ?? '[]') as unknown[]).length), { timeout: 30_000 }).toBe(0)
+}
+
+/**
+ * Takes a screenshot for people to look at, unless the run leaves them out (`E2E_SCREENSHOTS=0`, `src/test/screenshotSwitch.ts`). Every screenshot of the
+ * tests goes through here, and what a test asserts is its own lines, not this one.
+ */
+export async function screenshot(target: Page, options: Parameters<Page['screenshot']>[0]): Promise<void>
+export async function screenshot(target: Locator, options: Parameters<Locator['screenshot']>[0]): Promise<void>
+export async function screenshot(target: Page | Locator, options: Parameters<Page['screenshot']>[0]): Promise<void> {
+  if (keepsScreenshots(process.env)) await target.screenshot(options)
 }

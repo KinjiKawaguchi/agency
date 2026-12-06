@@ -43,7 +43,7 @@ struct AgentStateRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.member.label).font(.subheadline.weight(.semibold)).wrapping()
                 stateLine
-                if let note = row.reading?.note, !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).wrapping() }
+                if let note = row.reading?.note, !note.isEmpty { AuthoredText(text: note).font(.caption).foregroundStyle(.secondary).wrapping() }
             }
         }
         .padding(.vertical, 6)

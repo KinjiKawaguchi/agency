@@ -236,6 +236,9 @@ pub trait AgentKeyStore {
     /// of the grants (a command of the CLI, the node that serves) takes it before it reads them and keeps it until it
     /// has written them back.
     fn lock_agent_keys(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The requests agents filed with a key (`agent_keys::AgentAsk`), written under the same lock.
+    fn agent_asks(&self) -> Result<Vec<crate::agent_keys::AgentAsk>>;
+    fn save_agent_asks(&self, asks: &[crate::agent_keys::AgentAsk]) -> Result<()>;
 }
 
 /// The owner's registered APNs device tokens, and the requests already notified.
@@ -345,6 +348,14 @@ pub trait OwnOriginStore {
     fn save_own_origins(&self, origins: &[String]) -> Result<()>;
 }
 
+/// The owner's switches of the available plugins and their attachments (`plugins`), kept in the data directory.
+pub trait PluginStore {
+    /// None switched on and none attached when nothing was ever kept; an error when something is kept that cannot be
+    /// read, which must never be written over.
+    fn plugin_state(&self) -> Result<crate::plugins::PluginState>;
+    fn save_plugin_state(&self, state: &crate::plugins::PluginState) -> Result<()>;
+}
+
 pub trait Store:
     ConfigStore
     + OrgStore
@@ -367,6 +378,7 @@ pub trait Store:
     + OwnOriginStore
     + GuestStore
     + AuditStore
+    + PluginStore
     + Send
     + Sync
 {
@@ -394,6 +406,7 @@ impl<
             + OwnOriginStore
             + GuestStore
             + AuditStore
+            + PluginStore
             + Send
             + Sync,
     > Store for T

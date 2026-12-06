@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { decisionsTaken, resetNode, trackErrors } from './helpers'
+import { decisionsTaken, resetNode, trackErrors, screenshot } from './helpers'
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
 
@@ -70,7 +70,7 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await expect(page.getByText(/This device is added\./)).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText(`Its id is d-${code.replaceAll('-', '')}.`)).toBeVisible()
 
-  await page.getByRole('link', { name: 'Decisions' }).click()
+  await page.getByRole('link', { name: 'Inbox' }).click()
   await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // A browser that has not turned the confirmation off is asked first, as a first decision is.
@@ -136,7 +136,7 @@ for (const view of VIEWS) {
   test(`shows the devices flow in ${view.theme} at ${view.name} width`, async ({ page, request, browser }) => {
     mkdirSync('e2e-screenshots', { recursive: true })
     const shoot = (state: string, target: Page) =>
-      target.screenshot({ path: `e2e-screenshots/devices-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+      screenshot(target, { path: `e2e-screenshots/devices-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=browsers&theme=${view.theme}`)
     await expect(page.getByRole('button', { name: 'Add this device' })).toBeVisible()

@@ -10,6 +10,7 @@ import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { SendingTray } from '../outbox/SendingTray'
 import { MainNav } from './MainNav'
+import { NodeNoticeLine } from './NodeNoticeLine'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from './lazyPage'
 
@@ -33,9 +34,7 @@ const isClaimPath = (path: string): boolean => path === '/claim' || path.startsW
 function Shell() {
   const path = useRouterState({ select: (state) => state.location.pathname })
   return isClaimPath(path) ? (
-    <main className="page">
-      <Outlet />
-    </main>
+    <Outlet />
   ) : (
     <AppShell path={path} />
   )
@@ -53,6 +52,7 @@ function AppShell({ path }: { path: string }) {
     <div className="shell">
       <MainNav />
       <div className="shell-body">
+        <NodeNoticeLine />
         <ShellTop />
         <Notices />
         <main className="page">

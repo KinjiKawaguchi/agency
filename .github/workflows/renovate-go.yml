@@ -1,0 +1,40 @@
+name: renovate-go
+
+# Renovate does not merge its pull requests (renovate.json: `automergeType: label`): when the checks of one are green and its update is one that merges, it puts
+# the label `merge-by-queue` on it. This gives that pull request the go that an author gives at green, so that the merge queue merges it
+# (scripts/ci/renovate_go.py; agency#2588). pr.yml does the same when the checks pass after the label is on (job `renovate-go`).
+#
+# This job holds a token that writes to the pull request and runs no action: it runs the default branch's script (the first parent of the merge commit),
+# which reads the pull request through the API and gives the go to a branch of Renovate only.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+# The same group as the job of pr.yml, so that the two never write at once; a newer run of this one takes the place of an older, which has the same to do.
+concurrency:
+  group: renovate-go-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  renovate-go:
+    if: ${{ github.event.label.name == 'merge-by-queue' && github.event.sender.login == 'renovate[bot]' && github.event.pull_request.user.login == 'renovate[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: write
+    steps:
+      - name: Get the default branch of the merge commit
+        run: |
+          git init -q
+          git fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git checkout -q --detach FETCH_HEAD^1
+      - name: Give the go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 -I -B scripts/ci/renovate_go.py

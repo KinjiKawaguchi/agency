@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-/* The page starts with the count line: the heading is for screen readers only. */
+/* The heading is for screen readers only: the list's groups say what it holds. */
 .inbox-head h1 {
   position: absolute;
   width: 1px;
@@ -14,20 +14,6 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-.inbox-summary {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
-.inbox-number {
-  display: inline-block;
-  width: 1.5em;
-  height: 0.85em;
-  margin: 0 1px;
-  vertical-align: -0.08em;
 }
 
 .inbox-top {
@@ -167,7 +153,8 @@
   font-size: 14px;
 }
 
-.inbox-achip .icon {
+.inbox-achip .icon,
+.inbox-via .icon {
   width: 14px;
   height: 14px;
 }
@@ -256,7 +243,9 @@ button.inbox-card:hover {
   justify-content: space-between;
 }
 
-.inbox-tag {
+/* The team's tag, and the mark of a request raised with an agent key in the same shape: muted, a revoked key's too, since it says how the request came and nothing of whether it is true. */
+.inbox-tag,
+.inbox-via {
   padding: 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
@@ -269,7 +258,23 @@ button.inbox-card:hover {
   display: none;
 }
 
+.inbox-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.inbox-via {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border-color: transparent;
+  background: var(--raised);
+}
+
+/* The time keeps to the right, also where the tags take the line and push it under them. */
 .inbox-when {
+  margin-left: auto;
   color: var(--ink-3);
   font-size: 13px;
 }
