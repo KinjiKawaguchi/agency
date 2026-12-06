@@ -125,7 +125,7 @@ function withParticipants(numbers: TeamEvaluation, days: number): TeamEvaluation
   const merged = Object.values(numbers.summary.merged).reduce((sum, count) => sum + count, 0) + numbers.summary.reverts
   const share = (part: number): number => Math.round((merged * part) / 10)
   const [backend, lead] = [share(5), share(3)]
-  const hours = (count: number): number => count * 3600 * Math.max(1, days / 14)
+  const hours = (count: number): number => Math.round(count * 3600 * Math.max(1, days / 14))
   const person = (name: string, busy: number, waiting: number, idle: number, cost: number, count: number) => ({
     name,
     busySeconds: hours(busy),
