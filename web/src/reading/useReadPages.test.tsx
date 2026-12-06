@@ -36,6 +36,18 @@ describe('a read in pages, as a reading', () => {
     expect(result.current.moreFailure).toBeUndefined()
   })
 
+  it('says a next page is being read while it is asked, and no longer once it has come', async () => {
+    const { Wrapper } = wrapper()
+    let release: (page: Page) => void = () => undefined
+    const { result } = renderHook(() => useReadPages(pagesOf((from) => (from === 0 ? Promise.resolve({ items: ['a'], next: 1 }) : new Promise<Page>((resolve) => (release = resolve))))), { wrapper: Wrapper })
+    await waitFor(() => expect(result.current.reading.status).toBe('complete'))
+    expect(result.current.isFetchingNextPage).toBe(false)
+    act(() => result.current.fetchNextPage())
+    await waitFor(() => expect(result.current.isFetchingNextPage).toBe(true))
+    act(() => release({ items: ['b'], next: undefined }))
+    await waitFor(() => expect(result.current.isFetchingNextPage).toBe(false))
+  })
+
   it('is unreadable when the first page failed, with the failure', async () => {
     const { Wrapper } = wrapper()
     const { result } = renderHook(() => useReadPages(pagesOf(() => Promise.reject(new Error('The node is down.')))), { wrapper: Wrapper })
