@@ -48,7 +48,7 @@ def explanation():
     return {
         "summary": "Make the release key now, or after the build review?",
         "background": {
-            "about": "The key that signs the desktop builds.",
+            "about": "The key that signs the desktop builds, as https://example.com/release-key says.",
             "whyNow": "The next build is due on Friday.",
             "ifNobodyDecides": "The build waits for the key.",
             "terms": [{"term": "Release key", "meaning": "The key that signs the builds people install."}],
