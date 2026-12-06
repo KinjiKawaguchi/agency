@@ -36,6 +36,7 @@ const TYPE_OF: Record<string, string> = {
   'me-hides-titles': 'Me',
   'me-home-nodes': 'Me',
   'me-member': 'Me',
+  'me-repository': 'Me',
   'me-root-changes': 'Me',
   org: 'OrgDefinition',
   'org-chart': 'OrgChart',

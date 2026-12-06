@@ -22,6 +22,20 @@ export const unitState = {
     opened: (ref: string) => `${ref}: a pull request was opened`,
     merged: (ref: string) => `${ref}: a pull request was merged`,
   },
+  progress: {
+    title: 'Progress',
+    period: 'Period',
+    days: (count: number) => `${count} days`,
+    figures: { merged: 'Merged', reverts: 'Reverts', members: 'Members who worked', busy: 'Busy', cost: 'Cost' },
+    perDay: 'Merged per day',
+    day: (date: string, count: number) => `${date}: ${count} merged`,
+    teams: 'Teams',
+    teamMerged: 'Merged',
+    waited: (time: string) => `At least ${time}`,
+    waitedWhy: 'Time spent waiting for a reply (it may have been longer)',
+    teamFailed: (team: string) => `The numbers of ${team} could not be read.`,
+    failed: 'The numbers could not be read.',
+  },
   status: { backlog: 'Backlog', next: 'Next', inProgress: 'In progress', release: 'Waiting for release', done: 'Done' },
 } as const
 

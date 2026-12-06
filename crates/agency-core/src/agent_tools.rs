@@ -8,11 +8,13 @@
 //! these checks keep agents apart from each other's work, and do not stand between a process and the owner's routes.
 mod held_answers;
 mod messages;
+mod org_version;
 pub use held_answers::HeldAnswers;
 pub use messages::{
     log_of as agent_message_log, write as write_agent_message, AgentMessageLog, SentEntry,
     TakenEntry, ToSend, Written,
 };
+pub use org_version::org_version;
 
 use crate::agent_keys;
 use crate::config::HostedTeam;

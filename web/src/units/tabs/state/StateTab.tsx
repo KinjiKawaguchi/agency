@@ -3,9 +3,11 @@ import { useI18n } from '../../../i18n'
 import { useActivityStream } from '../../../activity/useActivityStream'
 import { useTeamStates } from '../../../api/queries'
 import { teamsUnder } from '../../subtree'
+import { treeOf } from '../../unitModel'
 import type { TabProps } from '..'
 import { BlockedWork } from './BlockedWork'
 import { FlowFeed } from './FlowFeed'
+import { OrgProgress } from './progress/OrgProgress'
 import { ParticipantLanes } from './ParticipantLanes'
 import { participantsOf } from './participants'
 import { TeamLines } from './TeamLines'
@@ -27,8 +29,12 @@ export default function StateTab({ chart, unit }: TabProps) {
   const labelOf = (key: string): string => teamLabels.get(key) ?? key
   const unread = [...new Set([...stream.failing, ...stream.unreported, ...stream.neverRead])].map(labelOf)
   const isReading = stream.pending.length > 0
+  // The org's progress is the org's, so it is told where the org has one top unit: with several, no unit is the org.
+  const roots = treeOf(chart).roots
+  const isTop = roots.length === 1 && roots[0] === unit
   return (
     <section className="us" aria-label={t.unitState.title}>
+      {isTop ? <OrgProgress org={chart.org} chart={chart} unit={unit} /> : null}
       <div className="us-head">
         <h3>{t.unitState.title}</h3>
         <span className="us-live">

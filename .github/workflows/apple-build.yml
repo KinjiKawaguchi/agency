@@ -4,7 +4,7 @@ name: apple-build
 # generated project are Apple's alone. A renamed property that a screen still reads fails here and nowhere else. It builds Debug, with no signing and no secrets, for the
 # simulator (iPhone) and for the Mac, and runs no test (the steps are .github/actions/build-apple-app).
 # A pull request runs it through pr.yml (`area-apple-build`) when a file that the apps are built from changes (`apple/` but its tests, scripts, release files and notes: the
-# picker's rules), on `macos-15`, whose queue is the short one. It reports and does not judge. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
+# picker's rules), on `macos-15`, whose queue is the short one. `pr-result` judges it. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
 # to show what a newer SDK says before a release. Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
 # The two runners are two jobs, each with a literal label, since a label held in an input would make the job count as one that may run self-hosted (docs/ci-runners.md).
 on:

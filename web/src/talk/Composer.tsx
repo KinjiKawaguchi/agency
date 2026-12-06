@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { SignInExpiredError } from '../api/session'
 import { CannotSignError, useSigningState } from '../device/useDecide'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '../device/messageText'
+import { MISSING_ORGS_ID } from '../device/missingOrgs'
+import { useOrgLabel } from '../device/orgLabel'
 import { useSignMessage } from '../device/useSignMessage'
 import { draftOf, withDraft, withoutDraft } from '../desk/drafts'
 import { DraftStorageNote, DraftStorageProvider, useStoredDrafts } from '../desk/draftStorage'
@@ -48,6 +50,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
   const toast = useToast()
   const sign = useSignMessage()
   const signing = useSigningState(org)
+  const labelOf = useOrgLabel()
   const key = draftKey(org, team, talkWith)
   const [drafts, setDrafts, draftStorage] = useStoredDrafts()
   const [isSigning, setIsSigning] = useState(false)
@@ -160,7 +163,7 @@ export function Composer({ org, team, talkWith, label }: Props) {
       {signing === 'unsupported' ? <p className="muted talk-cannot">{words.cannotUnsupported}</p> : null}
       {signing === 'not-added' ? (
         <p className="muted talk-cannot">
-          {words.cannotAdd} <Link to="/devices">{t.desk.paper.cannotSign.add}</Link>
+          {words.cannotAddIn(labelOf(org))} <Link to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>{t.desk.paper.cannotSign.add}</Link>
         </p>
       ) : null}
       {voice.interim === '' ? null : (

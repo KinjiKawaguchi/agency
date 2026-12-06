@@ -29,7 +29,7 @@ struct EarlierReleasesTests {
         case "device-list", "device-list-p256": try decode(DeviceList.self, data)
         case "device-request": try decode(DeviceRequest.self, data)
         case "evaluation": try decode(Evaluation.self, data)
-        case "me", "me-funding", "me-hides-titles", "me-home-nodes", "me-member", "me-root-changes": try decode(Me.self, data)
+        case "me", "me-funding", "me-hides-titles", "me-home-nodes", "me-member", "me-repository", "me-root-changes": try decode(Me.self, data)
         case "org", "org-in-units": try decode(OrgDefinition.self, data)
         case "org-chart", "org-chart-in-units": try decode(OrgChartAnswer.self, data)
         case "push-token": try decode(RegisteredPushToken.self, data)

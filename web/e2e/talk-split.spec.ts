@@ -91,3 +91,61 @@ test('keeps the open conversation when the window changes between wide and a pho
   await page.setViewportSize({ width: 1280, height: 800 })
   await expect(page.getByText('Choose a conversation')).toBeVisible()
 })
+
+test('scrolls the list and the open conversation each by itself on a wide screen, with the search at the top of the list and the box at the foot of the conversation', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true })
+  const agents = Array.from({ length: 40 }, (_, index) => ({ org: 'acme', team: 'app', teamLabel: 'App', talkWith: index === 0 ? 'lead' : `swe-${index}`, label: index === 0 ? 'Lead' : `SWE ${index}`, state: 'idle', isAwaitingReply: false, last: { at: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(), kind: 'reply' } }))
+  await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents, unavailable: [] } }))
+  const entry = (index: number) => ({ kind: 'message', id: index.toString(16).padStart(32, '0'), at: new Date(Date.now() - (60 - index) * 3_600_000).toISOString(), text: `Entry ${index}`, state: 'delivered' })
+  await page.route('**/api/orgs/acme/teams/app/conversations/lead', (route) =>
+    route.fulfill({ json: { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', state: 'idle', readAt: new Date().toISOString(), isAwaitingReply: false, entries: Array.from({ length: 40 }, (_, index) => entry(index + 1)) } }),
+  )
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/talk/acme/app/lead')
+  await expect(page.getByRole('list', { name: 'Conversation with Lead' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show the 32 earlier entries' }).click()
+  const at = () =>
+    page.evaluate(() => {
+      const list = document.querySelector('.talk-list-pane') as HTMLElement
+      const detail = document.querySelector('.talk-detail') as HTMLElement
+      const page = document.scrollingElement as HTMLElement
+      const edge = (selector: string) => (document.querySelector(selector) as HTMLElement).getBoundingClientRect()
+      return {
+        list: list.scrollTop,
+        listMax: list.scrollHeight - list.clientHeight,
+        listTop: list.getBoundingClientRect().top,
+        detail: detail.scrollTop,
+        detailMax: detail.scrollHeight - detail.clientHeight,
+        detailBottom: detail.getBoundingClientRect().bottom,
+        pageMax: page.scrollHeight - page.clientHeight,
+        bar: edge('.talk-bar').top,
+        dock: edge('.talk-dock').bottom,
+      }
+    })
+  // Both panes have more than the screen holds, and the page itself has nothing to scroll.
+  await expect.poll(async () => (await at()).detailMax).toBeGreaterThan(200)
+  let before = await at()
+  expect(before.pageMax).toBeLessThanOrEqual(0)
+  expect(before.listMax).toBeGreaterThan(200)
+  expect(before.detailMax).toBeGreaterThan(200)
+  expect(before.list).toBe(0)
+
+  // Scrolling the list leaves the conversation where it was, and the search stays at the top of the list.
+  await page.locator('.talk-list-pane').hover()
+  await page.mouse.wheel(0, 600)
+  await expect.poll(async () => (await at()).list).toBeGreaterThan(0)
+  let after = await at()
+  expect(after.detail).toBe(before.detail)
+  expect(after.pageMax).toBeLessThanOrEqual(0)
+  expect(after.bar).toBeCloseTo(after.listTop, 0)
+
+  // Scrolling the conversation leaves the list where it was, and the box to write stays at the foot of the conversation.
+  before = after
+  await page.locator('.talk-thread').hover()
+  await page.mouse.wheel(0, 600)
+  await expect.poll(async () => (await at()).detail).toBeGreaterThan(before.detail)
+  after = await at()
+  expect(after.list).toBe(before.list)
+  expect(after.dock).toBeCloseTo(after.detailBottom, 0)
+  await screenshot(page, { path: `${DIRECTORY}/talk-split-scrolled-apart-wide.png`, animations: 'disabled' })
+})

@@ -27,6 +27,8 @@ struct ThisDeviceCard: View {
     let pairing: PairingStore.Status
     let isAsking: Bool
     let deviceID: String?
+    /// The orgs of the account that do not hold this phone's key while others do; `nil` when none lacks it.
+    var lacking: PairingStore.Lacking?
     let onAdd: () -> Void
     let onCheck: () -> Void
 
@@ -39,11 +41,37 @@ struct ThisDeviceCard: View {
                 if let deviceID {
                     Text(Ja.Devices.addedAs(deviceID)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle).wrapping()
                 }
+                if let lacking { LackingOrgsLines(lacking: lacking, isAsking: isAsking, onAsk: onAdd) }
             } else {
                 PairingCard(status: pairing, isAsking: isAsking, onAdd: onAdd, onCheck: onCheck)
             }
         }
         .card()
+    }
+}
+
+/// The orgs that do not hold this phone's key yet: what that means, and either the way to ask for them or where the request gets approved.
+struct LackingOrgsLines: View {
+    let lacking: PairingStore.Lacking
+    let isAsking: Bool
+    let onAsk: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            Text(Ja.Devices.Lacking.title).font(.subheadline.weight(.semibold))
+            if lacking.isAsked {
+                Text(Ja.Devices.Lacking.waiting(lacking.orgs)).font(.footnote).wrapping()
+                Text(Ja.Pairing.instruction(lacking.approval)).font(.footnote).foregroundStyle(.secondary).wrapping()
+            } else {
+                Text(Ja.Devices.Lacking.lead(lacking.orgs)).font(.footnote).wrapping()
+                Button(action: onAsk) {
+                    Text(isAsking ? Ja.Devices.Lacking.asking : Ja.Devices.Lacking.ask(lacking.orgs)).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(isAsking)
+            }
+        }
     }
 }
 
@@ -116,6 +144,8 @@ struct YourDevicesCard: View {
 /// A device that asked to be added: its code, to compare with the one on the new device, and the button.
 struct RequestCard: View {
     let request: DeviceRequest
+    /// What approving it from this device does; `nil` before the first read says.
+    var plan: DeviceFacts.AddPlan?
     let isConfirming: Bool
     let confirmed: String?
     /// What was said for a change the root's node holds for its owner.
@@ -135,13 +165,14 @@ struct RequestCard: View {
             Text(request.custodyClaim).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(request.viaWords).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(Ja.Devices.compare).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            if let plan { PlanLines(plan: plan) }
             if let held {
                 // Not a success and not a refusal: the change waits for the root key's owner.
                 Label(held, systemImage: "hourglass").font(.footnote).foregroundStyle(.secondary).wrapping()
             }
             if let confirmed {
                 Label(confirmed, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(.green).wrapping()
-            } else if held == nil || failure != nil {
+            } else if (held == nil || failure != nil) && plan?.canApprove != false {
                 Button(action: onConfirm) {
                     Text(isConfirming ? Ja.Devices.confirming : Ja.Devices.confirm)
                         .font(.headline).multilineTextAlignment(.center).lineLimit(3).wrapping().frame(maxWidth: .infinity)
@@ -160,6 +191,22 @@ struct RequestCard: View {
     }
 }
 
+/// The orgs approving a request adds the device to from this phone, and the orgs where it still waits for a device that is in them.
+struct PlanLines: View {
+    let plan: DeviceFacts.AddPlan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if plan.canApprove {
+                Text(Ja.Devices.Plan.adds(plan.adds)).font(.footnote).wrapping()
+                if !plan.waits.isEmpty { Text(Ja.Devices.Plan.waits(plan.waits)).font(.footnote).foregroundStyle(.secondary).wrapping() }
+            } else if !plan.waits.isEmpty {
+                Text(Ja.Devices.Plan.nothingHere(plan.waits)).font(.footnote).foregroundStyle(Theme.warning).wrapping()
+            }
+        }
+    }
+}
+
 /// The whole screen's content, without the navigation around it.
 struct DevicesContent: View {
     let code: String
@@ -167,6 +214,10 @@ struct DevicesContent: View {
     let isAsking: Bool
     let rows: [DeviceFacts.Row]
     let requests: [DeviceRequest]
+    /// What approving each request does from this phone, by the request's key.
+    var plans: [String: DeviceFacts.AddPlan] = [:]
+    /// The orgs that do not hold this phone's key while others do.
+    var lacking: PairingStore.Lacking?
     let isLoaded: Bool
     let loadFailure: String?
     let confirming: Set<String>
@@ -192,7 +243,7 @@ struct DevicesContent: View {
             if let loadFailure {
                 Text(Ja.Devices.listFailed(loadFailure)).font(.footnote).foregroundStyle(Theme.danger).wrapping()
             }
-            ThisDeviceCard(code: code, pairing: pairing, isAsking: isAsking, deviceID: thisDeviceID, onAdd: onAdd, onCheck: onCheck)
+            ThisDeviceCard(code: code, pairing: pairing, isAsking: isAsking, deviceID: thisDeviceID, lacking: lacking, onAdd: onAdd, onCheck: onCheck)
             if !isLoaded && loadFailure == nil {
                 Text(Ja.Devices.loadingList).font(.footnote).foregroundStyle(.secondary).wrapping()
             }
@@ -204,7 +255,7 @@ struct DevicesContent: View {
                 }
                 ForEach(requests, id: \.publicKey) { request in
                     RequestCard(
-                        request: request, isConfirming: confirming.contains(request.publicKey),
+                        request: request, plan: plans[request.publicKey], isConfirming: confirming.contains(request.publicKey),
                         confirmed: confirmed[request.publicKey], held: held[request.publicKey], failure: confirmFailures[request.publicKey], now: now
                     ) { onConfirm(request) }
                 }
@@ -292,7 +343,7 @@ public struct DevicesPane<Header: View, Footer: View>: View {
                 if let pairing {
                     DevicesContent(
                         code: pairing.pairingCode, pairing: pairing.status, isAsking: pairing.isAsking,
-                        rows: store.rows, requests: store.requests, isLoaded: store.isLoaded, loadFailure: store.loadFailure,
+                        rows: store.rows, requests: store.requests, plans: store.plans, lacking: pairing.lacking, isLoaded: store.isLoaded, loadFailure: store.loadFailure,
                         confirming: store.confirming, confirmed: store.confirmed, held: store.held, confirmFailures: store.confirmFailures, now: Date(),
                         onAdd: { Task { await pairing.requestAdd() } },
                         onCheck: { Task { await refresh(pairing) } },

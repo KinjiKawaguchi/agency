@@ -65,3 +65,23 @@ test('takes no room: the end of the thread is a zero-height mark inside it, and 
   const thread = await page.locator('.talk-thread').boundingBox()
   expect(Math.round((thread?.y ?? 0) + (thread?.height ?? 0))).toBe(Math.round((last?.y ?? 0) + (last?.height ?? 0)))
 })
+
+test('a reply read in one browser is read in another: each shows the count the node gives, and the node moves it', async ({ page, browser, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, conversationUnread: true, unreadCounts: { lead: 2 } })
+  const other = await browser.newPage()
+  try {
+    const rowOfLead = other.getByRole('list', { name: 'Agents' }).getByRole('listitem').filter({ hasText: 'Lead' })
+    await other.goto('/talk')
+    await expect(rowOfLead.getByText('2 new replies')).toBeAttached()
+
+    const marked = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/conversations/lead/read'))
+    await page.goto('/talk/acme/app/lead')
+    expect(await (await marked).json()).toEqual({ unread: 0 })
+
+    await other.reload()
+    await expect(rowOfLead).toBeVisible()
+    await expect(rowOfLead.locator('.talk-unread')).toHaveCount(0)
+  } finally {
+    await other.close()
+  }
+})
