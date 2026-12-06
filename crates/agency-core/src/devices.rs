@@ -58,6 +58,18 @@ fn my_orgs(node: &Node) -> Vec<SignedOrg> {
         .collect()
 }
 
+/// The orgs this node's account belongs to, or the error when the node's orgs cannot all be read: an answer that says it
+/// covers every org of the account must not be made from a shorter list.
+fn all_my_orgs(node: &Node) -> Result<Vec<SignedOrg>> {
+    let account = node.account();
+    Ok(node
+        .store()
+        .read_orgs()?
+        .into_iter()
+        .filter(|doc| doc.body.member(&account).is_some())
+        .collect())
+}
+
 /// The ids of the devices the account has now: those of its entry in any org it belongs to.
 pub(crate) fn current_device_ids(node: &Node) -> Vec<Id> {
     let account = node.account();
@@ -204,10 +216,11 @@ pub fn request_device_as(
 }
 
 /// The account's devices in each of its orgs, and the devices waiting to be added. `node` is left for the
-/// Client API to add, because it depends on who asks and on the running program.
+/// Client API to add, because it depends on who asks and on the running program. It covers every org of the node or
+/// fails: the orgs that cannot be read are an error, never a list that leaves one out.
 pub fn device_list(node: &Node) -> Result<DeviceList> {
     let account = node.account();
-    let orgs = my_orgs(node)
+    let orgs = all_my_orgs(node)?
         .into_iter()
         .map(|doc| OrgDevices {
             devices: my_devices(&doc.body, &account).to_vec(),
