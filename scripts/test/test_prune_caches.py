@@ -6,7 +6,6 @@ import contextlib
 import io
 import subprocess
 import sys
-import re
 import unittest
 from pathlib import Path
 
@@ -186,25 +185,17 @@ class TheBudget(unittest.TestCase):
 class TheWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.workflows = {}
-        for path in sorted((ROOT / '.github' / 'workflows').glob('*.yml')):
-            parsed = yaml.safe_load(path.read_text())
-            cls.workflows[parsed['name']] = (parsed.get(True) or parsed.get('on'), path.read_text())
-        cls.job = cls.workflows['prune-caches'][0], yaml.safe_load((ROOT / '.github' / 'workflows' / 'prune-caches.yml').read_text())['jobs']['prune']
+        parsed = yaml.safe_load((ROOT / '.github' / 'workflows' / 'prune-caches.yml').read_text())
+        cls.job = (parsed.get(True) or parsed.get('on')), parsed['jobs']['prune']
 
-    def test_it_runs_after_each_workflow_of_main_that_saves_a_cache_and_each_night_and_by_hand(self) -> None:
+    def test_it_runs_every_half_hour_and_by_hand_and_no_workflow_run_starts_it(self) -> None:
+        # A trigger on the end of another workflow (`workflow_run`) is refused by zizmor (dangerous-triggers): the entry a push to main replaces is deleted by the next run.
         triggers = self.job[0]
-        self.assertEqual(set(triggers), {'workflow_run', 'schedule', 'workflow_dispatch'})
-        self.assertEqual(triggers['workflow_run']['types'], ['completed'])
-        self.assertEqual(triggers['workflow_run']['branches'], ['main'])
-        saves = {name for name, (on, text) in self.workflows.items() if isinstance(on, dict) and 'main' in ((on.get('push') or {}).get('branches') or [])
-                 and re.search(r'cache-on-main|setup-rust|setup-java|actions/cache', text)}
-        self.assertEqual(set(triggers['workflow_run']['workflows']), saves | {'ci'}, 'ci calls the workflows that save the rest')
+        self.assertEqual(set(triggers), {'schedule', 'workflow_dispatch'})
+        self.assertEqual(triggers['schedule'], [{'cron': '7,37 * * * *'}])
 
-    def test_a_pull_request_or_another_branch_cannot_start_it_and_the_script_is_the_default_branchs(self) -> None:
-        condition = self.job[1]['if']
-        self.assertIn("github.ref == 'refs/heads/main'", condition)
-        self.assertIn("github.event.workflow_run.event == 'push'", condition)
+    def test_another_branch_cannot_run_it_and_it_may_delete_caches_and_read_the_repository_and_nothing_else(self) -> None:
+        self.assertEqual(self.job[1]['if'], "github.ref == 'refs/heads/main'")
         self.assertEqual(self.job[1]['permissions'], {'actions': 'write', 'contents': 'read'})
         self.assertRegex(self.job[1]['runs-on'], r'^ubuntu-(latest|\d\d\.\d\d)$')
 
