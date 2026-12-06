@@ -162,6 +162,11 @@ require "the 'verify' job of android-play-internal.yml does not run only on main
 require "the 'publish' job of android-play-internal.yml does not run only on main (if: github.ref == 'refs/heads/main')." "$play_publish" "if: github.ref == 'refs/heads/main'"
 require "the 'verify' job of android-play-internal.yml does not verify the Sigstore signature of SHA256SUMS (cosign verify-blob)." "$play_verify" "cosign verify-blob"
 require "the 'verify' job of android-play-internal.yml does not name the identity of release-android.yml on main for the signature." "$play_verify" "/.github/workflows/release-android.yml@refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'verify' job of android-play-internal.yml does not take only a run of this repository's main (android/release/check-run.sh): the run is named by whoever starts the workflow." "$play_verify" 'android/release/check-run.sh "$RUN_ID"'
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'verify' job of android-play-internal.yml does not check the repository the signature was made for (--certificate-github-workflow-repository): a workflow that another repository calls signs under the same identity." "$play_verify" '--certificate-github-workflow-repository "$REPOSITORY"'
+require "the 'verify' job of android-play-internal.yml does not check the ref the signature was made for (--certificate-github-workflow-ref refs/heads/main)." "$play_verify" '--certificate-github-workflow-ref refs/heads/main'
 require "the 'verify' job of android-play-internal.yml does not check the sums of the files (sha256sum --check)." "$play_verify" "sha256sum --check"
 require "the 'verify' job of android-play-internal.yml does not take the AAB that the signed SHA256SUMS lists (android/release/pick-aab.sh): an AAB added to the artifact would be published." "$play_verify" "android/release/pick-aab.sh"
 lacks "the 'verify' job of android-play-internal.yml uses a secret: it runs before the owner's approval and must hold none." "$play_verify" "secrets."
@@ -234,6 +239,35 @@ unattached="$(job_block "$release" unattached)"
 require "the 'unattached' job of release.yml does not refuse a run with a tag that is not from main: its signature would carry an identity that the release's check refuses." "$unattached" '[ "$REF" = refs/heads/main ]'
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'unattached' job of release.yml does not refuse a release that already has files: a build would replace files that were already downloaded and checked." "$unattached" '[ "$files" -eq 0 ]'
+# The three jobs that sign refuse a run that is not of this repository's main: a called workflow runs as its caller's repository and ref, and
+# its signature names only the workflow, so another repository's call would get this repository's identity. They name one repository id, the one
+# of the run that checks (when the runner says it).
+signing_refusal() { # <description> <job block>
+  local id
+  # shellcheck disable=SC2016  # the text is the workflow's
+  require "$1 does not refuse a run that is not of the repository (github.repository_id) on refs/heads/main before it signs." "$2" 'REPOSITORY_ID: ${{ github.repository_id }}'
+  # shellcheck disable=SC2016  # the text is the workflow's
+  require "$1 does not compare the run's ref with refs/heads/main before it signs." "$2" '[ "$REF" = refs/heads/main ]'
+  # shellcheck disable=SC2016  # the text is the workflow's
+  id="$(grep -o '\[ "\$REPOSITORY_ID" = [0-9]* \]' <<<"$2" | grep -o '[0-9]*' || true)"
+  if [ -z "$id" ]; then
+    echo "$1 does not compare the repository's id with a number (REPOSITORY_ID) before it signs." >&2
+    failures=$((failures + 1))
+  elif [ -n "${GITHUB_REPOSITORY_ID:-}" ] && [ "$id" != "$GITHUB_REPOSITORY_ID" ]; then
+    echo "$1 names repository id $id, and this run is of repository $GITHUB_REPOSITORY_ID: nothing would sign." >&2
+    failures=$((failures + 1))
+  fi
+  printf '%s\n' "$id" >> "$ids_file"
+}
+ids_file="$(mktemp)"
+trap 'rm -f "$ids_file"' EXIT
+signing_refusal "the 'attach' job of release.yml" "$attach"
+signing_refusal "the 'sign' job of release-android.yml" "$android_sign"
+signing_refusal "the 'sign' job of release-desktop.yml" "$desktop_sign"
+if [ "$(sort -u "$ids_file" | grep -c .)" -gt 1 ]; then
+  echo "the signing jobs name different repository ids ($(sort -u "$ids_file" | tr '\n' ' ')): they must name one." >&2
+  failures=$((failures + 1))
+fi
 require "the 'resolve' job of release.yml does not wait for the 'unattached' job (needs), so a release's files could be built and attached again." "$release_resolve" "needs: unattached"
 require "release.yml's run by hand (workflow_dispatch) has no 'tag' input, so the files of a release whose build failed cannot be built again from main." "$(job_block "$release" workflow_dispatch)" "      tag:"
 

@@ -222,6 +222,36 @@ spawn broken "a run with a tag from another branch goes on" release.yml 's|\[ "$
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "a release that has files is built again" release.yml 's|\[ "$files" -eq 0 \]|true|' "does not refuse a release that already has files"
 spawn broken "the release check may write" release.yml '/^  unattached:/,/^  resolve:/ s|contents: read|contents: write|' "'unattached' job of release.yml has permissions other than exactly 'contents: read'"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Play verify takes any run" android-play-internal.yml 's|android/release/check-run.sh|true|' "does not take only a run of this repository's main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Play signature is not checked for a repository" android-play-internal.yml 's|--certificate-github-workflow-repository|--certificate-oidc-issuer|' "does not check the repository the signature was made for"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Play signature is not checked for a ref" android-play-internal.yml 's|--certificate-github-workflow-ref refs/heads/main|--certificate-oidc-issuer https://x|' "does not check the ref the signature was made for"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release signs without the repository check" release.yml '/^  attach:/,$ s|REPOSITORY_ID: ${{ github.repository_id }}|REPOSITORY_ID: 1|' "does not refuse a run that is not of the repository"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release signs for any ref" release.yml '/^  attach:/,$ s|\[ "$REF" = refs/heads/main \]|true|' "does not compare the run's ref with refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release compares no repository id" release.yml '/^  attach:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|true|' "does not compare the repository's id with a number"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the node release names another repository id" release.yml '/^  attach:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release signs without the repository check" release-android.yml '/^  sign:/,$ s|REPOSITORY_ID: ${{ github.repository_id }}|REPOSITORY_ID: 1|' "does not refuse a run that is not of the repository"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release signs for any ref" release-android.yml '/^  sign:/,$ s|\[ "$REF" = refs/heads/main \]|true|' "does not compare the run's ref with refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release compares no repository id" release-android.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|true|' "does not compare the repository's id with a number"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the Android release names another repository id" release-android.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release signs without the repository check" release-desktop.yml '/^  sign:/,$ s|REPOSITORY_ID: ${{ github.repository_id }}|REPOSITORY_ID: 1|' "does not refuse a run that is not of the repository"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release signs for any ref" release-desktop.yml '/^  sign:/,$ s|\[ "$REF" = refs/heads/main \]|true|' "does not compare the run's ref with refs/heads/main"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release compares no repository id" release-desktop.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|true|' "does not compare the repository's id with a number"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the desktop release names another repository id" release-desktop.yml '/^  sign:/,$ s|\[ "$REPOSITORY_ID" = [0-9]* \]|[ "$REPOSITORY_ID" = 1 ]|' "different repository ids"
 spawn broken "the builds do not wait for the release check" release.yml '/^  resolve:/,/^  linux:/ {/needs: unattached/d}' "does not wait for the 'unattached' job"
 spawn broken "a run by hand takes no tag" release.yml '/^  workflow_dispatch:/,/^  workflow_call:/ {/^    inputs:/d;/^      tag:/d;/^        /d}' "has no 'tag' input"
 spawn broken "the SBOMs are not made for the named commit" release.yml 's|sha: ${{ needs.resolve.outputs.sha }}|sha: ""|' "does not pass the commit that release-resolve-ref.yml named to release-sbom.yml"
