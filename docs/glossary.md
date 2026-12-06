@@ -129,10 +129,10 @@ A member writes to one agent of a team from a client, and the agent's reply come
 
 - **Replica** (写し). A copy of a team's view, or of an org definition, that a node keeps of what another node writes. It is never edited, and says when it was read.
 - **Reason code** (理由の符号 *(proposed)*). A closed list of identifiers a node puts next to the sentence it wrote about why it could not read another node (`TeamSnapshot` `source.error`, a funding source that is unreachable, the `reason` of a team that could not report): `couldNotReach`, `refused`, `notServed`, `badAnswer`, `notAsked`, and `unknown` for a code a client does not know (a newer node's). A client says a code it knows in its own words and draws no text of the node then; a reason with no code is drawn as plain text on one line, cut at 200 characters with an ellipsis. `timedOut` is not on the list until the node can tell it. The sentence of each code stands alone, after the screen's own line ("This team could not report its numbers.", "Showing a copy of this team from …"), which says nothing of the cause when a code is given:
-  - `couldNotReach`: "The team's node did not answer." (「チームのノードから答えがありませんでした。」)
+  - `couldNotReach`: "This node could not get an answer from the team's node." (「このノードは、チームのノードから答えを得られませんでした。」)
   - `refused`: "The team's node answered with an error." (「チームのノードがエラーを返しました。」)
   - `notServed`: "The team's node does not offer what was asked." (「チームのノードは、求めたものを提供していません。」)
-  - `badAnswer`: "The answer of the team's node could not be read." (「チームのノードの答えを読めませんでした。」)
+  - `badAnswer`: "The team's node gave an answer that could not be used." (「チームのノードが返した答えは、使えませんでした。」)
   - `notAsked`: "This node has not asked the team's node yet." (「このノードは、まだチームのノードに問い合わせていません。」)
   - `unknown`, a code this client does not know: the node's own text beside it, drawn as for a reason with no code (plain text, cut at 200 characters); with no text, "The reason is not known." (「理由は分かりません。」)
 - **Outbox**. A node's queue of envelopes, device changes, and org versions that are not delivered yet; it retries with backoff. A client's decision is put in it before the node answers, also for a team on the node itself, and a background task applies or sends it: the node says `queued` and never waits for a runtime or a peer. No UI name of its own; the decision log shows a decision it holds as `queued` (保存済み・未配達). It is not the client's list of kept decisions (see **Kept decision**).
