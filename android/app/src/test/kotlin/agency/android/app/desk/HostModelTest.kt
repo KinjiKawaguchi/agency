@@ -87,6 +87,14 @@ class HostModelTest {
         assertEquals(0, node.requests)
     }
 
+    @Test fun aGuestHasNoPairingToReadNotAnAnsweredOne() = runTest(dispatcher) {
+        node.snapshot = node.snapshot.copy(me = node.snapshot.me.copy(isGuest = true))
+        model.connect("http://127.0.0.1:4700")
+        advanceUntilIdle()
+        assertTrue(model.state.value.read is Reading.Complete)
+        assertNull("no pairing applies to a guest", model.state.value.enrollment)
+    }
+
     @Test fun keyFailureKeepsTheReadOnlyInboxAndReportsFailure() = runTest(dispatcher) {
         model.connect("http://127.0.0.1:4700")
         advanceUntilIdle()
