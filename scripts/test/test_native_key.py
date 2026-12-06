@@ -69,6 +69,18 @@ class TheInputsAndTheRunsOfMain(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn('android-protocol', PICK.areas_of(name)[0])
 
+    def test_a_change_of_the_workflow_that_runs_the_build_changes_the_key(self) -> None:
+        # Its environment (CARGO_PROFILE_*, RUSTFLAGS, the number of jobs) and the arguments of its steps decide how the outputs are built: outputs built
+        # the old way are not reused after an edit of it.
+        workflow = '.github/workflows/android-protocol.yml'
+        self.assertIn(workflow, KEY.INPUTS)
+        self.assertIn(workflow, KEY.tracked_files(ROOT))
+        text = (ROOT / workflow).read_bytes()
+        files = {**FILES, workflow: text}
+        self.assertNotEqual(KEY.digest(files, 't', 'n'), KEY.digest({**files, workflow: text.replace(b'CARGO_BUILD_JOBS: 4', b'CARGO_BUILD_JOBS: 2')}, 't', 'n'))
+        self.assertIn(b'CARGO_BUILD_JOBS: 4', text, 'the edit this test makes is one of the file')
+        self.assertIn(workflow, PUSH_PATHS, 'a run of main saves the outputs after an edit of it')
+
     def test_the_key_names_the_builder_the_ndk_the_toolchain_and_itself(self) -> None:
         self.assertIn('android/tools/native_protocol.py', KEY.INPUTS)
         self.assertIn('android/tools/native_key.py', KEY.INPUTS)
