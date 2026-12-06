@@ -1,3 +1,4 @@
+import AgencyKit
 import AgencyModel
 import Foundation
 #if os(iOS)
@@ -73,10 +74,11 @@ enum OutboxBackground {
     /// Called once, before the app finishes launching, as the system requires.
     static func register() {
         guard let identifier else { return }
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
+        // The system calls the handler on a queue of its own: it is made by `SystemCallback`, which moves to the main actor, and is not a closure of this main-actor type.
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil, launchHandler: SystemCallback.toMain { task in
             guard let task = task as? BGAppRefreshTask else { return }
-            Task { @MainActor in await run(task) }
-        }
+            Task { await run(task) }
+        })
     }
 
     /// Asks the system to wake the app, no sooner than `date`. A refusal (background refresh turned off, too many requests) leaves the
@@ -90,7 +92,7 @@ enum OutboxBackground {
 
     private static func run(_ task: BGAppRefreshTask) async {
         let work = Task { await BackgroundOutbox.flush() }
-        task.expirationHandler = { work.cancel() }
+        task.expirationHandler = SystemCallback.toMain { work.cancel() }
         let retryAt = await work.value
         if let retryAt { schedule(at: retryAt) }
         task.setTaskCompleted(success: true)
