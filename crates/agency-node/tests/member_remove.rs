@@ -104,6 +104,7 @@ async fn the_root_an_unknown_member_and_a_member_still_named_are_refused() {
         label: "Counsel".into(),
         ask_about: vec![],
         relays: vec![id("bob")],
+        added_by: None,
     };
     seats::add_external(&alice.node, &acme(), counsel).unwrap();
     let department = Department {

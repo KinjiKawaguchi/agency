@@ -32,7 +32,8 @@
       "parent": "dev",
       "head": "app-lead",
       "team": {
-        "node": "https://node.example.com"
+        "node": "https://node.example.com",
+        "talkCustody": ["hardware", "browser"]
       },
       "holds": {
         "people": 0,
@@ -45,7 +46,8 @@
       "label": "App for iPhone",
       "parent": "app",
       "team": {
-        "node": "https://node.example.com"
+        "node": "https://node.example.com",
+        "talkCustody": ["hardware"]
       },
       "holds": {
         "people": 0,

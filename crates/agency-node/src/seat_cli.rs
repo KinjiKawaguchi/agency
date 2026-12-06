@@ -208,6 +208,7 @@ pub fn external_add(node: &Node, args: ExternalAdd) -> Result<()> {
         label: args.label,
         ask_about: args.ask_about,
         relays: ids(&args.answered_by)?,
+        added_by: None,
     };
     let doc = seats::add_external(node, &id(&args.org)?, external)?;
     report(

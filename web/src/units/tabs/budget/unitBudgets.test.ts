@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { focusManager, QueryClient, QueryObserver } from '@tanstack/react-query'
 import sample from '../../../../../testdata/unitbudgets.sample.json'
 import { createApiClient } from '../../../api/client'

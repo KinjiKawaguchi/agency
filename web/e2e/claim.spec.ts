@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page, type Request } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, screenshot } from './helpers'
 
 // A seat claimed by link, in a real browser: the public landing page takes the code out of the address and keeps it for the
 // tab, the page behind the sign-in claims the seat, the pairing code waits for the owner, and the person is in. The code is
@@ -37,8 +37,8 @@ test('lands on the public page, goes on behind the sign-in, shows the pairing co
 
   await page.getByRole('link', { name: 'Sign in to continue' }).click()
   await expect(page).toHaveURL(/\/claim\/continue$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Check this code with the person who invited you' })).toBeVisible()
-  await expect(page.getByLabel('Pairing code of this browser')).toHaveText(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Tell this code to the person who invited you' })).toBeVisible()
+  await expect(page.getByLabel('Pairing code of this browser')).toHaveText(/^[0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4}$/)
   await expect(page.getByRole('navigation', { name: 'Main menu' })).toHaveCount(0)
   // Spent: out of this tab's storage, and the page can be reloaded without it.
   expect(await page.evaluate(() => window.sessionStorage.getItem('agency.claimCode'))).toBeNull()
@@ -92,7 +92,7 @@ const VIEWS = [
 
 async function shoot(page: Page, state: string, view: (typeof VIEWS)[number]): Promise<void> {
   mkdirSync('e2e-screenshots', { recursive: true })
-  await page.screenshot({ path: `e2e-screenshots/claim-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+  await screenshot(page, { path: `e2e-screenshots/claim-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
 }
 
 for (const view of VIEWS) {

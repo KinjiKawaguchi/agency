@@ -22,7 +22,6 @@ resolve_workflow="$root/.github/workflows/resolve-ref.yml"
 ci_workflow="$root/.github/workflows/ci.yml"
 desktop_workflow="$root/.github/workflows/desktop-release.yml"
 snapshot_workflow="$root/.github/workflows/release-snapshot.yml"
-approve_workflow="$root/.github/workflows/approve-release-checks.yml"
 snapshot_script="$root/scripts/release/open-snapshot-pr.sh"
 failures=0
 
@@ -57,6 +56,11 @@ lacks() {
   fi
 }
 
+# first_line <job block> <fixed text>: the number of the first line of the job that is not a comment and holds the text, or 0.
+first_line() {
+  awk -v text="$2" '!/^[[:space:]]*#/ && index($0, text) { print NR; found = 1; exit } END { if (!found) print 0 }' <<<"$1"
+}
+
 # require_no_kept_token <job> <job block>: every checkout of the job leaves the job's token out of .git/config. Both
 # are counted as whole lines, so a comment that carries the text is not taken for a step or for the setting.
 require_no_kept_token() {
@@ -69,7 +73,7 @@ require_no_kept_token() {
   fi
 }
 
-[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] && [ -f "$resolve_workflow" ] && [ -f "$ci_workflow" ] && [ -f "$desktop_workflow" ] && [ -f "$approve_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
+[ -f "$release" ] && [ -f "$caller" ] && [ -f "$sbom_workflow" ] && [ -f "$android_workflow" ] && [ -f "$play_workflow" ] && [ -f "$resolve_workflow" ] && [ -f "$ci_workflow" ] && [ -f "$desktop_workflow" ] || { echo "no release workflows in $root" >&2; exit 2; }
 sbom_call="$(job_block "$release" sbom)"
 sbom="$(job_block "$sbom_workflow" sbom)"
 attach="$(job_block "$release" attach)"
@@ -82,7 +86,6 @@ android_call="$(job_block "$caller" android-builds)"
 play_verify="$(job_block "$play_workflow" verify)"
 play_publish="$(job_block "$play_workflow" publish)"
 checks_job="$(job_block "$caller" checks)"
-approve_job="$(job_block "$approve_workflow" approve)"
 resolve_job="$(job_block "$resolve_workflow" resolve)"
 release_resolve="$(job_block "$release" resolve)"
 android_resolve="$(job_block "$android_workflow" resolve)"
@@ -189,16 +192,49 @@ require "the 'sbom' job of sbom.yml does not check out the commit it was given."
 require "the 'build' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_build" "needs: resolve"
 require "the 'gate' job of android-release.yml does not wait for the 'resolve' job (needs)." "$android_gate" "needs: [resolve, build]"
 
+# The Linux checkout is the commit alone, without its tag, and a release's Debian package takes its version from the tag at HEAD
+# (scripts/release/debian-package.sh): the job fetches the tag, from the environment, before it makes the package, and checks
+# that the tag names the commit it built. Without it, every release's Linux builds fail and the release gets no files.
+# shellcheck disable=SC2016  # the text of the workflow
+tag_fetch='git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"'
+fetch_at="$(first_line "$linux" "$tag_fetch")"
+debian_at="$(first_line "$linux" "scripts/release/debian-package.sh")"
+if [ "$debian_at" -eq 0 ]; then
+  echo "the 'linux' job of release.yml does not make the Debian package (scripts/release/debian-package.sh)." >&2
+  failures=$((failures + 1))
+elif [ "$fetch_at" -eq 0 ] || [ "$fetch_at" -gt "$debian_at" ]; then
+  echo "the 'linux' job of release.yml does not fetch the release's tag ($tag_fetch) before it makes the Debian package: the checkout is the commit alone, and a release package takes its version from the tag at HEAD." >&2
+  failures=$((failures + 1))
+fi
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'linux' job of release.yml does not check that the tag it fetched names the commit it built." "$linux" '[ "$tagged" = "$SHA" ]'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'linux' job of release.yml does not take the tag it fetches from the environment (TAG: \${{ inputs.tag }})." "$linux" 'TAG: ${{ inputs.tag }}'
+# shellcheck disable=SC2016  # the text of the workflow
+forbid "release.yml writes the tag into a ref of a script (refs/tags/\${{ ... }}): a value written into a script is replaced before the shell reads it; pass it through the environment." "$release" 'refs/tags/${{'
+
+# A release's files are attached once, by a run from main: a run with a tag goes on only from main, whose release.yml is the identity that
+# docs/releasing.md checks the signature against, and only while the release has no file. A run by hand takes the tag, so that the files
+# of a release whose build failed can be built again from main.
+unattached="$(job_block "$release" unattached)"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'unattached' job of release.yml does not refuse a run with a tag that is not from main: its signature would carry an identity that the release's check refuses." "$unattached" '[ "$REF" = refs/heads/main ]'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'unattached' job of release.yml does not refuse a release that already has files: a build would replace files that were already downloaded and checked." "$unattached" '[ "$files" -eq 0 ]'
+require "the 'resolve' job of release.yml does not wait for the 'unattached' job (needs), so a release's files could be built and attached again." "$release_resolve" "needs: unattached"
+require "release.yml's run by hand (workflow_dispatch) has no 'tag' input, so the files of a release whose build failed cannot be built again from main." "$(job_block "$release" workflow_dispatch)" "      tag:"
+
 # The release pull requests are opened by the workflow's own token, whose pull_request runs are held for approval. Only the checks of those
-# runs are attached to a pull request, which is what the ruleset's required checks count (a dispatched run of ci.yml reports on the same commit
-# and counts for nothing), so the 'checks' job approves the held ci.yml run of each release branch's newest commit, after the lock file's commit.
+# runs are attached to a pull request, which is what the ruleset's required check counts (a dispatched run of pr.yml reports on the same commit
+# and counts for nothing), so the 'checks' job approves the held pr.yml run of each release branch's newest commit, after the lock file's commit.
 # shellcheck disable=SC2016  # the text of the workflow
-require "the 'checks' job of release-please.yml does not approve the held ci.yml run (gh api -X POST .../actions/runs/\$run_id/approve): a release pull request would show no checks that its ruleset counts." "$checks_job" 'gh api -X POST "repos/$GH_REPO/actions/runs/$run_id/approve"'
+require "the 'checks' job of release-please.yml does not approve the held pr.yml run (gh api -X POST .../actions/runs/\$run_id/approve): a release pull request would show no checks that its ruleset counts." "$checks_job" 'gh api -X POST "repos/$GH_REPO/actions/runs/$run_id/approve"'
 # shellcheck disable=SC2016  # the text of the workflow
-lacks "the 'checks' job of release-please.yml dispatches ci.yml (gh workflow run): the checks of a dispatched run are not the pull request's, and the ruleset does not count them." "$checks_job" "gh workflow run"
+lacks "the 'checks' job of release-please.yml dispatches a workflow (gh workflow run): the checks of a dispatched run are not the pull request's, and the ruleset does not count them." "$checks_job" "gh workflow run"
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not look for the run of the pull_request event of a workflow file for the branch's newest commit (event=pull_request&head_sha=\$sha): it could approve the run of another event or of an older commit." "$checks_job" 'actions/workflows/$3/runs?branch=$1&event=pull_request&head_sha=$2'
-require "the 'checks' job of release-please.yml does not try both files (for workflow in ci.yml pr.yml): the pull request needs the held run of each approved." "$checks_job" 'for workflow in ci.yml pr.yml; do'
+require "the 'checks' job of release-please.yml does not approve the held run of pr.yml (for workflow in pr.yml): pr-result, the required check, would stay held." "$checks_job" 'for workflow in pr.yml; do'
+lacks "the 'checks' job of release-please.yml waits for a run of ci.yml, which runs on no pull request: the job would fail at each release." "$checks_job" "ci.yml"
 require "the 'checks' job of release-please.yml does not keep to the runs of this repository (head_repository.full_name == env.GH_REPO): it could approve the run of a fork's pull request." "$checks_job" '.head_repository.full_name == env.GH_REPO'
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not check in the answer that the run is of the pull_request event (.event == \"pull_request\"): the query's event is only a parameter, which GitHub ignores when it is not one it knows." "$checks_job" '.event == "pull_request"'
@@ -206,14 +242,23 @@ require "the 'checks' job of release-please.yml does not check in the answer tha
 require "the 'checks' job of release-please.yml does not check in the answer that the run is of the branch's newest commit (.head_sha == \$sha): the query's head_sha is only a parameter, which GitHub ignores when it is not one it knows." "$checks_job" '.head_sha == $sha'
 # The script of the job reads what release-please said from the environment, never from an expression written into it: a ${{ }} in the script is
 # replaced before the shell reads it, so a value with a quote or a $( ) in it would run as shell with the job's token.
-checks_run="$(printf '%s\n' "$checks_job" | awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }')"
+checks_run="$(awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }' <<<"$checks_job")"
 [ -n "$checks_run" ] || { echo "the 'checks' job of release-please.yml has no run script to read" >&2; failures=$((failures + 1)); }
 # shellcheck disable=SC2016  # the text of the workflow
 lacks "the script of the 'checks' job of release-please.yml holds a \${{ }} expression: a value from release-please would be put into the shell script, and must come through env instead." "$checks_run" '${{'
 require "the 'checks' job of release-please.yml does not wait for 'cargo-lock': the approval would be for a commit that the lock file's commit then replaces." "$checks_job" "needs: [release-please, cargo-lock]"
+# The runs a release pull request's pushes start are approved only when someone is about to release (a dispatch of release-please.yml from main), never on
+# a push to main: an ordinary rewrite of the branch runs no check. The job reads the open release pull requests of this repository itself, since release-please
+# says nothing when it changed nothing.
+require "the 'checks' job of release-please.yml does not run only for a workflow_dispatch (github.event_name == 'workflow_dispatch'): the checks would run on every rewrite of the release branch." "$checks_job" "github.event_name == 'workflow_dispatch'"
+require "the 'checks' job of release-please.yml does not run only from main (github.ref == 'refs/heads/main'): a dispatch from another branch would approve checks with that branch's workflow." "$checks_job" "github.ref == 'refs/heads/main'"
+require "the 'checks' job of release-please.yml does not list the open pull requests (pulls?state=open)." "$checks_job" "pulls?state=open"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'checks' job of release-please.yml does not keep to the pull requests of this repository (.head.repo.full_name == env.GH_REPO): it could approve the run of a fork's pull request." "$checks_job" '.head.repo.full_name == env.GH_REPO'
+lacks "the 'checks' job of release-please.yml reads the release pull requests from release-please's output (PULL_REQUESTS): that is empty when release-please changed nothing, and the dispatch would approve nothing." "$checks_job" "PULL_REQUESTS"
 # The job's permissions are exactly actions: write (approving a run) and contents: read (the branch's newest commit): the lines of its permissions
 # block, with blank and comment-only lines inside a block mapping skipped, as YAML skips them, so they cannot hide a scope after them.
-checks_permissions="$(printf '%s\n' "$checks_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | sort | tr '\n' ';')"
+checks_permissions="$(awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$checks_job" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | sort | tr '\n' ';')"
 if [ "$checks_permissions" != "actions: write;contents: read;" ]; then
   echo "the 'checks' job of release-please.yml has permissions other than exactly 'actions: write' and 'contents: read' (found: $checks_permissions): it only approves a run." >&2
   failures=$((failures + 1))
@@ -221,52 +266,6 @@ fi
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-please.yml does not check the branch name against the release branches' pattern before it approves." "$checks_job" "grep -qE '^release-please--branches--main(--components--[a-z]+)?\$'"
 lacks "the 'checks' job of release-please.yml checks out the repository: it has no need of it, and holds a write token." "$checks_job" "actions/checkout"
-# The held runs are also approved when they are made late (GitHub makes them minutes after a push at times, when the 'checks' job is gone): approve-release-checks.yml
-# runs when ci.yml's run ends and approves only the held run of a release branch's newest commit, from this repository. It holds a write token and
-# runs on the default branch's code, so it checks out nothing, reads no value into its script, and keeps to exactly these permissions.
-# shellcheck disable=SC2016  # the text of the workflow
-require "approve-release-checks.yml does not listen to the end of a run of ci.yml or pr.yml (workflow_run, workflows: [ci, pr], types: [completed]): a run made late would stay held." "$(grep -v '^[[:space:]]*#' "$approve_workflow")" "workflows: [ci, pr]"
-require "approve-release-checks.yml does not listen to workflow_run." "$(grep -v '^[[:space:]]*#' "$approve_workflow")" "  workflow_run:"
-require "approve-release-checks.yml does not listen to the end of a run of ci.yml (types: [completed])." "$(grep -v '^[[:space:]]*#' "$approve_workflow")" "types: [completed]"
-forbid "approve-release-checks.yml listens to merge_group: a workflow that writes must not run for a group that has not merged yet." "$approve_workflow" "merge_group:"
-forbid "approve-release-checks.yml listens to pull_request_target: it holds a write token and must not run for a pull request's own events." "$approve_workflow" "pull_request_target:"
-forbid "approve-release-checks.yml listens to pull_request: it holds a write token and must not run for a pull request's own events." "$approve_workflow" "pull_request:"
-require "approve-release-checks.yml does not start from no permissions (permissions: {}): its job names the two it needs." "$(cat "$approve_workflow")" "permissions: {}"
-approve_if="$(printf '%s\n' "$approve_job" | grep -E '^    if:' || true)"
-# shellcheck disable=SC2016  # the text of the workflow
-if [ "$approve_if" != "    if: startsWith(github.event.workflow_run.head_branch, 'release-please--branches--main')" ]; then
-  echo "the 'approve' job of approve-release-checks.yml has an if other than the branch-name prefix (startsWith(github.event.workflow_run.head_branch, 'release-please--branches--main')), or none (found: '${approve_if# }'): a run of another branch must take no runner, and a job skipped by a condition on the event's own words about the run (its conclusion, event or repository) never approved a held run; the run is decided from the API's answer in the script." >&2
-  failures=$((failures + 1))
-fi
-approve_permissions="$(printf '%s\n' "$approve_job" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//' | tr -d ' ' | tr '\n' ';')"
-if [ "$approve_permissions" != "actions:write;contents:read;" ]; then
-  echo "the 'approve' job of approve-release-checks.yml has permissions other than exactly 'actions: write' and 'contents: read' (found: $approve_permissions): it only approves a run." >&2
-  failures=$((failures + 1))
-fi
-lacks "the 'approve' job of approve-release-checks.yml checks out the repository: it has no need of it, and holds a write token." "$approve_job" "actions/checkout"
-lacks "the 'approve' job of approve-release-checks.yml dispatches ci.yml (gh workflow run): the checks of a dispatched run are not the pull request's, and the ruleset does not count them." "$approve_job" "gh workflow run"
-approve_run="$(printf '%s\n' "$approve_job" | awk '/^        run: \|/ { grab = 1; next } grab && /^          / { print; next } grab { exit }')"
-[ -n "$approve_run" ] || { echo "the 'approve' job of approve-release-checks.yml has no run script to read" >&2; failures=$((failures + 1)); }
-# shellcheck disable=SC2016  # the text of the workflow
-lacks "the script of the 'approve' job of approve-release-checks.yml holds a \${{ }} expression: the branch name is put into the shell script before the shell reads it, and must come through env instead." "$approve_run" '${{'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not check the branch name against the release branches' pattern before it approves." "$approve_run" "grep -qE '^release-please--branches--main(--components--[a-z]+)?\$'"
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not read the newest commit of the branch (git/ref/heads/)." "$approve_run" 'gh api "repos/$GH_REPO/git/ref/heads/$BRANCH"'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not compare the run's commit with the branch's newest commit: it could approve the run of a commit that a newer push has replaced." "$approve_run" '[ "$newest" != "$SHA" ]'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not read the run again (gh api repos/.../actions/runs/\$RUN_ID): it could approve a run that is no longer held." "$approve_run" 'gh api "repos/$GH_REPO/actions/runs/$RUN_ID" |'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not check in the answer that the run is of the pull_request event (.event == \"pull_request\")." "$approve_run" '.event == "pull_request"'
-require "the 'approve' job of approve-release-checks.yml does not check in the answer that the run is of the file ci.yml (.path == \".github/workflows/ci.yml\"): a workflow's name is not unique, and a run of another file named ci could be approved." "$approve_run" '.path == ".github/workflows/ci.yml"'
-require "the 'approve' job of approve-release-checks.yml does not check in the answer that the run is of the file pr.yml (.path == \".github/workflows/pr.yml\"): a workflow's name is not unique, and a run of another file named pr could be approved." "$approve_run" '.path == ".github/workflows/pr.yml"'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not check in the answer that the run is of the commit (.head_sha == \$sha)." "$approve_run" '.head_sha == $sha'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not check in the answer that the run is of this repository (.head_repository.full_name == \$repo)." "$approve_run" '.head_repository.full_name == $repo'
-# shellcheck disable=SC2016  # the text of the workflow
-require "the 'approve' job of approve-release-checks.yml does not approve the run (gh api -X POST .../actions/runs/\$RUN_ID/approve)." "$approve_run" 'gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/approve"'
 # The desktop release: the packages are started after a real install before the checksums are signed, from the commit that
 # resolve-ref.yml named, and nothing goes to a GitHub Release.
 require_no_kept_token "desktop crate" "$desktop_crate"
@@ -303,7 +302,8 @@ require "the 'build' job of desktop-release.yml does not fetch the tags with its
 require "the 'sign' job of desktop-release.yml has no timeout-minutes." "$desktop_sign" "timeout-minutes:"
 require "the 'smoke' job of desktop-release.yml does not start the installed Debian package (smoke-linux.sh deb)." "$desktop_smoke" "/release/smoke-linux.sh deb"
 require "the 'smoke' job of desktop-release.yml does not start the AppImage (smoke-linux.sh appimage)." "$desktop_smoke" "/release/smoke-linux.sh appimage"
-require "the 'sign' job of desktop-release.yml does not wait for the 'smoke' job (needs), so the release could be signed before its packages have been started." "$desktop_sign" "needs: [resolve, build, smoke, build-windows, sign-windows, smoke-windows]"
+require "the 'sign' job of desktop-release.yml does not wait for the 'smoke' job (needs), so the release could be signed before its packages have been started." "$desktop_sign" "needs: [resolve, build, smoke, build-windows, sign-windows, smoke-windows, checks-windows]"
+require "the 'sign' job of desktop-release.yml signs a release whose app checks on Windows (checks-windows) did not pass: only a run that is not of a tag may go on without them." "$desktop_sign" "(needs.checks-windows.result == 'success' || (inputs.tag == '' && needs.checks-windows.result == 'skipped'))"
 require "the 'sign' job of desktop-release.yml does not write the checksums (scripts/release/checksums.sh)." "$desktop_sign" "scripts/release/checksums.sh"
 require "the 'sign' job of desktop-release.yml does not sign SHA256SUMS (cosign sign-blob)." "$desktop_sign" "cosign sign-blob"
 require "the 'sign' job of desktop-release.yml does not name the signature bundle SHA256SUMS.sigstore.json." "$desktop_sign" "--bundle dist/SHA256SUMS.sigstore.json"
@@ -336,7 +336,7 @@ require "the 'sign-windows' job of desktop-release.yml does not wait for the sig
 require "the 'sign-windows' job of desktop-release.yml does not run on a GitHub-hosted Linux runner: SignPath Foundation needs every job up to the signing request to run on GitHub-hosted runners." "$desktop_sign_windows" "runs-on: ubuntu-24.04"
 # The job that gets the SignPath token has exactly contents: read (the lines of its permissions block; blank and comment-only lines
 # inside a block mapping are skipped, as YAML skips them, so they cannot hide a scope after them). Nothing in it writes to the repository.
-sign_windows_permissions="$(printf '%s\n' "$desktop_sign_windows" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
+sign_windows_permissions="$(awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$desktop_sign_windows" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
 if [ "$sign_windows_permissions" != "contents: read" ]; then
   echo "the 'sign-windows' job of desktop-release.yml has permissions other than exactly 'contents: read' (found: $(printf '%s' "$sign_windows_permissions" | tr '\n' ';')): it holds the SignPath token, and signs nothing with the workflow's identity." >&2
   failures=$((failures + 1))
@@ -374,7 +374,7 @@ forbid "desktop-release.yml uses an action that publishes a GitHub Release: the 
 forbid "desktop-release.yml runs a job whatever happened before it (always()): the signing could follow a build that did not start." "$desktop_workflow" "always()"
 forbid "desktop-release.yml lets a step fail without failing the job (continue-on-error): a package that did not start could be signed." "$desktop_workflow" "continue-on-error"
 
-# The snapshot of a release is kept by a pull request that the release flow opens with fix-main, and ci.yml is run on its branch (the pull request,
+# The snapshot of a release is kept by a pull request that the release flow opens with fix-main, and pr.yml is run on its branch (the pull request,
 # opened with the workflow's own token, starts no checks). The workflow writes a branch, so it never listens to merge_group (CLAUDE.md, "Workflow"),
 # no job of it holds a write token and starts workflows, and its token stays out of .git/config.
 require_no_kept_token "snapshot" "$snapshot_job"
@@ -390,16 +390,20 @@ require "the 'snapshot' job of release-snapshot.yml does not wait for the 'resol
 require "the 'snapshot' job of release-snapshot.yml does not run only on main: a hand run from another branch would push that branch's commits as the snapshot's." "$snapshot_job" "if: github.ref == 'refs/heads/main'"
 require "the 'snapshot' job of release-snapshot.yml does not pass the branch on (the output 'branch'): the 'checks' job would never run." "$snapshot_job" "branch: \${{ steps.pull-request.outputs.branch }}"
 require "the 'checks' job of release-snapshot.yml does not wait for the 'snapshot' job (needs), so it would run before the branch exists." "$snapshot_checks_job" "needs: snapshot"
-require "the 'checks' job of release-snapshot.yml has no actions: write, which running ci.yml on the branch needs: the pull request would get no checks." "$snapshot_checks_job" "actions: write"
-# A pull request opened with the workflow's own token already has runs of ci.yml on its branch, held for approval (event pull_request, conclusion
+require "the 'checks' job of release-snapshot.yml has no actions: write, which running pr.yml on the branch needs: the pull request would get no checks." "$snapshot_checks_job" "actions: write"
+# A pull request opened with the workflow's own token already has runs of pr.yml on its branch, held for approval (event pull_request, conclusion
 # action_required, no jobs): only a run of the dispatch itself says that the checks were started, so the guard counts those by their event.
 require "the 'checks' job of release-snapshot.yml does not count only the runs made by workflow_dispatch before it dispatches (gh run list --event workflow_dispatch): a held pull_request run would be taken for the checks, and none would be started." "$snapshot_checks_job" "--event workflow_dispatch"
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'checks' job of release-snapshot.yml does not run each workflow on the branch by its full ref (gh workflow run \"\$workflow\" --ref \"refs/heads/\$BRANCH\"): a bare name is taken for a branch or a tag." "$snapshot_checks_job" 'gh workflow run "$workflow" --ref "refs/heads/$BRANCH"'
-require "the 'checks' job of release-snapshot.yml does not run both ci.yml and pr.yml (for workflow in ci.yml pr.yml): the required check comes from pr.yml once the ruleset says so, and the pull request would have none." "$snapshot_checks_job" 'for workflow in ci.yml pr.yml; do'
+require "the 'checks' job of release-snapshot.yml does not run pr.yml (for workflow in pr.yml): the required check, pr-result, comes from it, and the pull request would have none." "$snapshot_checks_job" 'for workflow in pr.yml; do'
 # The two jobs' permissions are exactly their scopes (the lines of their permissions blocks; blank and comment-only lines inside a block mapping are
 # skipped, as YAML skips them, so they cannot hide a scope after them), not a list of what is refused.
-permissions_of() { printf '%s\n' "$1" | awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | tr '\n' ';'; }
+permissions_of() { awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$1" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | tr '\n' ';'; }
+if [ "$(permissions_of "$unattached")" != "contents: read;" ]; then
+  echo "the 'unattached' job of release.yml has permissions other than exactly 'contents: read' (found: $(permissions_of "$unattached")): it only reads the release." >&2
+  failures=$((failures + 1))
+fi
 if [ "$(permissions_of "$snapshot_job")" != "contents: write;pull-requests: write;" ]; then
   echo "the 'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write' (found: $(permissions_of "$snapshot_job")): the job that writes the branch must not also start workflows or hold another scope." >&2
   failures=$((failures + 1))
@@ -410,12 +414,11 @@ if [ "$(permissions_of "$snapshot_checks_job")" != "actions: write;" ]; then
 fi
 lacks "the 'snapshot' job of release-snapshot.yml starts a workflow (gh workflow run): that belongs to the 'checks' job, which has only that scope." "$snapshot_job" "gh workflow run"
 lacks "the 'checks' job of release-snapshot.yml checks out the repository: it needs no code, and a job with actions: write must not run any." "$snapshot_checks_job" "actions/checkout"
-require "ci.yml does not listen to workflow_dispatch, so the snapshot pull request, opened with a token that starts no checks, would get none." "$(cat "$ci_workflow")" "workflow_dispatch:"
 require "pr.yml does not listen to workflow_dispatch, so the snapshot pull request, opened with a token that starts no checks, would get none." "$(cat "$root/.github/workflows/pr.yml")" "workflow_dispatch:"
 forbid "release-snapshot.yml listens to merge_group: a workflow that writes must not run for a group that has not merged yet." "$snapshot_workflow" "merge_group"
 require "scripts/release/open-snapshot-pr.sh does not open the pull request with the label fix-main: while main is red for want of the snapshot, the merge daemon takes only fix-main pull requests." "$(cat "$snapshot_script")" "--label fix-main"
 # shellcheck disable=SC2016  # the text of the workflow
-require "scripts/release/open-snapshot-pr.sh does not say the branch to the next job (the step output 'branch'), which runs ci.yml on it." "$(cat "$snapshot_script")" 'echo "branch=$branch" >> "$GITHUB_OUTPUT"'
+require "scripts/release/open-snapshot-pr.sh does not say the branch to the next job (the step output 'branch'), which runs pr.yml on it." "$(cat "$snapshot_script")" 'echo "branch=$branch" >> "$GITHUB_OUTPUT"'
 
 if [ "$failures" -gt 0 ]; then
   echo "The release workflow must make the SBOMs and the signed checksums (docs/releasing.md), build Linux releases for the glibc that docs/install.md names, start the Android release before it signs it, and keep the job token out of .git/config." >&2

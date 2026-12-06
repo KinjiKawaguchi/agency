@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useApi } from '../../../api/context'
-import { outcomesQuery } from '../../../api/queries'
+import { outcomesQuery } from '../../../api/lazyQueries/outcomes'
 import { useI18n } from '../../../i18n'
 import { Region } from '../../../shared/Region'
 import { Loading, Skeleton } from '../../../shared/Skeleton'

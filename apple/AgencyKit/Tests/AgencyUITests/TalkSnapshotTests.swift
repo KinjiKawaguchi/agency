@@ -46,6 +46,7 @@ struct TalkSnapshotTests {
         }
         func about() async throws -> About { About(capabilities: ["agentMessages"]) }
         func conversations() async throws -> ConversationList { list }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     /// A node whose list cannot be read: the network is down, or the sign-in has ended.
@@ -54,6 +55,7 @@ struct TalkSnapshotTests {
         func me() async throws -> Me { throw error }
         func about() async throws -> About { throw error }
         func conversations() async throws -> ConversationList { throw error }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     private struct OneConversation: ConversationSource {
@@ -117,13 +119,27 @@ struct TalkSnapshotTests {
         expectFits(Snapshot.capture("talk-list-loading", VStack(alignment: .leading) { Text(Ja.Talk.title); TalkRowsLoading() }), "the bars of the rows while they are read")
     }
 
+    @Test("the list when every team was read and the node counts the replies not read: the chat icon with its dot and the total sit between the agents and the waiting")
+    func theListWithNewReplies() async {
+        var json = Self.listJSON.replacingOccurrences(of: #","unavailable":[{"org":"acme","team":"docs"}]"#, with: #","unavailable":[]"#)
+        for (target, count) in [("lead", 2), ("swe-1", 1), ("qa", 0)] {
+            json = json.replacingOccurrences(of: #""talkWith":"\#(target)","#, with: #""unread":\#(count),"talkWith":"\#(target)","#)
+        }
+        let store = TalkStore(source: ListSource(list: decode(ConversationList.self, json)), retry: .never)
+        await store.refresh()
+        #expect(TalkList.totalUnread(store.agents, unavailable: store.unavailable) == 3)
+        for scheme in [ColorScheme.light, .dark] {
+            expectFits(Snapshot.capture("talk-list-new-replies", TalkContent(store: store, onOpen: { _ in }), scheme: scheme), "the list with the new replies counted")
+        }
+    }
+
     @Test("the list that could not be read says so with a way to try again, the sign-in that ended with the way to sign in again, and the rows are bars while it is read, in both schemes")
     func theListThatCannotBeRead() async {
         let down = TalkStore(source: CannotRead(error: .unreadable("offline")), retry: .never)
         let signedOut = TalkStore(source: CannotRead(error: .sessionExpired), retry: .never)
         await down.refresh()
         await signedOut.refresh()
-        #expect(!down.hasAnswered && !down.needsSignIn && signedOut.needsSignIn)
+        #expect(!down.hasRead && !down.needsSignIn && signedOut.needsSignIn)
         for scheme in [ColorScheme.light, .dark] {
             for (name, store) in [("talk-list-failed", down), ("talk-list-signed-out", signedOut)] {
                 let view = VStack(alignment: .leading, spacing: Theme.spacing) { Text(Ja.Talk.title).font(.title3.weight(.semibold)); TalkBanner(store: store, onSignInAgain: {}) }
@@ -193,6 +209,46 @@ struct TalkSnapshotTests {
         #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
     }
 
+    /// A conversation of `pairs` messages each answered, a day apart, so that the thread is longer than the eight entries that show at first.
+    private func longConversation(pairs: Int) async throws -> ConversationStore {
+        let entries = (1...pairs).flatMap { number -> [String] in
+            let day = String(format: "%02d", number)
+            return [
+                #"{"kind":"message","id":"m-\#(number)","at":"2026-11-\#(day)T09:00:00Z","text":"Question \#(number)","state":"delivered"}"#,
+                #"{"kind":"reply","id":"r-\#(number)","at":"2026-11-\#(day)T09:05:00Z","text":"Answer \#(number)","inReplyTo":["m-\#(number)"]}"#,
+            ]
+        }
+        let json = #"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","state":"working","readAt":"2026-11-27T09:00:00Z","isAwaitingReply":false,"entries":["#
+            + entries.joined(separator: ",") + "]}"
+        let store = ConversationStore(
+            org: "acme", team: "app", talkWith: "lead", agentLabel: "Lead", source: OneConversation(answer: decode(ConversationAnswer.self, json)),
+            outbox: MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody()), drafts: MemoryTalkDrafts(), retry: .never
+        )
+        await store.refresh()
+        return store
+    }
+
+    @Test("a long conversation shows its newest eight with the way to the earlier ones, and all of it once they are asked for, on a phone, an iPad and a Mac window")
+    func theLongThread() async throws {
+        let store = try await longConversation(pairs: 10)
+        #expect(store.thread.count == 20 && store.hiddenCount == 12 && store.shownThread.count == ConversationStore.shownAtFirst, "twenty entries, the newest eight shown")
+        for (name, device) in [("phone", Snapshot.phoneWidth), ("ipad", 820), ("mac", 640)] {
+            for scheme in [ColorScheme.light, .dark] {
+                let view = VStack(alignment: .leading, spacing: 0) {
+                    ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
+                    Composer(store: store, access: .allowed)
+                }
+                let folded = Snapshot.capture("talk-long-folded-\(name)", view, scheme: scheme, width: device)
+                #expect(!folded.png.isEmpty && folded.size.width == device, "the folded thread is \(folded.size.width) points wide on the \(name), the window is \(device)")
+            }
+        }
+        let foldedHeight = Snapshot.render(ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })).size.height
+        store.showAll()
+        #expect(store.hiddenCount == 0 && store.shownThread.count == 20)
+        let openHeight = Snapshot.render(ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })).size.height
+        #expect(openHeight > foldedHeight, "asking for the earlier entries draws them (\(foldedHeight) points folded, \(openHeight) open)")
+    }
+
     @Test("the composer says why words cannot be sent, and why none can be written")
     func theComposer() async throws {
         let hidden = try await conversation(draft: "hello\u{202E}")
@@ -207,8 +263,7 @@ struct TalkSnapshotTests {
     // MARK: The button on a card
 
     @Test("only an agent the list names as the org's agent has \"Talk to\", and only where they sit")
-    func cardButton() throws {
-        let chart = try OrgChartSampleFile.answer()
+    func cardButton() {
         let agents = list().agents
         let entry = TalkEntry(agents: agents, open: { _ in })
         #expect(entry.target(orgAgent: "dev-lead", in: "acme") == TalkTarget(org: "acme", team: "app", talkWith: "lead"))
@@ -216,22 +271,6 @@ struct TalkSnapshotTests {
         #expect(entry.target(orgAgent: "app-lead", in: "acme") == nil, "no entry in the list, no button")
         #expect(entry.target(org: "acme", team: "app", talkWith: "swe-1") == TalkTarget(org: "acme", team: "app", talkWith: "swe-1"))
         #expect(entry.target(org: "acme", team: "web", talkWith: "swe-1") == nil && entry.target(org: "acme", team: "app", talkWith: nil) == nil)
-        let talking = ChartTalking(entry: entry, org: "acme")
-        let drawing = ChartDrawing(chart, folded: [])
-        let talkable = drawing.allNodes.filter { talking.target(for: $0) != nil }
-        #expect(talkable.map(\.member.id) == ["dev-lead"] && talkable.allSatisfy { !$0.isCopy })
-        let person = OrgChartAnswer(org: "acme", label: "Acme", version: 1, units: [], members: [ChartMember(id: "dev-lead", label: "Dev Lead", kind: .person)], shape: 2)
-        #expect(ChartDrawing(person, folded: []).allNodes.allSatisfy { talking.target(for: $0) == nil }, "a person is not offered a conversation, whatever their id")
-        expectFits(Snapshot.capture("talk-chart-card", PeopleChartView(drawing: drawing, talking: talking)), "the chart with a button on an agent's card")
-    }
-}
-
-/// The node's own sample of the org chart answer, for the cards of the chart.
-private enum OrgChartSampleFile {
-    static func answer(from file: String = #filePath) throws -> OrgChartAnswer {
-        var url = URL(fileURLWithPath: file)
-        for _ in 0..<5 { url.deleteLastPathComponent() }
-        return try JSONDecoder().decode(OrgChartAnswer.self, from: Data(contentsOf: url.appendingPathComponent("testdata/orgchart.sample.json")))
     }
 }
 #endif

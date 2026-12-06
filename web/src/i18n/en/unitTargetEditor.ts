@@ -1,0 +1,29 @@
+export const unitTargetEditor = {
+  setTarget: 'Set a target',
+  editTarget: 'Edit',
+  sheetTitle: (unit: string) => `${unit}: target`,
+  kpiInput: 'KPI',
+  valueInput: 'Value',
+  dayInput: 'Deadline',
+  valueForm: 'Write a number, with a dot and up to 6 digits after it.',
+  valueTrailingZero: 'Write 41.5, not 41.50.',
+  dayInvalid: 'Choose a date',
+  requestChange: 'Ask for the change',
+  cancelChange: 'Cancel',
+  removeTarget: 'Remove the target',
+  seconds: 'seconds',
+  waitingSetting: (kpi: string, value: string, date: string) => `A change of the target for ${kpi} to ${value} by ${date} waits for the root key's signature.`,
+  waitingRemoving: (kpi: string) => `Taking the target for ${kpi} off waits for the root key's signature.`,
+  waitingUnknown: 'A change of a target waits for the root key\'s signature.',
+  stays: (value: string) => `Until it is signed, the target stays ${value}.`,
+  staysUnset: 'Until it is signed, this unit has no target for this KPI.',
+  inInbox: 'It is listed under Needs a signature in the inbox.',
+  refused: (reason: string) => `The node refused it: ${reason}`,
+}
+
+// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
+declare module '../words' {
+  interface EnglishWords {
+    unitTargetEditor: typeof unitTargetEditor
+  }
+}

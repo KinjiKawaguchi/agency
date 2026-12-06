@@ -10,7 +10,7 @@ import { ApiError } from '../api/client'
 import { CannotSignError, useSignDecision, useSigningState } from '../device/useDecide'
 import { SignInExpiredError } from '../api/session'
 import type { Messages } from '../i18n/en'
-import { useTeams } from '../api/queries'
+import { useTeams, type UnreadTeam } from '../api/queries'
 import { requestKey, teamKey } from '../api/teams'
 import { behaviorOf } from '../outbox/kinds'
 import { useOutbox } from '../outbox/OutboxProvider'
@@ -63,10 +63,13 @@ interface DeskPageProps {
   team?: string | undefined
 }
 
+// A page opened for one team that was read says nothing of the others.
+const NO_UNREAD: readonly UnreadTeam[] = []
+
 export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: DeskPageProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
-  const { me, teams: everyTeam, isLoading, error, failing } = useTeams()
+  const { me, teams: everyTeam, isLoading, error, failing, unreadTeams, listError } = useTeams()
   const scope = onlyTeam === undefined ? undefined : everyTeam.find((team) => teamKey(team) === onlyTeam)
   const teams = useMemo(() => (scope === undefined ? everyTeam : [scope]), [everyTeam, scope])
   // A team the viewer is not in is said, and every team is shown: it is held (or not) by the viewer's own orgs, not by which teams have been read so far.
@@ -170,7 +173,8 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
 
   useDeskKeys({
     onMove: (step) => {
-      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), selectedKey, step)
+      // The list screen of a phone has no request open, though `selectedKey` falls back to the first.
+      const next = stepKey(order.length > 0 ? order : items.map((item) => item.key), isListScreen ? undefined : selectedKey, step)
       if (next !== undefined) onSelect(next)
     },
     onPick: (position) => {
@@ -198,7 +202,7 @@ export function DeskPage({ selected: requested, onSelect, team: onlyTeam }: Desk
       )}
       <div className="desk" data-screen={isPhone ? (requested === undefined ? 'list' : 'detail') : undefined}>
         <div className="desk-pile">
-          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={error} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
+          {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={isListScreen ? undefined : (selectedSign?.key ?? selectedKey)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={scope === undefined ? unreadTeams : NO_UNREAD} onRetry={retry} scope={scope === undefined ? undefined : { label: scope.view.label, onDrop: () => void navigate({ to: '/desk' }) }} />}
         </div>
         {selectedSign !== undefined ? (
           <SignDetail entry={selectedSign} />

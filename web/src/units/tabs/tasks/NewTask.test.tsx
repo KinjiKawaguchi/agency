@@ -6,7 +6,7 @@ import type { OrgChart } from '../../../api/clientApi'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../../../device/envelope'
 import { loadOutbox, saveOutbox } from '../../../outbox/storage'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../../../test/testDevice'
-import { createTicketAnswer } from '../../../tickets/createTicket'
+import { createTicketAnswer } from './createTicket'
 import { readTickets, type OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
@@ -21,11 +21,13 @@ const section = (name: string) => screen.getByRole('region', { name })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** The tab's view with the button in its tool row, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
-function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false, refuseWith: number | undefined = undefined) {
+function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false, refuseWith: number | undefined = undefined, aboutIs: 'never' | 'fails' | undefined = undefined) {
   if (!keepStorage) window.localStorage.clear()
   const node = createTestNode({ moreOrgs: false, tickets: true, ...options })
   const client = createApiClient(async (request) => {
     const path = new URL(request.url).pathname
+    if (path === '/api/about' && aboutIs === 'never') return new Promise<Response>(() => undefined)
+    if (path === '/api/about' && aboutIs === 'fails') return json({ error: 'The node is down.' }, 503)
     if (holdDecisions && path.endsWith('/envelopes')) return new Promise<Response>(() => undefined)
     if (refuseWith !== undefined && path.endsWith('/envelopes')) return json({ error: 'The node refuses it.' }, refuseWith)
     if (path === '/api/orgs/acme/tickets') return json(given === answer ? sample : given)
@@ -69,6 +71,13 @@ describe('a new task', () => {
     show(oneTeam, 'top')
     expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
+  })
+
+  it.each(['never', 'fails'] as const)('is not asked for while the node has not said what it lists, nor when it cannot say (/api/about %s)', async (aboutIs) => {
+    show(oneTeam, 'top', answer, 'en', [], { createTicket: true }, false, false, undefined, aboutIs)
+    expect(await screen.findByRole('group', { name: 'Tasks or projects' })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 250))
     expect(screen.queryByRole('button', { name: 'New task' })).not.toBeInTheDocument()
   })
 

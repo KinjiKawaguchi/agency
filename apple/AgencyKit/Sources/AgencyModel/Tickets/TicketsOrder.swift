@@ -2,7 +2,7 @@ import AgencyAPI
 import Foundation
 
 /// A group of the screen of all the work: one effective priority, or none. The order is the order work is handed out in (`docs/glossary.md`,
-/// "Priority"), as the web's `tickets/order.ts` has it: Highest first, a word the app does not know before none.
+/// "Priority"), as the web's `units/tabs/tasks/order.ts` has it: Highest first, a word the app does not know before none.
 public enum TicketGroup: Hashable, Sendable {
     case priority(TicketPriority)
     case none

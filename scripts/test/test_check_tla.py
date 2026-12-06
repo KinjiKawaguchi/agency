@@ -1,11 +1,13 @@
-"""scripts/ci/check_tla.py: the model check fails when an invariant the breaks show to be live is not checked on the model itself."""
+"""scripts/ci/check_tla.py: the model check fails when an invariant the breaks show to be live is not checked on the model itself, for each model."""
 
-import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -15,79 +17,180 @@ check_tla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_tla)
 
 
-def fake_tlc(_jar, _workers, _module, config, _name="HeldOwnerChange"):
-    """TLC as the script reads it: no error with every invariant on the model, and each break's counterexample."""
-    names = config.split("INVARIANTS", 1)[1].split()
-    if len(names) == 1:
-        return f"Error: Invariant {names[0]} is violated.\n"
-    return "Model checking completed. No error has been found.\n"
+COUNTED = "12 states generated, 10 distinct states found, 0 states left on queue.\n"
+
+
+def fake_tlc(_jar, _workers, _name, _module, config):
+    """TLC as the script reads it: no error with everything checked, and each break's counterexample when one invariant
+    or one property is."""
+    head, invariants, properties = check_tla.read_config_text(config)
+    if len(invariants) + len(properties) != 1:
+        return "Model checking completed. No error has been found.\n" + COUNTED
+    if properties:
+        return "Error: Temporal properties were violated.\n" + COUNTED
+    return f"Error: Invariant {invariants[0]} is violated.\n" + COUNTED
 
 
 class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
-    def run_with_config(self, edit, edit_breaks=lambda breaks: breaks):
+    def run_with_config(self, config, edit, edit_breaks=lambda breaks: breaks):
+        """Runs the script on a copy of every model, with `edit` applied to the configuration `config` (its name) and
+        `edit_breaks` to its breaks."""
         with tempfile.TemporaryDirectory() as work:
-            spec_dir = pathlib.Path(work)
-            (spec_dir / "HeldOwnerChange.tla").write_text((check_tla.SPEC_DIR / "HeldOwnerChange.tla").read_text())
-            breaks = json.loads((check_tla.SPEC_DIR / "breaks.json").read_text())
-            (spec_dir / "breaks.json").write_text(json.dumps(edit_breaks(breaks)))
-            (spec_dir / "HeldOwnerChange.cfg").write_text(edit((check_tla.SPEC_DIR / "HeldOwnerChange.cfg").read_text()))
-            with mock.patch.object(check_tla, "SPEC_DIR", spec_dir), \
+            root = pathlib.Path(work)
+            for directory, module, other in check_tla.MODELS:
+                source = check_tla.SPEC_ROOT / directory
+                place = root / directory
+                place.mkdir(exist_ok=True)
+                (place / f"{module}.tla").write_text((source / f"{module}.tla").read_text())
+                breaks_file = "breaks.json" if other == module else f"{other}.breaks.json"
+                breaks = json.loads((source / breaks_file).read_text())
+                text = (source / f"{other}.cfg").read_text()
+                is_edited = other == config
+                (place / breaks_file).write_text(json.dumps(edit_breaks(breaks) if is_edited else breaks))
+                (place / f"{other}.cfg").write_text(edit(text) if is_edited else text)
+            with mock.patch.object(check_tla, "SPEC_ROOT", root), \
                  mock.patch.object(check_tla, "tools", lambda path: path), \
                  mock.patch.object(check_tla, "tlc", fake_tlc), \
                  mock.patch.object(sys, "argv", ["check_tla.py"]):
                 return check_tla.main()
 
-    def test_the_config_as_it_is_passes(self):
-        self.assertEqual(self.run_with_config(lambda text: text), 0)
+    def test_the_configs_as_they_are_pass(self):
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), 0)
 
     def test_an_invariant_a_break_names_but_the_config_does_not_check_fails(self):
         # Every break still finds its counterexample (it is run with its own invariant), so only the script can see that
         # the model itself was checked without AppliedOnce.
-        self.assertEqual(self.run_with_config(lambda text: text.replace("    AppliedOnce\n", "")), 1)
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text.replace("    AppliedOnce\n", "")), 1)
 
     def test_an_invariant_the_config_checks_but_no_break_shows_to_be_live_fails(self):
         # The model passes and every break left finds its counterexample, so only the script can see that nothing
         # shows RecheckedAtSigning can fail.
         without = lambda breaks: [one for one in breaks if one["invariant"] != "RecheckedAtSigning"]
-        self.assertEqual(self.run_with_config(lambda text: text, without), 1)
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text, without), 1)
 
-    def test_named_model_uses_its_own_module_and_config(self):
-        with tempfile.TemporaryDirectory() as work:
-            directory = pathlib.Path(work)
-            (directory / "Drafts.tla").write_text("MODEL RULE")
-            (directory / "Drafts.cfg").write_text("INVARIANTS\nTypeOK\nSafe\n")
-            (directory / "breaks.json").write_text(json.dumps([
-                {"break": "rule", "invariant": "Safe", "edits": [["RULE", "BROKEN"]]}]))
-            with mock.patch.object(check_tla, "tools", lambda path: path), \
-                 mock.patch.object(check_tla, "tlc", side_effect=fake_tlc) as tlc, \
-                 mock.patch.object(sys, "argv", ["check_tla.py", "--spec-dir", work, "--module", "Drafts"]):
-                self.assertEqual(check_tla.main(), 0)
-                self.assertEqual([call.args[4] for call in tlc.call_args_list], ["Drafts", "Drafts"])
-                self.assertEqual(tlc.call_args_list[1].args[2], "MODEL BROKEN")
+    def test_the_claim_model_is_checked_the_same_way(self):
+        self.assertEqual(self.run_with_config("ClaimLifecycle", lambda text: text), 0)
+        self.assertEqual(
+            self.run_with_config("ClaimLifecycle", lambda text: text.replace("    NothingSignedAfterTheEnd\n", "")), 1)
+        without = lambda breaks: [one for one in breaks if one["invariant"] != "MemberIsMarked"]
+        self.assertEqual(self.run_with_config("ClaimLifecycle", lambda text: text, without), 1)
 
-    def test_tlc_runs_the_selected_module_from_its_own_files(self):
-        def run(command, **options):
-            directory = pathlib.Path(options["cwd"])
-            self.assertEqual(command[-3:], ["-config", "Drafts.cfg", "Drafts.tla"])
-            self.assertEqual((directory / "Drafts.tla").read_text(), "MODEL")
-            self.assertEqual((directory / "Drafts.cfg").read_text(), "CONFIG")
-            return mock.Mock(stdout="output", stderr="")
-        with mock.patch.object(check_tla.subprocess, "run", side_effect=run):
-            self.assertEqual(check_tla.tlc(pathlib.Path("tools.jar"), 1, "MODEL", "CONFIG", "Drafts"), "output")
+    def test_a_property_is_checked_and_needs_a_break_like_an_invariant(self):
+        self.assertEqual(self.run_with_config("ClaimLifecycleLive", lambda text: text), 0)
+        no_property = lambda text: text.replace("PROPERTY\n    CutMemberIsMarkedInTheEnd\n\n", "")
+        self.assertEqual(self.run_with_config("ClaimLifecycleLive", no_property), 1)
+        without = lambda breaks: [one for one in breaks if one.get("property") != "CutMemberIsMarkedInTheEnd"]
+        self.assertEqual(self.run_with_config("ClaimLifecycleLive", lambda text: text, without), 1)
 
-    def test_named_model_errors_name_the_module_and_missing_invariant(self):
-        self.assertEqual(check_tla.unmatched(["TypeOK", "Safe"], [], "Drafts"),
-                         ["Drafts.cfg checks Safe, which no break shows to be live"])
+    def test_a_break_is_caught_by_the_kind_of_counterexample_it_names(self):
+        none = "Model checking completed. No error has been found.\n"
+        liveness = "Error: Temporal properties were violated.\n"
+        self.assertFalse(check_tla.is_caught({"property": "P"}, none))
+        self.assertTrue(check_tla.is_caught({"property": "P"}, liveness))
+        self.assertFalse(check_tla.is_caught({"invariant": "I"}, liveness))
+        self.assertTrue(check_tla.is_caught({"invariant": "I"}, "Error: Invariant I is violated.\n"))
 
-    def test_module_names_cannot_escape_the_temporary_directory(self):
-        self.assertEqual(check_tla.module_name("MessageDrafts"), "MessageDrafts")
-        for value in ["../Drafts", "/Drafts", "a/b", "a.b", ""]:
-            with self.assertRaises(argparse.ArgumentTypeError):
-                check_tla.module_name(value)
+    def run_recorded(self, answer):
+        """Runs the script on the models as they are, with a TLC that records what it was asked and answers with
+        `answer(config)`; gives what it returned, what it printed and the configurations it was asked about."""
+        asked = []
+        lock = threading.Lock()
+
+        def recording_tlc(jar, workers, name, module, config):
+            with lock:
+                asked.append((name, module, config))
+            return answer(config)
+
+        with mock.patch.object(check_tla, "tools", lambda path: path), \
+             mock.patch.object(check_tla, "tlc", recording_tlc), \
+             mock.patch.object(sys, "argv", ["check_tla.py"]), \
+             contextlib.redirect_stdout(io.StringIO()) as printed:
+            result = check_tla.main()
+        return result, printed.getvalue(), asked
+
+    def test_every_configuration_and_every_break_runs_once(self):
+        expected = 0
+        for directory, module, config in check_tla.MODELS:
+            breaks_file = "breaks.json" if config == module else f"{config}.breaks.json"
+            expected += 1 + len(json.loads((check_tla.SPEC_ROOT / directory / breaks_file).read_text()))
+        result, _, asked = self.run_recorded(lambda config: fake_tlc(None, 0, "", "", config))
+        self.assertEqual(result, 0)
+        self.assertEqual(len(asked), expected)
+        self.assertEqual(len(set(asked)), expected, "no run is the same as another")
+
+    def test_a_break_that_is_not_caught_fails_however_many_run_at_once(self):
+        def answer(config):
+            _, invariants, properties = check_tla.read_config_text(config)
+            if invariants == ["AppliedOnce"]:
+                return "Model checking completed. No error has been found.\n" + COUNTED
+            return fake_tlc(None, 0, "", "", config)
+
+        result, printed, _ = self.run_recorded(answer)
+        self.assertEqual(result, 1)
+        self.assertEqual(printed.count("FAILED:"), 1)
+        self.assertIn("TLC found no counterexample to AppliedOnce", printed)
+
+    def test_a_model_with_an_error_fails(self):
+        result, printed, _ = self.run_recorded(lambda config: "Error: Invariant TypeOK is violated.\n" + COUNTED)
+        self.assertEqual(result, 1)
+        self.assertIn("HeldOwnerChange: the model", printed)
+
+    NOT_PARSED = ("Parsing file /tmp/x/ClaimLifecycle.tla\nParsing file /tmp/TLC.tla\nLexical error at line 122, column 64.  Encountered: <EOF> after : \"\"\n\n"
+                  "Fatal errors while parsing TLA+ spec in file ClaimLifecycle\n\nError: Parsing or semantic analysis failed.\n")
+
+    def test_a_run_that_checked_nothing_is_no_verdict_on_a_break_or_the_model(self):
+        # TLC could not parse its input: it found no state, so it neither found a counterexample nor missed one.
+        def break_not_parsed(config):
+            _, invariants, _ = check_tla.read_config_text(config)
+            return self.NOT_PARSED if invariants == ["AppliedOnce"] else fake_tlc(None, 0, "", "", config)
+
+        result, printed, _ = self.run_recorded(break_not_parsed)
+        self.assertEqual(result, 1)
+        self.assertEqual(printed.count("FAILED:"), 1)
+        self.assertIn("TLC did not run: Lexical error at line 122", printed)
+        self.assertNotIn("TLC found no counterexample", printed)
+
+        result, printed, _ = self.run_recorded(lambda config: self.NOT_PARSED)
+        self.assertEqual(result, 1)
+        self.assertIn("HeldOwnerChange: the model: TLC did not run", printed)
+        self.assertNotIn("TLC found no counterexample", printed)
+
+    def test_what_a_run_that_did_not_run_says(self):
+        self.assertIsNone(check_tla.did_not_run("Model checking completed.\n" + COUNTED))
+        self.assertIsNone(check_tla.did_not_run("Error: Invariant I is violated.\n" + COUNTED))
+        self.assertEqual(check_tla.did_not_run(self.NOT_PARSED), "Lexical error at line 122, column 64.  Encountered: <EOF> after : \"\"")
+        self.assertEqual(check_tla.did_not_run("Error: Could not find or load main class tlc2.TLC\n"), "Error: Could not find or load main class tlc2.TLC")
+        self.assertEqual(check_tla.did_not_run(""), "no output")
+        self.assertEqual(check_tla.did_not_run("something odd\n"), "something odd")
+
+    def test_each_run_of_tlc_has_a_temporary_directory_of_its_own(self):
+        # TLC writes the standard modules into java.io.tmpdir and reads them back: runs that share it read what another half wrote.
+        asked = []
+
+        def recording_run(command, **kwargs):
+            asked.append((command, kwargs["cwd"]))
+            return mock.Mock(stdout="", stderr="")
+
+        with mock.patch.object(check_tla.subprocess, "run", recording_run):
+            for _ in range(2):
+                check_tla.tlc(pathlib.Path("tla2tools.jar"), 1, "M", "---- MODULE M ----\n====\n", "SPECIFICATION Spec\n")
+        tmpdirs = [next(arg for arg in command if arg.startswith("-Djava.io.tmpdir=")) for command, _ in asked]
+        self.assertEqual(len(set(tmpdirs)), 2, "the two runs share a temporary directory")
+        for (command, cwd), arg in zip(asked, tmpdirs):
+            self.assertEqual(pathlib.Path(arg.split("=", 1)[1]).parent, pathlib.Path(cwd), "inside the directory of the run")
+
+    def test_symmetry_is_only_where_no_property_is_checked(self):
+        # TLC's check of a property is not sound with symmetry: a configuration that checks one must not have it.
+        for directory, module, config in check_tla.MODELS:
+            text = (check_tla.SPEC_ROOT / directory / f"{config}.cfg").read_text()
+            _, _, properties = check_tla.read_config_text(text)
+            if properties:
+                self.assertNotIn("SYMMETRY", text, config)
 
     def test_type_ok_needs_no_break(self):
-        self.assertIn("TypeOK", (check_tla.SPEC_DIR / "HeldOwnerChange.cfg").read_text())
-        self.assertEqual(self.run_with_config(lambda text: text), 0)
+        for directory, module, config in check_tla.MODELS:
+            self.assertIn("TypeOK", (check_tla.SPEC_ROOT / directory / f"{config}.cfg").read_text())
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), 0)
 
 
 if __name__ == "__main__":

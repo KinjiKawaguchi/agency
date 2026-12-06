@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 
 #[path = "earlier_releases/checks.rs"]
 mod checks;
+#[path = "earlier_releases/counters.rs"]
+mod counters;
 #[path = "earlier_releases/damaged_entries.rs"]
 mod damaged_entries;
 #[path = "earlier_releases/damaged_orgs.rs"]

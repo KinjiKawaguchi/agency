@@ -39,7 +39,7 @@ public struct TeamEvaluationReport: Equatable, Sendable, Identifiable {
 
     private static func oneDecimal(_ value: Double) -> String {
         let tenths = (value * 10).rounded() / 10
-        return tenths == tenths.rounded() ? String(Int(tenths)) : String(tenths)
+        return tenths == tenths.rounded() ? String(WireNumber.rounded(tenths)) : String(tenths)
     }
 
     private static func tiles(_ summary: EvaluationSummary, days: Int) -> [Tile] {
@@ -71,7 +71,7 @@ public struct TeamEvaluationReport: Equatable, Sendable, Identifiable {
     }
 
     private static func money(_ value: Double) -> String { value == 0 ? "$0" : JaFormat.money(value) }
-    private static func count(_ value: Double) -> String { JaFormat.integer(Int(value.rounded())) }
+    private static func count(_ value: Double) -> String { JaFormat.integer(WireNumber.rounded(value)) }
 
     private static func charts(_ numbers: TeamEvaluation, days: Int) -> [EvaluationChart] {
         let rows = EvaluationSeries.fillDays(numbers.byDay, days: days, last: numbers.until)

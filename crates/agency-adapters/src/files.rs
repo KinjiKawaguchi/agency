@@ -6,6 +6,7 @@ use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
 use agency_core::data_format::{is_unknown_setting, unknown_setting};
 use agency_core::decisions::DecisionRecord;
+use agency_core::deprecated_handoffs::DeprecatedHandoffs;
 use agency_core::devices::DeviceRequestRecord;
 use agency_core::guests::Guest;
 use agency_core::invites::InviteRecord;
@@ -14,9 +15,9 @@ use agency_core::peer_about::PeerAbout;
 use agency_core::pending_root::{PendingRootChange, WaitingJoin};
 use agency_core::ports::{
     AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConfigStore,
-    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxStore,
-    OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore, ShipLedger,
-    ShipRecord,
+    DecisionLogStore, DeprecatedHandoffStore, DeviceRequestStore, GuestStore, InviteStore,
+    OrgStore, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore,
+    ShipLedger, ShipRecord,
 };
 use agency_core::push_retries::Retry;
 use agency_core::views::Replica;
@@ -372,6 +373,12 @@ impl OrgStore for DataDir {
         read_all(&self.dir("orgs"))
     }
 
+    fn read_orgs(&self) -> Result<Vec<SignedOrg>> {
+        // An org's file is `<org id>.json`; the folder holds other files too (`<org id>.unit-marks.json`, `<org id>.history/`,
+        // `<org id>.lock`), and those are not orgs.
+        crate::strict_read::read_all_strict(&self.dir("orgs"), |stem| Id::parse(stem).is_ok())
+    }
+
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()> {
         write_json(&self.recovery_start_path(org, version), at)
     }
@@ -590,6 +597,17 @@ impl ClientsSeenStore for DataDir {
 
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()> {
         write_json(&self.0.join("clients-seen.json"), seen)
+    }
+}
+
+impl DeprecatedHandoffStore for DataDir {
+    /// `deprecated-handoffs.json`: a count and a time, no account and no device.
+    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs> {
+        read_json(&self.0.join("deprecated-handoffs.json"))
+    }
+
+    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()> {
+        write_json(&self.0.join("deprecated-handoffs.json"), counted)
     }
 }
 

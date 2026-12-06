@@ -40,12 +40,14 @@ fn a_version_unmarked_or_marked_by_another_key_is_refused() {
     let signed = unit_signed(&base(), add_web);
     let unmarked = SignedOrg {
         sequence: None,
+        note: None,
         ..signed.clone()
     };
     assert!(refused(&unmarked).contains("marked"));
     let by_another = mark(
         SignedOrg {
             sequence: None,
+            note: None,
             ..signed
         },
         &AccountKey::from_seed([0x41; 32]),
@@ -113,7 +115,7 @@ fn a_document_naming_a_unit_or_carrying_a_mark_is_no_root_version() {
 
 #[test]
 fn a_change_outside_the_units_subtree_is_refused() {
-    let changes: [(&str, Edit); 8] = [
+    let changes: [(&str, Edit); 9] = [
         (
             "a person moved out",
             Box::new(|body| {
@@ -158,6 +160,20 @@ fn a_change_outside_the_units_subtree_is_refused() {
                     .find(|one| one.id == id("ios"))
                     .unwrap();
                 *ios = ios.clone().with_team("https://elsewhere.example");
+            }),
+        ),
+        (
+            "who may write to a team's agents",
+            Box::new(|body| {
+                let ios = body
+                    .units_mut()
+                    .iter_mut()
+                    .find(|one| one.id == id("ios"))
+                    .unwrap();
+                *ios = ios.clone().with_talk_custody(Some(vec![
+                    agency_proto::Custody::Hardware,
+                    agency_proto::Custody::Browser,
+                ]));
             }),
         ),
         (

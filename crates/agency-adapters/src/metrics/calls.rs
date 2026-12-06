@@ -326,7 +326,7 @@ impl<P: Peers> Peers for TimedPeers<P> {
         node: &str,
         path: &str,
         doc: &SignedOrg,
-    ) -> Result<SignedOrg, PeerError> {
+    ) -> Result<RootAnswer, PeerError> {
         let send = self.inner.post_unit_version(node, path, doc);
         self.call("peer post_unit_version", node, send).await
     }
@@ -400,6 +400,10 @@ impl TimedRuntime {
 
 #[async_trait]
 impl TeamRuntime for TimedRuntime {
+    fn offer_definition(&self, definition: std::sync::Arc<agency_proto::org::SignedOrg>) {
+        self.inner.offer_definition(definition);
+    }
+
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.call("runtime view", self.inner.view(team)).await
     }
@@ -434,6 +438,13 @@ impl TeamRuntime for TimedRuntime {
             .inner
             .participant_metrics(team, days, utc_offset_minutes);
         self.call("runtime participantMetrics", read).await
+    }
+
+    async fn members(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::runtime_members::RuntimeMembers, RuntimeError> {
+        self.call("runtime members", self.inner.members(team)).await
     }
 
     async fn activity(
