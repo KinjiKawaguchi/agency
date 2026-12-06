@@ -63,4 +63,4 @@ How they fit together:
 | `shifted-clock.yml` | `schedule`, `workflow_dispatch` | Every Monday, runs the web tests as if it were other days and posts the days that broke a test. |
 | `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change and of a seat's claim, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
-| `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |
+| `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. actionlint is built from upstream's tagged commit with the patch of `.github/actionlint/`, which teaches it GitHub's parallel steps (`background`, `wait`, `wait-all`, `cancel`, `parallel`) until a release does; `.github/actionlint/pin.env` says where the patch is from and how to drop it. |
