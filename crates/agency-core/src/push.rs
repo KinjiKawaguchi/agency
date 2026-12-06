@@ -210,7 +210,7 @@ pub fn push_tokens_of(node: &Node, caller: &Caller) -> PushTokenList {
 }
 
 /// Something to notify about, and its key in the notified list.
-pub(crate) struct Candidate {
+pub struct Candidate {
     pub key: String,
     pub notice: Notice,
 }
@@ -451,7 +451,7 @@ pub(crate) fn record_token_sends(
 /// if any of them took it, or if none wants it (including when none is registered), or if the ones that
 /// wanted it are gone; otherwise it is tried again on the next pass. Tokens APNs no longer accepts, and
 /// subscriptions a push service says are gone, are removed.
-pub(crate) async fn send_to_all(
+pub async fn send_to_all(
     node: &Node,
     notice: &Notice,
     whose: Option<&GuestRef>,
@@ -475,7 +475,7 @@ pub(crate) async fn send_to_all(
 }
 
 /// What sending one notice came to.
-pub(crate) struct Delivery {
+pub struct Delivery {
     /// Delivered, or nobody wants it; otherwise it is tried again on the next pass.
     pub is_done: bool,
     /// The destinations that failed to take it, to be sent it again alone.

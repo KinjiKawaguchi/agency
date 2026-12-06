@@ -47,11 +47,33 @@ pub(crate) fn check_device(
 }
 
 /// Keeps a definition and drops the push registrations of every device it no longer has. Every definition
-/// this node writes or learns is kept through here.
+/// this node writes or learns is kept through here. Once the version is saved it is taken: a follow-up that fails
+/// (the orgs cannot all be read) is logged, and the next push pass or definition runs it again, so a caller is never
+/// told that a version it kept was not.
 pub(crate) fn keep_org(node: &Node, doc: &SignedOrg) -> Result<()> {
     node.store().save_org(doc)?;
-    crate::read_auth::drop_departed_readers(node)?;
-    drop_removed_devices(node)
+    let follow_ups = [
+        (
+            "readers of departed members",
+            crate::read_auth::drop_departed_readers(node),
+        ),
+        (
+            "registrations of removed devices",
+            drop_removed_devices(node),
+        ),
+    ];
+    for (what, result) in follow_ups {
+        if let Err(error) = result {
+            node.journal().warn(
+                "org",
+                &format!(
+                    "the version of org {} is kept; dropping the {what} failed: {}",
+                    doc.body.org, error.message
+                ),
+            );
+        }
+    }
+    Ok(())
 }
 
 /// The devices that are current for each owner of a registration (the account's, and each guest's), read once each, the

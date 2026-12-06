@@ -4,7 +4,9 @@
 mod common;
 
 use agency_core::devices::add_device;
-use agency_core::push::notify_waiting;
+use agency_core::notice::{Notice, NoticeKind};
+use agency_core::push::{notify_waiting, send_to_all, Candidate, Pass};
+use agency_core::push_retries::{failure_of, retry_failed, Destination};
 use agency_proto::client::VapidKey;
 use agency_proto::{AccountKey, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
 use common::{alice, body, get, id, joined_bob, post, Running, T0, TOKEN};
@@ -359,8 +361,25 @@ fn sent_to(running: &Running) -> Vec<String> {
     sent.into_iter().map(|(token, _)| token).collect()
 }
 
-#[tokio::test]
-async fn a_push_goes_only_to_devices_the_orgs_list_now_also_after_a_read_of_the_orgs_failed() {
+/// A node whose account removed its phone while another org's file could not be read: the version was taken, the
+/// phone's registrations are still stored, and the file is readable again. Each device has a token and a browser.
+struct StaleRegistrations {
+    alice: Running,
+    laptop_token: &'static str,
+    phone_token: &'static str,
+    laptop_browser: String,
+    phone_browser: String,
+}
+
+fn browser_of(running: &Running, device: &str) -> String {
+    let all = running.node.store().web_subscriptions();
+    let found = all
+        .iter()
+        .find(|one| one.device.as_ref().is_some_and(|id| id.as_str() == device));
+    found.unwrap().id.clone()
+}
+
+async fn stale_registrations() -> StaleRegistrations {
     let (alice, _) = alice().await;
     with_web_push(&alice);
     let (phone, laptop) = with_two_devices(&alice, "alice").await;
@@ -369,18 +388,8 @@ async fn a_push_goes_only_to_devices_the_orgs_list_now_also_after_a_read_of_the_
     register_for_devices(&alice, OTHER_TOKEN_HEX, &laptop_id).await;
     subscribe_for_devices(&alice, ENDPOINT, &phone_id).await;
     subscribe_for_devices(&alice, OTHER_ENDPOINT, &laptop_id).await;
-    let laptops_browser = alice
-        .node
-        .store()
-        .web_subscriptions()
-        .into_iter()
-        .find(|one| one.device.as_ref().is_some_and(|device| device.as_str() == laptop_id))
-        .unwrap()
-        .id;
     notify_waiting(&alice.node).await.unwrap();
 
-    // The phone is removed while another org's file cannot be read: the version is taken, and the node cannot say which
-    // registrations are of a device that is gone.
     let orgs = alice.data_dir().join("orgs");
     std::fs::write(orgs.join("other.json"), "{ not an org").unwrap();
     let lost = DeviceOp::Remove {
@@ -393,40 +402,105 @@ async fn a_push_goes_only_to_devices_the_orgs_list_now_also_after_a_read_of_the_
         &laptop,
     )
     .unwrap();
-    send(&alice, "/api/devices/changes", &json!(signed)).await;
+    let (status, answer) = send(&alice, "/api/devices/changes", &json!(signed)).await;
+    assert_eq!(status, 200, "a version that was taken is not answered as failed: {answer}");
     let current = alice.node.store().load_org(&id("acme")).unwrap();
     let devices = current.body.member(&id("alice")).unwrap().devices.clone();
     assert!(
         devices.iter().all(|one| one.id.as_str() != phone_id),
         "the removal was taken"
     );
-    let stored = |running: &Running| {
-        let store = running.node.store();
-        (store.push_tokens().len(), store.web_subscriptions().len())
-    };
-    assert_eq!(stored(&alice), (2, 2), "the phone's registrations are still stored");
-
-    // The file is mended and a notice that both tokens want comes up.
+    let log = log_of(&alice);
+    assert!(
+        log.contains("is kept; dropping the registrations of removed devices failed"),
+        "the follow-up that failed is logged: {log}"
+    );
+    let stored = stored(&alice);
+    assert_eq!(stored, (2, 2), "the phone's registrations are still stored");
     std::fs::remove_file(orgs.join("other.json")).unwrap();
+    StaleRegistrations {
+        laptop_browser: browser_of(&alice, &laptop_id),
+        phone_browser: browser_of(&alice, &phone_id),
+        alice,
+        laptop_token: OTHER_TOKEN_HEX,
+        phone_token: TOKEN_HEX,
+    }
+}
+
+fn stored(running: &Running) -> (usize, usize) {
+    let store = running.node.store();
+    (store.push_tokens().len(), store.web_subscriptions().len())
+}
+
+fn sent_to_browsers(running: &Running) -> Vec<String> {
+    let sent = running.notifier.0.lock().unwrap().sent_web.clone();
+    sent.into_iter().map(|(id, _)| id).collect()
+}
+
+fn device_notice() -> Notice {
+    Notice {
+        kind: NoticeKind::Device {
+            device: id("tablet"),
+            label: None,
+        },
+        badge: 0,
+    }
+}
+
+#[tokio::test]
+async fn a_pass_sends_only_to_devices_the_orgs_list_now_also_after_a_read_of_the_orgs_failed() {
+    let stale = stale_registrations().await;
+    let alice = &stale.alice;
     let key = AccountKey::from_seed([21; 32]).public();
     let asked = json!({ "label": "Tablet", "publicKey": key.encoded() });
-    assert_eq!(send(&alice, "/api/devices/requests", &asked).await.0, 200);
+    assert_eq!(send(alice, "/api/devices/requests", &asked).await.0, 200);
     notify_waiting(&alice.node).await.unwrap();
 
-    assert_eq!(
-        sent_to(&alice),
-        [OTHER_TOKEN_HEX.to_owned()],
-        "only the laptop's token is sent to"
-    );
-    let browsers: Vec<String> = alice
-        .notifier
-        .0
-        .lock()
-        .unwrap()
-        .sent_web
-        .iter()
-        .map(|(id, _)| id.clone())
+    assert_eq!(sent_to(alice), [stale.laptop_token], "only the laptop's token");
+    assert_eq!(sent_to_browsers(alice), [stale.laptop_browser], "only its browser");
+    assert_eq!(stored(alice), (1, 1), "the pass dropped the phone's registrations");
+}
+
+#[tokio::test]
+async fn sending_a_notice_goes_only_to_registrations_of_devices_the_orgs_list() {
+    let stale = stale_registrations().await;
+    let alice = &stale.alice;
+    let delivery = send_to_all(&alice.node, &device_notice(), None, &mut Pass::default())
+        .await
+        .unwrap();
+
+    assert!(delivery.is_done);
+    assert_eq!(sent_to(alice), [stale.laptop_token], "only the laptop's token");
+    assert_eq!(sent_to_browsers(alice), [stale.laptop_browser], "only its browser");
+}
+
+#[tokio::test]
+async fn a_retry_goes_only_to_registrations_of_devices_the_orgs_list() {
+    let stale = stale_registrations().await;
+    let alice = &stale.alice;
+    let now = alice.node.now();
+    let key = "device/tablet";
+    let destinations = [
+        Destination::Token(stale.phone_token.to_owned()),
+        Destination::Token(stale.laptop_token.to_owned()),
+        Destination::Browser(stale.phone_browser.clone()),
+        Destination::Browser(stale.laptop_browser.clone()),
+    ];
+    let retries: Vec<_> = destinations
+        .into_iter()
+        .map(|destination| failure_of(key, destination, now))
         .collect();
-    assert_eq!(browsers, [laptops_browser], "only the laptop's browser is sent to");
-    assert_eq!(stored(&alice), (1, 1), "the phone's registrations are dropped by the pass");
+    alice.node.store().save_push_retries(&retries).unwrap();
+    let candidate = Candidate {
+        key: key.to_owned(),
+        notice: device_notice(),
+    };
+    let mut pass = Pass::default();
+    retry_failed(&alice.node, &[candidate], 0, vec![], &mut pass)
+        .await
+        .unwrap();
+
+    assert_eq!(sent_to(alice), [stale.laptop_token], "only the laptop's token");
+    assert_eq!(sent_to_browsers(alice), [stale.laptop_browser], "only its browser");
+    assert_eq!(pass.sent, 2);
 }
