@@ -57,14 +57,14 @@ public struct AccessHandoff: Equatable, Sendable {
         (0..<stateByteCount).map { _ in UInt8.random(in: .min ... .max) }
     }
 
-    /// Where the session starts.
-    public var startURL: URL {
+    /// Where the session starts; `nil` when the host cannot be written into an address.
+    public var startURL: URL? {
         var components = URLComponents()
         components.scheme = "https"
         components.host = host
         components.path = Self.startPath
         components.queryItems = [URLQueryItem(name: "state", value: state)]
-        return components.url!
+        return components.url
     }
 
     /// The host and path the session waits for.
