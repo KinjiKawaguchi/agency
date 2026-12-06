@@ -52,7 +52,6 @@ def apalache_dist(home: pathlib.Path) -> pathlib.Path:
         return dist
     shutil.rmtree(dist, ignore_errors=True)
     data = fetch_apalache()
-    dist.mkdir(parents=True)
     with tempfile.NamedTemporaryFile(suffix=".tgz") as archive:
         archive.write(data)
         archive.flush()

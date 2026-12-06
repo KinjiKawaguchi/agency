@@ -34,7 +34,7 @@ import tempfile
 import urllib.request
 from typing import NamedTuple
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.append(str(pathlib.Path(__file__).resolve().parent))
 
 import check_tla_lower as lowering  # noqa: E402
 

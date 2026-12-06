@@ -65,7 +65,7 @@ class ThePinnedApalache(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work, \
              mock.patch.object(lowering, "APALACHE_SHA256", hashlib.sha256(data).hexdigest()), \
              mock.patch.object(lowering, "fetch_apalache", return_value=data) as fetched:
-            home = pathlib.Path(work)
+            home = pathlib.Path(work) / "not" / "made" / "yet"
             dist = lowering.apalache_dist(home)
             self.assertEqual(dist, home / f"apalache-dist-{lowering.APALACHE_VERSION}")
             self.assertTrue((dist / "apalache" / "bin" / "apalache-mc").exists())
@@ -151,7 +151,7 @@ class TheCompile(unittest.TestCase):
         lines = "".join(f"line {number}\n" for number in range(1, 9))
         with self.assertRaises(lowering.LoweringError) as caught:
             self.lower_with("", code=1, error=lines)
-        self.assertTrue(str(caught.exception).endswith("line 3 | line 4 | line 5 | line 6 | line 7 | line 8"), str(caught.exception))
+        self.assertEqual(str(caught.exception), "quint compile failed for M: line 3 | line 4 | line 5 | line 6 | line 7 | line 8")
 
     def test_the_quint_of_the_lockfile_must_be_installed(self):
         with mock.patch.object(lowering, "QUINT", pathlib.Path("/no/such/quint")):
