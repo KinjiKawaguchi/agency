@@ -44,6 +44,7 @@ AREA_JOBS = {
     "desktop-words": ("desktop-words",),
     "desktop-mutants": ("desktop-mutants",),
     "mutation": ("mutation-rust", "mutation-web"),
+    "mutation-python": ("mutation-python",),
     "proofs": ("proofs-kani", "proofs-tla"),
     "macos": ("macos",),
     "apple-build": ("apple-build",),
