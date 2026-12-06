@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/android-client.yml'
+      - '.github/actions/**'
       - 'android/*.gradle.kts'
       - 'android/gradle.properties'
       - 'android/gradle/**'
