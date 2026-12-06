@@ -26,7 +26,7 @@ export const devicesPage: Messages['devicesPage'] = {
   labelField: 'このブラウザの名前',
   ask: 'このブラウザを追加',
   asking: 'リクエストしています…',
-  askFailed: (reason) => `ノードにリクエストできませんでした: ${reason}`,
+  askFailed: 'ノードにリクエストできませんでした。',
   waitingLead: 'このブラウザの追加を待っています。承認されると、この画面は自動で切り替わります。',
   approval: {
     title: '承認のしかた',
@@ -76,7 +76,7 @@ export const devicesPage: Messages['devicesPage'] = {
       'has-credentials': 'アドレスに、名前やパスワードを含めないでください。',
     },
   },
-  confirmFailed: (reason) => `ブラウザやアプリを追加できませんでした: ${reason}`,
+  confirmFailed: 'ブラウザやアプリを追加できませんでした。',
   remove: {
     button: '外す',
     buttonFor: (label) => `${label}を外す`,
@@ -100,7 +100,7 @@ export const devicesPage: Messages['devicesPage'] = {
     removedFrom: (label, orgs) => `${label}を${orgs}から外しました。そこでは二度と署名できません。`,
     keptFirst: (count) => `まだ送られていない決定が ${count} 件あります。このブラウザを外すと、それらは二度と送れなくなります。先に、最近の決定から再送信するか、破棄してください。`,
     last: (label, orgs) => `${label}は、${orgs}でのただ 1 つのブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。`,
-    failed: (reason) => `ブラウザやアプリを外せませんでした: ${reason}`,
+    failed: 'ブラウザやアプリを外せませんでした。',
     pendingRoot: ['ここでは外す変更をリクエストしました。組織の鍵のノードが署名すると有効になります。そのノードで ', ' を実行してください。'],
   },
   pendingRoot: ['ここでは承認しました。組織の鍵のノードが署名すると有効になります。そのノードで ', ' を実行してください。'],
