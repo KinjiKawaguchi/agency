@@ -183,11 +183,24 @@ export const budgetQuery = (api: ApiClient, org: string, team: string) =>
 export const effortQuery = (api: ApiClient, org: string, days: number) =>
   queryOptions({ queryKey: ['effort', org, days], queryFn: () => api.effort(org, days), staleTime: 2 * POLL_MS })
 
+/** A team whose read ended in a failure: which team, and why and when it gave up. */
+export interface UnreadTeam {
+  org: string
+  team: string
+  label: string
+  failure: { error: Error; at: number }
+}
+
 export interface Teams {
   me: Me | undefined
   teams: readonly Team[]
   isLoading: boolean
+  /** The first failure of any read, the viewer's or a team's. */
   error: Error | null
+  /** The teams that could not be read, each said in its own place while the others are shown. */
+  unreadTeams: readonly UnreadTeam[]
+  /** What keeps every request from being shown: the viewer's read failed, or no team was read. */
+  listError: Error | null
   /** A read that has failed more than once and is still being tried again: the last error, or none. */
   failing: Error | null
 }
@@ -210,6 +223,9 @@ export function useTeams(): Teams {
   const results = useQueries({ queries: refs.map(({ org, team }) => teamQuery(api, org, team)) })
   const failed = results.find((result) => result.data?.status === 'failed')?.data
   const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
+  const isLoading = me.isPending || results.some((result) => result.isPending)
+  const error = me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null)
+  const isAnyTeamRead = results.some((result) => result.data?.status === 'ready')
   return {
     me: me.data,
     // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
@@ -219,8 +235,14 @@ export function useTeams(): Teams {
       const ref = refs[index]
       return ref !== undefined && result.data?.status === 'ready' ? [named(withoutDecided(result.data.team, hiddenKeys), ref.label)] : []
     }),
-    isLoading: me.isPending || results.some((result) => result.isPending),
-    error: me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null),
+    isLoading,
+    error,
+    unreadTeams: results.flatMap((result, index) => {
+      const ref = refs[index]
+      // A team's read never throws but for a cancel: what failed is its answer.
+      return ref !== undefined && result.data?.status === 'failed' ? [{ ...ref, failure: { error: result.data.error, at: result.data.at } }] : []
+    }),
+    listError: me.error ?? (isAnyTeamRead ? null : error),
   }
 }
 
