@@ -15,6 +15,9 @@ exclude_re = [
   # The bits carried are shifted left by the width of a character before its value joins them, and a value never takes more bits than that
   # width, so `|` and `^` give the same bits (agency-core secrets/encoded.rs, agency#2026).
   "secrets/encoded\\.rs:.*replace \\| with \\^ in decoded",
+  # Decides only on a kernel built without the list of a process's children (CONFIG_PROC_CHILDREN), where the reaper could
+  # not end what a command left and so the command is not run; every kernel CI and the runner's tests run on has it.
+  'plugin_runner/reaper\.rs:.*can_list_children',
 ]
 
 # cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
