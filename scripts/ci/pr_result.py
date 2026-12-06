@@ -53,7 +53,8 @@ AREA_JOBS = {
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
     'desktop-words': ('area-desktop-words',),
     # A proof that fails stops the pull request that picked it (agency#2013).
-    'proofs': ('area-proofs-kani', 'area-proofs-tla'),
+    'kani': ('area-proofs-kani',),
+    'proofs': ('area-proofs-tla',),
 }
 # The areas that run beside and are not judged: they take long and report only (a survivor of the mutants), so `pr-result` does not wait for them
 # and does not look at them. They may skip a train branch.
