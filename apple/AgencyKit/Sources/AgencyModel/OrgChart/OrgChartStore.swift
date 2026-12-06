@@ -74,6 +74,16 @@ public final class OrgChartStore {
         snapshots.filter { $0.key.hasPrefix(org + "/") }.sorted { $0.key < $1.key }.map(\.value)
     }
 
+    /// How each team of an org stands, in the order the account lists them: its view, or that its first read is going, or that it could not be read (and none was kept).
+    public func teamReads(of org: String) -> [TeamReadState] {
+        guard let ref = orgs.first(where: { $0.id == org }) else { return [] }
+        return ref.teams.map { team in
+            let key = TeamReader.key(org: org, team: team.id)
+            if let snapshot = snapshots[key] { return TeamReadState(team: team, read: .ready(snapshot)) }
+            return TeamReadState(team: team, read: statesAsked.contains(key) ? .failed : .loading)
+        }
+    }
+
     /// Whether a team of an org is still being read for the first time, so that a member's state may yet come: a state that is not there is then a placeholder. A team that has been read
     /// once, even to a failure, is not waited for again.
     public func isReadingStates(of org: String) -> Bool {

@@ -16,14 +16,19 @@ struct MemberPageView: View {
     let talk: TalkableAgent?
     let onBack: () -> Void
     let onTalk: (TalkableAgent) -> Void
+    /// What they are doing now, and for the viewer's own page what waits for their answer; `nil` for a member the chart does not have.
+    var now: MemberNow?
     /// Opens a request of the viewer in the inbox, by its desk key.
     let onOpenRequest: (String) -> Void
+    /// Opens the inbox on every team.
+    var onOpenInbox: () -> Void = {}
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Button(Ja.UnitPerson.back(backUnit?.label ?? Ja.OrgUnits.Page.back), action: onBack).font(.subheadline)
                 if let page { head(of: page) } else { missing }
+                if let now { nowSections(now) }
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
@@ -53,6 +58,41 @@ struct MemberPageView: View {
                 if page.isStateAwaited { SkeletonLines(lines: 1) }
                 if !page.note.isEmpty { AuthoredText(text: page.note).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 awaited(page.awaited)
+            }
+        }
+    }
+
+    /// The viewer's own page has, first, what waits for their answer; then what the member is doing now, which for now is only why there is no state to say.
+    @ViewBuilder
+    private func nowSections(_ now: MemberNow) -> some View {
+        if let waiting = now.waiting {
+            section(Ja.UnitPerson.Now.Waiting.title) { waitingOnYou(waiting) }
+        }
+        if let unknown = now.unknown {
+            section(now.isViewer ? Ja.UnitPerson.Now.titleYou : Ja.UnitPerson.Now.title) {
+                Text(Ja.UnitPerson.Now.unknown(unknown)).font(.subheadline).foregroundStyle(.secondary).wrapping()
+            }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private func waitingOnYou(_ waiting: WaitingOnYou) -> some View {
+        if waiting == .loading {
+            SkeletonLines(lines: 1)
+        } else {
+            ForEach(Array(Ja.UnitPerson.Now.Waiting.sentences(waiting).enumerated()), id: \.offset) { _, sentence in
+                Text(sentence).font(.subheadline).foregroundStyle(waiting.total == 0 ? .secondary : .primary).wrapping()
+            }
+            if waiting.total > 0 {
+                Button(Ja.UnitPerson.Now.Waiting.inbox, action: onOpenInbox).font(.subheadline)
             }
         }
     }
