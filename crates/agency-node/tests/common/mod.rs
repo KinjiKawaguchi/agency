@@ -8,6 +8,7 @@ pub mod evaluation;
 pub mod guests;
 pub mod handoff;
 pub mod oidc_issuer;
+pub mod plugins;
 pub mod talk;
 
 use agency_adapters::access::CertSource;
@@ -125,6 +126,11 @@ impl Running {
             .join(format!("{:06}.json", doc.body.version));
         let _ = std::fs::remove_file(kept);
         self.node.store().save_org(doc).unwrap();
+    }
+
+    /// Describes the plugins of `config.json`, as `agency serve` does before it listens.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        self.opened.describe_plugins().await
     }
 
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
