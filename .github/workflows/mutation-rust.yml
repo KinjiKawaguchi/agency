@@ -9,6 +9,9 @@ name: mutation-rust
 # The root run reaches the Cargo workspace at the top of the repository and no other. A workspace of its own below it has a job of its own
 # (`client-protocol`: crates/agency-client-protocol, MUTANTS_ROOT), since cargo-mutants runs in one workspace; desktop/ has none yet.
 #
+# The branch a change is judged against is the one the pull request goes to, and the default branch in a run by hand (workflow_dispatch, which
+# pr.yml starts for a snapshot of the release flow): there is no pull request there, so the base of one is empty.
+#
 # This workflow does not listen to merge_group: it judges a pull request's own lines, and a queued group has no lines of its own.
 on:
   workflow_call:
@@ -50,7 +53,7 @@ jobs:
         env:
           MUTANTS_PER_SHARD: 5
           MUTANTS_MAX_SHARDS: 12
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: |
           set -o pipefail
           scripts/ci/mutants-shards.sh "origin/${BASE_REF}" | tee -a "$GITHUB_OUTPUT"
@@ -91,7 +94,7 @@ jobs:
           MUTANTS_SHARD: ${{ matrix.shard }}
           MUTANTS_MINUTES: 38
           MUTANTS_BLOCKING: 1
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
 
   # crates/agency-client-protocol has a [workspace] and a Cargo.lock of its own, so the run above never builds it and `--in-diff` finds none of its
@@ -111,7 +114,7 @@ jobs:
       - name: Find out whether the change touches the crate
         id: touched
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: |
           # Its own statement: a diff that fails (a base that does not resolve) fails the step, and is not read as "no Rust line" inside a test.
           changed="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- 'crates/agency-client-protocol/**.rs')"
@@ -137,5 +140,5 @@ jobs:
           MUTANTS_ROOT: crates/agency-client-protocol
           MUTANTS_MINUTES: 20
           MUTANTS_BLOCKING: 1
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: scripts/ci/mutants-in-diff.sh "origin/${BASE_REF}"
