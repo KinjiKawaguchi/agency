@@ -12,6 +12,7 @@ use crate::routes;
 use agency_proto::about::Capability;
 use agency_proto::clock;
 use agency_proto::org::{OrgDefinition, SignedOrg, TeamPlace};
+use agency_proto::reason::ReasonCode;
 use agency_proto::view::FederatedView;
 use agency_proto::Id;
 
@@ -19,6 +20,7 @@ use agency_proto::Id;
 /// be the release this node read it as).
 struct FetchFailure {
     message: String,
+    code: ReasonCode,
     is_not_found: bool,
 }
 
@@ -43,10 +45,12 @@ async fn fetch_view(
         .await
         .map_err(|error| FetchFailure {
             is_not_found: matches!(error, PeerError::Status { status: 404, .. }),
+            code: error.code(),
             message: error.to_string(),
         })?;
     let other = |message: String| FetchFailure {
         message,
+        code: ReasonCode::BadAnswer,
         is_not_found: false,
     };
     let (fetched, tag) = match read {
@@ -98,6 +102,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             fetched_at: Some(now.clone()),
             tried_at: now,
             error: None,
+            error_code: None,
             view: Some(fetched.view),
             viewer: fetched.viewer,
             answers_for: fetched.answers_for,
@@ -116,6 +121,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             fetched_at: Some(now.clone()),
             tried_at: now,
             error: None,
+            error_code: None,
             failures: 0,
             failing_since: None,
             is_not_found: false,
@@ -130,6 +136,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
                 failing_since: previous.failing_since.clone().or_else(|| Some(now.clone())),
                 tried_at: now,
                 error: Some(failure.message),
+                error_code: Some(failure.code),
                 is_not_found: failure.is_not_found,
                 ..previous
             }
