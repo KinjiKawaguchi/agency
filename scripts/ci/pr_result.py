@@ -43,6 +43,8 @@ AREA_JOBS = {
     'web': ('area-web',),
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
+    # The Mac app and the iPhone app built with Xcode: a pull request that breaks either is red (agency#2668).
+    'apple-build': ('area-apple-build',),
     'android': ('area-android-client', 'area-android-inbox'),
     'android-protocol': ('area-android-protocol',),
     # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.

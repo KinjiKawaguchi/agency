@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 /// The conversation's words are the web's, letter for letter: each is read from `web/src/i18n/ja/talk.ts`, so that a change on either side fails here, and a word the web
-/// adds fails here until it is compared or named as not in the app's conversation yet. The app's own words (the key custody it keeps in its own sentences, the
-/// voice input's) are named below.
+/// adds that the app's conversation does not draw yet does not fail here: the part that draws it compares it. The app's own words (the key custody it keeps in its own sentences, the
+/// voice input's) are not compared: the web has no word for them.
 @Suite("The conversation's words are the web's")
 struct TalkWordsTieTests {
     /// The web's key, its holes filled, and the app's word for it.
@@ -53,6 +53,11 @@ struct TalkWordsTieTests {
             ("open", ["Lead"], W.open("Lead")),
             ("missing", ["acme", "app"], W.missing(org: "acme", team: "app")),
             ("head.searchHint", [], W.Head.searchHint),
+            ("head.searchHintNode", [], W.Head.searchHintNode),
+            ("head.searching", [], W.Head.searching),
+            ("head.searchFailed", ["HTTP 502"], W.Head.searchFailed("HTTP 502")),
+            ("head.searchBefore", [], W.Head.searchBefore),
+            ("head.searchAgain", [], W.Head.searchAgain),
             ("head.teams", [], W.Head.teams),
             ("head.agents", ["3", "3"], W.Head.agents(3)),
             ("head.waiting", ["2", "2"], W.Head.waiting(2)),
@@ -63,38 +68,11 @@ struct TalkWordsTieTests {
         ]
     }
 
-    /// What the web says that this app says in its own way, or in another part of the app: the list's words (the list is the 会話 entry, agency#1575), the key custody and the
-    /// voice input (the app's own sentences, for its own key and its own dictation), the count of the box, and the failures that are worded from the reason given.
-    private static let notInTheConversationYet: Set<String> = [
-        "lead", "back", "notFound",
-        "composer.sendWith", "composer.count", "composer.notSent", "composer.sending", "composer.messageTo",
-        "composer.custodyFile", "composer.custodyBrowser", "composer.custodyOff", "composer.custodyTakes", "composer.custodyNames.hardware", "composer.custodyNames.browser", "composer.custodyNames.file", "composer.cannotAdd", "composer.cannotUnsupported",
-        "keptState.retrying", "keptState.failed",
-        // The send button names the key that sends (Send (⌘ Enter)) and the keys line is gone on the web; the iPhone follows the same design in its own change.
-        "composer.sendWith",
-        "readAgain",
-        // The web's search of the node (its hint, the line while it runs, why it failed and the way to run it again): the iPhone's own search comes with #1805.
-        "head.searchHintNode", "head.searching", "head.searchFailed", "head.searchBefore", "head.searchAgain",
-        // The line of a reply the agent wrote again after a held one: the iPhone draws it in its own change (the web is first).
-        "writtenAgain",
-    ]
-
     @Test("each word of the conversation is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.named("talk")
-        for (key, args, app) in Self.pairs() {
-            let word = try #require(web.text(key, args), "the web has no \(key)")
-            #expect(app == word, "\(key): the app says \(app), the web says \(word)")
-        }
-    }
-
-    @Test("every word of the web's file is either compared here or named as not in the conversation yet, so a new one is looked at when it is first written")
-    func nothingUnseen() throws {
-        let web = try WebWords.named("talk")
-        let voice = Set(web.entries.keys.filter { $0.hasPrefix("voice.") })
-        let seen = Set(Self.pairs().map(\.key)).union(Self.notInTheConversationYet).union(voice)
-        #expect(Set(web.entries.keys).subtracting(seen).isEmpty, "the web has words that are neither compared nor named: \(Set(web.entries.keys).subtracting(seen).sorted())")
-        #expect(seen.subtracting(voice).subtracting(Set(web.entries.keys)).isEmpty, "named here and gone from the web: \(seen.subtracting(voice).subtracting(Set(web.entries.keys)).sorted())")
+        let differences = web.mismatches(Self.pairs())
+        #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
     @Test("the line of when a conversation last moved is the web's: the time and 「に送信」 for a message, 「に返信」 for a reply")

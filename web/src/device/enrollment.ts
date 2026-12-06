@@ -1,14 +1,18 @@
 import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
 
-export type Enrollment = { status: 'enrolled'; deviceId: string } | { status: 'pending'; request: DeviceRequest } | { status: 'none' }
+/**
+ * `enrolled`: the key is a device of some org of the account (`deviceId` is the first it is listed under). `lacking` are the orgs that do not hold it yet, and `request` is its
+ * request to be added to them, when it asked.
+ */
+export type Enrollment = { status: 'enrolled'; deviceId: string; lacking: readonly string[]; request: DeviceRequest | undefined } | { status: 'pending'; request: DeviceRequest } | { status: 'none' }
 
-/** Whether this device's key is among the account's devices, or waits to be added, or has not asked. */
+/** Whether this device's key is among the account's devices (and in which orgs it is not yet), or waits to be added, or has not asked. */
 export function enrollmentOf(publicKey: string, list: DeviceList): Enrollment {
+  const request = list.requests.find((one) => one.publicKey === publicKey)
   for (const org of list.orgs) {
     const device = org.devices.find((one) => one.publicKey === publicKey)
-    if (device !== undefined) return { status: 'enrolled', deviceId: device.id }
+    if (device !== undefined) return { status: 'enrolled', deviceId: device.id, lacking: orgsLacking(list, publicKey), request }
   }
-  const request = list.requests.find((one) => one.publicKey === publicKey)
   return request === undefined ? { status: 'none' } : { status: 'pending', request }
 }
 

@@ -70,9 +70,7 @@ public struct DeviceChangeSender: Sendable {
         let me = try await poster.me()
         let list = try await poster.devices()
         let own = signer.publicKey.string
-        let targets = DeviceFacts.orgsLacking(list, key: key.string).compactMap { org in
-            DeviceFacts.deviceID(in: list, key: own, org: org).map { (org: org, signer: $0) }
-        }
+        let targets = DeviceFacts.addPlan(list, key: key.string, ownKey: own).targets
         guard !targets.isEmpty else { throw DeviceChangeSenderError.nowhereToAdd }
         var results: [DeviceChangeResult] = []
         for target in targets {

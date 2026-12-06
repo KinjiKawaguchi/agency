@@ -29,6 +29,7 @@ pub const REPLY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/reply";
 pub const CLOSE: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/close";
 pub const TALK_REPLY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/talk-reply";
 pub const DIRECTORY: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/directory";
+pub const ORG_VERSION: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/org-version";
 pub const AGENT_MESSAGES_ROUTE: &str = "/fed/v1/teams/{org}/{team}/agents/{name}/agent-messages";
 
 /// The most a call's body holds: a request's document is up to 40,000 characters. A larger body is refused before it
@@ -44,6 +45,7 @@ enum Tool {
     Close,
     TalkReply,
     Directory,
+    OrgVersion,
     WriteAgentMessage,
     AgentMessages,
 }
@@ -56,6 +58,7 @@ pub(super) fn routes() -> Router<Arc<super::Fed>> {
         .route(CLOSE, post(close))
         .route(TALK_REPLY, post(talk_reply))
         .route(DIRECTORY, get(directory))
+        .route(ORG_VERSION, get(org_version))
         .route(
             AGENT_MESSAGES_ROUTE,
             post(write_agent_message).get(agent_messages),
@@ -86,6 +89,10 @@ async fn talk_reply(fed: Shared, path: AgentPath, request: Request) -> Response 
 
 async fn directory(fed: Shared, path: AgentPath, request: Request) -> Response {
     call(fed, path, request, Tool::Directory).await
+}
+
+async fn org_version(fed: Shared, path: AgentPath, request: Request) -> Response {
+    call(fed, path, request, Tool::OrgVersion).await
 }
 
 async fn write_agent_message(fed: Shared, path: AgentPath, request: Request) -> Response {
@@ -164,6 +171,7 @@ async fn run(
             json(agent_tools::talk_reply(node, org, team, name, by, reply).await)
         }
         Tool::Directory => json(agent_tools::directory(node, org, team, name, by).await),
+        Tool::OrgVersion => json(agent_tools::org_version(node, org, name)),
         Tool::WriteAgentMessage => {
             let to_send: ToSend = body_of(body)?;
             json(agent_tools::write_agent_message(node, org, team, name, by, to_send).await)

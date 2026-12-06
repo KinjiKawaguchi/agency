@@ -13,6 +13,8 @@ struct TalkListHead: View {
     let unread: Int?
     @Binding var filter: TalkListFilter
     let showsCounts: Bool
+    /// Whether the node searches the messages as well: the field says so, and takes no more than the node does.
+    var isNodeSearch = false
     @State private var isSearching = false
     @State private var isChoosing = false
 
@@ -61,9 +63,12 @@ struct TalkListHead: View {
     }
 
     private var searchField: some View {
-        TextField(Ja.Talk.Head.searchHint, text: $filter.query)
+        TextField(isNodeSearch ? Ja.Talk.Head.searchHintNode : Ja.Talk.Head.searchHint, text: $filter.query)
             .textFieldStyle(.plain)
             .autocorrectionDisabled()
+            .onChange(of: filter.query) { _, typed in
+                if isNodeSearch, typed.count > TalkSearch.mostCharacters { filter.query = String(typed.prefix(TalkSearch.mostCharacters)) }
+            }
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
             .overlay(Theme.controlCorner.stroke(Theme.hairline, lineWidth: 1))

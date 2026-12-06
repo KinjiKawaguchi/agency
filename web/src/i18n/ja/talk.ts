@@ -71,6 +71,7 @@ export const talk: Messages['talk'] = {
     custodyTakes: (taken: readonly string[], own: string) => `このチームがメッセージを受け取るのは、鍵を${taken.join('または')}に置いたブラウザやアプリからだけです。このブラウザの鍵は${own}にあるため、送った内容は「届きませんでした」と表示されます。`,
     custodyNames: { hardware: 'ハードウェア', browser: 'ブラウザのプロファイル', file: 'ファイル' },
     cannotAdd: 'エージェントにメッセージを送るには、このブラウザを追加してください。書いた内容は残してあります。',
+    cannotAddIn: (org) => `${org} にこのブラウザを追加すると、エージェントにメッセージを送れます。書いた内容は残してあります。`,
     cannotUnsupported: 'このブラウザでは、メッセージに署名する鍵を作れません。最新の Chrome、Safari、Firefox で、HTTPS で開いてください。書いた内容は残してあります。',
     messageTo: (label: string) => `${label}へのメッセージ`,
   },

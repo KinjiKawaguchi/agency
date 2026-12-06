@@ -85,7 +85,7 @@ def covers(listed: str, check: str) -> bool:
 
 
 class TheEntryIsJudged(unittest.TestCase):
-    """pr-result is the one required check (agency#1837): what it stands for is judged, and only the mutants (the desktop's too) and the macOS tests of pr.yml report beside it."""
+    """pr-result is the one required check (agency#1837): what it stands for is judged, and only the mutants (the desktop's too) and the macOS tests report beside it."""
 
     ADVISORY_JOBS = {'area-mutation-rust', 'area-mutation-web', 'area-desktop-mutants', 'area-macos'}
 
