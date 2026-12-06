@@ -81,6 +81,8 @@ extension Ja {
         /// Who an entry of the owner's says it is from, and an agent's reply.
         public static let youWrote = "あなた"
         public static func replyFrom(_ label: String) -> String { label }
+        /// The note on a reply the agent wrote after a held one: the web's `talk.writtenAgain`.
+        public static let writtenAgain = "止めた返信のあとで、書き直した返信です"
         public static let held = "この返信は止めました。秘密のような文字列が入っていたためです。中身は出しません。"
         public static let noReplyYet = "返信はまだありません"
         public static let readFailed = "会話を今は読み取れませんでした。表示しているのは最後に読み取れた内容です。"

@@ -188,6 +188,8 @@ A signing request waits for an approval in SignPath for up to five hours (`sign-
 
 For each of macOS (arm64 only) and Linux (x86_64, arm64): `agency-<version>-<os>-<arch>.tar.gz` and `agency-<version>-<os>-<arch>.tar.gz.sha256`. Each Linux build also has `agency_<version>_<amd64|arm64>.deb` and its `.sha256`. The tarball holds the `agency` binary (with the web client inside), the script that runs it as a service (`systemd-unit.sh` or `launchd-plist.sh` and `deploy-macos.sh`), the install guides, and the licenses. The Debian package installs the binary, the guides, licenses, and its user-unit script, but not a system service. [install.md](install.md) says how to install it.
 
+`SHA256SUMS` lists every file above but the per-file `.sha256` files, and its first line names the tag it was made for. The release workflow attaches files only for a node release tag, `v<major>.<minor>.<patch>`: the tags of the desktop, Android and Apple releases (`desktop-v*`, `android-v*`, `apple-v*`) never attach to a node release.
+
 The release workflow also writes the lists of what the node is made of, as CycloneDX (JSON), one for the node's Rust crates (`agency-<version>-sbom-rust.cdx.json`, from `Cargo.lock`, for every platform the node is built for, so it may name a crate that one build does not contain) and one for the npm packages the web client embeds (`agency-<version>-sbom-web.cdx.json`, from `web/package-lock.json`, without the tools that only test and build). Last, it writes `SHA256SUMS`, the SHA-256 of every file above (the builds, the Debian packages and the lists, not the per-file `.sha256` files), and signs it: `SHA256SUMS.sigstore.json` is the signature, made by Sigstore's keyless signing with the workflow's own identity, so no signing key is kept anywhere. The macOS builds are made on a Mac after this and are in neither the list nor the signature.
 
 Builds that are not of a release (a manual run of the `release` workflow, or a pull request that changes it) are workflow artifacts, named with the short commit.
@@ -197,19 +199,22 @@ Builds that are not of a release (a manual run of the `release` workflow, or a p
 To check that a download is what the release workflow built, with [cosign](https://docs.sigstore.dev/cosign/) and `sha256sum` (`<owner>/<repo>` is this repository, and `<tag>` the release):
 
 ```sh
-gh release download <tag> --repo <owner>/<repo> --pattern 'SHA256SUMS*' --pattern 'agency-*-linux-x86_64.tar.gz'
+tag=<tag>
+file=agency-<version>-linux-x86_64.tar.gz
+gh release download "$tag" --repo <owner>/<repo> --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
 cosign verify-blob SHA256SUMS \
   --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/<owner>/<repo>/\.github/workflows/release\.yml@refs/heads/main$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-github-workflow-repository <owner>/<repo> \
   --certificate-github-workflow-ref refs/heads/main
-sha256sum --check --ignore-missing SHA256SUMS
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # on a Mac: shasum -a 256 -c
 ```
 
 A certificate names the workflow that signed (the identity above) and, in separate fields, the repository and the ref the run was made for. The two `--certificate-github-workflow-*` flags check those fields: a workflow that another repository calls signs under the called workflow's identity, with the caller's repository in the certificate, so a check of the identity alone would accept it. Every check of a release signature, here and in the workflows, carries both flags. The workflows that sign (`release.yml`, `release-android.yml`, `release-desktop.yml`) refuse unless the run is of this repository (by its numeric id, `gh api repos/<owner>/<repo> --jq .id`) on `refs/heads/main`.
 
-The bundle is in Sigstore's bundle format v0.3: cosign 3 reads it as it is, and cosign 2 (2.4 or later) needs `--new-bundle-format` on `verify-blob` (without it, it says the bundle "does not contain cert for verification"). The first command takes the signed list and the files you want, the second checks that the list was signed by this repository's release workflow, run from this repository's `main`, and the third that your files are the ones in it. A file that is not in the list, such as a `.sha256` file, tells you nothing about who made it.
+The bundle is in Sigstore's bundle format v0.3: cosign 3 reads it as it is, and cosign 2 (2.4 or later) needs `--new-bundle-format` on `verify-blob` (without it, it says the bundle "does not contain cert for verification"). The first command takes the signed list and the file you want, the second checks that the list was signed by this repository's release workflow, run from this repository's `main`, the third prints the line that names the release the list was made for (`checksums.sh` writes it as the first line, `# agency release <tag>`, which `sha256sum` and `shasum` read as a comment), which must be the tag you downloaded, and the fourth checks the one line of your file and prints `<file>: OK`. The line `# agency release <tag>` is in the `SHA256SUMS` of the releases made after v0.9.0; for v0.9.0 and the releases before it, leave the `grep` out and take the version from the names of the files. On a Mac, the last command is run with `shasum -a 256 -c`: the system's `sha256sum` does not read a list from standard input. It takes that one line instead of `--ignore-missing`: macOS's `sha256sum --check --ignore-missing` passes without a word when none of the files is in the list, while the one line, or none, makes `sha256sum` and `shasum` fail. A file that is not in the list, such as a `.sha256` file, tells you nothing about who made it.
 
 The lists of materials are ordinary CycloneDX files, to be read by any tool that reads them; they are in the same list of checksums. Each is the list of what went into the build, as it is in `Cargo.lock` and `web/package-lock.json` at the tag, so a newly reported vulnerability in a dependency can be matched against a release you run.
 

@@ -615,6 +615,11 @@ fn next_body(
         RootChange::Join { request } => {
             let record = crate::invites::held_invite(node, &request.body)
                 .ok_or_else(|| Error::bad_request("its invite is no longer held for it"))?;
+            // The owner withdrew the invite after the join was held: the join is refused, as the owner's own refusal
+            // would, and signs nothing. The invite stays withdrawn.
+            if record.withdrawn {
+                return Err(Error::bad_request("its invite was withdrawn"));
+            }
             crate::invites::joined_body(node, doc, &request.body, &record).map(|body| (body, None))
         }
         RootChange::Device { change } => {

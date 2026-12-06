@@ -9,6 +9,7 @@ import SwiftUI
 struct UnitBudgetTab: View {
     let budgets: UnitBudgetsStore
     let spend: TeamSpendStore
+    let funding: OrgFundingStore
     let org: String
     let unit: String
     let tree: UnitTree
@@ -23,6 +24,7 @@ struct UnitBudgetTab: View {
                 weekly
                 allocation
                 breakdown
+                subscriptions
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
@@ -31,6 +33,7 @@ struct UnitBudgetTab: View {
         .polling {
             await budgets.refresh(org: org)
             await spend.refresh(org: org, unit: unit, teams: teams)
+            await funding.refresh(org: org)
         }
         .coveredWhenInactive()
     }
@@ -88,6 +91,27 @@ struct UnitBudgetTab: View {
         }
     }
 
+    /// The subscriptions of the nodes the unit's teams run on.
+    @ViewBuilder
+    private var subscriptions: some View {
+        if UnitSubscriptionsAccess.isShown(funding: funding.access(of: org), spend: spend.read(org: org, unit: unit)) {
+            region(Ja.UnitBudget.subscriptions) {
+                switch funding.read(org: org) {
+                case .loading: UnitBudgetLoading(isQuiet: true)
+                case .none: EmptyView()
+                case .failed(let reason): FailedRegion(what: Ja.UnitBudget.subscriptions, why: reason) { Task { await funding.refresh(org: org) } }
+                case .ready(let answer):
+                    let nodes = UnitSubscriptions.nodes(of: unit, in: tree, funding: answer, now: Date())
+                    if nodes.isEmpty {
+                        Text(Ja.UnitBudget.unavailable).font(.subheadline).foregroundStyle(.secondary).wrapping()
+                    } else {
+                        UnitSubscriptionsView(nodes: nodes, now: Date(), onTryAgain: { Task { await funding.refresh(org: org) } })
+                    }
+                }
+            }
+        }
+    }
+
     private var labels: [String: String] { tree.units.mapValues(\.label) }
 
     private func refreshSpend() async { await spend.refresh(org: org, unit: unit, teams: teams) }
@@ -109,7 +133,24 @@ struct UnitBudgetTab: View {
 
 /// While the first read is awaited: the heading above is real, the amounts are bars.
 private struct UnitBudgetLoading: View {
+    /// A region that has no amount: two bars and no figure.
+    var isQuiet = false
+
     var body: some View {
+        if isQuiet {
+            VStack(alignment: .leading, spacing: 8) {
+                Color.secondary.opacity(0.2).frame(height: 16)
+                Color.secondary.opacity(0.2).frame(width: 160, height: 16)
+            }
+            .redacted(reason: .placeholder)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Ja.Loading.loading)
+        } else {
+            amounts
+        }
+    }
+
+    private var amounts: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("00月00日 から").font(.caption)
             Text("$00,000").font(.title.weight(.bold))

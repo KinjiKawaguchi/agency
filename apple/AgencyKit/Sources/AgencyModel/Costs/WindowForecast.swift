@@ -18,6 +18,10 @@ public struct WindowForecast: Equatable, Sendable {
     /// When the limit is reached, if that happens before the reset.
     public let hitAt: Date?
     public let status: WindowStatus
+    /// Whether enough of the window has passed, with some use, to say a pace; without one the projection is only the use so far.
+    public let hasPace: Bool
+    private let lengthSeconds: TimeInterval
+    private let elapsedSeconds: TimeInterval
 
     /// Below this share of the window there is too little to extrapolate from.
     static let minimumElapsedShare = 0.02
@@ -43,6 +47,16 @@ public struct WindowForecast: Equatable, Sendable {
         self.resetsAt = resetsAt
         projectedAtReset = projected
         hitAt = !isFull && willRunOut ? resetsAt.addingTimeInterval(-length + elapsed * 100 / utilization) : nil
+        hasPace = hasEnoughElapsed && utilization > 0
+        lengthSeconds = length
+        elapsedSeconds = elapsed
         status = willRunOut ? .overrun : (projected < Self.wasteBelowPercent && hasEnoughElapsed ? .waste : .ok)
+    }
+
+    /// When the pace so far reaches `percent` of the window, if that comes before the reset: `nil` when it is already reached, and when the pace (or, with none yet, the use so far)
+    /// stops short of it.
+    public func reaches(percent: Double) -> Date? {
+        guard Double(utilization) < percent, projectedAtReset >= percent else { return nil }
+        return resetsAt.addingTimeInterval(-lengthSeconds + elapsedSeconds * percent / Double(utilization))
     }
 }

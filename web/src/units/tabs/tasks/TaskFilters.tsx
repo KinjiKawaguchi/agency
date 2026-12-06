@@ -2,7 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useI18n } from '../../../i18n'
 import { Icon } from '../../../icons/Icon'
 import { IconButton } from '../../../icons/IconButton'
-import { priorityWord } from './icons'
+import { priorityWord } from './priorityWord'
 import { filterCount, NO_FILTERS, PRIORITY_CHOICES, type Filters, type PriorityFilter } from './taskModel'
 import '../../../i18n/areas/unitTasks'
 
