@@ -164,6 +164,7 @@ systemctl --user enable --now agency-node
 ```
 
 The unit starts `agency serve` when you log in (at boot, with lingering, below) and starts it again 10 seconds after it stops.
+It holds the node and everything the node starts, team runtimes and plugins included, to 4,096 tasks (`TasksMax=4096`), so that a plugin that starts processes without end uses up the node's tasks and not the machine's.
 The node's log is `~/.agency/logs/node.jsonl` (see [The log](#the-log)); `~/.agency/logs/serve.log` keeps what the unit catches: the start lines and a crash. `journalctl --user -u agency-node` shows when systemd started and stopped it.
 
 | To | Run |

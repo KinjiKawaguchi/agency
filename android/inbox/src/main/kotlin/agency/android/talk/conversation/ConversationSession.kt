@@ -27,7 +27,7 @@ class ConversationSession internal constructor(
     private val onDenied: () -> Unit,
     private val marks: ReadMarkGate = ReadMarkGate(),
 ) : AutoCloseable {
-    internal constructor(client: ConversationClient, key: ConversationKey, scope: CoroutineScope,
+    internal constructor(client: Conversations, key: ConversationKey, scope: CoroutineScope,
         onUnread: (Long) -> Unit, onDenied: () -> Unit, marks: ReadMarkGate = ReadMarkGate(),
     ) : this(key, ConversationState(access = when {
         client.isGuest -> TalkAccess.HIDDEN

@@ -401,6 +401,18 @@ struct UnitsPageCaptureTests {
         }
     }
 
+    @Test("a task opened from a member's page has its way back named for the member, and the detail is drawn as from the list")
+    func taskDetailFromAMember() async throws {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+        for scheme in schemes {
+            let start = TaskStart(task: task, backName: "Lead", onLeave: {})
+            let view = UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: full, isWhole: true, start: start)
+            let rep = capture("units-task-detail-from-member", view, scheme: scheme, width: 390, height: 560)
+            #expect(isDrawn(rep, x: 20...370, y: 20...360), "the detail is drawn (\(scheme))")
+        }
+    }
+
     @Test("a task that a whole answer no longer has closes its detail, and the list is drawn in its place")
     func taskDetailGone() async throws {
         let full = try await FakeTickets().orgTickets(org: "acme")

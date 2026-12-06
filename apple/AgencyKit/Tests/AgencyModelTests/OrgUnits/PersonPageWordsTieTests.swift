@@ -27,6 +27,13 @@ struct PersonPageWordsTieTests {
             ("now.waiting.unread", [], W.Now.Waiting.unread),
             ("now.waiting.partial", ["App 2 件、Docs 1 件"], W.Now.Waiting.partial(["App 2 件", "Docs 1 件"])),
             ("now.waiting.teamsUnread", ["App、Docs"], W.Now.Waiting.teamsUnread(["App", "Docs"])),
+            ("held.title", [], W.Held.title),
+            ("held.empty", [], W.Held.empty),
+            ("held.noProject", [], W.Held.noProject),
+            ("held.backlog", ["3", "App"], W.Held.backlog(3, "App")),
+            ("held.unnamed", [], W.Held.unnamed),
+            ("held.unnamedMember", [], W.Held.unnamedMember),
+            ("held.unread", ["App、Docs"], W.Held.unread(["App", "Docs"])),
         ]
     }
 
@@ -45,7 +52,6 @@ struct PersonPageWordsTieTests {
     private static let notBuilt: Set<String> = [
         "now.live",
         "recent.title", "recent.empty", "recent.noTeam", "recent.unread",
-        "held.title", "held.empty", "held.noProject", "held.backlog", "held.unnamed", "held.unnamedMember", "held.unread",
         "permissions.title", "permissions.decides", "permissions.signs", "permissions.reads", "permissions.orgChanges", "permissions.none", "permissions.holdsNoKey",
         "permissions.ownTeam", "permissions.addressedToThem", "permissions.rootKeyHere", "permissions.line",
         "where.title", "where.main", "where.also", "where.head",

@@ -1,0 +1,52 @@
+[
+  {
+    "break": "restore over a new edit",
+    "invariant": "EditsWin",
+    "edits": [
+      [
+        "IF revision = 0 THEN \"stored\" ELSE field",
+        "\"stored\""
+      ]
+    ]
+  },
+  {
+    "break": "clear edits made during signing",
+    "invariant": "EditsWin",
+    "edits": [
+      [
+        "LET clear == revision = signed",
+        "LET clear == TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "allow a read to update a closed editor",
+    "invariant": "ClosedViewStays",
+    "edits": [
+      [
+        "/\\ ~closed /\\ phase = \"read\"\n    /\\ field'",
+        "/\\ phase = \"read\"\n    /\\ field'"
+      ]
+    ]
+  },
+  {
+    "break": "clear failure for a newer unsaved edit",
+    "invariant": "OnlyCurrentSaveClearsFailure",
+    "edits": [
+      [
+        "LET clear == revision = flight.revision",
+        "LET clear == TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "reread after a stale write",
+    "invariant": "StaleNeverReadsAgain",
+    "edits": [
+      [
+        "ticket' = \"stale\" /\\ everStale' = TRUE",
+        "ticket' = \"unknown\" /\\ everStale' = TRUE"
+      ]
+    ]
+  }
+]

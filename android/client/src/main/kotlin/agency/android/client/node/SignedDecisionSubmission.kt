@@ -27,10 +27,6 @@ class DecisionReply(val status: Int, val reason: String?, val retryAfterSeconds:
     override fun toString(): String = "DecisionReply(status=$status)"
 }
 
-/** A `Retry-After` of whole seconds, as the web reads it; a date or anything else is no wait the node gave. */
-internal fun retryAfterSeconds(raw: String?): Long? =
-    raw?.trim()?.takeIf { it.length in 1..9 && it.all { char -> char in '0'..'9' } }?.toLong()
-
 internal fun nodeError(body: String): String? = runCatching {
     val value = decode<JsonObject>(body)["error"] as? JsonPrimitive
     value?.takeIf { it.isString }?.content?.takeIf { it.length <= 4096 }

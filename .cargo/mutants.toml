@@ -20,8 +20,20 @@ exclude_re = [
   # takes something out never adds a use, so for those it passes whether it runs or not: answering true for them asks for the
   # same result.
   'owner_changes\.rs:.*may_need_a_capability -> bool with true',
+  # Decides only on a kernel built without the list of a process's children (CONFIG_PROC_CHILDREN), where the reaper could
+  # not end what a command left and so the command is not run; every kernel CI and the runner's tests run on has it.
+  'plugin_runner/reaper\.rs:.*can_list_children',
 ]
 
-# cfg(kani) only: checked by Kani and its covers, not by cargo test. The proof harnesses are compiled only under cfg(kani), so no test can fail on a mutant of them
-# (docs/proto-proofs.md lists the breaks each harness must fail), and a mutant of one is not worth a test.
+# cfg(kani) harnesses are checked by Kani and their covers, not cargo test.
 exclude_globs = ["crates/agency-proto/src/proofs/**"]
+
+# Equivalent manual mutant: crates/agency-client-protocol/src/message.rs,
+# PreparedMessage::completed: remove `if signature.len() != 88` and its error return.
+# Signed::completed still calls PublicKey::verify: STANDARD base64 requires padding,
+# and both Ed25519 and P-256 parse exactly 64 signature bytes, whose encoding is 88
+# characters. Every other length still returns InvalidSignature. The early check
+# bounds decoding work; returned_signing_bytes_are_a_copy_and_bad_signatures_never_complete
+# already checks an unpadded signature and oversized input. No exclude_re entry:
+# cargo-mutants 27.1 emits `replace != with ==`, which is NOT equivalent and must
+# remain caught by pinned_messages_complete_without_changing_the_signed_fields.

@@ -1,0 +1,15 @@
+<resources>
+    <string name="disconnect_messages_confirm">メッセージを破棄してホームノードを変更</string>
+    <string name="disconnect_decisions_messages_confirm">決定とメッセージを破棄してホームノードを変更</string>
+    <string name="disconnect_drafts_confirm">下書きを破棄してホームノードを変更</string>
+    <string name="disconnect_decisions_drafts_confirm">決定と下書きを破棄してホームノードを変更</string>
+    <string name="disconnect_messages_drafts_confirm">メッセージと下書きを破棄してホームノードを変更</string>
+    <string name="disconnect_all_confirm">決定、メッセージ、下書きを破棄してホームノードを変更</string>
+    <string name="disconnect_messages_unreadable">このホームノードあてに、このアプリに残したメッセージを読めませんでした。件数は分かりません。ホームノードを変更すると破棄し、このアプリからはこれ以上送りません。ホームノードがすでに受け取ったメッセージは、取り消せません。</string>
+    <string name="disconnect_drafts">このホームノードの下書きも、このアプリから消えます。</string>
+    <plurals name="disconnect_messages">
+        <item quantity="one">このホームノードあてに、このアプリに残したメッセージが %1$d 件あります。ホームノードを変更すると破棄し、このアプリからはこれ以上送りません。ホームノードがすでに受け取ったメッセージは、取り消せません。</item>
+        <item quantity="other">このホームノードあてに、このアプリに残したメッセージが %1$d 件あります。ホームノードを変更すると破棄し、このアプリからはこれ以上送りません。ホームノードがすでに受け取ったメッセージは、取り消せません。</item>
+    </plurals>
+    <string name="problem_talk_discard">ホームノードとの接続は切れています。このアプリに残したメッセージと下書きの破棄が終わっていません。もう一度接続すると、破棄をやり直します。</string>
+</resources>

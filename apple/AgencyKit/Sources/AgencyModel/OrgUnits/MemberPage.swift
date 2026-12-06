@@ -49,8 +49,11 @@ public struct MemberPage: Equatable, Sendable {
     public let isStateAwaited: Bool
     /// Whether a view said what they are doing: the web's `reading`.
     public let hasReading: Bool
+    /// How each team that names them calls them (`org/team` to the name its runtime gives), which is what a ticket's assignee is.
+    public let names: [String: String]
 
-    public init(member: ChartMember, head: Head?, note: String, awaited: [AwaitedRequest], isStateAwaited: Bool, hasReading: Bool) {
+    public init(member: ChartMember, head: Head?, note: String, awaited: [AwaitedRequest], isStateAwaited: Bool, hasReading: Bool, names: [String: String] = [:]) {
+        self.names = names
         self.member = member
         self.head = head
         self.note = note
@@ -75,7 +78,8 @@ public struct MemberPage: Equatable, Sendable {
             awaited: memberships.flatMap(\.awaited),
             // A person in no team who is not the viewer has no state to wait for: the node gives none for them.
             isStateAwaited: reading == nil && isReadingStates && (isAgent || member.team != nil || chart.viewer == member.id),
-            hasReading: reading != nil
+            hasReading: reading != nil,
+            names: reading?.teamNames ?? [:]
         )
     }
 
