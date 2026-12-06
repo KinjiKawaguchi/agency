@@ -86,9 +86,9 @@ final class MockTakeOutRunner {
             continuation = nil
         }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(.success(())) }
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(.failure(error)) }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(.failure(error)) }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) { finish(.success(())) }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: Error) { finish(.failure(error)) }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) { finish(.failure(error)) }
 
         /// The blank page is the one load; nothing else is allowed here either.
         func webView(

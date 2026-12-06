@@ -10,6 +10,7 @@ use agency_core::ports::OrgStore;
 use agency_core::targets::{self, TargetChange};
 use agency_core::{kpis, units, ErrorKind};
 use agency_proto::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::target::{Target, TargetValue};
 use agency_proto::timestamp::Date;
@@ -153,11 +154,9 @@ async fn the_commands_set_change_and_take_out_a_target_one_version_each() {
         &id("app"),
         target("activation", "41.5", "2027-03-31"),
     );
-    assert_eq!(
-        again.unwrap_err().kind,
-        ErrorKind::Conflict,
-        "the same target"
-    );
+    let again = again.unwrap_err();
+    assert_eq!(again.kind, ErrorKind::Conflict, "the same target");
+    assert_eq!(again.code, Some(RefusalCode::TargetExists));
 
     targets::set(
         &alice.node,
@@ -176,6 +175,7 @@ async fn the_commands_set_change_and_take_out_a_target_one_version_each() {
 
     let gone = targets::clear(&alice.node, &org, &id("app"), &id("activation")).unwrap_err();
     assert_eq!(gone.kind, ErrorKind::Conflict, "{}", gone.message);
+    assert_eq!(gone.code, Some(RefusalCode::TargetMissing));
     let unlisted = targets::set(
         &alice.node,
         &org,
@@ -238,6 +238,7 @@ async fn a_unit_or_a_kpi_that_a_target_names_is_not_removed() {
     );
     let kpi = kpis::remove(&alice.node, &org, &id("activation")).unwrap_err();
     assert_eq!(kpi.kind, ErrorKind::Conflict);
+    assert_eq!(kpi.code, Some(RefusalCode::KpiStillTargeted));
     assert!(
         kpi.message.contains("target of unit web"),
         "{}",
@@ -496,8 +497,10 @@ async fn a_request_the_definition_cannot_take_is_refused_at_once_with_its_reason
     let refused = |change| request(&alice, change).unwrap_err();
     let same = refused(set("app", "activation", "40", "2027-01-31"));
     assert_eq!(same.kind, ErrorKind::Conflict, "the target it has");
+    assert_eq!(same.code, Some(RefusalCode::TargetExists));
     let none = refused(clear("app", "retention"));
     assert_eq!(none.kind, ErrorKind::Conflict, "no target to take out");
+    assert_eq!(none.code, Some(RefusalCode::TargetMissing));
     assert!(
         none.message.contains("no target for retention"),
         "{}",
@@ -505,6 +508,7 @@ async fn a_request_the_definition_cannot_take_is_refused_at_once_with_its_reason
     );
     let unlisted = refused(set("app", "nonesuch", "1", "2027-01-31"));
     assert_eq!(unlisted.kind, ErrorKind::Conflict);
+    assert_eq!(unlisted.code, Some(RefusalCode::KpiUnlisted));
     let no_unit = refused(set("web", "activation", "1", "2027-01-31"));
     assert_eq!(no_unit.kind, ErrorKind::NotFound);
     assert!(held_ids(&alice).is_empty(), "nothing held");
@@ -646,6 +650,7 @@ async fn a_new_target_past_the_orgs_limit_is_refused_at_the_request() {
 
     let refused = request(&alice, set("app", "activation", "1", "2027-01-31")).unwrap_err();
     assert_eq!(refused.kind, ErrorKind::Conflict);
+    assert_eq!(refused.code, Some(RefusalCode::TargetsFull));
     assert!(
         refused.message.contains("1000 targets"),
         "{}",

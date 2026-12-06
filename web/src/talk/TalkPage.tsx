@@ -1,11 +1,8 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
-import { useApi } from '../api/context'
 import { failureText } from '../api/failure'
 import type { ConversationListAnswer, ShownAgent } from '../api/conversationAnswers'
-import { conversationsQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import { StateMark } from '../icons/StateMark'
@@ -33,17 +30,15 @@ export function TalkPage() {
 
 function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) {
   const { t } = useI18n()
-  const api = useApi()
-  const list = useQuery({ ...conversationsQuery(api), enabled: access.status === 'available' })
   const isOpen = useParams({ strict: false }).talkWith !== undefined
   // Nothing is offered to choose from a list that has no agent, that is being read, or that was not read.
-  const hasAgents = list.data !== undefined && list.data.agents.length > 0
+  const hasAgents = access.status === 'available' && access.list.agents.length > 0
   return (
     <div className="talk-split" data-open={isOpen ? '' : undefined}>
       <h1 className="sr-only">{t.talk.title}</h1>
       <p className="sr-only">{t.talk.lead}</p>
       <section className="talk-list-pane">
-        <ListPane access={access} list={list} />
+        <ListPane access={access} />
       </section>
       <section className="talk-detail">
         {isOpen ? (
@@ -63,12 +58,12 @@ function Split({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) 
 }
 
 /** What the list pane says while the access is read, when it could not be read (with the way to read it again), and when the list is there. */
-function ListPane({ access, list }: { access: Exclude<TalkAccess, { status: 'none' }>; list: UseQueryResult<ConversationListAnswer> }) {
+function ListPane({ access }: { access: Exclude<TalkAccess, { status: 'none' }> }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   if (access.status === 'loading') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
   if (access.status === 'unknown') return <Failed message={failureText(t, access.error)} onRetry={() => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' })} />
-  return <Agents list={list} />
+  return <Agents answer={access.list} />
 }
 
 /** A failed read, as a failure, with the button to read again. */
@@ -84,15 +79,14 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
   )
 }
 
-function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
+function Agents({ answer }: { answer: ConversationListAnswer }) {
   const { t } = useI18n()
   const { canSearch } = useTalkCapabilities()
   const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
   const search = useNodeSearch(filter.query, canSearch)
   // What the rows were before a search that has not answered (or failed): they stay, and are not emptied for it.
   const lastRows = useRef<readonly ShownAgent[] | undefined>(undefined)
-  if (list.data === undefined) return list.error === null ? <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading> : <Failed message={failureText(t, list.error)} onRetry={() => void list.refetch()} />
-  const agents = list.data.agents
+  const agents = answer.agents
   const isNodeSearch = canSearch && search.status !== 'unsupported'
   const named = search.status === 'found' ? search.answer.agents : !isNodeSearch ? undefined : search.status === 'off' ? agents : lastRows.current ?? agents
   // With the node's search the words are the node's to match; a node that does not search keeps the names-and-teams filter on this side. The team chips narrow either.
@@ -100,13 +94,13 @@ function Agents({ list }: { list: UseQueryResult<ConversationListAnswer> }) {
   if (search.status === 'found' || search.status === 'off') lastRows.current = shown
   return (
     <>
-      <Missing answer={list.data} />
+      <Missing answer={answer} />
       {agents.length === 0 ? (
         // "No agent takes messages" is said only when every team was read: a team that could not be is not one with no agent.
-        list.data.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
+        answer.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
       ) : (
         <>
-          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(list.data)} />
+          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(answer)} />
           {isNodeSearch && wordsOfSearch(filter.query) !== '' ? <SearchLine search={search} /> : null}
           {shown.length === 0 && search.status !== 'searching' && search.status !== 'failed' ? (
             <p className="muted">{t.talk.head.noMatch}</p>

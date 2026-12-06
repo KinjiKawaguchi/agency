@@ -1,0 +1,182 @@
+[
+  {
+    "invariant": "OneWaitingClaimPerSeat",
+    "break": "a new link leaves the record of the older one of its seat (`seat_invite` does not `remove_claim` it)",
+    "edits": [
+      [
+        "ELSE IF SameSeat(o, l) THEN \"none\" ELSE st[o]]",
+        "ELSE st[o]]"
+      ]
+    ]
+  },
+  {
+    "invariant": "LinkRedeemedOnce",
+    "break": "a link that is redeemed already is redeemed again (`open_claim` does not refuse a record that is not `Open`)",
+    "edits": [
+      [
+        "    /\\ st[l] = \"open\"\n    /\\ ~Expired(l)\n",
+        "    /\\ st[l] \\in {\"open\", \"redeemed\"}\n    /\\ ~Expired(l)\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "RedeemedWithinLinkLife",
+    "break": "an expired link is redeemed (`redeem` does not look at the link's `expires_at`)",
+    "edits": [
+      [
+        "    /\\ ~Expired(l)\n    /\\ ~HeldBy(k)\n",
+        "    /\\ ~HeldBy(k)\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneHeldPerSeat",
+    "break": "a new held confirmation of a seat leaves the older one (`hold_confirmation` does not refuse it)",
+    "edits": [
+      [
+        "held' = {h \\in held : ~SameSeat(h.l, l)} \\cup {",
+        "held' = held \\cup {"
+      ]
+    ]
+  },
+  {
+    "invariant": "LinkRedeemedOnce",
+    "break": "a rejected claim opens its link again (`reject` does not remove the record)",
+    "edits": [
+      [
+        "    /\\ st' = [st EXCEPT ![l] = \"none\"]",
+        "    /\\ st' = [st EXCEPT ![l] = \"open\"]"
+      ]
+    ]
+  },
+  {
+    "invariant": "NoTwoWaitingClaimsHoldOneKey",
+    "break": "a key a waiting claim holds is redeemed again (`is_held_by_a_claim` looks at confirmed claims only)",
+    "edits": [
+      [
+        "HeldBy(k) == \\E o \\in Links : key[o] = k /\\ (st[o] = \"confirmed\" \\/ IsWaiting(o))",
+        "HeldBy(k) == \\E o \\in Links : key[o] = k /\\ st[o] = \"confirmed\""
+      ]
+    ]
+  },
+  {
+    "invariant": "NoTwoMembersHoldOneKey",
+    "break": "the owner confirms a claim whose key is a member's already (the definition's key check is not made)",
+    "edits": [
+      [
+        "    /\\ ~KeyIsMember(key[l])\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "NoTwoMembersHoldOneKey",
+    "break": "a held confirmation is signed for a key that is a member's already (the check when the root signs leaves it out)",
+    "edits": [
+      [
+        "IF CanHost(h.l, h.k) /\\ ~KeyIsMember(h.k)",
+        "IF CanHost(h.l, h.k)"
+      ]
+    ]
+  },
+  {
+    "invariant": "NothingSignedAfterTheEnd",
+    "break": "a claim that ended is confirmed (`is_waiting` does not look at the end)",
+    "edits": [
+      [
+        "IsWaiting(l) == st[l] = \"redeemed\" /\\ ~Ended(l)",
+        "IsWaiting(l) == st[l] = \"redeemed\""
+      ]
+    ]
+  },
+  {
+    "invariant": "NothingSignedAfterTheEnd",
+    "break": "the sign-in is kept for a claim that ended before the version is published (`keep_sign_in` does not look at the end)",
+    "edits": [
+      [
+        "    /\\ IF CanHost(run.l, run.k)\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.keptAt = now]",
+        "    /\\ IF st[run.l] = \"redeemed\" /\\ key[run.l] = run.k\n       THEN run' = [run EXCEPT !.pc = \"kept\", !.keptAt = now]"
+      ]
+    ]
+  },
+  {
+    "invariant": "MemberIsMarked",
+    "break": "the mark after the publish looks at the end again (`mark_confirmed` reads `waiting_with`, not `redeemed_with`, #1983)",
+    "edits": [
+      [
+        "MarkFinds(l, k) == st[l] = \"redeemed\" /\\ key[l] = k",
+        "MarkFinds(l, k) == CanHost(l, k)"
+      ]
+    ]
+  },
+  {
+    "invariant": "OnlyAClaimThatLastsIsShown",
+    "break": "the owner's list shows a claim that ended (`pending` does not look at the end)",
+    "edits": [
+      [
+        "Pending == {l \\in Links : st[l] = \"redeemed\" /\\ ~Ended(l)}",
+        "Pending == {l \\in Links : st[l] = \"redeemed\"}"
+      ]
+    ]
+  },
+  {
+    "invariant": "OnlyAClaimThatLastsIsShown",
+    "break": "the person is told a claim that ended is waiting (`claims::state` does not look at the end)",
+    "edits": [
+      [
+        "    IF st[l] = \"redeemed\" /\\ ~Ended(l) THEN \"waiting\"",
+        "    IF st[l] = \"redeemed\" THEN \"waiting\""
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedWhatTheOwnerSaw",
+    "break": "the owner's confirmation takes a claim whose key is not the one it compared (the pairing comparison of `confirm` is dropped)",
+    "edits": [
+      [
+        "    /\\ IsWaiting(l)\n    /\\ s = key[l]\n    /\\ ~KeyIsMember(key[l])\n",
+        "    /\\ IsWaiting(l)\n    /\\ ~KeyIsMember(key[l])\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedWhatTheOwnerSaw",
+    "break": "a held confirmation takes a claim whose key is not the one the owner compared (the pairing comparison of `hold_confirmation` is dropped)",
+    "edits": [
+      [
+        "    /\\ IsWaiting(l)\n    /\\ s = key[l]\n    /\\ held' =",
+        "    /\\ IsWaiting(l)\n    /\\ held' ="
+      ]
+    ]
+  },
+  {
+    "invariant": "Recoverable",
+    "break": "`confirm` finds only a claim that still waits, so a seat a stopped run made a member is never marked (`confirm` reads `is_waiting`, not `redeemed_with`)",
+    "edits": [
+      [
+        "ConfirmFinds(l) == st[l] = \"redeemed\"",
+        "ConfirmFinds(l) == IsWaiting(l)"
+      ]
+    ]
+  },
+  {
+    "invariant": "Recoverable",
+    "break": "`confirm` again looks at the end in its own guard (the claim is found, and then refused for its end)",
+    "edits": [
+      [
+        "    /\\ ConfirmFinds(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n",
+        "    /\\ ConfirmFinds(l)\n    /\\ ~Ended(l)\n    /\\ s = key[l]\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "ConfirmedHasItsMember",
+    "break": "the node's pass marks a redeemed claim whose seat is no member (`is_hosted_with` is not asked)",
+    "edits": [
+      [
+        "    /\\ st[l] = \"redeemed\"\n    /\\ \\E m \\in members : m.l = l /\\ m.k = key[l]\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n",
+        "    /\\ st[l] = \"redeemed\"\n    /\\ st' = [st EXCEPT ![l] = \"confirmed\"]\n"
+      ]
+    ]
+  }
+]

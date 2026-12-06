@@ -10,6 +10,7 @@ use agency_core::config::{is_host_name, DeliverySite};
 use agency_core::delivery::DeliveryFacts;
 use agency_core::ports::{Behind, DeliveryError, DeliverySource, RepoFacts};
 use agency_proto::clock::OffsetDateTime;
+use agency_proto::evaluation::split_repository;
 use async_trait::async_trait;
 use std::sync::Arc;
 
@@ -30,20 +31,6 @@ impl Default for GithubDelivery {
     fn default() -> Self {
         Self::new(Arc::new(GhCli::default()))
     }
-}
-
-/// `owner/name`, where each is a GitHub name. It goes into a request path, so nothing else is let in.
-fn split_repo(repo: &str) -> Option<(&str, &str)> {
-    let valid = |part: &str| {
-        !part.is_empty()
-            && part != "."
-            && part != ".."
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-    };
-    let (owner, name) = repo.split_once('/')?;
-    (valid(owner) && valid(name)).then_some((owner, name))
 }
 
 /// A repository to read: `owner/name` on a host that `gh` is told, unless it is github.com.
@@ -89,7 +76,7 @@ impl DeliverySource for GithubDelivery {
         }
         let mut facts = DeliveryFacts::default();
         for repo in &site.repos {
-            let (owner, name) = split_repo(repo).ok_or_else(|| {
+            let (owner, name) = split_repository(repo).ok_or_else(|| {
                 DeliveryError("a repository of the team is not written owner/name".into())
             })?;
             let repo = Repo { host, owner, name };
@@ -149,7 +136,7 @@ fn single_repo(site: &DeliverySite) -> Result<(Option<&str>, &str, &str), Delive
     let [one] = site.repos.as_slice() else {
         return Err(DeliveryError("one repository is read at a time".into()));
     };
-    let (owner, name) = split_repo(one)
+    let (owner, name) = split_repository(one)
         .ok_or_else(|| DeliveryError("a repository is not written owner/name".into()))?;
     Ok((host, owner, name))
 }

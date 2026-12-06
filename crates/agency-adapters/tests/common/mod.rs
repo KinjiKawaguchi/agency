@@ -26,12 +26,14 @@ wid=$(printf '%s' "$input" | sed -n 's/.*"writeId":"\([a-z0-9-]*\)".*/\1/p')
 printf '%s' "$input" > "$FAKE_DIR/last-$op.json"
 printf '%s\n' "$input" >> "$FAKE_DIR/inputs-$op"
 echo "$op" >> "$FAKE_DIR/calls"
+runs=$(grep -cx "$op" "$FAKE_DIR/calls")
 if [ -n "$wid" ] && [ -f "$FAKE_DIR/wid-$wid" ]; then
   echo "$op" >> "$FAKE_DIR/replayed"
   cat "$FAKE_DIR/wid-$wid"
   exit 0
 fi
 answer=$(cat "$FAKE_DIR/$op.json")
+if [ "$runs" -ge 2 ] && [ -f "$FAKE_DIR/$op.from-second.json" ]; then answer=$(cat "$FAKE_DIR/$op.from-second.json"); fi
 if [ -f "$FAKE_DIR/$op.delay-once" ]; then
   wait_for=$(cat "$FAKE_DIR/$op.delay-once"); rm -f "$FAKE_DIR/$op.delay-once"
 else
@@ -44,6 +46,10 @@ land() {
 early=0
 if [ -f "$FAKE_DIR/$op.land-first" ]; then early=1; rm -f "$FAKE_DIR/$op.land-first"; fi
 if [ "$early" = 1 ]; then land; fi
+if [ "$wait_for" = hold ]; then
+  while [ -d "$FAKE_DIR" ]; do sleep 0.1; done
+  exit 1
+fi
 sleep "$wait_for"
 if [ "$early" = 0 ]; then land; fi
 printf '%s' "$answer"
@@ -78,6 +84,27 @@ impl Fake {
     /// Makes the runtime take `seconds` to answer the next run of `op` only (a run that is killed first never finishes).
     pub fn delay_once(&self, op: &str, seconds: &str) {
         fs::write(self.dir.path().join(format!("{op}.delay-once")), seconds).unwrap();
+    }
+
+    /// Holds every run of `op` until the node kills it (or the fake is dropped): a run that never answers, however long
+    /// the node waits, so that a stall does not depend on how fast the machine is.
+    pub fn hold(&self, op: &str) {
+        self.delay(op, "hold");
+    }
+
+    /// Holds the next run of `op` only, as `hold` does.
+    pub fn hold_once(&self, op: &str) {
+        self.delay_once(op, "hold");
+    }
+
+    /// Makes the runtime answer `op` with `response` from its second run on: what a runtime has that changed between two
+    /// looks, told apart by the count of runs and not by the time between them.
+    pub fn answer_from_the_second_run(&self, op: &str, response: &str) {
+        fs::write(
+            self.dir.path().join(format!("{op}.from-second.json")),
+            response,
+        )
+        .unwrap();
     }
 
     /// Makes the next run of `op` take the write at once, and answer late (after `delay-once`): what a runtime server does

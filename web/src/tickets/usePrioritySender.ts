@@ -1,14 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { PriorityChoice } from '../api/clientApi'
-import { useApi } from '../api/context'
-import { aboutQuery } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import type { ShownTicket } from '../api/ticketsAnswers'
 import { CannotSignError, useSignDecision } from '../device/useDecide'
 import { useI18n } from '../i18n'
 import '../i18n/areas/tickets'
+import { useCapability } from '../reading/useCapability'
 import { priorityKey } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
 import { useToast } from '../shared/Toasts'
@@ -28,16 +25,15 @@ export function failureOfSigning(t: ReturnType<typeof useI18n>['t'], failure: un
  */
 export function usePrioritySender(scope: TicketScope, ticket: ShownTicket): { isAvailable: boolean; isKnown: boolean; isSigning: boolean; choose: (choice: PriorityChoice, label: string) => Promise<void> } {
   const { t } = useI18n()
-  const api = useApi()
-  const about = useQuery(aboutQuery(api))
+  const capability = useCapability('prioritize')
   const sign = useSignDecision()
   const outbox = useOutbox()
   const toast = useToast()
   const [isSigning, setIsSigning] = useState(false)
   const target = ticket.prioritizeWith
-  const isAvailable = target !== undefined && about.data?.capabilities.includes('prioritize') === true
+  const isAvailable = target !== undefined && capability.status === 'complete' && capability.value
   // Whether it is known that the priority cannot be set from here: a task the board gave no place for never can be, and for any other it is the node's answer about its capabilities that says; until that has come (or when it cannot be read) nothing is known.
-  const isKnown = target === undefined || about.data !== undefined
+  const isKnown = target === undefined || capability.status === 'complete'
   const choose = async (choice: PriorityChoice, label: string): Promise<void> => {
     if (target === undefined) return
     setIsSigning(true)
