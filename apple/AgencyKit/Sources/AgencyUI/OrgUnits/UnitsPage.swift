@@ -137,7 +137,7 @@ struct UnitsPage: View {
             split(
                 UnitTreeView(
                     tree: tree, rows: rows, selected: chosen?.id, isReadingStates: store.isReadingStates(of: org),
-                    onSelect: { selected = $0 },
+                    onSelect: { opened = nil; selected = $0 },
                     onToggleFold: { toggle($0, in: org) },
                     onShowMore: { more($0, in: org) },
                     onOpenMember: { opened = OpenedMember(id: $0.member.id, place: $0.place) },

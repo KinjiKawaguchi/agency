@@ -76,6 +76,7 @@ struct UnitTreeGuardTests {
         ("UnitsPage.swift", "orgID = link.org opened = nil selected = link.unit", "a link chooses its org and its unit, and closes the page of a member that was open"),
         ("UnitsPage.swift", "store.askForChartIfNeeded(of: link.org) toOpen.wrappedValue = nil", "the org's tree is read when it was not, and the link is let go once taken"),
         ("UnitsPage.swift", ".onChange(of: org) { _, now in opened = nil if requested?.org != now { selected = nil } }", "the org a link chose keeps the unit the link chose, and no member's page is carried to another org"),
+        ("UnitsPage.swift", "onSelect: { opened = nil; selected = $0 },", "choosing a unit closes the page of a member that was open beside the tree"),
         ("UnitsPage.swift", "onOpenMember: { opened = OpenedMember(id: $0.member.id, place: $0.place) },", "a member row opens that member's page, remembering the place of the tree it was opened from"),
         ("UnitsPage.swift", "MemberPage.of($0, in: chart, snapshots: store.snapshots(of: org), isReadingStates: store.isReadingStates(of: org))", "the member's page says what the teams' views say, and is a bar while they are read"),
         ("UnitsPage.swift", "onTalk: { self.open($0) }, now: page.map { MemberNow.of($0, in: chart, reads: store.teamReads(of: org)) }, onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox", "the request that holds a member up opens in the inbox, the agent's conversation in the talk, and what the member is doing now is read from how the teams stand"),
