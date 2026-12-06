@@ -1,6 +1,7 @@
 //! The node's data directory. Writes go to a temporary file that then replaces the target, so readers never
 //! see a half-written file. The account key file and the directory are readable only by their owner.
 use crate::org_cache::OrgCache;
+use crate::strict_read::read_one_strict;
 use agency_core::claims::ClaimRecord;
 use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
@@ -242,8 +243,10 @@ impl DataDir {
         self.0.join("applied.json")
     }
 
-    fn applied(&self) -> BTreeMap<String, String> {
-        read_json(&self.applied_path()).unwrap_or_default()
+    /// The ids applied within their window, with when: none when the node has applied none, and an error when the
+    /// file is there and cannot be read.
+    fn applied(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.applied_path())?.unwrap_or_default())
     }
 
     fn prioritized_path(&self) -> PathBuf {
@@ -252,8 +255,8 @@ impl DataDir {
 
     /// The `at` of the last priority decision applied to each ticket, under `<org>/<team>/<target>` (none of
     /// the three holds a `/`).
-    fn prioritized(&self) -> BTreeMap<String, String> {
-        read_json(&self.prioritized_path()).unwrap_or_default()
+    fn prioritized(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.prioritized_path())?.unwrap_or_default())
     }
 }
 
@@ -479,12 +482,12 @@ impl ClaimStore for DataDir {
 }
 
 impl AppliedLog for DataDir {
-    fn is_applied(&self, id: &EnvelopeId) -> bool {
-        self.applied().contains_key(id.as_str())
+    fn is_applied(&self, id: &EnvelopeId) -> Result<bool> {
+        Ok(self.applied()?.contains_key(id.as_str()))
     }
 
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()> {
-        let mut applied = self.applied();
+        let mut applied = self.applied()?;
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
         if let Some(now) = agency_proto::clock::parse(at) {
@@ -495,8 +498,10 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
-    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String> {
-        self.prioritized().remove(&format!("{org}/{team}/{target}"))
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>> {
+        Ok(self
+            .prioritized()?
+            .remove(&format!("{org}/{team}/{target}")))
     }
 
     fn record_prioritized(
@@ -507,7 +512,7 @@ impl AppliedLog for DataDir {
         at: &str,
         now: &str,
     ) -> Result<()> {
-        let mut prioritized = self.prioritized();
+        let mut prioritized = self.prioritized()?;
         // A record is kept only while an envelope older than it could still be accepted: after the replay
         // window any such envelope is refused as expired first, so the record decides nothing.
         if let Some(now) = agency_proto::clock::parse(now) {
@@ -673,24 +678,35 @@ impl ReplicaStore for DataDir {
 /// How many decisions the log keeps; older ones are dropped.
 const DECISION_LOG_SIZE: usize = 500;
 
+impl DataDir {
+    /// Every record of the decision log, oldest first: none when the node has not logged one, and an error when the
+    /// file is there and cannot be read.
+    fn decision_records(&self) -> Result<Vec<DecisionRecord>> {
+        Ok(read_one_strict(&self.0.join("decisions.json"))?.unwrap_or_default())
+    }
+}
+
 impl DecisionLogStore for DataDir {
     fn append_decision(&self, record: &DecisionRecord) -> Result<()> {
         let path = self.0.join("decisions.json");
-        let mut records: Vec<DecisionRecord> = read_json(&path).unwrap_or_default();
+        let mut records = self.decision_records()?;
         records.push(record.clone());
         let keep = records.len().saturating_sub(DECISION_LOG_SIZE);
         write_json(&path, &records[keep..])
     }
 
-    fn recent_decisions(&self, limit: usize) -> Vec<DecisionRecord> {
-        let records: Vec<DecisionRecord> =
-            read_json(&self.0.join("decisions.json")).unwrap_or_default();
-        records.into_iter().rev().take(limit).collect()
+    fn recent_decisions(&self, limit: usize) -> Result<Vec<DecisionRecord>> {
+        Ok(self
+            .decision_records()?
+            .into_iter()
+            .rev()
+            .take(limit)
+            .collect())
     }
 
     fn replace_decision(&self, record: &DecisionRecord) -> Result<()> {
         let path = self.0.join("decisions.json");
-        let mut records: Vec<DecisionRecord> = read_json(&path).unwrap_or_default();
+        let mut records = self.decision_records()?;
         let Some(kept) = records.iter_mut().find(|one| one.id == record.id) else {
             return Ok(());
         };
