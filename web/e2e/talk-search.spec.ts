@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot, stickingOut, trackErrors } from './helpers'
 
 // The talk list's search and its counts in a real browser: the words in the body and never in the address, the states of the search, and the rows with and without a count.
 
@@ -31,7 +31,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
       await expect(page.getByText('2 new replies')).toBeAttached()
       expect(await pageScrollsSideways(page)).toBe(false)
-      await page.screenshot({ path: `${DIRECTORY}/talk-search-rows-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-rows-${theme}-${viewport.name}.png`, animations: 'disabled' })
 
       await page.getByRole('button', { name: 'Search' }).click()
       const field = page.getByRole('searchbox')
@@ -46,12 +46,12 @@ for (const theme of ['light', 'dark'] as const) {
       })
       await field.fill('sign-in')
       await expect(page.getByText('Searching…')).toBeVisible()
-      await page.screenshot({ path: `${DIRECTORY}/talk-search-searching-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-searching-${theme}-${viewport.name}.png`, animations: 'disabled' })
       release()
       await expect(page.getByRole('list', { name: 'Agents' }).getByRole('listitem')).toHaveCount(1)
       await expect(page.locator('.talk-hit')).toContainText('The sign-in page is in review')
       expect(await stickingOut(page)).toEqual([])
-      await page.screenshot({ path: `${DIRECTORY}/talk-search-result-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-result-${theme}-${viewport.name}.png`, animations: 'disabled' })
       // The words are in the body of the call: no address of any request holds them.
       expect(addresses.filter((url) => url.includes('sign-in') || url.includes('sign%2Din'))).toEqual([])
       expect(page.url()).not.toContain('sign')
@@ -63,7 +63,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('alert')).toContainText('The search could not be run: The node could not answer just now. Try again in a moment. Below is the list from before the search.')
       await expect(page.getByRole('alert')).not.toContainText('review')
       await expect(page.getByRole('alert').getByRole('button', { name: 'Read again' })).toBeVisible()
-      await page.screenshot({ path: `${DIRECTORY}/talk-search-failed-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-failed-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }
 }
