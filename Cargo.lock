@@ -78,6 +78,7 @@ dependencies = [
  "agency-proto",
  "async-trait",
  "futures-util",
+ "proptest",
  "serde",
  "serde_json",
  "unicode-normalization",
