@@ -285,17 +285,21 @@ class PrYml(unittest.TestCase):
                 with self.subTest(job=name, called=job_id):
                     self.assertNotIn('continue-on-error', job)
 
-    def test_pr_result_checks_the_title_of_a_pull_request_from_the_environment_only(self) -> None:
+    def test_pr_result_checks_the_title_of_a_pull_request_as_the_api_has_it_now_not_as_the_event_had_it(self) -> None:
         step = next(step for step in self.jobs['pr-result']['steps'] if step.get('run') == 'scripts/ci/check-pr-title.sh')
         self.assertEqual(step['if'], "always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'",
                          'checked whatever the verdict, only for a pull request, and only with the default branch checked out')
         back = next(step for step in self.jobs['pr-result']['steps'] if step.get('run') == 'git checkout -q --detach HEAD^1')
         self.assertEqual(back['id'], 'base')
         self.assertEqual(step['env'], {
-            'PR_TITLE': '${{ github.event.pull_request.title }}',
-            'PR_BODY': '${{ github.event.pull_request.body }}',
+            'GH_TOKEN': '${{ github.token }}',
+            'PR_REPO': '${{ github.repository }}',
+            'PR_NUMBER': '${{ github.event.pull_request.number }}',
             'PR_AUTHOR': '${{ github.event.pull_request.user.login }}',
         })
+        self.assertNotIn('github.event.pull_request.title', (ROOT / '.github' / 'workflows' / 'pr.yml').read_text(), 'a rerun replays the event: its title is an old one')
+        self.assertNotIn('github.event.pull_request.body', (ROOT / '.github' / 'workflows' / 'pr.yml').read_text())
+        self.assertEqual(self.jobs['pr-result']['permissions']['pull-requests'], 'read', 'the API read of the title')
         self.assertNotIn('${{', step['run'], 'text anyone can write never goes into the script')
         self.assertIn('edited', self.document[True]['pull_request']['types'], 'an edited title is checked again')
 
@@ -420,8 +424,8 @@ class PrYml(unittest.TestCase):
     def test_it_listens_to_pull_requests_and_to_a_run_by_hand_and_one_run_for_each_replaces_the_one_before(self) -> None:
         self.assertEqual(set(self.document.get('on', self.document.get(True))), {'pull_request', 'workflow_dispatch'})
         # A run by hand has no pull request number: its group is its branch, so that runs by hand on two branches do not cancel each other.
-        # A push cancels the run before it; an edit of the title or body waits for it (test_edit_events.py).
-        self.assertEqual(self.document['concurrency']['group'], 'pr-${{ github.event.pull_request.number || github.ref }}')
+        # A push cancels the run before it; an edit of the title or body has a group of its own, and its pr-result waits for the others (test_edit_events.py).
+        self.assertEqual(self.document['concurrency']['group'], "pr-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-edit' || '' }}")
 
 
 

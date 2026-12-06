@@ -3,31 +3,85 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The 予算 tab of a unit's page (`web/src/units/tabs/budget`, `UnitWeekly`): this week's spend against the unit's weekly budget, as the node worked it out. The amounts are business data: they are
-/// kept in memory only, and a plain cover goes over them whenever the iPhone app is not in front.
+/// The 予算 tab of a unit's page (`web/src/units/tabs/budget`): this week's spend against the unit's weekly budget as the node worked it out (`UnitWeekly`), and where the spend went among the
+/// units below (`UnitSpend`). A node that does not give the units' budgets still gives the teams' spend, which is the first region then. The amounts are business data: they are kept in memory
+/// only, and a plain cover goes over them whenever the iPhone app is not in front.
 struct UnitBudgetTab: View {
-    let store: UnitBudgetsStore
+    let budgets: UnitBudgetsStore
+    let spend: TeamSpendStore
     let org: String
     let unit: String
+    let tree: UnitTree
+    let onOpenUnit: (String) -> Void
     let onSignInAgain: () -> Void
+
+    private var teams: [String] { UnitTasksScope.teams(of: unit, in: tree) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.spacing) {
-                Text(Ja.UnitBudget.weekly).font(.headline)
-                switch store.body(of: unit, in: org) {
-                case .loading: UnitBudgetLoading()
-                case .weekly(let weekly): UnitWeeklyView(weekly: weekly)
-                case .failed(let reason): FailedRegion(what: Ja.UnitBudget.weekly, why: reason) { Task { await store.refresh(org: org) } }
-                case .signInEnded: signInEnded
-                }
+                weekly
+                breakdown
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .polling { await store.refresh(org: org) }
+        .polling {
+            await budgets.refresh(org: org)
+            await spend.refresh(org: org, unit: unit, teams: teams)
+        }
         .coveredWhenInactive()
+    }
+
+    @ViewBuilder
+    private var weekly: some View {
+        if budgets.access(of: org) != .none {
+            region(Ja.UnitBudget.weekly) {
+                switch budgets.body(of: unit, in: org) {
+                case .loading: UnitBudgetLoading()
+                case .weekly(let weekly): UnitWeeklyView(weekly: weekly)
+                case .failed(let reason): FailedRegion(what: Ja.UnitBudget.weekly, why: reason) { Task { await budgets.refresh(org: org) } }
+                case .signInEnded: signInEnded
+                }
+            }
+        } else {
+            switch spend.read(org: org, unit: unit) {
+            case .loading: region(Ja.UnitBudget.weekly) { UnitBudgetLoading() }
+            case .none: EmptyView()
+            case .failed(let reason): region(Ja.UnitBudget.weekly) { FailedRegion(what: Ja.UnitBudget.weekly, why: reason) { Task { await refreshSpend() } } }
+            case .ready(let readings):
+                region(Ja.UnitBudget.weekly) { UnitSpendTotalView(spend: UnitSpend.of(readings), labels: labels, onTryAgain: { Task { await refreshSpend() } }) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var breakdown: some View {
+        if !tree.childrenOf(unit).isEmpty {
+            switch spend.read(org: org, unit: unit) {
+            case .loading: region(Ja.UnitBudget.breakdown) { UnitBudgetLoading() }
+            case .none: EmptyView()
+            case .failed(let reason): region(Ja.UnitBudget.breakdown) { FailedRegion(what: Ja.UnitBudget.breakdown, why: reason) { Task { await refreshSpend() } } }
+            case .ready(let readings):
+                let total = UnitSpend.of(readings)
+                let rows = UnitSpend.breakdown(of: unit, in: tree, readings: readings)
+                if total.differentWeeks == nil, !rows.isEmpty {
+                    region(Ja.UnitBudget.breakdown) { UnitBreakdownView(rows: rows, total: total, labels: labels, onOpen: onOpenUnit) }
+                }
+            }
+        }
+    }
+
+    private var labels: [String: String] { tree.units.mapValues(\.label) }
+
+    private func refreshSpend() async { await spend.refresh(org: org, unit: unit, teams: teams) }
+
+    private func region<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            content()
+        }
     }
 
     private var signInEnded: some View {

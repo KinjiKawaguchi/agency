@@ -88,6 +88,12 @@ struct TalkWordsTieTests {
         #expect(Ja.Talk.last(.unknown, when: "5 分前") == "5 分前", "a kind this app does not know says the time alone")
     }
 
+    @Test("the line of a message the node never took in its hour is the desk tray's word on the web")
+    func unreachable() throws {
+        let web = try #require(try WebWords.named("desk").text("tray.unreachable"))
+        #expect(Ja.Talk.Kept.unreachable == web)
+    }
+
     @Test("a delivered message has no word of its own: the web dropped it, and so did the app")
     func noDeliveredWord() throws {
         let web = try WebWords.named("talk")

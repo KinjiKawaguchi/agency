@@ -1,4 +1,4 @@
-name: shifted-clock
+name: weekly-shifted-clock
 
 # Every Monday, and when run by hand, the web client's tests are run as if it were each of a handful of other days (every weekday,
 # the end of the month and of the year, the next change of the clock of a few time zones: web/src/test/shiftedDates.ts), and the days

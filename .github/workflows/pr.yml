@@ -14,7 +14,7 @@ name: pr
 #
 # The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change, which runs everything again, and
 # pr-result fails for a base other than the default branch. `edited` is also the event of a title or body edit (github.event.changes has no `base`), which
-# changes nothing the checks read: it runs none of them. It does not cancel the run in flight (it waits for it in the group below), `changes` and every area
+# changes nothing the checks read: it runs none of them. It does not cancel the run in flight (it is in a group of its own, and its pr-result waits for that run to end), `changes` and every area
 # are skipped, and pr-result says what the newest earlier pr-result of the commit said (scripts/ci/pr_result.py, `mirror`): a skipped pr-result would be a
 # later check of the same name that reads as a pass and hides an earlier failure.
 on:
@@ -26,9 +26,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-${{ github.event.pull_request.number || github.ref }}
-  # A push cancels the older run of the pull request; an edit of the title or body waits for it instead (and a newer edit takes the place of one that waits).
-  cancel-in-progress: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+  # A push cancels the older run of the pull request. An edit of the title or body has a group of its own (a newer edit cancels an older one) and waits in its
+  # `pr-result` for the runs of the same commit to end: in the group of the push it would take the place of the push's own run when that one is pending (a run that
+  # waits behind one in progress is replaced by a newer one that waits), and the push's checks would never run (agency#2222).
+  group: pr-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'edited' && !github.event.changes.base && '-edit' || '' }}
+  cancel-in-progress: true
 
 jobs:
   # The picker is the default branch's, never the pull request's own: a pull request that changes pick-checks.py is picked by the rule that
@@ -174,11 +176,13 @@ jobs:
     needs: [changes, area-repo, area-rust, area-apple, area-web, area-e2e, area-workflows, area-apple-build, area-android-client, area-android-inbox, area-android-protocol, area-desktop-prototype, area-desktop-installer, area-desktop-words, area-proofs-kani, area-proofs-tla]
     if: always()
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
-    timeout-minutes: 5
+    # An edit waits up to 15 minutes for the run it follows (pr_result.py mirror); a run that judges takes seconds.
+    timeout-minutes: 20
     permissions:
       contents: read
       actions: read
       checks: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -206,14 +210,16 @@ jobs:
         run: python3 -I -B scripts/ci/pr_result.py mirror
       # A pull request's title is the commit title of its squash merge, and releases are made from those titles (docs/releasing.md). An edit of
       # the title or the body runs this workflow again (`edited`): the step above then follows the areas of the earlier run, never its title
-      # check, and this step checks the title as it is now. The title and the body are text that anyone can write: they come in the environment,
-      # never in the script's text. A run by hand has no pull request, and no title to check. It runs whatever the verdict was, but only once the
+      # check, and this step checks the title as it is now. A rerun of an earlier run replays that run's event, whose title is the one the pull request
+      # had then, so the script reads the title and the body from the API (PR_NUMBER), never from the event. The title and the body are text that anyone
+      # can write: they come in the environment, never in the script's text. A run by hand has no pull request, and no title to check. It runs whatever the verdict was, but only once the
       # checkout is the default branch's: otherwise the script would be the pull request's own.
       - name: Check the title and the breaking-change footer
         if: always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/ci/check-pr-title.sh
       # Two script files of one folder whose names differ only by case build on Linux and not on macOS, where an import cannot tell them apart

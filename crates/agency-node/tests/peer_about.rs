@@ -173,8 +173,7 @@ async fn a_node_that_is_no_longer_one_of_the_orgs_is_forgotten() {
 }
 
 /// A peer that answers every request with `body` as JSON.
-async fn serve_always(port: u16, body: String) {
-    let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+async fn serve_always(listener: TcpListener, body: String) {
     tokio::spawn(async move {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else {
@@ -205,7 +204,7 @@ async fn an_answer_beyond_the_limits_is_not_kept() {
     let mut lie = About::of_release("0.3.0");
     lie.capabilities = (0..1000).map(|n| format!("name{n}")).collect();
     alice.stop().await;
-    serve_always(alice.port, serde_json::to_string(&lie).unwrap()).await;
+    serve_always(alice.stand_in(), serde_json::to_string(&lie).unwrap()).await;
     pass(&alice, &bob, Duration::hours(25));
     refresh(&bob.node).await.unwrap();
     let after = kept(&bob, &alice);

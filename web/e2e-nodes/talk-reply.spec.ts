@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { startTalkingNode, type TestNode } from './harness'
+import { askToBeAdded, startTalkingNode, type TestNode } from './harness'
 
 // An agent's reply against a real node (#2777): a browser that states its key is kept in `browser` is added by the root key, the team takes its
 // message, the agent answers, and the node counts the reply and takes its read mark for the account, so that every client of it sees the same.
@@ -55,8 +55,7 @@ async function expectCount(page: Page, expected: number): Promise<void> {
 test('a browser that states its custody is added once the root key’s passphrase is typed, and a wrong passphrase leaves it waiting', async () => {
   await page.goto(`${node.url}/devices`)
   await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
-  await page.getByRole('button', { name: 'Add this device' }).click()
-  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  const code = await askToBeAdded(page)
   const approved = await node.approveDevice()
   expect(approved).toContain(code)
   expect(approved).toContain('waits for the owner of the root key')

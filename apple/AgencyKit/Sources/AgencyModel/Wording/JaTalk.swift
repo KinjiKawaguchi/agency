@@ -103,6 +103,7 @@ extension Ja {
             public static let sending = Ja.Outbox.sending
             public static func retrying(nextInSeconds seconds: Int) -> String { Ja.Outbox.retrying(nextInSeconds: seconds) }
             public static func failed(_ reason: String) -> String { "送れませんでした: \(reason)" }
+            public static let unreachable = "送れませんでした。ホームノードに届きません。"
             public static let heading = "送信中のメッセージ"
             public static let discardExplain = "破棄すると、メッセージは会話に戻り、書き直せます。"
             public static let notKept = "このアプリにメッセージを残せなかったため、送っていません。もう一度お試しください。"
@@ -118,7 +119,8 @@ extension Ja {
             public static let send = "送る"
             public static let tooLong = "メッセージは 4,000 文字までです。"
             public static let hidden = "このメッセージには送れない文字があります。制御文字、または文字の表示を隠したり並べ替えたりする文字です。"
-            public static let signInEnded = "サインインが切れています。サインインし直すと、続きを送ります。"
+            /// A message that could not be signed because the sign-in ended: nothing was signed, kept or sent, and the words are still in the box.
+            public static let signInEnded = "サインインが切れています。何も送っていません。サインインし直して、もう一度送ってください。書いた内容は、そのまま残っています。"
         }
     }
 }

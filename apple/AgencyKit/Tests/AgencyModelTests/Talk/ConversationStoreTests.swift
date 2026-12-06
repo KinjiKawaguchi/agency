@@ -226,6 +226,17 @@ struct ConversationStoreTests {
         }
     }
 
+    @Test("a message that could not be signed because the sign-in ended keeps the words, keeps nothing to send, and does not promise a send")
+    func signInEndedBeforeSigning() async {
+        let store = store()
+        await store.refresh()
+        store.draft = "Please look at #12"
+        node.readFailure = NodeError.sessionExpired
+        await store.send()
+        #expect(store.sendFailure == Ja.Talk.Composer.signInEnded && store.needsSignIn)
+        #expect(store.draft == "Please look at #12" && node.submitted.isEmpty && storage.entries.isEmpty && store.keptMessages.isEmpty, "the words stay and nothing is kept")
+    }
+
     @Test("a message the node did not take stays after the conversation with where it stands, and is sent again as signed")
     func keptMessage() async throws {
         node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]
@@ -266,6 +277,9 @@ struct ConversationStoreTests {
         await store.send()
         let pending = try #require(store.keptMessages.first)
         #expect(pending.isFinallyRefused && store.stateLine(of: ThreadEntry(content: .kept(pending))) == Ja.Talk.Kept.failed("only the owner writes"))
+        var stopped = pending
+        stopped.stopUnreachable()
+        #expect(store.stateLine(of: ThreadEntry(content: .kept(stopped))) == Ja.Talk.Kept.unreachable, "a message the node never took in its hour says the node was not reached")
         #expect(ThreadEntry(content: .kept(pending)).hasProblem, "a message refused for good is a problem")
         store.draft = "second"
         #expect(store.discard(pending.id))

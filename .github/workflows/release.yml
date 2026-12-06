@@ -62,11 +62,11 @@ jobs:
           files="$(gh release view "$TAG" --json assets --jq '.assets | length')" || { echo "there is no release $TAG to attach files to" >&2; exit 1; }
           [ "$files" -eq 0 ] || { echo "the release $TAG already has $files files: a release's files are attached once" >&2; exit 1; }
 
-  # The commit of the tag, named once (resolve-ref.yml): every job below builds and signs that commit, never a branch that
+  # The commit of the tag, named once (release-resolve-ref.yml): every job below builds and signs that commit, never a branch that
   # has the name of the tag.
   resolve:
     needs: unattached
-    uses: ./.github/workflows/resolve-ref.yml
+    uses: ./.github/workflows/release-resolve-ref.yml
     with:
       tag: ${{ inputs.tag }}
 
@@ -164,11 +164,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The lists of what the node is made of, made by sbom.yml (which a pull request that changes a lock file runs
+  # The lists of what the node is made of, made by release-sbom.yml (which a pull request that changes a lock file runs
   # by itself, without the builds above).
   sbom:
     needs: resolve
-    uses: ./.github/workflows/sbom.yml
+    uses: ./.github/workflows/release-sbom.yml
     with:
       tag: ${{ inputs.tag }}
       sha: ${{ needs.resolve.outputs.sha }}

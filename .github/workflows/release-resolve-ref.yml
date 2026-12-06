@@ -1,4 +1,4 @@
-name: resolve-ref
+name: release-resolve-ref
 
 # Names the commit a release workflow builds, once. A release workflow is called with a tag, and a checkout of a name that
 # is not written in full takes a branch of that name before a tag: this checks out refs/tags/<tag>, which is the tag and
