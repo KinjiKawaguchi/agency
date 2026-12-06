@@ -25,7 +25,7 @@ const PUSH_SERVICES: [&str; 4] = [
 ];
 
 /// A registered subscription as the node keeps it: with the endpoint and the keys it sends with.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WebSubscription {
     pub id: String,
@@ -49,6 +49,8 @@ pub struct WebSubscription {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest: Option<agency_proto::client::GuestRef>,
 }
+
+agency_proto::debug_redacting!(WebSubscription { id, label, registered_at, events, key_id, last_succeeded_at, last_failure, device, guest } redacts [endpoint, p256dh, auth]);
 
 /// A DNS host name: at least two labels of letters, digits, and hyphens, the last starting with a letter. That
 /// leaves out every form a parser may read as an IPv4 address (`127.0.0.1`, `0x7f.1`, `2130706433`, `0177.0.0.1`).
@@ -370,6 +372,28 @@ pub(crate) fn wanting(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_subscription_as_the_node_keeps_it_does_not_print_its_endpoint_or_keys() {
+        let (endpoint, p256dh, auth) = (
+            "https://push.example/S3cretPath-4f9a",
+            "P256dhKey-0001",
+            "AuthSecret-0002",
+        );
+        let kept: WebSubscription = serde_json::from_value(serde_json::json!({
+            "id": "abc", "endpoint": endpoint, "p256dh": p256dh, "auth": auth, "label": "Firefox",
+            "registeredAt": "2026-12-01T12:00:00Z", "events": [], "keyId": "k-1"
+        }))
+        .expect("the subscription reads");
+        let shown = format!("{kept:?}");
+        for secret in [endpoint, "S3cretPath-4f9a", p256dh, auth] {
+            assert!(!shown.contains(secret), "{secret} is in {shown}");
+        }
+        assert!(
+            shown.contains("<redacted>") && shown.contains("Firefox"),
+            "{shown}"
+        );
+    }
 
     #[test]
     fn a_host_name_is_not_an_address_or_a_form_of_one() {
