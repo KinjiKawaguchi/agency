@@ -38,18 +38,6 @@ struct WireNumberTests {
         #expect(WireNumber.adding(Int.min, Int.min) == Int.min)
     }
 
-    @Test("what is left is never below 0, whatever the counts are")
-    func remainders() {
-        #expect(WireNumber.remaining(10, less: 2, 3) == 5)
-        #expect(WireNumber.remaining(10, less: 10) == 0)
-        #expect(WireNumber.remaining(2, less: 5) == 0, "counts that overlap")
-        #expect(WireNumber.remaining(10) == 10)
-        #expect(WireNumber.remaining(Int.max, less: Int.max, Int.max, Int.max) == 0)
-        #expect(WireNumber.remaining(Int.min, less: Int.max) == 0, "a difference that passes Int.min")
-        #expect(WireNumber.remaining(Int.max, less: 1) == Int.max - 1)
-        #expect(WireNumber.remaining(WireNumber.maxCount, less: WireNumber.maxCount, WireNumber.maxCount) == 0)
-    }
-
     @Test("the rank of a percentile is ceil(total × percent / 100), with no product that passes Int.max")
     func shares() {
         for total in [0, 1, 7, 99, 100, 101, 12_345, 1_000_003] {

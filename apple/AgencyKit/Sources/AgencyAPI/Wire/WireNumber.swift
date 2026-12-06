@@ -32,13 +32,6 @@ public enum WireNumber {
         return overflowed ? (second > 0 ? Int.max : Int.min) : result
     }
 
-    /// What is left of `total` after `parts`: never below 0, and no overflow for any counts.
-    public static func remaining(_ total: Int, less parts: Int...) -> Int {
-        let taken = sum(parts)
-        let (result, overflowed) = total.subtractingReportingOverflow(taken)
-        return overflowed ? 0 : max(0, result)
-    }
-
     /// `ceil(total × percent / 100)` for a `percent` of 0 to 100, with no product that passes `Int.max`.
     public static func share(of total: Int, percent: Int) -> Int {
         let percent = min(max(percent, 0), 100)
