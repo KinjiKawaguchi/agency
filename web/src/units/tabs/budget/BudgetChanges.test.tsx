@@ -13,6 +13,7 @@ const pending = (value: number | 'clear'): RootChangeRef => ({ id: 'budget-1', o
 
 function show(options: { cap?: number | null; root?: boolean; guest?: boolean; capability?: boolean; meStatus?: number; writeStatus?: number; writeError?: string; writeFailure?: Error; signed?: boolean; held?: RootChangeRef[]; locale?: 'en' | 'ja'; wait?: Promise<void>; meAfterWrite?: Promise<void>; exceeded?: string[] } = {}) {
   const writes: { path: string; body: unknown; token: string | null }[] = []
+  const meReads = { count: 0 }
   let held = options.held
   let capability = options.capability !== false
   let cap = options.cap === null ? undefined : options.cap === undefined ? 50 : options.cap
@@ -37,13 +38,14 @@ function show(options: { cap?: number | null; root?: boolean; guest?: boolean; c
     }
     if (path === '/api/about') return Response.json({ capabilities: !capability ? ['unitBudgets'] : ['unitBudgets', 'unitBudgetChanges'] })
     if (path === '/api/me' && writes.length > 0) await options.meAfterWrite
+    if (path === '/api/me') meReads.count += 1
     if (path === '/api/me') return options.meStatus === undefined ? Response.json(me()) : Response.json({ error: 'identity unavailable' }, { status: options.meStatus })
     if (path === '/api/orgs/acme/budget') return Response.json(budgets())
     throw new Error(`Unexpected call ${path}`)
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<I18nProvider initial={options.locale ?? 'en'}><ApiProvider client={api}><QueryClientProvider client={client}><Suspense fallback="Reading"><UnitWeekly org="acme" chart={budgetChart} unit="research" /></Suspense></QueryClientProvider></ApiProvider></I18nProvider>)
-  return { writes, client, disableWriteCapability: async () => { capability = false; await client.invalidateQueries({ queryKey: ['about'] }) }, sign: async () => { held = undefined; cap = 80; await client.invalidateQueries({ queryKey: ['me'] }) } }
+  return { writes, meReads, client, disableWriteCapability: async () => { capability = false; await client.invalidateQueries({ queryKey: ['about'] }) }, sign: async () => { held = undefined; cap = 80; await client.invalidateQueries({ queryKey: ['me'] }) } }
 }
 
 async function open(locale: 'en' | 'ja' = 'en') {
@@ -69,6 +71,16 @@ describe('the budget change sheet', () => {
     expect(screen.queryByRole('button', { name: /Edit|Set budget/ })).toBeNull()
     expect(writes).toEqual([])
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+  it('asks who the viewer is once, not again after a failure, so an outage does not make a storm of reads', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { client, meReads } = show({ meStatus: 503 })
+      await screen.findByText('Budget $50')
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
+      expect(meReads.count).toBe(1)
+    } finally { vi.useRealTimers() }
   })
   it('hides editing when only the write capability is removed, keeping unit budgets readable', async () => {
     const view = show()
