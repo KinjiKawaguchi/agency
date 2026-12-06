@@ -20,10 +20,15 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
     public let label: String?
     /// The device's id for `addDevice` and `removeDevice`: so that the device an owner approved is known to be held.
     public let device: String?
+    /// The unit a `setUnitBudget` or `clearUnitBudget` is for.
+    public let unit: String?
+    /// The weekly budget in whole US dollars a `setUnitBudget` asks for.
+    public let weeklyBudgetUsd: Int?
 
     public init(
         id: String, org: String, what: String? = nil, receivedAt: String,
-        kind: String? = nil, member: String? = nil, label: String? = nil, device: String? = nil
+        kind: String? = nil, member: String? = nil, label: String? = nil, device: String? = nil,
+        unit: String? = nil, weeklyBudgetUsd: Int? = nil
     ) {
         self.id = id
         self.org = org
@@ -33,9 +38,11 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
         self.member = member
         self.label = label
         self.device = device
+        self.unit = unit
+        self.weeklyBudgetUsd = weeklyBudgetUsd
     }
 
-    private enum Keys: String, CodingKey { case id, org, what, receivedAt, kind, member, label, device }
+    private enum Keys: String, CodingKey { case id, org, what, receivedAt, kind, member, label, device, unit, weeklyBudgetUsd }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Keys.self)
@@ -48,7 +55,8 @@ public struct RootChangeRef: Decodable, Equatable, Sendable {
         }
         self.init(
             id: id, org: org, what: text(.what), receivedAt: receivedAt,
-            kind: text(.kind), member: text(.member), label: text(.label), device: text(.device)
+            kind: text(.kind), member: text(.member), label: text(.label), device: text(.device),
+            unit: text(.unit), weeklyBudgetUsd: (try? container.decodeIfPresent(Int.self, forKey: .weeklyBudgetUsd)).flatMap { $0 }
         )
     }
 }
