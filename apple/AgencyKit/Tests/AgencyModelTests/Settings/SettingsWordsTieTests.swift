@@ -49,7 +49,8 @@ struct SettingsWordsTieTests {
             ("remove.thisDevice", [], W.Remove.thisDevice), ("remove.removedThis", [], W.Remove.thisDeviceRemoved),
             ("remove.newKeyFailed", ["no"], W.Remove.keyNotMade("no")), ("remove.confirm", [], W.Remove.confirm), ("remove.cancel", [], W.Remove.cancel),
             ("remove.removing", [], W.Remove.removing), ("remove.removed", ["Pixel"], W.Remove.removed("Pixel")),
-            ("remove.last", ["Pixel", "acme"], W.Remove.last("Pixel", orgs: "acme")), ("remove.failed", ["no"], W.Remove.failed("no")),
+            ("remove.last", ["Pixel", "acme"], W.Remove.last("Pixel", orgs: "acme")),
+            // remove.failed is not tied: the web says a failed removal by what the node answered, the app still says its reason (agency#2888).
         ]
     }
 
