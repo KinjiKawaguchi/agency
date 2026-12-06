@@ -417,6 +417,22 @@ impl InviteStore for DataDir {
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()> {
         write_json(&self.dir("invites").join(format!("{digest}.json")), record)
     }
+
+    /// Every file of `invites/`, named by the digest it holds.
+    fn invites(&self) -> Vec<(String, InviteRecord)> {
+        let Ok(entries) = fs::read_dir(self.dir("invites")) else {
+            return vec![];
+        };
+        entries
+            .flatten()
+            .filter_map(|entry| {
+                let path = entry.path();
+                let digest = path.file_stem()?.to_str()?.to_owned();
+                let is_json = path.extension().is_some_and(|ext| ext == "json");
+                is_json.then(|| read_json(&path).map(|record| (digest, record)))?
+            })
+            .collect()
+    }
 }
 
 impl ClaimStore for DataDir {

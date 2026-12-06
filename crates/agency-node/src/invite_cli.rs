@@ -1,4 +1,5 @@
-//! `agency invite` and `join`: a link to an org made on the root key's node, and a node that joins by it.
+//! `agency invite`, `invites`, `invite-revoke` and `join`: a link to an org made on the root key's node, the ones still open, and
+//! withdrawing one; and a node that joins by it.
 use crate::id;
 use agency_core::invites::{self, join, Joined};
 use agency_core::Node;
@@ -19,6 +20,22 @@ pub struct Invite {
     /// member (reads and answers) or answerer (only answers)
     #[arg(long, default_value = "member")]
     role: String,
+}
+
+/// Lists the invites that can still be used (on the root key's node)
+#[derive(Args)]
+pub struct Invites {
+    #[arg(long)]
+    org: String,
+}
+
+/// Withdraws an invite that has not been used, so that a join with it is refused (on the root key's node)
+#[derive(Args)]
+pub struct InviteRevoke {
+    #[arg(long)]
+    org: String,
+    /// The invite's code, or its id as `agency invites` lists it
+    invite: String,
 }
 
 /// Joins an org from an invite link
@@ -44,6 +61,40 @@ pub fn invite(node: &Node, args: Invite) -> Result<()> {
         }
     };
     println!("{link}");
+    Ok(())
+}
+
+pub fn list(node: &Node, args: Invites) -> Result<()> {
+    let open = invites::open_invites(node, &id(&args.org)?);
+    if open.is_empty() {
+        println!("No open invites.");
+    }
+    for one in open {
+        println!("{}", line_of(&one));
+    }
+    Ok(())
+}
+
+/// One open invite: its id, what it grants, and when it ends.
+fn line_of(one: &invites::OpenInvite) -> String {
+    let grants = match (&one.seat, &one.department) {
+        (Some(seat), _) => format!("seat {seat}"),
+        (None, Some(department)) => format!("department {department}"),
+        (None, None) => "no department".to_owned(),
+    };
+    let role = match one.role {
+        Role::Answerer => "answerer",
+        _ => "member",
+    };
+    format!("{}  {role}  {grants}  ends {}", one.id, one.expires_at)
+}
+
+pub async fn revoke(node: &Node, args: InviteRevoke) -> Result<()> {
+    let withdrawn = invites::withdraw_invite(node, &id(&args.org)?, &args.invite).await?;
+    println!(
+        "Withdrew the invite {}; a join with it is refused now.",
+        withdrawn.id
+    );
     Ok(())
 }
 

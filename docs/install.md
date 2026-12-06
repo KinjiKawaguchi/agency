@@ -390,6 +390,17 @@ Each browser and phone that decides for you has its own key, which it makes and 
 A request waits for an hour, and the node keeps at most 10.
 A browser makes a key only on `https` or on the node's own machine (`127.0.0.1`); elsewhere the page says it cannot.
 
+### Withdraw an invite
+
+An invite that was sent to the wrong person, or is no longer wanted, is withdrawn on the root's node before anyone uses it. List the invites that can still be used (never their codes; each has an id), then withdraw one by its id or by its code:
+
+```sh
+agency invites --org acme
+agency invite-revoke --org acme 3f9a0c2e51b7
+```
+
+A join with a withdrawn invite is refused as for a code that does not exist. An invite that was used, has ended, or was withdrawn already is not listed and is not withdrawn again. If the first characters you give name more than one invite, the command says so and withdraws none: give more of the id.
+
 ### End a person's access
 
 A person who left, or whose device was lost, is ended on the root's node. List the members this node hosts, with how many devices each has (no email), then end one:

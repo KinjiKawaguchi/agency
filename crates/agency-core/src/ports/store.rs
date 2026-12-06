@@ -75,6 +75,8 @@ pub trait OrgStore {
 pub trait InviteStore {
     fn load_invite(&self, digest: &str) -> Option<InviteRecord>;
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()>;
+    /// Every invite, with the digest it is kept under.
+    fn invites(&self) -> Vec<(String, InviteRecord)>;
 }
 
 /// Seat claim links, keyed by the SHA-256 of their secret code. The seat index lets a newer link replace
