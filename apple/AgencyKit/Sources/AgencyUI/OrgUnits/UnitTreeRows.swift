@@ -10,13 +10,23 @@ struct UnitMemberRow: View {
     let depth: Int
     /// The teams are still being read: a dot that is not there yet is a placeholder, not an absence.
     let isReadingStates: Bool
+    /// Opens the member's page.
+    let onOpen: () -> Void
     let onTalk: (TalkableAgent) -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            icon
-            Text(member.member.label).font(.subheadline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            Button(action: onOpen) {
+                HStack(spacing: 8) {
+                    icon
+                    Text(member.member.label).font(.subheadline).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isLink)
             if let agent = member.talk {
                 IconButton(name: .chat) { onTalk(agent) }
                     .accessibilityLabel(Ja.Talk.talkToAgent(member.member.label))
