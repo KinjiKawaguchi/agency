@@ -6,6 +6,9 @@ import { MOCK_TOKEN } from '../mock/node'
 import { failedAttempt, pageOf } from './failedAttempt'
 import { installShiftedClock } from './shiftedClock'
 
+// A test of logic runs in Node, with no page to set up or clear (see vitest.config.ts).
+const hasPage = typeof document !== 'undefined'
+
 // Run as if it were another day, when asked to (`AGENCY_TEST_NOW`, see shiftedClock.ts); nothing changes without it.
 installShiftedClock(globalThis, process.env.AGENCY_TEST_NOW)
 
@@ -15,6 +18,7 @@ configure({ asyncUtilTimeout: 10_000 })
 
 // The served index.html carries the page's token; the tests' page carries the mock node's.
 beforeEach(() => {
+  if (!hasPage) return
   const meta = document.createElement('meta')
   meta.name = 'agency-token'
   meta.content = MOCK_TOKEN
@@ -22,6 +26,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  if (!hasPage) return
   document.head.querySelector('meta[name="agency-token"]')?.remove()
   cleanup()
   window.localStorage.clear()
@@ -36,4 +41,4 @@ afterEach(({ task }) => {
 })
 
 // jsdom does not implement scrolling; the router calls it on navigation.
-window.scrollTo = () => undefined
+if (hasPage) window.scrollTo = () => undefined

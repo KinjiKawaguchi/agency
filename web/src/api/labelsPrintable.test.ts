@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { createApiClient } from './client'
 import decisionLog from '../../../testdata/client/decision-log.json' with { type: 'json' }
 import deviceList from '../../../testdata/client/device-list.json' with { type: 'json' }

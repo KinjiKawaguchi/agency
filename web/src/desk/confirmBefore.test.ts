@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { setConfirmBefore, shouldConfirm } from './confirmBefore'
 
 describe('whether a decision is confirmed before it is signed', () => {

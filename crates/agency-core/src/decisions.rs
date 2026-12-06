@@ -9,6 +9,7 @@ use crate::views::{self, is_addressed_to, Reader};
 use agency_proto::client::RelayedFor;
 use agency_proto::device::envelope_key;
 use agency_proto::org::SignedOrg;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::Kind;
 use agency_proto::{
@@ -221,7 +222,8 @@ pub(crate) async fn accept_envelope_for(
     if &envelope.org != org || &envelope.team != team {
         return Err(Error::bad_request(
             "the envelope's org and team differ from where it was sent",
-        ));
+        )
+        .with_code(RefusalCode::EnvelopeElsewhere));
     }
     let hosted = node.hosted(org, team);
     let doc = node.store().load_org(org);
@@ -258,14 +260,16 @@ pub(crate) async fn accept_envelope_for(
         )));
     };
     if !envelope.is_fresh(node.now()) {
-        return Err(Error::bad_request(
-            "the envelope expired, or its time is too far ahead",
-        ));
+        return Err(
+            Error::bad_request("the envelope expired, or its time is too far ahead")
+                .with_code(RefusalCode::EnvelopeExpired),
+        );
     }
     if is_from_before_the_team_came(node, doc.as_ref(), envelope) {
-        return Err(Error::bad_request(
-            "the envelope was made before the team came to this node",
-        ));
+        return Err(
+            Error::bad_request("the envelope was made before the team came to this node")
+                .with_code(RefusalCode::EnvelopeBeforeTeamHere),
+        );
     }
     let _guard = node.write_lock().lock().await;
     if node.store().is_applied(&envelope.id) {
