@@ -4,7 +4,8 @@ import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
 import { flakyNode } from '../test/flakyNode'
 import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
-import { createTestNode, TEST_DEVICE } from '../test/testDevice'
+import { createMockNode } from '../mock/node'
+import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
 import { act } from '@testing-library/react'
 
 /** A browser whose window is as wide as the queries asked for say. */
@@ -133,7 +134,7 @@ describe('the counts on the entries', () => {
 
   it('does not count the request of this browser itself among those waiting to be approved', async () => {
     // This browser is added in one org of two, so its request to be added in the other is still waiting, and is not one for this browser to approve.
-    const node = createTestNode({ moreOrgs: true })
+    const node = createMockNode({ moreOrgs: true, deviceOrgs: ['acme', 'lab'], devices: [{ id: TEST_DEVICE_ID, label: 'Browser', publicKey: TEST_DEVICE.publicKey, in: ['acme'] }] })
     renderApp({ path: '/org', node, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await screen.findByRole('heading', { level: 1, name: 'Units' })
