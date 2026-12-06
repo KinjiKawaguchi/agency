@@ -118,8 +118,9 @@ pub trait ConversationStore {
         team: &Id,
         records: &[crate::conversations::ConversationRecord],
     ) -> Result<()>;
-    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`).
-    fn conversation_reads(&self) -> Option<crate::conversations::ConversationReads>;
+    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`). A file that
+    /// is there and cannot be read or parsed is an error that names it, never `None`, so that nothing writes over it.
+    fn conversation_reads(&self) -> Result<Option<crate::conversations::ConversationReads>>;
     fn save_conversation_reads(
         &self,
         reads: &crate::conversations::ConversationReads,
