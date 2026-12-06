@@ -7,7 +7,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -260,6 +260,17 @@ async function setUp(node: TestNode, steps: () => Promise<void>): Promise<TestNo
     await node.stop()
     throw error
   }
+}
+
+/**
+ * Has the browser ask the node to add it, and gives the pairing code the page shows. The code is drawn from the browser's own key, so it is on the page before the node has
+ * the request: `agency device-add` run on seeing it can find no device waiting. The page says it waits for approval only once the node's list holds the request, so the
+ * code is read after that.
+ */
+export async function askToBeAdded(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Add this device' }).click()
+  await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
+  return (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
 }
 
 /**
