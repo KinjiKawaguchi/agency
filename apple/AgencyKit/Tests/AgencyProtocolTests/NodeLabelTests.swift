@@ -97,33 +97,54 @@ struct NodeLabelTests {
             self = try JSONDecoder().decode(SharedSet.self, from: Data(contentsOf: url.appendingPathComponent("testdata/label-hidden-chars.json")))
         }
 
-        func isListed(_ value: UInt32) -> Bool {
-            hidden.contains { UInt32($0[0], radix: 16)! <= value && value <= UInt32($0[1], radix: 16)! }
+        /// The ranges of `hidden` and the code points of `textKeeps` as numbers, read once: the tests ask about every code point, and reading the hex text of each range for
+        /// each of them is most of the time they take.
+        struct Numbers {
+            let ranges: [ClosedRange<UInt32>]
+            let textKeeps: Set<UInt32>
         }
 
-        /// Whether a text hides it: what `hidden` lists, but what `textKeeps` names.
-        func isListedInText(_ value: UInt32) -> Bool {
-            isListed(value) && !textKeeps.contains { UInt32($0, radix: 16)! == value }
+        func numbers() throws -> Numbers {
+            func number(_ hex: String) throws -> UInt32 {
+                guard let value = UInt32(hex, radix: 16) else { throw CocoaError(.fileReadCorruptFile) }
+                return value
+            }
+            return try Numbers(ranges: hidden.map { try number($0[0])...number($0[1]) }, textKeeps: Set(textKeeps.map(number)))
         }
+    }
+
+    private static let allScalars: [Unicode.Scalar] = (UInt32(0)...0x10FFFF).compactMap { Unicode.Scalar($0) }
+
+    /// The code points, in U+ form, at which `isHidden` does not say what the shared file says; empty when it does for every one.
+    private static func disagreements(_ isHidden: (Unicode.Scalar) -> Bool, expected: (UInt32) -> Bool) -> [String] {
+        allScalars.filter { isHidden($0) != expected($0.value) }.map { "U+" + String($0.value, radix: 16, uppercase: true) }
     }
 
     @Test("every code point is hidden exactly when the shared file says it is, so that the set cannot drift from the node's and the web's")
     func theSharedSet() throws {
         let shared = try SharedSet()
         #expect(shared.mark == "?" && shared.hidden.count >= 9)
-        for value in UInt32(0)...0x10FFFF where !(0xD800...0xDFFF).contains(value) {
-            #expect(NodeLabel.isHidden(Unicode.Scalar(value)!) == shared.isListed(value), Comment(rawValue: "U+\(String(value, radix: 16, uppercase: true))"))
-        }
+        let numbers = try shared.numbers()
+        let wrong = Self.disagreements(NodeLabel.isHidden) { value in numbers.ranges.contains { $0.contains(value) } }
+        #expect(wrong.isEmpty, Comment(rawValue: wrong.prefix(8).joined(separator: ", ") + " (\(wrong.count))"))
     }
 
     @Test("a text hides exactly what the shared file's `hidden` lists except what its `textKeeps` names, for every code point, and its text cases come out as the file says")
     func theTextSet() throws {
         let shared = try SharedSet()
         #expect(Set(shared.textKeeps) == ["0009", "000A", "000D"] && shared.textCases.count >= 8)
-        for value in UInt32(0)...0x10FFFF where !(0xD800...0xDFFF).contains(value) {
-            #expect(NodeLabel.isHiddenInText(Unicode.Scalar(value)!) == shared.isListedInText(value), Comment(rawValue: "U+\(String(value, radix: 16, uppercase: true))"))
-        }
+        let numbers = try shared.numbers()
+        let wrong = Self.disagreements(NodeLabel.isHiddenInText) { value in numbers.ranges.contains { $0.contains(value) } && !numbers.textKeeps.contains(value) }
+        #expect(wrong.isEmpty, Comment(rawValue: wrong.prefix(8).joined(separator: ", ") + " (\(wrong.count))"))
         for one in shared.textCases { #expect(NodeLabel.shownText(one.text) == one.printable, Comment(rawValue: one.text)) }
+    }
+
+    @Test("the comparison against the shared file names each code point on which the two disagree, in both directions, and none when they agree")
+    func comparison() {
+        #expect(Self.disagreements({ $0.value == 0x41 }, expected: { $0 == 0x42 }) == ["U+41", "U+42"])
+        #expect(Self.disagreements({ $0.value == 0x41 }, expected: { $0 == 0x41 }).isEmpty)
+        #expect(Self.disagreements({ _ in true }, expected: { _ in false }).count == Self.allScalars.count)
+        #expect(Self.allScalars.count == 0x110000 - 0x800, "every code point but the surrogates")
     }
 
     @Test("the text wrappers show a decoded text and a set one, and keep a missing one missing")

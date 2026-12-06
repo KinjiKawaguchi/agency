@@ -56,7 +56,7 @@ struct InboxWordsTieTests {
             ("confirm.label", [], I.confirmLabel), ("confirm.title", [], I.confirmTitle), ("confirm.commentOnly", [], I.commentOnly), ("confirm.chose", ["Yes"], I.chose("Yes")),
             ("confirm.note", ["Thanks"], I.note("Thanks")), ("confirm.skip", [], I.confirmSkip), ("confirm.send", [], I.confirmSend), ("confirm.cancel", [], I.confirmCancel),
             ("decided.failed", [], I.decidedFailed), ("decided.resend", [], I.resend), ("decided.discard", [], I.discard),
-            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote),
+            ("decided.refusedLead", [], I.decidedRefused), ("decided.discardNote", [], I.discardNote), ("decided.signInEnded", [], I.decidedSignInEnded),
             // A decision being tried again says when the next try is, in the words of a message kept on the device (the same sentence in the Talk outbox).
             ("decided.retryingAt", ["5 分後"], Ja.Talk.Kept.retrying(nextInSeconds: 300)), ("decided.retryingNow", [], Ja.Talk.Kept.retrying(nextInSeconds: 0)),
             ("explanation.background", [], I.explanationBackground), ("explanation.about", [], I.explanationAbout), ("explanation.whyNow", [], I.explanationWhyNow),
@@ -109,6 +109,12 @@ struct InboxWordsTieTests {
         #expect(words.text("typed", "7") == "wait ${retry === null ? 'soon' : `at 7`}", "a hole of code is kept as written, with the name filled where it stands")
         #expect(words.text("quoted-key") == "plain" && words.text("last") == "end", "what follows is read")
         #expect(words.text("bare", "Lead") == "Lead", "a word that is only its parameter")
+    }
+
+    @Test("the line of a refusal the team's node made later is the desk's own word")
+    func teamRefusal() throws {
+        let web = try #require(try WebWords.named("desk").text("recent.refusedDetail", "not yours to decide"))
+        #expect(Ja.Recent.refusedDetail("not yours to decide") == web)
     }
 
     @Test("the confirmation's hint is the web's with Face ID where the web says the browser, the one difference of the words")
