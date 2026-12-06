@@ -1,9 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { ConversationAnswer, ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { conversationQuery, conversationsQuery } from '../api/queries'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
+import { useReadParts } from '../reading/useReadParts'
 import { useTalkAccess } from '../talk/useTalkAccess'
 import { conversationsEnded, conversationsToRead, type WantedConversation } from './readings'
 
@@ -29,26 +31,23 @@ export function useConversationReadings(isOn: boolean, onScreen: WantedConversat
   const client = useQueryClient()
   const talk = useTalkAccess()
   const isTalk = talk.status === 'available'
-  const list = useQuery({ ...conversationsQuery(api), enabled: isTalk, refetchInterval: CONVERSATIONS_MS, refetchIntervalInBackground: isOn })
+  const list = completeOf(useRead({ ...conversationsQuery(api), enabled: isTalk, refetchInterval: CONVERSATIONS_MS, refetchIntervalInBackground: isOn }))
   const before = useRef<ConversationListAnswer | undefined>(undefined)
   // stand-in-ok(device): which conversations this page reads once more, a state of the page itself and not a node's value
   const [ended, setEnded] = useState<readonly Ended[]>([])
 
   useEffect(() => {
-    const stopped = conversationsEnded(before.current, list.data)
-    before.current = list.data
+    const stopped = conversationsEnded(before.current, list)
+    before.current = list
     if (stopped.length === 0) return
     const since = Date.now()
     setEnded((now) => [...now.filter((one) => !stopped.some((other) => isSame(one.one, other))), ...stopped.map((one) => ({ one, since }))])
     // Read again now, and not at the next turn of the poll: a read that is in flight began before the list changed, and is cancelled for this one.
     for (const one of stopped) void client.refetchQueries({ queryKey: conversationQuery(api, one.org, one.team, one.talkWith).queryKey, exact: true })
-  }, [list.data, client, api])
+  }, [list, client, api])
 
-  const wanted = isTalk ? conversationsToRead(list.data, onScreen, ended.map((one) => one.one)) : []
-  const results = useQueries({
-    queries: wanted.map((one) => ({ ...conversationQuery(api, one.org, one.team, one.talkWith), refetchInterval: AWAITING_MS, refetchIntervalInBackground: isOn })),
-    combine: (all) => all.map((one) => ({ data: one.data, answeredAt: Math.max(one.dataUpdatedAt, one.errorUpdatedAt) })),
-  })
+  const wanted = isTalk ? conversationsToRead(list, onScreen, ended.map((one) => one.one)) : []
+  const results = useReadParts(wanted.map((one) => ({ ...conversationQuery(api, one.org, one.team, one.talkWith), refetchInterval: AWAITING_MS, refetchIntervalInBackground: isOn })))
 
   // A conversation that stopped awaiting is let go once a read that began after it stopped has answered, whether it read or failed.
   useEffect(() => {
@@ -57,5 +56,5 @@ export function useConversationReadings(isOn: boolean, onScreen: WantedConversat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results])
 
-  return { wanted, answers: results.map((one) => one.data) }
+  return { wanted, answers: results.map((one) => completeOf(one.reading)) }
 }

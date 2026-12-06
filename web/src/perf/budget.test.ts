@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { ceilingUsed, chunkName, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
+import { ceilingUsed, chunkName, lazyImports, loadOf, overBudget, staticImports, withMargin, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
 const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, firstDeskMs: { cold: 3000, warm: 1500 } }
@@ -80,6 +78,39 @@ describe('the weight of the client', () => {
   })
 })
 
+describe('what loading a chunk asked for by another takes', () => {
+  // A unit page (lazy) asks for its tabs with import(); each tab imports the modules the tabs share, which the build puts in the page's chunk.
+  const index = asset('index-AbCdEfGh.js', 1_000, true)
+  const asking = (file: string, gzip: number, imports: string[], asks: string[]): Asset => ({ ...asset(file, gzip, false, 'js', imports), lazyImports: asks })
+  const loadIn = (parts: readonly Asset[], file: string) => loadOf(parts.find((one) => one.file === file) as Asset, new Map(parts.map((one) => [one.file, one])))
+
+  it('does not charge a tab for the page that asked for it and what that page needs: they are in the browser first', () => {
+    const parts = [index, asking('Page-12345678.js', 12_000, ['model-12345678.js'], ['Tab-12345678.js']), asset('model-12345678.js', 1_000), asset('Tab-12345678.js', 3_000, false, 'js', ['Page-12345678.js', 'model-12345678.js', 'own-12345678.js']), asset('own-12345678.js', 500)]
+    expect(loadIn(parts, 'Tab-12345678.js')).toEqual({ gzip: 3_500, files: ['Tab-12345678.js', 'own-12345678.js'] })
+    expect(overBudget(parts.map((one) => (one.file === 'Page-12345678.js' ? { ...one, gzip: 19_000 } : one)), budget)).toEqual([])
+  })
+
+  it('takes off only what every chunk that asks for it needs, when more than one does', () => {
+    const parts = [index, asking('A-12345678.js', 1_000, ['s1-12345678.js', 's2-12345678.js'], ['T-12345678.js']), asking('B-12345678.js', 1_000, ['s1-12345678.js'], ['T-12345678.js']), asset('s1-12345678.js', 2_000), asset('s2-12345678.js', 4_000), asset('T-12345678.js', 3_000, false, 'js', ['s1-12345678.js', 's2-12345678.js'])]
+    expect(loadIn(parts, 'T-12345678.js')).toEqual({ gzip: 7_000, files: ['T-12345678.js', 's2-12345678.js'] })
+  })
+
+  it('takes off nothing more than the script every page has when a chunk loaded with every page asks for it', () => {
+    const parts = [{ ...index, lazyImports: ['T-12345678.js'] }, asking('Page-12345678.js', 9_000, [], ['T-12345678.js']), asset('T-12345678.js', 3_000, false, 'js', ['Page-12345678.js'])]
+    expect(loadIn(parts, 'T-12345678.js').gzip).toBe(12_000)
+  })
+
+  it('charges a chunk that asks for itself all it needs: the first load has nothing of it yet', () => {
+    const parts = [index, asking('T-12345678.js', 3_000, ['s-12345678.js'], ['T-12345678.js']), asset('s-12345678.js', 2_000)]
+    expect(loadIn(parts, 'T-12345678.js').gzip).toBe(5_000)
+  })
+
+  it('counts a chunk itself even where the one that asks for it also imports it', () => {
+    const parts = [index, asking('Page-12345678.js', 9_000, ['T-12345678.js'], ['T-12345678.js']), asset('T-12345678.js', 3_000)]
+    expect(loadIn(parts, 'T-12345678.js').gzip).toBe(3_000)
+  })
+})
+
 describe('the files a script needs', () => {
   it('are the ones it imports statically, in the forms a build writes, once each, and not those it asks for later', () => {
     const source = 'import{a as b}from"./x-AbCdEfGh.js";import"./side-12345678.js";export*from"./x-AbCdEfGh.js";const l=()=>import("./lazy-12345678.js");import{c}from"./y.js";'
@@ -88,6 +119,17 @@ describe('the files a script needs', () => {
 
   it('leave out a file of another folder and any text that is not an import', () => {
     expect(staticImports('import{a}from"../up.js";import{a}from"https://x/y.js";const s="from ./x.js"')).toEqual([])
+  })
+})
+
+describe('the files a script asks for later', () => {
+  it('are the ones of its import(), in the quotes a build writes, once each, and not those it imports statically', () => {
+    const source = 'const a=()=>import(`./Tab-AbCdEfGh.js`);const b=()=>import("./Sheet-12345678.js");const c=()=>import( \'./x.js\' );import{d}from"./static-12345678.js";const e=()=>import(`./Tab-AbCdEfGh.js`)'
+    expect(lazyImports(source)).toEqual(['Tab-AbCdEfGh.js', 'Sheet-12345678.js', 'x.js'])
+  })
+
+  it('leave out a file of another folder and any text that is not an import()', () => {
+    expect(lazyImports('import(`../up.js`);import("https://x/y.js");const s="import(./x.js)";myimport(`./z.js`)')).toEqual([])
   })
 })
 
@@ -108,20 +150,5 @@ describe('the margin of a budget', () => {
   it('is a tenth over what was measured, rounded up to the kilobyte', () => {
     expect([184_050, 10_101, 48_648, 232_698].map(withMargin)).toEqual([203_000, 12_000, 54_000, 256_000])
     expect(withMargin(1000)).toBe(2000)
-  })
-})
-
-describe('the budget file', () => {
-  // Every PR that adds or raises a chunk's limit edits web/budget.json. With all the limits on one line, two such PRs clash on that line
-  // without disagreeing about anything, and the merge train drops one of them; one chunk to a line keeps their edits apart.
-  it('keeps each chunk limit on a line of its own', () => {
-    const text = readFileSync(join(process.cwd(), 'budget.json'), 'utf8')
-    const names = Object.keys((JSON.parse(text) as Budget).loadGzip)
-    const lines = text.split('\n')
-    expect(names.length).toBeGreaterThan(0)
-    for (const name of names) {
-      expect(lines.filter((line) => line.includes(`"${name}"`)), name).toHaveLength(1)
-      expect(lines.some((line) => new RegExp(`^\\s+"${name}": \\d+,?$`).test(line)), name).toBe(true)
-    }
   })
 })

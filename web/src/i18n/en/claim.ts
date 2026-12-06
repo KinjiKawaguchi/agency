@@ -1,5 +1,8 @@
 // Claiming a seat from a link.
 
+/** A sentence as it is drawn: plain text, and the names in it in bold. The order of the pieces is the language's own. */
+export type SentencePart = string | { strong: string }
+
 export const claim = {
   brand: 'Agency',
   title: 'Take your seat',
@@ -7,13 +10,14 @@ export const claim = {
   noCode: 'This page needs the link you were sent. Open that link again.',
   unsupported: 'This browser cannot make the key your decisions are signed with. Use a current Chrome, Edge, Firefox, or Safari, over https.',
   keyFailed: (reason: string) => `The key of this browser could not be made: ${reason}`,
-  waitingTitle: 'Check this code with the person who invited you',
-  waitingLead: (seat: string, org: string) => `You asked to take “${seat}” in ${org}. Read the code below to the person who invited you. When it matches the one they see, they confirm it, and this page goes on by itself.`,
+  waitingTitle: 'Tell this code to the person who invited you',
+  waitingSeat: (seat: string, org: string): SentencePart[] => ['You are taking “', { strong: seat }, '” in ', { strong: org }],
+  waitingGoesOn: 'This page moves on by itself once they confirm',
   codeLabel: 'Pairing code of this browser',
   compare: 'If the code they see differs in any character, stop: close this page and tell them.',
   inTitle: 'You’re in',
-  inLead: (seat: string, org: string) => `You now take “${seat}” in ${org}. Your decisions are signed with the key of this browser.`,
-  toDesk: 'Open what waits for you',
+  inLead: (seat: string, org: string): SentencePart[] => ['You now take “', { strong: seat }, '” in ', { strong: org }, '. Your decisions are signed with the key of this browser.'],
+  toDesk: 'Open Decisions',
   problems: {
     unknown: 'This link is not valid, or it was already used. Ask the person who invited you for a new one.',
     expired: 'This link has expired. Ask the person who invited you for a new one.',

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 // A message the home node has not taken an hour after it was written: the conversation and the tray say that the node cannot be reached, with the owner's words.
 
@@ -43,7 +43,7 @@ for (const lang of ['en', 'ja'] as const) {
         await expect(page.locator('.tray')).toContainText(lang === 'en' ? 'Not sent' : '送れませんでした')
         await expect(page.locator('.tray')).not.toContainText(lang === 'en' ? 'cannot be reached' : '届きません')
         expect(await pageScrollsSideways(page)).toBe(false)
-        await page.screenshot({ path: `${DIRECTORY}/talk-give-up-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled' })
+        await screenshot(page, { path: `${DIRECTORY}/talk-give-up-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled' })
       })
     }
   }
