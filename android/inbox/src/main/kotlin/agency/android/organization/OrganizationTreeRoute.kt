@@ -13,8 +13,14 @@ internal data class OrganizationTreeSource(val organizations: List<OrganizationR
 /** Each admitted client owns its read scope. Cancellation prevents an old account's completion from being drawn. */
 @Composable
 fun OrganizationTreeRoute(client: NodeClient, onSelect: (String, String) -> Unit) {
-    key(client) {
-        OrganizationTreeRouteContent({ client.organizations().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect)
+    OrganizationTreeRoute(client, client::organizations, onSelect)
+}
+
+/** The host changes session when its admission is replaced or disconnected. */
+@Composable
+fun OrganizationTreeRoute(session: Any, load: () -> Organizations, onSelect: (String, String) -> Unit) {
+    key(session) {
+        OrganizationTreeRouteContent({ load().let { OrganizationTreeSource(it.organizations, it::chart) } }, onSelect)
     }
 }
 
