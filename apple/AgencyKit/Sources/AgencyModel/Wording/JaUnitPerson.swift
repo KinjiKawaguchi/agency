@@ -28,6 +28,17 @@ extension Ja {
             return "\(kind) · \(word(head.word))\(since)"
         }
 
+        /// `held` of the web's `unitPerson`: the tasks a member holds.
+        public enum Held {
+            public static let title = "抱えているタスク"
+            public static let empty = "作業中、リリース待ち、次にやるタスクは、ありません。"
+            public static let noProject = "プロジェクトなし"
+            public static func backlog(_ count: Int, _ team: String) -> String { "\(team) のバックログで \(count) 件を見る" }
+            public static let unnamed = "どのチームにもこのエージェントの名前がないため、タスクを探せません。"
+            public static let unnamedMember = "どのチームにもこのメンバーの名前がないため、タスクを探せません。"
+            public static func unread(_ teams: [String]) -> String { "\(teams.joined(separator: "、")) を読めませんでした。そこで抱えているものは分かりません。" }
+        }
+
         /// `now` of the web's `unitPerson`: what a member is doing now, and for the viewer's own page what waits for their answer.
         public enum Now {
             public static let title = "いまやっていること"

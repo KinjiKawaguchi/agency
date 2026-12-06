@@ -230,13 +230,13 @@ class WhichJobsAreJudged(unittest.TestCase):
 
 class ReleaseJobs(unittest.TestCase):
     def test_the_release_and_publish_jobs_stay_hosted(self) -> None:
-        for name, job_id in (('android-release.yml', 'build'), ('desktop-release.yml', 'crate'), ('desktop-release.yml', 'sign-windows'), ('android-release.yaml', 'build'),
-                             ('android-play-internal.yml', 'verify'), ('repo.yml', 'release-snapshot'), ('sbom.yml', 'sbom'), ('resolve-ref.yml', 'any'),
+        for name, job_id in (('release-android.yml', 'build'), ('release-desktop.yml', 'crate'), ('release-desktop.yml', 'sign-windows'), ('release-android.yaml', 'build'),
+                             ('android-play-internal.yml', 'verify'), ('repo.yml', 'release-snapshot'), ('release-sbom.yml', 'sbom'), ('release-resolve-ref.yml', 'any'),
                              ('release-snapshot.yml', 'any')):
             self.assertEqual(len(problems({name: doc('push', {job_id: job()})})), 1, (name, job_id))
 
     def test_other_jobs_of_those_workflows_and_the_same_job_id_elsewhere_are_not_named(self) -> None:
-        self.assertEqual(problems({'android-release.yml': doc('push', {'other': job()})}), [])
+        self.assertEqual(problems({'release-android.yml': doc('push', {'other': job()})}), [])
         self.assertEqual(problems({'other.yml': doc('push', {'build': job()})}), [])
 
 

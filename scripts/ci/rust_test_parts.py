@@ -4,12 +4,13 @@
     rust_test_parts.py <part>      the arguments of `cargo nextest run` for that part, 1 to PARTS, on one line
     rust_test_parts.py check       compares the test targets read here with `cargo metadata` (needs cargo), and exits 1 if they differ
 
-A part builds only the test binaries it runs: the build, not the run, is most of the tests' time (264 binaries, 189 of them agency-node's, each
-linking the whole node), and nextest's `--partition` would build every binary in every part. So the parts are made of cargo's own target
-selection:
+A part builds only the test binaries it runs: the build, not the run, is most of the tests' time (each binary of agency-node links the whole node),
+and nextest's `--partition` would build every binary in every part. So the parts are made of cargo's own target selection:
 
 - part 1 is the unit tests of every crate (`--lib --bins`) and every test target of the crates other than agency-node;
-- the test targets of agency-node go to parts 2 to PARTS in turn, by name.
+- the test targets of agency-node go to parts 2 to PARTS in turn, by name. They are three binaries, `node_0` to `node_2`, each holding the test files
+  whose names hash to it (the crate agency-node-test-list, which pins a file to a part where the hash puts a very slow test in the part that ends
+  last), and the few files that need a process of their own (`[[test]]` in agency-node's Cargo.toml).
 
 A test target is chosen by its name (`--test NAME`), which selects it in every crate of the workspace that has one: a name two crates share is in one
 part, with both of its binaries. The targets are read from the manifests and the `tests` folders by cargo's rules, so the script needs no
