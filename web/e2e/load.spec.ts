@@ -7,6 +7,12 @@ import { resetNode } from './helpers'
 // means the same on every run: headless Chromium with the processor slowed 4 times (a phone is not a laptop), the node on this
 // machine (the network is not what is measured), the median of 5 loads. Cold is a browser that has never seen the page; warm is the
 // same browser loading it again, with whatever it kept. The budget is in web/budget/, with the sizes of the bundle.
+//
+// The limit is a percent of the time a fixed piece of script work takes in the same run (`referenceMs`), not milliseconds: a shared runner is
+// two times faster or slower from one run to the next (CI read 163 to 330 ms for the reference work in five runs, and 525 to 905 ms for the
+// first desk cold), and a limit in milliseconds then fails for the runner and not for the client. Part of the first desk does not follow the
+// processor (a line through ten readings has about 230 ms cold that does not move with the reference work, of the 525 to 905), which is why the percent is higher on a fast runner (cold 322 to 328) than on a slow one
+// (249 to 283); the limits are set above the fast runner's, with the room the first ones had.
 const RUNS = 5
 const SLOWDOWN = 4
 

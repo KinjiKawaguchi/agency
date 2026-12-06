@@ -75,7 +75,7 @@ The build prints a note for each ceiling with less than 1 kB of room left (all t
 
 Two pull requests that each pass cannot fail together on the growth, because each is judged by what it adds to its own base. Many that pass add up to a ceiling, and the check of the pull request that crosses it names which ceiling and by how much; the answer is a cut or a pull request that raises the ceiling on purpose, not a number edited in passing.
 
-Each limit is a file of its own holding one whole number (`28500`), and `firstDeskColdMs.json` and `firstDeskWarmMs.json` hold the first desk's milliseconds (`e2e/load.spec.ts`). Two pull requests that raise different limits edit different files, so git merges them without a conflict; `src/perf/budgetMerge.test.ts` merges every pair of limits to show it. A file that is no limit, a number that is not whole, and a missing limit fail the build with the file named.
+Each limit is a file of its own holding one whole number (`28500`), and `firstDeskColdPercentOfReference.json` and `firstDeskWarmPercentOfReference.json` hold the first desk's time as a percent of the time a fixed piece of script work takes in the same run (`e2e/load.spec.ts`), so that a slow or busy runner, which slows both, does not move it. Two pull requests that raise different limits edit different files, so git merges them without a conflict; `src/perf/budgetMerge.test.ts` merges every pair of limits to show it. A file that is no limit, a number that is not whole, and a missing limit fail the build with the file named.
 
 ## End-to-end tests
 
