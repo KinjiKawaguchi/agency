@@ -24,12 +24,38 @@ jobs:
     # unless no test is near any of them: then it is every test that reaches them, which can be half the suite and takes minutes on a busy runner.
     timeout-minutes: 30
     steps:
+      # The three runners of the mutation jobs are shared by every pull request's shards, and on the day of a big change a shard waits in the queue for an hour or more:
+      # one that starts for a pull request that has been closed or merged meanwhile, or whose head has moved on, ends here in seconds, and the steps below, which
+      # read `go`, do not run. An answer that cannot be read runs the job (tests: test_mutants_wanted.py).
+      - name: Is the pull request still open on this commit
+        id: wanted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PULL: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          go=true
+          if [ -n "${PULL}" ]; then
+            now="$(curl -fsS --max-time 20 -H "Authorization: Bearer ${GH_TOKEN}" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/${REPO}/pulls/${PULL}" \
+              | python3 -I -c 'import json, sys; pull = json.load(sys.stdin); print(pull["state"], pull["head"]["sha"])')" || now=''
+            state="${now%% *}"
+            head="${now##* }"
+            if [ -n "${now}" ] && { [ "${state}" != open ] || [ "${head}" != "${HEAD_SHA}" ]; }; then
+              go=false
+              printf 'This run is for %s of pull request #%s, which is %s at %s now: there is nothing to judge.\n' "${HEAD_SHA:0:9}" "${PULL}" "${state}" "${head:0:9}" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "go=${go}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.wanted.outputs.go == 'true' }}
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-web
+        if: ${{ steps.wanted.outputs.go == 'true' }}
       - name: Put the changed lines wrong, one at a time
+        if: ${{ steps.wanted.outputs.go == 'true' }}
         working-directory: web
         env:
           MUTATION_BASE: origin/${{ github.base_ref || github.event.repository.default_branch }}

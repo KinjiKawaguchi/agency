@@ -40,6 +40,12 @@ extension Ja {
         /// The head of the list: the search and the choice of teams, what is counted, and the chips that take them off.
         public enum Head {
             public static let searchHint = "名前とチーム"
+            /// With the node's search the messages are searched as well.
+            public static let searchHintNode = "名前、チーム、メッセージ"
+            public static let searching = "検索しています…"
+            public static func searchFailed(_ reason: String) -> String { "検索できませんでした: \(reason)" }
+            public static let searchBefore = "下は検索前の一覧です。"
+            public static let searchAgain = "もう一度読み込む"
             public static let teams = "チーム"
             public static func agents(_ shown: Int) -> String { "\(JaFormat.integer(shown)) 体" }
             public static func waiting(_ shown: Int) -> String { "返信を待っている会話 \(JaFormat.integer(shown)) 件" }

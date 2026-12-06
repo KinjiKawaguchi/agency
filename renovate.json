@@ -54,6 +54,17 @@
       "enabled": false
     },
     {
+      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2680 (and agency#2541 for the Compose BOM) for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
+      "matchPackageNames": [
+        "androidx.lifecycle:**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The Robolectric android-all-instrumented jar follows the Robolectric release SDK table; do not offer it alone, because its version and checksum pin must change with a compatible Robolectric bump.",
       "matchPackageNames": [
         "org.robolectric:android-all-instrumented"
@@ -69,6 +80,15 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "The Kotlin Gradle plugins (android, jvm, compose, serialization, and the Kotlin Gradle plugin itself) are released together at one version: one pull request moves them all, so the four lines in android/build.gradle.kts never differ. The kotlinx libraries have their own versions and are not in it.",
+      "matchPackageNames": [
+        "org.jetbrains.kotlin.**",
+        "org.jetbrains.kotlin:kotlin-gradle-plugin"
+      ],
+      "groupName": "Kotlin Gradle plugins",
+      "groupSlug": "kotlin"
     },
     {
       "description": "A patch or minor update merges when the required checks pass. The rules below that say otherwise (a crate before 1.0, the web build tools, the release actions) come later and win.",

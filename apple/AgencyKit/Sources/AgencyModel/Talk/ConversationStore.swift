@@ -187,6 +187,9 @@ public final class ConversationStore {
         (answer?.entries ?? []).map { ThreadEntry(content: .item($0)) } + keptMessages.map { ThreadEntry(content: .kept($0)) }
     }
 
+    /// The id of the newest entry the node holds, which a read mark names (never a message that is only kept on this device: the node does not have it).
+    public var newestHeldEntryID: String? { answer?.entries.last?.id }
+
     /// How many of the newest entries show before the owner asks for the earlier ones.
     public static let shownAtFirst = 8
 

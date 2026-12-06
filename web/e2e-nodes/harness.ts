@@ -108,7 +108,12 @@ export class TestNode {
    * stopped and its directories removed before this throws: no test receives it, so nothing else would stop it.
    */
   async serve(answerWithinMs = 20_000): Promise<void> {
-    const child = spawn(agencyBinary(), ['serve', '--dir', this.dir], { stdio: ['ignore', 'pipe', 'pipe'], env: this.env })
+    // Through the guard, which stops the node when this process is gone, however it ended; its own process group, so that one kill reaches both.
+    const child = spawn(process.execPath, [join(here, 'serve-guard.mjs'), String(process.pid), this.root, agencyBinary(), 'serve', '--dir', this.dir], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: this.env,
+      detached: true,
+    })
     child.stdout.on('data', (chunk) => (this.output += String(chunk)))
     child.stderr.on('data', (chunk) => (this.output += String(chunk)))
     this.serving = child
@@ -128,14 +133,15 @@ export class TestNode {
 
   /**
    * Stops the node and removes its directories; what it printed is kept for a failure to show. A node that does not stop within a few seconds of
-   * the interrupt is killed.
+   * the interrupt is killed. (A test process that never gets here leaves the stopping to the guard `serve` starts the node through.)
    */
   async stop(): Promise<string> {
     const child = this.serving
     if (child !== undefined && child.exitCode === null && child.signalCode === null) {
       const exited = new Promise((done) => child.once('exit', done))
       child.kill('SIGINT')
-      const killer = setTimeout(() => child.kill('SIGKILL'), STOP_WITHIN_MS)
+      // The guard passes the interrupt on and kills the node itself after its own few seconds; this is for a guard that does not answer, and takes the node with it.
+      const killer = setTimeout(() => killGroup(child), STOP_WITHIN_MS)
       await exited
       clearTimeout(killer)
     }
@@ -170,6 +176,16 @@ export class TestNode {
     const config = JSON.parse(readFileSync(path, 'utf8')) as { teams: Array<{ org: string; team: string; talk?: unknown }> }
     const teams = config.teams.map((one) => (one.org === org && one.team === team ? { ...one, talk: { custody } } : one))
     writeFileSync(path, JSON.stringify({ ...config, teams }, null, 2))
+  }
+}
+
+/** Kills the process and what it started, which are in one group (a process started `detached`). */
+function killGroup(child: ChildProcess): void {
+  try {
+    if (child.pid === undefined) child.kill('SIGKILL')
+    else process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    // It has gone already.
   }
 }
 

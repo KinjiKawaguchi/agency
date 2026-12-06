@@ -73,7 +73,8 @@ export function InboxTop({ me, froms, conditions, onChange, shownCount, allCount
               {text.applied.clear}
             </button>
           ) : null}
-          <span className="inbox-results" role="status">
+          {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
+          <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
             {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
           </span>
         </div>

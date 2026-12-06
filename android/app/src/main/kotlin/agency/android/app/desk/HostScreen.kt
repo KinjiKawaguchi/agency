@@ -51,7 +51,7 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
 
 @Composable
 private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Boolean, modifier: Modifier) {
-    val snapshot = (state.read as? InboxRead.Ready)?.snapshot
+    val snapshot = state.read.snapshotSoFar()
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
     val item = entry?.request?.let { request ->

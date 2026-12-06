@@ -42,7 +42,10 @@ class TheWorkflows(unittest.TestCase):
             if path.parent.name == 'cache-on-main':
                 continue
             with self.subTest(path.name):
-                self.assertNotRegex(path.read_text(), r'uses: actions/cache(/restore|/save)?@')
+                self.assertNotRegex(path.read_text(), r'uses: actions/cache(/save)?@')
+                # A step that only restores saves nothing; it is pinned to the commit cache-on-main restores with (test_compose_inbox_native.py reads what it restores).
+                for pin in re.findall(r'uses: actions/cache/restore@(\S+)', path.read_text()):
+                    self.assertEqual(pin, ACTION['runs']['steps'][1]['uses'].split('@')[1])
 
     def test_the_android_jobs_cache_the_directory_cargo_builds_into(self) -> None:
         checkout, runner_temp = '/work/repo/repo', '/work/_temp'
@@ -128,7 +131,7 @@ class NoCacheIsSavedFromAPullRequestRef(unittest.TestCase):
 
     def test_the_gradle_jobs_restore_a_cache_that_main_saves(self) -> None:
         steps = steps_of(yaml.safe_load((WORKFLOWS / 'android-client.yml').read_text()))
-        self.assertEqual([step['uses'] for step in steps if step.get('uses', '').startswith('./.github/actions/cache-on-main')], ['./.github/actions/cache-on-main'])
+        self.assertEqual([step['uses'] for step in steps if step.get('uses', '').startswith('./.github/actions/cache-on-main')], ['./.github/actions/cache-on-main'] * 2, 'the dependencies and the wrapper')
         self.assertEqual([step for step in steps if 'cache' in (step.get('with') or {})], [], 'setup-java keeps no cache of its own')
 
 

@@ -13,7 +13,7 @@ use crate::unseen;
 use crate::views;
 use agency_proto::clock::Duration;
 use agency_proto::conversation::RuntimeMessage;
-use agency_proto::org::{printable, Person, SignedOrg};
+use agency_proto::org::{printable, OrgDefinition, Person, SignedOrg};
 use agency_proto::view::PersonKind;
 use agency_proto::{Custody, Id, Kind, Message, Signed, Timestamp};
 
@@ -114,7 +114,7 @@ fn checked(
         return Err(Error::bad_request(refusal::NOT_FRESH));
     }
     check_owner(&hosted, &person.id)?;
-    check_custody(&hosted, custody)?;
+    check_custody(&hosted, &doc.body, custody)?;
     Ok((hosted, doc, person))
 }
 
@@ -150,10 +150,11 @@ fn signer<'a>(
     }
 }
 
-/// Only a device whose key is kept as the team takes (`talk.custody`, the hardware only by default) writes to its
-/// agents: no key a file holds, whoever's it is. The owner is told why, so they write from a device that may.
-fn check_custody(hosted: &HostedTeam, custody: Custody) -> Result<()> {
-    let taken = hosted.talk_custody().map_err(|why| {
+/// Only a device whose key is kept as the team takes (`talk.custody`, the org's definition's when it sets it, the
+/// hardware only by default) writes to its agents: no key a file holds, whoever's it is. The owner is told why, so they
+/// write from a device that may. The definition is read at each message, so a change of it needs no restart.
+fn check_custody(hosted: &HostedTeam, definition: &OrgDefinition, custody: Custody) -> Result<()> {
+    let taken = hosted.talk_custody(Some(definition)).map_err(|why| {
         Error::new(
             ErrorKind::Forbidden,
             format!("{}: {why}", refusal::TAKES_NONE),

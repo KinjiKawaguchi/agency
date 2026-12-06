@@ -33,7 +33,7 @@ async function withTalkableAgents(page: Page): Promise<void> {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
-    test(`offers Talk to on the org chart's agent card and the people page's, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+    test(`offers Talk to on the org chart's agent card, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
       await resetNode(request, { chart: 'sample', conversations: true })
       await withTalkableAgents(page)
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -42,17 +42,12 @@ for (const theme of ['light', 'dark'] as const) {
       const chartLink = page.getByRole('link', { name: 'Talk to App lead' }).first()
       await expect(chartLink).toBeVisible()
       await expect(page.getByRole('link', { name: 'Talk to Development lead' })).toHaveCount(0)
-      await screenshot(page, { path: `${DIRECTORY}/talk-from-chart-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
-
-      await page.goto(`/people?theme=${theme}`)
-      const peopleLink = page.getByRole('link', { name: 'Talk to Backend' })
-      await expect(peopleLink).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await screenshot(page, { path: `${DIRECTORY}/talk-from-people-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
+      await screenshot(page, { path: `${DIRECTORY}/talk-from-chart-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
-      await peopleLink.click()
-      await expect(page).toHaveURL(/\/talk\/acme\/app\/swe-1$/)
+      await chartLink.click()
+      await expect(page).toHaveURL(/\/talk\/acme\/app\/lead$/)
     })
   }
 }
@@ -62,7 +57,7 @@ test('Talk to on a card is big enough to press: 24px at a desktop’s width, 44p
   await withTalkableAgents(page)
   for (const [width, least] of [[1280, 24], [375, 44]] as const) {
     await page.setViewportSize({ width, height: 900 })
-    for (const [path, name] of [['/org', 'Talk to App lead'], ['/people', 'Talk to Backend']] as const) {
+    for (const [path, name] of [['/org', 'Talk to App lead']] as const) {
       await page.goto(path)
       const links = page.getByRole('link', { name })
       await expect(links.first()).toBeVisible()

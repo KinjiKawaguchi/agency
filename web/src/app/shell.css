@@ -158,43 +158,6 @@
   display: none;
 }
 
-.subnav {
-  display: flex;
-  gap: 4px;
-  margin-top: 8px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--border);
-}
-
-.subnav a {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 12px;
-  color: var(--ink-2);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.subnav a:hover,
-.subnav a[aria-current='page'] {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.subnav a[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  right: 12px;
-  bottom: -1px;
-  left: 12px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ink);
-}
-
 .page-soon {
   padding: 48px 0;
   color: var(--ink-3);
@@ -261,21 +224,6 @@
     padding-inline: 16px;
   }
 
-  /* Every entry of the menu of a page is in sight: a band that scrolls sideways would leave some out of the screen, so a menu longer than the width wraps onto a second row. */
-  .subnav {
-    flex-wrap: wrap;
-    margin-inline: -7px;
-    overflow-x: visible;
-  }
-
-  .subnav a {
-    padding: 0 7px;
-  }
-
-  .subnav a[aria-current='page']::after {
-    right: 7px;
-    left: 7px;
-  }
 }
 
 /*
