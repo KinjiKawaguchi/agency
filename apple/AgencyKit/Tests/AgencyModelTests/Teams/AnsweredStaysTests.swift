@@ -58,7 +58,7 @@ struct AnsweredStaysTests {
         return [
             Screen(name: "costs", hasAnswered: { costs.hasAnswered }, isLoading: { costs.loading == .loading }, state: { "\(costs.loading)" }, refresh: { await costs.refresh() }),
             Screen(name: "org chart", hasAnswered: { orgChart.hasAnswered }, isLoading: { orgChart.loading == .loading }, state: { "\(orgChart.loading)" }, refresh: { await orgChart.refresh() }),
-            Screen(name: "evaluation", hasAnswered: { evaluation.hasAnswered }, isLoading: { evaluation.loading == .loading }, state: { "\(evaluation.loading)" }, refresh: { await evaluation.refresh() }),
+            Screen(name: "evaluation", hasAnswered: { evaluation.account.whole != nil }, isLoading: { evaluation.isReading }, state: { "\(evaluation.account)" }, refresh: { await evaluation.refresh() }),
         ]
     }
 
