@@ -71,7 +71,7 @@ restore_manifest() { # dir manifest state
   [ "$(head -n 1 "$manifest")" = "# state $state" ] || refuse "the manifest is of another state ($(head -n 1 "$manifest" | cut -c1-80))"
   bad=$(first_bad_line "$manifest")
   [ -z "$bad" ] || refuse "the manifest has a line that is not whole ($(printf '%s' "$bad" | cut -c1-100))"
-  twice=$(tail -n +2 "$manifest" | cut -f 3 | sort | uniq -d | head -n 1)
+  twice=$(tail -n +2 "$manifest" | cut -f 3 | sort | uniq -d | sed -n 1p)
   [ -z "$twice" ] || refuse "the manifest lists $twice twice"
   while IFS=$'\t' read -r hash time path; do
     if [ ! -f "$dir/$path" ]; then
