@@ -71,6 +71,7 @@ class ExplanationInteractionTest {
         val source = compose.onNodeWithTag("explanation-source").fetchSemanticsNode()
         val text = source.config[SemanticsProperties.Text].single()
         assertEquals(2, text.getStringAnnotations("explanation-url", 0, text.length).size)
+        assertEquals("https://example.com", text.getStringAnnotations("explanation-url", 0, text.length).first().item)
         assertFalse(source.config.contains(SemanticsActions.OnClick))
     }
 
