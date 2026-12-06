@@ -51,22 +51,33 @@ class AndroidProtocolJob(unittest.TestCase):
             with self.subTest(command):
                 self.assertIn(command, lines)
 
-    def test_the_runtime_test_comes_after_the_wait_for_the_emulator_install_and_its_status(self) -> None:
-        start = next(at for at, step in enumerate(steps()) if 'emulator-install.status' in step.get('run', '') and '&' in step['run'])
-        wait = next(at for at, step in enumerate(steps()) if at != start and 'emulator-install.status' in step.get('run', ''))
+    def install_steps(self, name: str) -> tuple[int, int]:
+        """The step that starts the install whose status file is `name`, and the step that waits for it."""
+        start = next(at for at, step in enumerate(steps()) if f'{name}-install.status' in step.get('run', '') and '&' in step['run'])
+        wait = next(at for at, step in enumerate(steps()) if at != start and f'{name}-install.status' in step.get('run', ''))
         waited = steps()[wait]['run']
         self.assertLess(start, wait)
         self.assertNotIn('if', steps()[start])
         self.assertNotIn('if', steps()[wait])
-        self.assertLess(wait, index_running('tools/runtime.sh boot'))
-        self.assertIn('until [ -s "$RUNNER_TEMP/emulator-install.status" ]', waited)
-        self.assertRegex(waited, r'test "\$\(cat "\$RUNNER_TEMP/emulator-install.status"\)" = 0\s*$')
-        self.assertIn('echo $? > "$RUNNER_TEMP/emulator-install.status"', steps()[start]['run'])
+        self.assertIn(f'until [ -s "$RUNNER_TEMP/{name}-install.status" ]', waited)
+        self.assertRegex(waited, rf'test "\$\(cat "\$RUNNER_TEMP/{name}-install.status"\)" = 0\s*$')
+        self.assertIn(f'echo $? > "$RUNNER_TEMP/{name}-install.status"', steps()[start]['run'])
+        return start, wait
 
-    def test_the_build_has_the_packages_it_compiles_with_before_it_starts(self) -> None:
-        install = next(at for at, step in enumerate(steps()) if "'ndk;28.2.13676358'" in step.get('run', ''))
-        self.assertNotIn('&', steps()[install]['run'])
-        self.assertLess(install, index_running('python3 tools/build.py native'))
+    def test_the_runtime_test_comes_after_the_wait_for_the_emulator_install_and_its_status(self) -> None:
+        _, wait = self.install_steps('emulator')
+        self.assertLess(wait, index_running('tools/runtime.sh boot'))
+
+    def test_the_build_has_the_packages_it_compiles_with_before_it_starts_and_they_install_from_the_start_of_the_job(self) -> None:
+        start, wait = self.install_steps('sdk')
+        script = steps()[start]['run']
+        for package in ('platforms;android-36', 'build-tools;36.0.0', 'ndk;28.2.13676358'):
+            self.assertIn(package, script.split('emulator-install.log')[0], 'the build packages install first, in one call')
+        self.assertLess(script.index('ndk;28.2.13676358'), script.index('system-images;android-35;google_apis_ps16k;x86_64'))
+        self.assertEqual(start, 2, 'after the checkout and the output directories, before anything is restored or set up')
+        self.assertLess(wait, index_running('python3 tools/build.py native'))
+        self.assertLess(wait, index_running('python3 tools/build.py host'))
+        self.assertLess(wait, index_running('python3 tools/build.py android'))
 
     def test_the_emulator_boots_on_kvm_while_gradle_builds_and_is_tested_after(self) -> None:
         boot, test = index_running('tools/runtime.sh boot'), index_running('tools/runtime.sh test')

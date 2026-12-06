@@ -55,6 +55,17 @@ jobs:
             printf 'GRADLE_USER_HOME=%s/gradle\n' "$RUNNER_TEMP"
             printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
           } >> "$GITHUB_ENV"
+      # The packages of the Android SDK install in the background from the start of the job, beside what restores and builds: the build packages first (the NDK,
+      # the platform, the build tools), then the emulator and its 16 KB system image, which only the runtime test at the end needs. A step waits for each, and fails
+      # if its install did.
+      - name: Start installing the Android packages
+        run: |
+          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: the exit status of each install is what its status file holds
+          nohup setsid bash -c 'manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" > "$RUNNER_TEMP/sdk-install.log" 2>&1
+            echo $? > "$RUNNER_TEMP/sdk-install.status"
+            "$manager" emulator "system-images;android-35;google_apis_ps16k;x86_64" > "$RUNNER_TEMP/emulator-install.log" 2>&1
+            echo $? > "$RUNNER_TEMP/emulator-install.status"' > /dev/null 2>&1 &
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -113,16 +124,13 @@ jobs:
           workspaces: crates/agency-client-protocol -> ../../../../_temp/android-native/cargo
           targets: aarch64-linux-android,x86_64-linux-android
           components: rustfmt,clippy
-      - name: Install Android build packages
+      # The build packages are needed from here on: by the Android libraries (the NDK) and by Gradle.
+      - name: Wait for the Android build packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-      # The emulator and its 16 KB system image are for the runtime test at the end only: they download while Rust builds, the step after that waits
-      # for them and fails if their install did, and the emulator boots while Gradle builds the APKs.
-      - name: Start installing the emulator and its system image
-        run: |
-          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: its exit status is what the status file holds
-          nohup setsid bash -c '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;google_apis_ps16k;x86_64" \
-            > "$RUNNER_TEMP/emulator-install.log" 2>&1; echo $? > "$RUNNER_TEMP/emulator-install.status"' > /dev/null 2>&1 &
+          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
+          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/sdk-install.status" ]; do sleep 1; done'
+          tr '\r' '\n' < "$RUNNER_TEMP/sdk-install.log" | grep -v '^\[' | tail -n 3
+          test "$(cat "$RUNNER_TEMP/sdk-install.status")" = 0
       - name: Check the Rust boundary and build the native libraries
         if: steps.cached.outputs.hit != 'true'
         run: |
