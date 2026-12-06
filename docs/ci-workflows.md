@@ -64,3 +64,7 @@ How they fit together:
 | `tla-model.yml` | `workflow_call` | TLC checks the TLA+ models of the held owner change and of a seat's claim, and that each deliberate break of them is caught; counted by `pr-result` when a change picks the proofs. |
 | `web.yml` | `workflow_call`, `workflow_dispatch` | The web client: its tests and build. |
 | `workflows.yml` | `workflow_call`, `workflow_dispatch` | Lints the workflows (actionlint, zizmor) and checks the accepted findings. |
+
+## After a push to `main`
+
+A train puts several commits on `main` at once, and the tree of the newest holds the others, so a push to `main` tests only the newest commit. A newer push cancels the run of the one before it in `ci.yml`, `macos.yml`, `apple-optimized.yml`, `desktop-windows.yml`, `desktop-prototype.yml` and `proto-kani.yml`. In `android-inbox.yml` and `android-protocol.yml`, which save the caches of `main` and have no run each night, the run that has started goes on and a newer one waits in its place, so no run is cancelled before it has saved. A run each night, a run by hand, a merge group and a call by another workflow (the Windows checks of a desktop release, a release on a tag) are verdicts on their commit: each has the commit's group, and no push cancels it. `scripts/test/test_workflow_concurrency.py` evaluates each group for each of these events.
