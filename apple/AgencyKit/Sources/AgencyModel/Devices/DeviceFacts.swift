@@ -13,6 +13,47 @@ public enum DeviceFacts {
         list.orgs.filter { org in !org.devices.contains { $0.publicKey == key } }.map(\.org)
     }
 
+    /// What approving a request for `key` from this device does: it adds the key to each org that lacks it and that holds this device (this
+    /// device signs there as the id the node gave it), and the other orgs that lack it still wait, for a device that is in them to approve.
+    public struct AddPlan: Equatable, Sendable {
+        public struct Target: Equatable, Sendable {
+            public let org: String
+            /// This device's id in that org.
+            public let signer: String
+
+            public init(org: String, signer: String) {
+                self.org = org
+                self.signer = signer
+            }
+        }
+
+        public init(targets: [Target], waits: [String]) {
+            self.targets = targets
+            self.waits = waits
+        }
+
+        public let targets: [Target]
+        /// The orgs that lack the key and that this device is not added to: it cannot add the key there.
+        public let waits: [String]
+
+        public var adds: [String] { targets.map(\.org) }
+        /// Whether approving here adds the key anywhere.
+        public var canApprove: Bool { !targets.isEmpty }
+    }
+
+    public static func addPlan(_ list: DeviceList, key: String, ownKey: String) -> AddPlan {
+        var targets: [AddPlan.Target] = []
+        var waits: [String] = []
+        for org in orgsLacking(list, key: key) {
+            if let signer = deviceID(in: list, key: ownKey, org: org) {
+                targets.append(.init(org: org, signer: signer))
+            } else {
+                waits.append(org)
+            }
+        }
+        return AddPlan(targets: targets, waits: waits)
+    }
+
     /// Requests to add some other device, which this one can confirm.
     public static func requestsFromOthers(_ list: DeviceList, ownKey: String) -> [DeviceRequest] {
         list.requests.filter { $0.publicKey != ownKey }
