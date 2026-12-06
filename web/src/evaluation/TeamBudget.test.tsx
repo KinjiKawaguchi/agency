@@ -78,6 +78,21 @@ describe('a team’s weekly budget on the page', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('says a failed read of what the node lists in an alert, and does not ask for the budget', async () => {
+    const node = createMockNode({ budget: true, now })
+    const asked = over(node, (request) => (new URL(request.url).pathname === '/api/about' ? refused(403)() : node.handle(request)))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText(/Weekly budget/)).not.toBeInTheDocument()
+    expect(asked.filter((path) => path.endsWith('/budget'))).toEqual([])
+  })
+
+  it('says a team’s 404 is what the plan states and not an alert, where a 500 is an alert', async () => {
+    const node = createMockNode({ budget: true, now })
+    over(node, (request) => (new URL(request.url).pathname.endsWith('/budget') ? refused(404)() : node.handle(request)))
+    expect(await screen.findByText('Weekly budget $100. This node does not report the week’s spend yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('shows a skeleton, not a figure, until the node has answered', async () => {
     const node = createMockNode({ budget: true, now })
     over(node, (request) => (new URL(request.url).pathname.endsWith('/budget') ? new Promise<Response>(() => undefined) : node.handle(request)))
