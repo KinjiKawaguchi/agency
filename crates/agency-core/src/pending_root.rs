@@ -501,12 +501,6 @@ pub async fn sign_held(node: &Node, org: &Id, ids: &[String]) -> Result<SignRun>
             ..SignRun::default()
         });
     }
-    // A join with a seat invite takes the seat: its links end before anything is signed.
-    for one in &held {
-        if let RootChange::Join { request } = &one.change {
-            crate::invites::end_links_of_taken_seat(node, org, &request.body.code)?;
-        }
-    }
     let mut run = run_signatures(node, &current, &held)?;
     run.waiting = waiting;
     for (one, doc) in &run.signed {
