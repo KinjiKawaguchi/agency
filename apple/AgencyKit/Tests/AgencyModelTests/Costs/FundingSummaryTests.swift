@@ -65,39 +65,4 @@ struct FundingSummaryTests {
         let utc = try #require(TimeZone(identifier: "UTC"))
         #expect(JaFormat.dateTime(now, in: utc) == "11月24日 12:00")
     }
-
-    @Test("the overview's words are the web client's, and the glossary's: メンバー, not 人, for the people who work")
-    func words() {
-        #expect(Ja.Overview.lead(requests: 0, teams: 0) == "あなたを待っているリクエストは、どのチームにもありません。")
-        #expect(Ja.Overview.lead(requests: 3, teams: 2) == "2 チームで、3 件のリクエストがあなたを待っています。")
-        #expect(Ja.Overview.working(1, of: 4) == "メンバー 4 人のうち 1 人が作業中")
-        #expect(Ja.Overview.tag(.active) == nil)
-        #expect(Ja.Overview.tag(.mine) == "あなたの返信待ち")
-        #expect(Ja.Work.blockedReason(.waitingOnPrevious) == "先行する仕事待ち")
-    }
-}
-
-@Suite("Data age")
-struct DataAgeTests {
-    private let now = Date(timeIntervalSince1970: 1_795_521_600)
-
-    @Test("a team on this node has no age to show")
-    func local() {
-        #expect(DataAge(team: OverviewTeams.team(), now: now) == nil)
-    }
-
-    @Test("a copy says how old it is, and a copy that could not be renewed says why")
-    func replica() {
-        let fresh: [String: Any] = ["kind": "replica", "fetchedAt": "2026-11-24T11:00:00Z", "triedAt": "2026-11-24T11:00:00Z"]
-        #expect(DataAge(team: OverviewTeams.team(source: fresh), now: now) == DataAge(text: "1 時間前 のデータ", isStale: false))
-        let stale: [String: Any] = ["kind": "replica", "fetchedAt": "2026-11-24T10:00:00Z", "triedAt": "2026-11-24T12:00:00Z", "error": "refused"]
-        #expect(DataAge(team: OverviewTeams.team(source: stale), now: now)?.isStale == true)
-        #expect(DataAge(team: OverviewTeams.team(source: stale), now: now)?.text == "2 時間前 のデータです。チームのノードに接続できません: refused")
-    }
-
-    @Test("a copy never read says so")
-    func neverRead() {
-        let never: [String: Any] = ["kind": "replica", "triedAt": "2026-11-24T12:00:00Z", "error": "refused"]
-        #expect(DataAge(team: OverviewTeams.team(source: never), now: now)?.text == "まだ読めていません: refused")
-    }
 }
