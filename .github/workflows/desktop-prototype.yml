@@ -109,11 +109,6 @@ jobs:
         run: cargo build --workspace --locked
       - name: Test behavior and GPUI interactions
         run: cargo test --workspace --locked
-      # A mutant builds one package (`cargo test -p <package>`), with the features that package alone asks for, which are not the workspace's: a
-      # dependency is built again for it. The run of main builds them here, so that the cache it saves holds them and the mutants restore them.
-      - name: Build what each deciding-line mutant tests
-        if: ${{ !cancelled() && runner.os == 'Linux' && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
-        run: python ci/warm_mutants.py
       - name: Lint the workspace
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -138,3 +133,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # A deciding-line mutant builds one package (`cargo test -p <package>`), with the features that package alone asks for, which are not the workspace's: its
+  # dependencies are built again for it, 112 of the 215 s of the mutants job. A run of main builds each package here, in a cache of its own that only
+  # desktop-mutants.yml restores (shared-key desktop-mutants): the entry of the `inbox` job, which every pull request restores, stays the build of the workspace.
+  warm-mutants:
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.15'
+      - uses: ./.github/actions/setup-rust
+        with:
+          workspaces: desktop -> ../../desktop-target
+          shared-key: desktop-mutants
+      - name: Install Linux build and display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
+      - name: Build what each deciding-line mutant tests
+        run: python ci/warm_mutants.py
