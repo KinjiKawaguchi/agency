@@ -43,15 +43,30 @@ fn the_text_without_breaks_has_no_white_space_and_none_of_the_characters_that_sh
 }
 
 #[test]
-fn a_run_of_escapes_that_is_no_utf_8_stays_as_it_was_written() {
+fn only_the_escapes_that_are_not_part_of_a_character_stay_as_they_were_written() {
+    let decoded = super::unhide::percent_decoded;
+    assert_eq!(decoded("ghp%5F%FFx 100%"), "ghp_%FFx 100%");
+    assert_eq!(decoded("%FF%67%68%70%5F"), "%FFghp_");
+    assert_eq!(decoded("%C3%67%E6%97"), "%C3g%E6%97");
+    assert_eq!(decoded("%e6%97%a5%e6"), "\u{65e5}%e6");
+    assert_eq!(decoded("%c3%a9%FF%c3%a9"), "\u{e9}%FF\u{e9}");
+    assert_eq!(decoded("ghp%5Fx %e6%97%a5"), "ghp_x \u{65e5}");
+    assert_eq!(decoded("%FF%FE"), "%FF%FE");
+}
+
+#[test]
+fn an_escape_is_read_whole_with_its_end_or_without_it_and_one_in_another_to_three_levels() {
+    let unescaped = super::unhide::unescaped;
+    assert_eq!(unescaped("a&#95;b&#95c&#x5f;d&#x5Fz"), "a_b_c_d_z");
     assert_eq!(
-        super::unhide::percent_decoded("ghp%5F%FFx 100%"),
-        "ghp%5F%FFx 100%"
+        unescaped("a\\u{5f}b\\u{1F600}c\\u{}d"),
+        "a_b\u{1f600}c\\u{}d"
     );
-    assert_eq!(
-        super::unhide::percent_decoded("ghp%5Fx %e6%97%a5"),
-        "ghp_x \u{65e5}"
-    );
+    assert_eq!(unescaped("a&#37;5Fb\\u00255Fc%26%2395%3Bd"), "a_b_c_d");
+    assert_eq!(unescaped("a%2525255F"), "a%5F");
+    assert_eq!(unescaped("&#99999999;&#;"), "&#99999999;&#;");
+    // A named reference is read with its `&` and `;`, whatever the length of its name.
+    assert_eq!(unescaped("a&lt;b&lowbar;c&UnderBar;d&gt"), "a<b_c_d&gt");
 }
 
 /// Every character the look-alike table reads as another, by code point, each with what it reads as: the table is
