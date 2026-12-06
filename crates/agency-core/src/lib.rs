@@ -83,6 +83,7 @@ pub mod recovery;
 pub mod recovery_key_state;
 pub mod reorganize;
 pub mod routes;
+mod seat_links;
 pub mod seats;
 pub mod secrets;
 pub mod ships;

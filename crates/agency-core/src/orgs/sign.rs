@@ -172,6 +172,9 @@ pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Re
     refuse_new_hidden_labels(node, &body)?;
     refuse_new_reserved_ids(node, &body)?;
     let org = body.org.clone();
+    // Before anything is signed: the links of every seat this version takes out or brings back end (`seat_links`).
+    let previous = node.store().load_org(&org);
+    crate::seat_links::end_for_changed_seats(node, previous.as_ref().map(|doc| &doc.body), &body)?;
     let signed = Signed::sign_with(Kind::Org, body, node.account(), sign)
         .map_err(|error| Error::internal(error.to_string()))?;
     signed.map_err(|why| {
