@@ -385,3 +385,38 @@ async fn a_read_that_keeps_a_reply_runs_the_push_pass_and_one_that_keeps_none_do
         "nothing new, no pass"
     );
 }
+
+fn break_file(running: &Running) -> (std::path::PathBuf, &'static str) {
+    let path = running.data_dir().join("conversations/acme/web.json");
+    let broken = "{ not a conversation";
+    std::fs::write(&path, broken).unwrap();
+    (path, broken)
+}
+
+#[tokio::test]
+async fn a_conversation_the_team_node_cannot_read_is_not_written_over_by_a_read_of_the_runtime() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let (path, broken) = break_file(&bob);
+
+    let refused = read_runtime(&bob.node, &id("acme"), &id("web"), 0)
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+}
+
+#[tokio::test]
+async fn a_conversation_the_home_node_cannot_read_is_not_written_over_by_a_read_of_the_team_node() {
+    let (alice, bob, memory, phone) = remote().await;
+    answered(&alice, &bob, &memory, &phone).await;
+    let (path, broken) = break_file(&alice);
+
+    let refused = read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(refused.kind, agency_core::ErrorKind::Unavailable);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+}

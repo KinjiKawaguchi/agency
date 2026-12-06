@@ -5,7 +5,7 @@ name: desktop-windows-installer
 # current user, the stand-in is started from the install, the installer is run again over it, and the app is uninstalled.
 # What the packaging scripts' own tests cannot say (they run on stand-ins for the compiler and the installer) is said
 # here: that the compiler accepts the script, that the installer installs where it is told to, and that an upgrade and
-# an uninstall work. The release workflow (desktop-release.yml) runs the same two scripts on the real app.
+# an uninstall work. The release workflow (release-desktop.yml) runs the same two scripts on the real app.
 # desktop-windows.yml calls it, with the Windows checks of the app: after a push to main, each night and by hand.
 on:
   workflow_call:

@@ -22,6 +22,14 @@ struct MemberPageView: View {
     let onOpenRequest: (String) -> Void
     /// Opens the inbox on every team.
     var onOpenInbox: () -> Void = {}
+    /// The tasks they hold, and the way to each: a task opens in its team's tasks tab, the backlog as the tab narrowed to the name their team gives them.
+    var held: HeldSection = .hidden
+    /// What a team is called, by its id: the unit's label where the chart has one.
+    var teamLabel: (String) -> String = { $0 }
+    var onOpenTask: (UnitTask) -> Void = { _ in }
+    var onOpenBacklog: (HeldTasks.Backlog) -> Void = { _ in }
+    /// Asks for the tickets again after a read that failed.
+    var onRetryHeld: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -29,6 +37,7 @@ struct MemberPageView: View {
                 Button(Ja.UnitPerson.back(backUnit?.label ?? Ja.OrgUnits.Page.back), action: onBack).font(.subheadline)
                 if let page { head(of: page) } else { missing }
                 if let now { nowSections(now) }
+                heldSection
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.vertical, Theme.spacing)
@@ -58,6 +67,52 @@ struct MemberPageView: View {
                 if page.isStateAwaited { SkeletonLines(lines: 1) }
                 if !page.note.isEmpty { AuthoredText(text: page.note).font(.subheadline).foregroundStyle(.secondary).wrapping() }
                 awaited(page.awaited)
+            }
+        }
+    }
+
+    /// The tasks they hold: in progress, waiting for release and next, by project, and how many are in the backlog. The words stay while the number is read, and only the number is a bar.
+    @ViewBuilder
+    private var heldSection: some View {
+        switch held {
+        case .hidden:
+            EmptyView()
+        case .awaited:
+            section(Ja.UnitPerson.Held.title) { SkeletonLines(lines: 1) }
+        case .unnamed(let isAgent, let unread):
+            section(Ja.UnitPerson.Held.title) {
+                Text(unread.isEmpty ? (isAgent ? Ja.UnitPerson.Held.unnamed : Ja.UnitPerson.Held.unnamedMember) : Ja.UnitPerson.Held.unread(unread))
+                    .font(.subheadline).foregroundStyle(.secondary).wrapping()
+            }
+        case .failed(let why):
+            FailedRegion(what: Ja.UnitPerson.Held.title, why: why, onTryAgain: onRetryHeld)
+        case .known(let tasks, let unread):
+            section("\(Ja.UnitPerson.Held.title) \(JaFormat.integer(tasks.count))") {
+                if tasks.groups.isEmpty && unread.isEmpty { Text(Ja.UnitPerson.Held.empty).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+                ForEach(Array(tasks.groups.enumerated()), id: \.offset) { _, group in heldGroup(group) }
+                ForEach(tasks.backlog, id: \.team) { backlog in
+                    Button(Ja.UnitPerson.Held.backlog(backlog.count, teamLabel(backlog.team))) { onOpenBacklog(backlog) }.font(.subheadline)
+                }
+                if !unread.isEmpty { Text(Ja.UnitPerson.Held.unread(unread)).font(.subheadline).foregroundStyle(.secondary).wrapping() }
+            }
+        }
+    }
+
+    private func heldGroup(_ group: HeldTasks.Group) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(group.project?.title ?? Ja.UnitPerson.Held.noProject).font(.subheadline.weight(.semibold)).wrapping()
+            ForEach(group.tasks) { task in
+                Button { onOpenTask(task) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(UnitTaskItems.shortTitle(task.ticket.title)).font(.subheadline).multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Text(Ja.UnitTasks.state(task.ticket.status)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 36)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isLink)
             }
         }
     }

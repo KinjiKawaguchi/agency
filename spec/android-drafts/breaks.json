@@ -1,0 +1,72 @@
+[
+  {
+    "break": "accept a retired home ticket",
+    "invariant": "FreshOnly",
+    "edits": [
+      [
+        "CanWrite == ticket.generation = generation[ticket.home]",
+        "CanWrite == TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "accept a stale conversation ticket",
+    "invariant": "FreshOnly",
+    "edits": [
+      [
+        "/\\ ticket.revision = revision[ticket.home][ticket.key]",
+        "/\\ TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "clear without a tombstone revision",
+    "invariant": "EveryWriteAdvances",
+    "edits": [
+      [
+        "        /\\ revision' = [revision EXCEPT ![h][k] = @ + 1]",
+        "        /\\ revision' = [revision EXCEPT ![h][k] = IF value = 0 THEN @ ELSE @ + 1]"
+      ]
+    ]
+  },
+  {
+    "break": "retire without changing generation",
+    "invariant": "RetirementAdvances",
+    "edits": [
+      [
+        "generation' = [generation EXCEPT ![h] = @ + 1]",
+        "generation' = generation"
+      ]
+    ]
+  },
+  {
+    "break": "overwrite other conversations",
+    "invariant": "OnlyTheTargetChanges",
+    "edits": [
+      [
+        "        /\\ text' = [text EXCEPT ![h][k] = value]",
+        "        /\\ text' = [text EXCEPT ![h] = [key \\in Keys |-> value]]"
+      ]
+    ]
+  },
+  {
+    "break": "recover into a retired home",
+    "invariant": "FreshOnly",
+    "edits": [
+      [
+        "/\\ ticket.generation = generation[h] /\\ text[h][k] = 2\n",
+        "/\\ TRUE /\\ text[h][k] = 2\n"
+      ]
+    ]
+  },
+  {
+    "break": "recover over a repaired draft",
+    "invariant": "FreshOnly",
+    "edits": [
+      [
+        "/\\ ticket.generation = generation[h] /\\ text[h][k] = 2\n",
+        "/\\ ticket.generation = generation[h] /\\ TRUE\n"
+      ]
+    ]
+  }
+]

@@ -55,7 +55,7 @@ async fn invite_join_replica_and_signed_decision() {
         .await
         .unwrap();
     assert!(matches!(outcome, Decided::Refused(_)), "{outcome:?}");
-    assert!(pending(&bob.node).is_empty());
+    assert!(pending(&bob.node).unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -67,7 +67,7 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
     alice.stop().await;
     let outcome = decide_as(&bob, &bob_key, "r-1", answer("b")).await.unwrap();
     assert!(matches!(outcome, Decided::Queued(_)), "{outcome:?}");
-    assert_eq!(pending(&bob.node).len(), 1);
+    assert_eq!(pending(&bob.node).unwrap().len(), 1);
     refresh(&bob.node).await.unwrap();
     let replica: Replica = bob
         .node
@@ -84,9 +84,9 @@ async fn decisions_wait_while_the_team_node_sleeps_and_arrive_after() {
         deliver_due(&bob.node).await.unwrap().is_empty(),
         "no delivery before the retry is due"
     );
-    let parcel = pending(&bob.node).remove(0);
+    let parcel = pending(&bob.node).unwrap().remove(0);
     deliver(&bob.node, &parcel).await.unwrap();
-    assert!(pending(&bob.node).is_empty());
+    assert!(pending(&bob.node).unwrap().is_empty());
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
 
     // The same envelope is not applied twice (a copy delivered again by a retry)

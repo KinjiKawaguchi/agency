@@ -208,3 +208,26 @@ async fn a_plugin_that_no_longer_describes_has_no_describe() {
     let body = json!({ "settings": { "repos": ["acme/app"] } });
     assert_eq!(owner(&alice, Method::PUT, path, Some(body)).await.0, 400);
 }
+
+#[tokio::test]
+async fn the_label_and_reads_listed_are_the_entrys_even_when_a_describe_gives_its_own() {
+    let (alice, dir, started) = described(BTreeMap::new()).await;
+    started.unwrap();
+    let mut own = deps_described();
+    own["version"] = json!("2.0.0");
+    own["label"] = json!("A label of the describe");
+    own["reads"] = json!("What the describe says it reads");
+    answering(dir.path(), "deps", &own);
+    alice.describe_plugins().await.unwrap();
+    let (_, list) = owner(&alice, Method::GET, "/api/plugins", None).await;
+    let deps = entry(&list, "deps");
+    assert_eq!(
+        deps["version"], "2.0.0",
+        "the new describe was taken: {deps}"
+    );
+    assert_eq!(
+        (deps["label"].clone(), deps["reads"].clone()),
+        (json!("deps"), json!("What it reads")),
+        "{deps}"
+    );
+}

@@ -7,31 +7,10 @@
 //! A `CheckedUrl` is for one connection: each connection checks again. A plugin built into the node connects to a
 //! `url` only through this module (none is built in yet). A command plugin makes its own connections, and the node
 //! checks only the shape of its `url` setting (`agency_proto::plugin::check_setting`).
-use crate::public_address::is_public;
+use crate::public_address::{direct, is_public, public_addresses, AddressRefused, Lookup};
 use reqwest::Url;
-use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
-use std::pin::Pin;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-
-/// Resolves a name and a port to addresses: the system's resolver (`system_lookup`), or a stand-in in a test.
-pub type Lookup = Arc<
-    dyn Fn(String, u16) -> Pin<Box<dyn Future<Output = std::io::Result<Vec<SocketAddr>>> + Send>>
-        + Send
-        + Sync,
->;
-
-/// The system's resolver.
-pub fn system_lookup() -> Lookup {
-    Arc::new(|host, port| {
-        Box::pin(async move {
-            Ok(tokio::net::lookup_host((host.as_str(), port))
-                .await?
-                .collect())
-        })
-    })
-}
 
 /// Why a `url` is not connected to. The words name no address and no part of the url.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,17 +56,15 @@ pub async fn check(url: &str, lookup: &Lookup) -> Result<CheckedUrl, UrlRefused>
         .trim_end_matches(']')
         .parse::<IpAddr>();
     let addresses = match literal {
-        Ok(address) => vec![SocketAddr::new(address, port)],
-        Err(_) => lookup(host.clone(), port)
+        Ok(address) if is_public(address) => vec![SocketAddr::new(address, port)],
+        Ok(_) => return Err(UrlRefused::NotPublic),
+        Err(_) => public_addresses(lookup, host.clone(), port)
             .await
-            .map_err(|_| UrlRefused::NotResolved)?,
+            .map_err(|refused| match refused {
+                AddressRefused::NotResolved => UrlRefused::NotResolved,
+                AddressRefused::NotPublic => UrlRefused::NotPublic,
+            })?,
     };
-    if addresses.is_empty() {
-        return Err(UrlRefused::NotResolved);
-    }
-    if addresses.iter().any(|address| !is_public(address.ip())) {
-        return Err(UrlRefused::NotPublic);
-    }
     Ok(CheckedUrl {
         url,
         host,
@@ -123,9 +100,7 @@ impl CheckedUrl {
         builder: reqwest::ClientBuilder,
         within: Duration,
     ) -> Result<Reached, Unreached> {
-        let client = builder
-            .redirect(reqwest::redirect::Policy::none())
-            .no_proxy()
+        let client = direct(builder)
             .resolve_to_addrs(&self.host, &self.addresses)
             .timeout(within)
             .build()

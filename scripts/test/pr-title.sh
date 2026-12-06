@@ -93,5 +93,51 @@ marker="$(mktemp -u)"
 check "a title with a command in it is only text" ok "feat: \$(touch $marker)\`touch $marker\`;" "\$(touch $marker)"
 [ ! -e "$marker" ] || fail "the title or the body was run as a command"
 
+# The title and the body as the API has them now, not as the event of an earlier run had them (PR_NUMBER): a stand-in for `gh` answers, and keeps what it was asked.
+fake="$(mktemp -d)"
+trap 'rm -rf "$fake"' EXIT
+cat > "$fake/gh" <<'GH'
+#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE_ASKED"
+count="$(cat "$FAKE_COUNT" 2>/dev/null || echo 0)"
+echo $((count + 1)) > "$FAKE_COUNT"
+[ "$((count + 1))" -gt "${FAKE_FAILS:-0}" ] || exit 1
+printf '%s\n' "$FAKE_ANSWER"
+GH
+cat > "$fake/sleep" <<'SLEEP'
+#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE_SLEPT"
+SLEEP
+chmod +x "$fake/gh" "$fake/sleep"
+# live <what> <ok|bad> <answer> [fails]: PR_TITLE and PR_BODY say a title that would pass or fail the other way, and must not matter. Sets output.
+live() {
+  local what="$1" wanted="$2" status=0
+  rm -f "$fake/asked" "$fake/count" "$fake/slept"
+  output="$(LC_ALL=C PATH="$fake:$PATH" FAKE_ASKED="$fake/asked" FAKE_COUNT="$fake/count" FAKE_SLEPT="$fake/slept" FAKE_ANSWER="$3" FAKE_FAILS="${4:-0}" PR_FETCH_PAUSE=7 \
+    PR_REPO=acme/app PR_NUMBER=7 PR_TITLE="${5:-an event title that is not a conventional commit}" PR_BODY="" "$check_script" 2>&1)" || status=$?
+  if [ "$wanted" = ok ] && [ "$status" -ne 0 ]; then fail "$what: wanted ok, got $status: $output"; fi
+  if [ "$wanted" = bad ] && [ "$status" -ne 1 ]; then fail "$what: wanted a failure, got $status: $output"; fi
+  return 0
+}
+live "a title fixed since the event" ok '["fix(node): keep the order", ""]'
+[ "$(cat "$fake/asked")" = "api repos/acme/app/pulls/7 --jq [.title, (.body // \"\")]" ] || fail "the API was asked for something else: $(cat "$fake/asked")"
+live "a title that was good in the event and is bad now" bad '["not a title", ""]' 0 "feat: the event had a good one"
+mentions "the live title is the one said" "Pull request title: not a title"
+live "a title too long now" bad '["feat(node): this live title is far too long to be kept, whatever the event had said at first", ""]'
+mentions "the length" "characters long"
+live "a null body is an empty one" ok '["feat: say why", null]'
+live "a breaking footer in the live body" ok '["feat(node)!: drop a route", "BREAKING CHANGE: federation: a route goes"]'
+live "a breaking title whose live body has no footer" bad '["feat(node)!: drop a route", "the event had a footer"]' 0 "feat(node)!: drop a route"
+mentions "the missing footer" "names its boundary"
+live "an API that fails twice and then answers" ok '["feat: say why", ""]' 2
+[ "$(wc -l < "$fake/asked")" -eq 3 ] || fail "the API was asked $(wc -l < "$fake/asked") times, not 3"
+live "an API that never answers is a failure, not the event's title" bad '' 3 "feat: a good event title"
+mentions "an unreadable text" "could not be read from the API"
+[ "$(cat "$fake/slept")" = "$(printf '7\n7')" ] || fail "it waits PR_FETCH_PAUSE seconds between the three asks and not after the last: $(cat "$fake/slept")"
+[ "$(wc -l < "$fake/asked")" -eq 3 ] || fail "the API was asked $(wc -l < "$fake/asked") times, not 3 before giving up"
+status=0
+output="$(LC_ALL=C PATH="$fake:$PATH" FAKE_ASKED="$fake/asked" FAKE_COUNT="$fake/count" PR_NUMBER=7 "$check_script" 2>&1)" || status=$?
+if [ "$status" -ne 0 ]; then mentions "no repository" "PR_REPO is not set"; else fail "a number without a repository was accepted"; fi
+
 [ "$failures" -eq 0 ] && echo "pr-title: ok"
 exit "$failures"

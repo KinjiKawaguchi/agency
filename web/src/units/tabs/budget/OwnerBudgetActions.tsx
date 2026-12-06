@@ -1,5 +1,5 @@
 import '../../../i18n/areas/unitBudgetEditor'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import type { Me, UnitBudgets } from '../../../api/clientApi'
@@ -9,12 +9,14 @@ import { useI18n } from '../../../i18n'
 import { completeOf } from '../../../reading/reading'
 import { useReadDetail } from '../../../reading/useRead'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
+import type { BudgetControls } from './BudgetActions'
+import { RemoveBudget } from './RemoveBudget'
 import { BudgetExceeded, exceededBudgets, type ExceededBudget } from './BudgetExceeded'
 import type { BudgetChangeAnswer } from './budgetChanges'
 
 const BudgetSheet = lazy(() => import('./BudgetSheet'))
 
-export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudgets }) {
+export default function OwnerBudgetActions({ children, ...props }: TabProps & { budgets: UnitBudgets; children: (controls: BudgetControls) => ReactNode }) {
   const { t, fmt, locale } = useI18n()
   const api = useApi()
   const client = useQueryClient()
@@ -44,15 +46,19 @@ export default function OwnerBudgetActions(props: TabProps & { budgets: UnitBudg
   const money = (amount: number) => `$${fmt.integer(amount)}`
   const notices = held !== undefined && held.length > 0 ? held.map(one => ({ id: one.id, value: one.kind === 'clearUnitBudget' ? 'clear' as const : one.weeklyBudgetUsd }))
     : waiting && receipt !== undefined ? [{ id: 'received', value: receipt.value }] : []
-  return <div className="budget-actions">
+  const heading = <div className="budget-actions">
     {notices.map(one => <div className="budget-waiting budget-notice" role="status" key={one.id}>
       <p>{one.value === 'clear' ? t.unitBudgetEditor.budgetRemoving : one.value === undefined ? t.unitBudgetEditor.waitingSignature : t.unitBudgetEditor.budgetSetting(money(one.value))}{locale === 'ja' ? '' : ' '}{cap === undefined ? t.unitBudgetEditor.budgetStaysUnset : t.unitBudgetEditor.budgetStays(money(cap))}</p>
       <p>{t.unitBudgetEditor.budgetInInbox}</p>
     </div>)}
     {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} held={receipt.answer.kind === 'held'} /> : null}
     <button className="btn" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</button>
-    {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
   </div>
+  const remove = cap === undefined ? null : <RemoveBudget org={props.org} unit={props.unit} isWaiting={waiting} onComplete={completed} />
+  return <>
+    {children({ heading, remove })}
+    {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
+  </>
 }
 
 export const heldBudgets = (me: Me | undefined, org: string, unit: string) =>

@@ -41,6 +41,7 @@ pub async fn serve(opened: agency_node::Opened) -> Result<()> {
     println!("Web client: http://127.0.0.1:{port}/");
     opened.start_usage_collector();
     opened.start_delivery_connectors();
+    opened.start_plugin_reads();
     agency_node::background::start(
         node.clone(),
         logger.clone(),

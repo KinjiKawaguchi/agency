@@ -2,6 +2,9 @@
 .budget-section { margin: 24px 0 0; min-width: 0; }
 .budget-section > h3 { margin: 0 0 8px; font-size: 16px; }
 .budget-section p { margin: 8px 0; }
+.budget-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+.budget-amount > p[role] { flex-basis: 100%; }
+.budget-amount .btn { min-height: 40px; }
 .budget-number { font-size: 34px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .budget-notice { margin: 12px 0; border-left: 3px solid var(--hold); padding: 6px 12px; background: none; overflow-wrap: anywhere; }
 .budget-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 2fr) auto 48px; gap: 12px; align-items: center; border-bottom: 1px solid var(--border); padding: 12px 0; font-variant-numeric: tabular-nums; }

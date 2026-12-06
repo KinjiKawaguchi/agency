@@ -1,0 +1,200 @@
+name: release-android
+
+# The release build of the Android app: an AAB and an APK (R8 on, debug key), a start-up gate on an emulator, and
+# SHA256SUMS signed with Sigstore. Nothing here is attached to a GitHub Release: the files are workflow artifacts, and a
+# public release is the owner's decision (docs/releasing.md). It is called by release-please.yml with the tag of an
+# Android release (a tag made with the workflow's own token starts no workflow); run it by hand from the Actions tab for
+# a build of the current commit; a pull request that changes this file or the scripts it runs runs it too, up to the
+# signing, which needs a tag.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of an Android release to build again (android-vX.Y.Z); empty builds the commit it is run on, without signing.
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the Android release to build (android-vX.Y.Z).
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/release-android.yml
+      - android/release/**
+      - 'android/tools/*gradle*'
+      - 'android/*.gradle.kts'
+      - android/gradle.properties
+      - 'android/gradlew*'
+      - 'android/gradle/**'
+      - scripts/release/checksums.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: ${{ inputs.tag == '' }}
+
+env:
+  APPLICATION_ID: io.github.kinjikawaguchi.agency
+
+jobs:
+  # The commit of the tag, named once (release-resolve-ref.yml): the jobs below build, start and sign that commit, never a branch
+  # that has the name of the tag.
+  resolve:
+    uses: ./.github/workflows/release-resolve-ref.yml
+    with:
+      tag: ${{ inputs.tag }}
+
+  build:
+    env:
+      AGENCY_ANDROID_APP_LINK_HOST: ${{ vars.AGENCY_ANDROID_APP_LINK_HOST }}
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      # The files are named with the version, and with the short commit when the build is not of a release.
+      - name: Name the build
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          version="$(tr -d '[:space:]' < android/version.txt)"
+          if [ -n "$TAG" ] && [ "$TAG" != "android-v$version" ]; then
+            echo "the tag $TAG does not match android/version.txt, which says $version" >&2
+            exit 1
+          fi
+          name="agency-android-$version"
+          [ -n "$TAG" ] || name="$name-${GITHUB_SHA::7}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Use disposable build outputs
+        run: |
+          {
+            printf 'ANDROID_OUTPUT_DIR=%s/android-release\n' "$RUNNER_TEMP"
+            printf 'CARGO_TARGET_DIR=%s/android-release-cargo\n' "$RUNNER_TEMP"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,x86_64-linux-android
+      - name: Install the Android build packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
+      # No cache of dependencies or of Cargo: what a release is made of is what the lock files name.
+      - name: Build the release APK and AAB
+        shell: bash
+        run: python3 android/tools/gradle_retry.py android/gradlew -p android :app:assembleRelease :app:bundleRelease --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+      # R8 warnings are shown, not hidden: they are read before a release is trusted.
+      - name: Show the R8 warnings
+        if: always()
+        run: |
+          {
+            echo '### R8 messages of the release build'
+            echo '```'
+            grep -i 'r8' "$RUNNER_TEMP/gradle.log" | head -n 100 || echo 'none'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Collect the files
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          mkdir dist
+          outputs="$ANDROID_OUTPUT_DIR/gradle/app/outputs"
+          [ "$(find "$outputs/apk/release" -name '*.apk' | wc -l)" -eq 1 ] || { echo "expected one release APK in $outputs/apk/release" >&2; exit 1; }
+          [ "$(find "$outputs/bundle/release" -name '*.aab' | wc -l)" -eq 1 ] || { echo "expected one release AAB in $outputs/bundle/release" >&2; exit 1; }
+          cp "$(find "$outputs/apk/release" -name '*.apk')" "dist/$NAME.apk"
+          cp "$(find "$outputs/bundle/release" -name '*.aab')" "dist/$NAME.aab"
+      - name: Check the native libraries for 16 KB pages
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: android/release/check-alignment.sh "dist/$NAME.apk"
+      # The files wait here until the gate has run them: this copy is not a release and is kept for a day.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unverified-${{ steps.version.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # The release APK is installed on an emulator and started cold, twice. The signing waits for it.
+  gate:
+    needs: [resolve, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unverified-${{ needs.build.outputs.name }}
+          path: dist
+      - name: Install the emulator
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "$(android/release/emulator-gate.sh --system-image)"'
+      - name: Enable KVM on the disposable hosted runner
+        run: |
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Start the release APK on the emulator
+        env:
+          NAME: ${{ needs.build.outputs.name }}
+        run: android/release/emulator-gate.sh "dist/$NAME.apk" "$APPLICATION_ID" "$RUNNER_TEMP/gate"
+      - name: Keep the logs and screens of the starts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-${{ needs.build.outputs.name }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/gate/result.txt
+            ${{ runner.temp }}/gate/logs/**
+            ${{ runner.temp }}/gate/screens/**
+
+  # What the gate passed is the release: its files, and for a tag the signed checksums. They are workflow artifacts.
+  sign:
+    needs: [resolve, build, gate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unverified-${{ needs.build.outputs.name }}
+          path: dist
+      - if: inputs.tag != ''
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the checksums
+        if: inputs.tag != ''
+        env:
+          REPOSITORY_ID: ${{ github.repository_id }}
+          REF: ${{ github.ref }}
+        run: |
+          # A called workflow runs as the caller's repository and ref, and its signature names the workflow it runs, not the caller:
+          # a signature is made only for a run of this repository's main (docs/releasing.md, "Checking a release").
+          [ "$REPOSITORY_ID" = 1470194976 ] && [ "$REF" = refs/heads/main ] || { echo "no signature for a run of repository $REPOSITORY_ID on $REF: only this repository's main signs a release" >&2; exit 1; }
+          scripts/release/checksums.sh dist
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.tag == '' && format('pr-unverified-{0}', needs.build.outputs.name) || needs.build.outputs.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.tag == '' && 1 || 30 }}

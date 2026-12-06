@@ -49,15 +49,39 @@ Without `--dir`, `agency` keeps its data in `$AGENCY_DIR`, or in `~/.agency` whe
 
 Instead of building from source, use a release build. Each release has a build for macOS on Apple silicon (`arm64`) only, and builds for Linux on `x86_64` and `arm64` (`uname -m` says `x86_64` or, on Linux, `aarch64` for arm64). A Mac with an Intel processor has no release build: [build from source](#build-from-source). Linux builds need glibc 2.34 or later; Debian 12 or later and Ubuntu 22.04 or later can install the Debian package. [releasing.md](releasing.md) says how releases are made.
 
+#### Check who built the file
+
+Each release lists the SHA-256 of every file it holds in `SHA256SUMS`, and the release workflow of this repository signs that list (Sigstore: no key is kept anywhere, and you check the signature with [cosign](https://docs.sigstore.dev/cosign/)). The `.sha256` file beside a download only tells you that the download is whole: whoever can change a file of a release can change that file too. The signed list tells you who built the file and that it is the one the release holds. Set the three values for what you downloaded (`<owner>/<repo>` is this repository), download the list and its signature with the file, and run the checks:
+
+```sh
+repo=<owner>/<repo>
+tag=v1.2.3                                  # the release
+file=agency-1.2.3-linux-x86_64.tar.gz       # the file you downloaded
+gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/release\.yml@refs/heads/main\$" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref refs/heads/main
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # on a Mac: shasum -a 256 -c
+```
+
+The check names this repository and its `main` as the run that signed, besides the workflow. A pass prints `Verified OK` (cosign), the line `# agency release v1.2.3` with your tag, and `<file>: OK`. If a command prints something else, prints nothing, or fails, do not install the file. The second line names the release the signed list was made for: it must be the version you downloaded, so that the list of an older release put beside the files of a newer one is found. cosign 2 needs `--new-bundle-format` on `verify-blob` ([releasing.md](releasing.md), "Checking a release").
+
+The `# agency release <tag>` line is in the `SHA256SUMS` of the releases made after v0.9.0. For v0.9.0 and the releases before it, run the `cosign` and `awk` commands only, and take the version from the names of the files (`agency-<version>-...`). On a Mac, run the last command with `shasum -a 256 -c`: the system's `sha256sum` does not read a list from standard input.
+
+The macOS build is made by the release workflow too, and is in `SHA256SUMS` of the releases made after v0.9.0: check it as above, with `shasum -a 256 -c` on a Mac. The macOS file of v0.9.0 and of the releases before it is not in the list, and its `.sha256` only tells you that the download is whole; to know who built what you run from those releases, [build from source](#build-from-source).
+
 #### Debian package (Linux)
 
 On Debian and its derivatives, install the package for your architecture first. It installs `agency` at `/usr/bin/agency` and these guides and licenses at `/usr/share/doc/agency/`; it does not install a system service or create a user.
 
-1. Download the `.deb` and its `.sha256` from the release. With the GitHub CLI: `gh release download <tag> --repo <this repository> --pattern 'agency_*_<arch>.deb*'`, where `<arch>` is `amd64` or `arm64`.
-2. Check and install it:
+1. Download the `.deb` from the release (the check above downloads it with the list: `file=agency_<version>_<arch>.deb`, where `<arch>` is `amd64` or `arm64`).
+2. Check it as above, then install it:
 
 ```sh
-sha256sum -c agency_*.deb.sha256
 sudo apt install ./agency_*.deb
 agency --version
 ```
@@ -67,11 +91,10 @@ Installing a newer downloaded package with `sudo apt install ./agency_*.deb` upg
 
 #### Tarball (macOS or Linux)
 
-1. Download the tarball for your machine and its `.sha256` from the release. With the GitHub CLI: `gh release download <tag> --repo <this repository> --pattern 'agency-*-<os>-<arch>.tar.gz*'`, where `<os>` is `macos` or `linux`.
-2. Check and unpack it, and install the binary the way the previous section does:
+1. Download the tarball for your machine from the release (the check above downloads it with the list: `file=agency-<version>-<os>-<arch>.tar.gz`, where `<os>` is `macos` or `linux`).
+2. Check it as above, then unpack it and install the binary the way the previous section does:
 
 ```sh
-shasum -a 256 -c agency-*.tar.gz.sha256   # sha256sum -c on Linux
 tar xzf agency-*.tar.gz
 mkdir -p ~/.local/bin
 cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.local/bin/agency
@@ -164,6 +187,7 @@ systemctl --user enable --now agency-node
 ```
 
 The unit starts `agency serve` when you log in (at boot, with lingering, below) and starts it again 10 seconds after it stops.
+It holds the node and everything the node starts, team runtimes and plugins included, to 4,096 tasks (`TasksMax=4096`), so that a plugin that starts processes without end uses up the node's tasks and not the machine's.
 The node's log is `~/.agency/logs/node.jsonl` (see [The log](#the-log)); `~/.agency/logs/serve.log` keeps what the unit catches: the start lines and a crash. `journalctl --user -u agency-node` shows when systemd started and stopped it.
 
 | To | Run |
@@ -366,7 +390,7 @@ On the root's node, make a claim link for one unclaimed seat and one email:
 agency seat-invite --org acme --seat finance --email carol@example.com
 ```
 
-It prints the email to add to the Access policy by hand, then a seven-day link. The node never calls Cloudflare and keeps the email only on this node. With Access the link uses the public host; without it, use the local link on this machine only. A newer link for the same seat replaces the old one.
+It prints the email to add to the Access policy by hand, then a seven-day link. The node never calls Cloudflare and keeps the email only on this node. With Access the link uses the public host; without it, use the local link on this machine only. A newer link for the same seat replaces the old one, and a link ends with its seat: when the seat is removed, hosted, merged into a member, or taken by someone who joins with a seat invite, every link made for it ends.
 
 When the person has opened the link, signed in with that email and let their browser make its key, the claim waits for you on the root's node. Compare the pairing code on their screen with the one the node holds, and confirm or refuse it at the terminal:
 
@@ -388,6 +412,17 @@ Each browser and phone that decides for you has its own key, which it makes and 
 
 A request waits for an hour, and the node keeps at most 10.
 A browser makes a key only on `https` or on the node's own machine (`127.0.0.1`); elsewhere the page says it cannot.
+
+### Withdraw an invite
+
+An invite that was sent to the wrong person, or is no longer wanted, is withdrawn on the root's node before anyone uses it. List the invites that can still be used (never their codes; each has an id), then withdraw one by its id or by its code:
+
+```sh
+agency invites --org acme
+agency invite-revoke --org acme 3f9a0c2e51b7
+```
+
+A join with a withdrawn invite is refused as for a code that does not exist. When the root key asks for your presence, a join that used the invite may already wait for your signature: withdrawing the invite still works, names that join, and signs nothing; the join is not signed: the next `agency root-sign` drops it instead of signing it and says why, or you drop it now with `agency root-sign --refuse <handle>`, and the withdrawn invite does not come back. An invite that was used, has ended, or was withdrawn already is not listed and is not withdrawn again. If the first characters you give name more than one invite, the command says so and withdraws none: give more of the id.
 
 ### End a person's access
 

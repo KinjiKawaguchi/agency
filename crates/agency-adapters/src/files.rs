@@ -1,12 +1,12 @@
 //! The node's data directory. Writes go to a temporary file that then replaces the target, so readers never
 //! see a half-written file. The account key file and the directory are readable only by their owner.
 use crate::org_cache::OrgCache;
+use crate::strict_read::read_one_strict;
 use agency_core::claims::ClaimRecord;
 use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
 use agency_core::data_format::{is_unknown_setting, unknown_setting};
 use agency_core::decisions::DecisionRecord;
-use agency_core::deprecated_handoffs::DeprecatedHandoffs;
 use agency_core::devices::DeviceRequestRecord;
 use agency_core::guests::Guest;
 use agency_core::invites::InviteRecord;
@@ -15,9 +15,9 @@ use agency_core::peer_about::PeerAbout;
 use agency_core::pending_root::{PendingRootChange, WaitingJoin};
 use agency_core::ports::{
     AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConfigStore,
-    DecisionLogStore, DeprecatedHandoffStore, DeviceRequestStore, GuestStore, InviteStore,
-    OrgStore, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore,
-    ShipLedger, ShipRecord,
+    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxStore,
+    OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore, ShipLedger,
+    ShipRecord,
 };
 use agency_core::push_retries::Retry;
 use agency_core::views::Replica;
@@ -243,8 +243,10 @@ impl DataDir {
         self.0.join("applied.json")
     }
 
-    fn applied(&self) -> BTreeMap<String, String> {
-        read_json(&self.applied_path()).unwrap_or_default()
+    /// The ids applied within their window, with when: none when the node has applied none, and an error when the
+    /// file is there and cannot be read.
+    fn applied(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.applied_path())?.unwrap_or_default())
     }
 
     fn prioritized_path(&self) -> PathBuf {
@@ -253,8 +255,8 @@ impl DataDir {
 
     /// The `at` of the last priority decision applied to each ticket, under `<org>/<team>/<target>` (none of
     /// the three holds a `/`).
-    fn prioritized(&self) -> BTreeMap<String, String> {
-        read_json(&self.prioritized_path()).unwrap_or_default()
+    fn prioritized(&self) -> Result<BTreeMap<String, String>> {
+        Ok(read_one_strict(&self.prioritized_path())?.unwrap_or_default())
     }
 }
 
@@ -385,8 +387,8 @@ impl PendingRootStore for DataDir {
         write_json(&self.pending_root_path(&change.id), change)
     }
 
-    fn pending_roots(&self) -> Vec<PendingRootChange> {
-        read_all(&self.dir("pending-root"))
+    fn pending_roots(&self) -> Result<Vec<PendingRootChange>> {
+        crate::strict_read::read_all_strict(&self.dir("pending-root"), |_| true)
     }
 
     fn remove_pending_root(&self, id: &str) -> Result<()> {
@@ -400,8 +402,8 @@ impl PendingRootStore for DataDir {
         )
     }
 
-    fn waiting_joins(&self) -> Vec<WaitingJoin> {
-        read_all(&self.dir("waiting-joins"))
+    fn waiting_joins(&self) -> Result<Vec<WaitingJoin>> {
+        crate::strict_read::read_all_strict(&self.dir("waiting-joins"), |_| true)
     }
 
     fn remove_waiting_join(&self, org: &Id) -> Result<()> {
@@ -416,6 +418,22 @@ impl InviteStore for DataDir {
 
     fn save_invite(&self, digest: &str, record: &InviteRecord) -> Result<()> {
         write_json(&self.dir("invites").join(format!("{digest}.json")), record)
+    }
+
+    /// Every file of `invites/`, named by the digest it holds.
+    fn invites(&self) -> Vec<(String, InviteRecord)> {
+        let Ok(entries) = fs::read_dir(self.dir("invites")) else {
+            return vec![];
+        };
+        entries
+            .flatten()
+            .filter_map(|entry| {
+                let path = entry.path();
+                let digest = path.file_stem()?.to_str()?.to_owned();
+                let is_json = path.extension().is_some_and(|ext| ext == "json");
+                is_json.then(|| read_json(&path).map(|record| (digest, record)))?
+            })
+            .collect()
     }
 }
 
@@ -480,12 +498,12 @@ impl ClaimStore for DataDir {
 }
 
 impl AppliedLog for DataDir {
-    fn is_applied(&self, id: &EnvelopeId) -> bool {
-        self.applied().contains_key(id.as_str())
+    fn is_applied(&self, id: &EnvelopeId) -> Result<bool> {
+        Ok(self.applied()?.contains_key(id.as_str()))
     }
 
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()> {
-        let mut applied = self.applied();
+        let mut applied = self.applied()?;
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
         if let Some(now) = agency_proto::clock::parse(at) {
@@ -496,8 +514,10 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
-    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String> {
-        self.prioritized().remove(&format!("{org}/{team}/{target}"))
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>> {
+        Ok(self
+            .prioritized()?
+            .remove(&format!("{org}/{team}/{target}")))
     }
 
     fn record_prioritized(
@@ -508,7 +528,7 @@ impl AppliedLog for DataDir {
         at: &str,
         now: &str,
     ) -> Result<()> {
-        let mut prioritized = self.prioritized();
+        let mut prioritized = self.prioritized()?;
         // A record is kept only while an envelope older than it could still be accepted: after the replay
         // window any such envelope is refused as expired first, so the record decides nothing.
         if let Some(now) = agency_proto::clock::parse(now) {
@@ -528,8 +548,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn pending_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("outbox"))
+    fn pending_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("outbox"), |_| true)
     }
 
     fn remove_parcel(&self, id: &str) -> Result<()> {
@@ -543,8 +563,8 @@ impl OutboxStore for DataDir {
         )
     }
 
-    fn refused_parcels(&self) -> Vec<Parcel> {
-        read_all(&self.dir("refused"))
+    fn refused_parcels(&self) -> Result<Vec<Parcel>> {
+        crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
     }
 }
 
@@ -563,8 +583,8 @@ impl GuestStore for DataDir {
     }
 
     /// The records in `guests/`, one file each (the notified lists are in a directory of their own).
-    fn guests(&self) -> Vec<Guest> {
-        read_all(&self.dir("guests"))
+    fn guests(&self) -> Result<Vec<Guest>> {
+        crate::strict_read::read_all_strict(&self.dir("guests"), |_| true)
     }
 
     /// `guests/notified/<sha256 of org/member>.json`.
@@ -589,17 +609,6 @@ impl ClientsSeenStore for DataDir {
 
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()> {
         write_json(&self.0.join("clients-seen.json"), seen)
-    }
-}
-
-impl DeprecatedHandoffStore for DataDir {
-    /// `deprecated-handoffs.json`: a count and a time, no account and no device.
-    fn deprecated_handoffs(&self) -> Option<DeprecatedHandoffs> {
-        read_json(&self.0.join("deprecated-handoffs.json"))
-    }
-
-    fn save_deprecated_handoffs(&self, counted: &DeprecatedHandoffs) -> Result<()> {
-        write_json(&self.0.join("deprecated-handoffs.json"), counted)
     }
 }
 
@@ -685,24 +694,35 @@ impl ReplicaStore for DataDir {
 /// How many decisions the log keeps; older ones are dropped.
 const DECISION_LOG_SIZE: usize = 500;
 
+impl DataDir {
+    /// Every record of the decision log, oldest first: none when the node has not logged one, and an error when the
+    /// file is there and cannot be read.
+    fn decision_records(&self) -> Result<Vec<DecisionRecord>> {
+        Ok(read_one_strict(&self.0.join("decisions.json"))?.unwrap_or_default())
+    }
+}
+
 impl DecisionLogStore for DataDir {
     fn append_decision(&self, record: &DecisionRecord) -> Result<()> {
         let path = self.0.join("decisions.json");
-        let mut records: Vec<DecisionRecord> = read_json(&path).unwrap_or_default();
+        let mut records = self.decision_records()?;
         records.push(record.clone());
         let keep = records.len().saturating_sub(DECISION_LOG_SIZE);
         write_json(&path, &records[keep..])
     }
 
-    fn recent_decisions(&self, limit: usize) -> Vec<DecisionRecord> {
-        let records: Vec<DecisionRecord> =
-            read_json(&self.0.join("decisions.json")).unwrap_or_default();
-        records.into_iter().rev().take(limit).collect()
+    fn recent_decisions(&self, limit: usize) -> Result<Vec<DecisionRecord>> {
+        Ok(self
+            .decision_records()?
+            .into_iter()
+            .rev()
+            .take(limit)
+            .collect())
     }
 
     fn replace_decision(&self, record: &DecisionRecord) -> Result<()> {
         let path = self.0.join("decisions.json");
-        let mut records: Vec<DecisionRecord> = read_json(&path).unwrap_or_default();
+        let mut records = self.decision_records()?;
         let Some(kept) = records.iter_mut().find(|one| one.id == record.id) else {
             return Ok(());
         };

@@ -10,6 +10,8 @@ pub mod mcp;
 pub mod passphrase_prompt;
 pub mod plan_suggest;
 pub mod progress_table;
+pub mod said_once;
+pub mod store_files;
 use agency_adapters::access::{
     check_config, is_valid_config, CertSource, HttpCerts, Provider, SignInVerifier,
 };
@@ -311,6 +313,9 @@ pub fn open(data: DataDir, overrides: Overrides) -> anyhow::Result<Opened> {
 
 /// How long the delivery connectors wait before looking again at a day that is not settled.
 const CONNECTOR_RETRY: std::time::Duration = std::time::Duration::from_secs(600);
+/// How long after a pass of plugin reads the node looks again for one that is due. Every attachment is read at most
+/// every 300 seconds, so this is how late a due read may start.
+const PLUGIN_TICK: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// The built web client (`web/dist`), embedded at compile time. Empty when it was not built.
 #[derive(rust_embed::RustEmbed)]
@@ -338,6 +343,45 @@ impl Opened {
         agency_core::plugins::describe_all(&self.node, self.plugins.as_ref())
             .await
             .map_err(anyhow::Error::msg)
+    }
+
+    /// Reads every plugin attachment that is due (see `agency_core::plugins::read_due`), to its end, and answers how
+    /// many it read.
+    pub async fn read_plugins(&self) -> agency_core::error::Result<usize> {
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        agency_core::plugins::read_due(&self.node, &runner).await
+    }
+
+    /// Starts a read of each plugin attachment that is due and not being read, each as a task of its own (see
+    /// `agency_core::plugins::start_due`), and answers how many it started. A read that cannot keep what it read is
+    /// said in the log.
+    pub fn start_due_plugin_reads(&self) -> agency_core::error::Result<usize> {
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        let log = Arc::new(self.logger.sink(LogLevel::Warn, "plugins"));
+        spawn_due_plugin_reads(&self.node, &runner, &log)
+    }
+
+    /// Starts the reads that are due, `PLUGIN_TICK` apart, without waiting for those started before: a slow plugin
+    /// holds back only its own attachments. A pass that cannot read the switches and attachments is said in the log
+    /// once, until one can again.
+    pub fn start_plugin_reads(&self) {
+        let node = Arc::clone(&self.node);
+        let runner: Arc<dyn agency_core::ports::PluginRunner> = self.plugins.clone();
+        let log = Arc::new(self.logger.sink(LogLevel::Warn, "plugins"));
+        tokio::spawn(async move {
+            let mut said = false;
+            loop {
+                match spawn_due_plugin_reads(&node, &runner, &log) {
+                    Ok(_) => said = false,
+                    Err(error) if !said => {
+                        log(&format!("the plugins could not be read: {error}"));
+                        said = true;
+                    }
+                    Err(_) => {}
+                }
+                tokio::time::sleep(PLUGIN_TICK).await;
+            }
+        });
     }
 
     /// Writes a warning to the node's log for each file of its data directory that holds a weak public key, which the
@@ -465,13 +509,6 @@ impl Opened {
     ) -> anyhow::Result<Router> {
         // A node that answers requests never waits on a command's lock of an org's versions.
         self.node.serves();
-        // A node that serves counts the uses of the deprecated app handoff from now on (`agency status` shows them).
-        if let Err(error) = agency_core::deprecated_handoffs::start_counting(&self.node) {
-            self.logger.warn(
-                "start",
-                &format!("the deprecated handoffs are not counted: {error}"),
-            );
-        }
         let access = self.access()?;
         let is_public = access.is_some();
         let api = ClientApi {
@@ -540,4 +577,23 @@ async fn strict_transport(mut response: axum::response::Response) -> axum::respo
         axum::http::HeaderValue::from_static(STRICT_TRANSPORT_SECURITY),
     );
     response
+}
+
+/// `start_due` of the plugin reads, each read spawned as a task of its own; answers how many it started.
+fn spawn_due_plugin_reads(
+    node: &Arc<Node>,
+    runner: &Arc<dyn agency_core::ports::PluginRunner>,
+    log: &Arc<agency_adapters::Log>,
+) -> agency_core::error::Result<usize> {
+    let started = agency_core::plugins::start_due(node, runner)?;
+    let count = started.len();
+    for read in started {
+        let log = Arc::clone(log);
+        tokio::spawn(async move {
+            if let Err(error) = read.await {
+                log(&format!("a plugin read could not be kept: {error}"));
+            }
+        });
+    }
+    Ok(count)
 }

@@ -80,11 +80,22 @@ struct UnitResultsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.label).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).wrapping()
-            figure
-            trend
+            KpiCourse(row: row)
         }
         .card()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A KPI's latest number with the day it was entered, and its course: what the results tab and the goal tab draw of the owner's numbers.
+struct KpiCourse: View {
+    let row: UnitResults.Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            figure
+            trend
+        }
     }
 
     @ViewBuilder

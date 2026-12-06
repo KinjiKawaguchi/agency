@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import { useSignDecision } from '../../../device/useDecide'
-import { useCapability } from '../../../reading/useCapability'
 import { ticketKey } from '../../../outbox/entry'
 import { useOutbox } from '../../../outbox/OutboxProvider'
 import { createTicketAnswer, type NewTicketPriority } from './createTicket'
@@ -16,11 +15,9 @@ export interface NewTicket {
 
 /**
  * Making a ticket as a decision of the owner: signed by this device and kept like any decision (the sending tray), and told in the log once the node has it.
- * It is offered only where the node lists the capability `createTicket` (`isAvailable`), and a caller offers it only for a place the node gave. A failure of signing
- * is thrown to the caller, which keeps what was typed.
+ * Whether to offer it is `useCanCreateTicket`'s to say, and a caller offers it only for a place the node gave. A failure of signing is thrown to the caller, which keeps what was typed.
  */
-export function useCreateTicket(): { isAvailable: boolean; create: (ticket: NewTicket) => Promise<string> } {
-  const capability = useCapability('createTicket')
+export function useCreateTicket(): { create: (ticket: NewTicket) => Promise<string> } {
   const sign = useSignDecision()
   const outbox = useOutbox()
   const create = useCallback(
@@ -48,5 +45,5 @@ export function useCreateTicket(): { isAvailable: boolean; create: (ticket: NewT
     },
     [sign, outbox],
   )
-  return { isAvailable: capability.status === 'complete' && capability.value, create }
+  return { create }
 }

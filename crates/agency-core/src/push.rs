@@ -210,7 +210,7 @@ pub fn push_tokens_of(node: &Node, caller: &Caller) -> PushTokenList {
 }
 
 /// Something to notify about, and its key in the notified list.
-pub(crate) struct Candidate {
+pub struct Candidate {
     pub key: String,
     pub notice: Notice,
 }
@@ -356,10 +356,15 @@ async fn send_to_tokens(
     pass: &mut Pass,
 ) -> Result<Outcome> {
     let all = node.store().push_tokens();
-    let wanting: Vec<&PushToken> = all
-        .iter()
-        .filter(|token| token.guest.as_ref() == whose && notice.is_wanted_by(&token.events))
-        .collect();
+    let mut devices = crate::push_devices::CurrentDevices::new(node);
+    let mut wanting: Vec<&PushToken> = vec![];
+    for token in &all {
+        let is_wanted = token.guest.as_ref() == whose && notice.is_wanted_by(&token.events);
+        // A registration of a device the orgs no longer list gets nothing, whether or not it was dropped yet.
+        if is_wanted && devices.holds(whose, token.device.as_ref())? {
+            wanting.push(token);
+        }
+    }
     let mut outcome = Outcome {
         wanting: wanting.len(),
         ..Outcome::default()
@@ -381,7 +386,7 @@ async fn send_to_browsers(
     whose: Option<&GuestRef>,
     pass: &mut Pass,
 ) -> Result<Outcome> {
-    let wanting = crate::web_push::wanting(node, notice, whose);
+    let wanting = crate::web_push::wanting(node, notice, whose)?;
     let mut outcome = Outcome {
         wanting: wanting.len(),
         ..Outcome::default()
@@ -446,7 +451,7 @@ pub(crate) fn record_token_sends(
 /// if any of them took it, or if none wants it (including when none is registered), or if the ones that
 /// wanted it are gone; otherwise it is tried again on the next pass. Tokens APNs no longer accepts, and
 /// subscriptions a push service says are gone, are removed.
-pub(crate) async fn send_to_all(
+pub async fn send_to_all(
     node: &Node,
     notice: &Notice,
     whose: Option<&GuestRef>,
@@ -470,7 +475,7 @@ pub(crate) async fn send_to_all(
 }
 
 /// What sending one notice came to.
-pub(crate) struct Delivery {
+pub struct Delivery {
     /// Delivered, or nobody wants it; otherwise it is tried again on the next pass.
     pub is_done: bool,
     /// The destinations that failed to take it, to be sent it again alone.
@@ -647,6 +652,7 @@ async fn send_fresh(
 /// Notifies the owner of whatever started waiting since the last pass, and each guest with a destination
 /// here of its own requests (`guest_push`).
 pub async fn notify_waiting(node: &Node) -> Result<Pass> {
+    crate::push_devices::drop_removed_devices(node)?;
     let mut pass = notify_owner(node).await?;
     crate::guest_push::notify_guests(node, &mut pass).await?;
     Ok(pass)
@@ -663,7 +669,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);
     others.extend(root_change_candidates(node, is_hidden));
-    others.extend(decision_candidates(node, is_hidden));
+    others.extend(decision_candidates(node, is_hidden)?);
     let replies = reply_candidates(node, is_hidden).await?;
     let units = unit_candidates(node, is_hidden)?;
     let Some(mut notified) = node.store().notified() else {
