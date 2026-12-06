@@ -8,6 +8,7 @@ pub mod evaluation;
 pub mod guests;
 pub mod handoff;
 pub mod oidc_issuer;
+pub mod plugins;
 pub mod talk;
 
 use agency_adapters::access::CertSource;
@@ -125,6 +126,15 @@ impl Running {
             .join(format!("{:06}.json", doc.body.version));
         let _ = std::fs::remove_file(kept);
         self.node.store().save_org(doc).unwrap();
+    }
+
+    /// Describes the plugins of `config.json`, as `agency serve` does before it listens.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        self.opened.describe_plugins().await
+    }
+
+    pub async fn read_plugins(&self) -> usize {
+        self.opened.read_plugins().await.unwrap()
     }
 
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
@@ -377,7 +387,9 @@ pub async fn body(response: Response) -> (StatusCode, Value) {
 /// Adds a first device for the node's account, as `agency device-add` does, and returns its key.
 pub async fn device(running: &Running) -> agency_proto::AccountKey {
     let key = agency_proto::AccountKey::generate();
-    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None)
+        .await
+        .unwrap();
     assert!(
         added
             .iter()

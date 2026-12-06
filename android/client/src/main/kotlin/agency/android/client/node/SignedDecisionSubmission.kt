@@ -22,9 +22,14 @@ class SignedDecisionSubmission(document: String, title: String? = null, choiceLa
 }
 
 /** Preserve the status and only the node's error sentence, never an entire response body. */
-class DecisionReply(val status: Int, val reason: String?) {
+/** `retryAfterSeconds`: how long the node asked to wait before trying again (`Retry-After`), when it said so in whole seconds. */
+class DecisionReply(val status: Int, val reason: String?, val retryAfterSeconds: Long? = null) {
     override fun toString(): String = "DecisionReply(status=$status)"
 }
+
+/** A `Retry-After` of whole seconds, as the web reads it; a date or anything else is no wait the node gave. */
+internal fun retryAfterSeconds(raw: String?): Long? =
+    raw?.trim()?.takeIf { it.length in 1..9 && it.all { char -> char in '0'..'9' } }?.toLong()
 
 internal fun nodeError(body: String): String? = runCatching {
     val value = decode<JsonObject>(body)["error"] as? JsonPrimitive

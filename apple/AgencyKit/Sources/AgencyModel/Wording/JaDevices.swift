@@ -17,6 +17,9 @@ extension Ja {
         public static let added = "このアプリは追加済みです。決定には、このアプリの鍵で署名します。"
         public static let yourDevices = "あなたのブラウザとアプリ"
         public static let thisOne = "このアプリ"
+        /// The row of the key this app had before it was moved to a new one, while the node still lists it.
+        public static let earlierKey = "このアプリの前の鍵"
+        public static let earlierKeyExplain = "鍵を移す前にこのアプリが使っていた鍵です。もう使いません。この行から外してください。"
         public static let requests = "追加を待っているブラウザやアプリ"
         public static let noRequests = "追加を待っているブラウザやアプリはありません。"
         public static let compare = "このコードを新しいブラウザやアプリのコードと見比べてください。1 文字でも違えば、追加しないでください。"
@@ -125,7 +128,9 @@ extension Ja {
             public static func last(_ label: String, orgs: String) -> String {
                 "\(label)は、\(orgs)でのただ 1 つのブラウザかアプリです。外すと、そこでは誰も署名できなくなるため、ここでは外せません。先に別のブラウザかアプリを追加してください。このノードを動かしているマシンで agency device-add を実行しても、追加できます。"
             }
-            public static func failed(_ reason: String) -> String { "ブラウザやアプリを外せませんでした: \(reason)" }
+            /// What was being done; what happened follows it with no colon of its own (`failed(because:)`).
+            public static let failed = "ブラウザやアプリを外せませんでした。"
+            public static func failed(because tail: String) -> String { failed + tail }
             /// The removal is one the app does not make (it checks first, so this is for a list that changed meanwhile).
             public static let cannotHere = "このアプリは、ここでは外せません。一覧を読み直してください。"
             /// Said when the root's node holds the removal for its owner to sign: the same sentence as for an approval, with its own verb.

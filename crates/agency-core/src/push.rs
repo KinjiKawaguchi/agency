@@ -306,14 +306,14 @@ pub(crate) async fn waiting_in_hosted(
         .collect()
 }
 
-async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Vec<Candidate> {
+async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
     let mut all = vec![];
-    for doc in node.store().orgs() {
+    for doc in node.store().read_orgs()? {
         for place in doc.body.teams() {
             all.extend(waiting_in(node, &doc.body, &place.id, is_hidden).await);
         }
     }
-    all
+    Ok(all)
 }
 
 /// What one pass sent, and the failures to report.
@@ -657,15 +657,15 @@ pub async fn notify_waiting(node: &Node) -> Result<Pass> {
 /// so nothing old is sent.
 async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_hidden = is_hiding_titles(node);
-    let requests = waiting_for_owner(node, is_hidden).await;
+    let requests = waiting_for_owner(node, is_hidden).await?;
     let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
     let mut waiting: Vec<String> = requests.iter().map(|one| one.key.clone()).collect();
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);
     others.extend(root_change_candidates(node, is_hidden));
-    others.extend(decision_candidates(node, is_hidden));
-    let replies = reply_candidates(node, is_hidden).await;
-    let units = unit_candidates(node, is_hidden);
+    others.extend(decision_candidates(node, is_hidden)?);
+    let replies = reply_candidates(node, is_hidden).await?;
+    let units = unit_candidates(node, is_hidden)?;
     let Some(mut notified) = node.store().notified() else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         keys.extend(others.into_iter().map(|one| one.key));
@@ -680,7 +680,14 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         })?;
         // A recovery is told on the first pass too: the owner can cancel it only while it waits.
         let mut pass = Pass::default();
-        let told = send_fresh(node, recovery_candidates(node), badge, &mut keys, &mut pass).await?;
+        let told = send_fresh(
+            node,
+            recovery_candidates(node)?,
+            badge,
+            &mut keys,
+            &mut pass,
+        )
+        .await?;
         node.store().save_push_retries(&told.failed)?;
         node.store().save_notified(&trimmed(keys))?;
         return Ok(pass);
@@ -688,9 +695,9 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_upgrade = !notified.iter().any(|key| key == KINDS_MARKER);
     let mut pass = Pass::default();
     let mut candidates = requests;
-    candidates.extend(recovery_candidates(node));
+    candidates.extend(recovery_candidates(node)?);
     // An outage that is going on is told whenever it is found: it is not news from the past.
-    candidates.extend(team_node_candidates(node, is_hidden, &notified));
+    candidates.extend(team_node_candidates(node, is_hidden, &notified)?);
     if is_upgrade {
         notified.extend(others.into_iter().map(|one| one.key));
         notified.push(KINDS_MARKER.to_owned());

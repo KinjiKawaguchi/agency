@@ -220,6 +220,33 @@ final class ShellModel {
         if replaceKey() { hasRenewedKeyAfterRemoval = false }
     }
 
+    /// What the last move of the key said, and whether one is under way.
+    private(set) var keyMoveNotice: String?
+    private(set) var isMovingKey = false
+
+    /// Moves this device's key, made to take Face ID alone, to a new one that takes Face ID or the passcode (`KeyMover`). The session is started again with the
+    /// new key only when it is the one in use; while the node has not taken the new key's addition, the earlier key goes on, and the person is told.
+    func moveKey() async {
+        guard let mover = session?.keyMover, !isMovingKey else { return }
+        isMovingKey = true
+        defer { isMovingKey = false }
+        do {
+            let outcome = try await mover.move()
+            keyMoveNotice = Ja.Key.Move.said(outcome)
+            guard outcome != .additionNotTaken else { return }
+            restartSessionWithTheKeyInUse()
+        } catch {
+            keyMoveNotice = KeyMover.said(error)
+        }
+    }
+
+    /// Reads the key that is in use again, as the new session does: the one that was just moved to.
+    private func restartSessionWithTheKeyInUse() {
+        let standing = session?.desk.standing ?? .loading
+        session = nil
+        start(standing: standing)
+    }
+
     /// Why the Keychain would not delete the key when the person chose to make it again: said in an alert, since the key is still there.
     var keyResetFailure: String?
 

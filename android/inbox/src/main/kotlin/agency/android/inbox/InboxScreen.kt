@@ -73,7 +73,7 @@ private fun InboxRows(
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
-        if (!partialRead && groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
+        if (!partialRead && groups.isEmpty() && decisions.isEmpty() && snapshot.refusedLater.isEmpty()) item(key = "empty") {
             InboxEmpty(words, ui.conditions.narrowed) { onChange(ui.copy(conditions = InboxConditions())) }
         }
         groups.forEach { group ->
@@ -89,7 +89,8 @@ private fun InboxRows(
             }
         }
         if (recent != null) item(key = "recent") {
-            RecentDecisions(decisions, ui.conditions.needle.isNotEmpty(), words, recent.canRetry, recent.onRetry, recent.onDiscard)
+            RecentDecisions(decisions, snapshot.refusedLater, ui.conditions.needle.isNotEmpty(), words, recent.canRetry, recent.onRetry,
+                recent.onDiscard)
         }
     }
 }

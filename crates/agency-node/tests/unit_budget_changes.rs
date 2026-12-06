@@ -297,7 +297,7 @@ async fn a_held_change_is_checked_again_when_it_is_signed() {
 
 /// The held change `handle` as its file is.
 fn held_file(alice: &Running, handle: &str) -> pending_root::PendingRootChange {
-    let all = alice.node.store().pending_roots();
+    let all = alice.node.store().pending_roots().unwrap();
     all.into_iter().find(|one| one.id == handle).unwrap()
 }
 
@@ -443,7 +443,7 @@ async fn budget_changes_share_the_limit_of_the_owners_app() {
         refused.message
     );
     let key = agency_proto::AccountKey::from_seed([0x41; 32]);
-    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await;
+    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await.unwrap();
     assert_eq!(
         held_ids(&alice).len(),
         MOST_HELD_AIMS_PER_ORG + 1,

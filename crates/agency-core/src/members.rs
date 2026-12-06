@@ -4,6 +4,7 @@
 //! told of) goes with them. A member can also be turned back into a seat in the same version, so that the requests
 //! addressed to them stay addressed to someone.
 use crate::error::{Error, ErrorKind, Result};
+use crate::guests::Guest;
 use crate::node::Node;
 use crate::orgs::{amend, load};
 use agency_proto::client::GuestRef;
@@ -125,6 +126,9 @@ fn remove(
         Some(answered_by) => seats_for(node, &current.body, person, answered_by)?,
         None => Replacement::default(),
     };
+    // Read before the version is signed: a node that cannot read its guests removes nothing, instead of a member whose
+    // sign-in records stay behind.
+    let guests = node.store().guests()?;
     let doc = amend(node, org, |body| {
         let keys: Vec<_> = body
             .people
@@ -148,7 +152,7 @@ fn remove(
         body.seats.extend(replacement.seats.iter().cloned());
         Ok(())
     })?;
-    forget_hosted(node, org, member)?;
+    forget_hosted(node, org, member, &guests)?;
     for seat in &replacement.seats {
         node.store().remove_claim_for_seat(org, &seat.id)?;
     }
@@ -224,8 +228,8 @@ fn seats_for(
 /// Drops the sign-in records, the list of requests told of and the push registrations this node kept for `member` of
 /// `org` as a guest. The records admit no one once the member is gone (`guests::admit`); dropping them keeps nothing
 /// of the person that is of no use.
-fn forget_hosted(node: &Node, org: &Id, member: &Id) -> Result<()> {
-    for guest in node.store().guests() {
+fn forget_hosted(node: &Node, org: &Id, member: &Id, guests: &[Guest]) -> Result<()> {
+    for guest in guests {
         if &guest.org == org && &guest.member == member {
             node.store().remove_guest(&guest.email)?;
         }

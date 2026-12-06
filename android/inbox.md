@@ -91,7 +91,19 @@ to send the same command again. Ordinary retry is blocked while sign-in waits;
 completion for another scope, failed admission, and expired envelopes cannot send. The Android host treats a 2xx response as taken by the home node, including background delivery to another team. Unknown statuses and unexpected exceptions
 stop submission without exposing exception details.
 
-Only ordinary retryable rows offer Send again. Sign-in rows explain the wait. Refusals show the node's reader-facing
+A retryable result that is not a sign-in is sent again by the session itself, as the web and the iPhone do: after 5 s,
+15 s, 1 min, 5 min and then every 5 min (`retryWait`), or after the `Retry-After` the node named on the write when that
+is longer (whole seconds, at most an hour; `DecisionReply.retryAfterSeconds`). The row keeps the time (`nextTryAt`), says
+it (`decided.retryingAt`, or `decided.retryingNow` once due) with the last reason as a bare line, and offers Send again
+(at once) but not discard, as the web's sending tray. A host passes `canSendNow(command)`: a decision of an org that is
+not read yet, or of a connection that is no longer current, waits, and `wake()` tries what is due once it can send.
+A kept decision restored from an earlier session has no time and is tried at once.
+
+What the team's node refused after the home node took a decision comes from the node's decision log
+(`GET /api/decisions`, read with the inbox: `InboxSnapshot.refusedLater`). It is said with the web's words
+(`decided.refused`) on the row of a decision made in this session, or on a row of its own, with nothing to do.
+
+Sign-in rows explain the wait, once at the head of a group of them; the group's other rows show their tag. Refusals show the node's reader-facing
 reason, passed through `DecisionReason.fromNode` (500 code points, display-safe,
 with the status retained); do not pass response bodies or diagnostic exceptions.
 Unknown reasons remain the node's words, as on the web. The host must supply

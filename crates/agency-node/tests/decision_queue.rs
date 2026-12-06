@@ -219,7 +219,7 @@ async fn answers_queued_at_once_and_never_waits_for_the_runtime() {
     assert_eq!(sent, (202, json!({ "outcome": "queued" })));
     assert_eq!(runtime.decides(), 0, "the runtime was not asked yet");
     assert_eq!(state(&alice, 0x41).await["kind"], "queued");
-    assert_eq!(alice.node.store().pending_parcels().len(), 1);
+    assert_eq!(alice.node.store().pending_parcels().unwrap().len(), 1);
     assert!(memory.lock().unwrap().applied.is_empty());
 
     *runtime.hangs.lock().unwrap() = false;
@@ -227,7 +227,7 @@ async fn answers_queued_at_once_and_never_waits_for_the_runtime() {
     assert_eq!(runtime.decides(), 1);
     assert_eq!(state(&alice, 0x41).await, json!({ "kind": "applied" }));
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
-    assert!(alice.node.store().pending_parcels().is_empty());
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -298,7 +298,7 @@ async fn a_resend_is_kept_once_and_never_changes_when_it_was_decided() {
         (202, json!({ "outcome": "queued" })),
         "still waiting"
     );
-    assert_eq!(alice.node.store().pending_parcels().len(), 1);
+    assert_eq!(alice.node.store().pending_parcels().unwrap().len(), 1);
     assert_eq!(log_len(&alice).await, 1);
 
     deliver_due(&alice.node).await.unwrap();
@@ -311,7 +311,7 @@ async fn a_resend_is_kept_once_and_never_changes_when_it_was_decided() {
     assert_eq!(memory.lock().unwrap().applied.len(), 1);
     assert_eq!(log_len(&alice).await, 1);
     assert_eq!(entry(&alice, 0x44).await.1["decidedAt"], decided_at);
-    assert!(alice.node.store().pending_parcels().is_empty());
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -379,7 +379,7 @@ fn parcel_without_log_record(alice: &Running, input: &Value, to: &str) -> Parcel
 async fn a_parcel_kept_without_its_log_record_still_decides_what_is_a_resend() {
     let (alice, _, _, key) = with_runtime().await;
     send(&alice, &answer_with_id(&alice, &key, 0x4a, "r-1", "go")).await;
-    let to = alice.node.store().pending_parcels()[0].to.clone();
+    let to = alice.node.store().pending_parcels().unwrap()[0].to.clone();
 
     let kept = answer_with_id(&alice, &key, 0x4b, "r-1", "go");
     alice
@@ -396,14 +396,14 @@ async fn a_parcel_kept_without_its_log_record_still_decides_what_is_a_resend() {
         (202, json!({ "outcome": "queued" }))
     );
     assert_eq!(state(&alice, 0x4b).await["kind"], "queued", "now logged");
-    assert_eq!(alice.node.store().pending_parcels().len(), 2);
+    assert_eq!(alice.node.store().pending_parcels().unwrap().len(), 2);
 }
 
 #[tokio::test]
 async fn a_refused_parcel_without_its_log_record_still_decides_what_is_a_resend() {
     let (alice, _, _, key) = with_runtime().await;
     send(&alice, &answer_with_id(&alice, &key, 0x4c, "r-1", "go")).await;
-    let to = alice.node.store().pending_parcels()[0].to.clone();
+    let to = alice.node.store().pending_parcels().unwrap()[0].to.clone();
 
     let refused = answer_with_id(&alice, &key, 0x4d, "r-1", "go");
     let mut parcel = parcel_without_log_record(&alice, &refused, &to);
@@ -425,7 +425,7 @@ async fn a_refused_parcel_without_its_log_record_still_decides_what_is_a_resend(
         answer["error"].as_str().unwrap().contains("not waiting"),
         "the refused one, with its reason: {answer}"
     );
-    assert_eq!(alice.node.store().pending_parcels().len(), 1);
+    assert_eq!(alice.node.store().pending_parcels().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -468,9 +468,9 @@ async fn says_503_and_when_to_retry_when_it_cannot_keep_the_decision() {
         .unwrap();
     assert_eq!(response.status(), 503);
     assert_eq!(response.headers()["retry-after"], "5");
-    assert_eq!(
-        log_len(&alice).await,
-        0,
+    // The decision log is not asked here: it reads the outbox, which is what cannot be read.
+    assert!(
+        alice.node.store().recent_decisions(10).is_empty(),
         "a decision not kept is not logged"
     );
     assert_eq!(runtime.decides(), 0);

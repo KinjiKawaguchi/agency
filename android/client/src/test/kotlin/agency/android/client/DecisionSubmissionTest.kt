@@ -64,6 +64,14 @@ class DecisionSubmissionTest {
         }
     }
 
+    @Test fun aRetryAfterOfWholeSecondsReachesTheReplyAndAnythingElseDoesNot() {
+        for ((header, seconds) in listOf("30" to 30L, " 7 " to 7L, "0" to 0L, "3600" to 3600L, null to null, "" to null,
+            "-1" to null, "1.5" to null, "Wed, 21 Oct 2026 07:28:00 GMT" to null, "1234567890" to null)) {
+            val reply = node { NodeResponse(503, "", header) }.sendDecision(input)
+            assertEquals(header.toString(), seconds, reply.retryAfterSeconds)
+        }
+    }
+
     @Test fun everySuccessfulStatusIsPreservedWithoutRequiringAnOutcomeBody() {
         for (status in listOf(200, 201, 202, 204, 299)) {
             assertEquals(status, node { NodeResponse(status, "") }.sendDecision(input).status)
