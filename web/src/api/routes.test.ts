@@ -41,6 +41,18 @@ describe('a value that would not stay one path segment', () => {
     expect(() => at('GET /api/orgs/{org}/teams/{team}/view', { org: 'acme', team: value })).toThrow(UnsafeSegment)
   })
 
+  it('refuses a name that cannot be written in an address, in a part and in a query', () => {
+    const lone = String.fromCharCode(0xd800)
+    expect(() => at('GET /api/orgs/{org}', { org: `a${lone}` })).toThrow(UnsafeSegment)
+    expect(() => at('GET /api/orgs/{org}/history', { org: 'acme' }, { after: `${lone}` })).toThrow(UnsafeSegment)
+    expect(() => at('GET /api/orgs/{org}/history', { org: 'acme' }, { [lone]: 1 })).toThrow(UnsafeSegment)
+    expect(at('GET /api/orgs/{org}', { org: '\u{1f600}' }).path).toBe('/api/orgs/%F0%9F%98%80')
+  })
+
+  it('says in its message that the name cannot be asked for', () => {
+    expect(() => at('GET /api/orgs/{org}', { org: '..' })).toThrow('A name in the node’s answer cannot be asked for')
+  })
+
   it('keeps a value that only has dots in it: it stays one segment', () => {
     expect(at('GET /api/orgs/{org}', { org: '...' }).path).toBe('/api/orgs/...')
     expect(at('GET /api/orgs/{org}', { org: '.a' }).path).toBe('/api/orgs/.a')
