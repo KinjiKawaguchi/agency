@@ -1,6 +1,7 @@
 """Run small, explicit behavior mutations of the app, its components and the model in CI and restore every source.
 
-The client's and the inbox's mutants are client_mutants.py and inbox_mutants.py, run beside this in their own jobs.
+The client's, the inbox's and the deciding model's mutants are client_mutants.py, inbox_mutants.py and decide_mutants.py, run beside
+this in their own jobs.
 """
 import os
 import pathlib

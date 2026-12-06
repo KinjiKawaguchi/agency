@@ -27,7 +27,7 @@ export const app = {
 
 export const nav = {
   label: 'Main menu',
-  desk: 'Decisions',
+  desk: 'Inbox',
   overview: 'Overview',
   people: 'Participants and work',
   org: 'Units',

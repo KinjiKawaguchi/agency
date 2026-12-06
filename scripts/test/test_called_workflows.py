@@ -39,10 +39,10 @@ class CalledWorkflowsTest(unittest.TestCase):
 
     def test_the_workflows_that_listen_to_pull_requests_are_these(self) -> None:
         # pr.yml runs the checks pr-result stands for. The others check something else and keep their own event: the criteria of the issue, the
-        # report of reversals and labels, and the dry runs of the release builds on their own paths. A new listener is a decision made here.
+        # report of reversals and labels, the dry runs of the release builds on their own paths, and the go of Renovate's pull requests. A new listener is a decision made here.
         listeners = {path.name for path in WORKFLOWS.glob('*.yml') if 'pull_request' in triggers(load(path.name)) or 'pull_request_target' in triggers(load(path.name))}
         self.assertEqual(listeners, {
-            'pr.yml', 'criteria.yml', 'pr-changes.yml', 'release.yml', 'sbom.yml', 'android-release.yml', 'desktop-release.yml',
+            'pr.yml', 'criteria.yml', 'pr-changes.yml', 'release.yml', 'sbom.yml', 'android-release.yml', 'desktop-release.yml', 'renovate-go.yml',
         })
 
     def test_each_names_itself_in_its_concurrency_group(self) -> None:

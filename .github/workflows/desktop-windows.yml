@@ -7,6 +7,7 @@ name: desktop-windows
 on:
   push:
     branches: [main]
+    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
     paths:
       - desktop/**
       - testdata/client/**
@@ -14,6 +15,8 @@ on:
       - testdata/label-hidden-chars.json
       - web/public/icons/seal.svg
       - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
+      - crates/agency-proto/**
+      - Cargo.toml
       - .github/workflows/desktop-windows.yml
       - .github/workflows/desktop-prototype.yml
       - .github/workflows/desktop-windows-installer.yml
