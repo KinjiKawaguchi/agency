@@ -9,7 +9,7 @@ import type { Locale } from '../../../i18n/locale'
 import { warmUnitPages } from '../../../test/warmPages'
 import ResultsTab from './ResultsTab'
 
-beforeAll(warmUnitPages)
+beforeAll(() => warmUnitPages())
 
 const measured: KpiSeries = {
   kpi: { id: 'shipped', label: 'Features shipped', kind: 'delivery', unit: 'count' },
