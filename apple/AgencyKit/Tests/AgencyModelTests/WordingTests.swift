@@ -21,6 +21,16 @@ struct WordingTests {
         #expect(Ago.text(from: now.addingTimeInterval(300), now: now) == "5 分後")
     }
 
+    @Test("how long ago in the fewest words, as the web's short format says it: no sentence, no direction")
+    func shortAgo() {
+        func short(_ seconds: Double) -> String { Ago.short(from: now.addingTimeInterval(-seconds), now: now) }
+        #expect(short(0) == "たった今" && short(59) == "たった今")
+        #expect(short(60) == "1 分" && short(20 * 60) == "20 分" && short(59 * 60) == "59 分")
+        #expect(short(3600) == "1 時間" && short(3 * 3600) == "3 時間" && short(47 * 3600) == "47 時間")
+        #expect(short(2 * 86_400) == "2 日" && short(10 * 86_400) == "10 日")
+        #expect(Ago.short(from: now.addingTimeInterval(300), now: now) == "5 分", "a time ahead is said the same: the row does not say before or after")
+    }
+
     @Test("the button of a request says it is decided, or for a question replied to, whatever the option")
     func verbs() {
         #expect([Request.Kind.proposal, .question, .pendingDecision, .unknown].map(Ja.Paper.verb) == ["決める", "返信する", "決める", "決める"])
