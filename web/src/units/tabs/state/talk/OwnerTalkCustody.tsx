@@ -40,10 +40,10 @@ export default function OwnerTalkCustody({ org, chart, unit }: TabProps) {
   const browsers = letsBrowsers(team.talkCustody)
   const now = team.talkCustody === undefined ? t.teamTalk.orgSaysNothing : browsers ? t.teamTalk.browsersToo : t.teamTalk.hardwareOnly
   const refused = mutation.error instanceof ApiError && (mutation.error.status === 403 || mutation.error.status === 404)
-  return <div className="us-talk" role="group" aria-label={t.teamTalk.title}>
+  return <div className="us-custody" role="group" aria-label={t.teamTalk.title}>
     <div className="us-h">{t.teamTalk.title}</div>
     <p>{now}</p>
-    {waiting ? <div role="status" className="budget-waiting">
+    {waiting ? <div role="status" className="us-custody-held">
       <p>{letsBrowsers(held.custody) ? t.teamTalk.waitingBrowsers : t.teamTalk.waitingHardware}</p>
       <p>{t.teamTalk.signOn[0]}<code>agency root-sign</code>{t.teamTalk.signOn[1]}</p>
     </div> : null}

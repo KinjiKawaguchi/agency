@@ -35,3 +35,8 @@
 .us-lane { margin-top: 12px; }
 .us-lane-h { padding-bottom: 4px; border-bottom: 1px solid var(--border); color: var(--ink-2); font-size: 12px; font-weight: 700; }
 .us-lane.lane-needs-you .us-lane-h { color: var(--accent, var(--ink)); }
+.us-custody { margin-top: 20px; display: flex; flex-direction: column; align-items: flex-start; }
+.us-custody .us-h { align-self: stretch; }
+.us-custody p { margin: 8px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.us-custody-held { margin: 12px 0 0; border-left: 3px solid var(--hold); padding: 2px 12px 6px; }
+.us-custody .btn { margin-top: 12px; }
