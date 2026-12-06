@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient, SIGN_IN_AGAIN } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
+import { warmUnitPages } from '../test/warmPages'
 import type { KeptDecision } from './entry'
 import { loadOutbox, OUTBOX_STORAGE_KEY } from './storage'
 
 // State: sign-in paused, in the sending tray (a task's priority is a decision with no request to leave): said once at the head for decisions that wait together, on the row for one alone.
+beforeAll(warmUnitPages)
+
 const SIGNED_OUT = 'Your sign-in expired. Sign in again and this decision is sent.'
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname.endsWith('/envelopes')
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
