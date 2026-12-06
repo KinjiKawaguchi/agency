@@ -20,10 +20,10 @@ struct MessageRow: View {
         switch entry.content {
         case .item(.message(_, let at, let text, _, _)):
             owner(text: text, time: at.date, kept: nil)
-        case .item(.reply(_, let at, let text, _, let isWrittenAgain)):
-            reply(at.date, note: isWrittenAgain ? Ja.Talk.writtenAgain : nil) {
+        case .item(.reply(let item)):
+            reply(item.at.date, note: item.isWrittenAgain ? Ja.Talk.writtenAgain : nil) {
                 // Never read as Markdown or HTML: an address in it is a link only as `LinkedText` allows, opened in the default browser; what hides or reorders text is already `?`.
-                AuthoredText(text: text).font(.body).multilineTextAlignment(.leading).wrapping()
+                AuthoredText(text: item.text).font(.body).multilineTextAlignment(.leading).wrapping()
             }
         case .item(.held(_, let at, _)):
             reply(at.date) { held }

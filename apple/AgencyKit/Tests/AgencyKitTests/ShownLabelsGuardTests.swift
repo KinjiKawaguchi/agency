@@ -76,8 +76,6 @@ struct ShownLabelsGuardTests {
             "shown where the entry is decoded (`@ShownText` of `ConversationItem.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Conversations.swift:ConversationItem.case message.reason":
             "shown where the entry is decoded (`@ShownIfPresent` of `ConversationItem.Candidate`)",
-        "AgencyKit/Sources/AgencyAPI/Wire/Conversations.swift:ConversationItem.case reply.text":
-            "shown where the entry is decoded (`@ShownText` of `ConversationItem.Candidate`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case bars.title":
             "shown where the part is decoded (`PartSlot`: `Shown` for a title or a cell, `ShownText` for a text, a caution and a source)",
         "AgencyKit/Sources/AgencyAPI/Wire/Explanation.swift:Explanation.case caution.text":
@@ -172,7 +170,7 @@ struct ShownLabelsGuardTests {
         "publicKey": "a key", "newRootKey": "a key", "fingerprint": "a fingerprint", "signature": "a signature", "signer": "a signer's key", "token": "a push token", "writeToken": "a token the app sends",
         "deviceId": "an id", "pairingCode": "a code the app reads out", "url": "an address the app opens or checks (`HomeNodeURL`)", "dataDir": "a path the node writes; shown only through a check of its characters",
         "command": "shown only after `PairingStore.command(in:)` refuses a control character",
-        "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched",
+        "inReplyTo": "the ids of the owner's messages a reply answers, matched and never drawn", "viewer": "a participant name that is matched, never drawn", "reader": "an account id that is matched, never drawn", "mine": "ids of requests", "waitingOnViewer": "participant names that are matched",
     ]
 
     @Test("every text or list of texts on the wire is shown, or is an identifier, or is named with why not")
