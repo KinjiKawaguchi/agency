@@ -26,9 +26,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup-web
         with:
-          node-version: '24'
+          install: none
       # The Quint compiler is the version of the lockfile; its install scripts do not run.
       - name: Install the Quint compiler
         run: npm ci --ignore-scripts --prefix scripts/ci/check_tla_quint
