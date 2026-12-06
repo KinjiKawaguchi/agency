@@ -55,7 +55,11 @@ class TheWorkflows(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(cached, runner_temp + built)
                 self.assertIn('shared-key: android-native', text)
-                self.assertNotIn("cache: 'false'", text.split('setup-rust')[1].split('\n      - ')[0])
+                blocks = [part.split('\n      - ')[0] for part in text.split('setup-rust')[1:]]
+                restoring = [block for block in blocks if 'shared-key: android-native' in block]
+                self.assertTrue(restoring)
+                for block in restoring:
+                    self.assertNotIn("cache: 'false'", block, 'the block that names the cache restores it')
 
 
 def steps_of(document: dict) -> list[dict]:
