@@ -36,15 +36,11 @@ final class NativeSession {
     /// Whether the home node took the kinds of push the owner chose; `false` for a node that sends requests only.
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
     private(set) var nodeSendsPushKinds: Bool?
-    /// The overview of every org and team, read from the same client.
-    let overview: OverviewStore
-    /// The participants and work of every team, read from the same client.
-    let people: PeopleStore
     /// The funding sources and each team's token use, read from the same client.
     let costs: CostsStore
     /// How fast each team ships, and where its effort goes, read from the same client.
     let evaluation: EvaluationStore
-    /// The org chart: every org under the account, with the overview's signals on each team.
+    /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
     let orgChart: OrgChartStore
     /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
     let outcomes: OutcomesStore
@@ -132,8 +128,6 @@ final class NativeSession {
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
-        overview = OverviewStore(source: cached)
-        people = PeopleStore(source: cache)
         costs = CostsStore(source: cached)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
@@ -178,8 +172,6 @@ final class NativeSession {
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
             guard !desk.standing.isGuest else { break }
-            await overview.refresh()
-            await people.refresh()
             await costs.refresh()
             await evaluation.refresh()
             await orgChart.refresh()

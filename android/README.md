@@ -410,7 +410,7 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
 
-When a step of the job fails, the run also keeps the `android-inbox-screenshot-diffs`
+When a step of the `compose-previews` job fails, the run also keeps the `android-inbox-screenshot-diffs`
 artifact for three days: the images the runner drew and their differences from the
 references (`preview/debug/rendered` and `preview/debug/diffs`). A local machine draws
 differently from the runner, so a failed comparison is judged from that artifact.
