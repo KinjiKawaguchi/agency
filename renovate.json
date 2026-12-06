@@ -54,7 +54,7 @@
       "enabled": false
     },
     {
-      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2541 for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
+      "description": "AndroidX Lifecycle 2.11 requires Android Gradle Plugin 9.1.0 and compile SDK 37 (the build fails at checkDebugAarMetadata); see agency#2680 (and agency#2541 for the Compose BOM) for the coordinated Android toolchain migration before enabling its minor and major updates. Patch updates of the version in use still come.",
       "matchPackageNames": [
         "androidx.lifecycle:**"
       ],
