@@ -61,6 +61,16 @@
       "enabled": false
     },
     {
+      "description": "A major JDK update fails every Android job, because the Gradle wrapper (8.14) cannot run on Java 25; see agency#2680 for the migration to Gradle 9.1 or newer before enabling this update.",
+      "matchPackageNames": [
+        "java-jdk"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "A patch or minor update merges when the required checks pass. The rules below that say otherwise (a crate before 1.0, the web build tools, the release actions) come later and win.",
       "matchUpdateTypes": [
         "minor",
