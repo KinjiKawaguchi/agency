@@ -235,14 +235,7 @@ async fn a_member_hosted_by_an_earlier_run_that_did_not_record_the_claim_is_conf
         phone().public(),
         agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
     );
-    // A signing run hosts the seat and leaves its claim as it was until it marks it. `host_seat` is the owner's own
-    // command and ends the links of the seat, so the claims are put back as the run leaves them.
-    let kept = alice.node.store().claims();
     seats::host_seat(&alice.node, &id("acme"), &id("carol"), device, CAROL).unwrap();
-    for (digest, record) in kept {
-        alice.node.store().save_claim(&digest, &record).unwrap();
-        alice.node.store().save_claim_for_seat(&record.org, &record.seat, &digest).unwrap();
-    }
     let before = version(&alice);
 
     claims::confirm(

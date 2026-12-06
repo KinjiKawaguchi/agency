@@ -2,10 +2,11 @@
 //! its reach, without the root key, and refuses what a person's key would be refused, and what only the owner signs.
 mod common;
 
-use agency_core::{pending_root, unit_delegations};
+use agency_core::{claims, orgs, pending_root, unit_delegations};
 use agency_proto::clock::Duration;
 use agency_proto::org::{OrgDefinition, Person, SignedOrg};
 use agency_proto::org_units::Agent;
+use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Signed};
 use common::agent_keys::{call, grant_in};
 use common::agent_unit::{acme, agent_key, current, delegated, delegated_with};
@@ -518,4 +519,31 @@ async fn a_version_an_agents_key_signed_that_takes_a_team_away_is_queued_for_the
         .map(|parcel| parcel.to)
         .collect();
     assert_eq!(to, vec![former], "the node the team left is told");
+}
+
+/// A seat in the agent's unit that its key takes out of the definition has no link left to redeem (`seat_links`): the
+/// links end before the version is marked, as they do when the root key removes the seat.
+#[tokio::test]
+async fn an_agents_key_that_takes_a_seat_out_ends_the_links_made_for_it() {
+    let alice = delegated_with(10, 2, 3).await;
+    orgs::amend(&alice.node, &acme(), |body| {
+        let seat = body.seat_in(Seat::new(id("carol"), "Carol"), Some(id("dev")));
+        body.seats.push(seat);
+        Ok(())
+    })
+    .unwrap();
+    claims::seat_invite(&alice.node, &acme(), id("carol"), "carol@example.com").unwrap();
+    assert_eq!(alice.node.store().claims().len(), 1);
+
+    let removal = signed_by(&alice, &agent_key(), |body| {
+        body.seats.retain(|one| one.id != id("carol"));
+    });
+    let (status, answer) = send(&alice, &removal).await;
+
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert!(current(&alice).body.seats.is_empty(), "the seat is out");
+    assert!(
+        alice.node.store().claims().is_empty(),
+        "the link made for the seat ended with it"
+    );
 }
