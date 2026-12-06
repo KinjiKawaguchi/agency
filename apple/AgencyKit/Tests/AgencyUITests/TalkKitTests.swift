@@ -15,6 +15,7 @@ struct TalkKitTests {
         }
         func about() async throws -> About { About(capabilities: []) }
         func conversations() async throws -> ConversationList { ConversationList(agents: [], unavailable: []) }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     private struct Nobody: MessageSubmitter {

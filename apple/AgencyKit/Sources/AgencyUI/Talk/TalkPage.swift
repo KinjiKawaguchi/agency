@@ -103,9 +103,18 @@ struct TalkContent: View {
 
     @ViewBuilder
     private var list: some View {
-        let shown = TalkList.filtered(store.agents, by: filter)
-        TalkListHead(agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty)
-        if shown.isEmpty {
+        // With the node's search the words are the node's to match (its rows, or the ones shown before while it has not answered); without it the names and teams are matched here.
+        let named = store.search.rows(listed: store.agents)
+        let shown = TalkList.shown(store.agents, named: named, by: filter)
+        let isNodeSearch = named != nil
+        TalkListHead(
+            agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty,
+            isNodeSearch: isNodeSearch
+        )
+        .onChange(of: filter.query, initial: true) { _, typed in store.search.update(typed: typed, isOffered: store.offersSearch) }
+        .onChange(of: store.offersSearch) { _, offered in store.search.update(typed: filter.query, isOffered: offered) }
+        if isNodeSearch { TalkSearchLine(search: store.search) }
+        if shown.isEmpty && !store.search.isPending {
             Text(Ja.Talk.Head.noMatch).font(.subheadline).foregroundStyle(.secondary).wrapping()
         } else {
             let now = Date()
@@ -122,6 +131,20 @@ struct TalkContent: View {
             }
             .accessibilityLabel(Ja.Talk.list)
         }
+    }
+}
+
+/// How many replies are new in a conversation, as the node counts them: a chat icon with a dot and the number, `99+` above 99. Its words are the row's, so it is hidden from a screen reader.
+struct UnreadMark: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Icon(.chat, size: 16).overlay(alignment: .bottomTrailing) { Circle().fill(Color.primary).frame(width: 6, height: 6).offset(x: 2, y: 2) }
+            Text(count > TalkRowWords.mostShownUnread ? "\(JaFormat.integer(TalkRowWords.mostShownUnread))+" : JaFormat.integer(count)).font(.subheadline.monospacedDigit())
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
     }
 }
 
@@ -147,9 +170,11 @@ struct TalkRow: View {
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+                if let hit = words.hit { Text(hit).font(.footnote).lineLimit(2).wrapping() }
                 Text(words.last).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            if let unread = words.unread { UnreadMark(count: unread) }
             Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary).accessibilityHidden(true)
         }
         .padding(.vertical, 10)
