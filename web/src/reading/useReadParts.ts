@@ -6,6 +6,8 @@ import type { Reading } from './reading'
 export interface ReadPart<T> {
   reading: Reading<T>
   answeredAt: number
+  /** The failure of the latest read of this part, also when an earlier answer is kept (the reading then says only that the refresh failed). */
+  failure: Error | undefined
 }
 
 /**
@@ -16,6 +18,6 @@ export interface ReadPart<T> {
 export function useReadParts<T, Key extends QueryKey = QueryKey>(queries: readonly UseQueryOptions<T, Error, T, Key>[]): readonly ReadPart<T>[] {
   return useQueries({
     queries: [...queries],
-    combine: (all) => all.map((one): ReadPart<T> => ({ reading: readingOfQuery(one), answeredAt: Math.max(one.dataUpdatedAt, one.errorUpdatedAt) })),
+    combine: (all) => all.map((one): ReadPart<T> => ({ reading: readingOfQuery(one), answeredAt: Math.max(one.dataUpdatedAt, one.errorUpdatedAt), failure: one.error ?? undefined })),
   })
 }

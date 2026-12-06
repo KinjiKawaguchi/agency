@@ -284,3 +284,47 @@ mod tests {
         assert_eq!(seconds_until(now(), now()), 1, "never 0");
     }
 }
+
+/// The replay record, for every input in its bounds: a signature taken once is never taken again while its signed time is
+/// good (`is_in_time`), whatever the record forgot in between.
+///
+/// Bounds: signed times from 300 s before to 30 s after the first take, in 250 ms steps; every later time up to 700 s
+/// after it, in 750 ms steps; one call of another key halfway, which makes the record forget what is old.
+/// Assumed: the node's clock does not step back after a jump forward (a jump forward forgets signatures, and a step back
+/// would make their copies in time again), and the record is not full (a full record refuses new calls and forgets
+/// nothing early, which `a_full_record_refuses_a_new_call_until_its_first_signature_is_too_old_and_drops_none` checks).
+#[cfg(test)]
+mod replay_record {
+    use super::*;
+
+    fn at(base: OffsetDateTime, quarter_seconds: i64) -> OffsetDateTime {
+        base + Duration::milliseconds(quarter_seconds * 250)
+    }
+
+    #[test]
+    fn a_taken_signature_is_never_taken_again_while_its_time_is_good() {
+        let base = agency_proto::clock::parse("2026-12-03T12:00:00Z").unwrap();
+        let mut checked = 0u64;
+        for signed in -1200i64..=120 {
+            let signed_at = at(base, signed);
+            assert!(is_in_time(signed_at, base));
+            for later in (0i64..=2800).step_by(3) {
+                let now = at(base, later);
+                if !is_in_time(signed_at, now) {
+                    continue;
+                }
+                let calls = AgentCalls::new(base - Duration::hours(1));
+                assert_eq!(calls.take("k", "S", signed_at, base), Taken::Once);
+                let middle = at(base, later / 2);
+                calls.take("other", &format!("T{later}"), middle, middle);
+                assert_ne!(
+                    calls.take("k2", "S", signed_at, now),
+                    Taken::Once,
+                    "signed {signed} quarter-seconds from the first take, copy {later} quarter-seconds after it"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 100_000, "{checked}");
+    }
+}

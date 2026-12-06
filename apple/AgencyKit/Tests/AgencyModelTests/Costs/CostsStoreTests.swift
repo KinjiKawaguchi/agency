@@ -31,7 +31,7 @@ private final class FakeCosts: OverviewSource, @unchecked Sendable {
     func me() async throws -> Me { try lock.withLock { try meAnswer.get() } }
 
     func teamSnapshot(org: String, team: String) async throws -> TeamSnapshot {
-        try lock.withLock { try (snapshots["\(org)/\(team)"] ?? .success(OverviewTeams.snapshot(org: org, team: team))).get() }
+        try lock.withLock { try (snapshots["\(org)/\(team)"] ?? .success(TeamSnapshots.snapshot(org: org, team: team))).get() }
     }
 
     func usage(org: String, team: String, days: Int) async throws -> TokenUsage {

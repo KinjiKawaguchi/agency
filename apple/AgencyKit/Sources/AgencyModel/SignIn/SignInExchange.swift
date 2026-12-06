@@ -15,6 +15,8 @@ public enum SignInExchangeError: Error, Equatable, Sendable {
     case alreadyUsed
     /// The sign-in was started too long ago for the owner still to be at it.
     case expired
+    /// The home node's host cannot be written into the address the session starts at.
+    case cannotStart
 }
 
 /// What redeems a code: the node's client. A stand-in in tests.
@@ -116,8 +118,8 @@ public final class SignInExchange: @unchecked Sendable, CustomStringConvertible,
         }
     }
 
-    /// Where the session starts.
-    public var startURL: URL {
+    /// Where the session starts; `nil` when the host cannot be written into an address.
+    public var startURL: URL? {
         var components = URLComponents()
         components.scheme = "https"
         components.host = host
@@ -128,7 +130,7 @@ public final class SignInExchange: @unchecked Sendable, CustomStringConvertible,
             URLQueryItem(name: "challenge", value: challenge),
             URLQueryItem(name: "via", value: transport == .universalLink ? "link" : "scheme"),
         ]
-        return components.url!
+        return components.url
     }
 
     /// What the session waits for, for `ASWebAuthenticationSession.Callback`: a custom scheme, or an https host and path.

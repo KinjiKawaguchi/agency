@@ -10,6 +10,7 @@ name: desktop-prototype
 on:
   push:
     branches: [main]
+    # desktop-decide builds the protocol crate (crates/agency-proto), with the versions of the root Cargo.toml.
     paths:
       - desktop/**
       - testdata/client/**
@@ -17,6 +18,8 @@ on:
       - testdata/label-hidden-chars.json
       - web/public/icons/seal.svg
       - apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift
+      - crates/agency-proto/**
+      - Cargo.toml
       - .github/workflows/desktop-prototype.yml
       - .github/actions/**
   # Each night on main, so that the cache follows a new stable toolchain (part of its key) before a pull request needs it.
@@ -70,6 +73,13 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # The system packages install in the background while the toolchain and the build cache are restored and the checks that need no library run;
+      # the wait is before the build, the first step that needs them.
+      - name: Start installing the Linux build and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          # shellcheck disable=SC2016  # the inner shell expands $1
+          setsid nohup bash -c '{ sudo apt-get update && sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools; }; echo $? > "$1"' _ "$RUNNER_TEMP/apt.status" > "$RUNNER_TEMP/apt.log" 2>&1 &
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.15'
@@ -79,11 +89,6 @@ jobs:
           components: rustfmt, clippy
           workspaces: desktop -> ../../desktop-target
           shared-key: desktop-prototype
-      - name: Install Linux build and display dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
       - name: Format
         run: cargo fmt --all -- --check
       - name: Check official Git dependencies
@@ -95,6 +100,18 @@ jobs:
       - name: Check the Windows import check on synthetic executables
         if: runner.os == 'Linux'
         run: python ci/test_windows_imports.py
+      - name: Check the smoke run's limit on stand-in runs
+        if: runner.os == 'Linux'
+        run: python ci/test_smoke.py
+      - name: Check the build for the mutants names each package they test
+        if: runner.os == 'Linux'
+        run: python ci/test_warm_mutants.py
+      - name: Wait for the Linux build and display dependencies
+        if: runner.os == 'Linux'
+        run: |
+          for _ in $(seq 1 600); do [ -s "$RUNNER_TEMP/apt.status" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          [ "$(cat "$RUNNER_TEMP/apt.status" 2>/dev/null)" = 0 ]
       - name: Build the native application
         id: build
         run: cargo build --workspace --locked
@@ -124,3 +141,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # A deciding-line mutant builds one package (`cargo test -p <package>`), with the features that package alone asks for, which are not the workspace's: its
+  # dependencies are built again for it, 112 of the 215 s of the mutants job. A run of main builds each package here, in a cache of its own that only
+  # desktop-mutants.yml restores (shared-key desktop-mutants): the entry of the `inbox` job, which every pull request restores, stays the build of the workspace.
+  warm-mutants:
+    if: ${{ github.ref == 'refs/heads/main' && (inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.15'
+      - uses: ./.github/actions/setup-rust
+        with:
+          workspaces: desktop -> ../../desktop-target
+          shared-key: desktop-mutants
+      - name: Install Linux build and display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 fonts-dejavu-core fonts-noto-cjk vulkan-tools
+      - name: Build what each deciding-line mutant tests
+        run: python ci/warm_mutants.py

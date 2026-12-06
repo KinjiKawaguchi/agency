@@ -3,7 +3,7 @@ import { useI18n } from '../i18n'
 import { formatDuration } from '../evaluation/duration'
 import { printable } from '../shared/printable'
 import { Loading, Skeleton } from '../shared/Skeleton'
-import type { TaggedEvent } from './stream'
+import type { TaggedEvent } from '../activity/stream'
 import '../i18n/areas/durationUnits'
 import '../i18n/areas/live'
 

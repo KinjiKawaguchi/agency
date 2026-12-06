@@ -66,6 +66,12 @@ fn a_setting_that_cannot_be_used_is_named() {
     );
     assert!(bad(ProgressConfig::new().with_release_repo("x")).contains("progress.releaseRepo"));
     assert!(
+        bad(ProgressConfig::new().with_release_repo("acme/..")).contains("progress.releaseRepo")
+    );
+    assert!(
+        bad(ProgressConfig::new().with_repos(vec!["../app".into()])).contains("progress.repos[0]")
+    );
+    assert!(
         bad(ProgressConfig::new().with_host("https://git.acme.example")).contains("progress.host")
     );
     for label in ["", "  ", "a,b", "a\nb", "a\"b", "a\\b", &"x".repeat(81)] {

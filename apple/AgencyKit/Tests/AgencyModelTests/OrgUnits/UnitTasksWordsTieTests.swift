@@ -49,7 +49,7 @@ struct UnitTasksWordsTieTests {
             ("detail.back", [], W.back), ("detail.backTo", ["タスク"], W.backTo("タスク")), ("detail.textOnBoard", [], W.textOnBoard), ("detail.properties", [], W.properties),
             ("detail.state", [], W.state), ("detail.priority", [], W.priority), ("detail.assignee", [], W.assignee), ("detail.project", [], W.project), ("detail.none", [], W.none),
             ("detail.team", [], W.team), ("detail.points", [], W.points), ("detail.pullRequests", [], W.pullRequests), ("detail.openPullRequests", ["3"], W.openPullRequests("3")),
-            ("detail.noPullRequests", [], W.noPullRequests), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
+            ("detail.noPullRequests", [], W.noPullRequests), ("detail.cannotChange", [], W.cannotChange), ("detail.effectiveFromProject", ["高"], W.effectiveFromProject("高")),
         ]
         return list
     }
@@ -88,10 +88,10 @@ struct UnitTasksWordsTieTests {
         "board.more",
         "detail.activity",
         "detail.activityCut",
+        "detail.activityNotReported",
         "detail.activityUnavailable",
         "detail.aim",
         "detail.aimUnread",
-        "detail.cannotChange",
         "detail.event.itemAdded.else",
         "detail.event.itemAdded.if",
         "detail.event.prMerged.else",

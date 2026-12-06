@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { failedAttempt, LONGEST_MESSAGE, LONGEST_PAGE, pageOf } from './failedAttempt'
 
 describe('the words that say why an attempt of a test failed', () => {

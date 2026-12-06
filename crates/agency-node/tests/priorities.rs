@@ -6,6 +6,7 @@ use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::ErrorKind;
 use agency_proto::prioritize::PriorityChoice;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 use common::{alice, device, id, joined_bob, Running};
 use std::sync::{Arc, Mutex};
@@ -123,6 +124,7 @@ async fn a_decision_older_than_the_last_applied_to_the_ticket_is_refused() {
     let older = prioritize(&alice, &key, 7, "app#12", "low", T_EARLY);
     let refused = accept(&alice, older).await.unwrap_err();
     assert_eq!(refused.kind, ErrorKind::BadRequest);
+    assert_eq!(refused.code, Some(RefusalCode::NewerDecisionApplied));
     assert!(refused.message.contains("newer decision"));
     let same_time = prioritize(&alice, &key, 8, "app#12", "low", T_LATE);
     assert_eq!(

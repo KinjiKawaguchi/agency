@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+import re
 import unittest
 from pathlib import Path
 
@@ -17,9 +18,13 @@ def load(name: str) -> dict:
     return yaml.safe_load((WORKFLOWS / name).read_text())
 
 
-def triggers(document: dict) -> set[str]:
+def triggers_of(document: dict) -> dict:
     # YAML 1.1 reads the key `on` as the boolean True.
-    return set(document.get(True) or document.get('on'))
+    return document.get(True) or document.get('on')
+
+
+def triggers(document: dict) -> set[str]:
+    return set(triggers_of(document))
 
 
 PROTOTYPE = load('desktop-prototype.yml')
@@ -38,7 +43,7 @@ def runs(document: dict) -> str:
 
 class WhatEachWorkflowRuns(unittest.TestCase):
     def test_the_check_of_a_pull_request_runs_neither_the_deciding_line_mutants_nor_the_captures(self) -> None:
-        self.assertEqual(set(PROTOTYPE['jobs']), {'inbox'})
+        self.assertEqual(set(PROTOTYPE['jobs']), {'inbox', 'warm-mutants'})
         self.assertNotIn('ci/mutants.py', runs(PROTOTYPE))
         self.assertNotIn('screenshots.sh', runs(PROTOTYPE))
 
@@ -55,8 +60,49 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         job = MUTANTS['jobs']['mutants']
         self.assertEqual(job['runs-on'], 'ubuntu-24.04')
         self.assertEqual(job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
-        self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants'])
+        self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
         self.assertIn('workflow_call', triggers(MUTANTS))
+
+    def test_the_run_of_main_builds_the_packages_the_mutants_test_in_a_job_and_a_cache_of_its_own(self) -> None:
+        job = PROTOTYPE['jobs']['warm-mutants']
+        self.assertIn("github.ref == 'refs/heads/main'", job['if'], 'a pull request does not save a cache, so it would only spend the time')
+        self.assertIn("(inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04'", job['if'], 'the mutants run on Linux')
+        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertEqual([candidate['run'] for candidate in job['steps'] if 'warm_mutants' in candidate.get('run', '')], ['python ci/warm_mutants.py'])
+        setup = next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')['with']
+        self.assertEqual(setup['shared-key'], 'desktop-mutants')
+        self.assertNotIn('save-cache', setup, 'the run of main saves it')
+
+    def setup_key(self, job: dict) -> str:
+        return next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')['with']['shared-key']
+
+    def test_the_mutants_restore_that_cache_and_the_inbox_job_does_not(self) -> None:
+        # The entry of the inbox job is restored by every pull request and by the Windows run: it holds the build of the workspace and nothing else.
+        key = 'desktop-mutants'
+        restored = [candidate['with']['shared-key'] for candidate in MUTANTS['jobs']['mutants']['steps'] if candidate.get('uses') == './.github/actions/setup-rust']
+        self.assertEqual(restored, [key])
+        self.assertNotIn(key, yaml.safe_dump(INBOX), 'the inbox job names neither the key nor the script that builds for it')
+        self.assertNotIn('python ci/warm_mutants.py', runs({'jobs': {'inbox': INBOX}}), 'what the inbox job builds stays the workspace')
+        self.assertEqual(self.setup_key(INBOX), 'desktop-prototype')
+
+    def test_the_job_installs_what_the_mutants_job_installs(self) -> None:
+        def install(job: dict) -> str:
+            return next(candidate['run'] for candidate in job['steps'] if candidate.get('name') == 'Install Linux build and display dependencies')
+        self.assertEqual(install(PROTOTYPE['jobs']['warm-mutants']), install(MUTANTS['jobs']['mutants']))
+
+    def test_every_job_that_builds_installs_the_same_packages_and_the_inbox_job_waits_for_them_before_the_build(self) -> None:
+        def packages(job: dict) -> str:
+            found = [re.search(r'apt-get install -y ([^;}]+)', candidate['run']).group(1).strip() for candidate in job['steps'] if 'apt-get install' in candidate.get('run', '')]
+            self.assertEqual(len(found), 1)
+            return found[0]
+        listed = [packages(job) for job in (INBOX, PROTOTYPE['jobs']['warm-mutants'], MUTANTS['jobs']['mutants'])]
+        self.assertEqual(listed.count(listed[0]), 3, listed)
+        names = [candidate.get('name') for candidate in INBOX['steps']]
+        self.assertLess(names.index('Start installing the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies'))
+        self.assertLess(names.index('Wait for the Linux build and display dependencies'), names.index('Build the native application'))
+        wait = step('Wait for the Linux build and display dependencies')
+        self.assertIn('= 0 ]', wait['run'], 'a failed install fails the job')
+        self.assertEqual(wait['if'], "runner.os == 'Linux'")
 
     def test_the_captures_run_by_hand_only(self) -> None:
         self.assertEqual(triggers(CAPTURES), {'workflow_dispatch'})
@@ -64,6 +110,25 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         callers = [f'{path.name}: {name}' for path in sorted(WORKFLOWS.glob('*.yml')) for name, job in (load(path.name).get('jobs') or {}).items()
                    if 'desktop-captures.yml' in str(job.get('uses', ''))]
         self.assertEqual(callers, [], 'no workflow calls the captures')
+
+
+class WhatAPushToMainRunsFor(unittest.TestCase):
+    def test_a_push_that_changes_a_crate_the_desktop_builds_from_outside_desktop_runs_its_checks(self) -> None:
+        # Read from the manifests: a path dependency outside desktop/ is built by the desktop, so a change to it is checked on main too.
+        outside = {}
+        for manifest in (ROOT / 'desktop' / 'crates').glob('*/Cargo.toml'):
+            for target in re.findall(r'path\s*=\s*"([^"]+)"', manifest.read_text()):
+                crate = (manifest.parent / target).resolve()
+                if not crate.is_relative_to(ROOT / 'desktop'):
+                    outside[crate.relative_to(ROOT).as_posix()] = '.workspace = true' in (crate / 'Cargo.toml').read_text()
+        self.assertIn('crates/agency-proto', outside, 'the manifests are read')
+        for name in ('desktop-prototype.yml', 'desktop-windows.yml'):
+            paths = triggers_of(load(name))['push']['paths']
+            for crate, inherits in outside.items():
+                with self.subTest(workflow=name, crate=crate):
+                    self.assertIn(f'{crate}/**', paths)
+                    if inherits:
+                        self.assertIn('Cargo.toml', paths, 'it takes versions from the root workspace')
 
 
 class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):
@@ -88,10 +153,10 @@ class TheBuildCacheOfTheDesktopWorkspace(unittest.TestCase):
     def test_only_the_check_saves_the_cache_on_main_and_the_others_read_it(self) -> None:
         self.assertNotIn('save-cache', self.setup_step(INBOX)['with'])
         self.assertEqual(SETUP_RUST['inputs']['save-cache']['default'], 'main')
-        for document in (MUTANTS, CAPTURES):
+        for document, saved_by in ((MUTANTS, PROTOTYPE['jobs']['warm-mutants']), (CAPTURES, INBOX)):
             for job in document['jobs'].values():
                 self.assertEqual(self.setup_step(job)['with']['save-cache'], 'never')
-                self.assertEqual(self.setup_step(job)['with']['shared-key'], self.setup_step(INBOX)['with']['shared-key'])
+                self.assertEqual(self.setup_step(job)['with']['shared-key'], self.setup_step(saved_by)['with']['shared-key'])
 
     def test_the_action_hands_the_workspaces_to_the_cache_and_defaults_to_the_root_workspace(self) -> None:
         self.assertEqual(SETUP_RUST['inputs']['workspaces']['default'], '')

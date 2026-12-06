@@ -318,6 +318,11 @@ pub(crate) async fn handoff(
             (api.log)(
                 "the app handoff was used in its deprecated form (state only, no code exchange)",
             );
+            if let Err(error) = agency_core::deprecated_handoffs::note(&api.node).await {
+                (api.log)(&format!(
+                    "the deprecated handoffs could not be counted: {error}"
+                ));
+            }
             redirect(&format!(
                 "https://{}{CALLBACK_PATH}#token={token}&state={state}",
                 config.public_host

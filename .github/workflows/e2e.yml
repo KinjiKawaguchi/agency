@@ -4,7 +4,17 @@ name: e2e
 # Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
+    inputs:
+      screenshots:
+        description: Keep the screenshots of the screens (the `web-screenshots-N` artifacts)
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Keep the screenshots of the screens (the `web-screenshots-N` artifacts)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,9 +23,9 @@ jobs:
   # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
   # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
   #
-  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into four parts (`playwright test --shard`),
-  # each in a job of its own with its own mock node, so that the checks end in a quarter of the test time plus one set-up. The tests in Firefox and
-  # WebKit are a part of their own, run by the first job.
+  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into four parts, each in a job of its own with its
+  # own mock node. scripts/ci/e2e-shards.py gives each part the test files whose measured times add up to the same, so that the checks end together after
+  # a quarter of the test time plus one set-up. A test file that is not in web/e2e/timings.json takes the mean time and still runs once.
   browser:
     runs-on: ubuntu-latest
     strategy:
@@ -29,6 +39,9 @@ jobs:
       - id: web
         name: Check for the web client
         run: echo "present=$([ -f web/e2e/screenshots.spec.ts ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
+        name: Check that every screenshot goes through the switch
+        run: scripts/ci/check-e2e-screenshots.sh
       - if: steps.web.outputs.present == 'true'
         uses: ./.github/actions/setup-web
       - if: steps.web.outputs.present == 'true'
@@ -43,33 +56,23 @@ jobs:
         env:
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
           SHARD: ${{ matrix.shard }}/4
-        run: npm run e2e -- --shard="$SHARD"
+          E2E_SCREENSHOTS: ${{ inputs.screenshots && '1' || '0' }}
+        run: |
+          listing="$(python3 -I -B ../scripts/ci/e2e-shards.py "$SHARD")"
+          mapfile -t filters <<< "$listing"
+          printf 'Test files of part %s: %s\n' "$SHARD" "${#filters[@]}"
+          npm run e2e -- "${filters[@]}"
       - if: always() && steps.web.outputs.present == 'true'
         name: Show the tests that passed only on a retry
         uses: ./.github/actions/flaky-summary
         with:
           name: e2e
-      # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine).
-      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
-        name: Install Firefox and WebKit
-        uses: ./.github/actions/playwright
-        with:
-          browsers: chromium firefox webkit
-          cache: 'false'
-      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
-        name: Type-check the browser tests
-        working-directory: web
-        run: npx tsc --noEmit -p e2e-browsers
-      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
-        name: Run the browser tests
-        working-directory: web
-        run: npm run e2e:browsers
       - if: steps.web.outputs.present == 'true'
         name: Check that the tests left the tree as it was
         run: |
           set -o pipefail
           /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
-      - if: always() && steps.web.outputs.present == 'true'
+      - if: always() && steps.web.outputs.present == 'true' && inputs.screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-screenshots-${{ matrix.shard }}
@@ -83,6 +86,38 @@ jobs:
           path: |
             web/e2e-report
             web/e2e-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine). A job of its own: it installs the
+  # three browsers, which the parts of `browser` do not need. The browsers are not cached: the repository's caches are nearly full, and a copy of the three
+  # browsers would push out ones that runs use.
+  engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium firefox webkit
+          cache: 'false'
+      - name: Type-check the browser tests
+        working-directory: web
+        run: npx tsc --noEmit -p e2e-browsers
+      - name: Run the browser tests
+        working-directory: web
+        run: npm run e2e:browsers
+      - name: Check that the tests left the tree as it was
+        run: |
+          set -o pipefail
+          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-engines-results
+          path: web/e2e-browsers-results
           if-no-files-found: ignore
           retention-days: 14
 
