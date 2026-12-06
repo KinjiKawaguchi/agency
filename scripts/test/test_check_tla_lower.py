@@ -154,7 +154,9 @@ class TheCompile(unittest.TestCase):
         self.assertEqual(str(caught.exception), "quint compile failed for M: line 3 | line 4 | line 5 | line 6 | line 7 | line 8")
 
     def test_the_quint_of_the_lockfile_must_be_installed(self):
-        with mock.patch.object(lowering, "QUINT", pathlib.Path("/no/such/quint")):
+        # apalache_dist is replaced so that no mutant of the check below can fetch a distribution into the tree.
+        with mock.patch.object(lowering, "QUINT", pathlib.Path("/no/such/quint")), \
+             mock.patch.object(lowering, "apalache_dist", side_effect=AssertionError("the distribution was asked for")):
             with self.assertRaisesRegex(lowering.LoweringError, "npm ci"):
                 lowering.lower("module M {}", "M", pathlib.Path("home"))
 
