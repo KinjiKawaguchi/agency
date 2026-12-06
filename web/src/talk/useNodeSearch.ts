@@ -1,9 +1,11 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import type { ConversationListAnswer } from '../api/conversationAnswers'
 import { useApi } from '../api/context'
 import { ApiError } from '../api/errors'
+import { readAgain } from '../reading/readAgain'
+import { errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 
 /** The pause after the last key before the node is asked: one call for what was typed, not one for each letter. */
 export const SEARCH_PAUSE_MS = 300
@@ -39,14 +41,17 @@ export type NodeSearch =
  */
 export function useNodeSearch(typed: string, isOffered: boolean): NodeSearch {
   const api = useApi()
+  const queryClient = useQueryClient()
   const words = wordsOfSearch(typed)
   const paused = useAfterPause(words)
   const isAsked = isOffered && words !== '' && [...words].length <= SEARCH_MOST_CHARACTERS
-  const read = useQuery({ queryKey: ['conversationSearch', paused], queryFn: () => api.searchConversations(paused), enabled: isAsked && paused !== '', retry: false, staleTime: 5_000 })
+  const queryKey = ['conversationSearch', paused] as const
+  const read = useRead({ queryKey, queryFn: () => api.searchConversations(paused), enabled: isAsked && paused !== '', retry: false, staleTime: 5_000 })
   if (!isAsked) return { status: 'off' }
   if (paused !== words) return { status: 'searching' }
-  if (read.data !== undefined) return { status: 'found', answer: read.data }
-  if (read.error instanceof ApiError && read.error.status === 404) return { status: 'unsupported' }
-  if (read.error !== null) return { status: 'failed', error: read.error, retry: () => void read.refetch() }
-  return { status: 'searching' }
+  if (read.status === 'complete') return { status: 'found', answer: read.value }
+  if (read.status !== 'unreadable') return { status: 'searching' }
+  const error = errorOf(read.failures)
+  if (error instanceof ApiError && error.status === 404) return { status: 'unsupported' }
+  return { status: 'failed', error, retry: () => void readAgain(queryClient, queryKey) }
 }
