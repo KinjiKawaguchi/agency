@@ -27,7 +27,6 @@ pub mod data_format;
 pub mod decisions;
 pub mod delivery;
 pub mod departments;
-pub mod deprecated_handoffs;
 pub mod devices;
 pub mod diagnostics;
 pub mod directory;
