@@ -266,6 +266,9 @@ struct ConversationStoreTests {
         await store.send()
         let pending = try #require(store.keptMessages.first)
         #expect(pending.isFinallyRefused && store.stateLine(of: ThreadEntry(content: .kept(pending))) == Ja.Talk.Kept.failed("only the owner writes"))
+        var stopped = pending
+        stopped.stopUnreachable()
+        #expect(store.stateLine(of: ThreadEntry(content: .kept(stopped))) == Ja.Talk.Kept.unreachable, "a message the node never took in its hour says the node was not reached")
         #expect(ThreadEntry(content: .kept(pending)).hasProblem, "a message refused for good is a problem")
         store.draft = "second"
         #expect(store.discard(pending.id))
