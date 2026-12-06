@@ -61,6 +61,8 @@ export const desk = {
     chose: (choice: string) => `Chose “${choice}”.`,
     answeredFor: (label: string) => `Answered for ${label}.`,
     underMinute: 'in under a minute',
+    // Read by the Android and Apple apps, whose desk words come from this catalog; the web screen says a refusal with the shared write-failure words instead.
+    refusedDetail: (reason: string) => `The team’s node refused it: ${reason}`,
     // A decision that sets a ticket's priority: it answers no request, so the log says what was set.
     priorityNames: { highest: 'Highest', high: 'High', medium: 'Medium', low: 'Low', deferred: 'Deferred' },
     prioritySet: (task: string, priority: string) => `Set the priority of ${task} to ${priority}.`,
@@ -75,6 +77,7 @@ export const desk = {
     needAnswer: 'Pick an option or write an answer first.',
     needDecision: 'Write your decision first.',
     sendFailed: 'Could not send.',
+    refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
     cannotSign: {
       prompt: 'Add this device to decide or comment. What you wrote is kept.',
       promptIn: (org: string) => `Add this device in ${org} to decide or comment there. What you wrote is kept.`,
