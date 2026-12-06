@@ -19,15 +19,23 @@ struct UnitBudgetWordsTieTests {
             ("since", ["D"], Ja.UnitBudget.since("D")),
             ("noBudget", [], Ja.UnitBudget.noBudget),
             ("partial", [], Ja.UnitBudget.partial),
+            ("noSpend", [], Ja.UnitBudget.noSpend),
+            ("differentWeeks", ["N"], Ja.UnitBudget.differentWeeks("N")),
+            ("unread", ["N"], Ja.UnitBudget.unread("N")),
+            ("breakdown", [], Ja.UnitBudget.breakdown),
+            ("breakdownHint", [], Ja.UnitBudget.breakdownHint),
+            ("self", [], Ja.UnitBudget.ownSpend),
+            ("total", ["T"], Ja.UnitBudget.total("T")),
+            ("share", ["A", "T"], Ja.UnitBudget.share("A", "T")),
         ]
     }
 
-    /// Words of the web's budget tab that a later part of this tab draws (the spend by team, the allocation, the subscriptions).
+    /// Words of the web's budget tab that a later part of this tab draws (the allocation, the subscriptions).
     private static let notBuilt: Set<String> = [
         "allocation", "notSet", "unitCap", "unitCapPercent", "givenTotal", "allocationEmpty", "allocationUncapped", "allocationWithin", "allocationOver",
-        "overAllocation", "overAllocationDetail", "differentWeeks", "unread", "breakdown", "breakdownHint", "self", "total", "share", "subscriptions",
+        "overAllocation", "overAllocationDetail", "subscriptions",
         "allowance", "threshold", "usageLabel", "thresholdLabel", "thisNode", "home", "readableLess", "unreadable", "notShared", "notSupported",
-        "couldNotRead", "notShown", "cannotShare", "noSubscriptions", "unavailable", "noSpend", "unsupported",
+        "couldNotRead", "notShown", "cannotShare", "noSubscriptions", "unavailable", "unsupported",
     ]
 
     @Test("each word of the tab is the web's, read from the web's file")

@@ -16,6 +16,16 @@ extension Ja {
         public static let noBudget = "この単位の週次予算は、まだ決まっていません。"
         public static let partial = "読めた金額だけを表示しています。"
         public static let otherOrg = "このノードの答えは、別の組織の予算でした。"
+        public static let noSpend = "使った金額は、まだ分かりません。"
+        public static func differentWeeks(_ names: String) -> String { "\(names)は、ほかと別の週の金額を返したため、合計には足していません。" }
+        public static func unread(_ names: String) -> String { "\(names)の使った金額は、ここでは読めません。" }
+        public static let breakdown = "使った金額の内訳"
+        public static let breakdownHint = "棒の右端は、この単位で使った合計です。"
+        public static let ownSpend = "この単位自身"
+        public static func total(_ amount: String) -> String { "合計 \(amount)（100%）" }
+        public static func share(_ amount: String, _ total: String) -> String { "合計 \(total) のうち \(amount) を使用" }
+        /// Names joined as the web joins them (`Intl.ListFormat('ja')`).
+        public static func names(_ names: [String]) -> String { names.joined(separator: "、") }
         /// The node's answer had no row for the unit; the web throws a malformed answer, the app says so in words of its own.
         public static let noRow = "このノードの答えに、この単位の予算がありませんでした。"
     }

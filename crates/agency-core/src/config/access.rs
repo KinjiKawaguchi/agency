@@ -17,7 +17,7 @@ pub struct AccessConfig {
     pub owner_email: String,
     /// The iOS app that may receive the Access session after a sign-in outside its web view,
     /// `<team id>.<bundle id>`. Without it (or with a malformed one) there is no app association file, and the
-    /// Apple app's ways in (the universal link, the scheme and the deprecated form) are off.
+    /// Apple app's ways in (the universal link and the scheme) are off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_id: Option<String>,
     /// Whether the app may sign in through its custom scheme (`via=scheme`), for a host that is not in the app

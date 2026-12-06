@@ -59,6 +59,10 @@ struct SystemCallbackGuardTests {
             file: "Shared/Push/BadgeKeeper.swift", kind: "nonisolated", snippet: "showOnIcon",
             why: "not a callback: a helper that starts one task and touches no state of the app, so any thread may call it"
         ),
+        Exception(
+            file: "AgencyKit/Sources/AgencyModel/UnitBudgets/TeamSpendStore.swift", kind: "nonisolated", snippet: "nonisolated static func fetch",
+            why: "not a callback: one read of a team's budget that the store starts in a task group, so that the reads of the teams run side by side; it touches no state of the store or the app"
+        ),
     ]
 
     static func findings(in source: String, file: String) -> [Finding] {
