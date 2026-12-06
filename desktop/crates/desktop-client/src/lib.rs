@@ -22,6 +22,9 @@ pub use transport::{
 use inbox::{FailedTeam, InboxSnapshot, Me, TeamSnapshot};
 use printable::made_printable;
 
+/// The capability under which a node gives requests their explanation (protocol.md, "Rich requests").
+const RICH_REQUESTS: &str = "richRequests";
+
 /// Admission belongs to the transport adapter; every inbox read checks discovery first.
 pub struct ReadClient<T> {
     transport: T,
@@ -45,11 +48,17 @@ impl<T: ReadTransport> ReadClient<T> {
     }
 
     /// An update requirement stops before /api/me or any team read, and discovery or /api/me failing fails the
-    /// whole read. A team whose read fails is kept apart with its error, so the teams read are still shown.
+    /// whole read. A team whose read fails is kept apart with its error, so the teams read are still shown. A request's
+    /// explanation is kept only when the node lists `richRequests`, as the web draws it only then: a node that does not
+    /// list it has none to give, and the request's `context` says what it says.
     pub fn inbox(&self) -> Result<InboxSnapshot> {
-        if let Some(about) = self.about()? {
+        let about = self.about()?;
+        if let Some(about) = &about {
             about.check(&self.identity).require_compatible()?;
         }
+        let is_rich = about
+            .as_ref()
+            .is_some_and(|about| about.has_capability(RICH_REQUESTS));
         let me = Me::read(&accepted(self.get(&ReadRoute::Me)?)?)?;
         let reads: Vec<_> = me
             .orgs
@@ -60,10 +69,18 @@ impl<T: ReadTransport> ReadClient<T> {
                     .map(move |team| (org.id.clone(), team.id.clone()))
             })
             .map(|(org, team)| {
-                let read = self.team(&ReadRoute::TeamView {
-                    org: org.clone(),
-                    team: team.clone(),
-                });
+                let read = self
+                    .team(&ReadRoute::TeamView {
+                        org: org.clone(),
+                        team: team.clone(),
+                    })
+                    .map(|read| {
+                        if is_rich {
+                            read
+                        } else {
+                            read.without_explanations()
+                        }
+                    });
                 (org, team, read)
             })
             .collect();

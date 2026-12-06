@@ -260,8 +260,8 @@ impl InboxView {
             })
     }
 
-    /// The first explanation, last: its author, its time, its context as plain text, and the document behind its
-    /// fold, shown as the Markdown it is written in until explanations are drawn.
+    /// The first explanation, last: its author, its time, the request's explanation (or its context as plain text,
+    /// for a request without one), and the document behind its fold, shown as the Markdown it is written in.
     fn first_post(&self, detail: &RequestDetail<'_>, cx: &mut Context<Self>) -> Div {
         let request = detail.request;
         let author = detail.row.author_label.as_deref().unwrap_or(&request.from);
@@ -277,8 +277,16 @@ impl InboxView {
                 None,
                 cx,
             ))
-            .when(!request.context.is_empty(), |el| {
-                el.child(div().whitespace_normal().child(request.context.clone()))
+            .map(|el| match &detail.explanation {
+                Some(explanation) => el.child(self.explanation(explanation, author, cx)),
+                None => el.when(!request.context.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .debug_selector(|| "inbox-context".into())
+                            .whitespace_normal()
+                            .child(request.context.clone()),
+                    )
+                }),
             })
             .when_some(request.document.as_ref(), |el, document| {
                 // The web counts the document's length in UTF-16 units, as JavaScript does.
