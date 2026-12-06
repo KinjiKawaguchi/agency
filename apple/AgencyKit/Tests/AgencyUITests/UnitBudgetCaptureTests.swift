@@ -40,7 +40,7 @@ struct UnitBudgetCaptureTests {
     /// `top` holds two units, `dev` (with `app` under it) and `ops`; `within`, `warning`, `over`, `none` and `partial` are single units for the weekly region.
     private static let tree = UnitTree(units: [
         unit("top", "Top"), unit("dev", "Dev", parent: "top"), unit("app", "App", parent: "dev"), unit("ops", "Ops", parent: "top"), unit("unreadable", "Unreadable", parent: "top"),
-        unit("within", "Within"), unit("warning", "Warning"), unit("over", "Over"), unit("none", "None"), unit("partial", "Partial"),
+        unit("pool", "Pool"), unit("p1", "Pool one", parent: "pool"), unit("p2", "Pool two", parent: "pool"), unit("within", "Within"), unit("warning", "Warning"), unit("over", "Over"), unit("none", "None"), unit("partial", "Partial"),
     ])
 
     private static let rows = [
@@ -49,9 +49,14 @@ struct UnitBudgetCaptureTests {
         UnitBudget(unit: "over", capUsd: 400, spentUsd: 1_260.5, state: .over),
         UnitBudget(unit: "none", capUsd: nil, spentUsd: 40, state: nil),
         UnitBudget(unit: "partial", capUsd: 400, spentUsd: 90, state: .ok, isPartial: true),
-        UnitBudget(unit: "top", capUsd: 2_000, spentUsd: 900, state: .ok),
+        UnitBudget(unit: "top", capUsd: 2_000, spentUsd: 900, state: .ok, givenUsd: 1_500),
+        UnitBudget(unit: "dev", capUsd: 1_000, spentUsd: 540, state: .ok),
         UnitBudget(unit: "app", capUsd: nil, spentUsd: 540, state: nil),
-        UnitBudget(unit: "ops", capUsd: nil, spentUsd: 360, state: nil),
+        UnitBudget(unit: "ops", capUsd: 500, spentUsd: 360, state: .ok),
+        UnitBudget(unit: "unreadable", capUsd: nil, spentUsd: 0, state: nil),
+        UnitBudget(unit: "pool", capUsd: 300, spentUsd: 100, state: .ok, givenUsd: 400, isExceeded: true),
+        UnitBudget(unit: "p1", capUsd: 250, spentUsd: 60, state: .ok),
+        UnitBudget(unit: "p2", capUsd: 150, spentUsd: 40, state: .ok),
     ]
 
     private func kit(_ source: Source, refreshed: Bool = true, unit: String) async -> (UnitBudgetsStore, TeamSpendStore) {
@@ -104,6 +109,7 @@ struct UnitBudgetCaptureTests {
         var kinds: [(String, String, (UnitBudgetsStore, TeamSpendStore))] = []
         for unit in ["within", "warning", "over", "none", "partial"] { kinds.append(("budget-\(unit)", unit, await kit(full, unit: unit))) }
         kinds.append(("budget-breakdown", "top", await kit(full, unit: "top")))
+        kinds.append(("budget-allocation-over", "pool", await kit(full, unit: "pool")))
         kinds.append(("budget-old-node", "top", await kit(oldNode, unit: "top")))
         kinds.append(("budget-weeks", "top", await kit(differing, unit: "top")))
         kinds.append(("budget-loading", "top", await kit(full, refreshed: false, unit: "top")))
