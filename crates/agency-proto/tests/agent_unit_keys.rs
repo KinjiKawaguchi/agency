@@ -1797,6 +1797,26 @@ fn a_take_back_returns_the_reach_to_the_earlier_version_and_leaves_the_rest() {
     assert!(taken > 20, "the property is not vacuous: {taken} versions");
 }
 
+/// A take-back that brings an agent back no longer lists it as retired, and leaves every other retired id as it was.
+#[test]
+fn a_take_back_unretires_the_agents_it_restores_and_no_others() {
+    let delegation = scout_delegation();
+    let mut earlier = base().body.clone();
+    add_helper(&mut earlier);
+    let mut current = OrgDefinition::successor_of(&base(), AT.into());
+    current = current.with_retired_agents(vec![id("helper"), id("old")]);
+    let restored = taken_back(current, &earlier, &delegation);
+    assert!(
+        restored.agents().iter().any(|one| one.id == id("helper")),
+        "the agent is back"
+    );
+    assert_eq!(
+        restored.retired_agents(),
+        [id("old")],
+        "only the id of the agent that is back is not retired"
+    );
+}
+
 /// A take-back leaves alone the people a delegation never changes: the owner, wherever they are placed, and a member
 /// outside the reach, whatever the root changed about them since.
 #[test]
