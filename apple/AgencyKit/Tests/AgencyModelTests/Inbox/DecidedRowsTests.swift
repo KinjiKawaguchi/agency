@@ -134,6 +134,27 @@ struct DecidedRowsTests {
         #expect(row.outcome == .failed(reason: "not yours to decide", canSendAgain: false, canDiscard: false))
     }
 
+    @Test("a decision that stopped for its age says that and what discarding does, with no reason and no refusal, and has only the discard")
+    func expired() throws {
+        var old = pending(1)
+        old.stopForAge()
+        let row = try #require(rows([old]).first)
+        let none = DecidedPause(isSignInEnded: false, rows: [])
+        #expect(row.details(at: base, pause: none) == [try said("decided.expired"), try said("decided.discardNote")])
+        #expect(row.outcome == .failed(reason: nil, canSendAgain: false, canDiscard: true) && row.isExpired)
+        let paused = DecidedPause(isSignInEnded: true, rows: [row])
+        #expect(!row.isWaitingForSignIn(paused) && paused.place == .none, "it waits for nothing: the owner is the one who acts")
+    }
+
+    @Test("a refusal of the node's is not told as an expired one")
+    func refusalIsNotExpired() throws {
+        var refused = pending(1)
+        refused.failedForTest(.init(reason: "not yours to decide", isFinal: true))
+        let row = try #require(rows([refused]).first)
+        let lead = try said("decided.refusedLead")
+        #expect(!row.isExpired && row.details(at: base, pause: DecidedPause(isSignInEnded: false, rows: [])).first == lead)
+    }
+
     @Test("with the sign-in gone, one decision that waits says why on its own row, with no time, and the group says nothing at its head")
     func pausedAlone() throws {
         var retry = pending(1)
