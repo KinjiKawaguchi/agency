@@ -1,0 +1,172 @@
+//! A person's first device in an org, approved from a hardware device they have in another org whose root key is on
+//! the same node (agency#2736): the home node signs the add with the account key, and the org's root holds it for its
+//! presence when the new key is held apart from files. A browser never approves, nor a device of an org whose root key
+//! is elsewhere, nor an approval for an org where the account has a device already.
+mod common;
+
+use agency_core::devices::{approve_first_device, request_device};
+use agency_core::{orgs, pending_root, ErrorKind};
+use agency_proto::client::{DeviceChangeOutcome, DeviceRequestInput};
+use agency_proto::{AccountKey, Custody, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
+use common::access::{access_token, PUBLIC_HOST};
+use common::guests::{with_guest_and_runtime, CAROL};
+use common::{id, Running, TOKEN};
+use serde_json::Value;
+
+const OWNER: &str = "alice@example.com";
+
+/// Adds `key` to acme as `custody`, signed by `by` (the account key when none), and signs what the root holds.
+async fn add_to_acme(alice: &Running, key: &AccountKey, custody: Custody, by: Option<&AccountKey>) {
+    let signed = approval(alice, "acme", key, Some(custody), by.unwrap_or(alice.node.key()), by.is_some());
+    agency_core::devices::submit_device_change(&alice.node, signed).await.unwrap();
+    sign_held(alice, "acme").await;
+}
+
+async fn sign_held(alice: &Running, org: &str) {
+    let held: Vec<String> = pending_root::waiting(&alice.node).unwrap().into_iter().map(|one| one.id).collect();
+    alice.root_keys.ask_presence(true);
+    pending_root::sign_held(&alice.node, &id(org), &held).await.unwrap();
+    alice.root_keys.ask_presence(false);
+}
+
+/// An add of `key` to `org` for alice, signed by `by`: as one of her devices when `as_device`, else as her account.
+fn approval(
+    alice: &Running,
+    org: &str,
+    key: &AccountKey,
+    custody: Option<Custody>,
+    by: &AccountKey,
+    as_device: bool,
+) -> Signed<DeviceChange> {
+    let now = Timestamp::parse(&alice.node.now_text()).unwrap();
+    let device = Device::new(key.public().device_id(), "Laptop".into(), key.public(), now.clone());
+    let device = custody.map_or(device.clone(), |custody| device.with_custody(custody));
+    let change = DeviceChange {
+        org: id(org),
+        account: id("alice"),
+        op: DeviceOp::Add { device: Box::new(device) },
+        at: now,
+    };
+    let signer = if as_device { by.public().device_id() } else { id("alice") };
+    Signed::sign(Kind::Device, change, signer, by).unwrap()
+}
+
+/// Alice's node with her phone (hardware) and a browser in acme, a second org `beta` whose root key is on the same node
+/// and where she has no device, and a laptop browser asking to be added.
+async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
+    let (alice, _, _) = with_guest_and_runtime().await;
+    let (phone, browser, laptop) = (AccountKey::generate(), AccountKey::generate(), AccountKey::generate());
+    add_to_acme(&alice, &phone, Custody::Hardware, None).await;
+    add_to_acme(&alice, &browser, Custody::Browser, Some(&phone)).await;
+    orgs::create(&alice.node, id("beta"), "Beta".into()).unwrap();
+    let input = DeviceRequestInput {
+        label: "Laptop".into(),
+        public_key: laptop.public(),
+        custody: Some(Custody::Browser),
+    };
+    request_device(&alice.node, input).unwrap();
+    (alice, phone, browser, laptop)
+}
+
+fn devices_in(alice: &Running, org: &str) -> Vec<Device> {
+    let doc = alice.node.store().load_org(&id(org)).unwrap();
+    doc.body.member(&id("alice")).unwrap().devices.clone()
+}
+
+#[tokio::test]
+async fn the_phone_in_acme_approves_the_first_device_in_beta_and_the_root_holds_it_for_presence() {
+    let (alice, phone, _, laptop) = ready().await;
+    let answer = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap();
+    assert_eq!(answer.outcome, DeviceChangeOutcome::Pending, "{answer:?}");
+    assert!(devices_in(&alice, "beta").is_empty(), "held for the root's presence");
+    sign_held(&alice, "beta").await;
+    let added = devices_in(&alice, "beta");
+    assert_eq!(added.len(), 1, "{added:?}");
+    assert_eq!(added[0].public_key, laptop.public());
+    assert_eq!(added[0].custody, Some(Custody::Browser));
+    assert_eq!(added[0].label, "Laptop", "the request's label");
+}
+
+#[tokio::test]
+async fn a_browser_never_approves_a_first_device() {
+    let (alice, _, browser, laptop) = ready().await;
+    let error = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &browser, true))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    assert!(devices_in(&alice, "beta").is_empty());
+}
+
+#[tokio::test]
+async fn a_device_of_an_org_whose_root_key_is_elsewhere_never_approves() {
+    let (alice, phone, _, laptop) = ready().await;
+    let mut elsewhere = alice.node.store().load_org(&id("acme")).unwrap();
+    elsewhere.body.root.public_key = AccountKey::generate().public();
+    alice.replace_kept_version(&elsewhere);
+    let error = approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
+    assert!(devices_in(&alice, "beta").is_empty());
+}
+
+#[tokio::test]
+async fn an_org_with_a_device_already_is_approved_from_one_of_its_own() {
+    let (alice, phone, _, laptop) = ready().await;
+    approve_first_device(&alice.node, approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap();
+    sign_held(&alice, "beta").await;
+    let other = AccountKey::generate();
+    let input = DeviceRequestInput {
+        label: "Other".into(),
+        public_key: other.public(),
+        custody: Some(Custody::Browser),
+    };
+    request_device(&alice.node, input).unwrap();
+    let error = approve_first_device(&alice.node, approval(&alice, "beta", &other, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+}
+
+#[tokio::test]
+async fn a_key_no_request_names_is_not_added() {
+    let (alice, phone, _, _) = ready().await;
+    let stranger = AccountKey::generate();
+    let error = approve_first_device(&alice.node, approval(&alice, "beta", &stranger, Some(Custody::Browser), &phone, true))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+}
+
+async fn call(running: &Running, email: &str, body: &Value) -> (u16, Value) {
+    let response = reqwest::Client::new()
+        .post(format!("{}/api/devices/first", running.url()))
+        .header("host", PUBLIC_HOST)
+        .header("cf-ray", "1")
+        .header("cf-access-jwt-assertion", access_token(email, |_| {}))
+        .header("x-agency-token", TOKEN)
+        .json(body)
+        .send()
+        .await
+        .unwrap();
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn the_route_is_the_owners_alone() {
+    let (alice, phone, _, laptop) = ready().await;
+    let body = serde_json::to_value(approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true)).unwrap();
+    let (status, answer) = call(&alice, CAROL, &body).await;
+    assert_eq!(status, 403, "a guest: {answer}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    let (status, answer) = call(&alice, OWNER, &body).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["outcome"], "pending", "{answer}");
+}

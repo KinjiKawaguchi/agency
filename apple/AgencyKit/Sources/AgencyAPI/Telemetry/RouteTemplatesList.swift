@@ -43,6 +43,7 @@ extension RouteTemplates {
         "POST /api/claims/{id}/reject",
         "POST /api/conversations/search",
         "POST /api/devices/changes",
+        "POST /api/devices/first",
         "POST /api/devices/requests",
         "POST /api/orgs/{org}/outcomes/observations",
         "POST /api/orgs/{org}/teams/{team}/conversations/{target}/read",
