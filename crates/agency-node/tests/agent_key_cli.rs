@@ -269,6 +269,64 @@ async fn a_key_is_revoked_when_the_record_of_its_requests_does_not_parse() {
     );
 }
 
+#[tokio::test]
+async fn a_grant_says_where_it_takes_calls_from_when_it_is_made_and_listed() {
+    let (alice, _) = alice().await;
+    let dir = alice.data_dir();
+    let keys = dir.with_file_name("agent-keys");
+    std::fs::create_dir_all(&keys).unwrap();
+    let mut publics = Vec::new();
+    for out in ["pinned.key", "open.key"] {
+        let out = keys.join(out);
+        let mut args = NEW.to_vec();
+        let out_text = out.to_str().unwrap().to_owned();
+        args.extend(["--out", &out_text]);
+        let (is_made, printed, said) = agency(&dir, &args).await;
+        assert!(is_made, "{said}");
+        publics.push(public_key_in(&printed));
+    }
+    let add = |key: &str, from: &[&'static str]| {
+        let mut args = [
+            "agent-key", "add", "--org", "acme", "--team", "app", "--as", "dev", "--key", key,
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        for entry in from {
+            args.extend(["--from".to_owned(), (*entry).to_owned()]);
+        }
+        let dir = dir.clone();
+        async move {
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            agency(&dir, &args).await
+        }
+    };
+    let (is_granted, printed, said) = add(&publics[0], &["203.0.113.9/24", "2001:db8::1"]).await;
+    assert!(is_granted, "{said}");
+    assert!(
+        printed.contains(", for calls from 203.0.113.0/24, 2001:db8::1."),
+        "the addresses as the grant keeps them: {printed}"
+    );
+    let (is_granted, printed, said) = add(&publics[1], &[]).await;
+    assert!(is_granted, "{said}");
+    assert!(printed.contains(", for calls from anywhere."), "{printed}");
+
+    let (is_listed, printed, _) = agency(&dir, &["agent-key", "list"]).await;
+    assert!(is_listed);
+    let last_column = |public: &str| {
+        let fingerprint = agency_proto::PublicKey::try_from(public.to_owned())
+            .unwrap()
+            .fingerprint();
+        let line = printed
+            .lines()
+            .find(|line| line.starts_with(&fingerprint[..16]))
+            .unwrap_or_else(|| panic!("{printed}"));
+        line.split_whitespace().last().unwrap().to_owned()
+    };
+    assert_eq!(last_column(&publics[0]), "203.0.113.0/24,2001:db8::1");
+    assert_eq!(last_column(&publics[1]), "anywhere");
+    assert!(printed.lines().next().unwrap().trim_end().ends_with("FROM"), "{printed}");
+}
+
 /// A key that is also the key of an agent-held delegation of a unit (agency#2024): the grant's revoke does not end the
 /// delegation, and says so. The command's node holds no root key (a test cannot give a process one), so it is the
 /// message of a node that is not the root's; `suspend_delegations_of_key` is tested on the root's node in
