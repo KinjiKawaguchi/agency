@@ -7,6 +7,7 @@ use agency_proto::create_ticket::{NewTicket, TicketCreated};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
 use agency_proto::runtime::RuntimeError;
+use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::tickets::Tickets;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
 use async_trait::async_trait;
@@ -44,6 +45,15 @@ pub trait TeamRuntime: Send + Sync {
         Err(RuntimeError {
             status: 404,
             message: "the team runtime does not report participant metrics".into(),
+        })
+    }
+
+    /// The team's members, each with whether its session runs, the funding source it runs on and its standby: what the
+    /// funding forecast counts its sessions from. A runtime that does not report them answers 404.
+    async fn members(&self, _team: &HostedTeam) -> Result<RuntimeMembers, RuntimeError> {
+        Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not report its members".into(),
         })
     }
 

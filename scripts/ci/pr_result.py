@@ -43,7 +43,8 @@ AREA_JOBS = {
     'web': ('area-web',),
     'e2e': ('area-e2e',),
     'workflows': ('area-workflows',),
-    'android': ('area-android-client', 'area-android-inbox', 'area-android-protocol'),
+    'android': ('area-android-client', 'area-android-inbox'),
+    'android-protocol': ('area-android-protocol',),
     # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
     'desktop-words': ('area-desktop-words',),

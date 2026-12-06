@@ -57,18 +57,14 @@ struct FlatThemeGuardTests {
     /// The screens and pages that switch between views, each through `UnderlineTabs`, never a segmented picker or a pill.
     static let switches = [
         "AgencyKit/Sources/AgencyUI/Organization/OrganizationScreen.swift",
-        "AgencyKit/Sources/AgencyUI/Results/ResultsScreen.swift",
         "AgencyKit/Sources/AgencyUI/Costs/CostsContent.swift",
-        "AgencyKit/Sources/AgencyUI/Outcomes/OutcomesContent.swift",
-        "AgencyKit/Sources/AgencyUI/Evaluation/EvaluationContent.swift",
         "AgencyKit/Sources/AgencyUI/Evaluation/NodeSpeedView.swift",
         "AgencyKit/Sources/AgencyUI/Settings/VoiceLanguageTabs.swift",
     ]
 
     /// The screens whose bars are `GaugeBar`s, each of which draws no capsule track of its own.
     static let bars = [
-        "AgencyKit/Sources/AgencyUI/Overview/FundingCard.swift",
-        "AgencyKit/Sources/AgencyUI/Evaluation/EffortSection.swift",
+        "AgencyKit/Sources/AgencyUI/OrgUnits/UnitTaskRows.swift",
     ]
 
     static func missing(_ code: String, of required: [(code: String, why: String)]) -> [String] {
@@ -119,7 +115,7 @@ struct FlatThemeGuardTests {
         #expect(!tabs.contains("Capsule(") && !tabs.contains("RoundedRectangle") && !tabs.contains(".background("), "no pill, tray or fill behind a tab")
     }
 
-    @Test("the bars of the funding card, the allocation rows and the budget meters are gauges that show their whole")
+    @Test("the bars of the task rows are gauges that show their whole")
     func barsAreGauges() {
         for path in Self.bars {
             let code = Self.source(path)

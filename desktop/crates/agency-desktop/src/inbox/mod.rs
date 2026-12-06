@@ -2,12 +2,16 @@
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
 mod element_ids;
+mod explanation;
+#[cfg(test)]
+mod explanation_tests;
 mod filters;
 mod item;
 #[cfg(test)]
 mod item_tests;
 #[cfg(test)]
 mod key_tests;
+mod linked_text;
 mod rows;
 #[cfg(test)]
 mod tests;

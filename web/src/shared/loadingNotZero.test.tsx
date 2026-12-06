@@ -10,7 +10,7 @@ import { createTestNode } from '../test/testDevice'
 
 const TEAM_VIEW = /\/teams\/app\/view$/
 
-const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Decisions/ }).textContent ?? ''
+const waiting = (main: HTMLElement): string => within(main).getByRole('link', { name: /Inbox/ }).textContent ?? ''
 
 async function held(path: string, holds: ReadonlyArray<string | RegExp>, options: Parameters<typeof createTestNode>[0] = {}) {
   const node = createTestNode(options)
@@ -20,14 +20,14 @@ async function held(path: string, holds: ReadonlyArray<string | RegExp>, options
 }
 
 describe('a screen before the node has answered', () => {
-  it('has a placeholder for the count on the Decisions tab, then the number', async () => {
+  it('has a placeholder for the count on the Inbox tab, then the number', async () => {
     const { release } = await held('/overview', [TEAM_VIEW])
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
     await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
-    expect(waiting(main)).toBe('Decisions')
+    expect(waiting(main)).toBe('Inbox')
     expect(document.title).toBe('Agency')
     await release()
-    await waitFor(() => expect(waiting(main)).toMatch(/Decisions\d+/))
+    await waitFor(() => expect(waiting(main)).toMatch(/Inbox\d+/))
     expect(main.querySelector('.skeleton-count')).toBeNull()
     expect(document.title).toMatch(/^\(\d+\) /)
   })

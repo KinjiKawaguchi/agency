@@ -111,7 +111,7 @@ export const inbox = {
     commentOnly: 'Only a comment is sent.',
     chose: (choice: string) => `You chose “${choice}”.`,
     note: (text: string) => `Note: ${text}`,
-    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked only the first time.',
+    hint: 'It is signed in this browser, then sent to the team’s node. It cannot be taken back once signed. This is asked every time you decide, until you choose below not to be asked again.',
     skip: 'Do not ask again (you can turn it back on in the settings)',
     send: 'Sign and send',
     cancel: 'Cancel',

@@ -42,7 +42,7 @@ sbom() {
 
 sbom ok out
 expect "a build that is not of a release: exit status" "$status" 0
-expect "the Rust list is named with the version and the commit" "$(names | head -n 1)" "agency-1.2.3-$commit-sbom-rust.cdx.json"
+expect "the Rust list is named with the version and the commit" "$(names | sed -n 1p)" "agency-1.2.3-$commit-sbom-rust.cdx.json"
 expect "the web list too" "$(names | tail -n 1)" "agency-1.2.3-$commit-sbom-web.cdx.json"
 expect "the Rust list is the node's, not another crate's" "$(jq -r '.components[0].name' "$repo/out/"*-rust.cdx.json)" "dep-of-agency-node"
 expect "the web list is npm's" "$(jq -r '.components[0].name' "$repo/out/"*-web.cdx.json)" "a-web-package"
@@ -51,7 +51,7 @@ case "$(cat "$repo/state/cargo")" in *"--manifest-path crates/agency-node/Cargo.
 case "$(cat "$repo/state/npm")" in "sbom --package-lock-only --omit dev --sbom-format cyclonedx") ;; *) fail "npm sbom was not asked for the production packages from the lock file: $(cat "$repo/state/npm")" ;; esac
 
 sbom ok out --release
-expect "a release build is named by the version alone" "$(names | head -n 1)" "agency-1.2.3-sbom-rust.cdx.json"
+expect "a release build is named by the version alone" "$(names | sed -n 1p)" "agency-1.2.3-sbom-rust.cdx.json"
 
 sbom empty out --release
 expect "a Rust list with no components fails" "$status" 1

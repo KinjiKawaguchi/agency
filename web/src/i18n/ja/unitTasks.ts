@@ -51,6 +51,7 @@ export const unitTasks: Messages['unitTasks'] = {
     noActivity: '直近 6 時間の動きは、ありません。',
     activityCut: '直近 6 時間の動きが、ノードが一度に返せる数を超えているため、新しいものが抜けているかもしれません。',
     activityUnavailable: '動きを読み込めませんでした。',
+    activityNotReported: 'このチームは、動きを知らせません。',
     event: {
       itemAdded: (who) => (who === undefined ? '追加されました。' : `${who} 向けに追加されました。`),
       statusChanged: (from, to) => `「${from}」から「${to}」になりました。`,
@@ -71,6 +72,9 @@ export const unitTasks: Messages['unitTasks'] = {
     noPullRequests: 'なし',
     effectiveFromProject: (name) => `いま効いているのは、プロジェクトの「${name}」`,
     cannotChange: '（このボードは、ここからは変えられません）',
+    clearToProject: '外す（プロジェクトに従う）',
+    clear: '外す',
+    notHandedOut: '配られません',
     aim: '狙い',
     noAim: 'このプロジェクトの狙いはまだありません。',
     aimUnread: (reason) => `狙いを読めませんでした: ${reason}`,

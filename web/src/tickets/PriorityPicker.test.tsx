@@ -4,7 +4,7 @@ import { createApiClient } from '../api/client'
 import { OUTBOX_STORAGE_KEY } from '../outbox/storage'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
-import { priorityAnswer } from './priorityDecision'
+import { priorityAnswer } from '../units/tabs/tasks/priorityDecision'
 
 const DATE_TICKET = 'Fix the date on the invoice page'
 const picker = (title: string) => screen.findByRole('combobox', { name: `Priority of ${title}` })

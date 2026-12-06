@@ -6,13 +6,15 @@ interface DecideSheetProps {
   onClose: () => void
   /** What the sheet is called, and the heading it carries; the box to decide by default. */
   title?: string
+  /** Whether the sheet draws its own "Close" at the top; a sheet whose content carries the close icon says no. */
+  hasCloseWord?: boolean
 }
 
 /**
  * The box to decide, opened from the bar over what is being read: a sheet from the bottom of a phone, a card in the middle of a wide screen. Focus moves into it when it opens
  * (on the control marked `data-autofocus`, else the first one) and goes back to what opened it when it closes; Escape and a press outside close it.
  */
-export function DecideSheet({ children, onClose, title }: DecideSheetProps) {
+export function DecideSheet({ children, onClose, title, hasCloseWord = true }: DecideSheetProps) {
   const { t } = useI18n()
   const heading = title ?? t.desk.inbox.bar.sheet
   const sheet = useRef<HTMLDivElement>(null)
@@ -58,9 +60,11 @@ export function DecideSheet({ children, onClose, title }: DecideSheetProps) {
       <div className="inbox-sheet" role="dialog" aria-modal="true" aria-label={heading} ref={sheet}>
         <div className="inbox-sheet-top">
           <h2>{heading}</h2>
-          <button type="button" className="btn quiet" onClick={onClose}>
-            {t.desk.inbox.bar.close}
-          </button>
+          {hasCloseWord ? (
+            <button type="button" className="btn quiet" onClick={onClose}>
+              {t.desk.inbox.bar.close}
+            </button>
+          ) : null}
         </div>
         {children}
       </div>
