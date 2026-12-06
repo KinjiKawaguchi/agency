@@ -33,6 +33,12 @@ struct HeldTasksTests {
         #expect(held.groups.flatMap(\.tasks).map(\.key) == ["app/A-1"])
     }
 
+    @Test("a ticket with no assignee is no one's, also in a team that has no name for the member")
+    func unassigned() {
+        let held = HeldTasks.of(answer([team("app", loose: [ticket("A-1", "inProgress", assignee: nil)]), team("docs", loose: [ticket("D-1", "inProgress", assignee: nil)])]), names: names)
+        #expect(held.groups.isEmpty && held.backlog.isEmpty)
+    }
+
     @Test("only the states in progress, release and next are listed, in that order; the backlog is counted by team and done is neither")
     func states() {
         let held = HeldTasks.of(
@@ -109,6 +115,7 @@ struct HeldTasksTests {
         #expect(section(ChartMember(id: "bob", label: "Bob", kind: .person, unit: "app"), names: [:]) == .hidden)
         #expect(section(access: .loading) == .awaited)
         #expect(section(known: .loading, answer: answer([team("app")])) == .awaited)
+        #expect(section(access: .loading, answer: answer([team("app")])) == .awaited, "the section waits for the access, whatever answer is at hand")
     }
 
     @Test("an agent no team names says so, unless a team could not be read, which is named instead; a person's sentence is their own")

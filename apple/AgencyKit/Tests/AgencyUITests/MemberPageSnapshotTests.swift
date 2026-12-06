@@ -22,8 +22,8 @@ struct MemberPageSnapshotTests {
     }
 
     /// The page in a hosted window (a ScrollView is not drawn by `ImageRenderer`), and the picture of it.
-    private func hosted(_ name: String, _ page: MemberPage?, now: MemberNow? = nil, scheme: ColorScheme, width: CGFloat) -> NSBitmapImageRep {
-        let root = MemberPageView(page: page, backUnit: unit, talk: nil, onBack: {}, onTalk: { _ in }, now: now, onOpenRequest: { _ in })
+    private func hosted(_ name: String, _ page: MemberPage?, now: MemberNow? = nil, held: HeldSection = .hidden, scheme: ColorScheme, width: CGFloat) -> NSBitmapImageRep {
+        let root = MemberPageView(page: page, backUnit: unit, talk: nil, onBack: {}, onTalk: { _ in }, now: now, onOpenRequest: { _ in }, held: held)
             .frame(width: width, height: 340, alignment: .topLeading).background(scheme == .dark ? Color(white: 0.08) : Color.white)
         let host = NSHostingView(rootView: root)
         host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
@@ -96,6 +96,36 @@ struct MemberPageSnapshotTests {
             for width in Self.widths {
                 for (name, member, now) in cases {
                     #expect(isDrawn(hosted(name, member, now: now, scheme: scheme, width: width), rows: 300), "\(name) is drawn (\(scheme), \(Int(width)))")
+                }
+            }
+        }
+    }
+
+    private func ticket(_ ref: String, _ title: String, _ status: String) -> String {
+        #"{"ref":"\#(ref)","title":"\#(title)","status":"\#(status)","assignee":"lead-rt","pullRequests":[]}"#
+    }
+
+    private func held() -> HeldTasks {
+        let epic = String(ticket("E-1", "Epic: The export", "inProgress").dropLast()) + #","children":[\#(ticket("T-1", "feat(export): stream the archive", "inProgress")),\#(ticket("T-2", "Write the migration", "next"))]}"#
+        let json = #"{"org":"acme","team":"app","generatedAt":"2026-12-02T12:00:00Z","epics":[\#(epic)],"withoutEpic":[\#(ticket("T-3", "Fix the nightly job", "release")),\#(ticket("T-4", "Old idea", "backlog"))]}"#
+        let team = try! JSONDecoder().decode(TeamTickets.self, from: Data(json.utf8))
+        return HeldTasks.of(OrgTicketsAnswer(org: "acme", generatedAt: "2026-12-02T12:00:00Z", teams: [team], unavailable: []), names: ["acme/app": "lead-rt"])
+    }
+
+    @Test("the tasks a member holds: by project and state with the backlog counted, and each of its other states, light and dark, on a phone and wide")
+    func heldSections() {
+        let page = page(lead, head: MemberPage.Head(word: .working, since: nil))
+        let cases: [(String, HeldSection)] = [
+            ("held-known", .known(held(), unread: ["Site"])),
+            ("held-empty", .known(HeldTasks(groups: [], backlog: [], unread: []), unread: [])),
+            ("held-unnamed", .unnamed(isAgent: true, unread: [])),
+            ("held-awaited", .awaited),
+            ("held-failed", .failed("HTTP 502")),
+        ]
+        for scheme in Self.schemes {
+            for width in Self.widths {
+                for (name, section) in cases {
+                    #expect(isDrawn(hosted(name, page, held: section, scheme: scheme, width: width), rows: 300), "\(name) is drawn (\(scheme), \(Int(width)))")
                 }
             }
         }

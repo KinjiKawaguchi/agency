@@ -26,6 +26,12 @@ public struct HeldTasks: Equatable, Sendable {
     /// The ids of the teams the member is named in that the answer does not give: what they hold there is not known.
     public let unread: [String]
 
+    public init(groups: [Group], backlog: [Backlog], unread: [String]) {
+        self.groups = groups
+        self.backlog = backlog
+        self.unread = unread
+    }
+
     /// How many tasks the groups list.
     public var count: Int { WireNumber.sum(groups.map(\.tasks.count)) }
 
