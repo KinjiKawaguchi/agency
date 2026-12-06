@@ -88,6 +88,24 @@ class TwoJobs(unittest.TestCase):
         self.assertEqual(len(caches), 2)
         self.assertEqual(caches[0], caches[1])
 
+    def cache_step(self, name: str) -> dict:
+        return next(step for step in jobs()[name]['steps'] if step.get('name') == 'Cache Compose dependencies')
+
+    def test_one_job_saves_the_shared_entry_and_it_holds_what_both_jobs_need(self) -> None:
+        # A key is saved once, by the job of main that ends first. compose-previews does not resolve the unit tests' classpaths, so when it saved the entry
+        # every pull request's unit tests fetched Robolectric from Maven Central and a 429 reddened them (agency#2826).
+        self.assertNotIn('save', self.cache_step('compose-inbox')['with'], 'compose-inbox saves')
+        self.assertEqual(self.cache_step('compose-previews')['with']['save'], 'false')
+        steps = jobs()['compose-inbox']['steps']
+        names = [step.get('name') for step in steps]
+        tests = next(at for at, step in enumerate(steps) if ':inbox:testDebugUnitTest' in step.get('run', ''))
+        fetch = names.index('Fetch what the previews need, for the cache that main saves')
+        self.assertLess(tests, fetch)
+        self.assertEqual(steps[fetch]['if'], "github.event_name != 'pull_request'", 'a pull request saves nothing and does not spend the time')
+        self.assertIs(steps[fetch]['continue-on-error'], True)
+        previews = next(step for step in jobs()['compose-previews']['steps'] if step.get('name') == 'Compare the Compose previews')
+        self.assertEqual(steps[fetch]['run'], previews['run'], 'the same Gradle call as the previews job: what it fetches is what that job reads')
+
     def test_the_test_job_sets_up_no_node(self) -> None:
         # Node is there for the words check alone, which runs in compose-previews.
         self.assertFalse([step for step in jobs()['compose-inbox']['steps'] if 'setup-web' in step.get('uses', '')])
