@@ -308,10 +308,9 @@ fi
 }
 
 # The release pull requests get their check from the held run of pr.yml of their branches, which the 'checks' job approves.
-spawn broken "pr.yml cannot be dispatched" pr.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "pr.yml does not listen to workflow_dispatch"
 spawn broken "the checks job approves the run of ci.yml instead" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not approve the held run of pr.yml"
 spawn broken "the checks job waits for a run of ci.yml too" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml pr.yml; do|' "waits for a run of ci.yml"
-spawn broken "the snapshot checks job runs ci.yml instead" release-snapshot.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not run pr.yml"
+spawn broken "the snapshot checks job looks for a run of another event" release-snapshot.yml 's|event=pull_request|event=push|' "does not look for the pull_request run of pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held pr.yml run"
 # shellcheck disable=SC2016  # the text of the workflow
@@ -472,7 +471,7 @@ spawn broken "the checks job has a pull-requests scope" release-snapshot.yml '/^
 spawn broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 spawn broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "the checks job does not run pr.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
+spawn broken "the snapshot checks job does not approve the held run" release-snapshot.yml 's|actions/runs/$run_id/approve|actions/runs/$run_id/other|' "does not approve the held run"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
 spawn broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/release-resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call release-resolve-ref.yml"
@@ -503,9 +502,9 @@ spawn broken "the snapshot job can write statuses" release-snapshot.yml '/^  sna
 spawn broken "the snapshot job lacks pull-requests: write" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: read|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
 spawn broken "a blank line hides a scope after it in the checks job" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n\n      statuses: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 spawn broken "the checks job can write packages" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      packages: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
-spawn broken "the guard counts every run of ci.yml, held ones included" release-snapshot.yml 's| --event workflow_dispatch||' "does not count only the runs made by workflow_dispatch"
+spawn broken "the snapshot checks job dispatches pr.yml again, which the ruleset does not count" release-snapshot.yml '/^  checks:/,$ s|^            exit 1$|            gh workflow run pr.yml\n            exit 1|' "dispatches pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "the dispatch names a bare branch" release-snapshot.yml 's|--ref "refs/heads/$BRANCH"|--ref "$BRANCH"|' "by its full ref"
+spawn broken "the snapshot checks job looks for the run without the commit" release-snapshot.yml 's|&head_sha=$sha"|"|' "does not look for the pull_request run of pr.yml"
 
 # A check never pipes into `grep -q`: grep stops at its first match, the writer is cut off by SIGPIPE, and under pipefail the
 # pipeline fails. For `forbid` and `lacks` that reads as "not found" (a forbidden line near the top of a long file passed);
