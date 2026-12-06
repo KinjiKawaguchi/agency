@@ -112,11 +112,20 @@ class AnEditOrALabelWaitsForTheRunInsteadOfCancellingIt(unittest.TestCase):
     def cancels(self, name: str, action: str, **context: str) -> bool:
         return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[1]
 
-    def test_a_push_cancels_and_an_edit_of_the_body_does_not(self) -> None:
-        for name in ('pr.yml', 'pr-changes.yml'):
-            with self.subTest(name):
-                self.assertTrue(self.cancels(name, 'synchronize'))
-                self.assertFalse(self.cancels(name, 'edited'))
+    def group(self, name: str, action: str, **context: str) -> object:
+        return group_and_cancel(load(name), {**event('pull_request', '7'), 'github.event.action': action, **context})[0]
+
+    def test_a_push_cancels_and_an_edit_of_the_body_does_not_in_pr_changes(self) -> None:
+        self.assertTrue(self.cancels('pr-changes.yml', 'synchronize'))
+        self.assertFalse(self.cancels('pr-changes.yml', 'edited'))
+
+    def test_an_edit_of_the_body_is_in_a_group_of_its_own_in_pr_yml_and_a_push_and_a_new_base_are_in_the_pull_requests(self) -> None:
+        """In the group of a push, an edit takes the place of the push's own run while that one waits, and its checks never run (agency#2222)."""
+        push = self.group('pr.yml', 'synchronize')
+        self.assertNotEqual(self.group('pr.yml', 'edited'), push)
+        self.assertEqual(self.group('pr.yml', 'edited', **{'github.event.changes.base': 'x'}), push)
+        self.assertTrue(self.cancels('pr.yml', 'edited'), 'a newer edit replaces an older one')
+        self.assertTrue(self.cancels('pr.yml', 'synchronize'))
 
     def test_a_new_base_cancels_in_both_and_a_new_title_in_pr_changes_only(self) -> None:
         for name in ('pr.yml', 'pr-changes.yml'):
