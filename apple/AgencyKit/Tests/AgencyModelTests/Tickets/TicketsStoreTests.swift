@@ -67,7 +67,7 @@ struct TicketsStoreTests {
     func available() async throws {
         let store = store()
         await store.refresh()
-        #expect(store.isAvailable && store.hasAnswered && store.loading == .loaded)
+        #expect(store.isAvailable && store.hasRead && store.failureReason == nil)
         #expect(store.orgs.map(\.id) == ["acme", "lab"] && store.orgs.map(\.label) == ["Acme", "Lab"])
         let org = try #require(store.orgs.first)
         #expect(org.openEpics.map(\.group) == [.priority(.high)] && org.finishedEpics.isEmpty)
@@ -89,8 +89,8 @@ struct TicketsStoreTests {
         source.set(capabilities: ["history"])
         let store = store()
         await store.refresh()
-        #expect(!store.isAvailable && store.orgs.isEmpty && store.loading == .loaded)
-        #expect(store.hasAnswered, "the node answered: it has no tickets to give")
+        #expect(!store.isAvailable && store.orgs.isEmpty && store.failureReason == nil)
+        #expect(store.hasRead, "the node answered: it has no tickets to give")
         #expect(source.asked.isEmpty)
     }
 
@@ -100,7 +100,7 @@ struct TicketsStoreTests {
             for org in ["acme", "lab"] { source.set(org, .failure(NodeError.http(status: status, message: "no"))) }
             let store = store()
             await store.refresh()
-            #expect(!store.isAvailable && store.orgs.isEmpty && store.loading == .loaded && store.hasAnswered, "\(status)")
+            #expect(!store.isAvailable && store.orgs.isEmpty && store.failureReason == nil && store.hasRead, "\(status)")
         }
     }
 
@@ -109,8 +109,8 @@ struct TicketsStoreTests {
         for org in ["acme", "lab"] { source.set(org, .failure(down)) }
         let store = store()
         await store.refresh()
-        #expect(!store.hasAnswered && !store.isAvailable && store.orgs.isEmpty)
-        #expect(store.loading == .failed(DeskStore.reason(down)))
+        #expect(!store.hasRead && !store.isAvailable && store.orgs.isEmpty)
+        #expect(store.failureReason == DeskStore.reason(down))
     }
 
     @Test("when one org fails and was never read, it is shown as unreadable with the reason, and the others as read")
@@ -118,7 +118,7 @@ struct TicketsStoreTests {
         source.set("lab", .failure(down))
         let store = store()
         await store.refresh()
-        #expect(store.hasAnswered && store.isAvailable && store.loading == .loaded)
+        #expect(store.hasRead && store.isAvailable && store.failureReason == nil)
         #expect(store.orgs.map(\.id) == ["acme", "lab"])
         let lab = try #require(store.orgs.last)
         #expect(lab.isUnreadable && lab.failure == DeskStore.reason(down) && lab.readAt == nil && !lab.isEmpty)
@@ -139,7 +139,7 @@ struct TicketsStoreTests {
         #expect(acme.openEpics.map(\.group) == [.priority(.high)], "its rows are drawn")
         let lab = try #require(store.orgs.last)
         #expect(!lab.isStale && lab.readAt == clock.now)
-        #expect(store.loading == .loaded, "lab was read now")
+        #expect(store.failureReason == nil, "lab was read now")
     }
 
     @Test("when every org fails after the screen worked, each keeps its rows and the failure is said")
@@ -148,8 +148,8 @@ struct TicketsStoreTests {
         await store.refresh()
         for org in ["acme", "lab"] { source.set(org, .failure(down)) }
         await store.refresh()
-        #expect(store.isAvailable && store.hasAnswered && store.orgs.allSatisfy(\.isStale))
-        #expect(store.loading == .failed(DeskStore.reason(down)))
+        #expect(store.isAvailable && store.hasRead && store.orgs.allSatisfy(\.isStale))
+        #expect(store.failureReason == DeskStore.reason(down))
     }
 
     @Test("an ended sign-in asks for the sign-in again, from the account's read or an org's, and leaves what was shown")
@@ -158,11 +158,11 @@ struct TicketsStoreTests {
         await store.refresh()
         source.set("lab", .failure(NodeError.sessionExpired))
         await store.refresh()
-        #expect(store.needsSignIn && store.loading == .failed(Ja.Desk.signInEnded) && store.orgs.count == 2)
+        #expect(store.needsSignIn && store.failureReason == Ja.Desk.signInEnded && store.orgs.count == 2)
         let fresh = self.store()
         source.set(me: .failure(NodeError.notSignedIn))
         await fresh.refresh()
-        #expect(fresh.needsSignIn && fresh.loading == .failed(Ja.Desk.signInEnded) && !fresh.hasAnswered)
+        #expect(fresh.needsSignIn && fresh.failureReason == Ja.Desk.signInEnded && !fresh.hasRead)
     }
 
     @Test("a cancelled read says nothing: what was there stays, and the loading state is what it was")
@@ -171,7 +171,7 @@ struct TicketsStoreTests {
         await store.refresh()
         source.set("acme", .failure(CancellationError()))
         await store.refresh()
-        #expect(store.loading == .loaded && store.orgs.map(\.id) == ["acme", "lab"] && store.orgs.allSatisfy { !$0.isStale })
+        #expect(store.failureReason == nil && store.orgs.map(\.id) == ["acme", "lab"] && store.orgs.allSatisfy { !$0.isStale })
     }
 
     @Test("finished epics are set apart from the groups, and an org with only finished epics is not empty")
@@ -234,14 +234,14 @@ struct TicketsStoreTests {
         await store.refresh()
         source.set(me: .failure(CancellationError()))
         await store.refresh()
-        #expect(store.loading == .loaded && store.orgs.count == 2)
+        #expect(store.failureReason == nil && store.orgs.count == 2)
         source.set(me: .success(try! JSONDecoder().decode(Me.self, from: Data(FakeTicketsSource.twoOrgs.utf8))))
         source.set(aboutError: CancellationError())
         await store.refresh()
-        #expect(store.loading == .loaded && store.orgs.count == 2)
+        #expect(store.failureReason == nil && store.orgs.count == 2)
         let fresh = self.store()
         await fresh.refresh()
-        #expect(fresh.loading == .idle && !fresh.hasAnswered, "a first read that was cancelled leaves the store as it was")
+        #expect(fresh.read == .loading && !fresh.isReading && !fresh.hasRead, "a first read that was cancelled leaves the store as it was")
     }
 
     @Test("what the screen draws is worked out when the orgs are read: each org's content is kept, and is the content its answer gives")

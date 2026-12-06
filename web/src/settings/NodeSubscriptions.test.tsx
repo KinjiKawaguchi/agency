@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -81,6 +82,26 @@ describe('the subscriptions in the home node’s row of the settings', () => {
     expect(subs.queryByText('This node has no subscriptions to show.')).not.toBeInTheDocument()
     expect(subs.queryByRole('meter')).not.toBeInTheDocument()
     expect(subs.queryByText(/\b0\b/)).not.toBeInTheDocument()
+  })
+
+  it('says the viewer could not be read, not a bar that never ends, and reads again when asked', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode({})
+    let isFailing = true
+    const client = createApiClient(async (request) => (isFailing && isMe(request) ? json({ error: 'The node is down.' }, 503) : node.handle(request)))
+    render(
+      <TabProviders client={client}>
+        <NodeSubscriptions />
+      </TabProviders>,
+    )
+    const subs = within(await section())
+    const alert = await subs.findByRole('alert', {}, { timeout: 4000 })
+    expect(alert).toHaveTextContent('Could not be read.')
+    expect(subs.queryByText('This node has no subscriptions to show.')).not.toBeInTheDocument()
+    expect(document.querySelector('.settings-subs .skeleton')).toBeNull()
+    isFailing = false
+    await user.click(within(alert).getByRole('button', { name: 'Read again' }))
+    expect(await subs.findByRole('heading', { level: 3, name: 'Personal plan' }, { timeout: 4000 })).toBeInTheDocument()
   })
 
   it('says it in Japanese, with 契約 for the list and the reset with the time left', async () => {

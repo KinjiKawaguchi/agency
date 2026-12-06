@@ -124,13 +124,15 @@ pub(super) fn any_loose(text: &str) -> bool {
     })
 }
 
-/// The characters of a token's value at the start of `rest`, with the signs between them skipped.
+/// The characters of a token's value at the start of `rest`, with the signs between them skipped. A sign a token's
+/// value has itself (`_` in a `github_pat_` value, `-` in an `sk-ant-` one) is no gap.
 fn loose_value(rest: &str, token: &Token) -> Vec<u8> {
     let mut gap = 0;
     rest.chars()
         .take_while(|char| {
             let is_value = char.is_ascii_alphanumeric();
-            gap = if is_value { 0 } else { gap + 1 };
+            let is_own = char.is_ascii() && (token.set)(*char as u8);
+            gap = if is_own { 0 } else { gap + 1 };
             gap <= LOOSE_GAP && (!is_value || (token.set)(*char as u8))
         })
         .filter(char::is_ascii_alphanumeric)

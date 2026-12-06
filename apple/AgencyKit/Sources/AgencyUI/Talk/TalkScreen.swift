@@ -64,7 +64,7 @@ public struct TalkScreen: View {
     private var pane: some View {
         if let target = conversations.last {
             conversation(of: target).id(target)
-        } else if talk.store.hasAnswered && !talk.store.agents.isEmpty {
+        } else if talk.store.hasRead && !talk.store.agents.isEmpty {
             TalkChoosePrompt()
         }
     }
@@ -73,7 +73,7 @@ public struct TalkScreen: View {
     private func conversation(of target: TalkTarget) -> some View {
         if let agent = talk.store.agent(org: target.org, team: target.team, talkWith: target.talkWith) {
             ConversationHost(agent: agent, kit: talk, onSignInAgain: onSignInAgain)
-        } else if talk.store.hasAnswered != true {
+        } else if !talk.store.hasRead {
             // Opened from a notification before the list of agents was read: the conversation is not gone, it is not read yet.
             SkeletonCard().padding(Theme.gutter)
         } else {

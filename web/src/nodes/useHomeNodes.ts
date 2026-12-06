@@ -1,8 +1,8 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
+import { completeOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { listedNodes, loadHomeNodes, saveHomeNodes, type HomeNodes, type ListedNode } from './homeNodes'
 
 /** Said when the list changes, so every part of the page that shows it reads it again. */
@@ -14,7 +14,8 @@ const CHANGED = 'agency:home-nodes'
  */
 export function useHomeNodes(): { nodes: HomeNodes; listed: readonly ListedNode[]; change: (next: (current: HomeNodes) => HomeNodes) => void } {
   const api = useApi()
-  const fromNode = useQuery(meQuery(api)).data?.homeNodes
+  // The nodes the configuration names are those of an answer; until it comes, or when it cannot be read, the page lists the owner's own.
+  const fromNode = completeOf(useRead(meQuery(api)))?.homeNodes
   const [nodes, setNodes] = useState<HomeNodes>(() => loadHomeNodes())
   useEffect(() => {
     const reread = (): void => setNodes(loadHomeNodes())

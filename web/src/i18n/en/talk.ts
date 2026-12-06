@@ -14,6 +14,11 @@ export const talk = {
   // The head of the list: the search and the team choices are icon buttons (the words of the icons name them), what is counted is an icon and a number.
   head: {
     searchHint: 'Names and teams',
+    searchHintNode: 'Names, teams and messages',
+    searching: 'Searching…',
+    searchFailed: (reason: string) => `The search could not be run: ${reason}`,
+    searchBefore: 'Below is the list from before the search.',
+    searchAgain: 'Read again',
     teams: 'Teams',
     agents: (count: number, shown: string) => `${shown} ${count === 1 ? 'agent' : 'agents'}`,
     waiting: (count: number, shown: string) => `${shown} ${count === 1 ? 'conversation is' : 'conversations are'} waiting for a reply`,
@@ -57,7 +62,7 @@ export const talk = {
     count: (used: string, most: string) => `${used} / ${most}`,
     tooLong: (most: string) => `A message is at most ${most} characters.`,
     hidden: 'This message holds a character that cannot be sent: a control character or one that hides or reorders text.',
-    notSent: (reason: string) => `Not sent: ${reason}`,
+    notSent: 'Not sent.',
     sending: 'Signing…',
     custodyFile: 'This device keeps its key in a file. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
     custodyBrowser: 'This browser keeps its key in its profile. A team takes messages only from the devices it trusts, usually one whose key is in hardware, and if it does not take this one, what you send is shown as not delivered.',
@@ -65,6 +70,7 @@ export const talk = {
     custodyTakes: (taken: readonly string[], own: string) => `This team takes messages only from a key kept in ${taken.join(' or ')}. This device’s key is kept in ${own}, so what you send is shown as not delivered.`,
     custodyNames: { hardware: 'hardware', browser: 'a browser profile', file: 'a file' },
     cannotAdd: 'Add this device to write to an agent. What you wrote is kept.',
+    cannotAddIn: (org: string) => `Add this device in ${org} to write to an agent there. What you wrote is kept.`,
     cannotUnsupported: 'This browser cannot make the key that signs messages. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     messageTo: (label: string) => `Message to ${label}`,
   },
@@ -83,7 +89,7 @@ export const talk = {
   keptState: {
     sending: 'Sending…',
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
-    failed: (reason: string) => `Not sent: ${reason}`,
+    failed: 'Not sent.',
   },
   notFound: 'There is no conversation with this agent. Its team may not offer it any more.',
   readFailed: 'The conversation could not be read just now. What is shown is what was read last.',

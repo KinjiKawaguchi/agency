@@ -55,7 +55,7 @@ struct UnitTasksTab: View {
             case (nil, let why?): FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
             case (nil, nil): UnitTasksSkeleton()
             }
-        } else if case .failed(let why) = tickets.loading {
+        } else if let why = tickets.failureReason {
             FailedRegion(what: Ja.UnitTasks.what, why: why) { Task { await tickets.refresh() } }
         } else {
             UnitTasksSkeleton()

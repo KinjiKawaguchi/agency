@@ -384,8 +384,10 @@ impl Peers for HttpPeers {
         node: &str,
         path: &str,
         doc: &SignedOrg,
-    ) -> Result<SignedOrg, PeerError> {
-        self.post::<_, SignedOrg>(node, path, doc).await
+    ) -> Result<RootAnswer, PeerError> {
+        self.post::<_, RootWire>(node, path, doc)
+            .await
+            .map(RootWire::into_answer)
     }
 
     async fn post_device_change(

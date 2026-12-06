@@ -1,8 +1,11 @@
-import { focusManager } from '@tanstack/react-query'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../../../api/client'
-import { renderApp } from '../../../test/render'
+import { ApiProvider } from '../../../api/context'
+import { I18nProvider } from '../../../i18n'
+import { currentQueryClient, renderApp } from '../../../test/render'
 import { createTestNode } from '../../../test/testDevice'
+import GoalTab from './GoalTab'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') => {
@@ -97,6 +100,26 @@ it('does not say anything about the numbers to a reader who is not the owner, an
   expect(screen.queryByText(/could not be read|Last number entered|No number has been entered|whole org/)).not.toBeInTheDocument()
 })
 
+it('draws a bar for the numbers while they are read, beside the targets', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+  const chart = await node.handle(new Request('http://mock.local/api/orgs/acme/chart')).then((answer) => answer.json())
+  const api = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/outcomes') ? new Promise<Response>(() => undefined) : node.handle(request)))
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <I18nProvider initial="en">
+      <ApiProvider client={api}>
+        <QueryClientProvider client={queries}>
+          <GoalTab org="acme" chart={chart} unit="app" />
+        </QueryClientProvider>
+      </ApiProvider>
+    </I18nProvider>,
+  )
+  const activation = await card('Activation')
+  expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
+  expect(document.querySelector('.unit-goal-course[aria-busy="true"]')).not.toBeNull()
+  expect(screen.queryByText('The numbers of the KPIs could not be read.')).not.toBeInTheDocument()
+})
+
 it('says the numbers could not be read when the node failed, and keeps the targets', async () => {
   open('app', { outcomes: true, outcomesFailWith: 503 })
   expect(await screen.findByText('The numbers of the KPIs could not be read.', undefined, { timeout: 5000 })).toBeInTheDocument()
@@ -116,4 +139,128 @@ it('says the same in Japanese, with the year of the deadline and the upper unit�
   expect(await activation.findByText('組織全体'), 'the number says whose it is').toBeInTheDocument()
   expect(activation.getByText('目標 41.5%（2027年3月31日まで）')).toBeInTheDocument()
   expect(activation.getByText('上の単位（Product）の目標: 50%（2027年6月30日まで）')).toBeInTheDocument()
+})
+
+describe('the readings', () => {
+  const readings = async () => within(await screen.findByRole('region', { name: 'Readings' }, { timeout: 5000 }))
+
+  it('list the aims of the unit’s team for the owner, under the team’s name, with each state the old results page says', async () => {
+    open('app', { outcomes: true })
+    const shown = await readings()
+    expect(await shown.findByRole('heading', { name: 'App team' })).toBeInTheDocument()
+    expect(shown.getAllByRole('listitem')).toHaveLength(8)
+    expect(document.querySelector('.unit-goal-readings [aria-busy="true"]')).toBeNull()
+    expect(shown.getByText('Not shipped yet: nothing to compare.')).toBeInTheDocument()
+    expect(shown.getAllByText('The figure moved after the work shipped. That does not say the work moved it.')).toHaveLength(2)
+    expect(shown.getAllByText(/^Aim: Activation/).length).toBeGreaterThan(0)
+    expect(shown.queryByText(/^Aim: activation/)).not.toBeInTheDocument()
+  })
+
+  it('stay fresh for two polls once read, so a tab that comes back does not ask again at once', async () => {
+    open('app', { outcomes: true })
+    await (await readings()).findByRole('heading', { name: 'App team' })
+    expect(currentQueryClient().getQueryCache().find({ queryKey: ['readings', 'acme'] })?.isStale()).toBe(false)
+  })
+
+  it('take in the teams of the units under the unit, and none of the units beside it', async () => {
+    open('dev', { outcomes: true })
+    expect(await (await readings()).findAllByRole('listitem')).toHaveLength(8)
+    expect(screen.queryByText('No team of this unit has an aim yet, so there is nothing to read.')).not.toBeInTheDocument()
+  })
+
+  it('say that no team of the unit has an aim, where none does', async () => {
+    open('labs', { outcomes: true })
+    const shown = await readings()
+    expect(await shown.findByText('No team of this unit has an aim yet, so there is nothing to read.')).toBeInTheDocument()
+    expect(shown.queryByRole('listitem')).not.toBeInTheDocument()
+  })
+
+  it('are not drawn nor explained for a viewer the node refuses them to', async () => {
+    open('app')
+    await card('Activation')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByRole('region', { name: 'Readings' })).not.toBeInTheDocument()
+    expect(screen.queryByText('The readings could not be read.')).not.toBeInTheDocument()
+  })
+
+  it('draw their heading and lead while the node has not answered, with a bar where the teams go and no team yet', async () => {
+    const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+    const client = createApiClient((request) => (new URL(request.url).pathname.endsWith('/outcomes/readings') ? new Promise<Response>(() => undefined) : node.handle(request)))
+    renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+    const shown = await readings()
+    expect(shown.getByText(/^For each aim of a team’s plan/)).toBeInTheDocument()
+    expect(shown.getByRole('heading', { level: 3, name: 'Readings' })).toBeInTheDocument()
+    expect(document.querySelector('.unit-goal-readings [aria-busy="true"] .skeleton')).not.toBeNull()
+    expect(shown.queryByRole('heading', { name: 'App team' })).not.toBeInTheDocument()
+    expect(shown.queryByRole('listitem')).not.toBeInTheDocument()
+    expect(shown.queryByText('No team of this unit has an aim yet, so there is nothing to read.')).not.toBeInTheDocument()
+  })
+
+  it('are not drawn, not even their heading, for a viewer refused the numbers while the readings have not answered', async () => {
+    const node = createTestNode({ chart: 'goals', now: NOW })
+    const client = createApiClient((request) => (new URL(request.url).pathname.endsWith('/outcomes/readings') ? new Promise<Response>(() => undefined) : node.handle(request)))
+    renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+    await card('Activation')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByRole('region', { name: 'Readings' })).not.toBeInTheDocument()
+  })
+
+  it.each([403, 404])('are left out, heading and all, when the node answers the readings with %s', async (status) => {
+    const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+    const client = createApiClient((request) => (new URL(request.url).pathname.endsWith('/outcomes/readings') ? Promise.resolve(Response.json({ error: 'not yours' }, { status })) : node.handle(request)))
+    renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+    await card('Activation')
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Readings' })).not.toBeInTheDocument())
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(screen.queryByRole('region', { name: 'Readings' })).not.toBeInTheDocument()
+    expect(screen.queryByText('The readings could not be read.')).not.toBeInTheDocument()
+  })
+
+  it('say that they could not be read when the node fails, and no aim is called missing', async () => {
+    const node = createTestNode({ chart: 'goals', now: NOW, outcomes: true })
+    const client = createApiClient((request) => (new URL(request.url).pathname.endsWith('/outcomes/readings') ? Promise.resolve(Response.json({ error: 'broken' }, { status: 500 })) : node.handle(request)))
+    renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+    expect(await screen.findByText('The readings could not be read.', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText('No team of this unit has an aim yet, so there is nothing to read.')).not.toBeInTheDocument()
+  })
+
+  it('say that no team has an aim in the owner’s Japanese', async () => {
+    open('labs', { outcomes: true }, 'ja')
+    expect(await screen.findByText('この単位のどのチームにも、まだ狙いがないため、読み取る対象がありません。', undefined, { timeout: 5000 })).toBeInTheDocument()
+  })
+})
+
+it('does not ask a viewer the node refuses the readings to again when the window or the connection comes back', async () => {
+  const node = createTestNode({ chart: 'goals', now: NOW })
+  let reads = 0
+  const client = createApiClient((request) => {
+    if (new URL(request.url).pathname === '/api/orgs/acme/outcomes/readings') reads += 1
+    return node.handle(request)
+  })
+  renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+  await card('Activation')
+  await waitFor(() => expect(reads).toBeGreaterThan(0))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  const settled = reads
+  try {
+    for (let comeBack = 0; comeBack < 3; comeBack += 1) {
+      await act(async () => {
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+      })
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(reads, 'a refusal of the readings is the same at every read').toBe(settled)
+    for (let comeBack = 0; comeBack < 3; comeBack += 1) {
+      await act(async () => {
+        onlineManager.setOnline(false)
+        onlineManager.setOnline(true)
+      })
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(reads, 'nor when the connection comes back').toBe(settled)
+  } finally {
+    focusManager.setFocused(undefined)
+    onlineManager.setOnline(true)
+  }
 })

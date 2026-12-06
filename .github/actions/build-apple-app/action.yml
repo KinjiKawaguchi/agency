@@ -1,0 +1,54 @@
+name: Build an Apple app with Xcode
+description: >-
+  Builds the iPhone app (for the simulator) or the Mac app in Debug, with no signing, from the project that `apple/project.yml` makes. It runs no test.
+  The caller has checked the repository out on a Mac runner; apple-build.yml is the one that calls it.
+
+inputs:
+  app:
+    description: "`ios` for the iPhone app (scheme Agency, the simulator) or `mac` for the Mac app (scheme AgencyMac)."
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The image holds several Xcodes: the newest of the 26 series is used, and the log names it.
+    - name: Choose the newest Xcode 26
+      shell: bash
+      run: |
+        xcode=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+        [ -n "$xcode" ] || { echo "no Xcode 26 on this image" >&2; exit 1; }
+        sudo xcode-select -s "$xcode"
+        xcodebuild -version
+    # The project file is not in the repository: it is made from apple/project.yml.
+    - name: Install XcodeGen
+      shell: bash
+      run: command -v xcodegen >/dev/null || brew install xcodegen
+    - name: Generate the project
+      shell: bash
+      working-directory: apple
+      run: xcodegen generate --quiet
+    # A compiler message can hold text from a file of the pull request: the log is printed between stop-commands, so that none of it is read as a workflow command.
+    - name: Build
+      shell: bash
+      working-directory: apple
+      env:
+        APP: ${{ inputs.app }}
+      run: |
+        case "$APP" in
+          ios) scheme=Agency; destination='generic/platform=iOS Simulator' ;;
+          mac) scheme=AgencyMac; destination='generic/platform=macOS' ;;
+          *) echo "unknown app: $APP" >&2; exit 1 ;;
+        esac
+        log="$RUNNER_TEMP/xcodebuild.log"
+        if xcodebuild -project Agency.xcodeproj -scheme "$scheme" -destination "$destination" -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1; then
+          tail -n 3 "$log"
+        else
+          token=$(uuidgen)
+          echo "::stop-commands::$token"
+          grep -E 'error:' "$log" | sort -u | head -n 40
+          echo '--- the end of the log ---'
+          tail -n 30 "$log"
+          echo "::$token::"
+          exit 1
+        fi

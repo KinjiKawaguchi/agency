@@ -34,6 +34,9 @@ shown=""
 if [ "${root}" != . ]; then in_root=" in ${root}"; shown="${root}/"; fi
 title="### Mutation testing of the Rust lines changed${in_root} (shard ${shard}, report only)"
 mkdir -p "${work}"
+# What cargo-mutants says while it runs, kept as it is shown: a full disk is told from its words (run_mutants).
+log="${work}/cargo-mutants.log"
+: > "${log}"
 # The run changes directory to the workspace it mutates, so the places it reads and writes are absolute.
 work="$(cd "${work}" && pwd)"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -148,6 +151,21 @@ blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]
 # is often held by the tests of another. A survivor is a mutant the tests of the whole workspace let through too. One the second pass had no time
 # for is neither a survivor nor caught: it is named in the summary as unconfirmed, and it is red when the run blocks, since it is a mutant that no
 # test of its crate noticed. The first pass is stopped early enough (MUTANTS_SECOND_PASS_MINUTES) that the second has the time it needs: it builds and tests the whole workspace once before the first mutant (a few minutes), and each mutant then takes 8 to 11.
+# How much room there is for the build, in the job's log: when a run ends out of disk, this says how much it had. The work directory is not the only place a
+# build writes to: cargo and rustup keep their files in the home directory and temporary files go to /tmp, each a disk of its own on a runner that has one. Each
+# of these places that exists has a line, so that the one that filled up is the one that says so.
+room() {
+  local place
+  for place in "${work}" /opt/runner/_work "${HOME:-}" /tmp; do
+    if [ -n "${place}" ] && [ -d "${place}" ]; then
+      echo "${place}:"
+      df -h "${place}" | cut -c1-200
+    fi
+  done
+}
+show_room() { echo "Room to build in ($1):"; room; }
+show_room "at the start"
+trap 'show_room "at the end"' EXIT
 limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
 reserve_seconds="$(awk -v minutes="${MUTANTS_SECOND_PASS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
 # The first pass has what the time limit leaves after the reserve, and at least half of the limit.
@@ -166,8 +184,8 @@ run_mutants() {
   timeout --signal="${MUTANTS_STOP_SIGNAL:-INT}" --kill-after=2m "${left}s" \
     bash -c 'cd -- "$1" && shift && exec "$@"' mutants-in-diff "${root}" cargo mutants --in-diff "${mutate_diff}" --no-shuffle \
     --in-place --timeout "${MUTANTS_TEST_SECONDS:-900}" \
-    --cargo-arg=--locked --output "${work}" "$@"
-  status=$?
+    --cargo-arg=--locked --output "${work}" "$@" 2>&1 | tee -a "${log}"
+  status="${PIPESTATUS[0]}"
   set -e
   if [ "${status}" -eq 137 ] && [ $((SECONDS - started)) -ge "${deadline}" ]; then status=124; fi
 }
@@ -245,6 +263,21 @@ not_judged_warning() { # <how many were left> <how many there were>, or nothing 
     echo "::warning title=Mutants not judged in time::none of the mutants of shard ${shard} was judged in ${MUTANTS_MINUTES:-20} minutes"
   fi
 }
+
+# A run that wrote nothing because the disk was full has judged nothing: what the first pass left open is not a survivor (the second pass never ran
+# or never ended), and a list of them would be read as a verdict. It says so, and how big the place it writes to is.
+case "${status}" in 0 | 2 | 3 | 124) ;; *)
+  if grep -q 'No space left on device' "${log}"; then
+    {
+      # shellcheck disable=SC2016  # the backticks are for Markdown
+      printf '%s\n\n**Out of disk:** cargo-mutants could not write (`No space left on device`), so this run gives no verdict on the changed lines: not a survivor, not a caught mutant.\n\n' "${title}"
+      # shellcheck disable=SC2016  # the backticks are for Markdown
+      printf 'The places it writes to, when it stopped:\n\n```\n%s\n```\n' "$(room)"
+      notes
+    } | say
+    exit 1
+  fi ;;
+esac
 
 outcomes="${outcomes_dir}/outcomes.json"
 if [ ! -f "${outcomes}" ]; then

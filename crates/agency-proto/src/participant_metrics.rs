@@ -2,6 +2,7 @@
 //! (`participantMetrics` in agency-runtime/1): the facts GitHub does not have. The times of the pull
 //! requests and the issues are GitHub's, and the node reads them there (docs/protocol.md, "Evaluation");
 //! this report only says whose work it was, and how the participant's time and tokens went.
+use crate::evaluation::is_repository;
 use crate::ids::Id;
 use crate::timestamp::{Date, Timestamp};
 use crate::usage::{valid_days, TokenCounts};
@@ -85,19 +86,6 @@ pub struct PullRequestAuthor {
     pub by: String,
 }
 
-pub(crate) fn valid_repo(repo: &str) -> bool {
-    let part = |text: &str| {
-        !text.is_empty()
-            && text
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-    };
-    repo.len() <= MAX_NAME_BYTES
-        && repo
-            .split_once('/')
-            .is_some_and(|(owner, name)| part(owner) && part(name))
-}
-
 impl ParticipantMetrics {
     /// Checks that this is a well-formed report of the team and range that were asked for, cut at the
     /// offset that was asked for, if any.
@@ -162,7 +150,7 @@ impl ParticipantMetrics {
         let mut seen = std::collections::BTreeSet::new();
         for pull_request in &self.pull_requests {
             let PullRequestAuthor { repo, number, by } = pull_request;
-            if !valid_repo(repo) || *number == 0 {
+            if !is_repository(repo) || *number == 0 {
                 return Err("reported a pull request that is not owner/name and a number".into());
             }
             if by.is_empty() || by.len() > MAX_NAME_BYTES {

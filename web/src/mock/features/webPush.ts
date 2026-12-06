@@ -12,6 +12,8 @@ export interface WebPushOptions {
   pushDevice?: boolean
   /** True for a node that tells a team's node gone for 24 hours, and back (the capability `teamNodeNotices`): it takes the kind `teamNode` in the `events` of a registration. Otherwise it refuses the kind, as an older node does (400). */
   teamNodeNotices?: boolean
+  /** True for a node that tells the owner of a version an agent's unit key signed (the capability `unitNotices`): it takes the kind `unit` in the `events` of a registration. Otherwise it refuses the kind, as an older node does (400). */
+  unitNotices?: boolean
 }
 
 export interface WebPushApi {
@@ -24,7 +26,7 @@ export interface WebPushApi {
 export const webPushFeature: MockFeature<WebPushOptions, Pick<WebPushOptions, 'webPush' | 'webPushFailing'>, WebPushApi> = {
   capability: 'webPush',
   select: (options, context) => {
-    const mock = createMockWebPush(() => context.now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? context.deviceIds : undefined, options.teamNodeNotices === true)
+    const mock = createMockWebPush(() => context.now.toISOString(), options.webPushFailing === true, options.pushDevice === true ? context.deviceIds : undefined, options.teamNodeNotices === true, options.unitNotices === true)
     // A node that ties registrations to devices drops the ones that name a device that is no longer the account's.
     if (options.pushDevice === true) context.onDeviceRemoved(() => mock.dropWithoutDevice(context.deviceIds()))
     return {

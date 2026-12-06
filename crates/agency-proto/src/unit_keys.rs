@@ -29,7 +29,7 @@ pub struct Delegation {
 }
 
 /// The unit and every unit below it, in `definition`.
-pub(crate) fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
+pub fn subtree(definition: &OrgDefinition, unit: &Id) -> HashSet<Id> {
     let mut found: HashSet<Id> = HashSet::from([unit.clone()]);
     loop {
         let more: Vec<Id> = definition

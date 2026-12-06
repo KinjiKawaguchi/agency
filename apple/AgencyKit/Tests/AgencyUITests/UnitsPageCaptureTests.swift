@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && os(macOS)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import AppKit
 import SwiftUI
 import Testing
@@ -275,7 +276,7 @@ struct UnitsPageCaptureTests {
         let rows = UnitAgentList.rows(of: agents, states: MemberStates())
         for scheme in schemes {
             for width in widths {
-                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true), scheme: scheme, width: width, height: 360)
+                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true, talkAgent: { _ in nil }, onTalk: { _ in }), scheme: scheme, width: width, height: 360)
                 #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the names and the bars are drawn at \(Int(width)) (\(scheme))")
             }
         }
@@ -364,7 +365,7 @@ struct UnitsPageCaptureTests {
         let failure: (any Error)?
         func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
             if let failure { throw failure }
-            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: "2026-12-04T12:00:00Z")
+            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: Timestamp.string(from: Date()))
             return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
         }
     }

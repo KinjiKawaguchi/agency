@@ -12,7 +12,11 @@ struct InboxPile: View {
     let now: Date
     /// What the owner decided lately, and why that could not be read: the inbox's last group, which the same conditions narrow.
     var decided: [DecidedRow] = []
+    /// The Access sign-in has ended: the decisions kept on the device wait for it, and the group of what was decided says so.
+    var isSignInEnded = false
     var recentFailure: String?
+    /// Whether every team has been read, so that the count of all the requests is the node's and not only what was read.
+    var isTotalKnown = true
     var onSendAgain: (String) -> Void = { _ in }
     var onDiscard: (String) -> Void = { _ in }
     var groups = InboxKindGroups.standard
@@ -29,7 +33,7 @@ struct InboxPile: View {
     enum Part { case all, top, list }
 
     init(
-        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil,
+        items: [DeskItem], signatures: [RootChangeNotice.Item] = [], situation: Situation, now: Date, decided: [DecidedRow] = [], recentFailure: String? = nil, isSignInEnded: Bool = false, isTotalKnown: Bool = true,
         onSendAgain: @escaping (String) -> Void = { _ in }, onDiscard: @escaping (String) -> Void = { _ in },
         groups: [InboxKindGroup] = InboxKindGroups.standard, unread: @escaping (DeskItem) -> Int = { _ in 0 }, filter: InboxFilter = .all, query: InboxQuery = InboxQuery(), folds: InboxFolds = InboxFolds(),
         isFilterOpen: Bool = false, isStatic: Bool = false, part: Part = .all, selection: Binding<String?>? = nil, controller: InboxController? = nil
@@ -39,7 +43,9 @@ struct InboxPile: View {
         self.situation = situation
         self.now = now
         self.decided = decided
+        self.isSignInEnded = isSignInEnded
         self.recentFailure = recentFailure
+        self.isTotalKnown = isTotalKnown
         self.onSendAgain = onSendAgain
         self.onDiscard = onDiscard
         self.groups = groups
@@ -75,11 +81,10 @@ struct InboxPile: View {
         }
     }
 
-    /// The sentence, the filter and search icons with the conditions, and the choice of kind: what stays in view in a wide layout while the list scrolls.
+    /// The filter and search icons with the conditions, and the choice of kind: what stays in view in a wide layout while the list scrolls.
     private func top(_ list: InboxList) -> some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
-            Text(InboxSummary(situation: situation, signatures: signatures.count).sentence).font(.subheadline).wrapping()
-            InboxFilterBand(query: $controller.query, matchCount: list.matchCount, totalCount: list.totalCount, isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
+            InboxFilterBand(query: $controller.query, line: list.appliedLine(isTotalKnown: isTotalKnown), isFilterOpen: $controller.isFilterOpen, isStatic: isStatic)
             if controller.isFilterOpen { InboxFilterPanel(query: $controller.query, places: places, drafters: drafters) }
             InboxKindChips(filter: $controller.filter, groups: groups)
         }
@@ -150,7 +155,7 @@ struct InboxPile: View {
     private var recentSection: some View {
         header(.recent, Ja.Inbox.recent, count: shownRecent.count)
         if !isFolded(.recent) || shownRecent.contains(where: \.isFailed) {
-            DecidedRowsView(rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent)), failure: recentFailure, now: now, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)
+            DecidedRowsView(rows: DecidedRows.visible(shownRecent, isFolded: isFolded(.recent)), failure: recentFailure, now: now, isSignInEnded: isSignInEnded, onSendAgain: onSendAgain, onDiscard: onDiscard, words: query.words)
         }
     }
 }

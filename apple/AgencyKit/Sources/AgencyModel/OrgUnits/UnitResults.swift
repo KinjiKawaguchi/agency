@@ -67,9 +67,9 @@ public enum UnitResults {
     }
 
     /// What the frame holds, from what the owner's read has said of the org.
-    public static func body(of org: OrgOutcomes?, loading: OutcomesStore.Loading, needsSignIn: Bool, hasAnswered: Bool) -> Body {
+    public static func body(of org: OrgOutcomes?, failureReason: String?, needsSignIn: Bool) -> Body {
         if needsSignIn { return .signInEnded }
-        if case .failed(let reason) = loading { return .failed(reason) }
+        if let failureReason { return .failed(failureReason) }
         guard let org else { return .loading }
         guard !org.cards.isEmpty else { return .empty }
         return .kpis(org.cards.map { Row(card: $0, from: org.from, until: org.until) })
@@ -77,10 +77,10 @@ public enum UnitResults {
 
     /// Whether the viewer has the tab: the numbers are the owner's alone, so an org the node refused takes the tab away and nothing says why. A read that failed is not a refusal (the
     /// tab stays and says what is the matter), and one that has not answered holds the place.
-    public static func access(hasOrg: Bool, loading: OutcomesStore.Loading, needsSignIn: Bool, hasAnswered: Bool) -> TabAccess {
+    public static func access(hasOrg: Bool, failureReason: String?, needsSignIn: Bool, hasAnswered: Bool) -> TabAccess {
         if hasOrg { return .available }
         if needsSignIn { return .unknown }
-        if case .failed = loading { return .unknown }
+        if failureReason != nil { return .unknown }
         return hasAnswered ? .none : .loading
     }
 }
@@ -88,11 +88,11 @@ public enum UnitResults {
 extension OutcomesStore {
     /// The tab's frame for `org`.
     public func unitResults(of org: String) -> UnitResults.Body {
-        UnitResults.body(of: orgs.first { $0.id == org }, loading: loading, needsSignIn: needsSignIn, hasAnswered: hasAnswered)
+        UnitResults.body(of: orgs.first { $0.id == org }, failureReason: failureReason, needsSignIn: needsSignIn)
     }
 
     /// Whether `org`'s results tab is offered.
     public func resultsAccess(of org: String) -> TabAccess {
-        UnitResults.access(hasOrg: orgs.contains { $0.id == org }, loading: loading, needsSignIn: needsSignIn, hasAnswered: hasAnswered)
+        UnitResults.access(hasOrg: orgs.contains { $0.id == org }, failureReason: failureReason, needsSignIn: needsSignIn, hasAnswered: hasRead)
     }
 }
