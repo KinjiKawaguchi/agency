@@ -3,13 +3,17 @@
 //! kept for the account alone and a failed read never replaces it; a failed read describes the plugin again; settings
 //! its current describe no longer takes are `settingsChanged`, and the command is not run; and nothing is read for a
 //! plugin that is off or no longer available, or for a unit the definition no longer names; the reads of one pass do
-//! not start together.
+//! not start together; and what a plugin answers is in no log, error, `agency status`, push notice or federation.
 mod common;
 
 use agency_core::config::{PluginConfig, PluginKeyConfig};
 use agency_core::plugins::{reading, AttachmentOf, Reading};
+use agency_core::read_auth::sign_read;
+use agency_core::views::refresh;
 use agency_proto::plugin::UnreadableReason;
+use common::guests::with_guest;
 use common::id;
+use common::joined_bob;
 use common::plugin_reads::*;
 use common::plugins::{in_units, owner};
 use reqwest::Method;
@@ -182,6 +186,34 @@ async fn settings_the_plugins_current_describe_does_not_take_are_settings_change
     later(&alice, 300);
     assert_eq!(alice.read_plugins().await, 1);
     assert_eq!(read_of(&alice).last.unwrap().failure, None);
+}
+
+#[tokio::test]
+async fn a_plugin_whose_describe_no_longer_speaks_agency_plugin_1_is_not_run() {
+    let (alice, dir) = attached().await;
+    alice.read_plugins().await;
+    let good = read_of(&alice).kept.unwrap();
+    // The entry changes, so the plugin is described again before it is read, and it now speaks another exchange.
+    let mut other = described(true);
+    other["plugins"] = json!(["agency-plugin/0"]);
+    std::fs::write(dir.path().join("describe.json"), other.to_string()).unwrap();
+    let changed = deps(dir.path()).with_timeout_seconds(2);
+    alice
+        .node
+        .update_config(|config| config.plugins = vec![changed])
+        .unwrap();
+    later(&alice, 300);
+    let before = calls(dir.path());
+    assert_eq!(alice.read_plugins().await, 1);
+    // Described (and, the read having failed, described again), never read.
+    let since = calls_since(dir.path(), before);
+    assert!(
+        !since.is_empty() && since.iter().all(|call| call == "describe"),
+        "described, not run: {since:?}"
+    );
+    let read = read_of(&alice);
+    assert_eq!(read.kept, Some(good), "the last good answer is kept");
+    assert_eq!(read.last.unwrap().failure, Some(UnreadableReason::Failed));
 }
 
 #[tokio::test]
@@ -458,4 +490,138 @@ async fn a_plugin_with_keys_is_sent_its_entrys_settings_and_never_a_key() {
     assert_eq!(sent["settings"], json!({ "repos": ["acme/keyed"] }));
     assert!(!request.contains(KEY_VALUE), "{request}");
     assert_eq!(read_of(&alice).last.unwrap().failure, None);
+}
+
+/// Every file under `dir` but those under `skipped`.
+fn files_outside(dir: &Path, skipped: &Path) -> Vec<std::path::PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return vec![];
+    };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| !path.starts_with(skipped))
+        .flat_map(|path| {
+            if path.is_dir() {
+                files_outside(&path, skipped)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
+}
+
+/// The files under `dir` but `skipped` that hold `marker`.
+fn holding(dir: &Path, skipped: &Path, marker: &str) -> Vec<std::path::PathBuf> {
+    files_outside(dir, skipped)
+        .into_iter()
+        .filter(|file| {
+            std::fs::read(file)
+                .is_ok_and(|bytes| bytes.windows(marker.len()).any(|w| w == marker.as_bytes()))
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn what_a_plugin_answers_is_in_no_log_error_status_push_notice_or_federation() {
+    const MARKERS: [&str; 3] = ["businessmarker", "titlemarker", "731904266"];
+    // Bob joins before the org moves to units, which a member's node does not take yet: he reads the team through
+    // federation all the same.
+    let (alice, _) = with_guest().await;
+    let bob = joined_bob(&alice).await;
+    let dir = plugin_on(&alice, deps).await;
+    attach(&alice, json!({ "settings": { "repos": ["acme/app"] } })).await;
+    let business = json!({
+        "parts": [{ "type": "text", "title": "titlemarker", "text": "businessmarker" }],
+        "measures": [{ "id": "critical", "value": "731904266" }]
+    });
+    std::fs::write(dir.path().join("answer.json"), business.to_string()).unwrap();
+    assert_eq!(alice.read_plugins().await, 1);
+    let kept = serde_json::to_string(&read_of(&alice).kept.unwrap()).unwrap();
+    for marker in MARKERS {
+        assert!(kept.contains(marker), "{marker} was read: {kept}");
+    }
+    // A read that fails, with the business data in what the node refuses (a mock part), and one past its time.
+    let refused = json!({
+        "parts": [{ "type": "mock", "title": "titlemarker", "html": "<p>businessmarker</p>", "fallback": "731904266" }],
+        "measures": []
+    });
+    std::fs::write(dir.path().join("answer.json"), refused.to_string()).unwrap();
+    later(&alice, 300);
+    assert_eq!(alice.read_plugins().await, 1);
+    set_mode(dir.path(), "slow");
+    later(&alice, 300);
+    assert_eq!(alice.read_plugins().await, 1);
+    // The member's node reads the team through federation, and each federation read is made as the member.
+    refresh(&bob.node).await.unwrap();
+    let mut federated = String::new();
+    for path in [
+        "/fed/v1/orgs/acme/about",
+        "/fed/v1/orgs/acme/funding",
+        "/fed/v1/orgs/acme/versions",
+        "/fed/v1/teams/acme/app/view",
+        "/fed/v1/teams/acme/app/usage",
+        "/fed/v1/teams/acme/app/activity",
+        "/fed/v1/teams/acme/app/evaluation",
+        "/fed/v1/teams/acme/app/effort",
+        "/fed/v1/teams/acme/app/tickets",
+    ] {
+        later(&alice, 1);
+        let auth = sign_read(bob.node.key(), &id("bob"), "GET", path, alice.node.now());
+        let mut request = reqwest::Client::new().get(format!("{}{path}", alice.url()));
+        for (name, value) in agency_adapters::peers::read_headers(&auth) {
+            request = request.header(name, value);
+        }
+        let response = request.send().await.unwrap();
+        let status = response.status();
+        federated.push_str(&format!(
+            "{path} {status}: {}\n",
+            response.text().await.unwrap()
+        ));
+    }
+    assert!(
+        federated.contains("/fed/v1/teams/acme/app/view 200 OK"),
+        "{federated}"
+    );
+    let status = common::agency_in(&alice.data_dir())
+        .arg("status")
+        .output()
+        .unwrap();
+    assert!(status.status.success(), "{status:?}");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&status.stdout),
+        String::from_utf8_lossy(&status.stderr)
+    );
+    let (_, list) = owner(&alice, Method::GET, "/api/plugins", None).await;
+    let notified = format!("{:?}", alice.notifier.0.lock().unwrap());
+    let answers = alice.data_dir().join("plugin-answers");
+    for marker in MARKERS {
+        assert!(
+            !said.contains(marker),
+            "agency status says {marker}: {said}"
+        );
+        assert!(
+            !list.to_string().contains(marker),
+            "the list holds {marker}: {list}"
+        );
+        assert!(
+            !notified.contains(marker),
+            "a notice holds {marker}: {notified}"
+        );
+        assert!(
+            !federated.contains(marker),
+            "a federation read gives {marker}: {federated}"
+        );
+        let found = holding(&alice.data_dir(), &answers, marker);
+        assert!(
+            found.is_empty(),
+            "{marker} is kept outside the answers, logs included: {found:?}"
+        );
+        let found = holding(&bob.data_dir(), &answers, marker);
+        assert!(
+            found.is_empty(),
+            "{marker} reached the member's node: {found:?}"
+        );
+    }
 }

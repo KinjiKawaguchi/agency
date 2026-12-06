@@ -5,10 +5,14 @@ import Foundation
 /// What adding a device needs from the node. `NodeClient` is the real one.
 public protocol DeviceChangePoster: Sendable {
     func me() async throws -> Me
+    /// What the node says of itself, for the capability `firstDeviceApproval`.
+    func about() async throws -> About
     func devices() async throws -> DeviceList
     func refreshSession() async throws -> Session
     func nodeNow() async -> Date
     func submitDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult
+    /// The approval of an account's first device in an org (`POST /api/devices/first`).
+    func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult
 }
 
 extension NodeClient: DeviceChangePoster {}
@@ -24,6 +28,10 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
     case unknownCustody
     /// The removal is one the client does not make: the person's last device in an org, or no org this device can sign for.
     case nowhereToRemove
+    /// The home node refused to add the account's first device in this org from this device (`POST /api/devices/first`): the status it answered.
+    case firstDeviceRefused(org: String, status: Int)
+    /// The node's list has changed since the screen showed which orgs an approval adds the key to: nothing was signed.
+    case planChanged
 
     public var errorDescription: String? {
         switch self {
@@ -32,6 +40,8 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
         case .nowhereToAdd: Ja.Devices.nowhereToAdd
         case .unknownCustody: Ja.Devices.unknownCustody
         case .nowhereToRemove: Ja.Devices.Remove.cannotHere
+        case .firstDeviceRefused(let org, let status): Ja.Devices.FirstDevice.refused(status: status, org: org)
+        case .planChanged: Ja.Devices.planChanged
         }
     }
 }
@@ -60,8 +70,21 @@ public struct DeviceChangeSender: Sendable {
         try await add(request, lowering: nil)
     }
 
+    /// Adds the key to the orgs that list this device, with no screen that showed which: what a move of this app's own key does. An org where the account has no
+    /// device yet is never one of them.
     /// - Parameter lowering: a custody lower than the one the device asked for, which is signed instead; one that is not lower is ignored.
     public func add(_ request: DeviceRequest, lowering: Custody?) async throws -> [DeviceChangeResult] {
+        try await send(request, lowering: lowering, shown: nil)
+    }
+
+    /// Adds the key to the orgs the screen showed, and to no other: the plan is made again from the node's list at the time of the tap, and an approval adds the key only
+    /// where the person was told it would. A list that has changed since, so that the plan adds to another org (or to fewer), signs nothing and says so, and the screen reads again.
+    /// - Throws: `DeviceChangeSenderError.planChanged` when the orgs the key would be added to are not the ones shown.
+    public func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan, lowering: Custody? = nil) async throws -> [DeviceChangeResult] {
+        try await send(request, lowering: lowering, shown: shown)
+    }
+
+    private func send(_ request: DeviceRequest, lowering: Custody?, shown: DeviceFacts.AddPlan?) async throws -> [DeviceChangeResult] {
         let key = try verified(request)
         // What the device said of where its key is kept is signed as it said it, or lower, never higher; a word this app does not know is no
         // word it can vouch for. The node holds the add for the root's presence when this device keeps its own key less well (docs/protocol.md).
@@ -70,26 +93,52 @@ public struct DeviceChangeSender: Sendable {
         let me = try await poster.me()
         let list = try await poster.devices()
         let own = signer.publicKey.string
-        let targets = DeviceFacts.addPlan(list, key: key.string, ownKey: own).targets
-        guard !targets.isEmpty else { throw DeviceChangeSenderError.nowhereToAdd }
+        let offersFirst = shown == nil ? false : try await offersFirstDevices()
+        let plan = DeviceFacts.addPlan(list, key: key.string, ownKey: own, offersFirst: offersFirst)
+        if let shown, !plan.addsTheOrgs(of: shown) { throw DeviceChangeSenderError.planChanged }
+        guard plan.canApprove else { throw DeviceChangeSenderError.nowhereToAdd }
         var results: [DeviceChangeResult] = []
-        for target in targets {
-            let now = Timestamp.string(from: await poster.nodeNow())
-            let change = DeviceChange(
-                org: target.org, account: me.account.id,
-                operation: .add(.init(id: request.deviceId, label: request.rawLabel, publicKey: key.string, addedAt: now, custody: custody)), at: now
-            )
-            try change.validate()
-            let text = try signedText(kind: .device, body: change.json)
-            let signature = try await signer.sign(text, reason: Ja.Devices.faceIDReason(request.label))
-            let signed = SignedDeviceChange(change: change, signer: target.signer, signature: signature.base64EncodedString())
+        for (target, isFirst) in plan.targets.map({ ($0, false) }) + plan.firsts.map({ ($0, true) }) {
+            let signed = try await signedAdd(of: request, key: key, custody: custody, to: target, account: me.account.id)
             do {
-                results.append(try await poster.submitDeviceChange(signed))
-            } catch where !results.isEmpty {
-                throw DeviceChangePartlyAnswered(answered: results, cause: error)
+                results.append(try await isFirst ? poster.submitFirstDeviceChange(signed) : poster.submitDeviceChange(signed))
+            } catch {
+                let cause = isFirst ? Self.refusal(error, org: target.org) : error
+                if results.isEmpty { throw cause }
+                throw DeviceChangePartlyAnswered(answered: results, cause: cause)
             }
         }
         return results
+    }
+
+    /// Whether this device may approve an account's first device in an org: the home node lists `firstDeviceApproval`, and this device's key is kept in
+    /// hardware (the node refuses any other, and asking would only make the person confirm with Face ID for nothing).
+    private func offersFirstDevices() async throws -> Bool {
+        guard signer.ownCustody?.word == .hardware else { return false }
+        do {
+            return try await poster.about().has(.firstDeviceApproval)
+        } catch NodeError.http(404, _) {
+            return false
+        }
+    }
+
+    /// The change that adds the device that asked to `target.org`, stamped with the node's time and signed after Face ID as `target.signer`.
+    private func signedAdd(of request: DeviceRequest, key: DevicePublicKey, custody: Custody?, to target: DeviceFacts.AddPlan.Target, account: String) async throws -> SignedDeviceChange {
+        let now = Timestamp.string(from: await poster.nodeNow())
+        let change = DeviceChange(
+            org: target.org, account: account,
+            operation: .add(.init(id: request.deviceId, label: request.rawLabel, publicKey: key.string, addedAt: now, custody: custody)), at: now
+        )
+        try change.validate()
+        let text = try signedText(kind: .device, body: change.json)
+        let signature = try await signer.sign(text, reason: Ja.Devices.faceIDReason(request.label))
+        return SignedDeviceChange(change: change, signer: target.signer, signature: signature.base64EncodedString())
+    }
+
+    /// A refusal the node documents for the first device's route, said in the app's words; any other failure as it is.
+    private static func refusal(_ error: any Error, org: String) -> any Error {
+        guard case NodeError.http(let status, _) = error, [400, 403, 404, 409].contains(status) else { return error }
+        return DeviceChangeSenderError.firstDeviceRefused(org: org, status: status)
     }
 
     /// Removes a device of the person's from each org the plan names: a change for each, stamped with the node's time, signed after Face ID by

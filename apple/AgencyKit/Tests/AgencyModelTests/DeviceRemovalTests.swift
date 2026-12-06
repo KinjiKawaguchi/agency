@@ -94,6 +94,8 @@ private final class RemovalPoster: DeviceChangePoster, @unchecked Sendable {
     private var _submitted: [SignedDeviceChange] = []
     private var times = 0
     init(_ devices: DeviceList) { self.devices = devices }
+    func about() async throws -> About { About(capabilities: []) }
+    func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult { throw NodeError.notSignedIn }
     var submitted: [SignedDeviceChange] { lock.withLock { _submitted } }
     func me() async throws -> Me { Fixture.decode(Me.self, "me") }
     func devices() async throws -> DeviceList { devices }
@@ -197,10 +199,11 @@ private final class ListSource: DevicesSource, @unchecked Sendable {
         }
     }
     func heldChanges() async throws -> [RootChangeRef] { [] }
+    func about() async throws -> About { About(capabilities: []) }
 }
 
-private struct NoAdd: DeviceAdder {
-    func add(_ request: DeviceRequest) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }
+private struct NoAdd: DeviceApprover {
+    func approve(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async throws -> [DeviceChangeResult] { throw NodeError.notSignedIn }
 }
 
 private final class ScriptedRemover: DeviceRemover, @unchecked Sendable {

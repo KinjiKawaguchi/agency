@@ -118,4 +118,28 @@ struct UnitBudgetsStoreTests {
         await store.refresh(org: "acme")
         #expect(store.access(of: "acme") == .available && store.entries["acme"]?.failure == nil)
     }
+
+    private static let tree = UnitTree(units: [
+        ChartUnit(id: "dev", label: "Dev", holds: ChartHolds(people: 0, agents: 0)),
+        ChartUnit(id: "app", label: "App", parent: "dev", holds: ChartHolds(people: 0, agents: 0)),
+    ])
+
+    @Test("the allocation is awaited until the node has answered, drawn from the unit's row and its children's, and failed for an answer that lacks one")
+    func allocation() async {
+        let source = FakeBudgets()
+        let store = UnitBudgetsStore(source: source)
+        #expect(store.allocation(of: "dev", in: Self.tree, org: "acme") == .loading)
+        source.set(.success(UnitBudgets(
+            org: "acme", weekStart: "2026-11-30", total: UnitBudget(unit: nil, capUsd: nil, spentUsd: 0, state: nil),
+            units: [UnitBudget(unit: "dev", capUsd: 500, spentUsd: 1, state: .ok, givenUsd: 100), UnitBudget(unit: "app", capUsd: 100, spentUsd: 1, state: .ok)]
+        )))
+        await store.refresh(org: "acme")
+        guard case .allocation(let split) = store.allocation(of: "dev", in: Self.tree, org: "acme") else { Issue.record("not drawn"); return }
+        #expect(split.summary == .within(cap: 500, given: 100, rest: 400) && split.rows.map(\.unit) == ["app"])
+        #expect(store.allocation(of: "gone", in: Self.tree, org: "acme") == .failed(Ja.UnitBudget.noRow))
+        source.set(.failure(NodeError.sessionExpired))
+        let ended = UnitBudgetsStore(source: source)
+        await ended.refresh(org: "acme")
+        #expect(ended.allocation(of: "dev", in: Self.tree, org: "acme") == .signInEnded)
+    }
 }

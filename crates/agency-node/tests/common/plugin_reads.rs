@@ -82,7 +82,13 @@ pub fn plugin_files(dir: &Path) {
 /// described and on.
 pub async fn with_plugin(entry: impl Fn(&Path) -> PluginConfig) -> (Running, TempDir) {
     let (alice, _) = with_guest().await;
-    in_units(&alice, &["app"]);
+    let dir = plugin_on(&alice, entry).await;
+    (alice, dir)
+}
+
+/// `alice`'s org moved to units, and `entry` available, described and on, as `with_plugin` says.
+pub async fn plugin_on(alice: &Running, entry: impl Fn(&Path) -> PluginConfig) -> TempDir {
+    in_units(alice, &["app"]);
     let dir = tempfile::tempdir().unwrap();
     plugin_files(dir.path());
     let plugins = vec![entry(dir.path())];
@@ -91,9 +97,9 @@ pub async fn with_plugin(entry: impl Fn(&Path) -> PluginConfig) -> (Running, Tem
         .update_config(|config| config.plugins = plugins)
         .unwrap();
     alice.describe_plugins().await.unwrap();
-    let (status, on) = owner(&alice, Method::POST, "/api/plugins/deps/on", None).await;
+    let (status, on) = owner(alice, Method::POST, "/api/plugins/deps/on", None).await;
     assert_eq!(status, 200, "{on}");
-    (alice, dir)
+    dir
 }
 
 /// `with_plugin` of `deps`, attached to `app` with its repositories and a limit, read every 300 seconds.

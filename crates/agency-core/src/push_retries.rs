@@ -55,6 +55,10 @@ async fn send_again(
             else {
                 return Ok(None);
             };
+            let mut devices = crate::push_devices::CurrentDevices::new(node);
+            if !devices.holds(None, found.device.as_ref())? {
+                return Ok(None);
+            }
             let answer = node.notifier().send(&found, notice).await;
             record_token_sends(node, &[(token.clone(), answer.clone())])?;
             if answer == Err(PushError::Gone) {
@@ -63,7 +67,7 @@ async fn send_again(
             Ok(Some(answer))
         }
         Destination::Browser(id) => {
-            let Some(found) = wanting(node, notice, None)
+            let Some(found) = wanting(node, notice, None)?
                 .into_iter()
                 .find(|one| &one.id == id)
             else {
@@ -88,15 +92,15 @@ fn is_expired(retry: &Retry, now: clock::OffsetDateTime) -> bool {
 
 /// What the retries of one pass came to: whether a request's alert reached an iPhone (which wakes the app, so the
 /// desk needs no push of its own).
-pub(crate) struct Retried {
-    pub(crate) reached_iphone: bool,
+pub struct Retried {
+    pub reached_iphone: bool,
 }
 
 /// Sends again to each destination that failed earlier, and keeps only the ones that failed again, with the ones
 /// this pass added (`failed`). An entry ends when the destination took the notice or is gone, is no longer
 /// registered or no longer wants the kind, the thing is no longer true (its key is not among the `candidates`),
 /// it is a day old, or the cap pushes it out.
-pub(crate) async fn retry_failed(
+pub async fn retry_failed(
     node: &Node,
     candidates: &[Candidate],
     badge: u32,

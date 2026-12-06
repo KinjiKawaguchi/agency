@@ -499,6 +499,12 @@
       "bad": "keyInAnswer"
     }
   },
+  "pluginMalformedKnownPart": {
+    "answer": "{\"parts\":[{\"type\":\"table\",\"title\":\"t\",\"columns\":\"a\",\"rows\":[]}],\"measures\":[]}",
+    "result": {
+      "bad": "malformed"
+    }
+  },
   "plugins": {
     "answers": [
       {
