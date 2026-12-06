@@ -157,7 +157,7 @@ public final class DevicesStore {
         guard let remover, let plan = removalPlan(for: row), !removing.contains(row.id), removalNotes[row.id] == nil else { return }
         removalFailures[row.id] = nil
         guard !plan.isBlocked else {
-            removalFailures[row.id] = Ja.Devices.Remove.failed(plan.refusal ?? Ja.Devices.Remove.cannotHere)
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: plan.refusal ?? Ja.Devices.Remove.cannotHere)
             return
         }
         removing.insert(row.id)
@@ -166,7 +166,7 @@ public final class DevicesStore {
         // is made again from it, before anything is signed. A plan that is not what was confirmed is not carried out.
         await refresh()
         guard loadFailure == nil, let current = removalPlan(for: row), current == plan else {
-            removalFailures[row.id] = loadFailure.map(Ja.Devices.Remove.failed) ?? Ja.Devices.Remove.listChanged
+            removalFailures[row.id] = loadFailure.map { Ja.Devices.Remove.failed(because: $0) } ?? Ja.Devices.Remove.listChanged
             return
         }
         do {
@@ -175,9 +175,9 @@ public final class DevicesStore {
             await refresh()
         } catch let partly as DeviceChangePartlyAnswered {
             say(partly.answered, of: plan, row: row, isComplete: false)
-            removalFailures[row.id] = Ja.Devices.Remove.failed(DeskStore.reason(partly.cause))
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: WriteFailure.tail(of: partly.cause))
         } catch {
-            removalFailures[row.id] = Ja.Devices.Remove.failed(DeskStore.reason(error))
+            removalFailures[row.id] = Ja.Devices.Remove.failed(because: WriteFailure.tail(of: error))
         }
     }
 
