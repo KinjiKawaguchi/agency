@@ -238,11 +238,30 @@ unattached="$(job_block "$release" unattached)"
 # shellcheck disable=SC2016  # the text of the workflow
 require "the 'unattached' job of release.yml does not refuse a run with a tag that is not from main: its signature would carry an identity that the release's check refuses." "$unattached" '[ "$REF" = refs/heads/main ]'
 # shellcheck disable=SC2016  # the text of the workflow
-require "the 'unattached' job of release.yml does not refuse a release that already has files: a build would replace files that were already downloaded and checked." "$unattached" '[ "$files" -eq 0 ]'
 # shellcheck disable=SC2016  # the text is the workflow's
 require "the 'unattached' job of release.yml does not refuse a tag that is not v<major>.<minor>.<patch>: the tags of the other apps would attach a node release's files, under the signature that the release's check accepts." "$unattached" '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
 # shellcheck disable=SC2016  # the text is the workflow's
 require "the 'attach' job of release.yml does not give its tag to the checksums (scripts/release/checksums.sh dist \"\$TAG\"): the signed list would not say which release it was made for." "$attach" 'scripts/release/checksums.sh dist "$TAG"'
+# shellcheck disable=SC2016  # the text is the workflow's
+require "the 'unattached' job of release.yml does not refuse a release that is published (a release found by its tag): a build would replace files that were already downloaded and checked." "$unattached" '[ "$status" -ne 0 ] || { echo "the release $TAG is published'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'unattached' job of release.yml does not look the release up by its tag (releases/tags): a draft is not found there, and a published release is." "$unattached" 'releases/tags/$TAG'
+require "the 'unattached' job of release.yml does not stop when the lookup fails for another reason than a missing release (HTTP 404)." "$unattached" '*"HTTP 404"*) ;;'
+
+# The release is a draft while its files are attached and is published by the 'publish' job, after 'attach', when scripts/release/publish.sh
+# has found every file of it. release-please makes the release as a draft, with its tag.
+publish="$(job_block "$release" publish)"
+require_no_kept_token "publish" "$publish"
+require "the 'publish' job of release.yml does not wait for the 'attach' job (needs), so a release could be published before its files are attached." "$publish" "needs: [resolve, attach]"
+require "the 'publish' job of release.yml does not run only for a tag (if: inputs.tag != '')." "$publish" "if: inputs.tag != ''"
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'publish' job of release.yml does not publish through scripts/release/publish.sh, which looks for every file of the release first." "$publish" 'scripts/release/publish.sh "$TAG"'
+# shellcheck disable=SC2016  # the text of the workflow
+require "the 'publish' job of release.yml does not check out the commit that release-resolve-ref.yml named." "$publish" 'ref: ${{ needs.resolve.outputs.sha }}'
+if ! jq -e '.packages["."].draft == true and .packages["."]["force-tag-creation"] == true' "$root/release-please-config.json" >/dev/null; then
+  echo "release-please-config.json does not make the node release a draft with its tag (draft: true and force-tag-creation: true for the package '.'): the release page would be public before its files are attached." >&2
+  failures=$((failures + 1))
+fi
 # The three jobs that sign refuse a run that is not of this repository's main: a called workflow runs as its caller's repository and ref, and
 # its signature names only the workflow, so another repository's call would get this repository's identity. They name one repository id, the one
 # of the run that checks (when the runner says it).
@@ -451,6 +470,10 @@ require "the 'checks' job of release-snapshot.yml does not run pr.yml (for workf
 # The two jobs' permissions are exactly their scopes (the lines of their permissions blocks; blank and comment-only lines inside a block mapping are
 # skipped, as YAML skips them, so they cannot hide a scope after them), not a list of what is refused.
 permissions_of() { awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$1" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d' | tr '\n' ';'; }
+if [ "$(permissions_of "$publish")" != "contents: write;" ]; then
+  echo "the 'publish' job of release.yml has permissions other than exactly 'contents: write' (found: $(permissions_of "$publish")): it only publishes the release." >&2
+  failures=$((failures + 1))
+fi
 if [ "$(permissions_of "$unattached")" != "contents: read;" ]; then
   echo "the 'unattached' job of release.yml has permissions other than exactly 'contents: read' (found: $(permissions_of "$unattached")): it only reads the release." >&2
   failures=$((failures + 1))
