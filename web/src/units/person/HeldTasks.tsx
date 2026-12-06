@@ -19,6 +19,9 @@ interface Props {
   identity: AgentNames
   /** What the member is: the sentence that says no team names them calls them by it. */
   kind: 'person' | 'agent'
+  /** Whose page it is, and the unit that page was opened from: a task opens with the way back to them. */
+  member: string
+  via: string | undefined
   /** Whether the owner's access to the tickets is still being read. */
   isAccessAwaited: boolean
 }
@@ -27,7 +30,7 @@ interface Props {
  * The tasks an agent holds: in progress, waiting for release and next, by project, and how many are in the backlog. The tickets are the owner's alone, so a viewer the node does
  * not give them to is shown no section at all (`useTasksAccess`), and a read that fails is the section's failure, with its retry. An agent no team names is not counted as holding none.
  */
-export function HeldTasks({ org, chart, kind, identity, isAccessAwaited }: Props) {
+export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwaited }: Props) {
   const { t } = useI18n()
   const text = t.unitPerson.held
   return (
@@ -44,7 +47,7 @@ export function HeldTasks({ org, chart, kind, identity, isAccessAwaited }: Props
         </>
       ) : (
         <Region what={text.title} skeleton={<Head count={undefined} isAwaited />}>
-          <HeldRead org={org} chart={chart} names={identity.names} unreadViews={identity.unread} />
+          <HeldRead org={org} chart={chart} member={member} via={via} names={identity.names} unreadViews={identity.unread} />
         </Region>
       )}
     </section>
@@ -63,7 +66,7 @@ function Head({ count, isAwaited }: { count: number | undefined; isAwaited: bool
   )
 }
 
-function HeldRead({ org, chart, names, unreadViews }: { org: string; chart: OrgChart; names: ReadonlyMap<string, string>; unreadViews: readonly string[] }) {
+function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string; chart: OrgChart; member: string; via: string | undefined; names: ReadonlyMap<string, string>; unreadViews: readonly string[] }) {
   const { t } = useI18n()
   const text = t.unitPerson.held
   const api = useApi()
@@ -80,9 +83,11 @@ function HeldRead({ org, chart, names, unreadViews }: { org: string; chart: OrgC
         <div key={group.project === undefined ? 'no-project' : group.project.key} className="person-held-group">
           <h4>{group.project === undefined ? text.noProject : group.project.title}</h4>
           <ul>
-            {group.tasks.map(({ key, ticket }) => (
+            {group.tasks.map(({ key, team, ticket }) => (
               <li key={key}>
-                <span>{shortTitle(ticket.title)}</span>
+                <Link className="person-held-task" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', task: key, heldBy: member, ...(via === undefined ? {} : { via }) }}>
+                  {shortTitle(ticket.title)}
+                </Link>
                 <span className="muted">{t.unitTasks.states[ticket.status]}</span>
               </li>
             ))}
