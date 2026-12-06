@@ -17,6 +17,9 @@ extension Ja {
         public static let added = "このアプリは追加済みです。決定には、このアプリの鍵で署名します。"
         public static let yourDevices = "あなたのブラウザとアプリ"
         public static let thisOne = "このアプリ"
+        /// The row of the key this app had before it was moved to a new one, while the node still lists it.
+        public static let earlierKey = "このアプリの前の鍵"
+        public static let earlierKeyExplain = "鍵を移す前にこのアプリが使っていた鍵です。もう使いません。この行から外してください。"
         public static let requests = "追加を待っているブラウザやアプリ"
         public static let noRequests = "追加を待っているブラウザやアプリはありません。"
         public static let compare = "このコードを新しいブラウザやアプリのコードと見比べてください。1 文字でも違えば、追加しないでください。"

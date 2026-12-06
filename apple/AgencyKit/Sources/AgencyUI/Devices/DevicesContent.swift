@@ -101,7 +101,9 @@ struct YourDevicesCard: View {
                     HStack(spacing: 8) {
                         Text(row.label).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
                         if row.isThisPhone { Tag(text: Ja.Devices.thisOne) }
+                        if row.isEarlierKey { Tag(text: Ja.Devices.earlierKey) }
                     }
+                    if row.isEarlierKey { Text(Ja.Devices.earlierKeyExplain).font(.footnote).wrapping() }
                     Text("\(Ja.Devices.addedOn(Ago.text(from: row.addedAt.date, now: now))) · \(Ja.Devices.inOrgs(row.orgs.joined(separator: "、")))")
                         .font(.footnote).foregroundStyle(.secondary).wrapping()
                     Text(row.id).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

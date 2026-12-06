@@ -205,6 +205,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         fetched_at,
         tried_at,
         error,
+        error_code,
         view,
         viewer,
         answers_for,
@@ -238,6 +239,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         fetched_at: timestamp(fetched_at.as_deref()),
         tried_at,
         error,
+        error_code,
     };
     Ok(TeamSnapshot {
         relayed_for: remote_relayed_for(&doc.body, &answers_for, &node.account(), &view, &mine),
