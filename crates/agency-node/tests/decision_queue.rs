@@ -5,6 +5,7 @@ mod common;
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::orgs;
+use agency_core::ErrorKind;
 use agency_core::outbox::{deliver_due, Parcel, ParcelBody};
 use agency_core::ports::TeamRuntime;
 use agency_proto::clock::Duration;
@@ -470,10 +471,122 @@ async fn says_503_and_when_to_retry_when_it_cannot_keep_the_decision() {
     assert_eq!(response.headers()["retry-after"], "5");
     // The decision log is not asked here: it reads the outbox, which is what cannot be read.
     assert!(
-        alice.node.store().recent_decisions(10).is_empty(),
+        alice.node.store().recent_decisions(10).unwrap().is_empty(),
         "a decision not kept is not logged"
     );
     assert_eq!(runtime.decides(), 0);
+}
+
+/// The decision log with `broken` as its bytes, and the bytes it had before.
+fn break_the_log(alice: &Running) -> (std::path::PathBuf, String, &'static str) {
+    let path = alice.data_dir().join("decisions.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a log of decisions";
+    std::fs::write(&path, broken).unwrap();
+    (path, good, broken)
+}
+
+#[tokio::test]
+async fn a_decision_log_that_cannot_be_read_is_never_written_over() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    assert_eq!(send(&alice, &answer_with_id(&alice, &key, 0x49, "r-1", "go")).await.0, 202);
+    let (path, good, broken) = break_the_log(&alice);
+    let parcels = agency_core::outbox::pending(&alice.node).unwrap().len();
+
+    let (status, _) = send(&alice, &answer_with_id(&alice, &key, 0x4a, "r-1", "again")).await;
+
+    assert_eq!(status, 503, "the decision is not kept: send it again");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(
+        agency_core::outbox::pending(&alice.node).unwrap().len(),
+        parcels,
+        "nothing was queued for a decision that is not logged"
+    );
+    assert_eq!(runtime.decides(), 0);
+
+    std::fs::write(&path, &good).unwrap();
+    assert_eq!(send(&alice, &answer_with_id(&alice, &key, 0x4a, "r-1", "again")).await.0, 202);
+    assert_eq!(alice.node.store().recent_decisions(10).unwrap().len(), 2, "both are in the log");
+}
+
+#[tokio::test]
+async fn the_store_neither_appends_to_nor_replaces_in_a_log_it_cannot_read() {
+    let (alice, _, _, key) = with_runtime().await;
+    send(&alice, &answer_with_id(&alice, &key, 0x49, "r-1", "go")).await;
+    let record = alice.node.store().recent_decisions(1).unwrap().remove(0);
+    let (path, _, broken) = break_the_log(&alice);
+
+    assert!(alice.node.store().append_decision(&record).is_err());
+    assert!(alice.node.store().replace_decision(&record).is_err());
+    assert!(alice.node.store().recent_decisions(10).is_err(), "not an empty log");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    let error = alice.node.store().recent_decisions(1).unwrap_err().to_string();
+    assert!(error.contains("decisions.json"), "{error}");
+    assert!(!error.contains(broken), "never what the file holds: {error}");
+}
+
+#[tokio::test]
+async fn status_says_which_file_cannot_be_read_and_what_to_do_with_it() {
+    let (alice, _, _, key) = with_runtime().await;
+    send(&alice, &answer_with_id(&alice, &key, 0x49, "r-1", "go")).await;
+    assert!(agency_node::store_files::unreadable_lines(&alice.node).is_empty());
+    let (path, _, broken) = break_the_log(&alice);
+
+    let lines = agency_node::store_files::unreadable_lines(&alice.node);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("decision log") && lines[0].contains("decisions.json"), "{lines:?}");
+    assert!(lines[0].contains("move that file out of the data directory"), "{lines:?}");
+    assert!(!lines[0].contains(broken), "{lines:?}");
+    assert!(!lines[0].contains(path.to_str().unwrap()), "{lines:?}");
+}
+
+#[tokio::test]
+async fn status_names_each_record_a_decision_or_a_message_is_kept_through_that_cannot_be_read() {
+    let (alice, _, _, _) = with_runtime().await;
+    for (file, what) in [
+        ("applied.json", "record of applied decisions"),
+        ("messages-taken.json", "record of taken messages"),
+        ("prioritized.json", "record of priorities"),
+    ] {
+        std::fs::write(alice.data_dir().join(file), "{ not a record").unwrap();
+        let lines = agency_node::store_files::unreadable_lines(&alice.node);
+        assert_eq!(lines.len(), 1, "{file}: {lines:?}");
+        assert!(lines[0].contains(what) && lines[0].contains(file), "{lines:?}");
+        std::fs::remove_file(alice.data_dir().join(file)).unwrap();
+    }
+    assert!(agency_node::store_files::unreadable_lines(&alice.node).is_empty());
+}
+
+/// The envelope of a client's input, taken by the team's node as a federation copy would be.
+async fn accept_copy(
+    alice: &Running,
+    input: &Value,
+) -> agency_core::Result<agency_core::decisions::Accepted> {
+    let signed = serde_json::from_value(input["envelope"].clone()).unwrap();
+    agency_core::decisions::accept_envelope(&alice.node, &id("acme"), &id("app"), signed).await
+}
+
+#[tokio::test]
+async fn a_record_of_applied_decisions_that_cannot_be_read_applies_no_copy_and_is_not_written_over() {
+    let (alice, runtime, _, key) = with_runtime().await;
+    let first = answer_with_id(&alice, &key, 0x49, "r-1", "go");
+    assert_eq!(send(&alice, &first).await.0, 202);
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(runtime.decides(), 1);
+    let path = alice.data_dir().join("applied.json");
+    let good = std::fs::read_to_string(&path).unwrap();
+    let broken = "{ not a record of ids";
+    std::fs::write(&path, broken).unwrap();
+    let copy = accept_copy(&alice, &first).await.unwrap_err();
+    let other = accept_copy(&alice, &answer_with_id(&alice, &key, 0x4a, "r-1", "again")).await.unwrap_err();
+
+    assert_eq!((copy.kind, other.kind), (ErrorKind::Unavailable, ErrorKind::Unavailable));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), broken, "the file is as it was");
+    assert_eq!(runtime.decides(), 1, "the runtime was not asked again");
+    std::fs::write(&path, good).unwrap();
+    let again = accept_copy(&alice, &first).await.unwrap();
+    assert!(matches!(again, agency_core::decisions::Accepted::Duplicate));
 }
 
 #[tokio::test]

@@ -57,6 +57,24 @@ pub fn read_all_strict<T: DeserializeOwned>(
         .collect()
 }
 
+/// The one `.json` file at `path`: none when it is not there, and an error when it is there and cannot be read or does
+/// not parse, so that a file that cannot be read is never taken for one that is not there. The error names the file by its
+/// own name, never the path or what it holds.
+pub fn read_one_strict<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let unreadable =
+        |why: String| Error::internal(format!("{name} of this node could not be read: {why}"));
+    match fs::read_to_string(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(unreadable(error.to_string())),
+        Ok(text) => serde_json::from_str(&text)
+            .map(Some)
+            .map_err(|error| unreadable(error.to_string())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +139,20 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("orgs"), "{error}");
+    }
+
+    #[test]
+    fn one_file_is_none_when_missing_and_an_error_when_it_is_there_and_cannot_be_read() {
+        let root = folder();
+        let path = root.path().join("log.json");
+        assert_eq!(read_one_strict::<u32>(&path).unwrap(), None);
+        fs::write(&path, "7").unwrap();
+        assert_eq!(read_one_strict::<u32>(&path).unwrap(), Some(7));
+        fs::write(&path, "secret words { not json").unwrap();
+        let error = read_one_strict::<u32>(&path).unwrap_err().to_string();
+        assert!(error.contains("log.json"), "{error}");
+        assert!(!error.contains("secret words"), "{error}");
+        assert!(!error.contains(root.path().to_str().unwrap()), "{error}");
     }
 
     #[test]
