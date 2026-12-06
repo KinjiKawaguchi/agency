@@ -27,13 +27,23 @@ struct UnitBudgetWordsTieTests {
             ("self", [], Ja.UnitBudget.ownSpend),
             ("total", ["T"], Ja.UnitBudget.total("T")),
             ("share", ["A", "T"], Ja.UnitBudget.share("A", "T")),
+            ("allocation", [], Ja.UnitBudget.allocation),
+            ("notSet", [], Ja.UnitBudget.notSet),
+            ("unitCap", ["C"], Ja.UnitBudget.unitCap("C")),
+            ("unitCapPercent", ["C"], Ja.UnitBudget.unitCapPercent("C")),
+            ("givenTotal", ["G"], Ja.UnitBudget.givenTotal("G")),
+            ("allocationEmpty", [], Ja.UnitBudget.allocationEmpty),
+            ("allocationUncapped", [], Ja.UnitBudget.allocationUncapped),
+            ("allocationWithin", ["C", "G", "R"], Ja.UnitBudget.allocationWithin("C", "G", "R")),
+            ("allocationOver", ["C", "G"], Ja.UnitBudget.allocationOver("C", "G")),
+            ("overAllocation", [], Ja.UnitBudget.overAllocation),
+            ("overAllocationDetail", ["G", "C"], Ja.UnitBudget.overAllocationDetail("G", "C")),
         ]
     }
 
-    /// Words of the web's budget tab that a later part of this tab draws (the allocation, the subscriptions).
+    /// Words of the web's budget tab that a later part of this tab draws (the subscriptions).
     private static let notBuilt: Set<String> = [
-        "allocation", "notSet", "unitCap", "unitCapPercent", "givenTotal", "allocationEmpty", "allocationUncapped", "allocationWithin", "allocationOver",
-        "overAllocation", "overAllocationDetail", "subscriptions",
+        "subscriptions",
         "allowance", "threshold", "usageLabel", "thresholdLabel", "thisNode", "home", "readableLess", "unreadable", "notShared", "notSupported",
         "couldNotRead", "notShown", "cannotShare", "noSubscriptions", "unavailable", "unsupported",
     ]

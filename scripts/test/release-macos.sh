@@ -15,9 +15,9 @@ expect() { [ "$2" = "$3" ] || fail "$1: got '$2', wanted '$3'"; }
 
 # A repository that holds what the scripts use, committed and tagged vVERSION.
 fresh() {
-  rm -rf "$work/repo" "$work/state"; mkdir -p "$work/repo/scripts" "$work/state"
+  rm -rf "$work/repo" "$work/state" "$work/origin.git"; mkdir -p "$work/repo/scripts" "$work/state"
   FAKE_STATE="$work/state"; export FAKE_STATE
-  unset FAKE_NO_RELEASE FAKE_ARCH
+  unset FAKE_NO_RELEASE FAKE_ARCH FAKE_ASSETS
   cp "$source_dir/scripts/release-macos.sh" "$source_dir/scripts/launchd-plist.sh" "$source_dir/scripts/deploy-macos.sh" "$source_dir/scripts/systemd-unit.sh" "$work/repo/scripts/"
   cp -R "$source_dir/scripts/release" "$work/repo/scripts/release"
   cp -R "$source_dir/docs" "$work/repo/docs"
@@ -25,6 +25,9 @@ fresh() {
   mkdir -p "$work/repo/web"
   (cd "$work/repo" && git init -q -b main && git add -A && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m "feat: x" \
     && git -c user.name=t -c user.email=t@example.com -c tag.gpgsign=false tag "v$version")
+  # origin, which holds the tag the script compares the checkout with.
+  git init -q --bare "$work/origin.git"
+  (cd "$work/repo" && git remote add origin "$work/origin.git" && git push -q origin main "v$version")
 }
 release() { # release <args>; sets status and output
   set +e
@@ -37,7 +40,7 @@ fresh
 release "v$version" --skip-smoke
 expect "a release build exits 0" "$status" 0
 name="agency-$version-macos-arm64"
-expect "the tarball and its checksum are uploaded, replacing earlier ones" "$(sed 's#[^ ]*/##g' "$FAKE_STATE/uploads")" "v$version $name.tar.gz $name.tar.gz.sha256 --clobber"
+expect "the tarball and its checksum are uploaded, and replace nothing" "$(sed 's#[^ ]*/##g' "$FAKE_STATE/uploads")" "v$version $name.tar.gz $name.tar.gz.sha256"
 expect "the web client is built before the node" "$(cat "$FAKE_STATE/npm")" "$(printf 'ci\nrun build')"
 expect "the node is built from the lockfile" "$(cat "$FAKE_STATE/cargo")" "build --release --locked -p agency-node"
 
@@ -69,6 +72,18 @@ fresh; FAKE_NO_RELEASE=1 release "v$version" --skip-smoke
 expect "no GitHub Release yet" "$status" 1
 [ ! -e "$FAKE_STATE/uploads" ] && [ ! -e "$FAKE_STATE/cargo" ] || fail "something was built or uploaded without a release"
 
+fresh; FAKE_ASSETS="agency-$version-macos-arm64.tar.gz" release "v$version" --skip-smoke
+expect "a release that holds the tarball already is refused" "$status" 1
+[ ! -e "$FAKE_STATE/uploads" ] && [ ! -e "$FAKE_STATE/cargo" ] || fail "something was built or uploaded for a release that holds the file"
+case "$output" in *"agency-$version-macos-arm64.tar.gz"*"not replaced"*) ;; *) fail "the output does not name the file and say it is not replaced: $output" ;; esac
+fresh; FAKE_ASSETS="agency-$version-macos-arm64.tar.gz.sha256" release "v$version" --skip-smoke
+expect "a release that holds the checksum file already is refused" "$status" 1
+[ ! -e "$FAKE_STATE/uploads" ] && [ ! -e "$FAKE_STATE/cargo" ] || fail "something was built or uploaded for a release that holds the checksum file"
+fresh; FAKE_ASSETS="$(printf 'SHA256SUMS\nagency-%s-linux-arm64.tar.gz\nagency-%s-macos-arm64.tar.gz.old' "$version" "$version")" release "v$version" --skip-smoke
+expect "files of other names, or names that only start like the build's, do not refuse it" "$status" 0
+fresh; FAKE_ARCH=x86_64 FAKE_ASSETS="agency-$version-macos-arm64.tar.gz" release "v$version" --skip-smoke
+expect "an Intel Mac's build is another file than the Apple silicon one" "$status" 0
+
 fresh; echo "x" > "$work/repo/dirty"
 release "v$version" --skip-smoke
 expect "a dirty working tree is refused" "$status" 1
@@ -80,6 +95,24 @@ case "$output" in *"git checkout v$version"*) ;; *) fail "the output does not sa
 
 fresh; release "v9.9.9" --skip-smoke
 expect "a tag that does not exist is refused" "$status" 1
+
+# The tag is the one origin has: a local tag of the same name that points elsewhere is not the release.
+fresh; (cd "$work/repo" && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty -m "feat: y" \
+  && git tag -f "v$version" >/dev/null)
+release "v$version" --skip-smoke
+expect "a checkout at a local tag that origin's tag does not name is refused" "$status" 1
+case "$output" in *"origin's tag"*) ;; *) fail "the output does not say that it is origin's tag: $output" ;; esac
+fresh; (cd "$work/repo" && git tag -d "v$version" >/dev/null && git push -q origin ":refs/tags/v$version")
+release "v$version" --skip-smoke
+expect "a tag that origin does not have is refused, though the checkout is at the commit" "$status" 1
+case "$output" in *"origin has no tag"*) ;; *) fail "the output does not say that origin has no such tag: $output" ;; esac
+fresh; (cd "$work/repo" && git tag -d "v$version" >/dev/null && git push -q origin ":refs/tags/v$version" \
+  && git -c user.name=t -c user.email=t@example.com tag -a -m annotated "v$version" && git push -q origin "v$version")
+release "v$version" --skip-smoke
+expect "an annotated tag is read as the commit it points to" "$status" 0
+fresh; (cd "$work/repo" && git branch "v$version-branch" >/dev/null && git push -q origin "v$version-branch" && git push -q origin ":refs/tags/v$version")
+release "v$version" --skip-smoke
+expect "another ref of a name that only starts like the tag is not the tag" "$status" 1
 
 fresh; (cd "$work/repo" && git tag v0.0.1 && git checkout -q v0.0.1)
 release "v0.0.1" --skip-smoke

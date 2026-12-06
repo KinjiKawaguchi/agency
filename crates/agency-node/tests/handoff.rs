@@ -203,250 +203,19 @@ async fn the_query_is_exactly_state_challenge_and_via_and_nothing_else() {
     }
 }
 
-/// The apps that exist before the code exchange send `state` alone and get the token in the fragment. That form is
-/// deprecated and stays until they are gone (docs/protocol.md); nothing new may be built on it.
+/// The query of the apps before the code exchange, `state` alone, is refused like any other query that is not the
+/// exchange's: no redirect and no token in a URL, and no code is made, so the pool of waiting codes is not used up.
 #[tokio::test]
-async fn the_deprecated_state_only_form_still_answers_as_before() {
-    let running = behind_access(Some(APP_ID)).await;
-    let token = access_token("alice@example.com", |_| {});
-    let response = handoff(&running, &format!("state={STATE}"), "alice@example.com")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::SEE_OTHER);
-    assert_eq!(
-        header(response.headers(), "location"),
-        Some(format!("https://{PUBLIC_HOST}/app/callback#token={token}&state={STATE}").as_str())
-    );
-    assert_eq!(
-        header(response.headers(), "cache-control"),
-        Some("no-store")
-    );
-    assert_eq!(
-        header(response.headers(), "referrer-policy"),
-        Some("no-referrer")
-    );
-    let other = request(&running, &format!("/app/handoff?state={STATE}"))
-        .header("host", "evil.example.com")
-        .header("cf-ray", "1")
-        .header("cf-access-jwt-assertion", &token)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(
-        header(other.headers(), "location"),
-        Some(format!("https://{PUBLIC_HOST}/app/callback#token={token}&state={STATE}").as_str()),
-        "nothing from the request but state goes into the target"
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "carol@example.com"
-        ))
-        .await,
-        403,
-        "still only the owner"
-    );
-}
-
-/// The node's log lines of event `access` that say the deprecated form was used, with their time.
-fn deprecated_use_lines(running: &Running) -> Vec<Value> {
-    let Ok(text) = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")) else {
-        return vec![];
-    };
-    text.lines()
-        .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .filter(|line| {
-            line["message"]
-                .as_str()
-                .is_some_and(|m| m.contains("deprecated form"))
-        })
-        .collect()
-}
-
-#[tokio::test]
-async fn a_use_of_the_deprecated_form_is_one_dated_line_in_the_node_log_without_the_token_or_state()
-{
-    let running = behind_access(Some(APP_ID)).await;
-    assert!(deprecated_use_lines(&running).is_empty());
-    let token = access_token("alice@example.com", |_| {});
-
-    // Not a use: the code exchange, a refused owner, and a query of neither form.
-    assert_eq!(
-        status(handoff(
-            &running,
-            &query(VERIFIER, "link"),
-            "alice@example.com"
-        ))
-        .await,
-        303
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "carol@example.com"
-        ))
-        .await,
-        403
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}A"),
-            "alice@example.com"
-        ))
-        .await,
-        400
-    );
-    assert!(deprecated_use_lines(&running).is_empty());
-
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "alice@example.com"
-        ))
-        .await,
-        303
-    );
-    let lines = deprecated_use_lines(&running);
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(lines[0]["level"], "warn");
-    assert_eq!(lines[0]["event"], "access");
-    assert!(
-        lines[0]["ts"]
-            .as_str()
-            .unwrap()
-            .starts_with(&common::T0[..13]),
-        "the time is the node's clock: {}",
-        lines[0]["ts"]
-    );
-    let text = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")).unwrap();
-    assert!(
-        !text.contains(&token) && !text.contains(STATE),
-        "no token and no state in the log"
-    );
-}
-
-/// What `agency status` reads: the uses of the deprecated form the node counted, and since when.
-fn counted(running: &Running) -> Option<agency_core::deprecated_handoffs::DeprecatedHandoffs> {
-    agency_core::deprecated_handoffs::counted(&running.node)
-}
-
-#[tokio::test]
-async fn each_use_of_the_deprecated_form_is_counted_for_agency_status_and_nothing_else_is() {
-    let running = behind_access(Some(APP_ID)).await;
-    // A node that serves has begun to count, at its own time, from 0.
-    let began = counted(&running).unwrap();
-    assert_eq!(began.count, 0);
-    assert!(
-        began.since.starts_with(&common::T0[..13]),
-        "the node's clock: {}",
-        began.since
-    );
-
-    // Not a use: the code exchange, a refused owner, and a query of neither form.
-    assert_eq!(
-        status(handoff(
-            &running,
-            &query(VERIFIER, "link"),
-            "alice@example.com"
-        ))
-        .await,
-        303
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}"),
-            "carol@example.com"
-        ))
-        .await,
-        403
-    );
-    assert_eq!(
-        status(handoff(
-            &running,
-            &format!("state={STATE}A"),
-            "alice@example.com"
-        ))
-        .await,
-        400
-    );
-    assert_eq!(counted(&running).unwrap().count, 0);
-
-    for _ in 0..3 {
-        assert_eq!(
-            status(handoff(
-                &running,
-                &format!("state={STATE}"),
-                "alice@example.com"
-            ))
-            .await,
-            303
-        );
-    }
-    assert_eq!(counted(&running).unwrap().count, 3);
-
-    // A node that starts again goes on from the count and the time it has.
-    agency_core::deprecated_handoffs::start_counting(&running.node).unwrap();
-    assert_eq!(
-        counted(&running).unwrap(),
-        agency_core::deprecated_handoffs::DeprecatedHandoffs { count: 3, ..began }
-    );
-
-    // Only a count and a time: no name, no address, no token, no state.
-    let text =
-        std::fs::read_to_string(running.data_dir().join("deprecated-handoffs.json")).unwrap();
-    let kept: Value = serde_json::from_str(&text).unwrap();
-    let mut keys: Vec<&str> = kept
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    keys.sort_unstable();
-    assert_eq!(keys, ["count", "since"]);
-    assert!(!text.contains(STATE));
-}
-
-#[tokio::test]
-async fn uses_of_the_deprecated_form_at_once_are_all_counted() {
-    let running = behind_access(Some(APP_ID)).await;
-    let uses = (0..12).map(|_| async {
-        assert_eq!(
-            status(handoff(
-                &running,
-                &format!("state={STATE}"),
-                "alice@example.com"
-            ))
-            .await,
-            303
-        );
-    });
-    futures_util::future::join_all(uses).await;
-    assert_eq!(counted(&running).unwrap().count, 12);
-}
-
-#[tokio::test]
-async fn the_deprecated_form_keeps_its_old_exactness_and_makes_no_code() {
+async fn the_form_before_the_code_exchange_is_refused_and_makes_no_code() {
     let running = behind_access(Some(APP_ID)).await;
     let short = &STATE[..42];
     let queries = [
+        format!("state={STATE}"),
         format!("state={short}"),
         format!("state={STATE}A"),
-        format!("state={short}+"),
-        format!("state={short}/"),
-        format!("state={short}="),
-        format!("state={short}%41"),
         format!("state={STATE}&state={STATE}"),
         format!("state={STATE}&next=https://evil.example.com"),
-        format!("next=x&state={STATE}"),
-        format!("State={STATE}"),
         "state=".into(),
-        String::new(),
     ];
     for query in queries {
         let response = handoff(&running, &query, "alice@example.com")
@@ -455,8 +224,10 @@ async fn the_deprecated_form_keeps_its_old_exactness_and_makes_no_code() {
             .unwrap();
         assert_eq!(response.status(), 400, "{query}");
         assert!(response.headers().get("location").is_none(), "{query}");
+        let text = response.text().await.unwrap();
+        assert!(!text.contains("token"), "{query}: {text}");
     }
-    // 64 sign-ins of the old form wait for nothing: they make no code, so the pool is not used up.
+    // 70 refusals wait for nothing: they make no code, so the pool is not used up.
     for _ in 0..70 {
         assert_eq!(
             status(handoff(
@@ -465,7 +236,7 @@ async fn the_deprecated_form_keeps_its_old_exactness_and_makes_no_code() {
                 "alice@example.com"
             ))
             .await,
-            303
+            400
         );
     }
     code(&running, VERIFIER, "link").await;
