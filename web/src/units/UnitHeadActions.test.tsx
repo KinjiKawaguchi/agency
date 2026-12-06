@@ -5,7 +5,7 @@ import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { warmUnitPages } from '../test/warmPages'
 
-beforeAll(warmUnitPages)
+beforeAll(() => warmUnitPages())
 
 const NEW_TASK = { name: 'New task' }
 const groupOf = async (locale: 'en' | 'ja' = 'en') => within(await screen.findByRole('group', { name: locale === 'ja' ? /の操作$/ : /^Actions of / }, { timeout: 5000 }))

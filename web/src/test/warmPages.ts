@@ -3,12 +3,19 @@
 // wait of a test counts it.
 
 const TAB_VIEWS = import.meta.glob('../units/tabs/*/*Tab.tsx')
-// The readers of the node's answers are imported by the first read of each kind (`api/calls/*`), so they come in the same way, inside the wait for that read.
-const ANSWER_READERS = import.meta.glob('../api/*Answers.ts')
 
-/** The unit page and what it draws on demand: the held tasks of a person, the views of the tabs, and the readers of the answers the tabs read. */
-export async function warmUnitPages(): Promise<void> {
-  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...Object.values(TAB_VIEWS).map((load) => load()), ...Object.values(ANSWER_READERS).map((load) => load())])
+/**
+ * The loaders of the tab views a file draws, by the name of the tab's directory (`tasks`); every loader when it names none. Each tab view brings its own tree of files, and a file that
+ * draws one tab has no use for the others: that much less to transform in a hook that all the workers of a run begin at once.
+ */
+export function tabLoadersOf<Loader>(views: Readonly<Record<string, Loader>>, tabs?: readonly string[]): Loader[] {
+  return Object.entries(views).filter(([path]) => tabs === undefined || tabs.some((tab) => path.includes(`/tabs/${tab}/`))).map(([, load]) => load)
+}
+
+/** The unit page and what it draws on demand: the held tasks of a person, and the views of the tabs the file draws (all of them when it names none).
+ * Called in a function, `beforeAll(() => warmUnitPages())`: given as it is, vitest hands the hook its suite as `tabs`, and reads the parameter as a fixture. */
+export async function warmUnitPages(tabs?: readonly string[]): Promise<void> {
+  await Promise.all([import('../units/UnitsPage'), import('../units/person/HeldTasks'), ...tabLoadersOf(TAB_VIEWS, tabs).map((load) => load())])
 }
 
 /** The talk page and a conversation. */
