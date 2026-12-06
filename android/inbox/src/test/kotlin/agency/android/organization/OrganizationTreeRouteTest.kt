@@ -44,7 +44,8 @@ class OrganizationTreeRouteTest {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Read again").fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText("Read again").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("App").fetchSemanticsNodes().size == 2 }
+        // Each organization is read on its own: the denied one may answer after the retried one, and its header leaves then.
+        compose.waitUntil(5000) { compose.onAllNodesWithText("denied").fetchSemanticsNodes().isEmpty() }
         assertEquals(1, good.get()); assertEquals(2, bad.get()); assertEquals(1, denied.get())
-        compose.onNodeWithText("denied").assertDoesNotExist()
     }
 }
