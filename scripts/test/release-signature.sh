@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the commands that check a release signature, as docs/releasing.md and android-play-internal.yml give them, on a kept
+# Runs the commands that check a release signature, as docs/releasing.md, the install guides and android-play-internal.yml give them, on a kept
 # signature of a real release (testdata/release-signature: the SHA256SUMS and the Sigstore bundle of a node release, and
 # the Sigstore trusted root that checks it without the network). The commands must pass on it, and must refuse it when the
 # repository or the ref they name is another one: the identity alone would accept a signature that a workflow made for
@@ -35,11 +35,14 @@ command_of() {
 }
 docs_command="$(command_of docs/releasing.md 'cosign verify-blob SHA256SUMS')"
 play_command="$(command_of .github/workflows/android-play-internal.yml '          cosign verify-blob SHA256SUMS')"
-[ -n "$docs_command" ] && [ -n "$play_command" ] || fail "a command of the release check was not found"
+guide_command="$(command_of docs/install.md 'cosign verify-blob SHA256SUMS')"
+guide_ja_command="$(command_of docs/install.ja.md 'cosign verify-blob SHA256SUMS')"
+[ -n "$docs_command" ] && [ -n "$play_command" ] && [ -n "$guide_command" ] && [ -n "$guide_ja_command" ] || fail "a command of the release check was not found"
+expect "the Japanese guide gives the command of the English guide" "$guide_ja_command" "$guide_command"
 # The documented command names <owner>/<repo>; the Play job names the release-android.yml workflow, and the kept signature is the node release's.
 docs_command="${docs_command//<owner>\/<repo>/$signer}"
 play_command="${play_command//release-android.yml/release.yml}"
-for command in "$docs_command" "$play_command"; do
+for command in "$docs_command" "$play_command" "$guide_command"; do
   case "$command" in *'--certificate-github-workflow-repository'*) ;; *) fail "a command does not check the repository the signature was made for: $command" ;; esac
   case "$command" in *'--certificate-github-workflow-ref refs/heads/main'*) ;; *) fail "a command does not check the ref the signature was made for: $command" ;; esac
 done
@@ -47,14 +50,18 @@ done
 # run_command <command>: sets status and output; the command runs in the directory of the signature.
 run_command() {
   set +e
-  output="$(cd "$work" && REPOSITORY="$signer" eval "$1 --trusted-root '$data/trusted_root.json'" 2>&1)"
+  output="$(cd "$work" && REPOSITORY="$signer" repo="$signer" eval "$1 --trusted-root '$data/trusted_root.json'" 2>&1)"
   status=$?
   set -e
 }
-for command in "$docs_command" "$play_command"; do
+for command in "$docs_command" "$play_command" "$guide_command"; do
   run_command "$command"
   expect "the command passes on the genuine signature: $output" "$status" 0
 done
+run_command "${guide_command//--certificate-github-workflow-repository \"\$repo\"/--certificate-github-workflow-repository other/repo}"
+expect "the guide's check refuses another repository" "$status" 1
+run_command "${guide_command//--certificate-github-workflow-ref refs\/heads\/main/--certificate-github-workflow-ref refs\/heads\/other}"
+expect "the guide's check refuses another ref" "$status" 1
 run_command "${docs_command//--certificate-github-workflow-repository $signer/--certificate-github-workflow-repository other/repo}"
 expect "a signature made for another repository is refused" "$status" 1
 run_command "${docs_command//--certificate-github-workflow-ref refs\/heads\/main/--certificate-github-workflow-ref refs\/heads\/other}"

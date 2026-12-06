@@ -53,15 +53,39 @@ cp target/release/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~
 
 ソースからビルドする代わりに、リリースビルドを使えます。リリースごとに、macOS 用（Apple シリコンの `arm64` だけ）と Linux 用（`x86_64` と `arm64`）のビルドがあります（`uname -m` は、`x86_64` か、Linux の arm64 では `aarch64` を表示します）。Intel の Mac 向けのリリースビルドはないので、[ソースからビルド](#ソースからのビルド)してください。Linux のビルドには glibc 2.34 以降が必要です。Debian 12 以降と Ubuntu 22.04 以降なら Debian パッケージを入れられます。リリースの作り方は [releasing.md](releasing.md) にあります。
 
+#### ファイルを誰が作ったかを確かめる
+
+リリースは、含むすべてのファイルの SHA-256 を `SHA256SUMS` に載せ、このリポジトリのリリースワークフローがその一覧に署名します（Sigstore を使い、鍵はどこにも置きません。署名は [cosign](https://docs.sigstore.dev/cosign/) で確かめます）。ダウンロードしたファイルの横にある `.sha256` は、ダウンロードが欠けていないことを示すだけです。リリースのファイルを変えられる人は、そのファイルも変えられるからです。署名された一覧は、誰がそのファイルを作ったか、そしてリリースにあるのがそのファイルであることを示します。ダウンロードしたものに合わせて 3 つの値を設定し（`<owner>/<repo>` はこのリポジトリです）、一覧とその署名をファイルと一緒にダウンロードして、確認を実行します。
+
+```sh
+repo=<owner>/<repo>
+tag=v1.2.3                                  # リリース
+file=agency-1.2.3-linux-x86_64.tar.gz       # ダウンロードしたファイル
+gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/release\.yml@refs/heads/main\$" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref refs/heads/main
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # Mac では shasum -a 256 -c
+```
+
+確認は、署名したワークフローに加えて、署名した実行がこのリポジトリの `main` のものであることも指定します。合格すると、cosign が `Verified OK` を出し、自分のタグを含む行 `# agency release v1.2.3` が表示され、`<ファイル>: OK` が出ます。どれかのコマンドが別の出力をしたり、何も出さなかったり、失敗したりしたら、そのファイルをインストールしないでください。2 つ目の行は、署名された一覧が作られたリリースを示します。ダウンロードしたバージョンと同じでなければなりません。古いリリースの一覧を新しいリリースのファイルの横に置く、という差し替えを見つけるためです。cosign 2 では `verify-blob` に `--new-bundle-format` が必要です（[releasing.md](releasing.md) の「Checking a release」）。
+
+`# agency release <tag>` の行は、v0.9.0 より後に作られたリリースの `SHA256SUMS` にあります。v0.9.0 とそれ以前のリリースでは、`cosign` と `awk` のコマンドだけを実行し、バージョンはファイル名（`agency-<バージョン>-...`）から取ってください。Mac では最後のコマンドを `shasum -a 256 -c` で実行します。システムの `sha256sum` は、標準入力から一覧を読めないからです。
+
+macOS のビルドもリリースワークフローが作り、v0.9.0 より後に作られたリリースの `SHA256SUMS` に載っています。上のとおりに確かめてください（Mac では `shasum -a 256 -c` を使います）。v0.9.0 とそれ以前のリリースの macOS のファイルは一覧に載っておらず、`.sha256` はダウンロードが欠けていないことを示すだけです。それらのリリースで動かすものを誰が作ったかを知るには、[ソースからビルド](#ソースからのビルド)してください。
+
 #### Debian パッケージ（Linux）
 
 Debian とその派生ディストリビューションでは、まず使っているアーキテクチャ向けのパッケージを入れます。`agency` は `/usr/bin/agency` に、この文書とライセンスは `/usr/share/doc/agency/` に入ります。システムサービスは入らず、アカウントも作りません。
 
-1. リリースから `.deb` とその `.sha256` をダウンロードします。GitHub CLI なら `gh release download <タグ> --repo <このリポジトリ> --pattern 'agency_*_<arch>.deb*'` です。`<arch>` は `amd64` か `arm64` です。
-2. 確かめてインストールします。
+1. リリースから `.deb` をダウンロードします（上の確認が、一覧と一緒にダウンロードします。`file=agency_<バージョン>_<arch>.deb` で、`<arch>` は `amd64` か `arm64` です）。
+2. 上のとおりに確かめてから、インストールします。
 
 ```sh
-sha256sum -c agency_*.deb.sha256
 sudo apt install ./agency_*.deb
 agency --version
 ```
@@ -71,11 +95,10 @@ agency --version
 
 #### tarball（macOS または Linux）
 
-1. お使いのマシンに合った tarball とその `.sha256` を、リリースからダウンロードします。GitHub CLI なら `gh release download <タグ> --repo <このリポジトリ> --pattern 'agency-*-<os>-<arch>.tar.gz*'` です。`<os>` は `macos` か `linux` です。
-2. 確かめて展開し、前の節と同じ方法でバイナリを置きます。
+1. お使いのマシンに合った tarball を、リリースからダウンロードします（上の確認が、一覧と一緒にダウンロードします。`file=agency-<バージョン>-<os>-<arch>.tar.gz` で、`<os>` は `macos` か `linux` です）。
+2. 上のとおりに確かめてから、展開し、前の節と同じ方法でバイナリを置きます。
 
 ```sh
-shasum -a 256 -c agency-*.tar.gz.sha256   # Linux では sha256sum -c
 tar xzf agency-*.tar.gz
 mkdir -p ~/.local/bin
 cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.local/bin/agency
@@ -386,7 +409,7 @@ Bypass にするのは、それぞれのパスそのものだけです。`/.well
 agency seat-invite --org acme --seat finance --email carol@example.com
 ```
 
-出力には、Access のポリシーへ手で加えるメールアドレスと、7 日間使えるリンクが出ます。ノードは Cloudflare を呼ばず、メールアドレスはこのノードだけに置きます。Access があるときは公開ホスト名のリンクになり、ないときはこのマシンでだけローカルのリンクを使います。同じ人に新しいリンクを作ると、前のリンクは置き換わります。
+出力には、Access のポリシーへ手で加えるメールアドレスと、7 日間使えるリンクが出ます。ノードは Cloudflare を呼ばず、メールアドレスはこのノードだけに置きます。Access があるときは公開ホスト名のリンクになり、ないときはこのマシンでだけローカルのリンクを使います。同じ人に新しいリンクを作ると、前のリンクは置き換わります。まだ参加していない人を組織から削除したとき、メンバーとして迎えたとき、既存のメンバーに統合したとき、またはその人を指す招待で誰かが参加したときに、その人に宛てたリンクはすべて終わります。
 
 相手がリンクを開き、そのメールアドレスでサインインして、ブラウザが鍵を作ると、申請はルートのノードで承認待ちになります。相手の画面の照合コードとノードが持つコードを見比べて、ターミナルで承認するか、断ります。
 
@@ -410,6 +433,17 @@ agency claim-reject --org acme --seat finance
 リクエストは 1 時間有効で、ノードが保持するのは 10 件までです。
 ブラウザが鍵を作れるのは、`https` のページか、ノードのマシン上の `127.0.0.1` のページだけです。
 それ以外では、鍵を作れないと画面に表示されます。
+
+### 招待を取り消す
+
+誤った相手に送った招待や、不要になった招待は、誰かが使う前に、ルートのノードで取り消します。まだ使える招待を一覧し（コードは表示されません。それぞれに ID があります）、ID またはコードを指定して取り消します。
+
+```sh
+agency invites --org acme
+agency invite-revoke --org acme 3f9a0c2e51b7
+```
+
+取り消した招待での参加は、存在しないコードの場合と同じように断られます。組織の鍵があなたの立ち会いを求める場合、その招待を使った参加がすでにあなたの署名を待っていることがあります。そのときも招待は取り消せます。取り消しはその参加を示すだけで、何も署名しません。その参加は署名されません。次の `agency root-sign` が署名せずに外し、その理由を伝えます。いますぐ外すなら `agency root-sign --refuse <ハンドル>` です。取り消した招待は戻りません。使われた招待、期限が切れた招待、すでに取り消した招待は、一覧に出ず、もう一度取り消すこともできません。指定した先頭の文字が複数の招待に当たる場合は、そう伝えて何も取り消さないので、ID をもっと長く指定してください。
 
 ### 人のアクセスを終わらせる
 

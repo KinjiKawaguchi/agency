@@ -18,6 +18,7 @@ export const orgUnits: Messages['orgUnits'] = {
   what: '単位',
   page: {
     tabsLabel: (name) => `${name}のページ`,
+    actionsLabel: (name) => `${name}の操作`,
     back: '単位',
     head: (name) => `責任者: ${name}`,
     notFound: { title: 'この単位はありません', text: '組織にこの単位がありません。' },

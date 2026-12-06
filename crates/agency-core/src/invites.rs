@@ -17,6 +17,9 @@ use agency_proto::seat::Seat;
 use agency_proto::{Id, JoinRequest, Kind, OrgDefinition, Person, Role, Signed};
 use serde::{Deserialize, Serialize};
 
+mod withdraw;
+pub use withdraw::{open_invites, withdraw_invite, OpenInvite, Withdrawn};
+
 pub const INVITE_DAYS: i64 = 7;
 /// How far a join request's time may be from the root node's clock, either way.
 pub const JOIN_SKEW_SECONDS: i64 = 600;
@@ -33,6 +36,10 @@ pub struct InviteRecord {
     /// The seat whoever joins with it takes (docs/glossary.md, "Claim link"); the department is the seat's.
     #[serde(default)]
     pub seat: Option<Id>,
+    /// The owner withdrew it before it was used: it is refused as if it did not exist. Written only when true, so
+    /// that a record of an invite that was never withdrawn reads and writes as it always has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub withdrawn: bool,
 }
 
 /// On the root key's node: creates an invite and returns its link.
@@ -74,6 +81,7 @@ fn create_invite(
         expires_at,
         used_by: None,
         seat,
+        withdrawn: false,
     };
     node.store().save_invite(&code_digest(&code), &record)?;
     Ok(Invite {
@@ -85,13 +93,17 @@ fn create_invite(
     .to_link())
 }
 
-/// The invite, if it is for this org, unused, and not expired.
+/// The invite, if it is for this org, unused, not withdrawn, and not expired.
 pub fn open_invite(node: &Node, org: &Id, code: &str) -> Option<InviteRecord> {
     let record = node.store().load_invite(&code_digest(code))?;
-    let is_open = &record.org == org
+    is_open(node, org, &record).then_some(record)
+}
+
+pub(crate) fn is_open(node: &Node, org: &Id, record: &InviteRecord) -> bool {
+    &record.org == org
         && record.used_by.is_none()
-        && clock::parse(&record.expires_at).is_some_and(|at| at > node.now());
-    is_open.then_some(record)
+        && !record.withdrawn
+        && clock::parse(&record.expires_at).is_some_and(|at| at > node.now())
 }
 
 /// On the root key's node: checks the join request's signature, the invite, and duplicates, then signs
@@ -173,6 +185,7 @@ pub async fn accept_join(node: &Node, org: &Id, signed: Signed<JoinRequest>) -> 
     }
     // Otherwise the invite is used only once the root has signed, so a join refused at signing keeps it. The
     // write lock is held throughout, so no other join with the same invite comes in between.
+    end_links_of_taken_seat(node, org, &request.code)?;
     let doc = sign(node, body)?;
     use_invite()?;
     publish(node, &doc)?;
@@ -246,6 +259,16 @@ pub(crate) fn joined_body(
         body.validate().map_err(Error::bad_request)?;
     }
     Ok(body)
+}
+
+/// A join with a seat invite takes the seat: the claim links made for it end, as for a seat that is removed. Called
+/// before the version that takes the seat is signed, so that a join that fails costs only a new link.
+pub(crate) fn end_links_of_taken_seat(node: &Node, org: &Id, code: &str) -> Result<()> {
+    let record = node.store().load_invite(&code_digest(code));
+    match record.and_then(|record| record.seat) {
+        Some(seat) => crate::claims::end_for_seat(node, org, &seat),
+        None => Ok(()),
+    }
 }
 
 /// Takes the seat out of the definition and gives it back.

@@ -213,6 +213,26 @@ an intentional visual change, dispatch `android-inbox` on its branch with
 inspect its images before committing the updated references. Pull requests always
 run comparison without replacing their references.
 
+### The four-entry shell
+
+The admitted host opens the existing inbox, talk, organization tree and voice
+settings through `AppShell`. Below 720 dp the entries sit at the foot of the
+screen; at wider widths they form a rail. Words are bound to the shared `nav`
+catalog. Talk remains absent for a guest or a denied session; organization reads
+require the host's admitted source. An unavailable destination is never replaced
+with an invented empty answer.
+
+Leaving Talk uses its navigation boundary before changing the destination, which
+stops voice capture. Settings use the same application-owned voice preferences
+as the composer, check the current service package before recording consent and
+never create a recognizer. Home-node and sign-in actions retain their existing
+locations until their settings rows exist.
+
+The tree destination supplies no unit-page callback: names have no click action.
+Only the separate 44 dp chevron folds a row. A unit-page slice must provide its
+navigation callback together with the actual page. Paging and ancestor scrolling
+stay inside the tree. No unbuilt unit tab is shown.
+
 ### Read-only talk list
 
 `TalkListRoute` in `:inbox` owns one in-memory list session per admitted

@@ -149,7 +149,7 @@ final class NativeSession {
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
-        unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client))
+        unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client))
         tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox)
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
