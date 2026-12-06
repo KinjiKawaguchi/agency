@@ -66,6 +66,18 @@ class HttpTransportTest {
         }
     }
 
+    @Test fun theWaitANodeAsksForOnADecisionReachesTheReply() = withNode { server, client ->
+        server.createContext("/api/session") { it.reply(200, """{"writeToken":"${UUID.randomUUID()}"}""") }
+        server.createContext("/api/orgs/acme/teams/app/envelopes") { call ->
+            call.responseHeaders.add("Retry-After", "120")
+            call.reply(503, """{"error":"busy"}""")
+        }
+        server.start()
+        val reply = client.sendDecision(SignedDecisionSubmission("""{"body":{"kind":"answer","org":"acme","team":"app"}}"""))
+        assertEquals(503, reply.status)
+        assertEquals(120L, reply.retryAfterSeconds)
+    }
+
     @Test fun enrollmentPostsTheVerifiedIdentityAndTheCurrentWriteToken() {
         withNode { server, client ->
             val request = decode<DeviceList>(fixture("device-list-p256")).requests.single().copy(custody = "hardware")

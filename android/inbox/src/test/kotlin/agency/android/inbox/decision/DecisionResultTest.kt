@@ -42,7 +42,7 @@ class DecisionResultTest {
         val waiting = sent.state.complete(sent.attempt!!, decisionHttpFailure(503, "busy", at, 120), at).recent.single()
         assertEquals(at.plusSeconds(120), waiting.nextTryAt)
         assertEquals(at.plusSeconds(5), sent.state.complete(sent.attempt!!, DecisionResult.Retryable(at), at).recent.single().nextTryAt)
-        assertNull(sent.state.complete(sent.attempt!!, decisionHttpFailure(401, null, at), at).recent.single().nextTryAt)
+        assertNull(sent.state.complete(sent.attempt!!, decisionHttpFailure(302, null, at), at).recent.single().nextTryAt)
         assertNull(sent.state.complete(sent.attempt!!, decisionHttpFailure(409, "closed", at, 120), at).recent.single().nextTryAt)
         val again = sent.state.complete(sent.attempt!!, DecisionResult.Retryable(at), at).retry(waiting.command.id, true, at)
         assertNull(again.state.recent.single().nextTryAt)
