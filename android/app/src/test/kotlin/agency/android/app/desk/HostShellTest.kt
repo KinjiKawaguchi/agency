@@ -1,0 +1,80 @@
+package agency.android.app.desk
+
+import agency.android.app.*
+import agency.android.app.admission.*
+import agency.android.app.enrollment.Enrollment
+import agency.android.client.organization.*
+import agency.android.inbox.InboxTheme
+import agency.android.talk.TalkWords
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "en-w390dp-h844dp", application = AgencyApplication::class)
+class HostShellTest {
+    @get:Rule val compose = createComposeRule()
+    private val inbox = TalkWords.forLanguage("en").text("nav.inbox")
+    private fun open(node: HomeNode): HostModel {
+        val model = HostModel(Admission { node }, Enrollment(FakeKeys()), Dispatchers.Main)
+        compose.setContent { InboxTheme { HostScreen(model) } }
+        compose.runOnIdle { model.connect("http://127.0.0.1:4700") }
+        return model
+    }
+    @Test fun fourEntriesOpenTheirDestinationsAndKeepTheHomeAction() {
+        TalkTestNode().use { server ->
+            val fake = FakeNode()
+            val node = object : HomeNode by fake, ConversationHomeNode, OrganizationHomeNode {
+                override val organizationSession = MutableStateFlow<Any>(Any())
+                override fun conversations() = server.client()
+                override fun organizations(): Organizations = object : Organizations {
+                    override val account = "owner"
+                    override val isGuest = false
+                    override val organizations = emptyList<OrganizationRef>()
+                    override fun chart(org: String): ChartRead = error("No organization to read")
+                }
+            }
+            val model = open(node)
+            compose.onNodeWithText("Organization").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Nothing yet").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Make a key?").assertDoesNotExist()
+            compose.onNodeWithText("Settings").performClick()
+            compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+            compose.onNodeWithText("Talk").performClick()
+            compose.onNodeWithText("Agents").assertExists()
+            compose.onNodeWithText(inbox).performClick()
+            compose.onNodeWithText("Make a key?").assertExists()
+            compose.onNodeWithText("Change home node").assertExists()
+            compose.runOnIdle { model.disconnect() }
+            compose.onNodeWithText("Settings").assertDoesNotExist()
+        }
+    }
+    @Test fun leavingTalkNotifiesCaptureBeforeOpeningSettings() {
+        TalkTestNode().use { server ->
+            val fake = FakeNode()
+            val model = open(object : HomeNode by fake, ConversationHomeNode {
+                override fun conversations() = server.client()
+            })
+            compose.onNodeWithText("Talk").performClick()
+            var stopped = 0
+            compose.runOnIdle { model.talk.onNavigation { stopped++ } }
+            compose.onNodeWithText("Settings").performClick()
+            compose.runOnIdle { assertTrue(stopped > 0); assertFalse(model.talk.state.value.visible) }
+            compose.onNodeWithText("Agents").assertDoesNotExist()
+        }
+    }
+    @Test fun unavailableDestinationsAreAbsentAndSettingsRemainsAvailable() {
+        open(FakeNode())
+        compose.onNodeWithText("Organization").assertDoesNotExist()
+        compose.onNodeWithText("Talk").assertDoesNotExist()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText(TalkWords.forLanguage("en").text("voice.use")).assertExists()
+    }
+}
