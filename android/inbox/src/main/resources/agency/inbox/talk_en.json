@@ -27,6 +27,7 @@
   "nav.inbox": "Inbox",
   "nav.talk": "Talk",
   "conversation.readFailed": "The conversation could not be read just now. What is shown is what was read last.",
+  "composer.hidden": "This message holds a character that cannot be sent: a control character or one that hides or reorders text.",
   "conversationWith": "Conversation with {label}",
   "awayTitle": "{label} is not running",
   "waitingFor": "Waiting for a reply from {label}",

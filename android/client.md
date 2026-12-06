@@ -66,6 +66,13 @@ Search sends the exact validated query only in the POST body, with the existing
 session write token. It never filters entries locally. An agent matching only by
 name or team has no hit. Unknown entry kinds stay inert; held replies expose no text.
 
+A composer signs `messageText(raw)` (trimmed with the node's whitespace set) and
+calls `messageTextProblem(raw)` before it signs: it refuses an empty text, more than
+4,000 code points, a control character other than a line feed or a tab, a hidden
+character, and a surrogate that is not half of a pair, which it shows with the talk
+catalog's `composer.hidden`. The rule is pinned by `testdata/conversation-text.json`
+and `testdata/message-text-surrogates.json`, the files the web and the node read.
+
 `markRead` is an explicit operation, never a side effect of fetching a conversation.
 The screen must call it only after the named entry has actually been visible. Its
 answer is the node's unread count; neither read marks nor counts are worked out or
