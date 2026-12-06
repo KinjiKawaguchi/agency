@@ -64,7 +64,7 @@ class DisconnectInteractionTest {
     }
 
     @Test fun unreadablePhone() {
-        compose.setContent { InboxTheme { DisconnectDialog(DisconnectPrompt.Confirm(DisconnectSnapshot(null)), {}, {}) } }
+        compose.setContent { InboxTheme { DisconnectDialog(DisconnectPrompt.Confirm(DisconnectSnapshot(null, emptySet(), emptySet())), {}, {}) } }
         compose.onNodeWithText("このアプリに残した決定の数を確認できませんでした。ホームノードを変更すると、残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。").assertIsDisplayed()
         compose.onNodeWithText("決定を破棄してホームノードを変更").assertIsDisplayed()
         capture("disconnect-unreadable-phone-light")
@@ -73,7 +73,7 @@ class DisconnectInteractionTest {
     @Test @Config(qualifiers = "en-w360dp-h800dp") fun englishUsesSingularAndPlural() {
         var count by androidx.compose.runtime.mutableStateOf(1)
         compose.setContent { InboxTheme {
-            DisconnectDialog(DisconnectPrompt.Confirm(DisconnectSnapshot((1..count).map { it.toString() }.toSet())), {}, {})
+            DisconnectDialog(DisconnectPrompt.Confirm(DisconnectSnapshot((1..count).map { it.toString() }.toSet(), emptySet(), emptySet())), {}, {})
         } }
         compose.onNodeWithText("The home node has not confirmed taking 1 decision. Changing the home node discards the decisions kept in this app, and this app will not send them again. Decisions the home node has already taken cannot be recalled.").assertIsDisplayed()
         compose.runOnIdle { count = 2 }

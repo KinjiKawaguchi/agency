@@ -29,7 +29,7 @@ class TalkListSession internal constructor(
     private val read: suspend (String) -> ConversationList,
     private val debounceMillis: Long = 300,
 ) : AutoCloseable {
-    constructor(client: ConversationClient, scope: CoroutineScope) : this(
+    constructor(client: Conversations, scope: CoroutineScope) : this(
         TalkListState(access = when {
             client.isGuest -> TalkAccess.HIDDEN
             !client.available -> TalkAccess.UNAVAILABLE

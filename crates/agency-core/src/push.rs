@@ -663,7 +663,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);
     others.extend(root_change_candidates(node, is_hidden));
-    others.extend(decision_candidates(node, is_hidden));
+    others.extend(decision_candidates(node, is_hidden)?);
     let replies = reply_candidates(node, is_hidden).await?;
     let units = unit_candidates(node, is_hidden)?;
     let Some(mut notified) = node.store().notified() else {

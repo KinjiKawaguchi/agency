@@ -1,0 +1,82 @@
+[
+  {
+    "break": "sign live editor",
+    "invariant": "FrozenBody",
+    "edits": [
+      [
+        "signed' = frozen",
+        "signed' = editor"
+      ]
+    ]
+  },
+  {
+    "break": "accept another operation",
+    "invariant": "SameOperation",
+    "edits": [
+      [
+        "/\\ Valid /\\ operation = 0",
+        "/\\ Valid"
+      ]
+    ]
+  },
+  {
+    "break": "skip completion checks",
+    "invariant": "CheckedCompletion",
+    "edits": [
+      [
+        "/\\ Valid /\\ operation = 0",
+        "/\\ operation = 0"
+      ]
+    ]
+  },
+  {
+    "break": "skip handoff checks",
+    "invariant": "CheckedHandoff",
+    "edits": [
+      [
+        "phase = \"completed\" /\\ Valid",
+        "phase = \"completed\""
+      ]
+    ]
+  },
+  {
+    "break": "settle twice",
+    "invariant": "AtMostOneCallback",
+    "edits": [
+      [
+        "phase = \"prompt\" /\\ ~settled",
+        "phase = \"prompt\""
+      ]
+    ]
+  },
+  {
+    "invariant": "PromptNamesSignedRecipient",
+    "edits": [
+      [
+        "prompt' = editor",
+        "prompt' = label"
+      ]
+    ],
+    "break": "display an unrelated label instead of the signed recipient"
+  },
+  {
+    "break": "display the other scope",
+    "invariant": "PromptNamesSignedScope",
+    "edits": [
+      [
+        "promptScope' = scope",
+        "promptScope' = 1 - scope"
+      ]
+    ]
+  },
+  {
+    "break": "sign the edited scope",
+    "invariant": "PromptNamesSignedScope",
+    "edits": [
+      [
+        "signedScope' = frozenScope",
+        "signedScope' = scope"
+      ]
+    ]
+  }
+]

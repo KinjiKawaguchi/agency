@@ -85,7 +85,7 @@ pub fn enqueue(node: &Node, parcel: &Parcel) -> Result<()> {
     node.store().put_parcel(parcel)
 }
 
-pub fn pending(node: &Node) -> Vec<Parcel> {
+pub fn pending(node: &Node) -> Result<Vec<Parcel>> {
     node.store().pending_parcels()
 }
 
@@ -354,7 +354,7 @@ impl Drop for LaneHeld<'_> {
 /// holds back that lane only, and the next call delivers the others.
 pub async fn deliver_due(node: &Node) -> Result<Vec<Outcome>> {
     use futures_util::stream::{self, StreamExt};
-    let lanes: std::collections::BTreeSet<String> = pending(node)
+    let lanes: std::collections::BTreeSet<String> = pending(node)?
         .iter()
         .map(|parcel| lane(node, parcel))
         .collect();
@@ -398,7 +398,7 @@ async fn deliver_lane(node: &Node, lane_of_parcels: String) -> Result<Vec<Outcom
     let Some(_held) = node.outbox_lanes().take(lane_of_parcels.clone()) else {
         return Ok(vec![]);
     };
-    let parcels = pending(node)
+    let parcels = pending(node)?
         .into_iter()
         .filter(|parcel| lane(node, parcel) == lane_of_parcels)
         .collect();

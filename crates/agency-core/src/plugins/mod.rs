@@ -7,9 +7,11 @@
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
 mod described;
+mod reads;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
+pub use reads::{read_due, reading, AttachmentOf, KeptAnswer, LastRead, Reading, Readings};
 pub use specs::fits;
 
 use crate::config::{NodeConfig, PluginConfig};
@@ -263,7 +265,20 @@ pub async fn attach(
         attachments,
         ..rest
     })?;
+    made_again(node, org, unit, plugin)?;
     Ok(made)
+}
+
+/// An attachment made, made again or taken away: its kept answer, of settings that may no longer be its, goes, and so
+/// do its reads since the start, so that one made is read at once.
+fn made_again(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()> {
+    let which = AttachmentOf {
+        org: org.clone(),
+        unit: unit.clone(),
+        plugin: plugin.clone(),
+    };
+    node.plugin_readings().forget(&which);
+    node.store().remove_plugin_answer(&which)
 }
 
 /// `DELETE` on the same path: detaches the plugin, which is no error when it was not attached.
@@ -273,7 +288,8 @@ pub async fn detach(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()>
     check_unit(node, org, unit)?;
     let _guard = node.write_lock().lock().await;
     let state = node.store().plugin_state()?.without(org, unit, plugin);
-    node.store().save_plugin_state(&state)
+    node.store().save_plugin_state(&state)?;
+    made_again(node, org, unit, plugin)
 }
 
 #[cfg(test)]

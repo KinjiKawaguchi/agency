@@ -1,0 +1,152 @@
+[
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\" /\\ s.drafts = \"empty\"",
+        "VerifiedEmpty(s) == s.messages = \"empty\" /\\ s.drafts = \"empty\""
+      ]
+    ],
+    "break": "ignore decisions"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\" /\\ s.drafts = \"empty\"",
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.drafts = \"empty\""
+      ]
+    ],
+    "break": "ignore messages"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\" /\\ s.drafts = \"empty\"",
+        "VerifiedEmpty(s) == s.decisions = \"empty\" /\\ s.messages = \"empty\""
+      ]
+    ],
+    "break": "ignore drafts"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "s.messages = \"empty\"",
+        "s.messages \\in {\"empty\", \"unknown\"}"
+      ]
+    ],
+    "break": "unknown messages count as empty"
+  },
+  {
+    "invariant": "NoUnconfirmedLoss",
+    "edits": [
+      [
+        "(previous[ticket] # None /\\ previous[ticket] = snapshot)\n       IN",
+        "(previous[ticket] # None)\n       IN"
+      ]
+    ],
+    "break": "skip snapshot recheck"
+  },
+  {
+    "invariant": "NoStaleInspection",
+    "edits": [
+      [
+        "valid == ticket = turn /\\ phase = \"checking\"",
+        "valid == TRUE"
+      ]
+    ],
+    "break": "accept cancelled callback"
+  },
+  {
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "disk' = disk \\ {kind}",
+        "disk' = IF kind = \"messages\" THEN disk ELSE disk \\ {kind}"
+      ]
+    ],
+    "break": "skip message retirement"
+  },
+  {
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "disk' = disk \\ {kind}",
+        "disk' = IF kind = \"drafts\" THEN disk ELSE disk \\ {kind}"
+      ]
+    ],
+    "break": "skip draft retirement"
+  },
+  {
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "phase = \"left\" /\\ pendingCleanup = {} /\\ ~journal",
+        "phase = \"left\""
+      ]
+    ],
+    "break": "admit before cleanup finishes"
+  },
+  {
+    "break": "lose durable intent",
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "journal' = TRUE /\\ intent' = TRUE",
+        "journal' = FALSE /\\ intent' = TRUE"
+      ]
+    ]
+  },
+  {
+    "break": "forget intent on restart",
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "pendingCleanup' = IF journal THEN Stores ELSE {}",
+        "pendingCleanup' = {}"
+      ]
+    ]
+  },
+  {
+    "break": "clear journal before both stores",
+    "invariant": "NoReopenBeforeDiscard",
+    "edits": [
+      [
+        "Complete == /\\ phase = \"left\" /\\ journal /\\ pendingCleanup = {}",
+        "Complete == /\\ phase = \"left\" /\\ journal"
+      ]
+    ]
+  },
+  {
+    "break": "retire without joining writers",
+    "invariant": "NoWriterAfterRetirement",
+    "edits": [
+      [
+        " /\\ closed /\\ writers = {}",
+        " /\\ closed"
+      ]
+    ]
+  },
+  {
+    "break": "retire without closing the session",
+    "invariant": "NoWriterAfterRetirement",
+    "edits": [
+      [
+        " /\\ closed /\\ writers = {}",
+        " /\\ writers = {}"
+      ]
+    ]
+  },
+  {
+    "break": "start a writer after disconnect",
+    "invariant": "NoWriterAfterRetirement",
+    "edits": [
+      [
+        "StartWrite(kind) == /\\ phase # \"left\" /\\ ~closed /\\ kind",
+        "StartWrite(kind) == /\\ kind"
+      ]
+    ]
+  }
+]

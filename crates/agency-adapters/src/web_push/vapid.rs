@@ -143,13 +143,21 @@ mod tests {
     fn a_key_file_that_other_accounts_can_read_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("vapid.key");
-        Vapid::load_or_create(&path).unwrap();
+        let made = Vapid::load_or_create(&path).unwrap();
+        let secret = std::fs::read_to_string(&path).unwrap().trim().to_owned();
+        // Any run of 8 characters of the secret, and the public key: what a refusal must not hold. A shorter run could
+        // be in the path of the temporary directory by chance.
+        let mut held: Vec<&str> = (0..=secret.len() - 8)
+            .map(|at| &secret[at..at + 8])
+            .collect();
+        held.push(made.public_key());
         for mode in [0o640, 0o604, 0o644, 0o666, 0o660] {
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
             let error = Vapid::load_or_create(&path).err().expect("refused");
+            assert!(error.contains("chmod 600"), "{mode:o}: {error}");
             assert!(
-                error.contains("chmod 600") && !error.contains("BP"),
-                "{mode:o}: {error}"
+                held.iter().all(|text| !error.contains(text)),
+                "{mode:o}: the refusal holds the key"
             );
         }
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o400)).unwrap();

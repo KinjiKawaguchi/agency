@@ -97,6 +97,7 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
     if let Some(parcel) = node
         .store()
         .pending_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id)
     {
@@ -113,6 +114,7 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
     if let Some(parcel) = node
         .store()
         .refused_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id)
     {
