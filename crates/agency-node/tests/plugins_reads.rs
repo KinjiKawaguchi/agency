@@ -205,11 +205,10 @@ async fn a_plugin_whose_describe_no_longer_speaks_agency_plugin_1_is_not_run() {
     later(&alice, 300);
     let before = calls(dir.path());
     assert_eq!(alice.read_plugins().await, 1);
-    // Described (and, the read having failed, described again), never read.
-    let since = calls_since(dir.path(), before);
-    assert!(
-        !since.is_empty() && since.iter().all(|call| call == "describe"),
-        "described, not run: {since:?}"
+    assert_eq!(
+        calls_since(dir.path(), before),
+        ["describe"],
+        "described once, never read"
     );
     let read = read_of(&alice);
     assert_eq!(read.kept, Some(good), "the last good answer is kept");
