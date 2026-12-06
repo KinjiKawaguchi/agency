@@ -19,6 +19,7 @@ internal fun visibleEntryIds(info: LazyListLayoutInfo): Set<String> = info.visib
 @Composable
 internal fun ConversationThread(conversation: Conversation, words: TalkWords, onVisible: (Set<String>) -> Unit,
     active: Boolean, scrollToEnd: Boolean, modifier: Modifier,
+    rowStatus: (@Composable (agency.android.client.talk.ConversationEntry) -> Unit)? = null, showEmpty: Boolean = true,
 ) {
     val entries = conversation.entries.filter { it.kind in setOf("message", "reply", "held") }
     var showAll by remember(conversation.key) { mutableStateOf(false) }
@@ -42,11 +43,14 @@ internal fun ConversationThread(conversation: Conversation, words: TalkWords, on
             TextButton(onClick = { showAll = true }) { Text(words.text("earlier", "count" to entries.size - 8)) }
             TextButton(onClick = { showAll = true; list.requestScrollToItem(0) }) { Text(words.text("toFirst")) }
         }
-        if (entries.isEmpty()) Text(words.text("nothingWritten"), Modifier.weight(1f).padding(top = 16.dp))
+        if (entries.isEmpty()) {
+            if (showEmpty) Text(words.text("nothingWritten"), Modifier.weight(1f).padding(top = 16.dp))
+            else Spacer(Modifier.weight(1f))
+        }
         else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("talk-thread").semantics {
             contentDescription = words.text("conversationWith", "label" to conversation.label)
         }, state = list, verticalArrangement = Arrangement.Bottom) {
-            items(shown, key = { it.id }) { ConversationEntryRow(it, conversation.label, words) }
+            items(shown, key = { it.id }) { ConversationEntryRow(it, conversation.label, words) { rowStatus?.invoke(it) } }
         }
     }
 }

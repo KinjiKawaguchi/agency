@@ -52,6 +52,7 @@ text of a decision or a request.
 | `agent-keys.json` | The agent keys the node's owner granted (`agency agent-key add`): for each, its org, team and agent, its public key (never the private one), when it was added, when it expires and, once revoked, when; the addresses and networks it takes calls from, when its owner named any (`--from`); and when it was last used and from which address (the peer's, or, when the peer is on the node's machine, the `CF-Connecting-IP` it sends, which the tunnel sets and which is the caller's word for any other caller there), written by the node that serves at most once a minute while the address stays the same. `agent-keys.lock` beside it is empty: the commands of the CLI and the node that serves lock it while they change the file. A file that does not parse is an error, never read as no grants | The agent's name and the address of its last call | Each grant until its expiry (90 days unless `--days` says otherwise, 365 at most); it leaves the file at the next change of the grants after that. A revoked grant stays for good, so that its key is never granted again, and past its expiry keeps no time or address of its last use | `agency agent-key revoke` stops a key at once; remove the file to drop every grant (and with them which keys were revoked, so that a revoked key could be granted again), and `agent-keys.lock` goes with the data |
 | `agent-asks.json` | The requests agents filed with an agent key, so that the view says so (`via`): for each, its org, team and request id, the agent, the key's fingerprint, when it was filed and, once the key is revoked, when. Written under `agent-keys.lock`, by the node that serves and by `agency agent-key revoke`. A file that does not parse leaves the requests unmarked: the revoke still revokes the grant and says on stderr that it could not mark them, and a view logs a line and marks no request | The agent's name | While the request is in the team's view: an entry whose request has left it is dropped at a later request filed with a key in that team | Remove the file: the open requests then no longer say they came with a key |
 | `plugins/state.json` | The owner's plugin switches and attachments: the ids of the plugins switched on, and each attachment's org, unit and plugin, its settings (a plugin with no keys only), limits, `onBroken` and `everySeconds`, also of a unit the definition no longer names (it comes back with the unit) and of a plugin `config.json` no longer lists. The directory is the account's alone (`0700`) and so is the file (`0600`). A file that does not parse is an error, never read as nothing switched on, and never written over | Org and unit ids; what the owner's settings say (an address, a repository) | Until the owner detaches the plugin | Detach it in the app; remove the file to turn every plugin off and drop every attachment |
+| `plugin-answers/<org>/<unit>/<plugin>.json` | The last good answer of each plugin attachment: the parts and measures the plugin's last read gave and when it was read. A read that fails never replaces it; what the node knows of failures is in memory only. The directory `plugin-answers` and those under it are the account's alone (`0700`) and so is each file (`0600`), outside `plugins` so that no plugin's command finds them beside its working directory. A file that does not parse is read as none and written over by the next good answer | What the plugin read for the unit: business data of the owner's (counts, names of repositories, dates) | Until the attachment is made again or detached | Detach the plugin in the app, or remove the file (the next read writes it again) |
 | `plugins/<id>/` | Each plugin's working directory, made by the node in `plugins` for the account alone (`0700`) when the plugin's command is first run; a symlink or a file in its place is refused and the command is not run. What the command leaves there is the command's own: the node never reads or serves it | Whatever the command writes there | Until removed | Remove the directory: the next run makes it again, empty |
 | `own-origins.json` | The origins this node has been configured with, so a team's place under an older one is still this node | No | The last 20 | Remove the file |
 | `outcomes/` | The owner's numbers for each KPI (`<org>.jsonl`), and the days epics shipped (`<org>.ships.jsonl`); only on the owner's node | Who entered a number | Until removed: they are business data | Edit or remove the files |
@@ -91,3 +92,61 @@ text of a decision or a request.
 - **The AI services of the funding sources** whose usage the node collects (`funding[].collector`): it asks each for the login's usage windows, with that login's own credentials, at most every 5 minutes. For a Claude login it also reads `oauthAccount.accountUuid` of the login's `.claude.json`, and nothing else of that file, to keep its hash. It never sends them anything of the org.
 - **The browser's speech recognition**, only when you speak a message in the web client: the browser's own recognizer turns your speech into text, not the node. Depending on the browser and the language, that is done on the device, or the browser sends the audio to its maker's service (Chrome and Edge do, unless they can recognize on the device; Safari uses Apple's recognizer), and the page says which before the first use. The node never receives the audio and writes nothing for voice; it only serves pages with `Permissions-Policy: microphone=(self)`. What the page keeps in the browser's local storage is your voice choices: whether voice is off, the language, and the languages you agreed to speak in knowing the audio goes away. The words you speak are in the message field like typed ones, and leave only when you send.
 - **Nothing else.** The node sends no telemetry of its own anywhere: the numbers in `metrics/` are read only where the node runs, or by a scrape the owner sets up.
+
+## Android voice choices
+
+The app keeps `voice/voice-choices` in its private no-backup directory: whether
+voice is enabled, the selected language, each language's local/service mode and
+consent, and the recognition service package each consent names. The record has
+no audio, recognized text, app label or node credential. Uninstalling the app or
+clearing its data removes it. Changing the default to another service package
+requires consent for that app; legacy records without a package grant none.
+
+The chosen default recognition service may be a third-party app and may send
+audio away. The settings pane names its app when Android provides a label. Local
+mode never falls back to that service. Agency ignores received audio buffers;
+only final text enters the draft, and only an explicit Send sends the signed
+message to the home node.
+
+## Android message drafts
+
+The Android draft-store component uses the app's private, backup-excluded
+`message-drafts` directory. A `home.<sha256-of-origin>.generation` marker holds
+the current home generation. Each
+`home.<sha256-of-origin>.<generation>.<sha256-of-scope>.json` holds one record,
+scoped by account, org, team and agent, with its canonical home, generation,
+revision and full draft text. Scope hashes use those four validated identifiers
+separated by newlines. Text is encoded as base64 of UTF-16 code units to preserve unfinished editing input;
+this is not encryption. No search terms, credentials, keys or signed envelopes
+are put in these files, and the store sends nothing to a node.
+
+A file is bounded to 1 MiB. Drafts have no automatic expiry. Clearing a draft
+replaces its text with empty text and retains a revision to refuse late writes.
+Disconnecting rotates the generation marker before deleting all old-generation
+records, without reading their contents. A crash between these steps leaves
+old files invisible; the next operation cleans them up. Other homes are
+untouched. Temporary files next to the marker or records are removed after
+writing, or on the next operation for that home after an interruption.
+An unreadable record stays untouched until the person writes a replacement
+for that conversation. Other conversations survive that replacement. Removing
+the app's data also removes all drafts.
+
+This component is not yet connected to the sending host. That host must attempt
+draft writes on edits and discard the home's drafts on disconnect. A failed
+draft write is a convenience failure and must not block Send; retaining the
+signed message before transmission is a separate requirement.
+
+## Android talk retirement
+
+The app's private, backup-excluded `talk-retirements` directory contains
+`<sha256-of-origin>.pending` files. Each holds only the canonical home origin,
+bounded to 2 KiB. No credential, account, message text or signed document is
+copied into this journal. A synchronized temporary file is atomically renamed
+before any credential or retained-data deletion begins. Its intent survives
+process restarts until admission credentials, signed messages and
+drafts for that home have been discarded. The app replays all unfinished
+retirements before a new connection; unreadable records block connection rather
+than imply that there is nothing left. Completing retirement removes the intent.
+An interrupted pre-rename temporary file may remain until app data is cleared;
+it holds only the origin and is not a committed retirement. Clearing app data
+removes the entire journal. Nothing in it is sent to a node.

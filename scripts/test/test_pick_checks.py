@@ -63,7 +63,7 @@ EXAMPLES = {
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
-    'the code the TLA+ model of the organization reads stands for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
+    'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page names word for word: a web test reads the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
@@ -102,6 +102,11 @@ EXAMPLES = {
     'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from': ('apple/scripts/test/run.sh', {'apple'}),
     'the Apple apps and their scripts; the apps are built from it': ('apple/App/Main.swift', {'apple', 'apple-build'}),
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
+    'the authenticated signing lifecycle': ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt', {'android', 'proofs'}),
+    'the draft lifecycle model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/drafts/FileMessageDraftStore.kt', {'android', 'proofs'}),
+    'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
+    'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
+    'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
@@ -131,6 +136,26 @@ class RulesTest(unittest.TestCase):
             with self.subTest(why):
                 got, reason = PICK.areas_of(path)
                 self.assertEqual((set(got), reason), (areas, why), f'{path} is read by another rule')
+
+    def test_both_android_signing_paths_select_their_lifecycle_proof(self):
+        for path in ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/signing/MessageSigner.kt'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'android', 'proofs'})
+
+    def test_talk_retirement_host_and_storage_select_the_lifecycle_proof(self):
+        for path in ('android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/storage/HostTalkStorage.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/host/HostMessages.kt',
+                     'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'android', 'proofs'})
+
+    def test_voice_capture_sources_select_the_lifecycle_proof(self):
+        for name in ('VoiceCapture.kt', 'AndroidVoiceFactory.kt', 'TextRecognitionListener.kt'):
+            with self.subTest(name):
+                self.assertEqual(selected('android/app/src/main/kotlin/agency/android/app/talk/voice/' + name),
+                                 {'android', 'proofs'})
 
     def test_a_rule_names_only_known_areas(self):
         for patterns, areas, why in PICK.RULES:

@@ -297,7 +297,7 @@ async fn a_held_change_is_checked_again_when_it_is_signed() {
 
 /// The held change `handle` as its file is.
 fn held_file(alice: &Running, handle: &str) -> pending_root::PendingRootChange {
-    let all = alice.node.store().pending_roots();
+    let all = alice.node.store().pending_roots().unwrap();
     all.into_iter().find(|one| one.id == handle).unwrap()
 }
 

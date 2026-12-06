@@ -34,8 +34,8 @@ pub(crate) fn device_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> 
 
 /// The decisions in the log whose state is now `refused`, by decision id. One that was queued and is
 /// refused later is new when it is first seen refused.
-pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> {
-    decision_log(node, Some(MAX_LOG_LIMIT))
+pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
+    Ok(decision_log(node, Some(MAX_LOG_LIMIT))?
         .entries
         .into_iter()
         .filter(|entry| matches!(entry.state, DecisionState::Refused { .. }))
@@ -51,7 +51,7 @@ pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate
                 badge: 0,
             },
         })
-        .collect()
+        .collect())
 }
 
 /// The recoveries that wait in orgs whose root is this node's account, by org and the start's version. A
