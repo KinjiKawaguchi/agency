@@ -160,7 +160,8 @@ class RulesTest(unittest.TestCase):
                 self.assertEqual(selected(path), {'mutation', 'repo'})
 
     def test_the_apps_are_built_for_a_file_they_are_built_from_and_not_for_a_test_a_script_or_a_note(self):
-        for path in ('apple/App/Main.swift', 'apple/Mac/AgencyMacApp.swift', 'apple/AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift', 'apple/AgencyKit/Package.swift',
+        for path in ('apple/App/Main.swift', 'apple/Mac/AgencyMacApp.swift', 'apple/NotificationService/NotificationService.swift', 'apple/Widgets/DeskWidget.swift',
+                     'apple/AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift', 'apple/AgencyKit/Package.swift',
                      'apple/AgencyKit/Package.resolved', 'apple/project.yml', 'apple/Config/Shared.xcconfig', 'apple/Shared/ja.lproj/Localizable.strings'):
             with self.subTest(path=path):
                 self.assertIn('apple-build', selected(path))
