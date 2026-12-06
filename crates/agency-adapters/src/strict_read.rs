@@ -6,9 +6,14 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-/// Every `.json` file in `dir`, in name order. A folder that does not exist holds nothing. The error names the file or
-/// the folder by its own name and says what went wrong, never the path or what a file holds.
-pub fn read_all_strict<T: DeserializeOwned>(dir: &Path) -> Result<Vec<T>> {
+/// Every `.json` file in `dir` whose name without the extension `is_wanted`, in name order: a folder holds files of
+/// other kinds beside the ones read, and those are not read at all, while a wanted file that cannot be read is an error. A
+/// folder that does not exist holds nothing. The error names the file or the folder by its own name and says what went
+/// wrong, never the path or what a file holds.
+pub fn read_all_strict<T: DeserializeOwned>(
+    dir: &Path,
+    is_wanted: impl Fn(&str) -> bool,
+) -> Result<Vec<T>> {
     let folder = dir
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
@@ -27,10 +32,14 @@ pub fn read_all_strict<T: DeserializeOwned>(dir: &Path) -> Result<Vec<T>> {
         let path = entry
             .map_err(|error| unreadable(&folder, error.to_string()))?
             .path();
-        if path
+        let is_json = path
             .extension()
-            .is_some_and(|extension| extension == "json")
-        {
+            .is_some_and(|extension| extension == "json");
+        let is_named = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .is_some_and(&is_wanted);
+        if is_json && is_named {
             paths.push(path);
         }
     }
@@ -60,7 +69,7 @@ mod tests {
     fn a_folder_that_does_not_exist_holds_nothing() {
         let root = folder();
         assert_eq!(
-            read_all_strict::<u32>(&root.path().join("orgs")).unwrap(),
+            read_all_strict::<u32>(&root.path().join("orgs"), |_| true).unwrap(),
             Vec::<u32>::new()
         );
     }
@@ -72,7 +81,22 @@ mod tests {
         fs::write(root.path().join("a.json"), "1").unwrap();
         fs::write(root.path().join("c.tmp-1-2"), "not json at all").unwrap();
         fs::create_dir(root.path().join("a.history")).unwrap();
-        assert_eq!(read_all_strict::<u32>(root.path()).unwrap(), [1, 2]);
+        assert_eq!(
+            read_all_strict::<u32>(root.path(), |_| true).unwrap(),
+            [1, 2]
+        );
+    }
+
+    #[test]
+    fn a_file_the_name_does_not_want_is_not_read_and_a_wanted_one_that_does_not_parse_is_an_error()
+    {
+        let root = folder();
+        fs::write(root.path().join("a.json"), "1").unwrap();
+        fs::write(root.path().join("a.marks.json"), "{ not a number").unwrap();
+        let is_name = |stem: &str| !stem.contains('.');
+        assert_eq!(read_all_strict::<u32>(root.path(), is_name).unwrap(), [1]);
+        fs::write(root.path().join("b.json"), "{ not a number").unwrap();
+        assert!(read_all_strict::<u32>(root.path(), is_name).is_err());
     }
 
     #[test]
@@ -80,7 +104,9 @@ mod tests {
         let root = folder();
         fs::write(root.path().join("a.json"), "1").unwrap();
         fs::write(root.path().join("b.json"), "secret words").unwrap();
-        let error = read_all_strict::<u32>(root.path()).unwrap_err().to_string();
+        let error = read_all_strict::<u32>(root.path(), |_| true)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("b.json"), "{error}");
         assert!(!error.contains("secret words"), "{error}");
         assert!(!error.contains(root.path().to_str().unwrap()), "{error}");
@@ -91,7 +117,7 @@ mod tests {
         let root = folder();
         let not_a_folder = root.path().join("orgs");
         fs::write(&not_a_folder, "").unwrap();
-        let error = read_all_strict::<u32>(&not_a_folder)
+        let error = read_all_strict::<u32>(&not_a_folder, |_| true)
             .unwrap_err()
             .to_string();
         assert!(error.contains("orgs"), "{error}");
@@ -102,6 +128,6 @@ mod tests {
         let root = folder();
         // A folder named like a file cannot be read as one, whoever runs the test.
         fs::create_dir(root.path().join("a.json")).unwrap();
-        assert!(read_all_strict::<u32>(root.path()).is_err());
+        assert!(read_all_strict::<u32>(root.path(), |_| true).is_err());
     }
 }

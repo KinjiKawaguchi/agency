@@ -766,3 +766,14 @@ async fn the_device_list_fails_when_the_orgs_folder_cannot_be_read_and_is_not_an
     assert!(answer["error"].as_str().unwrap_or_default().contains("could not be read"), "{answer}");
     assert!(answer.get("orgs").is_none(), "no list at all: {answer}");
 }
+
+#[tokio::test]
+async fn the_files_the_orgs_folder_holds_beside_the_orgs_are_not_orgs_to_the_device_list() {
+    let (alice, _) = alice().await;
+    let orgs = alice.data_dir().join("orgs");
+    // The root's node keeps an index of the versions it marked beside the org, and a lock for the versions.
+    std::fs::write(orgs.join("acme.unit-marks.json"), "[]").unwrap();
+    std::fs::write(orgs.join("acme.lock"), "").unwrap();
+    let (status, list) = device_list_answer(&alice).await;
+    assert_eq!((status, list["orgs"].as_array().map(Vec::len)), (StatusCode::OK, Some(1)), "{list}");
+}
