@@ -55,7 +55,7 @@ impl RuntimeRequest {
 pub enum RuntimeCall {
     /// Answered with `Describe`.
     Describe,
-    /// Answered with `TeamView`. With `teamTurn`, the view also lists the open requests whose turn is the team's
+    /// Answered with `TeamView`. With `definition`, the node hands the runtime the org's signed definition. With `teamTurn`, the view also lists the open requests whose turn is the team's
     /// (`Request::waiting`); a runtime that does not know it lists the addressee's turn only, as before.
     View {
         #[serde(
@@ -65,6 +65,11 @@ pub enum RuntimeCall {
         )]
         #[ts(optional, as = "Option<bool>")]
         team_turn: bool,
+        /// The org's definition as this node holds it (the root's latest version): with it the harness holds the
+        /// definition for a team that has had no message. Left out when the node holds none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        definition: Option<Box<crate::conversation::HandedDefinition>>,
     },
     /// Answered with `Decided`.
     Decide { decision: RuntimeDecision },

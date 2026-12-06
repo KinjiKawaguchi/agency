@@ -833,6 +833,7 @@ Whose turn (`Request.waiting`; agency#1171, agency#1181):
 - An open request is in one of two turns. `owner`: it waits for its addressee's answer (the team's owner, or `to`). `team`: the addressee answered, and the team acts next. An absent `waiting` is `owner`, as every view of a runtime that does not say so is read.
 - An answer moves the request to `team`, and stays in its thread. The author's `reply` (the op of "agency-runtime/1") moves it back to `owner`. A closed request leaves the view in both turns, and closing it is the team's.
 - **A comment** is an answer with text and no `choice`, on a request that has options. It is the same rule: it does not decide the proposal and does not close the request. The turn becomes `team`, and the author's reply gives it back.
+- A node hands the runtime the org's definition as it holds it (the root's latest version) as `definition` of `view`, so that a harness holds it for a team that has had no message; it is the document `message` carries, passed with every `view` (about 9 KB, every 30 seconds for a team), and left out when the node holds none. A harness keeps it only when the root key it pins signed it and it names the org. When a definition grows past 100 KB, pass it only when its version changes (agency#2834).
 - A runtime lists the requests on the team's turn only when `view` asks with `teamTurn`. A node that does not know `waiting` never asks, so it never shows an answered request as one to answer.
 - The node keeps the whole list and gives every reader the `owner` turn only: the owner's inbox, the desk, the push, a member's team view, a read by another node and a guest. Only an agent's own tools (see "Agents' tools") read both turns.
 
@@ -938,7 +939,7 @@ Response: `{ "result": <result> }` or `{ "error": { "status": <HTTP status>, "me
 | op | input | result |
 |---|---|---|
 | `describe` | none | `{ "runtimes": ["agency-runtime/1"], "ops": ["describe", "view", "decide"], "label": <text>, "version"?: <text>, "features"?: ["writeId"] }` |
-| `view` | `"teamTurn"?: true` | TeamView |
+| `view` | `"teamTurn"?: true`, `"definition"?: Signed<OrgDefinition>` | TeamView |
 | `decide` | `"decision": { "kind": "answer" \| "judge", "target", "by": <org member id>, "byParticipant"?: <participant name>, "onBehalfOf"?: <seat or external party id>, "payload": { "text", "choice"? } }` | `{}` |
 | `tokenUsage` (optional) | `"days": <1 to 90>` | `TokenUsage` (see "Token usage") |
 | `activity` (optional) | `"since": <Timestamp>`, `"limit": <1 to 500>` | `Activity` (see "Activity") |
