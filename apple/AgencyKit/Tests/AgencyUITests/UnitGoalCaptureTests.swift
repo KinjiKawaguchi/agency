@@ -25,6 +25,8 @@ struct UnitGoalCaptureTests {
             """#.utf8))
         }
         func outcomes(org: String, days: Int) async throws -> Outcomes {
+            // The numbers are the owner's: the node refuses them to anyone else, which leaves the org out of what the store may read.
+            if !isOwner { throw NodeError.http(status: 403, message: nil) }
             func point(_ id: String, _ day: String, _ value: Double) -> String {
                 #"{"kpi":"\#(id)","date":"\#(day)","value":\#(value),"source":{"kind":"manual"},"enteredAt":"2026-11-24T12:00:00Z","enteredBy":"owner"}"#
             }
