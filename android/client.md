@@ -66,6 +66,13 @@ Search sends the exact validated query only in the POST body, with the existing
 session write token. It never filters entries locally. An agent matching only by
 name or team has no hit. Unknown entry kinds stay inert; held replies expose no text.
 
+A composer signs `messageText(raw)` (trimmed with the node's whitespace set) and
+calls `messageTextProblem(raw)` before it signs: it refuses an empty text, more than
+4,000 code points, a control character other than a line feed or a tab, a hidden
+character, and a surrogate that is not half of a pair, which it shows with the talk
+catalog's `composer.hidden`. The rule is pinned by `testdata/conversation-text.json`
+and `testdata/message-text-surrogates.json`, the files the web and the node read.
+
 `markRead` is an explicit operation, never a side effect of fetching a conversation.
 The screen must call it only after the named entry has actually been visible. Its
 answer is the node's unread count; neither read marks nor counts are worked out or
@@ -76,9 +83,69 @@ HTTP failures retain only their status, allowing quiet handling of a 403, sign-i
 not-found and retry states without exposing the node's error text. A 403 must stop
 the screen's reads and writes until fresh admission; it is not an empty answer.
 The only automatic retry is one fresh-session retry for the node's exact stale
-write-token response. Redirects are not followed. The list and conversation
-screens, including debounce and visibility tracking, are separate slices; message
-composition and sending are not provided by this boundary.
+write-token response. Redirects are not followed. List rendering, debounce and
+visibility tracking belong to the screen; these API methods perform no signing
+or local message retention.
+
+`checkedMessageText` validates the exact text presented for a message signature:
+1–4,000 Unicode scalar values, not only Unicode whitespace, with line feeds and
+tabs permitted. Other controls, hidden characters and unpaired surrogates are
+refused. It shares the label reader's hidden-character and exact flag-sequence
+rules. Accepted text is returned unchanged; draft trimming belongs before this
+boundary, and display sanitization must never supply the signed text. Failures
+contain only `INVALID_INPUT`, never the authored words. This validator performs
+no signing, storage or API call.
+
+## Sending a retained message
+
+`ConversationClient.send` posts a `SignedMessageSubmission` to the selected home
+node's `/api/orgs/<org>/teams/<team>/messages`. It requires owner admission,
+`agentMessages`, and the document's account to match that session. The route comes
+from the signed body; the complete document is wrapped as `message` without
+re-encoding it. The input is bounded to 64 KiB UTF-8 and checks its routing shape;
+it is **not** a signature verifier. The host must first verify the document
+through Rust, bind it to the admitted home and retain it durably.
+
+Every 2xx is `Accepted`, regardless of its body or future outcome names. A 3xx or
+the node's exact expired-sign-in 401 sentence is `SignInRequired`; the document
+must stay queued until renewed admission. Other 4xx are `Refused`, except 408,
+425 and 429, which retry along with 5xx and transport failures. An unreadable
+session or unexpected status remains `Unexpected`; it does not claim a refusal
+or receipt. Outcomes carry no authored words, node reasons or response bodies.
+
+The shared transport preserves only a valid delta-seconds `Retry-After` hint,
+capped at one hour; HTTP-date and malformed hints are ignored. Retrying callers
+combine that hint with their backoff. The only immediate retry is the existing
+single stale-write-token renewal, sending identical bytes. Redirects are not
+followed. Scheduling, one-hour stopping, durable queue retirement, discard and
+host lifecycle handling are separate from this blocking API operation. No input
+or response from this operation goes to metrics, storage or failure reports.
+
+## Message signatures
+
+`MessageSigner` freezes the selected home/account/conversation, recipient, text,
+id, timestamp and optional reply before opening Android's strong-biometric prompt.
+The prompt names the exact recipient in the signed `to` and shows the complete
+checked text using the existing message-field words. Its subtitle is the signed
+`org / team` identifiers in both languages. Independent display names cannot
+replace the recipient or that scope. It shares the decision signer's platform callback,
+cancellation and key checks. There is no credential fallback or key creation.
+Only the exact authorized `Signature` may complete; the existing DER conversion
+normalizes P-256 to low-s, and Rust verifies the document before it is returned.
+
+The caller must change `SigningContext.session` on reconnect, even for the same
+home/account, and run session changes and signing on the same dispatcher. The
+signer checks connection/cancellation and the enrolled key before and after the
+prompt, and checks them again before returning. Subsequent editor changes cannot
+change the signed message. Fixed failures expose neither authored words nor
+platform exceptions. A completed signature is not a delivery result: the host
+must check its session again, retain the signed document durably, and only then
+attempt sending. The sending host below enforces this ordering.
+
+The bounded [signing lifecycle model](../spec/android-signing/README.md) covers
+editing, cancellation, replaced contexts/keys and duplicate or substituted
+callbacks. JVM criteria use real Rust completion and capture the actual Android
+prompt's en/ja copy and security settings; they do not exercise biometric hardware.
 
 ## Sign-in code exchange
 

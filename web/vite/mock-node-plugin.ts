@@ -43,6 +43,8 @@ export function nodeOptions(query: URLSearchParams | undefined): Parameters<type
     ...optionsFromQuery(query, { evaluation: evaluation === '1', activity: activity === '1', outcomes: outcomes === '1', usage: usage === '1', participants: participants === '1', webPush: webPush === '1', webPushFailing: webPushFailing === '1' }),
     ...(metrics === 'usual' || metrics === 'empty' || metrics === 'slow' || metrics === 'clients' || metrics === 'absent' ? { metrics } : {}),
     ...(query?.get('orgs') === 'more' ? { moreOrgs: true } : {}),
+    // What the node says of the recovery key of every org: `none` (no key), `absent` (it does not say); otherwise a key made ten days ago.
+    ...(query?.get('recoveryKey') === 'none' ? { recoveryKeys: { acme: { isSet: false }, lab: { isSet: false }, club: { isSet: false } } } : query?.get('recoveryKey') === 'absent' ? { recoveryKeys: { acme: 'absent' as const, lab: 'absent' as const, club: 'absent' as const } } : {}),
     // A claim link for one seat (agency#201): its code, and how a claim of it ends.
     ...(query?.get('claim') === null || query?.get('claim') === undefined ? {} : { claim: { code: query.get('claim') ?? '', ...(isClaimFailure(query.get('claimFails')) ? { failWith: query.get('claimFails') as ClaimFailure } : {}) } }),
     // Where the node says a person signs out (`signOut` in `about`): a path or an address; `none` for a node that lists the capability and has none.

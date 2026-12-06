@@ -4,9 +4,14 @@
 # that release-please cannot read gives no release and no changelog line, and nobody notices.
 #
 #   PR_TITLE='feat(node): ...' PR_BODY='...' [PR_AUTHOR=login] scripts/ci/check-pr-title.sh
+#   PR_REPO=owner/repo PR_NUMBER=7 GH_TOKEN=... [PR_AUTHOR=login] scripts/ci/check-pr-title.sh
 #
 # The title and the body come in the environment, never on a command line or in a shell expansion, because
-# they are text anyone can write.
+# they are text anyone can write. With PR_NUMBER the script reads the title and the body of the pull request as
+# they are now, from the API: a rerun of an earlier run replays the event of that run, whose title is the one
+# the pull request had then, so the event's text is not the pull request's. The API is asked three times
+# (PR_FETCH_PAUSE seconds apart, 5 by default); a text that cannot be read fails the check, and the event's text
+# is never taken in its place.
 #
 # - Title: `<type>(<scope>)!: <description>`, the scope and the `!` optional, at most 70 characters (counted
 #   as characters, not bytes). A title that GitHub's revert button writes, `Revert "<such a title>"`, is let
@@ -19,9 +24,26 @@ set -euo pipefail
 # The length is in characters: a title in Japanese must not count three bytes for each one.
 export LC_ALL=C.UTF-8
 
-title="${PR_TITLE:?PR_TITLE is not set}"
-body="${PR_BODY:-}"
 author="${PR_AUTHOR:-}"
+
+if [ -n "${PR_NUMBER:-}" ]; then
+  repository="${PR_REPO:?PR_REPO is not set}"
+  live=''
+  for attempt in 1 2 3; do
+    live="$(gh api "repos/${repository}/pulls/${PR_NUMBER}" --jq '[.title, (.body // "")]' 2>/dev/null)" && break
+    [ "$attempt" -lt 3 ] && sleep "${PR_FETCH_PAUSE:-5}"
+  done
+  if [ -z "$live" ]; then
+    echo "::error title=Pull request title::The title and the body of pull request #${PR_NUMBER} could not be read from the API, so they were not checked."
+    echo "The title and the body of pull request #${PR_NUMBER} could not be read from the API." >&2
+    exit 1
+  fi
+  title="$(jq -r '.[0]' <<<"$live")"
+  body="$(jq -r '.[1]' <<<"$live")"
+else
+  title="${PR_TITLE:?PR_TITLE is not set}"
+  body="${PR_BODY:-}"
+fi
 
 types='feat|fix|perf|refactor|docs|test|build|ci|style|chore|revert'
 boundaries='federation|signed text|team runtime|client API|data'

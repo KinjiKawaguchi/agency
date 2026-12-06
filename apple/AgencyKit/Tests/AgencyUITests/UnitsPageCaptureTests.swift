@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && os(macOS)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import AppKit
 import SwiftUI
 import Testing
@@ -364,7 +365,7 @@ struct UnitsPageCaptureTests {
         let failure: (any Error)?
         func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
             if let failure { throw failure }
-            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: "2026-12-04T12:00:00Z")
+            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: Timestamp.string(from: Date()))
             return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
         }
     }
@@ -397,6 +398,18 @@ struct UnitsPageCaptureTests {
                     #expect(isDrawn(rep, x: 20...(Int(width) - 20), y: 20...360), "the properties at \(Int(width)) (\(name), \(scheme))")
                 }
             }
+        }
+    }
+
+    @Test("a task opened from a member's page has its way back named for the member, and the detail is drawn as from the list")
+    func taskDetailFromAMember() async throws {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+        for scheme in schemes {
+            let start = TaskStart(task: task, backName: "Lead", onLeave: {})
+            let view = UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: full, isWhole: true, start: start)
+            let rep = capture("units-task-detail-from-member", view, scheme: scheme, width: 390, height: 560)
+            #expect(isDrawn(rep, x: 20...370, y: 20...360), "the detail is drawn (\(scheme))")
         }
     }
 

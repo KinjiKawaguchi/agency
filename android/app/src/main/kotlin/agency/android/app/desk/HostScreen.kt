@@ -1,6 +1,7 @@
 package agency.android.app.desk
 
-import agency.android.talk.TalkNavigation
+import agency.android.shell.*
+import agency.android.app.settings.voice.HostVoiceSettings
 import agency.android.app.R
 import agency.android.app.admission.SetupScreen
 import agency.android.app.enrollment.PairingCard
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.*
 
 @Composable
 internal fun HostScreen(model: HostModel) {
@@ -36,22 +38,39 @@ internal fun HostScreen(model: HostModel) {
 @Composable
 private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boolean) {
     val talk by model.talk.state.collectAsState()
-    Column {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
-            TextButton(onClick = { if (talk.visible) model.talk.refresh() else model.refresh() }, enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
+    var chosen by remember(state.address) { mutableStateOf(AppEntry.INBOX) }
+    val entries = listOfNotNull(AppEntry.INBOX,
+        AppEntry.TALK.takeIf { state.canTalk && !talk.denied },
+        AppEntry.ORGANIZATION.takeIf { state.organizations != null }, AppEntry.SETTINGS)
+    val selected = if (talk.visible) AppEntry.TALK else chosen.takeIf { it != AppEntry.TALK && it in entries } ?: AppEntry.INBOX
+    fun select(entry: AppEntry) {
+        if (!interactive || entry == selected) return
+        if (entry == AppEntry.TALK) model.openTalk() else model.talk.hide()
+        chosen = entry
+    }
+    BackHandler(enabled = selected == AppEntry.ORGANIZATION || selected == AppEntry.SETTINGS) { select(AppEntry.INBOX) }
+    AppShell(selected, entries, interactive, ::select) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
+                if (selected == AppEntry.INBOX || selected == AppEntry.TALK) {
+                    TextButton(onClick = { if (selected == AppEntry.TALK) model.refreshTalk() else model.refresh() },
+                        enabled = !state.busy && interactive) { Text(stringResource(R.string.read_again)) }
+                }
+            }
+            when (selected) {
+                AppEntry.INBOX -> ConnectedInbox(state, model, interactive, Modifier.weight(1f))
+                AppEntry.TALK -> HostTalkScreen(talk, model, interactive, Modifier.weight(1f))
+                AppEntry.ORGANIZATION -> state.organizations?.let { HostOrganizations(it, null) }
+                AppEntry.SETTINGS -> HostVoiceSettings(interactive)
+            }
         }
-        if (state.canTalk && !talk.denied) TalkNavigation(talk.visible) {
-            if (interactive) { if (it) model.openTalk() else model.talk.hide() }
-        }
-        if (talk.visible) HostTalkScreen(talk, model, interactive, Modifier.weight(1f))
-        else ConnectedInbox(state, model, interactive, Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun ConnectedInbox(state: HostState, model: HostModel, interactive: Boolean, modifier: Modifier) {
-    val snapshot = (state.read as? InboxRead.Ready)?.snapshot
+    val snapshot = state.read.snapshotSoFar()
     val words = InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val entry = snapshot?.entries(words)?.firstOrNull { it.key == state.selected }
     val item = entry?.request?.let { request ->
@@ -99,8 +118,12 @@ internal fun ProblemText(problem: HostProblem) {
         HostProblem.ENROLLMENT -> R.string.problem_enrollment
         HostProblem.ACCOUNT_CHANGED -> R.string.problem_account
         HostProblem.DECISION_NOT_KEPT -> R.string.problem_decision_not_kept
+        HostProblem.TALK_DISCARD -> R.string.problem_talk_discard
         HostProblem.SAVED_DECISIONS -> R.string.problem_saved_decisions
         HostProblem.LABEL -> R.string.problem_label
     }
-    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+    val discard = problem == HostProblem.TALK_DISCARD
+    Text(stringResource(message),
+        modifier = if (discard) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+        color = if (discard) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
 }

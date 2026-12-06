@@ -70,6 +70,10 @@ export const inbox = {
     blocked: (count: number) => (count === 1 ? '1 participant cannot go on until this is decided' : `${count} participants cannot go on until this is decided`),
     onlyThisTeam: 'Show only this team’s requests',
     nothingOpen: 'Open a request from the list.',
+    /** A request a notification or a link names that the list does not hold, once every team has been read: it was decided, or it no longer waits for the viewer. */
+    missing: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.',
+    /** The same, when some team could not be read, so the request may be in it. */
+    missingUnread: 'This request was not found. It may be in a team that could not be read.',
     signHere: 'To sign them together, run this on the root key’s node:',
     copy: 'Copy',
     copied: 'Copied.',
@@ -124,16 +128,13 @@ export const inbox = {
     resendFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',
     discardFor: (title: string) => `Discard: ${title}`,
-    failedNote: 'It does not reach the home node. Discarding it puts the request back in the list, with what you wrote.',
     retryingAt: (when: string) => `Not sent yet. Next try ${when}.`,
     retryingNow: 'Not sent yet. Trying again now.',
     refusedLead: 'The node refused the decision.',
     discardNote: 'Discarding it puts the request back in the list, with what you wrote.',
-    /** A decision the home node cannot be reached with, and that is not sent again by itself: the Android app's stopped row. Followed by `discardNote`; the web and the iPhone send again by themselves, and never say it. */
-    notReached: 'It does not reach the home node.',
     /** A decision signed more than seven days ago: the receiver refuses it after that, so it is not sent (`outbox/expiry.ts`). */
     expired: 'This decision was signed more than seven days ago. Discard it and decide again.',
-    /** The result of sending could not be confirmed. Only the Android app draws it: it does not send the same decision again by itself, as the web and the iPhone do, so the web never draws this. The Android app's generated copy is tied to it by a test (`unconfirmedWords.test.ts`). */
+    /** The result of sending could not be confirmed. Only the Android app draws it: such a decision may have reached the team, so it is not sent again by itself, and the web never draws this. The Android app's generated copy is tied to it by a test (`unconfirmedWords.test.ts`). */
     unconfirmed: 'The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.',
     /** Sending is paused until the person signs in again; said once for the decisions that wait together. */
     signInEnded: 'Your sign-in expired. Sign in again and this decision is sent.',

@@ -149,6 +149,23 @@ public actor NodeClient {
         try await get("/api/metrics?days=\(days)" + (hourBuckets ? "&hourBuckets=1" : ""))
     }
 
+    /// How this week's spend stands against the weekly budget of every unit of an org, and what each unit has given to the units below it, as the node works it out. A node that does
+    /// not list `unitBudgets` answers 404; an answerer of the org is told 403.
+    public func unitBudgets(org: String) async throws -> UnitBudgets {
+        try await get("/api/orgs/\(Self.segment(org))/budget")
+    }
+
+    /// The funding of every node the account works on, the home node first. Owner only: 403 for anyone else; a node without it answers 404.
+    public func fundingOverview() async throws -> FundingOverview {
+        try await get("/api/funding")
+    }
+
+    /// The funding of every node and the thresholds of the home node's sources, from the org's progress answer (the rest of it is not read). Owner only, as `fundingOverview`; a node that
+    /// does not list `orgProgress` answers 404.
+    public func orgFunding(org: String) async throws -> OrgFunding {
+        try await get("/api/orgs/\(Self.segment(org))/progress?days=7")
+    }
+
     /// Where this week's spend of a team stands against its plan's weekly budget, as the node works it out. A node without the capability
     /// `budget` answers 404; an answerer of the org is told 403.
     public func budget(org: String, team: String) async throws -> BudgetStatus {
@@ -206,6 +223,21 @@ public actor NodeClient {
         try await get("/api/conversations")
     }
 
+    /// The conversations that hold the words (capability `conversationSearch`): the list, with only the agents that match, each with its `hit`. The words go in the body and
+    /// nowhere else: a URL is logged by the proxy and the access service on the way. 1 to 100 characters; 403 for anyone but the owner, 404 for a node that has no search.
+    public func searchConversations(_ words: String) async throws -> ConversationList {
+        let body = Data(try CanonicalJSON.encode(.object([.init("q", .string(words))])).utf8)
+        return try await write("POST", "/api/conversations/search", body: body)
+    }
+
+    /// Moves the account's read mark of a conversation to the entry (capability `conversationUnread`) and answers the replies left after it. 403 for anyone but the owner, 404 for
+    /// an entry the conversation does not hold. A target a path could resolve is never made into a request.
+    public func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked {
+        guard MessageBody.isTalkWith(talkWith) else { throw NodeError.http(status: 404, message: Self.noSuchConversationMessage) }
+        let body = Data(try CanonicalJSON.encode(.object([.init("through", .string(entry))])).utf8)
+        return try await write("POST", "/api/orgs/\(Self.segment(org))/teams/\(Self.segment(team))/conversations/\(Self.segment(talkWith))/read", body: body)
+    }
+
     /// One conversation with an agent, `talkWith` being the target the list gave. 403 for anyone but the team's owner, 404 for an agent the team does not
     /// offer. A target a path could resolve (`.`, `..`) is never made into a request: the node has no such conversation.
     public func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer {
@@ -260,6 +292,13 @@ public actor NodeClient {
     public func submitDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
         let body = Data(try CanonicalJSON.encode(change.json).utf8)
         return try await write("POST", "/api/devices/changes", body: body)
+    }
+
+    /// Sends the approval of an account's first device in an org, signed by a hardware device the person has in another org of this node, which signs the add with
+    /// the account key (`docs/protocol.md`, "A first device, from another org's device"). The change's time must come from `nodeNow()`.
+    public func submitFirstDeviceChange(_ change: SignedDeviceChange) async throws -> DeviceChangeResult {
+        let body = Data(try CanonicalJSON.encode(change.json).utf8)
+        return try await write("POST", "/api/devices/first", body: body)
     }
 
     /// Fetches the write token and the node's time (the clock offset is kept for `nodeNow()`).

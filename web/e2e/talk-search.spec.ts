@@ -68,6 +68,57 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`shows the list loading, a search with no match, and a node without the search, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'sample', conversations: true, conversationSearch: true })
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await page.route('**/api/conversations', async (route) => {
+        await gate
+        await route.fallback()
+      })
+      await page.goto(`/talk?theme=${theme}`)
+      // Loading: placeholders, and no row, no count and no "no agent" said for a list the node has not given yet.
+      await expect(page.locator('[aria-busy="true"] .skeleton').first()).toBeVisible()
+      await expect(page.getByRole('list', { name: 'Agents' })).toHaveCount(0)
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-loading-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      release()
+      await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
+
+      // No match: said only once the node has answered with none.
+      await page.getByRole('button', { name: 'Search' }).click()
+      await page.getByRole('searchbox').fill('zzzz')
+      await expect(page.getByText('No agent matches.')).toBeVisible()
+      await expect(page.getByRole('list', { name: 'Agents' })).toHaveCount(0)
+      expect(await stickingOut(page)).toEqual([])
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-no-match-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      // Emptied: the list as it was read.
+      await page.getByRole('searchbox').fill('')
+      await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
+
+      // A node that does not list the search: the field filters names and teams here, and the node is never asked.
+      await resetNode(request, { chart: 'sample', conversations: true })
+      const searches: string[] = []
+      page.on('request', (one) => {
+        if (one.url().endsWith('/api/conversations/search')) searches.push(one.url())
+      })
+      await page.goto(`/talk?theme=${theme}`)
+      await page.getByRole('button', { name: 'Search' }).click()
+      const field = page.getByRole('searchbox')
+      await expect(field).toHaveAttribute('placeholder', 'Names and teams')
+      await field.fill('lead')
+      await expect(page.getByRole('list', { name: 'Agents' }).getByRole('listitem').first()).toBeVisible()
+      await expect(page.getByText('Searching…')).toHaveCount(0)
+      await screenshot(page, { path: `${DIRECTORY}/talk-search-no-capability-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      expect(searches).toEqual([])
+    })
+  }
+}
+
 test('does not move the rows when the search says it is searching, and when it has answered', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true, conversationSearch: true })
   await page.setViewportSize({ width: 390, height: 800 })

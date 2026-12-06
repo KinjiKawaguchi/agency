@@ -22,10 +22,13 @@ SHARED = {
     'flaky-summary.sh': 'flaky-summary',
 }
 
+# A step that only restores, on purpose: compose-inbox must not be able to save the native outputs (test_compose_inbox_native.py), which cache-on-main would do on main.
+RESTORE_ONLY = {('android-inbox.yml', 'actions/cache/restore@')}
+
 # Workflows that still repeat it. They run on a tag or a release, so a pull request cannot show that the action works there.
 STILL_INLINE = {
-    'android-release.yml', 'desktop-release.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
-    'release.yml', 'sbom.yml', 'flaky-weekly.yml',
+    'release-android.yml', 'release-desktop.yml', 'desktop-windows-installer.yml', 'release-please.yml', 'release-snapshot.yml',
+    'release.yml', 'release-sbom.yml', 'weekly-flaky.yml',
 }
 
 
@@ -120,6 +123,8 @@ class ActionsTest(unittest.TestCase):
                 continue
             text = path.read_text()
             for marker, action in SHARED.items():
+                if (path.name, marker) in RESTORE_ONLY:
+                    continue
                 with self.subTest(f'{path.name}: {marker}'):
                     self.assertNotIn(marker, text, f'use .github/actions/{action}')
 

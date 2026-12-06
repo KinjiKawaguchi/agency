@@ -53,15 +53,39 @@ cp target/release/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~
 
 ソースからビルドする代わりに、リリースビルドを使えます。リリースごとに、macOS 用（Apple シリコンの `arm64` だけ）と Linux 用（`x86_64` と `arm64`）のビルドがあります（`uname -m` は、`x86_64` か、Linux の arm64 では `aarch64` を表示します）。Intel の Mac 向けのリリースビルドはないので、[ソースからビルド](#ソースからのビルド)してください。Linux のビルドには glibc 2.34 以降が必要です。Debian 12 以降と Ubuntu 22.04 以降なら Debian パッケージを入れられます。リリースの作り方は [releasing.md](releasing.md) にあります。
 
+#### ファイルを誰が作ったかを確かめる
+
+リリースは、含むすべてのファイルの SHA-256 を `SHA256SUMS` に載せ、このリポジトリのリリースワークフローがその一覧に署名します（Sigstore を使い、鍵はどこにも置きません。署名は [cosign](https://docs.sigstore.dev/cosign/) で確かめます）。ダウンロードしたファイルの横にある `.sha256` は、ダウンロードが欠けていないことを示すだけです。リリースのファイルを変えられる人は、そのファイルも変えられるからです。署名された一覧は、誰がそのファイルを作ったか、そしてリリースにあるのがそのファイルであることを示します。ダウンロードしたものに合わせて 3 つの値を設定し（`<owner>/<repo>` はこのリポジトリです）、一覧とその署名をファイルと一緒にダウンロードして、確認を実行します。
+
+```sh
+repo=<owner>/<repo>
+tag=v1.2.3                                  # リリース
+file=agency-1.2.3-linux-x86_64.tar.gz       # ダウンロードしたファイル
+gh release download "$tag" --repo "$repo" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --pattern "$file"
+cosign verify-blob SHA256SUMS \
+  --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp "^https://github\.com/$repo/\.github/workflows/release\.yml@refs/heads/main\$" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository "$repo" \
+  --certificate-github-workflow-ref refs/heads/main
+grep -Fx "# agency release $tag" SHA256SUMS
+awk -v file="$file" '$2 == file' SHA256SUMS | sha256sum --check      # Mac では shasum -a 256 -c
+```
+
+確認は、署名したワークフローに加えて、署名した実行がこのリポジトリの `main` のものであることも指定します。合格すると、cosign が `Verified OK` を出し、自分のタグを含む行 `# agency release v1.2.3` が表示され、`<ファイル>: OK` が出ます。どれかのコマンドが別の出力をしたり、何も出さなかったり、失敗したりしたら、そのファイルをインストールしないでください。2 つ目の行は、署名された一覧が作られたリリースを示します。ダウンロードしたバージョンと同じでなければなりません。古いリリースの一覧を新しいリリースのファイルの横に置く、という差し替えを見つけるためです。cosign 2 では `verify-blob` に `--new-bundle-format` が必要です（[releasing.md](releasing.md) の「Checking a release」）。
+
+`# agency release <tag>` の行は、v0.9.0 より後に作られたリリースの `SHA256SUMS` にあります。v0.9.0 とそれ以前のリリースでは、`cosign` と `awk` のコマンドだけを実行し、バージョンはファイル名（`agency-<バージョン>-...`）から取ってください。Mac では最後のコマンドを `shasum -a 256 -c` で実行します。システムの `sha256sum` は、標準入力から一覧を読めないからです。
+
+macOS のビルドはリリースワークフローが作ったものではなく、`SHA256SUMS` に載っておらず、署名もありません。`.sha256` はダウンロードが欠けていないことを示すだけです。Mac で動かすものを誰が作ったかを知るには、[ソースからビルド](#ソースからのビルド)してください。
+
 #### Debian パッケージ（Linux）
 
 Debian とその派生ディストリビューションでは、まず使っているアーキテクチャ向けのパッケージを入れます。`agency` は `/usr/bin/agency` に、この文書とライセンスは `/usr/share/doc/agency/` に入ります。システムサービスは入らず、アカウントも作りません。
 
-1. リリースから `.deb` とその `.sha256` をダウンロードします。GitHub CLI なら `gh release download <タグ> --repo <このリポジトリ> --pattern 'agency_*_<arch>.deb*'` です。`<arch>` は `amd64` か `arm64` です。
-2. 確かめてインストールします。
+1. リリースから `.deb` をダウンロードします（上の確認が、一覧と一緒にダウンロードします。`file=agency_<バージョン>_<arch>.deb` で、`<arch>` は `amd64` か `arm64` です）。
+2. 上のとおりに確かめてから、インストールします。
 
 ```sh
-sha256sum -c agency_*.deb.sha256
 sudo apt install ./agency_*.deb
 agency --version
 ```
@@ -71,11 +95,10 @@ agency --version
 
 #### tarball（macOS または Linux）
 
-1. お使いのマシンに合った tarball とその `.sha256` を、リリースからダウンロードします。GitHub CLI なら `gh release download <タグ> --repo <このリポジトリ> --pattern 'agency-*-<os>-<arch>.tar.gz*'` です。`<os>` は `macos` か `linux` です。
-2. 確かめて展開し、前の節と同じ方法でバイナリを置きます。
+1. お使いのマシンに合った tarball を、リリースからダウンロードします（上の確認が、一覧と一緒にダウンロードします。`file=agency-<バージョン>-<os>-<arch>.tar.gz` で、`<os>` は `macos` か `linux` です）。
+2. Linux の tarball は上のとおりに確かめてから、展開し、前の節と同じ方法でバイナリを置きます。
 
 ```sh
-shasum -a 256 -c agency-*.tar.gz.sha256   # Linux では sha256sum -c
 tar xzf agency-*.tar.gz
 mkdir -p ~/.local/bin
 cp agency-*/agency ~/.local/bin/agency.new && mv ~/.local/bin/agency.new ~/.local/bin/agency
@@ -172,6 +195,7 @@ systemctl --user enable --now agency-node
 ```
 
 ユニットはログイン時に（次のとおり linger を有効にすれば、マシンの起動時に）`agency serve` を起動し、止まったら 10 秒後に起動し直します。
+ノードとノードが起動するもの（チームランタイムとプラグインを含みます）のタスクは、合わせて 4,096 までです（`TasksMax=4096`）。終わりなくプロセスを起動するプラグインがあっても、使い切るのはノードのタスクで、マシンのタスクではありません。
 ノードのログは `~/.agency/logs/node.jsonl` です（[ログ](#ログ)を参照）。`~/.agency/logs/serve.log` には、ユニットが受け取るもの（起動時の行とクラッシュ）が残ります。systemd が起動と停止をいつ行ったかは、`journalctl --user -u agency-node` でわかります。
 
 | したいこと | コマンド |
@@ -409,6 +433,17 @@ agency claim-reject --org acme --seat finance
 リクエストは 1 時間有効で、ノードが保持するのは 10 件までです。
 ブラウザが鍵を作れるのは、`https` のページか、ノードのマシン上の `127.0.0.1` のページだけです。
 それ以外では、鍵を作れないと画面に表示されます。
+
+### 招待を取り消す
+
+誤った相手に送った招待や、不要になった招待は、誰かが使う前に、ルートのノードで取り消します。まだ使える招待を一覧し（コードは表示されません。それぞれに ID があります）、ID またはコードを指定して取り消します。
+
+```sh
+agency invites --org acme
+agency invite-revoke --org acme 3f9a0c2e51b7
+```
+
+取り消した招待での参加は、存在しないコードの場合と同じように断られます。組織の鍵があなたの立ち会いを求める場合、その招待を使った参加がすでにあなたの署名を待っていることがあります。そのときも招待は取り消せます。取り消しはその参加を示すだけで、何も署名しません。その参加は署名されません。次の `agency root-sign` が署名せずに外し、その理由を伝えます。いますぐ外すなら `agency root-sign --refuse <ハンドル>` です。取り消した招待は戻りません。使われた招待、期限が切れた招待、すでに取り消した招待は、一覧に出ず、もう一度取り消すこともできません。指定した先頭の文字が複数の招待に当たる場合は、そう伝えて何も取り消さないので、ID をもっと長く指定してください。
 
 ### 人のアクセスを終わらせる
 
@@ -740,6 +775,9 @@ unit の形になったあとは次のコマンドを使います。
   - 委任が名指しするメンバーや unit を消すと、委任を外すまで断られます。
   - メンバー自身のノードで `unit-key-create --org acme --unit dev` を実行すると、鍵を作り、その公開鍵を表示します。これをルートのノードの `unit-key-set` に渡します。鍵は組織の鍵と同じように保管され、確認の表示には毎回その変更を、削除は必ず挙げて示します。キーチェーン（`rootKeys: keychain`）なら、署名のたびにあなたの操作を求めます。ファイルに置く場合は、所有者と同じ権限で動くプログラムが求めればそのまま署名するため、コマンドはそう伝え、Linux 以外では `AGENCY_UNIT_KEYS_IN_FILES=1` を設定しない限り断ります。
   - その後 `unit-apply --org acme --unit dev --file changes.json` で、`dev` の下の変更の一覧をその鍵で署名し、ルートのノードに送ります。ファイルの形式は `org-apply` と同じです。ルートのノードは印を付けて送り出し、その側では組織の鍵も確認も使いません。ルートのノードに新しい版があれば、あなたのノードはそれを取り込み、変更を 1 回だけ署名し直します。古いリリースのルートのノードは、受け付けないと答えます。
+  - **unit をエージェントへ委任する**（エージェントへの委任。その unit のエージェントが、毎回あなたの確認なしで署名します）。ルートのノードで `unit-key-set --org acme --unit dev --agent scout --public-key <鍵>` を実行すると、`--reach-units`、`--reach-agents`、`--reach-externals` で範囲を絞らない限り、unit 全体（その下の unit とエージェント）を渡します。`--until` で期限を、`--per-hour` と `--per-day` で鍵が署名できる版の数（既定は 6 と 50）を、`--removals-per-version` と `--removals-per-hour` で削除できる数（既定は 0）を、`--budget-ceiling-usd` で週次予算をどこまで引き上げられるかを定め、`--under` で上の委任から引き継がせます。人や署名に使うブラウザとアプリに鍵を与える変更、委任を設定する変更は、エージェントの鍵では印を付けず、あなたが署名するまでノードが保留します。
+  - エージェントが動く場所では、`unit-key-create --org acme --unit dev --agent scout` がそのアカウントだけが読めるファイル（`$XDG_CONFIG_HOME/agency/agent-keys/`、git の作業ツリーの中には作りません）に鍵を作り、上のコマンドに渡す公開鍵を表示します。その OS アカウントのどのプロセスもファイルを使えるので、鍵を持つエージェントごとに別のアカウントで動かしてください。`unit-apply --org acme --unit dev --agent scout --key-file <ファイル> --file changes.json [--note "<リクエストした人の言葉>"]` は、`dev` の下の変更の一覧をそのエージェントとして署名してルートのノードに送ります。ルートのノードは印を付けるか、所有者の確認待ちとして保留したと答えます。
+  - **引き戻し。** ルートのノードで `unit-take-back --org acme --unit dev [--version <n>]` を実行すると、鍵が変更できるものすべてを版 `n`（既定は、その unit の鍵が最後に署名した版の 1 つ前）に戻すと何が起きるかを示し、組織の鍵で署名して、同じ手順で `dev` とその下のすべての委任の鍵を停止します。再開は `unit-key-resume` です。`unit-key-suspend` だけなら、版を作らずに印を付けるのをやめます。ルートのノードで実行した `agent-key revoke` は、鍵がその許可と同じ委任も停止します。別のノードで実行した場合は、ルートのノードが停止または削除するまで委任が続くと表示します。
 - `dept-add`、`dept-set`、`dept-remove`、`team-add`、`team-dept`、`team-set`、`team-move`、`team-plan`、`team-remove` は、どちらの形でもそのまま使えます。unit の形では、チームを別のチームの下に置けます（`team-dept --dept <チームの id>`）。
 - `org-apply --org acme --file changes.json` は、あとの組織替えのために、変更の一覧を 1 つの版として適用します。全部か、何もしないかのどちらかで、組織が断る変更が 1 つでもあれば何も書きません。ファイルは JSON で、書かなかった項目はそのままになり、`null` で空にできます（新しい unit とエージェントには `label` が要ります。unit の `node` は、`unit-set --node` と同じく、その unit をそのノードが動かすチームにし、`null` でチームでなくします。すでにノードにあるチームは `team-move` で動かします）。
 
@@ -1001,6 +1039,8 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
    ```
 
    `--days` を渡さなければ 90 日有効です（最大 365 日）。チームの `people` がメンバーに与えている名前は断られます。鍵は人にはなりません。
+
+   `--from` に、エージェントのマシンが呼び出すときのアドレス（`203.0.113.7`）かネットワーク（`203.0.113.0/24`）を渡すと（複数あればその数だけ渡します）、鍵はそこからしか使えません。ファイルを写してほかの場所で使っても断られます。`--from` がなければ、どこからでも使えます。渡すアドレスは、`agency agent-key list` が示す、その鍵を最後に使ったアドレスです。
 3. **エージェントの MCP の設定**に鍵を書き、エージェントが別のマシンにいるときはノードの URL も書きます。
 
    ```json
@@ -1033,7 +1073,7 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
   - `talkSettings` に答えない古いハーネスは不合格になります。その `config.json` の行は、答えるまで `not here` になります。ここで読んだとおりにハーネスがファイルを読むと確かめる手段がないからです。
   
   固定する値は、このノードが信頼する組織の鍵と、チームの所有者・組織・チームです。`custody` は `["hardware"]` のままにします。
-- **ガード：** ハーネスがフックを入れる Claude Code の各 `settings.json`（`claudeConfigDirs`、または `SCRUM_SETTINGS`）で、ハーネスの PreToolUse フックが `Edit`、`Write`、`MultiEdit`、`NotebookEdit` を挙げていること。
+- **ガード：** ハーネスがフックを入れる Claude Code の各 `settings.json`（チームの runtime の環境にある `CLAUDE_CONFIG_DIR`、つまりメンバーが動かす Claude Code のディレクトリの `settings.json`。なければ `SCRUM_SETTINGS`、それもなければ `claudeConfigDirs`）。場所は runtime の答えからは決めず、失敗したときは見たファイルを示すで、ハーネスの PreToolUse フックが `Edit`、`Write`、`MultiEdit`、`NotebookEdit` を挙げていること。
 - **ハーネスのパッケージ：** すべてのメッセージを確かめる場所です。中のファイルとディレクトリがすべてノードを動かす OS アカウントの所有で、グループやほかの人が書き込めないこと。umask が 002 のマシンでは、クローンしたばかりのものはこれに不合格になるので、`chmod -R go-w` してください。パッケージの外へのリンクはたどり、その先のディレクトリも中まで調べます。
 - **上のディレクトリ：** ハーネスのパッケージ、状態ディレクトリ、このノードのデータディレクトリの上にあるディレクトリを、設定どおりのパスとリンクをたどった先のパスの両方で `/` まで調べます。どれもノードを動かす OS アカウントか root の所有で、スティッキービットがない限り（`/tmp` にはあります）グループやほかの人が書き込めないこと。書き込める人は、別のディレクトリと入れ替えられるからです。
 - **権限：** このノードのデータディレクトリ、ハーネスの状態ディレクトリ、`talk/`、ソケットのディレクトリは 0700、`config.json` とソケットは 0600（それより厳しくてもよく、グループやほかの人のビットがあるときだけ不合格）で、どれもノードを動かす OS アカウントの所有であること。リンクはたどり、リンク先で判断します。まだ作られていない `talk/` や、ランタイムが常駐していないときのソケットは、不合格にせずそう伝えます。

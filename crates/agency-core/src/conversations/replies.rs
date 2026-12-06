@@ -23,11 +23,11 @@ pub struct ReplyRead {
 }
 
 /// Every reply kept for this node's account, in every team of every org it is a member of, oldest first.
-pub fn replies_for(node: &Node) -> Vec<ReplyRead> {
+pub fn replies_for(node: &Node) -> crate::error::Result<Vec<ReplyRead>> {
     let account = node.account();
     let mut replies: Vec<ReplyRead> = node
         .store()
-        .orgs()
+        .read_orgs()?
         .into_iter()
         .filter_map(|doc| {
             let member = doc.body.member(&account)?.id.clone();
@@ -43,7 +43,7 @@ pub fn replies_for(node: &Node) -> Vec<ReplyRead> {
         })
         .collect();
     replies.sort_by_key(|reply| clock::parse(&reply.at));
-    replies
+    Ok(replies)
 }
 
 fn of_team(node: &Node, org: &Id, team: &Id, member: &Id) -> Vec<ReplyRead> {

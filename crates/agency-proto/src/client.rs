@@ -301,6 +301,11 @@ pub enum SnapshotSource {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         error: Option<String>,
+        /// Why that read failed, as a code (docs/protocol.md, "Reason codes"): a client says it in its viewer's
+        /// language and draws no `error` when it has one. Left out with no `error`, and by a node that gives none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        error_code: Option<crate::reason::ReasonCode>,
     },
 }
 
@@ -639,6 +644,9 @@ pub enum PushEvent {
     /// A team's node has not answered this node for 24 hours, or answers again after a notice of that. The notice
     /// names the org and the team by id, how many teams wait on the node, and never what the node said.
     TeamNode,
+    /// An agent's key signed a version of the org that the root's node took (`GET /api/orgs/<org>/history?by=agent`
+    /// lists them): the owner is told, in words the node wrote from the difference and never in the agent's.
+    Unit,
 }
 
 /// What a token gets when it names no kinds (what a token got before kinds existed).

@@ -46,7 +46,7 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
     /// What copying this entry puts on the pasteboard: the words as they were written, with nothing added. A reply the agent's harness held back has no words.
     public var copyText: String? {
         switch content {
-        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _)): text
+        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _, _)): text
         case .item(.held): nil
         case .kept(let pending): pending.text
         }
@@ -187,6 +187,9 @@ public final class ConversationStore {
         (answer?.entries ?? []).map { ThreadEntry(content: .item($0)) } + keptMessages.map { ThreadEntry(content: .kept($0)) }
     }
 
+    /// The id of the newest entry the node holds, which a read mark names (never a message that is only kept on this device: the node does not have it).
+    public var newestHeldEntryID: String? { answer?.entries.last?.id }
+
     /// How many of the newest entries show before the owner asks for the earlier ones.
     public static let shownAtFirst = 8
 
@@ -219,7 +222,7 @@ public final class ConversationStore {
             case .delivered:
                 let isAnswered = (answer?.entries ?? []).contains { entry in
                     switch entry {
-                    case .reply(_, _, _, let answered), .held(_, _, let answered): answered.contains(id)
+                    case .reply(_, _, _, let answered, _), .held(_, _, let answered): answered.contains(id)
                     case .message: false
                     }
                 }
@@ -231,6 +234,7 @@ public final class ConversationStore {
     }
 
     private func keptLine(_ pending: PendingMessage) -> String {
+        if let failure = pending.failure, failure.isUnreachable { return Ja.Talk.Kept.unreachable }
         if let failure = pending.failure, failure.isFinal { return Ja.Talk.Kept.failed(failure.reason) }
         guard pending.failure != nil || pending.nextAttemptAt != nil else { return Ja.Talk.Kept.sending }
         let seconds = pending.nextAttemptAt.map { WireNumber.rounded($0.timeIntervalSince(now()), .up) } ?? 0

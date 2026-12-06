@@ -10,7 +10,7 @@ const ANDROID = join(process.cwd(), '../android/inbox/src/main/resources/agency/
 describe.each(['en', 'ja'] as const)('the words of a result that could not be confirmed, in %s', (locale) => {
   it('are the Android app’s', () => {
     const android = JSON.parse(readFileSync(join(ANDROID, `${locale}.json`), 'utf8')) as Record<string, string>
-    expect(android['decided.unexpected']).toBeDefined()
-    expect(android['decided.unexpected']).toBe(catalogOf(locale).desk.inbox.decided.unconfirmed)
+    expect(android['decided.unconfirmed']).toBeDefined()
+    expect(android['decided.unconfirmed']).toBe(catalogOf(locale).desk.inbox.decided.unconfirmed)
   })
 })

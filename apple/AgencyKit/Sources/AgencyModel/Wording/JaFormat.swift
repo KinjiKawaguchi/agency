@@ -26,6 +26,16 @@ public enum JaFormat {
         formatter("M月d日 H:mm", timeZone).string(from: date)
     }
 
+    /// The time left until `date`, in its two largest parts, as the web's `remaining` says it: `2 日 5 時間` from a day on, else `5 時間 30 分`, and `1 分` for less than a minute that is left.
+    public static func remaining(until date: Date, now: Date) -> String {
+        let left = max(0, date.timeIntervalSince(now))
+        let (bigSize, bigUnit, smallSize, smallUnit) = left >= 86_400 ? (86_400.0, "日", 3_600.0, "時間") : (3_600.0, "時間", 60.0, "分")
+        let big = WireNumber.rounded(left / bigSize, .down)
+        let small = WireNumber.rounded(left.truncatingRemainder(dividingBy: bigSize) / smallSize, .down)
+        let parts = [big > 0 ? "\(big) \(bigUnit)" : nil, small > 0 ? "\(small) \(smallUnit)" : nil].compactMap { $0 }
+        return parts.isEmpty ? "\(left > 0 ? 1 : 0) 分" : parts.joined(separator: " ")
+    }
+
     /// `15:00`: the time of day, as the web's clock says it.
     public static func clock(_ date: Date, in timeZone: TimeZone = .current) -> String {
         formatter("H:mm", timeZone).string(from: date)

@@ -64,6 +64,12 @@ class DecisionSubmissionTest {
         }
     }
 
+    @Test fun theWaitTheNodeAskedForReachesTheReply() {
+        for (seconds in listOf(30L, 0L, 3600L, null)) {
+            assertEquals(seconds.toString(), seconds, node { NodeResponse(503, "", seconds) }.sendDecision(input).retryAfterSeconds)
+        }
+    }
+
     @Test fun everySuccessfulStatusIsPreservedWithoutRequiringAnOutcomeBody() {
         for (status in listOf(200, 201, 202, 204, 299)) {
             assertEquals(status, node { NodeResponse(status, "") }.sendDecision(input).status)

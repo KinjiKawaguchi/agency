@@ -78,12 +78,12 @@ class ACaseIsInExactlyOneShare(unittest.TestCase):
     def test_a_case_written_outside_the_gate_is_found(self) -> None:
         text = SCRIPT.read_text()
         self.assertEqual(len(ungated(text + '\nfresh_root; run\n')), 1)
-        self.assertEqual(len(ungated(text + '\nbroken "x" sbom.yml "s|a|b|" "y"\n')), 1)
+        self.assertEqual(len(ungated(text + '\nbroken "x" release-sbom.yml "s|a|b|" "y"\n')), 1)
         self.assertEqual(len(ungated(text + '\n[ "$status" -eq 0 ] || fail "x"\n')), 1)
 
     def test_a_case_added_inside_the_gate_is_counted_and_in_one_share_only(self) -> None:
         text = SCRIPT.read_text()
-        added = text.replace('\nwait\n', '\nif mine; then\n  fresh_root; run\nfi\nspawn broken "x" sbom.yml "s|a|b|" "y"\nwait\n', 1)
+        added = text.replace('\nwait\n', '\nif mine; then\n  fresh_root; run\nfi\nspawn broken "x" release-sbom.yml "s|a|b|" "y"\nwait\n', 1)
         self.assertNotEqual(added, text)
         self.assertEqual(ungated(added), [])
         copy = ROOT / 'scripts' / 'test' / f'.release-workflow-added-{os.getpid()}.sh'

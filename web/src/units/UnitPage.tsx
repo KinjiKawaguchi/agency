@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from 'react'
 import type { OrgChart } from '../api/clientApi'
 import { useI18n } from '../i18n'
 import { Skeleton } from '../shared/Skeleton'
-import { TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
+import { HEAD_ACTIONS, TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
 import { UNIT_TABS, type UnitTab } from './unitTabs'
 import './units.css'
 import '../i18n/areas/orgUnits'
@@ -16,6 +16,15 @@ interface Props {
   tab: UnitTab
   /** The assignee the address narrows the tasks to, if any. */
   assignee?: string | undefined
+  /** The task the address asks the tasks tab to open, and the page of a member that asked for it. */
+  asked?: AskedTask | undefined
+}
+
+/** `?task=` (a task's key), `?heldBy=` (the member who holds it, whose page asked for it) and `?via=` (the unit that page was opened from). */
+export interface AskedTask {
+  task: string | undefined
+  heldBy: string | undefined
+  via: string | undefined
 }
 
 const everyone = (): TabAccess => 'available'
@@ -43,7 +52,7 @@ function useTabs(props: TabProps): { shown: readonly UnitTab[]; isReading: boole
  * The page of one unit, the right side of the org screen: its name, its head, and the tabs of what the unit has. Each tab is an empty frame until the
  * slice of the screen that fills it (state, tasks, budget, goal, results), so the page never shows a value the node has not given.
  */
-export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
+export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const text = t.orgUnits.page
@@ -55,6 +64,8 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
     if (isHidden) void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab: first }, replace: true })
   }, [isHidden, navigate, unit, org, first])
   const shown = chart.units.find((one) => one.id === unit)
+  const asker = asked?.heldBy === undefined ? undefined : chart.members.find((one) => one.id === asked.heldBy)
+  const opening = asked?.task === undefined || asker === undefined ? undefined : { task: asked.task, back: { label: asker.label, go: () => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: asked.via }, search: { person: asker.id } }) } }
   if (shown === undefined) {
     return (
       <div className="unit-page">
@@ -82,13 +93,22 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
           <Skeleton kind="short" />
         </div>
       ) : (
-        <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
-          {tabs.map((one) => (
-            <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
-              {text.tabs[one]}
-            </Link>
-          ))}
-        </nav>
+        <div className="unit-tabbar">
+          <nav className="unit-tabs" aria-label={text.tabsLabel(shown.label)}>
+            {tabs.map((one) => (
+              <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
+                {text.tabs[one]}
+              </Link>
+            ))}
+          </nav>
+          <div className="unit-actions" role="group" aria-label={text.actionsLabel(shown.label)}>
+            <Suspense fallback={null}>
+              {HEAD_ACTIONS.filter((one) => tabs.includes(one.tab)).map(({ tab: owner, view: Action }) => (
+                <Action key={owner} org={org} chart={chart} unit={unit} />
+              ))}
+            </Suspense>
+          </div>
+        </div>
       )}
       <div className="unit-frame" role="region" aria-label={text.tabs[tab]}>
         {View === undefined ? null : (
@@ -98,6 +118,7 @@ export function UnitPage({ org, chart, unit, tab, assignee }: Props) {
               chart={chart}
               unit={unit}
               assignee={assignee}
+              opening={tab === 'tasks' ? opening : undefined}
               onAssignee={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit }, search: { tab, ...(next === undefined ? {} : { assignee: next }) }, replace: true })}
             />
           </Suspense>

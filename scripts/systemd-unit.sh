@@ -6,7 +6,9 @@
 # The unit runs with the PATH of the shell that runs this script, so the team runtime finds the same
 # tools as your terminal does (a systemd user service otherwise gets a short default PATH). What it prints
 # at start and a crash go to <data directory>/logs/serve.log; the node's own log is
-# <data directory>/logs/node.jsonl. This script only writes the file; docs/install.md says how to
+# <data directory>/logs/node.jsonl. The unit holds the node and everything it starts (team runtimes and
+# plugins) to 4096 tasks (TasksMax), the one bound on the number of processes: a plugin's command has none
+# of its own. This script only writes the file; docs/install.md says how to
 # load it (`systemctl --user enable --now <unit name>`) and how to keep it running after you log out.
 set -euo pipefail
 
@@ -69,6 +71,7 @@ trap 'rm -f "$temporary"' EXIT
   echo "Environment=$(assignment "PATH=$PATH")"
   echo "Restart=always"
   echo "RestartSec=10"
+  echo "TasksMax=4096"
   echo "StandardOutput=append:$(specifiers "$log")"
   echo "StandardError=append:$(specifiers "$log")"
   echo

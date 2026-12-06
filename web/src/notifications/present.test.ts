@@ -94,9 +94,9 @@ describe('where a notice leads', () => {
     expect(targetOf(e('request', 'request:acme/app/r-1/x'))).toEqual({ to: '/desk', item: 'acme:app:r-1/x' })
   })
 
-  it('leads a participant who waits and a blocked item to the participants and work, a device to the devices, a decision to the desk', () => {
-    expect(targetOf(e('participant', `participant:acme/app/${sampleTeamView.people[1]!.id}`))).toEqual({ to: '/people' })
-    expect(targetOf(e('blocked', `blocked:acme/app/${blockedItem.ref}`))).toEqual({ to: '/people' })
+  it('leads a participant who waits and a blocked item to the Status tab of their team’s unit, a device to the devices, a decision to the desk', () => {
+    expect(targetOf(e('participant', `participant:acme/app/${sampleTeamView.people[1]!.id}`))).toEqual({ to: '/org', org: 'acme', unit: 'app' })
+    expect(targetOf(e('blocked', `blocked:acme/app/${blockedItem.ref}`))).toEqual({ to: '/org', org: 'acme', unit: 'app' })
     expect(targetOf(e('device', 'device:k1'))).toEqual({ to: '/devices' })
     expect(targetOf(e('decision', 'decision:d1:refused'))).toEqual({ to: '/desk' })
   })

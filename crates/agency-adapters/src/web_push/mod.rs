@@ -6,9 +6,10 @@ mod ece;
 mod network;
 mod vapid;
 
+use crate::public_address::{direct, system_lookup};
 use crate::push_facts::recovery_facts;
 use agency_core::config::WebPushConfig;
-use agency_core::notice::{recovery_text, root_change_text, shortened};
+use agency_core::notice::{recovery_text, root_change_text, shortened, unit_text};
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_core::web_push::{check_endpoint, WebSubscription};
@@ -39,19 +40,22 @@ pub struct WebPush {
     is_open_for_tests: bool,
 }
 
-/// The HTTP client of the node: `https` only, no redirect, names resolved to public addresses only. A test
-/// that needs a local server to stand for a push service asks for one with none of the last and the first.
-fn client(is_open_for_tests: bool) -> Result<reqwest::Client, String> {
-    let builder = reqwest::Client::builder()
+/// The HTTP client of the node, from `builder`: no redirect and no proxy (`public_address::direct`), `https` only,
+/// names resolved to public addresses only. A test that needs a local server to stand for a push service asks for one
+/// with none of the last two.
+fn client(
+    builder: reqwest::ClientBuilder,
+    is_open_for_tests: bool,
+) -> Result<reqwest::Client, String> {
+    let builder = direct(builder)
         .user_agent(crate::USER_AGENT)
-        .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(10));
     let builder = if is_open_for_tests {
         builder
     } else {
         builder
             .https_only(true)
-            .dns_resolver(Arc::new(network::PublicOnly))
+            .dns_resolver(Arc::new(network::PublicOnly::new(system_lookup())))
     };
     builder.build().map_err(|error| error.to_string())
 }
@@ -85,7 +89,7 @@ impl WebPush {
         clock: Arc<dyn Clock>,
     ) -> Result<Self, String> {
         Ok(Self {
-            http: client(false)?,
+            http: client(reqwest::Client::builder(), false)?,
             vapid: Vapid::load_or_create(key_path)?,
             subject: config.subject.clone().unwrap_or(default_subject),
             extra_hosts: config.extra_hosts.clone(),
@@ -97,7 +101,7 @@ impl WebPush {
     #[cfg(test)]
     fn for_tests(clock: Arc<dyn Clock>) -> Self {
         Self {
-            http: client(true).unwrap(),
+            http: client(reqwest::Client::builder(), true).unwrap(),
             vapid: Vapid::new(p256::SecretKey::from_slice(&[5u8; 32]).unwrap()),
             subject: "mailto:ops@acme.example".to_owned(),
             extra_hosts: vec![],
@@ -207,6 +211,27 @@ pub fn payload(notice: &Notice) -> Value {
             ),
             json!({ "detail": label.as_deref().map(cut) }),
         ),
+        NoticeKind::Unit {
+            org,
+            unit,
+            agent,
+            label,
+            what,
+            is_removal,
+        } => {
+            let (title, body) = unit_text(
+                org,
+                unit,
+                agent,
+                label.as_deref(),
+                what.as_deref(),
+                *is_removal,
+            );
+            (
+                crate::push_facts::unit_facts(org, unit, agent, *is_removal),
+                json!({ "title": cut(&title), "body": cut(&body) }),
+            )
+        }
         NoticeKind::TeamNode {
             org,
             team,

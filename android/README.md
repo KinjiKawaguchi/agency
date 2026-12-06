@@ -19,5 +19,6 @@ The root README stays a stable index; feature-specific contracts live with their
 - [Client API, conversations, sign-in and signing](client.md)
 - [Build and CI checks](build-and-ci.md)
 - [Compose inbox and decision screens](inbox.md)
+- [Organization tree](organization.md)
 - [Application host](app/README.md)
 - [16 KB protocol probe](protocol-probe/README.md)

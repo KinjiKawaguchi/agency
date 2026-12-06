@@ -12,7 +12,7 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 # The checks that chose their own paths before pr.yml picked them. A pull request runs them only through pr.yml now.
 CALLABLE = (
     'android-client.yml', 'android-inbox.yml', 'android-protocol.yml', 'desktop-prototype.yml', 'desktop-windows-installer.yml',
-    'mutation-rust.yml', 'mutation-web.yml', 'proto-kani.yml', 'tla-model.yml',
+    'mutation-rust.yml', 'mutation-web.yml', 'mutation-python.yml', 'proto-kani.yml', 'tla-model.yml',
 )
 
 
@@ -38,11 +38,11 @@ class CalledWorkflowsTest(unittest.TestCase):
                 self.assertNotIn('pull_request', triggers(load(name)))
 
     def test_the_workflows_that_listen_to_pull_requests_are_these(self) -> None:
-        # pr.yml runs the checks pr-result stands for. The others check something else and keep their own event: the criteria of the issue, the
+        # pr.yml runs the checks pr-result stands for, and pr-advisory.yml the ones that report beside it. The others check something else and keep their own event: the criteria of the issue, the
         # report of reversals and labels, the dry runs of the release builds on their own paths, and the go of Renovate's pull requests. A new listener is a decision made here.
         listeners = {path.name for path in WORKFLOWS.glob('*.yml') if 'pull_request' in triggers(load(path.name)) or 'pull_request_target' in triggers(load(path.name))}
         self.assertEqual(listeners, {
-            'pr.yml', 'criteria.yml', 'pr-changes.yml', 'release.yml', 'sbom.yml', 'android-release.yml', 'desktop-release.yml', 'renovate-go.yml',
+            'pr.yml', 'pr-advisory.yml', 'criteria.yml', 'pr-changes.yml', 'release.yml', 'release-sbom.yml', 'release-android.yml', 'release-desktop.yml', 'renovate-go.yml',
         })
 
     def test_each_names_itself_in_its_concurrency_group(self) -> None:
@@ -54,7 +54,7 @@ class CalledWorkflowsTest(unittest.TestCase):
 
     def test_a_mutation_check_cannot_be_run_by_hand(self) -> None:
         # It judges the lines a pull request changes against its base branch: a run by hand has neither.
-        for name in ('mutation-rust.yml', 'mutation-web.yml'):
+        for name in ('mutation-rust.yml', 'mutation-web.yml', 'mutation-python.yml'):
             with self.subTest(name):
                 self.assertNotIn('workflow_dispatch', triggers(load(name)))
 

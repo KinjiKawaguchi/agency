@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/v0.8.0...v0.9.0) (2026-12-06)
+
+
+### Features
+
+* **ci:** measure the checks of the last merged pull requests by step ([#2718](https://github.com/KinjiKawaguchi/agency/issues/2718)) ([beb4282](https://github.com/KinjiKawaguchi/agency/commit/beb4282ba9e452baecf604d5cdba9471261373e5))
+* **core:** hold a value after a credential's name, and encoded tokens ([#2650](https://github.com/KinjiKawaguchi/agency/issues/2650)) ([cdb3e09](https://github.com/KinjiKawaguchi/agency/commit/cdb3e0924c6e230779219f2c1870c66f2495326b))
+* **node:** an agent key's grant may name where it takes calls from ([#2726](https://github.com/KinjiKawaguchi/agency/issues/2726)) ([775bf75](https://github.com/KinjiKawaguchi/agency/commit/775bf754a3e07668d44870a89e383667fd39c8f0))
+* **web:** the owner sets, changes and takes out a unit's target ([#1954](https://github.com/KinjiKawaguchi/agency/issues/1954)) ([14c3173](https://github.com/KinjiKawaguchi/agency/commit/14c31730dbe0b81bc57b295c81ba0fb22f1a6917))
+
+
+### Bug fixes
+
+* **apple:** do not send a kept decision the node would refuse for age ([#2366](https://github.com/KinjiKawaguchi/agency/issues/2366)) ([5d15985](https://github.com/KinjiKawaguchi/agency/commit/5d15985a76e51982e7a97d8f58d6cc40d73ace70))
+* **ci:** fetch a release's tag before its Debian package is made ([#2702](https://github.com/KinjiKawaguchi/agency/issues/2702)) ([d36c0da](https://github.com/KinjiKawaguchi/agency/commit/d36c0dabea8b0c9df57c3f81735b3f55734e4266))
+* **node:** a team no node runs answers 404 on its view, not 503 ([#2741](https://github.com/KinjiKawaguchi/agency/issues/2741)) ([b9e6bd2](https://github.com/KinjiKawaguchi/agency/commit/b9e6bd29c889fc521199f502cf5d5ec391b18a7c))
+* **node:** let the test issuer keep its rustls provider after rustls 0.23.48 ([#2679](https://github.com/KinjiKawaguchi/agency/issues/2679)) ([5f38b6d](https://github.com/KinjiKawaguchi/agency/commit/5f38b6d9eb2f2b34080cd1f0e88289883c3892e0))
+* **web:** add a browser to the orgs of the account that lack it ([#2740](https://github.com/KinjiKawaguchi/agency/issues/2740)) ([0c5a7c8](https://github.com/KinjiKawaguchi/agency/commit/0c5a7c836a8b7d317bdfd7e53fb8d786146fa7d1))
+* **web:** say once that no request matches the inbox's conditions ([#2747](https://github.com/KinjiKawaguchi/agency/issues/2747)) ([da95b02](https://github.com/KinjiKawaguchi/agency/commit/da95b02a33fd6f82bf2c60544bf20405721d2695))
+
+
+### Refactoring
+
+* **apple:** a web-only words change does not fail Apple tests ([#2070](https://github.com/KinjiKawaguchi/agency/issues/2070)) ([fe1c16b](https://github.com/KinjiKawaguchi/agency/commit/fe1c16b4fc315a5b4eb32dc62d501a00d282dacf))
+
 ## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/v0.7.0...v0.8.0) (2026-12-06)
 
 

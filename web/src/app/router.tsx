@@ -1,4 +1,3 @@
-import { OUTCOMES_PERIODS } from '../units/tabs/results/useOutcomesAccess'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from './steps'
 import { PERIODS } from '../evaluation/periods'
@@ -16,16 +15,11 @@ import { lazyPage } from './lazyPage'
 
 // The desk is what a person opens first, and what a hosted member has; the other pages, the devices included, are fetched when they are opened.
 const SettingsPage = lazyPage(() => import('../settings/SettingsPage').then((page) => ({ default: page.SettingsPage })))
-const OverviewPage = lazyPage(() => import('../overview/OverviewPage').then((page) => ({ default: page.OverviewPage })))
-const PeoplePage = lazyPage(() => import('../people/PeoplePage').then((page) => ({ default: page.PeoplePage })))
-const CostsPage = lazyPage(() => import('../costs/CostsPage').then((page) => ({ default: page.CostsPage })))
 const EvaluationPage = lazyPage(() => import('../evaluation/EvaluationPage').then((page) => ({ default: page.EvaluationPage })))
-const OutcomesPage = lazyPage(() => import('../outcomes/OutcomesPage').then((page) => ({ default: page.OutcomesPage })))
 const OrgPage = lazyPage(() => import('../units/UnitsPage').then((page) => ({ default: page.UnitsPage })))
-const TicketsPage = lazyPage(() => import('../tickets/TicketsPage').then((page) => ({ default: page.TicketsPage })))
 const TalkPage = lazyPage(() => import('../talk/TalkPage').then((page) => ({ default: page.TalkPage })))
 const ConversationPage = lazyPage(() => import('../talk/ConversationPage').then((page) => ({ default: page.ConversationPage })))
-const LivePage = lazyPage(() => import('../live/LivePage').then((page) => ({ default: page.LivePage })))
+const OldPageAddress = lazyPage(() => import('../units/OldPageAddress').then((page) => ({ default: page.OldPageAddress })))
 const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
@@ -102,13 +96,10 @@ const deskRoute = createRoute({
   },
 })
 
-const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/overview', component: OverviewPage })
-
-const peopleRoute = createRoute({ getParentRoute: () => rootRoute, path: '/people', component: PeoplePage })
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
 // The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter; both are read as the page reads them (units/UnitsPage.tsx), which is loaded with the page and not with the first script. `unit`, `team` and `org` as search parameters are the old chart's: an address that has them is sent to the unit's page.
-const orgSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown; assignee?: unknown; unit?: unknown; team?: unknown } => search
+const orgSearch = (search: Record<string, unknown>): { org?: unknown; tab?: unknown; person?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown; unit?: unknown; team?: unknown } => search
 
 /** The page address of an old address's org and unit: the unit of a team of the old chart is the unit of the same id. */
 const addressOf = (search: { org?: unknown; tab?: unknown; person?: unknown; unit?: unknown; team?: unknown }, unit: string | undefined): { params: { org?: string; unit?: string }; search: { tab?: string; person?: string } } => {
@@ -128,9 +119,9 @@ const orgRoute = createRoute({
     throw redirect({ to: '/org/{-$org}/{-$unit}', ...addressOf(search, params.unit), replace: true })
   },
   component: function OrgRoute() {
-    const { tab, person, assignee, unit: legacyUnit, team: legacyTeam } = orgRoute.useSearch()
+    const { tab, person, assignee, task, heldBy, via, unit: legacyUnit, team: legacyTeam } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
-    return <OrgPage org={org} unit={unit} tab={tab} person={person} assignee={assignee} legacyUnit={nonEmpty(legacyUnit) ?? nonEmpty(legacyTeam)} />
+    return <OrgPage org={org} unit={unit} tab={tab} person={person} assignee={assignee} task={task} heldBy={heldBy} via={via} legacyUnit={nonEmpty(legacyUnit) ?? nonEmpty(legacyTeam)} />
   },
 })
 // /units/<unit>?org= is an address of the org screen that is kept: it opens the same page.
@@ -145,7 +136,6 @@ const unitsRoute = createRoute({
     throw redirect({ to: '/org/{-$org}/{-$unit}', params: address.params, search: address.search, replace: true })
   },
 })
-const costsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/costs', component: CostsPage })
 
 const evaluationRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -161,30 +151,28 @@ const evaluationRoute = createRoute({
   },
 })
 
-const outcomesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/outcomes',
-  validateSearch: (search: Record<string, unknown>): { org?: string; days?: number } => ({
-    ...(nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-    ...(OUTCOMES_PERIODS.find((one) => one === Number(search.days)) === undefined ? {} : { days: Number(search.days) }),
-  }),
-  component: function OutcomesRoute() {
-    const { org, days } = outcomesRoute.useSearch()
-    const navigate = outcomesRoute.useNavigate()
-    return <OutcomesPage org={org} days={days} onChange={(next) => void navigate({ search: next, replace: true })} />
-  },
-})
-
-const ticketsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/tickets',
-  validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
-  component: function TicketsRoute() {
-    const { org } = ticketsRoute.useSearch()
-    const navigate = ticketsRoute.useNavigate()
-    return <TicketsPage org={org} onChange={(next) => void navigate({ search: { org: next }, replace: true })} />
-  },
-})
+/**
+ * The pages the unit page took over (#2168, #2169): each old address opens the tab of the org's top unit that has what the page had. `?org=` keeps its org; the rest of an old
+ * address (the results page's `days`) names nothing the tab has.
+ */
+const oldPage = (path: '/overview' | '/people' | '/live' | '/tickets' | '/outcomes' | '/costs', tab: 'state' | 'tasks' | 'results' | 'budget') => {
+  const route = createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    validateSearch: (search: Record<string, unknown>): { org?: string } => (nonEmpty(search.org) === undefined ? {} : { org: nonEmpty(search.org) }),
+    component: function OldPage() {
+      const { org } = route.useSearch()
+      return <OldPageAddress org={org} tab={tab} />
+    },
+  })
+  return route
+}
+const overviewRoute = oldPage('/overview', 'state')
+const peopleRoute = oldPage('/people', 'state')
+const liveRoute = oldPage('/live', 'state')
+const ticketsRoute = oldPage('/tickets', 'tasks')
+const outcomesRoute = oldPage('/outcomes', 'results')
+const costsRoute = oldPage('/costs', 'budget')
 
 const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
 /** The list alone: what stands beside it is chosen by the conversation route below, so the list keeps what was typed in its search as a conversation is opened. */
@@ -198,8 +186,6 @@ const conversationRoute = createRoute({
     return <ConversationPage org={org} team={team} talkWith={talkWith} />
   },
 })
-
-const liveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/live', component: LivePage })
 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,

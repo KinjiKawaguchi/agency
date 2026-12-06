@@ -24,12 +24,19 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build', 'mutation-python')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
 # generated words are checked against the web's whenever the desktop changes.
 IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
+
+# Areas that a path selects besides the areas of the first rule that matches it (RULES): (the paths, the areas, why). The mutants of the Python scripts judge the changed
+# lines of any script that a rule above gave to its own areas, so they cannot be one more area of each of those rules.
+ALSO_RULES = (
+    (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
+     'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+)
 
 # What marks a line of code that only macOS compiles. The sources are held to MACOS_CODE below by test_pick_checks.py, which reads them for this.
 MACOS_MARKER = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"')
@@ -65,10 +72,12 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen')
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
+    # The steps of the Apple build are an action of their own that only apple-build.yml calls: they come before the rule for the shared steps below, which runs everything.
+    (('.github/actions/build-apple-app/**',), ('apple-build', 'workflows', 'repo'), 'the steps of the Apple build: it runs, and is linted'),
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
     (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
@@ -82,8 +91,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
     (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
+    (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
     (('.github/actionlint.yaml', '.github/zizmor.yml', '.github/actionlint/**'), ('workflows',), 'the settings of the workflow linters'),
     (('.github/**',), ('repo',), 'repository settings'),
@@ -115,7 +126,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/agency-proto/**',), ('rust', 'mutation', 'proofs', 'desktop', 'android-protocol') + CLIENTS,
      'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)'),
     (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'proofs', 'android-protocol') + CLIENTS, 'the protocol'),
-    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'android', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json',), ('rust', 'repo', 'android-protocol') + CLIENTS, 'the test vectors, which the native protocol library is tested against'),
     (('testdata/vectors-changed.txt',), ('rust', 'repo') + CLIENTS, 'the list of the test vectors that changed'),
     (DESKTOP_READS, ('rust', 'repo', 'desktop') + CLIENTS, 'test data that the tests of every client read, the desktop\'s included'),
@@ -159,18 +170,25 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/**',), ('web',), 'the web client'),
 
     # The clients.
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read'),
-    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'repo'), 'Swift words that the word check reads'),
-    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'web', 'repo'), "Apple words that the word check reads and the web's test of the push alert's words compares"),
-    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'repo'), 'Apple words that the word check reads'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift',), ('apple', 'apple-build', 'desktop', 'repo'), 'Swift words that the desktop client and the word check read, and the apps are built with'),
+    (('apple/AgencyKit/Sources/AgencyModel/Wording/**',), ('apple', 'apple-build', 'repo'), 'Swift words that the word check reads, and the apps are built with'),
+    (('apple/Shared/*.lproj/Localizable.strings',), ('apple', 'apple-build', 'web', 'repo'), "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares"),
+    (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'apple-build', 'repo'), 'Apple words that the word check reads, and the apps are built with'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
-    (('apple/**',), ('apple',), 'the Apple apps and their scripts'),
+    (('apple/AgencyKit/Tests/**', 'apple/scripts/**', 'apple/testflight/**', 'apple/**/*.md'), ('apple',), 'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from'),
+    (('apple/**',), ('apple', 'apple-build'), 'the Apple apps and their scripts; the apps are built from it'),
     (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
     (('android/protocol-probe/**', 'android/protocol/consumer-rules.pro', 'android/tools/native_protocol.py', 'android/tools/native_key.py', 'android/tools/gradle_retry.py'), ('android', 'android-protocol', 'repo'),
      'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
+    (('android/app/src/main/kotlin/agency/android/app/admission/**',), ('android', 'proofs'), 'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for'),
+    (('android/app/src/main/kotlin/agency/android/app/signing/**', 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'), ('android', 'proofs'), 'the authenticated signing lifecycle'),
+    (('android/app/src/main/kotlin/agency/android/app/talk/outbox/**',), ('android', 'proofs'), 'the signed message retention model maps to this store'),
+    (('android/app/src/main/kotlin/agency/android/app/talk/drafts/**',), ('android', 'proofs'), 'the draft lifecycle model maps to this store'),
+    (('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt', 'android/app/src/main/kotlin/agency/android/app/talk/storage/**', 'android/app/src/main/kotlin/agency/android/app/talk/host/**', 'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'), ('android', 'proofs'), 'the disconnect confirmation lifecycle'),
+    (('android/app/src/main/kotlin/agency/android/app/talk/voice/**',), ('android', 'proofs'), 'the voice capture lifecycle'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
     (('desktop/tools/**',), ('desktop', 'desktop-words', 'repo'), "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads"),
@@ -182,7 +200,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Documents and the model of the protocol.
     (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
     (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
-    (('docs/protocol.md',), ('rust', 'web', 'repo'), 'read by Rust tests and by the web test of the age after which a decision is not sent'),
+    (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
@@ -207,11 +225,15 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 COMPILED = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in RULES)
 
 
+COMPILED_ALSO = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in ALSO_RULES)
+
+
 def areas_of(path: str) -> tuple[frozenset[str], str]:
-    """The areas one path selects and why; a path no rule matches selects everything."""
+    """The areas one path selects and why (the first rule's, and the areas of ALSO_RULES it matches); a path no rule matches selects everything."""
     for patterns, areas, why in COMPILED:
         if any(pattern.match(path) for pattern in patterns):
-            return frozenset(areas), why
+            also = {area for patterns, areas, _ in COMPILED_ALSO if any(pattern.match(path) for pattern in patterns) for area in areas}
+            return frozenset(areas) | also, why
     return EVERYTHING, 'no rule names it'
 
 

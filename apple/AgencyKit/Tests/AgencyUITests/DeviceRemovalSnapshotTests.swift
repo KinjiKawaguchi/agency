@@ -48,7 +48,7 @@ struct DeviceRemovalSnapshotTests {
         let states: [(String, RemovalSupport)] = [
             ("device-removal-buttons", support()),
             ("device-removal-states", support(removing: [old], notes: [long: Ja.Devices.Remove.pendingRoot(command: RootChangeNotice.command)])),
-            ("device-removal-failed", support(failures: [old: Ja.Devices.Remove.failed("no such device")])),
+            ("device-removal-failed", support(failures: [old: Ja.Devices.Remove.failed(because: WriteFailure.tail(status: 409, reason: "no such device"))])),
         ]
         for (name, removal) in states {
             for scheme in [ColorScheme.light, .dark] {

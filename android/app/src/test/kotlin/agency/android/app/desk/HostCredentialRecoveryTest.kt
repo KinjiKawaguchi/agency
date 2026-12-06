@@ -7,7 +7,7 @@ import agency.android.app.decisions.*
 import agency.android.app.enrollment.*
 import agency.android.app.signing.*
 import agency.android.client.node.*
-import agency.android.inbox.InboxRead
+import agency.android.client.reading.Reading
 import kotlinx.coroutines.*
 import kotlinx.coroutines.test.*
 import org.junit.After
@@ -45,7 +45,7 @@ class HostCredentialRecoveryTest {
         model.retryCredential()
         advanceUntilIdle()
         assertEquals(0, admission.removals)
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertEquals(fixture.scope.origin, model.state.value.address)
         assertNull(model.state.value.recoveryAddress)
         assertTrue(node.sent.isEmpty())
@@ -56,7 +56,7 @@ class HostCredentialRecoveryTest {
         advanceUntilIdle()
         model.departure.request()
         advanceUntilIdle()
-        assertEquals(DisconnectPrompt.Confirm(DisconnectSnapshot(null)), model.departure.state.value)
+        assertEquals(DisconnectPrompt.Confirm(DisconnectSnapshot(null, emptySet(), emptySet())), model.departure.state.value)
         model.departure.cancel()
         assertEquals(0, admission.removals)
         assertEquals(listOf(fixture.kept), store.entries)
@@ -103,7 +103,7 @@ class HostCredentialRecoveryTest {
         node.onInbox = null
         model.retryCredential()
         advanceUntilIdle()
-        assertTrue(model.state.value.read is InboxRead.Ready)
+        assertTrue(model.state.value.read is Reading.Complete)
         assertNull(model.state.value.recoveryAddress)
         assertEquals(0, admission.removals)
     }

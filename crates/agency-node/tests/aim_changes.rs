@@ -253,6 +253,16 @@ async fn a_request_the_plan_cannot_take_is_refused_at_once_with_its_reason() {
         replaces: None,
     };
     assert_eq!(refused(unknown_team).kind, ErrorKind::NotFound);
+    let clears_in_unknown_team = AimChange::Clear {
+        team: id("nonesuch"),
+        epic: "app#10".into(),
+        kpi: id("activation"),
+    };
+    assert_eq!(
+        refused(clears_in_unknown_team).kind,
+        ErrorKind::NotFound,
+        "a team that is not there is not an aim that is not there"
+    );
     assert_eq!(
         refused(clear("app#10", "activation")).kind,
         ErrorKind::Conflict,
@@ -469,7 +479,7 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
     // A change of another kind is held first: it takes nothing from the places for aims.
     let first = agency_proto::AccountKey::from_seed([0x3f; 32]);
     agency_core::devices::add_device_kept(&alice.node, "Phone first", &first.public(), None, None)
-        .await;
+        .await.unwrap();
     assert_eq!(held_ids(&alice).len(), 1);
     for n in 0..MOST_HELD_AIMS_PER_ORG {
         pending(
@@ -507,7 +517,7 @@ async fn aim_changes_have_a_limit_of_their_own_and_leave_the_other_held_changes_
             None,
             None,
         )
-        .await;
+        .await.unwrap();
         assert_eq!(
             held_ids(&alice).len(),
             MOST_HELD_AIMS_PER_ORG + usize::from(n) + 2,

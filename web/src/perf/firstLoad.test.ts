@@ -6,7 +6,7 @@ import { dirname, join, normalize, relative } from 'node:path'
 // script by an import of the frame, or of another screen, weighs on every page: one feature's hook that imports another's pulled 1.9 kB
 // into it once. The folders of the screens that load on demand may put into the first load only the files below, which are small, need nothing
 // of their screen, and are read by the frame (the menu's entries, a face, a period); a new one is a decision, said here.
-const SCREEN_FOLDERS = ['overview', 'people', 'costs', 'evaluation', 'outcomes', 'members', 'history', 'live', 'metrics', 'tickets']
+const SCREEN_FOLDERS = ['people', 'costs', 'evaluation', 'outcomes', 'members', 'history', 'metrics']
 const ALLOWED = [
   'evaluation/periods.ts',
   'people/Face.tsx',

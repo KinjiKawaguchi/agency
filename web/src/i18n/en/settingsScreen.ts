@@ -15,6 +15,7 @@ export const settingsScreen = {
     notices: 'Notifications and widgets',
     look: 'Colors and language',
     voice: 'Voice input',
+    recoveryKey: 'Recovery key',
   },
   /** What each row says under its heading when it is open. */
   about: {
@@ -28,6 +29,7 @@ export const settingsScreen = {
     notices: 'What tells you that something is waiting for you.',
     look: 'How the app looks, in this browser.',
     voice: 'What you say is written into the field as text. Nothing is sent until you send it.',
+    recoveryKey: 'Whether the org has the key that takes it back if its root key is lost.',
   },
   values: {
     count: (count: number) => `${count}`,
@@ -39,6 +41,19 @@ export const settingsScreen = {
     off: 'Off',
     unreadable: 'Could not be read',
     notMeasured: 'Not measured',
+    keyMade: 'Made',
+    keyNotMade: 'Not made yet',
+    keyNotKnown: 'Not known',
+  },
+  /** The open recovery key row: what the node says of each org's key, and the command that makes or replaces it. The key's words are never drawn. */
+  recoveryKey: {
+    made: (org: string) => `${org} has a recovery key.`,
+    madeOn: (org: string, date: string) => `${org} has a recovery key. Made on ${date}.`,
+    notMade: (org: string) => `${org} has no recovery key yet.`,
+    notKnown: (org: string) => `This node did not say whether ${org} has a recovery key.`,
+    toMake: 'To make it, run this on the root key’s node:',
+    toReplace: 'To replace it, run this on the root key’s node:',
+    words: 'The 24 recovery words appear only on the screen where the command runs. They are never shown here.',
   },
   voice: {
     unavailable: 'This browser cannot turn speech into text.',

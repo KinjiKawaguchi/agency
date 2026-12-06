@@ -495,8 +495,8 @@ describe('the board', () => {
   })
 })
 
-const NOW = Date.now()
-const ago = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString()
+// Read when it is called, not once when the file is loaded: a test that starts late on a busy machine would be drawn a minute older than the minutes it names.
+const ago = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
 const EVENTS: ActivityEvent[] = [
   { id: 'e-1', at: ago(50), kind: 'statusChanged', ref: 'app#13', title: 'Ask for a passkey on the sign-in page', from: 'next', to: 'inProgress', epic: 'app#10' },
   { id: 'e-2', at: ago(20), kind: 'prOpened', ref: 'acme/app#41', title: 'feat(web): ask for a passkey', by: 'bob', issue: 'app#13', epic: 'app#10' },

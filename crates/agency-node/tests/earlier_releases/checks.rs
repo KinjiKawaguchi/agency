@@ -1,6 +1,6 @@
 //! What the check reads of a snapshot: everything the node keeps in a data directory, through the node's
 //! stores and its Client API, compared with what is on disk.
-use super::later_files;
+use super::{counters, later_files};
 use super::{
     file_name, id, json_files, parse_file, recovery_start_of, sorted_entries, stem, version_of,
 };
@@ -30,7 +30,12 @@ const READ_BELOW: &[&str] = &[
     "config.json",
     // the lock that config.json is written under: an empty file, with nothing in it to read
     "config.lock",
+    // read in counters
+    "conversation-reads.json",
     "decisions.json",
+    // a count that earlier releases kept of an app handoff that is gone: nothing reads it, and a snapshot that
+    // holds it is still a snapshot of a node that is read
+    "deprecated-handoffs.json",
     "desk-refresh.json",
     // read by opening the node, which refuses a layout newer than its own
     "format",
@@ -270,6 +275,7 @@ pub(super) async fn read_everything(data: &Path) -> Result<usize, String> {
     check_invites(&store, data)?;
     check_push_state(&store, data)?;
     later_files::check(&store, data)?;
+    counters::check(&store, data)?;
     let decisions = check_decisions(&store, data)?;
     check_client_api(&opened, decisions).await?;
     Ok(decisions)

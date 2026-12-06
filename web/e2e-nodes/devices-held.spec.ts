@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { startNode, type TestNode } from './harness'
+import { askToBeAdded, startNode, type TestNode } from './harness'
 
 // A browser that says its key is kept in `browser` is added only with the root key's presence (docs/protocol.md, "Key custody"): the node holds the
-// add that the account key signed. The device is not added until then, and a node whose root key is in a file, as every node of this harness, does not
-// sign it, and says why. A run that needs a device able to decide asks without stating custody (`askWithoutStatingCustody`).
+// add that the account key signed. The device is not added until then, and a node whose root key is in a plain file, the harness's default, does not
+// sign it, and says why. This is the control of talk-reply.spec.ts, whose node keeps its root key under a passphrase and signs it. A run that needs a device able to decide asks without stating custody (`askWithoutStatingCustody`).
 let node: TestNode
 
 test.beforeAll(async () => {
@@ -17,8 +17,7 @@ test.afterAll(async () => {
 test('a browser that states its custody is held for the root key, and not added by a node that cannot give the presence', async ({ page }) => {
   await page.goto(`${node.url}/devices`)
   await expect(page.getByText(/This browser says its key is kept in “browser”/)).toBeVisible()
-  await page.getByRole('button', { name: 'Add this device' }).click()
-  const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
+  const code = await askToBeAdded(page)
 
   const approved = await node.approveDevice()
   expect(approved).toContain(code)

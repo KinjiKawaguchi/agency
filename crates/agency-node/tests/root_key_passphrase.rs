@@ -16,7 +16,7 @@ async fn bob_asks_for_a_device(
 ) -> Vec<(agency_proto::Id, Added)> {
     let _ = alice;
     let key = AccountKey::generate();
-    add_device(&bob.node, "Laptop", &key.public(), None).await
+    add_device(&bob.node, "Laptop", &key.public(), None).await.unwrap()
 }
 
 fn version(alice: &common::Running) -> u64 {

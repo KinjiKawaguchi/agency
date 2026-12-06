@@ -1,6 +1,8 @@
 package agency.android.inbox
 
 import agency.android.client.inbox.*
+import agency.android.client.reading.Reading
+import agency.android.client.reading.countOf
 import agency.android.inbox.decision.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,15 +27,15 @@ data class InboxListState(
 /** The header and conditions stay above the independently scrolling list. */
 @Composable
 fun InboxScreen(
-    read: InboxRead, ui: InboxListState, onChange: (InboxListState) -> Unit,
+    read: InboxReading, ui: InboxListState, onChange: (InboxListState) -> Unit,
     onRetry: () -> Unit, onOpen: (InboxEntry) -> Unit, modifier: Modifier = Modifier,
     showExcerpt: Boolean = LocalConfiguration.current.screenWidthDp >= 720,
     recent: RecentDecisionGroup? = null,
 ) {
     val language = LocalConfiguration.current.locales[0].language
     val words = remember(language) { InboxWords.forLanguage(language) }
-    val snapshot = (read as? InboxRead.Ready)?.snapshot
-    val partialRead = snapshot?.teams?.any { it.source.error != null } == true
+    val snapshot = read.snapshotSoFar()
+    val partialRead = read is Reading.Partial
     val decided = recent?.entries.orEmpty()
     val entries = remember(snapshot, words, decided) { snapshot?.entries(words)?.filterNot { entry ->
         entry.request?.let { decided.hides(RequestKey(entry.org, checkNotNull(entry.team), it.id), it) } == true
@@ -43,13 +45,15 @@ fun InboxScreen(
     }
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(words.text("title"), fontSize = 26.sp, modifier = Modifier.semantics { heading() })
-        if (read !is InboxRead.Failed && !partialRead) InboxSummary(words, entries?.size, snapshot?.waitingPeople)
+        if (read is Reading.Loading || read is Reading.Complete) {
+            InboxSummary(words, read.countOf { checkNotNull(entries).size }, snapshot?.waitingPeople)
+        }
         InboxControls(snapshot, entries, ui.conditions, words, partialRead) { onChange(ui.copy(conditions = it)) }
         when (read) {
-            InboxRead.Loading -> InboxSkeleton(words)
-            is InboxRead.Failed -> InboxFailure(words, onRetry)
-            is InboxRead.Ready -> key(ui.conditions) {
-                InboxRows(read.snapshot, checkNotNull(entries), ui, words, showExcerpt, partialRead, onChange, onRetry, recent) { entry ->
+            Reading.Loading -> InboxSkeleton(words)
+            is Reading.Unreadable -> InboxFailure(words, onRetry)
+            is Reading.Partial, is Reading.Complete -> key(ui.conditions) {
+                InboxRows(checkNotNull(snapshot), checkNotNull(entries), ui, words, showExcerpt, partialRead, onChange, onRetry, recent) { entry ->
                     onChange(ui.open(entry)); onOpen(entry)
                 }
             }
@@ -69,7 +73,7 @@ private fun InboxRows(
         snapshot.teams.filter { it.source.error != null || it.source.knownKind == SnapshotSourceKind.UNKNOWN }.forEach { team ->
             item(key = "source:${team.view.org}:${team.view.team}") { InboxSourceNotice(team.source, team.view.label, words, onRetry) }
         }
-        if (!partialRead && groups.isEmpty() && decisions.isEmpty()) item(key = "empty") {
+        if (!partialRead && groups.isEmpty() && decisions.isEmpty() && snapshot.refusedLater.isEmpty()) item(key = "empty") {
             InboxEmpty(words, ui.conditions.narrowed) { onChange(ui.copy(conditions = InboxConditions())) }
         }
         groups.forEach { group ->
@@ -85,7 +89,8 @@ private fun InboxRows(
             }
         }
         if (recent != null) item(key = "recent") {
-            RecentDecisions(decisions, ui.conditions.needle.isNotEmpty(), words, recent.canRetry, recent.onRetry, recent.onDiscard)
+            RecentDecisions(decisions, snapshot.refusedLater, ui.conditions.needle.isNotEmpty(), words, recent.canRetry, recent.onRetry,
+                recent.onDiscard)
         }
     }
 }

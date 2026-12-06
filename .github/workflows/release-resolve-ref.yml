@@ -1,0 +1,39 @@
+name: release-resolve-ref
+
+# Names the commit a release workflow builds, once. A release workflow is called with a tag, and a checkout of a name that
+# is not written in full takes a branch of that name before a tag: this checks out refs/tags/<tag>, which is the tag and
+# nothing else, requires its commit to be on main, and passes the commit on, so that every job of the release builds
+# and signs the same commit (scripts/release/resolve-ref.sh). With no tag it names the commit of the run.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release; empty for a build that is not of a release.
+        required: false
+        default: ''
+        type: string
+    outputs:
+      sha:
+        description: The commit to build.
+        value: ${{ jobs.resolve.outputs.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Name the commit
+        id: commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: scripts/release/resolve-ref.sh "$TAG" >> "$GITHUB_OUTPUT"

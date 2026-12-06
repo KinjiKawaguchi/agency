@@ -8,6 +8,7 @@ import { currentQueryClient, memoryKeyStore, refreshQueries, renderApp } from '.
 import { settledDeviceKey } from '../device/useDeviceKey'
 import { guestOf } from './provisional'
 import { isGuestPage } from './useStanding'
+import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
 const GUEST = { member: 'carol', label: 'Carol' }
 const PROPOSAL = 'Add a second frontend agent'
@@ -29,7 +30,7 @@ function guestNode() {
 async function enrol(node: ReturnType<typeof createMockNode>, keyStore: ReturnType<typeof memoryKeyStore>): Promise<string> {
   const held = await settledDeviceKey(keyStore)
   if (held.status !== 'ready') throw new Error('no key')
-  await createApiClient((request) => node.handle(request)).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
+  await createApiClient((request) => node.handle(request)).calls(deviceChangeCalls).requestDevice({ label: 'Browser', publicKey: held.key.publicKey })
   node.addDeviceFromTerminal(held.key.pairingCode)
   return `d-${held.key.pairingCode.replaceAll('-', '')}`
 }
@@ -134,11 +135,11 @@ describe('before the node has said who the viewer is', () => {
   it('shows no entry and opens no page, so that a guest is not offered the owner’s pages for a moment', async () => {
     const node = guestNode()
     const { client, release } = heldNode(node, ['/api/me'])
-    const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
+    const { history } = renderApp({ node, client, path: '/evaluation', enrolled: true })
     await screen.findByRole('navigation', { name: 'Main menu' })
     expect(within(screen.getByRole('navigation', { name: 'Main menu' })).queryAllByRole('link')).toHaveLength(0)
-    expect(screen.queryByRole('heading', { level: 1, name: 'Overview' })).not.toBeInTheDocument()
-    expect(history.location.pathname).toBe('/overview')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Evaluation' })).not.toBeInTheDocument()
+    expect(history.location.pathname).toBe('/evaluation')
     release()
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
     expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
@@ -157,27 +158,27 @@ describe('before the node has said who the viewer is', () => {
   it('gives everyone else their pages as before, once it has', async () => {
     const node = createMockNode()
     const { client, release } = heldNode(node, ['/api/me'])
-    const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
+    const { history } = renderApp({ node, client, path: '/evaluation', enrolled: true })
     release()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
-    expect(history.location.pathname).toBe('/overview')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Evaluation' })).toBeInTheDocument()
+    expect(history.location.pathname).toBe('/evaluation')
     expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings'])
   })
 
   it('treats a first read that failed as no guest, and keeps the owner’s menu, so the pages show their own failures', async () => {
     const node = createMockNode()
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
-    const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
+    const { history } = renderApp({ node, client, path: '/evaluation', enrolled: true })
     await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
-    expect(history.location.pathname).toBe('/overview')
+    expect(history.location.pathname).toBe('/evaluation')
   })
 
   it('opens the owner’s menu for a guest whose first read of the viewer failed, as for anyone: the node refuses each read, so nothing of the owner’s is shown', async () => {
     const node = guestNode()
     const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500, headers: { 'content-type': 'application/json' } })) : node.handle(request)))
-    const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
+    const { history } = renderApp({ node, client, path: '/evaluation', enrolled: true })
     await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
-    expect(history.location.pathname).toBe('/overview')
+    expect(history.location.pathname).toBe('/evaluation')
     expect(screen.queryByText(BOBS)).not.toBeInTheDocument()
     expect(screen.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
@@ -193,13 +194,13 @@ describe('before the node has said who the viewer is', () => {
       await held
       return node.handle(request)
     })
-    renderApp({ node, client, path: '/overview', enrolled: true })
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+    renderApp({ node, client, path: '/talk', enrolled: true })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Agents you can talk to' })).toBeInTheDocument()
     isDown = false
     // A read started again after a failure shows as pending with no error, but the page is not taken away for it.
     void currentQueryClient().refetchQueries({ queryKey: ['me'] })
     await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: ['me'] })).toBe(1))
-    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Agents you can talk to' })).toBeInTheDocument()
     release()
     await waitFor(() => expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Talk', 'Organization', 'Settings']))
   })
@@ -212,7 +213,7 @@ describe('before the node has said who the viewer is', () => {
     await shown(PROPOSAL)
     isDown = true
     await refreshQueries(['me'])
-    history.push('/overview')
+    history.push('/evaluation')
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
     expect(labels(screen.getByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
   })
@@ -237,7 +238,7 @@ describe('how the node says a viewer is a guest', () => {
       const reply = await node.handle(request)
       return new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response(JSON.stringify({ ...(await reply.json()), guest: { seat: 'carol' } }), { headers: { 'content-type': 'application/json' } }) : reply
     })
-    const { history } = renderApp({ node, client, path: '/overview', enrolled: true })
+    const { history } = renderApp({ node, client, path: '/evaluation', enrolled: true })
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
     expect(labels(await screen.findByRole('navigation', { name: 'Main menu' }))).toEqual(['Inbox', 'Settings'])
   })

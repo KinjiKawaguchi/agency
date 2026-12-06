@@ -1,0 +1,67 @@
+name: release-sbom
+
+# What the node is made of: its Rust crates and the npm packages of the web client it embeds, as CycloneDX
+# lists (SBOMs). The script fails on a list with no components. The release workflow calls this for a release
+# (and for a pull request that changes the release workflow); a pull request that changes a lock file, such as a
+# dependency update, runs only this, not the release builds.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release the lists are made for; empty for a pull request or a manual run.
+        required: false
+        default: ''
+        type: string
+      sha:
+        description: The commit of the release, named by release-resolve-ref.yml; empty to take the commit of the run.
+        required: false
+        default: ''
+        type: string
+  pull_request:
+    paths:
+      - Cargo.lock
+      - web/package-lock.json
+      - scripts/release/sbom.sh
+      - .github/workflows/release-sbom.yml
+
+permissions:
+  contents: read
+
+# `github.workflow` is the caller's name in a called workflow, so the run of its own trigger and a call from release.yml are two groups.
+concurrency:
+  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
+  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
+  # the group, and the newer one replaces the one that waits.
+  group: sbom-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sbom:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: cargo-cyclonedx@0.5.10
+      - name: Write the SBOMs
+        env:
+          RELEASE_FLAG: ${{ inputs.tag != '' && '--release' || '' }}
+        run: |
+          args=()
+          [ -z "$RELEASE_FLAG" ] || args+=(--release)
+          scripts/release/sbom.sh dist "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30

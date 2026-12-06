@@ -32,23 +32,26 @@ EXAMPLES = {
     "the desktop's word check workflow: it runs, and is linted": ('.github/workflows/desktop-words.yml', {'desktop-words', 'workflows', 'repo'}),
     "the desktop's mutants workflow: it runs, and is linted": ('.github/workflows/desktop-mutants.yml', {'desktop-mutants', 'workflows', 'repo'}),
     'a mutation workflow: it runs, and is linted': ('.github/workflows/mutation-web.yml', {'mutation', 'workflows', 'repo'}),
+    "the Python mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-python.yml', {'mutation-python', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
+    'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
+    'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
     'a proof workflow: it runs, and is linted': ('.github/workflows/tla-model.yml', {'proofs', 'workflows', 'repo'}),
     'a workflow: linted, and read by the release checks of the scripts': ('.github/workflows/release.yml', {'workflows', 'repo'}),
     'the settings of the workflow linters': ('.github/zizmor.yml', {'workflows'}),
     'repository settings': ('.github/advisory-checks', {'repo'}),
     'compares the generated bindings with the Rust types': ('scripts/check-bindings.sh', {'rust', 'repo'}),
-    'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo'}),
+    'the test runner of Rust on Linux (nextest), its settings and the parts it runs in': ('scripts/ci/rust_test_parts.py', {'rust', 'repo', 'mutation-python'}),
     'the test runners of Rust (on Linux and on macOS) and web': ('scripts/ci/flaky-summary.sh', {'rust', 'web', 'repo', 'macos'}),
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
-    'cuts the end-to-end browser tests into the parts of equal time': ('scripts/ci/e2e-shards.py', {'e2e', 'repo'}),
+    'cuts the end-to-end browser tests into the parts of equal time': ('scripts/ci/e2e-shards.py', {'e2e', 'repo', 'mutation-python'}),
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)':
         ('crates/agency-proto/src/lib.rs', {'rust', 'mutation', 'proofs', 'desktop', 'android-protocol'} | CLIENTS),
     'the protocol': ('crates/agency-client-protocol/src/lib.rs', {'rust', 'mutation', 'proofs', 'android-protocol'} | CLIENTS),
     'the protocol; a test of the mutation workflow names this manifest': ('crates/agency-client-protocol/Cargo.toml', {'rust', 'mutation', 'proofs', 'repo', 'android-protocol'} | CLIENTS),
-    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'desktop'}),
+    'the data a release keeps: the append-only check and the tests of today against earlier releases': ('testdata/releases/v1/vectors.json', {'repo', 'rust', 'web', 'apple', 'android', 'desktop'}),
     'the test vectors, which the native protocol library is tested against': ('testdata/vectors.json', {'rust', 'repo', 'android-protocol'} | CLIENTS),
     'the list of the test vectors that changed': ('testdata/vectors-changed.txt', {'rust', 'repo'} | CLIENTS),
     "test data that the tests of every client read, the desktop's included": ('testdata/client/me.json', {'rust', 'repo', 'desktop'} | CLIENTS),
@@ -61,10 +64,11 @@ EXAMPLES = {
     'Cargo settings, which Cargo merges into the desktop workspace and the Android build': ('.cargo/config.toml', {'rust', 'mutation', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
     'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
+    'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page names word for word: a web test reads the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
     'run by the job that lints the workflows': ('scripts/test/zizmor-ignores.sh', {'workflows', 'repo'}),
-    'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo'}),
+    'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left': ('scripts/ci/check-clean-tree.sh', {'rust', 'web', 'e2e', 'repo', 'mutation-python'}),
     'finds the lines no mutant is made of': ('scripts/ci/rust-items/src/main.rs', {'mutation', 'repo'}),
     'the second pass of the Rust mutants, run with the real cargo-mutants': ('scripts/test/mutants-second-pass/a/src/lib.rs.txt', {'mutation', 'repo'}),
     'code that only macOS compiles: the macOS tests run too': ('crates/agency-node/src/key_file.rs', {'rust', 'mutation', 'macos'}),
@@ -86,18 +90,24 @@ EXAMPLES = {
     'the web client and its mutants': ('web/src/app/shell.ts', {'web', 'mutation'}),
     'the web dependencies and test settings, which the web mutants run on': ('web/package-lock.json', {'web', 'mutation'}),
     'the web client': ('web/tsconfig.json', {'web'}),
-    'Swift words that the desktop client and the word check read': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'desktop', 'repo'}),
-    'Swift words that the word check reads': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'repo'}),
-    'Apple words that the word check reads': ('apple/Shared/ja.lproj/InfoPlist.strings', {'apple', 'repo'}),
-    "Apple words that the word check reads and the web's test of the push alert's words compares": ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'web', 'repo'}),
+    'Swift words that the desktop client and the word check read, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/JaCompatibility.swift', {'apple', 'apple-build', 'desktop', 'repo'}),
+    'Swift words that the word check reads, and the apps are built with': ('apple/AgencyKit/Sources/AgencyModel/Wording/Ja.swift', {'apple', 'apple-build', 'repo'}),
+    'Apple words that the word check reads, and the apps are built with': ('apple/Shared/ja.lproj/InfoPlist.strings', {'apple', 'apple-build', 'repo'}),
+    "Apple words that the word check reads, the apps are built with, and the web's test of the push alert's words compares": ('apple/Shared/ja.lproj/Localizable.strings', {'apple', 'apple-build', 'web', 'repo'}),
     'Android words that the word check reads': ('android/app/src/main/res/values-ja/strings.xml', {'android', 'repo'}),
     "Android words that the word check reads and the web's test of the unconfirmed result compares": ('android/inbox/src/main/resources/agency/inbox/ja.json', {'android', 'web', 'repo'}),
     'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox':
         ('android/tools/native_protocol.py', {'android', 'android-protocol', 'repo'}),
     'the Android words tools, which a test of the picker reads for the web files they load': ('android/tools/inbox-words.mjs', {'android', 'repo'}),
     'written by the release; only the check of conflict markers reads it': ('apple/CHANGELOG.md', {'repo'}),
-    'the Apple apps and their scripts': ('apple/scripts/test/run.sh', {'apple'}),
+    'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from': ('apple/scripts/test/run.sh', {'apple'}),
+    'the Apple apps and their scripts; the apps are built from it': ('apple/App/Main.swift', {'apple', 'apple-build'}),
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
+    'the authenticated signing lifecycle': ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt', {'android', 'proofs'}),
+    'the draft lifecycle model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/drafts/FileMessageDraftStore.kt', {'android', 'proofs'}),
+    'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),
+    'the disconnect confirmation lifecycle': ('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', {'android', 'proofs'}),
+    'the voice capture lifecycle': ('android/app/src/main/kotlin/agency/android/app/talk/voice/VoiceCapture.kt', {'android', 'proofs'}),
     'the Android apps': ('android/app/src/main/AndroidManifest.xml', {'android'}),
     'the packaging scripts, tested with the scripts': ('desktop/packaging/make.sh', {'desktop', 'repo'}),
     "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads": ('desktop/tools/inbox-words.mjs', {'desktop', 'desktop-words', 'repo'}),
@@ -105,9 +115,9 @@ EXAMPLES = {
     'the desktop client': ('desktop/README.md', {'desktop'}),
     'the models checked by the proofs': ('spec/owner-changes/HeldOwnerChange.tla', {'proofs', 'repo'}),
     'what the proofs cover': ('docs/proto-proofs.md', {'proofs', 'repo'}),
+    'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text': ('docs/protocol.md', {'rust', 'web', 'repo', 'apple'}),
     'read by Rust tests (the routes, the stored files, the earlier versions)': ('docs/data.md', {'rust', 'repo'}),
-    'read by Rust tests and by the web test of the age after which a decision is not sent': ('docs/protocol.md', {'rust', 'web', 'repo'}),
-    'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo'}),
+    'checks the models of the proofs': ('scripts/ci/check_tla.py', {'proofs', 'repo', 'mutation-python'}),
     'documents: their translations and words are checked': ('docs/install.ja.md', {'repo'}),
     'release and dependency settings': ('renovate.json', {'repo'}),
     'only the check of conflict markers reads it': ('LICENSE-MIT', {'repo'}),
@@ -128,6 +138,26 @@ class RulesTest(unittest.TestCase):
                 got, reason = PICK.areas_of(path)
                 self.assertEqual((set(got), reason), (areas, why), f'{path} is read by another rule')
 
+    def test_both_android_signing_paths_select_their_lifecycle_proof(self):
+        for path in ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/signing/MessageSigner.kt'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'android', 'proofs'})
+
+    def test_talk_retirement_host_and_storage_select_the_lifecycle_proof(self):
+        for path in ('android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/storage/HostTalkStorage.kt',
+                     'android/app/src/main/kotlin/agency/android/app/talk/host/HostMessages.kt',
+                     'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'):
+            with self.subTest(path):
+                self.assertEqual(selected(path), {'android', 'proofs'})
+
+    def test_voice_capture_sources_select_the_lifecycle_proof(self):
+        for name in ('VoiceCapture.kt', 'AndroidVoiceFactory.kt', 'TextRecognitionListener.kt'):
+            with self.subTest(name):
+                self.assertEqual(selected('android/app/src/main/kotlin/agency/android/app/talk/voice/' + name),
+                                 {'android', 'proofs'})
+
     def test_a_rule_names_only_known_areas(self):
         for patterns, areas, why in PICK.RULES:
             with self.subTest(why):
@@ -144,7 +174,7 @@ class RulesTest(unittest.TestCase):
     def test_one_area_per_kind_of_change(self):
         self.assertEqual(selected('web/src/app/shell.ts'), {'web', 'e2e', 'mutation'})
         self.assertEqual(selected('crates/agency-core/src/lib.rs'), {'rust', 'e2e', 'mutation'})
-        self.assertEqual(selected('apple/App/Main.swift'), {'apple'})
+        self.assertEqual(selected('apple/App/Main.swift'), {'apple', 'apple-build'})
         self.assertEqual(selected('android/app/build.gradle.kts'), {'android'})
         self.assertEqual(selected('desktop/Cargo.toml'), {'desktop', 'desktop-words'})
         self.assertEqual(selected('docs/security.md'), {'repo'})
@@ -156,13 +186,35 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'mutation', 'repo'})
 
+    def test_a_python_script_of_the_checks_selects_its_mutants_besides_the_areas_its_own_rule_gives(self):
+        self.assertEqual(selected('scripts/ci/mutants_python.py'), {'repo', 'mutation-python'})
+        self.assertEqual(selected('scripts/ci/rust_test_parts.py'), {'rust', 'e2e', 'repo', 'mutation-python'})
+        self.assertEqual(selected('scripts/ci/check-clean-tree.sh'), {'rust', 'web', 'e2e', 'repo', 'mutation-python'})
+
+    def test_the_python_mutants_run_for_no_test_no_shell_script_and_no_script_outside_the_checks(self):
+        for path in ('scripts/test/test_pr_result.py', 'scripts/test/ci-scripts.sh', 'scripts/ci/pick-checks.sh', 'scripts/check-bindings.sh', 'scripts/ci/rust-items/src/main.rs',
+                     'scripts/ci/sub/other.py', 'web/scripts/mutate-diff.ts', 'desktop/ci/mutants.py'):
+            with self.subTest(path):
+                self.assertNotIn('mutation-python', selected(path))
+
+    def test_the_apps_are_built_for_a_file_they_are_built_from_and_not_for_a_test_a_script_or_a_note(self):
+        for path in ('apple/App/Main.swift', 'apple/Mac/AgencyMacApp.swift', 'apple/NotificationService/NotificationService.swift', 'apple/Widgets/DeskWidget.swift',
+                     'apple/AgencyKit/Sources/AgencyUI/Desk/DeskScreen.swift', 'apple/AgencyKit/Package.swift',
+                     'apple/AgencyKit/Package.resolved', 'apple/project.yml', 'apple/Config/Shared.xcconfig', 'apple/Shared/ja.lproj/Localizable.strings'):
+            with self.subTest(path=path):
+                self.assertIn('apple-build', selected(path))
+        for path in ('apple/AgencyKit/Tests/AgencyUITests/DeskScreenTests.swift', 'apple/scripts/testflight.sh', 'apple/scripts/test/run.sh',
+                     'apple/testflight/what-to-test.ja.txt', 'apple/CHANGELOG.md', 'apple/NOTES.md', 'crates/agency-proto/src/lib.rs', 'web/src/i18n/ja/inbox.ts', 'docs/apple.md'):
+            with self.subTest(path=path):
+                self.assertNotIn('apple-build', selected(path))
+
     def test_a_web_only_change_runs_no_rust_apple_android_or_desktop(self):
         picked = selected('web/src/app/shell.ts', 'web/src/components/Row.tsx')
         self.assertFalse(picked & {'rust', 'apple', 'android', 'desktop', 'proofs'})
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants'}, 'the desktop builds agency-proto (desktop-decide)')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'apple-build', 'mutation-python'}, 'the desktop builds agency-proto (desktop-decide)')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_every_crate_the_desktop_builds_from_outside_desktop_runs_the_desktop_checks(self):
@@ -273,7 +325,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(selected(), set())
 
     def test_the_first_rule_a_path_matches_decides(self):
-        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple', 'desktop', 'desktop-words'})  # not the Android of testdata/**
+        self.assertEqual(selected('testdata/releases/v1/a.json'), {'repo', 'rust', 'web', 'e2e', 'apple', 'android', 'desktop', 'desktop-words'})  # the desktop, which testdata/** does not pick
         self.assertEqual(selected('apple/CHANGELOG.md'), {'repo'})
         self.assertEqual(selected('web/src/i18n/ja/budget.ts'), {'web', 'e2e', 'mutation', 'repo', 'apple'})
         self.assertEqual(selected('docs/proto-proofs.md'), {'proofs', 'repo'})
@@ -290,7 +342,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn('rust', selected('docs/compatibility.md'))
 
     def test_the_tests_of_today_against_earlier_releases_run_on_the_data_a_release_adds(self):
-        self.assertTrue({'rust', 'web', 'apple', 'desktop'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
+        self.assertTrue({'rust', 'web', 'apple', 'android', 'desktop'} <= selected('testdata/releases/v0.9.0/client/teams.json'))
 
     def test_the_web_mutants_run_on_a_dependency_or_a_test_setting(self):
         for path in ('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'):
@@ -353,7 +405,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual([path for path in holding if 'macos' not in PICK.areas_of(path)[0]], [], 'it holds macOS code, and a change to it does not run the macOS tests')
 
     def test_the_proofs_script_selects_the_proofs(self):
-        self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo'})
+        self.assertEqual(selected('scripts/ci/check_tla.py', 'scripts/ci/check_tla_test.py'), {'proofs', 'repo', 'mutation-python'})
 
     def test_a_control_character_in_what_is_printed_is_written_out(self):
         self.assertEqual(PICK.printable('web/src/x\n::set-output name=rust::false'), 'web/src/x\\x0a::set-output name=rust::false')
@@ -500,7 +552,7 @@ class ChangeTest(unittest.TestCase):
         self.write('web/src/a.ts', 'y\n')
         self.write('apple/App/Main.swift')
         head = self.commit('change')
-        self.assertEqual(self.picked(base, head), {'web', 'e2e', 'mutation', 'apple'})
+        self.assertEqual(self.picked(base, head), {'web', 'e2e', 'mutation', 'apple', 'apple-build'})
 
     def test_a_deleted_file_still_selects_its_area(self):
         self.write('android/app/A.kt')
