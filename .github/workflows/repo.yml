@@ -129,6 +129,16 @@ jobs:
           scripts/test/release-workflow.sh
           scripts/test/release-checks-job.sh
           scripts/test/resolve-ref.sh
+      # The commands of a release check are run on the kept signature of a real release (testdata/release-signature), in one share only,
+      # with the cosign that scripts/release/fetch-cosign.sh pins (the runner has no tools for an installer action).
+      - name: Test the commands that check a release signature, on the kept signature of a release
+        if: matrix.shard == '1/2'
+        run: |
+          shellcheck -x scripts/release/fetch-cosign.sh scripts/test/fetch-cosign.sh scripts/test/cosign-fakes/curl scripts/test/release-signature.sh
+          scripts/test/fetch-cosign.sh
+          scripts/release/fetch-cosign.sh "$RUNNER_TEMP/cosign"
+          export PATH="$RUNNER_TEMP/cosign:$PATH"
+          scripts/test/release-signature.sh
       - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
         run: |
           shellcheck -x scripts/test/open-snapshot-pr.sh scripts/test/snapshot-pr-fakes/* scripts/test/snapshot-checks-job.sh
@@ -152,10 +162,11 @@ jobs:
           persist-credentials: false
       - name: Test the start-up gate, the alignment check and the Play publish scripts of the Android release, against stand-ins for adb, the ELF tools, curl and jarsigner
         run: |
-          shellcheck -x android/release/*.sh android/release/test/*.sh android/release/test/fakes/* android/release/test/play-fakes/* android/release/test/sign-fakes/*
+          shellcheck -x android/release/*.sh android/release/test/*.sh android/release/test/fakes/* android/release/test/play-fakes/* android/release/test/sign-fakes/* android/release/test/run-fakes/*
           android/release/test/run.sh
           android/release/test/play.sh
           android/release/test/sign.sh
+          android/release/test/check-run.sh
       - uses: ./.github/actions/desktop-file-utils
       - name: Test the desktop packaging scripts, with a stand-in app and stand-ins for the AppImage tool, curl and apt
         run: |

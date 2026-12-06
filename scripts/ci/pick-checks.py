@@ -24,12 +24,19 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build', 'mutation-python')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
 # generated words are checked against the web's whenever the desktop changes.
 IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
+
+# Areas that a path selects besides the areas of the first rule that matches it (RULES): (the paths, the areas, why). The mutants of the Python scripts judge the changed
+# lines of any script that a rule above gave to its own areas, so they cannot be one more area of each of those rules.
+ALSO_RULES = (
+    (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
+     'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+)
 
 # What marks a line of code that only macOS compiles. The sources are held to MACOS_CODE below by test_pick_checks.py, which reads them for this.
 MACOS_MARKER = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"')
@@ -84,6 +91,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
     (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
     (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
     (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
@@ -217,11 +225,15 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 COMPILED = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in RULES)
 
 
+COMPILED_ALSO = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in ALSO_RULES)
+
+
 def areas_of(path: str) -> tuple[frozenset[str], str]:
-    """The areas one path selects and why; a path no rule matches selects everything."""
+    """The areas one path selects and why (the first rule's, and the areas of ALSO_RULES it matches); a path no rule matches selects everything."""
     for patterns, areas, why in COMPILED:
         if any(pattern.match(path) for pattern in patterns):
-            return frozenset(areas), why
+            also = {area for patterns, areas, _ in COMPILED_ALSO if any(pattern.match(path) for pattern in patterns) for area in areas}
+            return frozenset(areas) | also, why
     return EVERYTHING, 'no rule names it'
 
 
