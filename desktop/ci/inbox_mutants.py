@@ -203,6 +203,14 @@ cases = [
     ("start-load-error", "start.rs", "Err(error) => Start::Screen(error.into()),", "Err(_) => Start::Screen(SignInScreen::Expired),", "a_store_that_cannot_be_used_or_read_is_told_as_such_at_each_call"),
     ("read-no-token", "start.rs", "Ok(None) => Err(Error::Redirect),", "Ok(None) => Err(Error::Transport),", "a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node"),
     ("read-store", "start.rs", "Err(_) => Err(Error::InvalidIdentity),", "Err(_) => Err(Error::Transport),", "a_read_without_a_token_is_the_nodes_redirect_and_one_the_store_cannot_give_is_no_unreachable_node"),
+    ("decide-judge", "decidable.rs", "\"judge\" => EnvelopeKind::Judge,", "\"judge\" => EnvelopeKind::Answer,", "a_judgement_is_decided_too"),
+    ("decide-answer", "decidable.rs", "\"answer\" => EnvelopeKind::Answer,", "\"answer\" => EnvelopeKind::Judge,", "an_open_request_is_decided_where_it_is_answered"),
+    ("decide-other-kinds", "decidable.rs", "_ => return None,", "_ => EnvelopeKind::Answer,", "an_envelope_the_inbox_never_sends_is_not_decided_here"),
+    ("decide-target", "decidable.rs", "target: request.answer_with.target.clone(),", "target: String::new(),", "a_judgement_is_decided_too"),
+    ("decide-org", "decidable.rs", "org: Id::parse(&team.org.org).ok()?,", "org: Id::parse(&team.team).ok()?,", "an_open_request_is_decided_where_it_is_answered"),
+    ("decide-team", "decidable.rs", "team: Id::parse(&team.team).ok()?,", "team: Id::parse(&team.org.org).ok()?,", "an_open_request_is_decided_where_it_is_answered"),
+    ("decide-options", "decidable.rs", ".map(|option| option.key.clone())", ".map(|option| option.text.clone())", "an_open_request_is_decided_where_it_is_answered"),
+    ("decide-explanation", "decidable.rs", "serde_json::to_string(&request.explanation).ok()?,", "String::new(),", "a_rewritten_explanation_is_another_one_and_a_read_of_the_same_is_not"),
 ]
 
 

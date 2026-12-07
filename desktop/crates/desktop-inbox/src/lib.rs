@@ -1,5 +1,6 @@
 //! App-owned inbox state. No GPUI, credentials, signing or network scheduling.
 mod adapter;
+mod decidable;
 mod detail;
 mod explanation;
 mod filters;

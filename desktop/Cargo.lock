@@ -1572,7 +1572,9 @@ dependencies = [
 name = "desktop-inbox"
 version = "0.0.0"
 dependencies = [
+ "agency-proto",
  "desktop-client",
+ "desktop-decide",
  "desktop-words",
  "regex",
  "serde_json",
