@@ -49,8 +49,12 @@ while IFS=$'\t' read -r name now zone; do
   [ -n "$name" ] || continue
   log="$work/run.log"
   echo "== $name: the clock starts at $now, in $zone"
-  # No retries: a test that depends on the day fails on every try, and a flake has its own list.
-  if env -u CI AGENCY_TEST_NOW="$now" TZ="$zone" npx vitest run > "$log" 2>&1; then
+  # No retries: a test that depends on the day fails on every try, and a flake has its own list. The output is read with grep, so it is
+  # asked for without colors, and any escape left is taken out: in CI vitest colors it, and no line would match.
+  status=0
+  env -u CI -u FORCE_COLOR NO_COLOR=1 AGENCY_TEST_NOW="$now" TZ="$zone" npx vitest run > "$log" 2>&1 || status=$?
+  sed -i 's/\x1b\[[0-9;]*m//g' "$log"
+  if [ "$status" = 0 ]; then
     grep -E '^ *Tests ' "$log" || true
     continue
   fi
