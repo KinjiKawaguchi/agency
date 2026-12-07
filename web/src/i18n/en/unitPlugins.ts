@@ -9,6 +9,8 @@ export const unitPlugins = {
     now: (value: string) => `Now ${value}`,
     limit: (value: string) => `Limit ${value}`,
     noLimit: 'No limit',
+    /** Under a broken rule: the names of the items that break it, as the plugin gave them, and how many there are in all. */
+    beyond: { label: 'Not kept:', separator: ', ', count: (count: number) => `${count} in all` },
     /** Where the rule is of a plugin attached to a unit above. */
     from: (unit: string) => `Attached to ${unit}`,
     value: {

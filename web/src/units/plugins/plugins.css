@@ -12,3 +12,7 @@
 .plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
 .plugin-rule.is-broken .plugin-rule-state { color: var(--hold); font-weight: 650; }
 .plugin-rule.is-kept .plugin-rule-state { color: var(--ok); }
+
+/* The names that break a rule, with how many in all, under its figures: the names wrap, the count stays whole. */
+.plugin-rule-beyond { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-top: 2px; font-size: 12px; color: var(--ink-2); }
+.plugin-rule-beyond > :first-child { overflow-wrap: anywhere; }
