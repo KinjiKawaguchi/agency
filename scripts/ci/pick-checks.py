@@ -74,6 +74,38 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
 ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState')
 
+# The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
+# change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
+# test_pick_checks.py fails when a folder of spec/ that holds a model has no entry, when a path here names no file of the repository, or when a file it names
+# does not select `proofs`.
+ANDROID_APP = 'android/app/src/main/kotlin/agency/android/app/'
+MODEL_CODE: dict[str, tuple[str, ...]] = {
+    'owner-changes': ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'),
+    'claims': ('crates/agency-core/src/claims.rs', 'crates/agency-core/src/pending_root.rs'),
+    'plugin-slots': ('crates/agency-adapters/src/plugin_runner/slots.rs', 'crates/agency-adapters/src/plugin_runner/process.rs',
+                     'crates/agency-adapters/src/plugin_runner/reaper.rs'),
+    'plugin-reads': ('crates/agency-core/src/plugins/mod.rs', 'crates/agency-core/src/plugins/reads.rs', 'crates/agency-core/src/plugins/reads/**',
+                     'crates/agency-core/src/plugins/readings.rs'),
+    'seat-links': ('crates/agency-core/src/seat_links.rs',),
+    'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
+    'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
+    'android-organization-reads': (ANDROID_APP + 'admission/**',),
+    'android-talk-admission': (ANDROID_APP + 'admission/**',),
+    'android-signing': (ANDROID_APP + 'signing/**', ANDROID_APP + 'talk/signing/**'),
+    'android-message-store': (ANDROID_APP + 'talk/outbox/**',),
+    'android-message-delivery': (ANDROID_APP + 'talk/outbox/MessageDelivery.kt',),
+    'android-drafts': (ANDROID_APP + 'talk/drafts/**',),
+    'android-disconnect': (ANDROID_APP + 'desk/DisconnectGuard.kt', ANDROID_APP + 'desk/HostModel.kt', ANDROID_APP + 'talk/storage/**',
+                           ANDROID_APP + 'talk/host/**', ANDROID_APP + 'AgencyApplication.kt'),
+    'android-voice': (ANDROID_APP + 'talk/voice/**',),
+}
+
+
+def code_of(*models: str) -> tuple[str, ...]:
+    """The paths of the code the models stand for, in the order the models name them (a path two models name is there twice, which matches the same)."""
+    return tuple(path for model in models for path in MODEL_CODE[model])
+
+
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The steps of the Apple build are an action of their own that only apple-build.yml calls: they come before the rule for the shared steps below, which runs everything.
@@ -140,7 +172,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('Cargo.lock',), ('rust', 'mutation', 'kani', 'android', 'android-protocol'), 'the dependencies of the workspace, which the Kani proofs build'),
     (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
-    (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ models of the held owner change and of a seat\'s claim stand for'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple'),
      'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
@@ -179,6 +211,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'apple-build', 'repo'), 'Apple words that the word check reads, and the apps are built with'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
     (('apple/AgencyKit/Tests/**', 'apple/scripts/**', 'apple/testflight/**', 'apple/**/*.md'), ('apple',), 'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from'),
+    (code_of('key-move'), ('apple', 'apple-build', 'proofs'), 'the Swift code a model of spec/ stands for (MODEL_CODE)'),
     (('apple/**',), ('apple', 'apple-build'), 'the Apple apps and their scripts; the apps are built from it'),
     (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
@@ -186,15 +219,16 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
-    (('android/app/src/main/kotlin/agency/android/app/admission/**',), ('android', 'proofs'), 'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for'),
-    (('android/app/src/main/kotlin/agency/android/app/signing/**', 'android/app/src/main/kotlin/agency/android/app/talk/signing/**'), ('android', 'proofs'), 'the authenticated signing lifecycle'),
-    (('android/app/src/main/kotlin/agency/android/app/talk/outbox/**',), ('android', 'proofs'), 'the signed message retention model maps to this store'),
-    (('android/app/src/main/kotlin/agency/android/app/talk/drafts/**',), ('android', 'proofs'), 'the draft lifecycle model maps to this store'),
-    (('android/app/src/main/kotlin/agency/android/app/desk/DisconnectGuard.kt', 'android/app/src/main/kotlin/agency/android/app/desk/HostModel.kt', 'android/app/src/main/kotlin/agency/android/app/talk/storage/**', 'android/app/src/main/kotlin/agency/android/app/talk/host/**', 'android/app/src/main/kotlin/agency/android/app/AgencyApplication.kt'), ('android', 'proofs'), 'the disconnect confirmation lifecycle'),
-    (('android/app/src/main/kotlin/agency/android/app/talk/voice/**',), ('android', 'proofs'), 'the voice capture lifecycle'),
+    (code_of('android-organization-reads', 'android-talk-admission'), ('android', 'proofs'), 'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for'),
+    (code_of('android-signing'), ('android', 'proofs'), 'the authenticated signing lifecycle'),
+    (code_of('android-message-store', 'android-message-delivery'), ('android', 'proofs'), 'the signed message retention model maps to this store'),
+    (code_of('android-drafts'), ('android', 'proofs'), 'the draft lifecycle model maps to this store'),
+    (code_of('android-disconnect'), ('android', 'proofs'), 'the disconnect confirmation lifecycle'),
+    (code_of('android-voice'), ('android', 'proofs'), 'the voice capture lifecycle'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
     (('desktop/tools/**',), ('desktop', 'desktop-words', 'repo'), "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads"),
+    (code_of('desktop-deciding'), ('desktop', 'desktop-mutants', 'proofs'), 'the desktop code a model of spec/ stands for (MODEL_CODE)'),
     (('desktop/crates/**', 'desktop/ci/mutants.py', 'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py'),
      ('desktop', 'desktop-mutants'),
      "the desktop client's code and its deciding-line mutants (advisory)"),
