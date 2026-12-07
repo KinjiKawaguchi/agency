@@ -122,6 +122,15 @@ impl Words {
         }
     }
 
+    /// What the browser's own page says when it comes back to the app. It does not say the sign-in worked, since
+    /// the node has not yet taken the code.
+    pub const fn sign_in_page(self) -> &'static str {
+        match self {
+            Self::English => "Go back to the app. You can close this page.",
+            Self::Japanese => "アプリに戻ってください。このページは閉じてかまいません。",
+        }
+    }
+
     pub const fn sign_in_browser(self) -> &'static str {
         match self {
             Self::English => "The browser could not be opened.",
@@ -149,6 +158,7 @@ mod tests {
             words.sign_in_not_accepted_text(),
             words.sign_in_bad_answer().into(),
             words.sign_in_browser().into(),
+            words.sign_in_page().into(),
             words.sign_in_unreachable().into(),
             words.sign_in_busy().into(),
         ]
