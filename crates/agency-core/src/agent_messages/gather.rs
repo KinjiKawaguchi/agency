@@ -171,7 +171,10 @@ async fn team_copies(
         );
     }
     let path = routes::agent_message_copies(org, &team);
-    let auth = sign_team_read(node, org, &place, &path);
+    let auth = match sign_team_read(node, org, &place, &path) {
+        Ok(auth) => auth,
+        Err(error) => return (team, Err(error.message)),
+    };
     let answer = node
         .peers()
         .get_agent_message_copies(&place.node, &path, &auth)

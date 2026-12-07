@@ -63,7 +63,7 @@ fn place_on(home: &Running, org: &str, team: &str, origin: &str, is_offered: boo
             .capabilities
             .retain(|name| name != Capability::FundingReads.name());
     }
-    let mut kept = home.node.store().peer_abouts(&id(org));
+    let mut kept = home.node.store().peer_abouts(&id(org)).unwrap();
     let now = home.node.now_text();
     kept.insert(
         origin.to_owned(),
@@ -151,7 +151,7 @@ async fn a_node_shows_why_it_has_nothing_and_the_answer_is_kept_for_a_minute_unl
     place_on(&home, "acme", "answering", &answering, true);
     place_on(&home, "acme", "lacking", &lacking, false);
     // The release is the node's own text: a character that reorders the line, and more than fits.
-    let mut kept = home.node.store().peer_abouts(&id("acme"));
+    let mut kept = home.node.store().peer_abouts(&id("acme")).unwrap();
     let about = kept.get_mut(&lacking).unwrap().about.as_mut().unwrap();
     about.node = format!("0.6.0\u{202e}{}", "9".repeat(60));
     home.node
@@ -383,4 +383,23 @@ async fn a_peers_window_carries_the_home_nodes_forecast_and_not_the_one_it_sent(
         window["forecast"],
         "{kept}"
     );
+}
+
+/// What the home node kept of the org's other nodes cannot be read: a node is not asked, and says why, with the code
+/// of a node not asked; it is not taken for one that offers its funding, nor for one that does not.
+#[tokio::test]
+async fn a_node_is_not_asked_while_what_was_kept_of_it_cannot_be_read() {
+    let home = node("alice", memory_runtime().0).await;
+    orgs::create(&home.node, id("acme"), "Acme".into()).unwrap();
+    let reads = Arc::new(AtomicUsize::new(0));
+    let origin = fake_node(&[], reads.clone()).await;
+    place_on(&home, "acme", "far", &origin, true);
+    std::fs::write(home.data_dir().join("about").join("acme.json"), "{ not an about").unwrap();
+
+    let answer = overview(&home).await;
+    let shown = states(&answer);
+    assert_eq!(shown[&origin]["state"], "unreachable", "{answer}");
+    assert!(shown[&origin]["reason"].as_str().unwrap().contains("about/acme.json"), "{answer}");
+    assert_eq!(shown[&origin]["code"], "notAsked");
+    assert_eq!(reads.load(Ordering::SeqCst), 0, "the node was not read");
 }

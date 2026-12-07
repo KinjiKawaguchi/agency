@@ -224,7 +224,11 @@ fn offered(node: &Node, orgs: &Spellings) -> Result<(), NodeFundingState> {
     let supports: Vec<Support> = orgs
         .iter()
         .map(|(org, origin)| support_of_peer(node, org, origin, Capability::FundingReads))
-        .collect();
+        .collect::<crate::error::Result<_>>()
+        .map_err(|error| NodeFundingState::Unreachable {
+            reason: error.message,
+            code: Some(ReasonCode::NotAsked),
+        })?;
     if supports.contains(&Support::Listed) {
         return Ok(());
     }
@@ -259,7 +263,12 @@ enum Tried {
 
 async fn read_in(node: &Node, org: &Id, origin: &str) -> Tried {
     let path = routes::funding(org);
-    let auth = sign_for_peer(node, org, origin, &path);
+    let auth = match sign_for_peer(node, org, origin, &path) {
+        Ok(auth) => auth,
+        Err(error) => {
+            return Tried::Answered(unreachable_for(&error.message, ReasonCode::NotAsked))
+        }
+    };
     match node.peers().get_funding(origin, &path, &auth).await {
         Ok(answer) => Tried::Answered(Outcome::Sources(shown_of_peer(answer))),
         Err(PeerError::Status { status: 404, .. }) => Tried::NotFound,

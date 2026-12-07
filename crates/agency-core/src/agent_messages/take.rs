@@ -71,7 +71,7 @@ async fn read_from(
 ) -> Result<MessageFromAgent> {
     let from_team = &place.id;
     let path = routes::agent_message(org, from_team, id);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path)?;
     match node
         .peers()
         .get_agent_message(&place.node, &path, &auth)

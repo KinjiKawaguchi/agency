@@ -61,7 +61,7 @@ async fn own_feed_raw(alice: &Running, bob: &Running, query: &str) -> (StatusCod
     alice
         .clock
         .advance(agency_proto::clock::Duration::seconds(1));
-    let auth = sign_for_peer(&alice.node, &id("acme"), &bob.url(), &path);
+    let auth = sign_for_peer(&alice.node, &id("acme"), &bob.url(), &path).unwrap();
     let mut request = Client::new().get(format!("{}{path}", bob.url()));
     for (name, value) in read_headers(&auth) {
         request = request.header(name, value);

@@ -3,12 +3,15 @@ package agency.android.app.desk
 import agency.android.app.*
 import agency.android.app.admission.*
 import agency.android.app.enrollment.Enrollment
-import agency.android.client.talk.ConversationClient
+import agency.android.client.talk.ConversationKey
+import agency.android.client.talk.Conversations
 import agency.android.inbox.InboxTheme
 import agency.android.talk.TalkWorkspace
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.*
 import org.junit.Rule
@@ -24,9 +27,9 @@ class HostTalkScreenTest {
 
     @Test fun `host talk navigation opens the read only list and disconnect removes it`() {
         TalkTestNode().use { server ->
-            val client = server.client(); val fake = FakeNode()
+            val reads = ReadThreads(server.client()); val fake = FakeNode()
             val node = object : HomeNode by fake, ConversationHomeNode {
-                override fun conversations(): ConversationClient = client
+                override fun conversations(): Conversations = reads
             }
             val model = HostModel(Admission { node }, Enrollment(FakeKeys()), Dispatchers.Main)
             compose.setContent { InboxTheme { HostScreen(model) } }
@@ -35,6 +38,9 @@ class HostTalkScreenTest {
             compose.waitForIdle()
             compose.runOnIdle { assertNotEquals(agency.android.client.reading.Reading.Loading, model.talk.state.value.session) }
             compose.onNodeWithText("Agents").assertExists()
+            // The talk reads run where the model's reads run, never on a thread of their own.
+            assertTrue(reads.threads.isNotEmpty())
+            assertEquals(listOf(Thread.currentThread()), reads.threads.distinct())
             compose.onNodeWithText("Make a key?").assertDoesNotExist()
             compose.onNodeWithText("Inbox").performClick()
             compose.onNodeWithText("Make a key?").assertExists()
@@ -42,6 +48,18 @@ class HostTalkScreenTest {
             compose.runOnIdle { model.disconnect() }
             compose.onNodeWithText("Agency").assertExists()
             compose.onNodeWithText("Talk").assertDoesNotExist()
+        }
+    }
+
+    @Test fun `an open conversation reads where the workspace is told to`() {
+        TalkTestNode().use { server ->
+            val reads = ReadThreads(server.client())
+            compose.setContent { InboxTheme {
+                TalkWorkspace(reads, ConversationKey("acme", "app", "writer"), {}, {}, reads = EmptyCoroutineContext)
+            } }
+            compose.waitUntil(5_000) { reads.conversations.isNotEmpty() }
+            compose.waitForIdle()
+            assertEquals(listOf(Thread.currentThread()), (reads.threads + reads.conversations).distinct())
         }
     }
 
@@ -59,4 +77,14 @@ class HostTalkScreenTest {
             compose.onNodeWithText("private search words", substring = true).assertDoesNotExist()
         }
     }
+
+    /** Records the thread each read runs on. */
+    private class ReadThreads(private val client: Conversations) : Conversations by client {
+        val threads = CopyOnWriteArrayList<Thread>()
+        val conversations = CopyOnWriteArrayList<Thread>()
+        override fun list() = run { threads += Thread.currentThread(); client.list() }
+        override fun conversation(key: ConversationKey) =
+            run { conversations += Thread.currentThread(); client.conversation(key) }
+    }
+
 }

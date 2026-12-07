@@ -177,7 +177,7 @@ async fn remote_evaluation(
     days: u32,
 ) -> std::result::Result<Evaluation, String> {
     let path = routes::evaluation(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
     let mut answer = node
         .peers()
         .get_evaluation(&place.node, &path, &auth)

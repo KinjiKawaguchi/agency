@@ -47,7 +47,7 @@ async fn runtime_usage(node: &Node, hosted: &HostedTeam, days: u32) -> Result<To
 /// Usage from the node a team runs on, read live. A node that cannot be reached is unavailable.
 async fn remote_usage(node: &Node, org: &Id, place: &TeamPlace, days: u32) -> Result<TokenUsage> {
     let path = routes::usage(org, &place.id, days);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path)?;
     let usage = node
         .peers()
         .get_usage(&place.node, &path, &auth)

@@ -159,7 +159,7 @@ async fn remote_tickets(
         return Err(reason);
     }
     let path = routes::tickets(org, &place.id);
-    let auth = sign_team_read(node, org, place, &path);
+    let auth = sign_team_read(node, org, place, &path).map_err(|error| error.message)?;
     let answer = node
         .peers()
         .get_tickets(&place.node, &path, &auth)
