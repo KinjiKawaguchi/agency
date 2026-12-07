@@ -23,6 +23,15 @@ struct UnitResultsWordsTieTests {
             ("trend", ["L"], Ja.Outcomes.trend("L")),
             ("chartNoData", [], Ja.Outcomes.chartNoData),
             ("listed", [], Ja.Outcomes.listed),
+            ("higher", [], Ja.Outcomes.higher),
+            ("lower", [], Ja.Outcomes.lower),
+            ("movement.rose", [], Ja.Outcomes.rose),
+            ("movement.fell", [], Ja.Outcomes.fell),
+            ("movement.unchanged", [], Ja.Outcomes.unchanged),
+            ("movement.better", [], Ja.Outcomes.better),
+            ("movement.worse", [], Ja.Outcomes.worse),
+            ("movement.from", ["W", "C", "B", "D"], Ja.Outcomes.movementFrom("W", change: "C", base: "B", day: "D")),
+            ("movement.same", ["B", "D"], Ja.Outcomes.movementSame(base: "B", day: "D")),
         ]
     }
 
