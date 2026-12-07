@@ -10,6 +10,7 @@ import { HOUR_SECONDS } from './time'
 import { TrendChart } from './TrendChart'
 import '../i18n/areas/evaluation'
 import '../i18n/areas/durationUnits'
+import { ChartLegend } from '../shared/ChartLegend'
 
 const TREND_DAYS = 7
 
@@ -54,7 +55,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
         <p className="card-head">
           <b>{text.charts.merged}</b> <span className="muted">{text.charts.mergedHint}</span>
         </p>
-        <ul className="legend">
+        <ChartLegend>
           {PULL_REQUEST_TYPES.map((type) => (
             <li key={type}>
               <i style={{ background: TYPE_COLORS[type] }} />
@@ -65,7 +66,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
             <i style={{ background: REVERT_COLOR }} />
             {text.types.revert}
           </li>
-        </ul>
+        </ChartLegend>
         <Columns
           label={text.charts.merged}
           max={mergedMax}
@@ -81,10 +82,10 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
           <p className="card-head">
             <b>{text.charts.lead}</b> <span className="muted">{text.charts.leadHint}</span>
           </p>
-          <ul className="legend">
+          <ChartLegend>
             <li><i style={{ background: 'var(--series-1)' }} />{text.charts.prLead}</li>
             <li><i style={{ background: 'var(--series-2)' }} />{text.charts.issueLead}</li>
-          </ul>
+          </ChartLegend>
           <TrendChart
             dates={dates}
             max={leadAxis.max}
