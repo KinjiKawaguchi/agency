@@ -116,11 +116,15 @@ public final class TicketsStore {
     /// - Parameters:
     ///   - signer: signs a pick of a priority with this device's key (Face ID). Without it, or without the outbox that keeps the signed
     ///     decision until the node has taken it, the screen only reads.
+    /// How far each project moved, read beside the tickets for the tasks tab of a unit; `nil` where the app does not read it.
+    public let progress: ProjectsProgressStore?
+
     public init(
-        source: any TicketsSource, signer: (any DeskSigner)? = nil, outbox: DecisionOutbox? = nil, retry: RetryPolicy = .standard,
+        source: any TicketsSource, signer: (any DeskSigner)? = nil, outbox: DecisionOutbox? = nil, progress: ProjectsProgressStore? = nil, retry: RetryPolicy = .standard,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.source = source
+        self.progress = progress
         self.signer = signer
         self.outbox = outbox
         self.retry = retry
