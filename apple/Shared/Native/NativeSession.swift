@@ -44,6 +44,8 @@ final class NativeSession {
     private(set) var nodeSendsPushKinds: Bool?
     /// The funding sources and each team's token use, read from the same client.
     let costs: CostsStore
+    /// The subscriptions the home node runs on, for the home node's page of the settings.
+    let nodeSubscriptions: NodeSubscriptionsStore
     /// How fast each team ships, and where its effort goes, read from the same client.
     let evaluation: EvaluationStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
@@ -152,6 +154,7 @@ final class NativeSession {
             standing: { [desk] in desk.standing }
         )
         costs = CostsStore(source: cached)
+        nodeSubscriptions = NodeSubscriptionsStore(source: client)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
