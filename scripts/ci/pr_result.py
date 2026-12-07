@@ -183,8 +183,11 @@ WAIT_EVERY = 15
 
 
 def unfinished_runs(runs: list[dict], own_run_id: str, workflow: str) -> list[dict]:
-    """The runs of `workflow` other than this one that have not ended (a run of the same commit: a push's, which an edit follows)."""
-    return [run for run in runs if run.get('name') == workflow and str(run.get('id')) != str(own_run_id) and run.get('status') in UNFINISHED]
+    """The runs of `workflow` before this one that have not ended (a run of the same commit: a push's, or an earlier edit's, which an edit follows).
+
+    A later run is not waited for: it waits for this one when it is an edit in the same group, and both would wait for each other.
+    """
+    return [run for run in runs if run.get('name') == workflow and int(run['id']) < int(own_run_id) and run.get('status') in UNFINISHED]
 
 
 def wait_for_earlier_runs(read: Callable[[], list[dict]], own_run_id: str, workflow: str, sleep: Callable[[float], None] | None = None,
@@ -259,13 +262,12 @@ def main(argv: list[str]) -> int:
             if not re.fullmatch(r'[a-z][a-z-]*', name):
                 raise ValueError(name)
             repo = os.environ['REPO']
-            if name == 'pr-result':
-                # An edit runs in a group of its own: the run it follows may still be going, or queued.
-                head, own = os.environ['HEAD_SHA'], os.environ['RUN_ID']
-                left = wait_for_earlier_runs(lambda: read_runs(repo, head), own, os.environ.get('GITHUB_WORKFLOW') or 'pr')
-                if left:
-                    print(f'pr-result: the earlier run of this commit has not ended in {WAIT_SECONDS // 60} minutes ({", ".join(str(run["id"]) for run in left)}), so there is no result to follow')
-                    return 1
+            # An edit runs in a group of its own: the run it follows may still be going, or queued.
+            head, own = os.environ['HEAD_SHA'], os.environ['RUN_ID']
+            left = wait_for_earlier_runs(lambda: read_runs(repo, head), own, os.environ.get('GITHUB_WORKFLOW') or 'pr')
+            if left:
+                print(f'{name}: the earlier run of this commit has not ended in {WAIT_SECONDS // 60} minutes ({", ".join(str(run["id"]) for run in left)}), so there is no result to follow')
+                return 1
             # pr-result checks the title in each run: an edit follows only what its areas came to (pr-changes has no such step and is followed whole).
             outcome_of = (lambda run: areas_outcome(read_steps(repo, run))) if name == 'pr-result' else None
             ok, line = mirror(read_check_runs(repo, os.environ['HEAD_SHA'], name), os.environ['RUN_ID'], name, outcome_of)

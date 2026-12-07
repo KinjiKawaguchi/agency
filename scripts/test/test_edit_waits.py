@@ -42,8 +42,18 @@ class TheRunsThatAreStillGoing(unittest.TestCase):
         runs = [run(PUSH_RUN, 'completed'), run(EDIT_RUN, 'in_progress'), run(300, 'in_progress', name='pr-changes'), run(301, 'in_progress', name='pr-advisory')]
         self.assertEqual(RESULT.unfinished_runs(runs, str(EDIT_RUN), 'pr'), [])
 
-    def test_the_own_run_is_told_from_another_by_the_whole_number(self) -> None:
-        self.assertEqual(RESULT.unfinished_runs([run(2001, 'queued')], '200', 'pr'), [run(2001, 'queued')])
+    def test_a_run_is_told_from_another_by_the_whole_number(self) -> None:
+        self.assertEqual(RESULT.unfinished_runs([run(20, 'queued')], '200', 'pr'), [run(20, 'queued')])
+        self.assertEqual(RESULT.unfinished_runs([run(2001, 'queued')], '200', 'pr'), [], 'a later run, though its number starts with this one')
+
+    def test_only_a_run_before_this_one_is_waited_for_so_that_two_edits_do_not_wait_for_each_other(self) -> None:
+        runs = [run(PUSH_RUN, 'in_progress'), run(150, 'in_progress'), run(250, 'queued')]
+        self.assertEqual(RESULT.unfinished_runs(runs, str(EDIT_RUN), 'pr'), [run(PUSH_RUN, 'in_progress'), run(150, 'in_progress')])
+        self.assertEqual(RESULT.unfinished_runs(runs, '150', 'pr'), [run(PUSH_RUN, 'in_progress')])
+
+    def test_the_report_of_pr_changes_follows_the_runs_of_its_own_workflow(self) -> None:
+        runs = [run(PUSH_RUN, 'in_progress', name='pr-changes'), run(110, 'in_progress', name='pr'), run(120, 'queued', name='criteria')]
+        self.assertEqual(RESULT.unfinished_runs(runs, str(EDIT_RUN), 'pr-changes'), [run(PUSH_RUN, 'in_progress', name='pr-changes')])
 
 
 class TheWait(unittest.TestCase):
@@ -113,12 +123,30 @@ class TheSequenceOfTheIssue(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('no earlier result', said)
 
-    def test_pr_changes_is_not_made_to_wait_here(self) -> None:
-        environment = {'REPO': 'o/r', 'HEAD_SHA': 'abc', 'RUN_ID': str(EDIT_RUN), 'CHECK': 'pr-changes'}
-        with mock.patch.dict(os.environ, environment), mock.patch.object(RESULT, 'read_runs', side_effect=AssertionError('asked for the runs')), \
-                mock.patch.object(RESULT, 'read_check_runs', lambda repo, sha, name='pr-result': [{**check_run(7, PUSH_RUN), 'name': 'pr-changes'}]), \
-                contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(RESULT.main(['pr_result.py', 'mirror']), 0)
+    def mirror_of_pr_changes(self, runs_seen: list[list[dict]], conclusion: str = 'success') -> tuple[int, str, int]:
+        reads = iter(runs_seen)
+        slept: list[float] = []
+        environment = {'REPO': 'o/r', 'HEAD_SHA': 'abc', 'RUN_ID': str(EDIT_RUN), 'CHECK': 'pr-changes', 'GITHUB_WORKFLOW': 'pr-changes'}
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, environment), mock.patch.object(RESULT.time, 'sleep', slept.append), \
+                mock.patch.object(RESULT, 'read_runs', lambda repo, sha: next(reads, runs_seen[-1])), \
+                mock.patch.object(RESULT, 'read_check_runs', lambda repo, sha, name='pr-result': [{**check_run(7, PUSH_RUN, conclusion), 'name': 'pr-changes'}]), \
+                contextlib.redirect_stdout(out):
+            code = RESULT.main(['pr_result.py', 'mirror'])
+        return code, out.getvalue(), len(slept)
+
+    def test_pr_changes_waits_for_the_pushs_run_of_its_own_workflow_and_follows_its_result(self) -> None:
+        code, said, waits = self.mirror_of_pr_changes([[run(PUSH_RUN, 'queued', 'pr-changes')], [run(PUSH_RUN, 'in_progress', 'pr-changes')], [run(PUSH_RUN, 'completed', 'pr-changes')]])
+        self.assertEqual((code, waits), (0, 2), said)
+        code, said, _ = self.mirror_of_pr_changes([[run(PUSH_RUN, 'in_progress', 'pr-changes')], [run(PUSH_RUN, 'completed', 'pr-changes')]], conclusion='failure')
+        self.assertEqual(code, 1, said)
+
+    def test_pr_changes_does_not_wait_for_the_runs_of_pr_and_says_its_own_name_when_it_gives_up(self) -> None:
+        code, _, waits = self.mirror_of_pr_changes([[run(PUSH_RUN, 'in_progress', 'pr')]])
+        self.assertEqual((code, waits), (0, 0))
+        code, said, waits = self.mirror_of_pr_changes([[run(PUSH_RUN, 'in_progress', 'pr-changes')]])
+        self.assertEqual((code, waits), (1, RESULT.WAIT_SECONDS // RESULT.WAIT_EVERY))
+        self.assertTrue(said.startswith('pr-changes: the earlier run of this commit has not ended'), said)
 
 
 if __name__ == '__main__':
