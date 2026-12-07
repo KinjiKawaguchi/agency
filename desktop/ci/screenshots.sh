@@ -43,4 +43,3 @@ for locale in en ja; do
 done
 python ci/startup_captures.py
 python ci/inbox_captures.py
-python ci/signin_captures.py

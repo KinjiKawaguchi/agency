@@ -40,6 +40,9 @@ jobs:
         run: cargo build --workspace --locked
       - name: Capture Linux rendering
         run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' bash ci/screenshots.sh
+      - name: Sign the app in against a disposable node
+        if: ${{ !cancelled() }}
+        run: dbus-run-session -- xvfb-run -a -s '-screen 0 1800x1000x24' python ci/signin_captures.py
       - name: Upload the captures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
