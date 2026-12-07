@@ -9,6 +9,10 @@ import Testing
 struct ShownLabelsGuardTests {
     /// What is allowed not to be `@Shown`, and why. Anything new fails until it is read and named here.
     private static let allowed: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticPayload.public let from: String":
+            "what the app sends, built from the system's report of its own failure: the span's time as RFC 3339, never read from a node, never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticPayload.public let to: String":
+            "what the app sends, built from the system's report of its own failure: the span's time as RFC 3339, never read from a node, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Metrics.swift:LatencySeries.public let name: String":
             "a route template or a call (`runtime view`) that the node writes itself, never something a person named",
         "AgencyKit/Sources/AgencyAPI/Wire/Evaluation.swift:ParticipantEvaluation.public let name: String":
@@ -140,6 +144,18 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let build: String":
+            "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let version: String":
+            "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticFrame.public let binary: String":
+            "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticFrame.public let uuid: String":
+            "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticPayload.public let terminationReason: String?":
+            "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticReport.public let os: String":
+            "what the app sends and keeps in its own pending file, built from the system's report of its own failure (the app's version and build, the OS, a binary's file name and UUID, the OS's reason): never read from a node, never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:NodeFunding.public let origin: String":
             "the origin of a node, which is its identity: matched with the origins of the teams' nodes, never drawn (its label is)",
         "AgencyKit/Sources/AgencyAPI/Wire/FundingOverview.swift:FundingSource.public let origin: String":
