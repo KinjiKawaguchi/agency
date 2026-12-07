@@ -1,7 +1,7 @@
 package agency.android.app.desk
 
 import agency.android.app.R
-import agency.android.client.text.shownLabel
+import agency.android.inbox.inboxTime
 import agency.android.inbox.InboxEntry
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +21,7 @@ internal fun RootChangeScreen(entry: InboxEntry, onBack: () -> Unit) {
         TextButton(onClick = onBack) { Text(stringResource(R.string.back_to_inbox)) }
         Text(entry.orgLabel, style = MaterialTheme.typography.labelLarge)
         Text(entry.title, style = MaterialTheme.typography.headlineSmall)
-        Text(shownLabel(entry.lastAt), style = MaterialTheme.typography.bodySmall)
+        Text(inboxTime(entry.lastAt), style = MaterialTheme.typography.bodySmall)
         OutlinedCard {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.root_sign_here))
