@@ -420,16 +420,16 @@ public actor NodeClient {
         id.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")) ?? ""
     }
 
-    private func get<Answer: Decodable>(_ path: String) async throws -> Answer {
+    func get<Answer: Decodable>(_ path: String) async throws -> Answer {
         try decode(try await send(HTTPRequest(method: "GET", path: path)))
     }
 
-    private func write<Answer: Decodable>(_ method: String, _ path: String, body: Data) async throws -> Answer {
+    func write<Answer: Decodable>(_ method: String, _ path: String, body: Data) async throws -> Answer {
         try decode(try await writeResponse(method, path, body: body))
     }
 
     /// A write with the write token, made again once with a fresh one when the node says the token is stale.
-    private func writeResponse(_ method: String, _ path: String, body: Data?) async throws -> HTTPResponse {
+    func writeResponse(_ method: String, _ path: String, body: Data?) async throws -> HTTPResponse {
         if writeToken == nil { try await refreshSession() }
         do {
             return try await send(HTTPRequest(method: method, path: path, body: body))

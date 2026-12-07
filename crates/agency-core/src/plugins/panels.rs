@@ -34,7 +34,10 @@ pub fn unit_plugins(node: &Node, org: &Id, unit: &Id) -> Result<UnitPlugins> {
                 .iter()
                 .filter(move |(attachment, _)| &attachment.unit == one)
         })
-        .map(|(attachment, plugin)| panel(node, attachment, plugin))
+        .map(|(attachment, plugin)| {
+            let own = &attachment.unit == unit;
+            panel(node, attachment, plugin, own)
+        })
         .collect();
     Ok(UnitPlugins {
         org: org.clone(),
@@ -52,7 +55,7 @@ pub fn org_plugins(node: &Node, org: &Id) -> Result<OrgPlugins> {
     let attachments = shown(node, org, &state, &definition)
         .iter()
         .map(|(attachment, plugin)| {
-            let panel = panel(node, attachment, plugin);
+            let panel = panel(node, attachment, plugin, false);
             let count = |wanted: RuleState| {
                 let rules = panel.rules.iter().filter(|rule| rule.state == wanted);
                 u32::try_from(rules.count()).unwrap_or(u32::MAX)
@@ -116,7 +119,7 @@ fn shown(
         .collect()
 }
 
-fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> Panel {
+fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig, is_own: bool) -> Panel {
     let read = reading(node, &AttachmentOf::of(attachment));
     let every = Duration::seconds(i64::from(attachment.every_seconds));
     let (state, reason) = panel_state(&read, every, node.now());
@@ -128,13 +131,11 @@ fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> P
         .of(plugin)
         .map(|described| described.rules)
         .unwrap_or_default();
+    let (label, reads) = super::words_of(node, plugin);
     Panel {
         plugin: attachment.plugin.clone(),
-        label: plugin
-            .label
-            .clone()
-            .unwrap_or_else(|| plugin.id.to_string()),
-        reads: plugin.reads.clone().unwrap_or_default(),
+        label,
+        reads,
         unit: attachment.unit.clone(),
         every_seconds: attachment.every_seconds,
         state,
@@ -145,6 +146,9 @@ fn panel(node: &Node, attachment: &PluginAttachment, plugin: &PluginConfig) -> P
             .iter()
             .map(|rule| panel_rule(rule, attachment, answer.map(|kept| &kept.answer)))
             .collect(),
+        on_broken: is_own.then(|| attachment.on_broken.clone()),
+        limits: is_own.then(|| attachment.limits.clone()),
+        settings: (is_own && !plugin.has_keys()).then(|| attachment.settings.clone()),
     }
 }
 

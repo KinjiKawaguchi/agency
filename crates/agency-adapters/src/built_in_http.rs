@@ -1,0 +1,205 @@
+//! The connections of a plugin built into the node ("The plugins built into the node" of "Plugins" in
+//! docs/protocol.md). Every one is over https with the certificate checked, follows no redirect, uses no proxy (the
+//! environment's included), asks for no compression, and goes to the origin its plugin's own section fixes: the url is
+//! built from that origin by setting its path and query, never by joining texts, and its scheme, host and port are
+//! checked against the origin before anything is sent. A key goes only in
+//! the one header, never in a url. What the client says (an error's words, which carry the url) never leaves this
+//! module: a failure is one of the node's own words.
+use crate::public_address::direct;
+use agency_core::ports::BuiltInKey;
+use reqwest::header::{HeaderMap, HeaderValue, ACCEPT_ENCODING, AUTHORIZATION, USER_AGENT};
+use reqwest::Url;
+use std::time::Duration;
+
+/// The body read from an origin is read up to this many bytes, as the answer of a command is, and then no more.
+pub const MAX_BODY: usize = 256 * 1024;
+
+/// The one origin a plugin connects to: a scheme, a host and a port, with no user, path, query or fragment. `fixed` is
+/// what a url is checked against, kept apart from `base`, which the url is built from, so that the check says
+/// something of a url that was built wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Origin {
+    base: Url,
+    fixed: (String, String, Option<u16>),
+    /// Whether this is the stand-in origin of a test, the one that may be plain http. A release build has no such field.
+    #[cfg(any(test, feature = "test-origins"))]
+    is_for_tests: bool,
+}
+
+fn fixed_of(url: &Url) -> (String, String, Option<u16>) {
+    (
+        url.scheme().to_owned(),
+        url.host_str().unwrap_or_default().to_owned(),
+        url.port_or_known_default(),
+    )
+}
+
+impl Origin {
+    /// `https://<host>`, on the port https has. None for a text that is not a host name.
+    pub fn https(host: &str) -> Option<Self> {
+        let base = Url::parse(&format!("https://{host}/")).ok()?;
+        let is_the_host = base.host_str() == Some(host)
+            && base.port().is_none()
+            && base.username().is_empty()
+            && base.password().is_none()
+            && base.path() == "/"
+            && base.query().is_none()
+            && base.fragment().is_none();
+        is_the_host.then(|| Self {
+            fixed: fixed_of(&base),
+            base,
+            #[cfg(any(test, feature = "test-origins"))]
+            is_for_tests: false,
+        })
+    }
+
+    /// `http://127.0.0.1:<port>`: the stand-in of a test's fake host, the one way an origin is not https. It is built
+    /// only in this crate's tests and with `test-origins`, which only the tests turn on (their dev-dependencies), so
+    /// that release code cannot name it and a release build has no origin that is not https.
+    #[cfg(any(test, feature = "test-origins"))]
+    pub fn loopback_for_tests(port: u16) -> Self {
+        let base = Url::parse(&format!("http://127.0.0.1:{port}/")).expect("a loopback origin");
+        Self {
+            fixed: fixed_of(&base),
+            base,
+            is_for_tests: true,
+        }
+    }
+
+    /// Whether the connection is over https only: always, but for a test's stand-in origin.
+    fn requires_https(&self) -> bool {
+        #[cfg(any(test, feature = "test-origins"))]
+        return !self.is_for_tests;
+        #[cfg(not(any(test, feature = "test-origins")))]
+        true
+    }
+
+    /// Whether `url` is of this origin, as a client would connect: the same scheme, host and port, and no user.
+    pub(crate) fn holds(&self, url: &Url) -> bool {
+        fixed_of(url) == self.fixed && url.username().is_empty() && url.password().is_none()
+    }
+}
+
+/// Why nothing was read, in the node's own words: never what the client or the host said.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unread {
+    TimedOut,
+    Failed,
+}
+
+/// What a host answered: the status, the headers a plugin reads, and the body (at most `MAX_BODY` bytes).
+#[derive(Debug)]
+pub struct Reply {
+    pub status: u16,
+    headers: HeaderMap,
+    pub body: Vec<u8>,
+}
+
+impl Reply {
+    /// A header's value, when it is text.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.get(name)?.to_str().ok()
+    }
+}
+
+pub struct Https {
+    origin: Origin,
+    client: reqwest::Client,
+}
+
+impl Https {
+    /// A client of `origin`, every call of which is limited to `within`.
+    pub fn new(origin: Origin, within: Duration) -> Option<Self> {
+        let client = direct(reqwest::Client::builder())
+            .https_only(origin.requires_https())
+            .timeout(within)
+            .build()
+            .ok()?;
+        Some(Self { origin, client })
+    }
+
+    /// `GET` of the path made of `segments` (each one a segment, so that a `/` or `..` in a value stays inside it)
+    /// and `query`, with `key` as the one bearer header when there is one. A redirect is a reply the plugin sees as
+    /// it is, never followed.
+    pub async fn get(
+        &self,
+        segments: &[&str],
+        query: &[(&str, &str)],
+        key: Option<&BuiltInKey>,
+        accept: &'static str,
+    ) -> Result<Reply, Unread> {
+        let url = self.url(segments, query)?;
+        let mut headers = HeaderMap::new();
+        headers.insert(ACCEPT_ENCODING, HeaderValue::from_static("identity"));
+        headers.insert(reqwest::header::ACCEPT, HeaderValue::from_static(accept));
+        headers.insert(USER_AGENT, HeaderValue::from_static("agency-node"));
+        if let Some(key) = key {
+            let mut bearer = HeaderValue::from_str(&format!("Bearer {}", key.expose()))
+                .map_err(|_| Unread::Failed)?;
+            bearer.set_sensitive(true);
+            headers.insert(AUTHORIZATION, bearer);
+        }
+        let response = self
+            .client
+            .get(url)
+            .headers(headers)
+            .send()
+            .await
+            .map_err(unread)?;
+        read_reply(response).await
+    }
+
+    /// The url of the origin with its path and query set, checked against the origin before it is used.
+    fn url(&self, segments: &[&str], query: &[(&str, &str)]) -> Result<Url, Unread> {
+        let mut url = self.origin.base.clone();
+        url.path_segments_mut()
+            .map_err(|()| Unread::Failed)?
+            .clear()
+            .extend(segments);
+        if !query.is_empty() {
+            url.query_pairs_mut().extend_pairs(query);
+        }
+        if self.origin.holds(&url) {
+            Ok(url)
+        } else {
+            Err(Unread::Failed)
+        }
+    }
+}
+
+fn unread(error: reqwest::Error) -> Unread {
+    if error.is_timeout() {
+        Unread::TimedOut
+    } else {
+        Unread::Failed
+    }
+}
+
+/// The reply, its body counted as it arrives: one over `MAX_BODY`, or one that is encoded (no encoding was asked
+/// for, and a body that is compressed would count as its bytes before it is decoded), is a failure.
+async fn read_reply(mut response: reqwest::Response) -> Result<Reply, Unread> {
+    let is_encoded = response
+        .headers()
+        .get(reqwest::header::CONTENT_ENCODING)
+        .is_some_and(|value| value != "identity");
+    if is_encoded {
+        return Err(Unread::Failed);
+    }
+    let status = response.status().as_u16();
+    let headers = response.headers().clone();
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(unread)? {
+        if body.len() + chunk.len() > MAX_BODY {
+            return Err(Unread::Failed);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(Reply {
+        status,
+        headers,
+        body,
+    })
+}
+
+#[cfg(test)]
+mod tests;

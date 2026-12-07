@@ -70,7 +70,10 @@
         ],
         "rules": [
           { "rule": "slow", "label": "Answers within", "kind": "atMost", "unit": "seconds", "state": "broken", "measure": "2.4", "limit": "2" }
-        ]
+        ],
+        "onBroken": ["mark"],
+        "limits": [],
+        "settings": { "url": "https://status.example.com" }
       },
       {
         "plugin": "uptime",

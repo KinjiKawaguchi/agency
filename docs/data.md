@@ -106,6 +106,10 @@ address, key or text of the owner's is in it.
 A payload leaves the device only in a report to the home node (`POST /api/diagnostics`, owner only), and to no other node. It is removed from the file when the node has taken it,
 when the node refuses it for good, and when its span is 90 days old. The whole file is removed when the node is forgotten, and with the app's data. A guest keeps and sends none.
 
+## Apple plugin reads
+
+The iPhone and Mac apps keep nothing of what a plugin read (`GET /api/plugins`, `/api/orgs/<org>/plugins`, `/api/orgs/<org>/units/<unit>/plugins`): the answers are held in the app's memory while the screen that shows them is open, and are not written to a file, the keychain, a cache of the network layer or a widget. They are what the owner's node keeps in `plugin-answers`, business data that only the owner reads (a member's app asks for none and is shown none).
+
 ## Android voice choices
 
 The app keeps `voice/voice-choices` in its private no-backup directory: whether
