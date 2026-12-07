@@ -16,6 +16,9 @@ import type { SheetMode } from './TargetSheet'
 import { heldLineId, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
+import { rulesToKeep } from '../../plugins/panelRules'
+import { RulesToKeep } from '../../plugins/RulesToKeep'
+import { useUnitPlugins } from '../../plugins/useUnitPlugins'
 import '../../../i18n/areas/unitGoal'
 import '../../../i18n/areas/unitResults'
 import '../../../i18n/areas/unitTargetEditor'
@@ -58,6 +61,9 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
   }
   const read = useRead(outcomesQuery(api, org, DAYS))
   const goals = goalsOf(chart, unit)
+  const plugins = useUnitPlugins(org, unit)
+  // The rules of the unit's plugins, as far as the node has said them: a unit whose plugins are not read (not asked, not the owner's, not answered yet) has none to draw.
+  const rules = plugins.status === 'available' ? rulesToKeep(plugins.value.panels, unit) : []
   const numbers = numbersOf(read)
   return (
     <section className="unit-goal">
@@ -67,7 +73,7 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
       </div>
       <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>
       <TargetNotices held={changes.held} chart={chart} unit={unit} findKpi={changes.findKpi} />
-      {goals.length === 0 ? (
+      {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? (
         <div className="unit-goal-empty">
           <h4>{t.unitGoal.empty.title}</h4>
           <p className="muted">{t.unitGoal.empty.text}</p>
@@ -80,6 +86,7 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
           {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
         </>
       )}
+      {rules.length === 0 ? null : <RulesToKeep rules={rules} units={chart.units} hasTargets={goals.length > 0} />}
       <UnitReadings org={org} chart={chart} unit={unit} numbers={numbers} />
       {openSheet === undefined ? null : (
         <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
