@@ -44,7 +44,8 @@ if [ "$must_push" = true ]; then
   git add -A -- testdata/releases
   message=(-m "test: keep the data of $tag")
   if [ -n "$dropped" ]; then
-    message+=(-m "Drops the snapshots the policy no longer keeps (docs/releasing.md): $(sed 's/^dropped //' <<<"$dropped" | tr '\n' ' ')")
+    names="${dropped//dropped /}"
+    message+=(-m "Drops the snapshots the policy no longer keeps (docs/releasing.md): ${names//$'\n'/ }")
   fi
   git commit --quiet "${message[@]}"
 
