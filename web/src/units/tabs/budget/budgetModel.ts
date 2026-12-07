@@ -23,11 +23,11 @@ export function teamsOf(chart: OrgChart, unit: string): ChartUnit[] {
 
 /** The week most of the teams answered for, which the others differ from; none when two weeks have as many teams, as no week is then the rest's. */
 function sharedWeek(weeks: readonly string[]): string | undefined {
-  const counts = new Map<string, number>()
-  for (const week of weeks) counts.set(week, (counts.get(week) ?? 0) + 1)
-  const most = Math.max(...counts.values())
-  const leaders = [...counts].filter(([, count]) => count === most)
-  return leaders.length === 1 ? leaders[0]![0] : undefined
+  const countOf = (week: string) => weeks.filter(one => one === week).length
+  const distinct = [...new Set(weeks)]
+  const most = Math.max(...distinct.map(countOf))
+  const leaders = distinct.filter(week => countOf(week) === most)
+  return leaders.length === 1 ? leaders[0] : undefined
 }
 
 /**
