@@ -385,7 +385,6 @@ impl Render for InboxView {
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::send_by_key))
-            .on_action(cx.listener(Self::close_sheet_by_key))
             .on_key_down(cx.listener(Self::step_key))
             .size_full()
             .relative()

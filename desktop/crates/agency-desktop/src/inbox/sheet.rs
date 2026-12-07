@@ -2,7 +2,8 @@
 //! page, as the web's `DecideBar` and `DecideSheet`. Under a sheet nothing of the page runs: the mouse reaches only the
 //! sheet, and the keys that move through requests do nothing.
 use super::InboxView;
-use super::decide::{BOX_INDEX, CloseSheetByKey, Signing};
+use super::decide::{BOX_INDEX, Signing};
+use desktop_components::Prose;
 use desktop_decide::{Deciding, Stage};
 use desktop_inbox::{Primary, RequestDetail};
 use gpui::{Bounds, Div, MouseButton, Window, black, div, prelude::*, px};
@@ -110,7 +111,6 @@ impl InboxView {
         let deciding = self.decisions.get(&key)?;
         let card = div()
             .debug_selector(|| "decide-sheet".into())
-            .key_context("DecideSheet")
             .occlude()
             .flex()
             .flex_col()
@@ -124,13 +124,12 @@ impl InboxView {
             .border_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().background)
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
                     .flex()
                     .justify_between()
                     .items_center()
-                    .child(self.words.bar_sheet())
+                    .child(Prose::new(self.words.bar_sheet()))
                     .child(
                         Button::new("decide-sheet-close")
                             .debug_selector(|| "decide-sheet-close".into())
@@ -160,16 +159,6 @@ impl InboxView {
                 )
                 .child(card),
         )
-    }
-
-    /// Escape, bound over the note's own while the sheet is open.
-    pub(super) fn close_sheet_by_key(
-        &mut self,
-        _: &CloseSheetByKey,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.close_sheet(window, cx);
     }
 
     /// Opens the box over the page, with the note ready to be written in.

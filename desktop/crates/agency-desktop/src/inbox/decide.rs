@@ -11,7 +11,7 @@ use desktop_words::integer;
 use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Disableable, Sizable, button::*, input::Input};
 
-actions!(inbox, [SendByKey, CloseSheetByKey]);
+actions!(inbox, [SendByKey]);
 
 /// Where the box stands among the item's children, after its head: the bar tells by it whether the box is in view.
 pub(super) const BOX_INDEX: usize = 1;
@@ -24,10 +24,6 @@ pub(super) const KEY_CONTEXT: &str = "Inbox";
 pub(crate) fn bind_keys(cx: &mut App) {
     cx.bind_keys(["ctrl-enter", "cmd-enter"].into_iter().flat_map(|keys| {
         ["Input", KEY_CONTEXT].map(|context| KeyBinding::new(keys, SendByKey, Some(context)))
-    }));
-    // Escape closes the sheet, from the note as well, which has an Escape of its own.
-    cx.bind_keys(["DecideSheet", "DecideSheet > Input"].map(|context| {
-        KeyBinding::new("escape", CloseSheetByKey, Some(context))
     }));
 }
 
@@ -370,7 +366,6 @@ impl InboxView {
 
     /// The person pressed a send button of the open request: the decision is prepared for the key that signs.
     pub(super) fn send(&mut self, kind: SendKind, cx: &mut Context<Self>) {
-        self.sheet = None;
         let Signing::Ready(signer) = self.signing.clone() else {
             return;
         };

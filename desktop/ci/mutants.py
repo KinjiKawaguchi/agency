@@ -183,6 +183,11 @@ for name, file, deciding, replacement, test in [
     ("decide-read-explanation", "inbox/decide.rs", "this.decisions.step(&key, Deciding::read_explanation);", "this.decisions.clone();", "a_rewritten_explanation_holds_the_box_until_it_is_read"),
     ("decide-note-draft", "inbox/decide.rs", "let text = self.note.read(cx).value().to_string();", "let text = String::new();", "the_words_written_are_the_draft_and_come_back_with_the_request"),
     ("decide-note-shown", "inbox/mod.rs", ".map(|deciding| deciding.draft().text.clone())", ".map(|_| String::new())", "the_words_written_are_the_draft_and_come_back_with_the_request"),
+    ("bar-offset", "inbox/sheet.rs", "laid_out.origin + self.item_scroll.offset(),", "laid_out.origin,", "the_bar_is_drawn_only_while_the_box_is_out_of_view"),
+    ("bar-under-sheet", "inbox/sheet.rs", "|| self.sheet.is_some()\n", "|| false\n", "before_an_option_is_picked_the_bar_opens_the_box_and_the_sheet_holds_it"),
+    ("bar-needs-key", "inbox/sheet.rs", "matches!(self.signing, Signing::Ready(_)) && actions.is_primary_ready;", "actions.is_primary_ready;", "where_no_key_can_sign_the_bar_only_opens_the_box_which_says_why"),
+    ("sheet-j", "inbox/mod.rs", "\"j\" | \"k\" if self.sheet.is_some() => return,", "\"j\" | \"k\" if false => return,", "under_the_sheet_the_page_does_not_run"),
+    ("sheet-settle", "inbox/sheet.rs", "matches!(deciding.stage(), Stage::Reviewing { .. })\n                })\n        });", "true\n                })\n        });", "a_rewritten_explanation_closes_the_sheet"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
