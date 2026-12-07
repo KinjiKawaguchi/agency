@@ -214,11 +214,7 @@ fn a_units_key_changes_nothing_of_the_root() {
         (
             "a recovery that waits",
             Box::new(move |body| {
-                body.root.pending = Some(PendingRoot {
-                    public_key: Some(other()),
-                    recovery: None,
-                    sequencer: None,
-                })
+                body.root.pending = Some(PendingRoot::new().with_public_key(Some(other())))
             }),
         ),
         (
@@ -342,11 +338,8 @@ fn a_unit_below_is_headed_from_within_the_subtree_and_the_quotas_hold() {
 #[test]
 fn no_unit_signed_version_is_taken_while_a_recovery_waits() {
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(AccountKey::from_seed([0x43; 32]).public()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending =
+        Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x43; 32]).public())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     assert_eq!(
         verify_successor(&base(), &start),
@@ -361,11 +354,7 @@ fn no_unit_signed_version_is_taken_while_a_recovery_waits() {
 fn a_finished_recovery_clears_the_delegations_and_moves_the_sequencer_key() {
     let new_sequencer = AccountKey::from_seed([0x44; 32]).public();
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: None,
-        recovery: None,
-        sequencer: Some(new_sequencer.clone()),
-    });
+    body.root.pending = Some(PendingRoot::new().with_sequencer(Some(new_sequencer.clone())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     let finish = |edit: &dyn Fn(&mut OrgDefinition)| {
         let mut body = OrgDefinition::successor_of(&start, AT.into());
@@ -390,11 +379,7 @@ fn a_finished_recovery_clears_the_delegations_and_moves_the_sequencer_key() {
 fn a_recovery_that_names_no_sequencer_key_leaves_the_org_with_none() {
     let new_root = AccountKey::from_seed([0x47; 32]).public();
     let mut body = OrgDefinition::successor_of(&base(), AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(new_root.clone()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending = Some(PendingRoot::new().with_public_key(Some(new_root.clone())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     let finish = |sequencer: Option<agency_proto::keys::PublicKey>| {
         let mut body = OrgDefinition::successor_of(&start, AT.into());

@@ -73,11 +73,8 @@ pub fn unit_keys_vectors(root: &AccountKey, org: &SignedOrg) -> serde_json::Valu
     };
     assert!(verify_successor(&delegated, &unmarked).is_err());
     let mut body = OrgDefinition::successor_of(&delegated, AT.into());
-    body.root.pending = Some(PendingRoot {
-        public_key: None,
-        recovery: None,
-        sequencer: Some(AccountKey::from_seed([0x34; 32]).public()),
-    });
+    body.root.pending =
+        Some(PendingRoot::new().with_sequencer(Some(AccountKey::from_seed([0x34; 32]).public())));
     let start = Signed::sign(Kind::Org, body, id("alice"), &recovery()).unwrap();
     assert_eq!(
         verify_successor(&delegated, &start),

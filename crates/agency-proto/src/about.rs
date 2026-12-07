@@ -269,6 +269,7 @@ capabilities! {
     ProjectProgress "projectProgress" Feature r#"How far each project moved in the last 24 hours, in five windows, for the node's owner: `GET /api/orgs/<org>/progress/projects` (see "Progress by project" in protocol.md)."#;
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
+    RecoveryNode "recoveryNode" SignedField r#"`root.pending.node`: the node where a started recovery's new root key was made, which the org's other nodes send to once the recovery is finished (see "Recovery key" in protocol.md)."#;
     RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
     SignOut "signOut" Feature r#"`signOut` in `GET /api/about`: where a person signs out of the node's host name, by the sign-in the node is set up with (Cloudflare Access's `/cdn-cgi/access/logout`, or the gateway's sign-out that `oidc.signOutUrl` names), and absent when it has none (see "Discovery" in protocol.md). A client draws a sign-out only where the node says one; toward a node that does not list it, it cannot tell, and draws Access's path as before."#;
     TalkCustodyChanges "talkCustodyChanges" Feature r#"The owner's app says which devices may write to a team's agents (`units[].team.talk`): `POST /api/orgs/<org>/teams/<team>/talk-custody`, which the root's node holds for `agency root-sign` as it does a target, and always when it lets browsers write (see "Who may write, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `teamTalkCustody` of every node of the org."#;
@@ -346,6 +347,9 @@ impl Capability {
         if root.recovery.is_some() || root.pending.is_some() {
             used.insert(Capability::OrgRecovery);
         }
+        if root.pending.as_ref().is_some_and(|one| one.node.is_some()) {
+            used.insert(Capability::RecoveryNode);
+        }
         if !definition.seats.is_empty() {
             used.insert(Capability::OrgSeats);
         }
@@ -421,6 +425,7 @@ mod tests {
         ("root.pending", Capability::OrgRecovery),
         ("root.pending.publicKey", Capability::OrgRecovery),
         ("root.pending.recovery", Capability::OrgRecovery),
+        ("root.pending.node", Capability::RecoveryNode),
         ("externals", Capability::OrgExternals),
         ("people[].hostedBy", Capability::HostedMembers),
         ("people[].devices[].custody", Capability::DeviceCustody),

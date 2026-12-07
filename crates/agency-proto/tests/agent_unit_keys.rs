@@ -918,11 +918,8 @@ fn no_version_of_the_agents_key_is_taken_while_a_recovery_waits() {
     armed.root.recovery = Some(recovery.public());
     let armed = Signed::sign(Kind::Org, armed, id("alice"), &root()).unwrap();
     let mut started = OrgDefinition::successor_of(&armed, AT.into());
-    started.root.pending = Some(PendingRoot {
-        public_key: None,
-        recovery: None,
-        sequencer: Some(AccountKey::from_seed([0x63; 32]).public()),
-    });
+    started.root.pending =
+        Some(PendingRoot::new().with_sequencer(Some(AccountKey::from_seed([0x63; 32]).public())));
     let started = Signed::sign(Kind::Org, started, id("alice"), &recovery).unwrap();
     assert_eq!(
         verify_successor(&armed, &started),

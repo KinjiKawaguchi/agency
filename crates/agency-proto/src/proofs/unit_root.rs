@@ -79,11 +79,7 @@ fn a_units_key_changes_no_field_of_the_root() {
         root.recovery = Some(key(true));
     }
     if changes[3] {
-        root.pending = Some(PendingRoot {
-            public_key: Some(key(true)),
-            recovery: None,
-            sequencer: None,
-        });
+        root.pending = Some(PendingRoot::new().with_public_key(Some(key(true))));
     }
     if changes[4] {
         root.sequencer = None;
