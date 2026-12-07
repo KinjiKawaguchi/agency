@@ -116,7 +116,7 @@ fn an_agents_key_still_moves_a_team_and_takes_away_one_whose_talk_the_root_never
     );
     let set = rooted(hardware(), None);
     let moved = edited(&set, |body| {
-        unit_mut(body, "night").team.as_mut().unwrap().node = "https://moved.example".into();
+        unit_mut(body, "night").team.as_mut().unwrap().node = "https://host.example".into();
     });
     assert!(is_taken(&set, &moved), "moved, its talk kept");
 }
@@ -139,7 +139,7 @@ fn a_signed_agent_version_that_takes_away_a_team_whose_talk_the_root_set_is_no_s
     assert!(verdict(&rooted, &taken_away).is_err());
 
     let moved = agent_signed(&rooted, None, |body| {
-        unit_mut(body, "night").team.as_mut().unwrap().node = "https://moved.example".into();
+        unit_mut(body, "night").team.as_mut().unwrap().node = "https://host.example".into();
     });
     assert_eq!(
         verify_successor(&rooted, &moved),
@@ -200,7 +200,7 @@ fn apply(body: &mut OrgDefinition, (unit, edit): &(&'static str, Edit)) {
         Edit::Move => {
             let mut one = one;
             if let Some(team) = one.team.as_mut() {
-                team.node = "https://moved.example".into();
+                team.node = "https://host.example".into();
             }
             one
         }

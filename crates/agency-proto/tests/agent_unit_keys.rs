@@ -154,8 +154,17 @@ fn catalogue() -> Vec<(&'static str, Outcome, Edit)> {
         Box::new(|b| set_agents(b, |a| a.push(agent_labelled("runner", "Runner", "ops")))),
     );
     add(
-        "sets a team's node in the reach",
+        "sets a team's node in the reach, on a node a team of the org runs on",
         Marked,
+        Box::new(|b| {
+            *unit_mut(b, "night") = unit_mut(b, "night")
+                .clone()
+                .with_team("https://host.example")
+        }),
+    );
+    add(
+        "sets a team's node in the reach, on a node no team of the org runs on",
+        Arming,
         Box::new(|b| {
             *unit_mut(b, "night") = unit_mut(b, "night")
                 .clone()
