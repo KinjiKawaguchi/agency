@@ -22,8 +22,8 @@ internal fun shareOf(value: Double, end: Double): Float =
 
 /**
  * The web's `Gauge`: a framed track from 0 to a named end with a tick at each quarter, the fill inside it, and a line,
- * named above it, where a limit is. A value past the end fills the frame and no more. Gauges in rows that share one frame
- * leave out their end words and the rows have one [GaugeScale] under them.
+ * named above it, where a limit is. A value past the end fills the frame and no more. A limit at the right end names
+ * that end above it, so the end word under it is left out. Gauges in rows that share one frame leave out their end words.
  */
 @Composable
 internal fun BudgetGauge(label: String, value: Double, end: Double, startLabel: String? = null, endLabel: String? = null,
@@ -54,13 +54,14 @@ internal fun BudgetGauge(label: String, value: Double, end: Double, startLabel: 
             if (boundary != null) drawLine(if (limit.caution) warning else fill, Offset(size.width * boundary, -4.dp.toPx()),
                 Offset(size.width * boundary, size.height + 4.dp.toPx()), 2.dp.toPx())
         }
-        if (startLabel != null && endLabel != null) GaugeScale(startLabel, endLabel)
+        val isLimitAtEnd = boundary != null && boundary >= 1f
+        if (startLabel != null && endLabel != null) GaugeScale(startLabel, endLabel.takeUnless { isLimitAtEnd })
     }
 }
 
-/** The words under a gauge's ends, or under the rows of gauges that share one frame. */
+/** The words under a gauge's ends; the right one only where nothing above names that end. */
 @Composable
-internal fun GaugeScale(start: String, end: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+internal fun GaugeScale(start: String, end: String?) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
     Text(start, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(end, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (end != null) Text(end, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
