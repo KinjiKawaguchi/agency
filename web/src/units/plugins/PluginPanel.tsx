@@ -5,6 +5,7 @@ import { ExplanationView } from '../../desk/inbox/explanation/ExplanationView'
 import { useI18n } from '../../i18n'
 import { WithoutLinks } from '../../links/LinkedText'
 import { Loading, Skeleton } from '../../shared/Skeleton'
+import { DetachButton } from './DetachButton'
 import { everyOf, isReference, partsOf, standingOf } from './panelRules'
 import type { Explanation } from '../../api/teamview'
 import './plugins.css'
@@ -12,6 +13,7 @@ import '../../desk/inbox/explanation/explanation.css'
 import '../../i18n/areas/unitPlugins'
 
 interface Props {
+  org: string
   panel: Panel
   /** The unit whose page it is. */
   unit: string
@@ -40,7 +42,7 @@ function PanelBody({ panel }: { panel: Panel }) {
 }
 
 /** One plugin's panel on a unit's 状態 tab: its name, what it reads and how often, the rules it keeps, and its body. */
-export function PluginPanel({ panel, unit, units }: Props) {
+export function PluginPanel({ org, panel, unit, units }: Props) {
   const { t } = useI18n()
   const text = t.unitPlugins
   const every = everyOf(panel.everySeconds)
@@ -51,6 +53,11 @@ export function PluginPanel({ panel, unit, units }: Props) {
       <div className="plugin-top">
         <h3>{panel.label}</h3>
         <span className="muted plugin-meta">{meta.join(' · ')}</span>
+        {isReference(panel, unit) ? null : (
+          <span className="plugin-acts">
+            <DetachButton org={org} unit={unit} plugin={panel.plugin} />
+          </span>
+        )}
       </div>
       {panel.rules.length === 0 ? null : <p className="muted plugin-rules-line">{text.panel.rules(panel.rules.map((rule) => rule.label))}</p>}
       <PanelBody panel={panel} />

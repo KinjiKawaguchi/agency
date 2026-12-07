@@ -7,7 +7,7 @@
 // gives (no settings, no limits, `onBroken` `[]`, an hour); the mock keeps it and does not make a panel of it.
 import sample from '../../../../testdata/plugins.sample.json' with { type: 'json' }
 import { failure, json, type FeatureContext, type MockFeature } from './feature.ts'
-import { MAINTENANCE_ATTACHMENTS, MAINTENANCE_PANELS } from './pluginPanelsDemo.ts'
+import { MAINTENANCE_ATTACHMENTS, MAINTENANCE_PANELS, MAINTENANCE_PLUGIN } from './pluginPanelsDemo.ts'
 
 export interface PluginsOptions {
   /** A node that serves the plugins and lists the `plugins` capability: its sample, or the entries given. Otherwise the routes answer 404. */
@@ -43,7 +43,8 @@ export const pluginsFeature: MockFeature<PluginsOptions, PluginsOptions> = {
   capability: 'plugins',
   select: ({ plugins, unitPanels, orgAttachments, pluginsFailWith, pluginSwitchFailsWith, unitPluginsFailWith }) => {
     if (plugins === undefined) return undefined
-    let entries: readonly unknown[] = plugins === 'sample' ? sample.list.plugins : plugins
+    // The maintenance panels are those of a plugin the node lists too, one that can be attached with no setting typed.
+    let entries: readonly unknown[] = plugins === 'sample' ? [...sample.list.plugins, ...(unitPanels === 'maintenance' ? [MAINTENANCE_PLUGIN] : [])] : plugins
     const panels: readonly unknown[] = unitPanels === undefined ? [] : unitPanels === 'sample' ? sample.unit.panels : unitPanels === 'maintenance' ? MAINTENANCE_PANELS : unitPanels
     const attachments: readonly unknown[] = orgAttachments === undefined ? [] : orgAttachments === 'sample' ? sample.org.attachments : orgAttachments === 'maintenance' ? MAINTENANCE_ATTACHMENTS : orgAttachments
     const unreadable = (): Response | undefined => (unitPluginsFailWith === undefined ? undefined : failure(unitPluginsFailWith, 'The plugins of the unit could not be read.'))

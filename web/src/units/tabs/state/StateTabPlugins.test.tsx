@@ -92,6 +92,21 @@ describe('a unit’s plugin panels on its 状態 tab', () => {
     expect(uptime.getByText('acme-py').closest('th')).not.toHaveClass('is-warn')
   })
 
+  it('offer 外す on a plugin attached to the unit and not on one of a unit above, and the add where a plugin can be attached', async () => {
+    const attachable = { id: 'plain', label: 'Plain', reads: 'Reads plain', provider: 'node', isOn: true, keys: [], settings: [], rules: [], attachedTo: [] }
+    open('app', { plugins: [attachable], unitPanels: sample.unit.panels })
+    const [own, reference] = await Promise.all([panel('Uptime', 0), panel('Uptime', 1)])
+    expect(own.getByRole('button', { name: 'Detach' })).toBeInTheDocument()
+    expect(reference.queryByRole('button', { name: 'Detach' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Add a plugin' })).toBeInTheDocument()
+  })
+
+  it('offer no add where no plugin can be attached', async () => {
+    open('app', { unitPanels: [own] })
+    await panel('Uptime')
+    expect(screen.queryByRole('button', { name: 'Add a plugin' })).not.toBeInTheDocument()
+  })
+
   it('say it in Japanese', async () => {
     open('app', { unitPanels: [own] }, 'ja')
     const uptime = await panel('Uptime')

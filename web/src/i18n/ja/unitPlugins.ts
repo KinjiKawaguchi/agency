@@ -1,6 +1,17 @@
 import type { Messages } from '../en'
 export const unitPlugins: Messages['unitPlugins'] = {
   from: (unit) => `${unit} に付いています`,
+  attach: {
+    add: '＋ プラグインを足す',
+    title: 'プラグインを足す',
+    scope: (unit) => `${unit} に付けます。下の単位にも出ます。`,
+    taken: (name) => `${name}（付いています）`,
+    submit: '足す',
+    cancel: 'やめる',
+    failed: 'プラグインを足せませんでした。',
+    detach: '外す',
+    detachFailed: 'プラグインを外せませんでした。',
+  },
   panel: {
     kind: 'プラグイン',
     every: {

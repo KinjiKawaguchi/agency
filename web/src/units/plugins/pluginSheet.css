@@ -1,0 +1,15 @@
+.plugin-sheet { border: 1px solid var(--border); border-radius: 20px; padding: 24px; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; color: var(--ink); background: var(--panel); }
+.plugin-sheet::backdrop { background: rgb(0 0 0 / 35%); }
+.plugin-sheet h2 { font-size: 20px; margin: 0 0 8px; }
+.plugin-sheet p { margin: 8px 0; }
+.plugin-sheet-list { margin: 16px 0 0; padding: 0; border: none; }
+.plugin-sheet-choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); min-width: 0; }
+.plugin-sheet-choice input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+.plugin-sheet-choice.is-taken { color: var(--ink-3); }
+.plugin-sheet-choice-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.plugin-sheet-choice-text strong { font-weight: 650; }
+.plugin-sheet-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
+.plugin-sheet-buttons .btn { min-height: 40px; }
+@media (max-width: 520px) {
+  .plugin-sheet { margin: auto 0 0; width: 100%; max-width: none; box-sizing: border-box; max-height: calc(100dvh - 16px); padding: 24px 20px; }
+}

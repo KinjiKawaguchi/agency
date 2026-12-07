@@ -39,3 +39,19 @@ export const MAINTENANCE_PANELS: readonly unknown[] = [
 ]
 
 export const MAINTENANCE_ATTACHMENTS: readonly unknown[] = [{ unit: 'dev', plugin: 'maintenance', state: 'ok', broken: 2, unknown: 0, marked: true }]
+
+export const MAINTENANCE_PLUGIN: unknown = {
+  id: 'maintenance',
+  label: 'Maintenance state',
+  reads: 'Dependabot alerts and dependency-update pull requests, from GitHub',
+  provider: 'command',
+  isOn: true,
+  version: '1',
+  keys: [{ name: 'Repository token', isSet: true }],
+  settings: [],
+  rules: [
+    { id: 'alerts', label: 'No critical or high vulnerability alerts', kind: 'atMost', measure: 'alerts', unit: 'count', default: '0' },
+    { id: 'age', label: 'No dependency update waiting for 7 days or more', kind: 'atMost', measure: 'age', unit: 'seconds', default: '604800' },
+  ],
+  attachedTo: [{ org: 'acme', unit: 'dev' }],
+}

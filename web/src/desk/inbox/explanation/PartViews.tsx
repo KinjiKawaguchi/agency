@@ -49,6 +49,12 @@ function Bar({ bar, unit }: { bar: BarModel; unit: string | undefined }) {
 
 const toneClass = (tone: 'good' | 'warn' | undefined): string | undefined => (tone === undefined ? undefined : `is-${tone}`)
 
+/** The classes of a body cell: the recommended column's, and the tone the node gave it; none when it has neither. */
+const cellClass = (isClaim: boolean, tone: 'good' | 'warn' | undefined): string | undefined => {
+  const names = [...(isClaim ? ['is-claim'] : []), ...(tone === undefined ? [] : [`is-${tone}`])]
+  return names.length === 0 ? undefined : names.join(' ')
+}
+
 function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
   const { t } = useI18n()
   return (
@@ -78,7 +84,7 @@ function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
                     <LinkedText text={cell} />
                   </th>
                 ) : (
-                  <td key={index} className={[index === part.recommended ? 'is-claim' : '', toneClass(part.tones[at]?.[index]) ?? ''].join(' ').trim() || undefined} data-label={part.columns[index]}>
+                  <td key={index} className={cellClass(index === part.recommended, part.tones[at]?.[index])} data-label={part.columns[index]}>
                     <LinkedText text={cell} />
                   </td>
                 ),
