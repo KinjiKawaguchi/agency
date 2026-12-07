@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod flow;
 pub mod server;
 
 use desktop_client::{

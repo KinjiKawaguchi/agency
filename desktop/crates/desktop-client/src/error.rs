@@ -12,6 +12,8 @@ pub enum Error {
     Redirect,
     Transport,
     Rejected(u16),
+    /// A read answered for an account other than the one its token was kept for.
+    WrongAccount,
     UpdateApp,
     UpdateNode,
 }
@@ -28,6 +30,7 @@ impl fmt::Display for Error {
             Self::Redirect => "The node redirected a Client API read.",
             Self::Transport => "The node could not be reached.",
             Self::Rejected(_) => "The node refused the read.",
+            Self::WrongAccount => "The node answered for another account.",
             Self::UpdateApp => "The app needs to be updated.",
             Self::UpdateNode => "The home node needs to be updated.",
         };
