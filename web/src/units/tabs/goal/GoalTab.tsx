@@ -65,13 +65,19 @@ export default function GoalTab({ org, chart, unit }: TabProps) {
   // The rules of the unit's plugins, as far as the node has said them: a unit whose plugins are not read (not asked, not the owner's, not answered yet) has none to draw.
   const rules = plugins.status === 'available' ? rulesToKeep(plugins.value.panels, unit) : []
   const numbers = numbersOf(read)
+  // A unit with no target that has rules keeps to those: the page opens on them, and the targets' own words wait for a target to be set.
+  const isKeptByRules = goals.length === 0 && rules.length > 0
   return (
     <section className="unit-goal">
-      <div className="unit-goal-head">
-        <h3>{t.unitGoal.title}</h3>
-        {changes.choices.length === 0 ? null : <button type="button" className="btn" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</button>}
-      </div>
-      <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>
+      {isKeptByRules && changes.choices.length === 0 ? null : (
+        <>
+          <div className="unit-goal-head">
+            <h3>{t.unitGoal.title}</h3>
+            {changes.choices.length === 0 ? null : <button type="button" className="btn" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</button>}
+          </div>
+          {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
+        </>
+      )}
       <TargetNotices held={changes.held} chart={chart} unit={unit} findKpi={changes.findKpi} />
       {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? (
         <div className="unit-goal-empty">
