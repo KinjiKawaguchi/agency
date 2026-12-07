@@ -133,8 +133,10 @@ A unit page's 予算 tab draws the budget reads as the web's does, in three part
   the week's first day, the weekly budget on a bar with its 100% mark, and what is left, or by how
   much it is over, with the over notice when the node says `over`. A partial spend says so and has
   no exact remainder. Without units' budgets, the spend of the unit's teams added up: only
-  answers for one week are added, and a team that answered for another week, or whose spend was
-  not read or is partial, is named instead of being counted as $0.
+  answers for one week are added, and a team whose spend was not read or is partial is named
+  instead of being counted as $0. When the teams answered for different weeks there is no total:
+  the teams named are those whose week differs from the week most teams answered for, or every
+  team that answered when no week has more teams than another.
 - **Allocation.** For a unit with units below it: each one's weekly budget within the unit's own,
   as a share of it, or not set. Budget given beyond the unit's budget is said, and nothing is
   stopped.

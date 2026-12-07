@@ -81,8 +81,9 @@ class UnitBudgetPanelTest {
     }
 
     @Test fun differentWeeksAreNamedWithNoTotalAndNoBreakdown() {
-        show("product", spend("product" to teamBudget(10.0), "studio" to teamBudget(5.0, "2026-12-07")), noUnits)
-        compose.onNodeWithText("Product and Studio answered for a different week, so their amounts are not added to the total.").assertExists()
+        show("product", spend("product" to teamBudget(10.0), "app" to teamBudget(3.0), "web" to teamBudget(2.0),
+            "studio" to teamBudget(5.0, "2026-12-07")), noUnits)
+        compose.onNodeWithText("Studio answered for a different week, so their amounts are not added to the total.").assertExists()
         compose.onNodeWithTag("budget-spent").assertDoesNotExist()
         compose.onNodeWithText("The amount spent is not known yet.").assertDoesNotExist()
         compose.onNodeWithTag("budget-breakdown").assertDoesNotExist()

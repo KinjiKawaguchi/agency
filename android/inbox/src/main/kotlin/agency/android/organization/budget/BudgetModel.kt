@@ -9,14 +9,27 @@ internal data class TeamReading(val unit: ChartUnit, val answer: TeamBudget?)
 
 /**
  * The known spend of some teams and which are not known. A partial team's 0 is not a reading, and answers for different
- * weeks are not added: `differentWeeks` names the teams that answered then, with no amount.
+ * weeks are not added: there is no amount, and `differentWeeks` names the teams that answered for another week than the one
+ * most teams answered for, or every team that answered when no week has more teams than another, as the web does.
  */
 internal data class Spend(val amount: Double?, val weekStart: String?, val unread: List<ChartUnit>, val differentWeeks: List<ChartUnit>?)
+
+/** The week most of the teams answered for; none when two weeks have as many teams, as no week is then the rest's. */
+private fun sharedWeek(weeks: List<String>): String? {
+    val counts = weeks.groupingBy { it }.eachCount()
+    val most = counts.values.max()
+    return counts.filterValues { it == most }.keys.singleOrNull()
+}
 
 internal fun spendOf(readings: List<TeamReading>): Spend {
     val known = readings.mapNotNull { one -> one.answer?.takeIf { !it.team.partial }?.let { one.unit to it } }
     val unread = readings.filter { it.answer == null || it.answer.team.partial }.map { it.unit }
-    if (known.map { it.second.weekStart }.distinct().size > 1) return Spend(null, null, unread, known.map { it.first })
+    val weeks = known.map { it.second.weekStart }
+    if (weeks.distinct().size > 1) {
+        // With no shared week every answer's week differs from it, so every team that answered is named.
+        val shared = sharedWeek(weeks)
+        return Spend(null, null, unread, known.filter { it.second.weekStart != shared }.map { it.first })
+    }
     val first = known.firstOrNull() ?: return Spend(null, null, unread, null)
     // A sum past what a number holds is no amount: it says the spend is not known rather than a wrong one.
     val amount = known.sumOf { it.second.team.spentUsd }.takeIf { it.isFinite() }
