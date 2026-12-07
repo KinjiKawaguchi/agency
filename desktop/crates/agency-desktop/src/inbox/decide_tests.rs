@@ -1,13 +1,77 @@
 //! Where the open request is decided: the reason there is no box where no key can sign, a request that is only read,
 //! and the box kept through a read.
+use super::Signing;
 use super::element_ids::row_ending;
 use super::item_tests::team;
-use super::tests::{Harness, inbox, start};
-use desktop_decide::{Draft, Stage};
+use super::tests::{Answer, Harness, fixture, inbox, start};
+use agency_proto::{Id, PublicKey};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use desktop_decide::{Draft, Signer, Stage};
 use desktop_inbox::ItemKey;
 use desktop_words::Words;
-use gpui::TestAppContext;
+use gpui::{Focusable, TestAppContext};
+use p256::ecdsa::SigningKey;
 use serde_json::json;
+
+/// The device of a key made for the tests, deciding for alice.
+fn signer() -> Signer {
+    let key = SigningKey::from_slice(&[9; 32]).unwrap();
+    let point = key.verifying_key().to_sec1_point(false);
+    let public =
+        PublicKey::try_from(format!("p256:{}", STANDARD.encode(point.as_bytes()))).unwrap();
+    Signer {
+        account: Id::parse("alice").unwrap(),
+        device: public.device_id(),
+        key: public,
+    }
+}
+
+/// A decision with two options, whose explanation says `text`.
+fn decision(text: &str) -> Answer {
+    let mut body = fixture("team-snapshot-local.json");
+    let request = &mut body["view"]["requests"][0];
+    request["kind"] = json!("proposal");
+    request["options"] = json!([
+        {"key": "a", "text": "Yes", "isRecommended": true, "detail": "Do it"},
+        {"key": "b", "text": "No", "isRecommended": false},
+    ]);
+    request["explanation"] = json!({"parts": [{"type": "text", "title": "Plan", "text": text}]});
+    Answer::RichTeam(body)
+}
+
+fn can_sign(app: &mut Harness<'_>) {
+    app.view.update(&mut *app.visual, |view, _| {
+        view.signing = Signing::Ready(Box::new(signer()));
+    });
+}
+
+fn press(app: &mut Harness<'_>, keys: &str) {
+    app.visual.simulate_keystrokes(keys);
+    app.visual.run_until_parked();
+}
+
+fn stage(app: &mut Harness<'_>) -> Stage {
+    let key = first_key(app);
+    app.view.read_with(&*app.visual, |view, _| {
+        view.decisions.get(&key).unwrap().stage().clone()
+    })
+}
+
+fn draft(app: &mut Harness<'_>) -> Draft {
+    let key = first_key(app);
+    app.view.read_with(&*app.visual, |view, _| {
+        view.decisions.get(&key).unwrap().draft().clone()
+    })
+}
+
+fn focus_note(app: &mut Harness<'_>) {
+    let view = app.view.clone();
+    app.visual.update(|window, cx| {
+        let handle = view.read(cx).note.read(cx).focus_handle(cx);
+        window.focus(&handle);
+    });
+}
 
 fn open_first(app: &mut Harness<'_>) {
     app.visual.run_until_parked();
@@ -33,6 +97,14 @@ fn with_no_key_that_can_sign_the_request_says_why_instead_of_showing_a_box(
         let mut app = start(cx, words, inbox(vec!["r-1"]));
         open_first(&mut app);
         assert!(app.shows("decide-unavailable"));
+        assert!(
+            app.shows("decide-box"),
+            "what is to be decided is still read"
+        );
+        assert!(
+            !app.shows("decide-primary"),
+            "and no button that cannot work"
+        );
     }
 }
 
@@ -93,4 +165,181 @@ fn a_read_that_no_longer_lists_a_request_drops_its_box(cx: &mut TestAppContext) 
         .view
         .read_with(&*app.visual, |view, _| view.decisions.get(&key).is_some());
     assert!(!has_box);
+}
+
+#[gpui::test]
+fn the_options_are_drawn_and_a_click_or_a_number_key_picks_one(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    open_first(&mut app);
+    assert!(app.shows("decide-option-1") && app.shows("decide-option-2"));
+    assert!(!app.shows("decide-option-3"));
+    app.click("decide-option-2");
+    assert_eq!(draft(&mut app).choice.as_deref(), Some("b"));
+    press(&mut app, "1");
+    assert_eq!(draft(&mut app).choice.as_deref(), Some("a"));
+    press(&mut app, "9");
+    assert_eq!(
+        draft(&mut app).choice.as_deref(),
+        Some("a"),
+        "there is no ninth option"
+    );
+}
+
+#[gpui::test]
+fn a_number_typed_in_the_note_is_text_and_picks_nothing(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    open_first(&mut app);
+    focus_note(&mut app);
+    app.visual.simulate_input("2");
+    app.visual.run_until_parked();
+    assert_eq!(draft(&mut app).choice, None);
+    assert_eq!(draft(&mut app).text, "2");
+}
+
+#[gpui::test]
+fn the_words_written_are_the_draft_and_come_back_with_the_request(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    open_first(&mut app);
+    focus_note(&mut app);
+    app.visual.simulate_input("why");
+    app.visual.run_until_parked();
+    assert_eq!(draft(&mut app).text, "why");
+    press(&mut app, "escape");
+    app.view.update(&mut *app.visual, |view, cx| {
+        view.inbox = view.inbox.with_filters(view.inbox.filters().clone());
+        cx.notify();
+    });
+    let key = first_key(&mut app);
+    app.view.update_in(&mut *app.visual, |view, window, cx| {
+        view.open_item(&key, window, cx);
+    });
+    let shown = app.view.read_with(&*app.visual, |view, cx| {
+        view.note.read(cx).value().to_string()
+    });
+    assert_eq!(shown, "why");
+}
+
+#[gpui::test]
+fn where_a_key_can_sign_the_buttons_say_what_they_do_and_a_decision_needs_an_option(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    assert!(app.shows("decide-primary") && app.shows("decide-comment"));
+    assert!(app.shows("decide-need-option"));
+    assert!(!app.shows("decide-unavailable"));
+    app.click("decide-option-1");
+    assert!(!app.shows("decide-need-option"));
+}
+
+#[gpui::test]
+fn the_primary_button_prepares_the_decision_only_when_it_can_be_pressed(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.click("decide-primary");
+    assert!(
+        matches!(stage(&mut app), Stage::Reviewing { .. }),
+        "nothing is picked"
+    );
+    app.click("decide-option-1");
+    app.click("decide-primary");
+    assert!(matches!(stage(&mut app), Stage::Confirming(_)));
+}
+
+#[gpui::test]
+fn a_comment_sends_the_words_without_the_option(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.click("decide-option-1");
+    focus_note(&mut app);
+    app.visual.simulate_input("a thought");
+    app.visual.run_until_parked();
+    app.click("decide-comment");
+    assert!(matches!(stage(&mut app), Stage::Confirming(_)));
+}
+
+#[gpui::test]
+fn ctrl_enter_sends_from_anywhere_in_the_open_request_when_the_primary_could_be_pressed(
+    cx: &mut TestAppContext,
+) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    press(&mut app, "ctrl-enter");
+    assert!(
+        matches!(stage(&mut app), Stage::Reviewing { notice: None }),
+        "nothing is picked, and the key says nothing about it"
+    );
+    app.click("decide-option-2");
+    press(&mut app, "ctrl-enter");
+    assert!(matches!(stage(&mut app), Stage::Confirming(_)));
+}
+
+#[gpui::test]
+fn ctrl_enter_sends_from_the_note_too(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.click("decide-option-2");
+    focus_note(&mut app);
+    press(&mut app, "ctrl-enter");
+    assert!(matches!(stage(&mut app), Stage::Confirming(_)));
+}
+
+#[gpui::test]
+fn where_no_key_can_sign_ctrl_enter_sends_nothing(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    open_first(&mut app);
+    app.click("decide-option-2");
+    press(&mut app, "ctrl-enter");
+    assert!(matches!(stage(&mut app), Stage::Reviewing { .. }));
+}
+
+#[gpui::test]
+fn words_past_the_limit_are_told_and_cannot_be_sent(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.click("decide-option-1");
+    assert!(!app.shows("decide-over"));
+    let too_long = "a".repeat(4001);
+    app.view.update_in(&mut *app.visual, |view, window, cx| {
+        view.note
+            .update(cx, |input, cx| input.set_value(too_long, window, cx));
+    });
+    app.visual.run_until_parked();
+    assert!(app.shows("decide-over"));
+    app.click("decide-primary");
+    assert!(matches!(stage(&mut app), Stage::Reviewing { .. }));
+}
+
+#[gpui::test]
+fn a_rewritten_explanation_holds_the_box_until_it_is_read(cx: &mut TestAppContext) {
+    let mut app = start(cx, Words::English, decision("one"));
+    can_sign(&mut app);
+    open_first(&mut app);
+    app.click("decide-option-1");
+    assert!(!app.shows("decide-held"));
+    app.answer(decision("two"));
+    app.reread();
+    app.visual.run_until_parked();
+    assert!(app.shows("decide-held"));
+    assert_eq!(stage(&mut app), Stage::Held);
+    app.click("decide-primary");
+    assert_eq!(
+        stage(&mut app),
+        Stage::Held,
+        "nothing is sent while it is held"
+    );
+    assert_eq!(
+        draft(&mut app).choice.as_deref(),
+        Some("a"),
+        "what was picked stays"
+    );
+    app.click("decide-held-read");
+    assert!(!app.shows("decide-held"));
+    assert!(matches!(stage(&mut app), Stage::Reviewing { .. }));
 }

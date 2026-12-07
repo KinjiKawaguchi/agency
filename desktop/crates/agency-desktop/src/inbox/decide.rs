@@ -1,25 +1,256 @@
-//! Where the open request is decided: the box that takes a decision, or the reason there is none. Placed under the
-//! request's head and above its posts, as the web's `DecideBox` (`web/src/desk/inbox/InboxItem.tsx`).
+//! Where the open request is decided: the box that takes a decision, as the web's `DecideBox`
+//! (`web/src/desk/inbox/DecideBox.tsx`), under the request's head and above its posts. The options and the words are
+//! drawn and written wherever the app is; the buttons are drawn only where a key can sign, and where none can the
+//! reason stands in their place.
 use super::InboxView;
-use desktop_inbox::RequestDetail;
-use gpui::{Div, div, prelude::*};
-use gpui_component::ActiveTheme;
+use agency_proto::EnvelopeId;
+use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Signer, Stage};
+use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
+use desktop_words::integer;
+use gpui::{Div, SharedString, div, prelude::*};
+use gpui_component::{ActiveTheme, Disableable, Sizable, button::*, input::Input};
 
 /// What the app can sign a decision with on this machine.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Signing {
     /// No key provider that is qualified to sign is on this machine, so the app shows no button that cannot work
     /// and says why (`docs/desktop-signing.md`).
     Unavailable,
+    /// The device whose key signs, which the platform's key provider (#2138) gives; until it exists only tests
+    /// have one.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "made by the platform's key provider (#2138)")
+    )]
+    Ready(Box<Signer>),
 }
 
 impl InboxView {
     /// The place to decide for a request this person decides here, or nothing for one they only read.
-    pub(super) fn decide_box(&self, detail: &RequestDetail<'_>, cx: &Context<Self>) -> Option<Div> {
-        detail.decidable()?;
-        Some(match self.signing {
-            Signing::Unavailable => self.cannot_sign(cx),
-        })
+    pub(super) fn decide_box(
+        &self,
+        detail: &RequestDetail<'_>,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let deciding = self.decisions.get(&detail.row.key)?;
+        match deciding.stage() {
+            Stage::Reviewing { .. } | Stage::Held => Some(self.editable(detail, deciding, cx)),
+            Stage::Gone | Stage::Sent => None,
+            _ => Some(
+                div()
+                    .debug_selector(|| "decide-in-flight".into())
+                    .child(self.words.sending()),
+            ),
+        }
+    }
+
+    fn editable(
+        &self,
+        detail: &RequestDetail<'_>,
+        deciding: &Deciding,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let key = detail.row.key.clone();
+        let draft = deciding.draft();
+        let is_held = matches!(deciding.stage(), Stage::Held);
+        let actions = detail.actions(draft);
+        let options = &detail.request.options;
+        let over = characters_over(&draft.text);
+        let author = detail
+            .row
+            .author_label
+            .as_deref()
+            .unwrap_or(&detail.request.from);
+        let label = if options.is_empty() {
+            self.words.note_label_open().to_owned()
+        } else if actions.primary == Primary::Reply {
+            self.words.box_reply_label().to_owned()
+        } else {
+            self.words.comment_label(author)
+        };
+        div()
+            .debug_selector(|| "decide-box".into())
+            .flex()
+            .flex_col()
+            .gap_3()
+            .when(is_held, |el| el.child(self.held_note(&key, cx)))
+            .when(!options.is_empty(), |el| {
+                el.child(self.options(detail, draft, cx))
+            })
+            .child(div().text_color(cx.theme().muted_foreground).child(label))
+            .child(Input::new(&self.note))
+            .when(over > 0, |el| {
+                el.child(
+                    div()
+                        .debug_selector(|| "decide-over".into())
+                        .text_color(cx.theme().danger)
+                        .child(
+                            self.words
+                                .over_limit(&integer(desktop_inbox::MAX_TEXT), &integer(over)),
+                        ),
+                )
+            })
+            .child(match &self.signing {
+                Signing::Unavailable => self.cannot_sign(cx),
+                Signing::Ready(_) => self.buttons(detail, draft, is_held, cx),
+            })
+    }
+
+    fn options(&self, detail: &RequestDetail<'_>, draft: &Draft, cx: &mut Context<Self>) -> Div {
+        div()
+            .debug_selector(|| "decide-options".into())
+            .flex()
+            .flex_col()
+            .gap_2()
+            .children(
+                detail
+                    .request
+                    .options
+                    .iter()
+                    .enumerate()
+                    .map(|(index, option)| {
+                        let is_picked = draft.choice.as_deref() == Some(option.key.as_str());
+                        div()
+                            .id(SharedString::from(format!("decide-option-{}", index + 1)))
+                            .debug_selector(move || format!("decide-option-{}", index + 1))
+                            .flex()
+                            .gap_3()
+                            .p_2()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(if is_picked {
+                                cx.theme().primary
+                            } else {
+                                cx.theme().border
+                            })
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| this.pick(index, cx)))
+                            .child(
+                                div()
+                                    .text_color(cx.theme().muted_foreground)
+                                    .child((index + 1).to_string()),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_wrap()
+                                            .gap_2()
+                                            .child(option.text.clone())
+                                            .when(option.is_recommended, |el| {
+                                                el.child(
+                                                    div()
+                                                        .text_xs()
+                                                        .text_color(cx.theme().muted_foreground)
+                                                        .child(self.words.option_recommended()),
+                                                )
+                                            }),
+                                    )
+                                    .children(option.detail.clone().map(|text| {
+                                        div()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(text)
+                                    })),
+                            )
+                    }),
+            )
+    }
+
+    fn buttons(
+        &self,
+        detail: &RequestDetail<'_>,
+        draft: &Draft,
+        is_held: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let actions = detail.actions(draft);
+        let chosen = detail
+            .request
+            .options
+            .iter()
+            .find(|option| draft.choice.as_deref() == Some(option.key.as_str()));
+        let primary = match (chosen, actions.primary) {
+            (None, Primary::Decide) => self.words.box_decide().to_owned(),
+            (None, Primary::Reply) => self.words.box_reply().to_owned(),
+            (Some(option), Primary::Decide) => self.words.decide_with(&option.text),
+            (Some(option), Primary::Reply) => self.words.reply_with(&option.text),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        Button::new("decide-primary")
+                            .debug_selector(|| "decide-primary".into())
+                            .primary()
+                            .label(primary)
+                            .disabled(is_held || !actions.is_primary_ready)
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.send(SendKind::Decide, cx)),
+                            ),
+                    )
+                    .when(actions.has_comment, |el| {
+                        el.child(
+                            Button::new("decide-comment")
+                                .debug_selector(|| "decide-comment".into())
+                                .label(self.words.box_comment())
+                                .disabled(is_held || !actions.is_comment_ready)
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.send(SendKind::Comment, cx)),
+                                ),
+                        )
+                    }),
+            )
+            .when(
+                actions.primary == Primary::Decide
+                    && !detail.request.options.is_empty()
+                    && draft.choice.is_none(),
+                |el| {
+                    el.child(
+                        div()
+                            .debug_selector(|| "decide-need-option".into())
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(self.words.box_need_option()),
+                    )
+                },
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(self.words.box_keys()),
+            )
+    }
+
+    fn held_note(&self, key: &ItemKey, cx: &mut Context<Self>) -> Div {
+        let key = key.clone();
+        div()
+            .debug_selector(|| "decide-held".into())
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(self.words.explanation_changed())
+            .child(
+                Button::new("decide-held-read")
+                    .debug_selector(|| "decide-held-read".into())
+                    .small()
+                    .label(self.words.explanation_read())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.decisions = this.decisions.step(&key, Deciding::read_explanation);
+                        cx.notify();
+                    })),
+            )
     }
 
     fn cannot_sign(&self, cx: &Context<Self>) -> Div {
@@ -31,5 +262,87 @@ impl InboxView {
             .text_color(cx.theme().muted_foreground)
             .whitespace_normal()
             .child(self.words.signing_unavailable())
+    }
+
+    /// The person picked the option at `index` (the number key's, counted from 0).
+    pub(super) fn pick(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        let Some(option) = self
+            .request_detail(&key)
+            .and_then(|detail| detail.request.options.get(index).cloned())
+        else {
+            return;
+        };
+        self.decisions = self.decisions.step(&key, |deciding| {
+            let draft = Draft {
+                choice: Some(option.key),
+                ..deciding.draft().clone()
+            };
+            deciding.edit(draft)
+        });
+        cx.notify();
+    }
+
+    /// Ctrl or Command with Enter: the primary button's send, when it could be pressed. Whether the key was taken.
+    pub(super) fn send_primary_by_key(&mut self, cx: &mut Context<Self>) -> bool {
+        let Signing::Ready(_) = self.signing else {
+            return false;
+        };
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return false;
+        };
+        let is_ready = self
+            .decisions
+            .get(&key)
+            .zip(self.request_detail(&key))
+            .is_some_and(|(deciding, detail)| detail.actions(deciding.draft()).is_primary_ready);
+        if is_ready {
+            self.send(SendKind::Decide, cx);
+        }
+        is_ready
+    }
+
+    fn request_detail(&self, key: &ItemKey) -> Option<RequestDetail<'_>> {
+        match self.inbox.data()?.detail(key)? {
+            Detail::Request(detail) => Some(detail),
+            Detail::RootChange(_) => None,
+        }
+    }
+
+    /// What the person wrote in the note is the open request's draft.
+    pub(super) fn write_note(&mut self, cx: &mut Context<Self>) {
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        let text = self.note.read(cx).value().to_string();
+        self.decisions = self.decisions.step(&key, |deciding| {
+            let draft = Draft {
+                text,
+                ..deciding.draft().clone()
+            };
+            deciding.edit(draft)
+        });
+        cx.notify();
+    }
+
+    /// The person pressed a send button of the open request: the decision is prepared for the key that signs.
+    pub(super) fn send(&mut self, kind: SendKind, cx: &mut Context<Self>) {
+        let Signing::Ready(signer) = self.signing.clone() else {
+            return;
+        };
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        let mut bytes = [0_u8; 16];
+        if getrandom::fill(&mut bytes).is_err() {
+            return;
+        }
+        let id_at = (EnvelopeId::from_bytes(bytes), utc_text((self.clock)()));
+        self.decisions = self.decisions.step(&key, |deciding| {
+            deciding.send(kind, Confirmation::Ask, &signer, id_at)
+        });
+        cx.notify();
     }
 }

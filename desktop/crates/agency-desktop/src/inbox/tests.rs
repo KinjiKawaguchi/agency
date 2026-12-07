@@ -148,7 +148,7 @@ impl Harness<'_> {
                 (
                     view.inbox.clone(),
                     view.decisions.clone(),
-                    view.signing,
+                    view.signing.clone(),
                     view.filters_open,
                     view.opened,
                     view.clock,

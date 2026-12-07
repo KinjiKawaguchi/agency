@@ -69,6 +69,8 @@ pub struct InboxView {
     /// The box of each request the person has opened, kept while the inbox is read again.
     decisions: Decisions,
     signing: Signing,
+    /// What is written in the open request's box; its text is the box's draft.
+    note: Entity<InputState>,
     words: Words,
     read: Read,
     task: Option<Task<()>>,
@@ -110,12 +112,25 @@ impl InboxView {
                 cx.notify();
             }
         });
+        let note = cx.new(|cx| InputState::new(window, cx).multi_line(true).rows(4));
+        let note_subscription = cx.subscribe(&note, |this, _, event, cx| {
+            match event {
+                InputEvent::Change => this.write_note(cx),
+                // The note takes Ctrl or Command with Enter for itself (a new line) before any key handler of the
+                // view sees it, and says so here.
+                InputEvent::PressEnter { secondary: true } => {
+                    this.send_primary_by_key(cx);
+                }
+                _ => {}
+            }
+        });
         let focus = cx.focus_handle();
         window.focus(&focus);
         Self {
             inbox: Inbox::new(account),
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
+            note,
             words,
             read,
             task: None,
@@ -127,7 +142,7 @@ impl InboxView {
             focus,
             item_scroll: ScrollHandle::new(),
             clock: system_millis,
-            _subscriptions: vec![subscription],
+            _subscriptions: vec![subscription, note_subscription],
         }
     }
 
@@ -140,6 +155,13 @@ impl InboxView {
         };
         if let Some(decidable) = decidable {
             self.decisions = self.decisions.opened(key, decidable);
+            let text = self
+                .decisions
+                .get(key)
+                .map(|deciding| deciding.draft().text.clone())
+                .unwrap_or_default();
+            self.note
+                .update(cx, |input, cx| input.set_value(text, window, cx));
         }
         self.opened = Opened {
             is_shown: true,
@@ -157,23 +179,53 @@ impl InboxView {
         cx.notify();
     }
 
-    /// j opens the next request and k the one before, in the list's order, as the web's desk does. A key with a
-    /// modifier, or typed in the search (where an input method composes), is left alone.
+    /// The keys of the open request, as the web's desk has them: j opens the next request and k the one before, in
+    /// the list's order; 1 to 9 pick an option; Ctrl or Command with Enter sends. A key with a modifier, or typed
+    /// in the search or the note (where an input method composes), is left alone; the sending key is taken from the
+    /// note too, since it is where the person is when they finish writing.
     fn step_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let step = match event.keystroke.key.as_str() {
-            "j" => Step::Next,
-            "k" => Step::Previous,
-            _ => return,
-        };
-        if event.keystroke.modifiers.modified()
-            || self.search.read(cx).focus_handle(cx).is_focused(window)
-        {
+        let keystroke = &event.keystroke;
+        let modifiers = keystroke.modifiers;
+        if modifiers.modified() || self.is_typing(window, cx) {
             return;
         }
+        let step = match keystroke.key.as_str() {
+            "j" => Step::Next,
+            "k" => Step::Previous,
+            digit => {
+                if let Some(index) = digit
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|number| number.checked_sub(1))
+                    .filter(|index| *index < 9)
+                {
+                    self.pick(index, cx);
+                    cx.stop_propagation();
+                }
+                return;
+            }
+        };
         if let Some(key) = self.inbox.step(step) {
             self.open_item(&key, window, cx);
             cx.stop_propagation();
         }
+    }
+
+    /// Ctrl or Command with Enter sends, and is taken before the note, which would take the Enter for itself.
+    fn send_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let keystroke = &event.keystroke;
+        let modifiers = keystroke.modifiers;
+        if keystroke.key == "enter"
+            && (modifiers.control || modifiers.platform)
+            && self.send_primary_by_key(cx)
+        {
+            cx.stop_propagation();
+        }
+    }
+
+    fn is_typing(&self, window: &Window, cx: &Context<Self>) -> bool {
+        self.search.read(cx).focus_handle(cx).is_focused(window)
+            || self.note.read(cx).focus_handle(cx).is_focused(window)
     }
 
     /// The open item's title and its row leave the window with the item, as a read or a condition takes it away:
@@ -334,6 +386,7 @@ impl Render for InboxView {
         let page = div()
             .id("inbox")
             .track_focus(&self.focus)
+            .capture_key_down(cx.listener(Self::send_key))
             .on_key_down(cx.listener(Self::step_key))
             .size_full()
             .flex()

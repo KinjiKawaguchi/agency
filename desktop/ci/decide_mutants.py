@@ -36,6 +36,8 @@ cases = [
      "the_provider_signs_the_reviewed_envelope"),
     ("low-s", "complete.rs", [("signature.normalize_s().to_bytes()", "signature.to_bytes()")],
      "a_high_s_signature_still_gives_a_document_with_the_low_s"),
+    ("signed-trim", "prepare.rs", [("text: draft.text.trim().to_owned(),", "text: draft.text.clone(),")],
+     "the_words_signed_have_no_blank_around_them"),
     ("comment", "prepare.rs", [("SendKind::Comment => None,", "SendKind::Comment => draft.choice.clone(),")],
      "a_comment_never_carries_an_option"),
     ("unknown-option", "prepare.rs",

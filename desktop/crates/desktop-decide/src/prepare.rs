@@ -73,7 +73,7 @@ pub fn prepare(
         team: decidable.team.clone(),
         target: decidable.answer_with.target.clone(),
         payload: Payload {
-            text: draft.text.clone(),
+            text: draft.text.trim().to_owned(),
             choice,
         },
         account: signer.account.clone(),

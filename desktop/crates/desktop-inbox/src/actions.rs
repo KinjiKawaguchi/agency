@@ -1,7 +1,7 @@
 //! What the box's buttons offer for a request, from its kind and what the person has picked and written
 //! (`actionsOf` in `web/src/desk/inbox/DecideBox.tsx`, which it follows rule for rule).
 use crate::{Group, RequestDetail};
-use agency_proto::envelope::MAX_TEXT;
+pub use agency_proto::envelope::MAX_TEXT;
 use desktop_decide::Draft;
 
 /// How many characters the trimmed text is past the limit, none within it: counted in Unicode scalar values, as the
