@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -154,6 +155,35 @@ class TheReport(unittest.TestCase):
     def test_a_sample_of_one_reads_one_run_of_each_kind(self) -> None:
         _, logs = output('--sample', '1')
         self.assertEqual(sorted(logs.read), [11, 21, 31])
+
+
+class AFakeGhThatCannotGiveOneRunsJobs(FakeGh):
+    def get(self, path: str):
+        if '/runs/1/jobs' in path:
+            raise subprocess.CalledProcessError(1, ['gh', 'api'], stderr='gh: Server Error (HTTP 502)')
+        return super().get(path)
+
+
+class TheRunGitHubCannotAnswerFor(unittest.TestCase):
+    def output(self, *argv: str) -> tuple[str, FakeLogs]:
+        out, logs = io.StringIO(), FakeLogs()
+        mc.main(['--repo', REPO, *argv], gh=AFakeGhThatCannotGiveOneRunsJobs(), logs=logs, now=NOW, out=out)
+        return out.getvalue(), logs
+
+    def test_it_is_left_out_and_the_others_are_counted(self) -> None:
+        text, logs = self.output()
+        self.assertEqual(sorted(logs.read), [21, 31])
+        self.assertIn('2 runs read, 2 jobs with a cache. 1 runs are left out: GitHub could not give their jobs.', text)
+        self.assertNotIn('| pull request |', text)
+
+    def test_the_json_counts_the_runs_read_and_the_runs_left_out(self) -> None:
+        answer = json.loads(self.output('--json')[0])
+        self.assertEqual((answer['runs'], answer['leftOut']), (2, 1))
+
+    def test_a_report_with_none_left_out_says_nothing_of_it(self) -> None:
+        text, _ = output()
+        self.assertNotIn('left out', text)
+        self.assertIn('3 runs read, 3 jobs with a cache.', text)
 
 
 class TheKeptAnswers(unittest.TestCase):
