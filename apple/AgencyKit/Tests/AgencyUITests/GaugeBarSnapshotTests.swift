@@ -92,6 +92,15 @@ struct GaugeBarSnapshotTests {
         }
     }
 
+    @Test("a bar that shows no scale is as high as its track and draws nothing under it")
+    func noScale() {
+        for scheme in Self.schemes {
+            let pixels = Pixels(Snapshot.capture("gauge-no-scale", GaugeBar(fraction: 0.4, end: "100%", showsScale: false, spoken: "40%"), scheme: scheme))
+            #expect(!pixels.anyDrawn(x: 16...373, y: 30...40), "neither the start nor the end words (\(scheme))")
+            #expect(pixels.isDrawn(16.5, Self.middle), "but the track is still there (\(scheme))")
+        }
+    }
+
     @Test("the words of the start and the end stand under the track")
     func scaleWords() {
         for scheme in Self.schemes {

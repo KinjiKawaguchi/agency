@@ -24,7 +24,7 @@ struct UnitAllocationTests {
     @Test("within the budget: what was given, what is left, and the bar whole at the budget")
     func within() throws {
         let split = try #require(allocation([row("top", cap: 100, given: 60), row("dev", cap: 60), row("ops"), row("app")]))
-        #expect(split.summary == .within(cap: 100, given: 60, rest: 40) && split.end == 100 && split.endsAtBudget)
+        #expect(split.summary == .within(cap: 100, given: 60, rest: 40) && split.end == 100 && !split.drawsScaleUnderRows, "the bar above the rows names the budget")
         #expect(split.rows.map(\.unit) == ["dev", "ops"] && split.rows.map(\.cap) == [60, nil])
         #expect(split.share(of: split.rows[0]) == 60 && split.share(of: split.rows[1]) == nil)
     }
@@ -32,20 +32,20 @@ struct UnitAllocationTests {
     @Test("more given than the unit has is the node's word: the bar is whole at what was given and the budget is a mark inside it")
     func over() throws {
         let split = try #require(allocation([row("top", cap: 50, given: 60, isExceeded: true), row("dev", cap: 60), row("ops"), row("app")]))
-        #expect(split.summary == .over(cap: 50, given: 60) && split.end == 60 && !split.endsAtBudget)
+        #expect(split.summary == .over(cap: 50, given: 60) && split.end == 60 && !split.drawsScaleUnderRows, "the bar above the rows names what was given")
         #expect(split.share(of: split.rows[0]) == 120)
     }
 
     @Test("a unit with no budget: the bar is whole at what was given, and the shares have nothing to be of")
     func uncapped() throws {
         let split = try #require(allocation([row("top", given: 60), row("dev", cap: 60), row("ops"), row("app")]))
-        #expect(split.summary == .uncapped && split.end == 60 && !split.endsAtBudget && split.share(of: split.rows[0]) == nil)
+        #expect(split.summary == .uncapped && split.end == 60 && split.drawsScaleUnderRows && split.share(of: split.rows[0]) == nil, "no bar above the rows: one scale under them")
     }
 
     @Test("nothing set anywhere is its own sentence, not a split of 0")
     func empty() throws {
         let split = try #require(allocation([row("top"), row("dev"), row("ops"), row("app")]))
-        #expect(split.summary == .empty && split.end == 0)
+        #expect(split.summary == .empty && split.end == 0 && !split.drawsScaleUnderRows)
     }
 
     @Test("a budget of 0 has no share to tell")
