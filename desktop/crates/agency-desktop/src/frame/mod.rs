@@ -73,9 +73,9 @@ impl FrameView {
     }
 
     fn entry(&self, page: Page, current: Page, cx: &mut Context<Self>) -> Div {
-        let (id, selector) = match page {
-            Page::Inbox => ("rail-inbox", "rail-inbox"),
-            Page::Talk => ("rail-talk", "rail-talk"),
+        let (id, selector, unread_selector) = match page {
+            Page::Inbox => ("rail-inbox", "rail-inbox", "rail-inbox-unread"),
+            Page::Talk => ("rail-talk", "rail-talk", "rail-talk-unread"),
         };
         let badge = (page == Page::Talk)
             .then(|| self.talk.read(cx).unread())
@@ -96,7 +96,7 @@ impl FrameView {
             .when_some(badge, |entry, count| {
                 entry.child(
                     div()
-                        .debug_selector(|| "rail-talk-unread".into())
+                        .debug_selector(move || unread_selector.into())
                         .px_1()
                         .rounded_full()
                         .bg(cx.theme().primary)

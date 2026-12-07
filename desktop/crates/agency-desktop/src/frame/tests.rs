@@ -39,6 +39,7 @@ fn answer(unread: Vec<Option<u32>>) -> ConversationList {
 }
 
 struct Harness<'a> {
+    talk: Entity<TalkView>,
     frame: Entity<FrameView>,
     visual: &'a mut VisualTestContext,
     reads: Arc<AtomicUsize>,
@@ -80,16 +81,19 @@ fn open(
     });
     let account = AccountKey::new("http://127.0.0.1:4711", "alice").unwrap();
     let mut shown = None;
+    let mut talk_view = None;
     let (_, visual) = cx.add_window_view(|window, cx| {
         let read: Read = Arc::new(|| Err(Error::Transport));
         let inbox = cx.new(|cx| InboxView::new(account.clone(), read, Words::English, window, cx));
         let talk = cx.new(|cx| TalkView::new(account, read_talk, Words::English, cx));
-        let frame = cx.new(|cx| FrameView::new(inbox, talk, Words::English, cx));
+        let frame = cx.new(|cx| FrameView::new(inbox, talk.clone(), Words::English, cx));
         shown = Some(frame.clone());
+        talk_view = Some(talk);
         Root::new(frame, window, cx)
     });
     visual.run_until_parked();
     Harness {
+        talk: talk_view.unwrap(),
         frame: shown.unwrap(),
         visual,
         reads,
@@ -159,6 +163,10 @@ fn the_rail_says_the_nodes_count_only_when_it_is_whole_and_more_than_none(cx: &m
     ] {
         let mut frame = open(cx, move || Ok(Some(answer(unread.clone()))));
         assert_eq!(frame.is_drawn("rail-talk-unread"), drawn);
+        assert!(
+            !frame.is_drawn("rail-inbox-unread"),
+            "the count belongs to talk"
+        );
     }
 }
 
@@ -177,4 +185,16 @@ fn a_narrow_window_has_the_rail_below_the_page(cx: &mut TestAppContext) {
     frame.visual.run_until_parked();
     let rail = frame.visual.debug_bounds("rail").unwrap();
     assert!(rail.size.height > rail.size.width, "a column, not a bar");
+}
+
+#[gpui::test]
+fn talk_has_no_count_where_the_node_has_no_talk_or_was_not_read(cx: &mut TestAppContext) {
+    for result in [Ok(None), Err(Error::Transport)] {
+        let frame = open(cx, move || result.clone());
+        let unread = frame.talk.read_with(frame.visual, |talk, _| talk.unread());
+        assert_eq!(unread, None);
+    }
+    let frame = open(cx, || Ok(Some(answer(vec![Some(1), Some(1_234)]))));
+    let unread = frame.talk.read_with(frame.visual, |talk, _| talk.unread());
+    assert_eq!(unread.as_deref(), Some("1,235"));
 }
