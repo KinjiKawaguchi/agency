@@ -758,6 +758,23 @@ agency funding allow --org acme --member alice
   `metric` は、`newFeaturesMerged`（件数）、`newFeaturePrLeadMedianSeconds`、`prLeadMedianSeconds`、`mainRedSeconds`（秒）、`costPerMergedPrUsd`（USD の金額）のどれかです。KPI の単位はそれに合うものでなければならず、合わないと、ノードは `outcomes.connectors[n].metric` を挙げて起動を拒みます。チームはこのノードで動き、`delivery` が設定されている必要があります（「Delivery metrics」を参照）。1 つの KPI には 1 つの connector です。1 日が終わると（ノードの時間帯で）、ノードはその日の数字を、source を `connector`（名前は `delivery`）として入力します。初めて起動したときは、最大で過去 30 日です。何らかの数字がすでにある日には入力しないので、手で入れた数字は残ります。1 日に入力するのは 1 回だけで（しかも、その日が終わったあとに読んだ数字からだけです。GitHub を最後に読んだ時刻より後に終わった日は、新しい読み取りを待ちます）、あとで GitHub の事実が訂正されても、書き直しません（ほかの数字と同じく、訂正は手で入力します）。中央値や費用を求める材料がない日は、数字がありません（0 ではありません）。組織の定義にまだ載っていない KPI は、載るまで待ちます。ノードが読めなかったもの（GitHub が答えない、費用のためのトークン使用量をランタイムが報告しない）は、10 分後にもう一度試し、ノードのログに 1 回だけ書きます。
 - **読み取り。** `GET /api/orgs/<組織>/outcomes/readings`（数字と同じくノードの管理者だけ）は、チームのプランが epic を狙わせた KPI が、その epic の出荷日の前後でどうだったかを返します。チームの view は完了した epic を限られた間（scrum harness では 30 日）しか載せないため、ノードは、狙われた epic が完了したと最初に見た日を `outcomes/<組織>.ships.jsonl`（同じディレクトリ、ファイルは `0600`。チーム、epic、時刻を持ち、数字は含みません）に書き、変更しません。数字と一緒に保管し、同じようにバックアップしてください。これがないと、チームの view から消えた epic の読み取りはできません。
 
+## リポジトリの保守状態
+
+保守だけを続ける unit（完成したオープンソースのプロジェクトなど）は、成長の数字ではなくリポジトリの状態で見ます。そのためのプラグインが `agency-maintenance` で、挙げたリポジトリごとに、開いている Dependabot のアラートを重大度別に、Dependabot か Renovate が開いたプルリクエストを一番古いものの経過時間とともに読みます。ルールは、開いている critical か high のアラートがないこと、7 日より古い更新のプルリクエストがないことです。アラートが無効なリポジトリは 0 ではなく「読めません」と出て、そのルールは不明になります。
+
+対象のリポジトリの Dependabot アラートとプルリクエストを読める GitHub トークンを作り、ノードのプロセスの環境変数に入れ（unit ファイルや launchd の plist に書きます。`config.json` には書きません）、`config.json` にプラグインを挙げます。
+
+```json
+"plugins": [
+  { "id": "agency-maintenance",
+    "keys": [{ "name": "GitHub token", "env": "AGENCY_GITHUB_TOKEN" }],
+    "settings": { "repos": ["acme/app", "acme/web"] } }
+]
+```
+
+`repos` は `owner/name` を 1 行ずつ、30 件まで、1 行は 80 文字までです。そうでない行があるとノードは起動を断り、その行を挙げます。ノードを再起動し、プラグインをオンにして（`POST /api/plugins/agency-maintenance/on`）、unit に付けます。トークンは `api.github.com` だけに送られ、ログにも、エラーにも、答えにも出ません。送るものは `docs/data.md` に、プラグインの答えは `docs/protocol.md`（「Plugins」）にあります。
+
+
 ## 組織を unit の形に移す
 
 組織は、ルートが unit の形に移すまで、部署とチームで書かれています。unit は入れ子にできる区画で、ハーネスが動かす区画がチーム、ほかに組織のエージェントと、各 unit と組織の責任者があります。移行は署名つきの 1 つの版で、あとには戻せません（以後の版も unit の形で書かれます）。ルートのノードで実行します。
