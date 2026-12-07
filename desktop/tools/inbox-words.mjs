@@ -3,6 +3,7 @@
 // every web function is evaluated here and becomes a Rust method with typed arguments.
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
+import { registerHooks } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
 const labels = {
@@ -32,8 +33,7 @@ const labels = {
   confirm_label: 'confirm.label', confirm_title: 'confirm.title', confirm_comment_only: 'confirm.commentOnly',
   confirm_skip: 'confirm.skip', confirm_send: 'confirm.send', confirm_cancel: 'confirm.cancel',
   explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
-  item_missing: 'detail.missing', refused_lead: 'decided.refusedLead', // The web's tray says the same sentence (`desk.tray.sending`), whose file Node cannot load.
-  sending: 'talk.keptState.sending',
+  item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
 }
 // The web's sentence with one word of it changed for the desktop app (the app is not a browser, and it has no
 // Command key): the web's own sentence is the source, and a change that finds its word not exactly once fails.
@@ -153,12 +153,23 @@ export const generate = inboxes => {
 /** The names of the files whose content differs from what the web wording generates. */
 export const stale = (expected, actual) => Object.keys(expected).filter(file => actual[file] !== expected[file])
 
+// The web's files import each other without the extension, which a bundler resolves and Node does not: the
+// extension is added where the name alone finds nothing, so that the web's own words are read from the web's own files.
+registerHooks({
+  resolve: (specifier, context, next) => {
+    try { return next(specifier, context) } catch (error) {
+      if (error.code === 'ERR_MODULE_NOT_FOUND' && specifier.startsWith('.')) return next(`${specifier}.ts`, context)
+      throw error
+    }
+  },
+})
+
 export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
   const { app, settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
-  const { talk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
-  return { ...inbox, app, settings, time, rootChanges, talk }
+  const { desk } = await import(new URL(`src/i18n/${locale}/desk.ts`, webRoot))
+  return { ...inbox, app, settings, time, rootChanges, desk }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)
