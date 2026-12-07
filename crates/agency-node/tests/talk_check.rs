@@ -50,6 +50,16 @@ async fn the_root_key_passes_in_the_keychain_and_apart_from_the_account_key() {
 }
 
 #[tokio::test]
+async fn a_node_on_loopback_names_the_app_on_this_machine_for_a_missing_hardware_device() {
+    let (alice, _) = alice().await;
+    let checks = run(&alice, no_files()).await;
+    let owner = find(&checks, "the owner's hardware device");
+    assert_eq!(owner.outcome, Outcome::Failed, "{}", owner.says);
+    assert!(owner.says.contains("add the app on this machine again"), "{}", owner.says);
+    assert!(!owner.says.contains("add the phone again"), "{}", owner.says);
+}
+
+#[tokio::test]
 async fn a_node_that_is_not_the_root_says_where_the_root_key_is_checked() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
