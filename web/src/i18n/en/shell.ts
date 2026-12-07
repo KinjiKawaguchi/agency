@@ -61,6 +61,7 @@ export const app = {
     targetsFull: 'The org already has as many targets as it may.',
     targetMissing: 'The unit has no such target.',
     deviceKeyRevoked: 'This browser’s key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask with that.',
+    teamMovedAway: 'The team now runs on another node, so this node no longer takes decisions for it.',
   } satisfies Record<KnownRefusalCode, string>,
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
   signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },

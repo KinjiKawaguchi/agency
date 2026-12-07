@@ -946,6 +946,7 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
 | `Node running: <url> (listening on <address>)` と `Web client: …` | ノードが起動しました。 |
 | `agency: cannot listen on 127.0.0.1:4400: Address already in use` | ほかのプロセスがポートを使っています。launchd と systemd は 10 秒ごとに起動し直します。`lsof -nP -iTCP:4400 -sTCP:LISTEN` でどのプロセスかわかります。 |
 | `agency: team acme/app runs on this node (…), but the org places it at …` | ノードの `url` が変わっています。行に書かれた `agency team-move` を実行します。書き方だけの違い（ホスト名の大文字小文字、既定のポート）なら、ほかは何も変わりません。実際に名前を変えた場合は、それより前に行い、まだ届いていない決定は断られるので、もう一度行います。 |
+| `agency: team acme/app moved to …: this node takes no decision, message or agent-message notice for it any more` | 組織の最新バージョンが、このノードに置かれたあとのチームを別のノードに置いています。このノードはそのチームについて 409 `teamMovedAway` を返し、このノード宛てに作られた決定とメッセージは、チームの新しいノードで作り直す必要があります。移動が誤りなら、組織の鍵を持つノードで行が示す `agency team-move` を元に戻す向きで実行し、そうでなければチームを `config.json` から外してください。組織がそのチームをこのノードに置いたことがない場合は拒否されず、上の行だけが出ます。 |
 | ノードが起動せず、`access.<フィールド> …` または `oidc.<フィールド> …` と言う | その設定のそのフィールドが正しくありません。`config.json` で直します。 |
 | ノードが起動せず、`access and oidc are both set …` と言う | どちらか一方だけを残します。 |
 | `agency: the access appId is malformed (…)` | `appId` を直します。`access` のほかの部分は有効ですが、アプリのサインインは使えません。 |
