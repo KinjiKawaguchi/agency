@@ -20,6 +20,7 @@ const STRUCTURED = [
   { id: 's1', org: 'acme', what: 'add member carol (Carol)', receivedAt: AGO(30), kind: 'addMember', member: 'carol', label: 'Carol' },
   { id: 's2', org: 'acme', what: 'add device iPhone for bob', receivedAt: AGO(20), kind: 'addDevice', member: 'bob', label: 'iPhone' },
   { id: 's3', org: 'acme', what: 'remove device d-1234 of bob', receivedAt: AGO(10), kind: 'removeDevice', member: 'bob', device: 'd-1234' },
+  { id: 's4', org: 'acme', what: 'rename device d-1234 of bob to Kitchen tablet', receivedAt: AGO(5), kind: 'renameDevice', member: 'bob', device: 'd-1234', label: 'Kitchen tablet' },
 ]
 const PENDING_EN = 'Approved here; it takes effect once the root key’s node signs it: run agency root-sign there.'
 const PENDING_JA = 'ここでは承認しました。組織の鍵のノードが署名すると有効になります。そのノードで agency root-sign を実行してください。'
@@ -58,6 +59,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     expect(rows[0]).toHaveTextContent('Add member Carol (carol)')
     expect(rows[1]).toHaveTextContent('Add device iPhone for bob')
     expect(rows[2]).toHaveTextContent('Remove device d-1234 of bob')
+    expect(rows[3]).toHaveTextContent('Rename device d-1234 of bob to Kitchen tablet')
     expect(screen.queryByText(/add member carol \(Carol\)/)).not.toBeInTheDocument()
   })
 
@@ -67,6 +69,8 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     expect(rows[0]).toHaveTextContent('メンバー Carol（carol）の追加')
     expect(rows[1]).toHaveTextContent('bob のブラウザやアプリ「iPhone」の追加')
     expect(rows[2]).toHaveTextContent('bob のブラウザやアプリ d-1234 の取り外し')
+    expect(rows[3]).toHaveTextContent('bob のブラウザやアプリ d-1234 の名前を「Kitchen tablet」に変える')
+    expect(screen.queryByText(/rename device d-1234/)).not.toBeInTheDocument()
     expect(rows[0]).toHaveTextContent('組織の鍵のノードで署名します: agency root-sign')
     expect(screen.queryByText(/add device iPhone for bob/)).not.toBeInTheDocument()
   })
@@ -77,6 +81,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
       { id: 'o2', org: 'acme', what: 'add member dave (Dave)', receivedAt: AGO(4), kind: 'addMember', member: 'dave' },
       { id: 'o3', org: 'acme', what: 'remove device d-9 of bob', receivedAt: AGO(3), kind: 'removeDevice', member: 'bob' },
       { id: 'o4', org: 'acme', what: 'add device Tab for bob', receivedAt: AGO(2), kind: 'addDevice', label: 'Tab' },
+      { id: 'o5', org: 'acme', what: 'rename device d-9 of bob to Tab', receivedAt: AGO(1), kind: 'renameDevice', member: 'bob', device: 'd-9' },
     ]
     renderApp({ node: createTestNode({ rootChanges: odd }), path: '/desk', enrolled: true })
     const rows = within(await item()).getAllByRole('listitem')
@@ -84,6 +89,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     expect(rows[1]).toHaveTextContent('add member dave (Dave)')
     expect(rows[2]).toHaveTextContent('remove device d-9 of bob')
     expect(rows[3]).toHaveTextContent('add device Tab for bob')
+    expect(rows[4]).toHaveTextContent('rename device d-9 of bob to Tab')
   })
 
   it('keeps a change that comes with no `what`: worded from its kind, and plainly when there is nothing to word it from', async () => {
