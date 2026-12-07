@@ -48,7 +48,8 @@ async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_nam
     let written = put_weak_key(&alice, "orgs/acme.json", &key, IDENTITY);
 
     let data = DataDir::new(alice.data_dir());
-    assert!(data.load_org(&common::id("acme")).is_none(), "not read");
+    let unread = data.load_org(&common::id("acme")).unwrap_err();
+    assert!(unread.message.contains("orgs/acme.json"), "not read, and not taken for none: {}", unread.message);
     assert!(data.read_orgs().is_err(), "the orgs cannot all be read: no org is left out silently");
     let status = status_of(&alice);
     assert!(
@@ -81,7 +82,7 @@ async fn an_org_file_with_a_weak_key_is_not_read_is_left_as_it_is_and_status_nam
 #[tokio::test]
 async fn a_version_without_the_weak_key_is_taken_while_the_file_is_there_and_the_orgs_read_again() {
     let (alice, _) = alice().await;
-    let good = alice.node.store().load_org(&common::id("acme")).unwrap();
+    let good = alice.node.store().load_org(&common::id("acme")).unwrap().unwrap();
     let key = alice.node.key().public().encoded();
     put_weak_key(&alice, "orgs/acme.json", &key, IDENTITY);
     let data = DataDir::new(alice.data_dir());

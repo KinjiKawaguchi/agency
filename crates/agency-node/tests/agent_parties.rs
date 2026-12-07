@@ -52,7 +52,7 @@ async fn an_agent_of_a_team_elsewhere_is_named_by_its_node_and_only_as_this_node
     memory.lock().unwrap().people = vec![agent("lead"), agent("designer")];
     in_units(&alice, Some(&bob.url()));
     // Bob's node holds a version of the definition that also lists `ghost` as an agent; alice's does not.
-    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut listed = theirs.body.agents().to_vec();
     listed.push(agency_proto::org_units::Agent::new(
         id("ghost"),
@@ -66,7 +66,7 @@ async fn an_agent_of_a_team_elsewhere_is_named_by_its_node_and_only_as_this_node
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),
@@ -123,7 +123,7 @@ async fn a_view_answer_naming_more_than_two_hundred_agent_parties_is_not_kept() 
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert!(
         replica.view.is_none() && replica.error.is_some(),
@@ -138,7 +138,7 @@ async fn a_team_node_that_names_another_team_s_agent_as_its_own_is_not_believed(
     memory.lock().unwrap().people = vec![agent("lead"), agent("designer")];
     in_units(&alice, Some(&bob.url()));
     // Bob's node holds a version that moves app's agent into web, and names it as web's participant `designer`.
-    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let moved: Vec<_> = theirs
         .body
         .agents()
@@ -163,7 +163,7 @@ async fn a_team_node_that_names_another_team_s_agent_as_its_own_is_not_believed(
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert!(
         replica
@@ -222,7 +222,7 @@ async fn a_team_names_at_most_two_hundred_parties_the_first_by_name_so_its_answe
         .map(|(name, who)| (name.as_str(), who.as_str()))
         .collect();
     with_people(&alice, "app", &pairs);
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let hosted = alice.node.hosted(&id("acme"), &id("app")).unwrap();
     let parties = agency_core::views::agent_parties(&doc.body, &hosted);
     assert_eq!(parties.len(), 200);
@@ -266,7 +266,7 @@ async fn a_snapshot_of_a_team_elsewhere_names_only_the_agents_this_node_s_defini
     memory.lock().unwrap().people = vec![agent("lead"), agent("designer")];
     in_units(&alice, Some(&bob.url()));
     // Bob's node holds a version of the definition that also lists `ghost` as an agent; alice's does not.
-    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut theirs = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut listed = theirs.body.agents().to_vec();
     listed.push(agency_proto::org_units::Agent::new(
         id("ghost"),
@@ -300,7 +300,7 @@ async fn a_snapshot_of_a_team_with_no_agent_of_the_org_leaves_agent_parties_out(
 
 /// Alice's kept version of the org with one more agent, `id` in the unit `unit`.
 fn with_agent(running: &Running, alice: &Running, agent_id: &str, unit: &str) {
-    let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut listed = doc.body.agents().to_vec();
     listed.push(agency_proto::org_units::Agent::new(
         id(agent_id),

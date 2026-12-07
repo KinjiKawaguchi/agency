@@ -50,6 +50,7 @@ pub fn keep_signed(
         // The replica is read as the node's own account's: for anyone else it says nothing of them.
         relayed_for: (!is_local && account == &node.account())
             .then(|| remote_relayed_for(node, &doc.body, org, team, envelope))
+            .transpose()?
             .flatten(),
         ..DecisionRecord::of(&signed, note, is_local)
     };

@@ -1,0 +1,70 @@
+//! The decisions in the making: one box for each request the person has opened, kept while the inbox is read again.
+//! The steps of a decision are `desktop_decide::Deciding`'s; this keeps the boxes, and tells each one what a read of
+//! the inbox found.
+use crate::{Detail, InboxData, ItemKey};
+use desktop_decide::{Decidable, Deciding, Draft, Stage};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, Default)]
+pub struct Decisions {
+    boxes: BTreeMap<ItemKey, Deciding>,
+}
+
+impl Decisions {
+    pub fn get(&self, key: &ItemKey) -> Option<&Deciding> {
+        self.boxes.get(key)
+    }
+
+    /// The person opened the request. Its box shows the explanation as it is now, with what was written there kept; a
+    /// box in the middle of a send is left as it is, so that opening the request again does not lose the send.
+    pub fn opened(&self, key: &ItemKey, decidable: Decidable) -> Self {
+        let kept = match self.boxes.get(key) {
+            Some(existing) if is_in_flight(existing.stage()) => return self.clone(),
+            Some(existing) => existing.draft().clone(),
+            None => Draft::default(),
+        };
+        self.with(key, Deciding::new(decidable, kept))
+    }
+
+    /// One step of the box of `key`, taken as `step` says; nothing when the request has no box.
+    pub fn step(&self, key: &ItemKey, step: impl FnOnce(Deciding) -> Deciding) -> Self {
+        match self.boxes.get(key) {
+            Some(deciding) => self.with(key, step(deciding.clone())),
+            None => self.clone(),
+        }
+    }
+
+    /// Every box is told what a read of the inbox found of its request. A box that is over (sent, or its request
+    /// gone) is dropped once its request is no longer listed.
+    pub fn after_read(&self, data: &InboxData) -> Self {
+        let boxes = self
+            .boxes
+            .iter()
+            .filter_map(|(key, deciding)| {
+                let now = match data.detail(key) {
+                    Some(Detail::Request(detail)) => detail.decidable(),
+                    _ => None,
+                };
+                let is_listed = now.is_some();
+                let next = deciding.clone().read(now);
+                let is_over = matches!(next.stage(), Stage::Gone | Stage::Sent);
+                (is_listed || !is_over).then(|| (key.clone(), next))
+            })
+            .collect();
+        Self { boxes }
+    }
+
+    fn with(&self, key: &ItemKey, deciding: Deciding) -> Self {
+        let mut boxes = self.boxes.clone();
+        boxes.insert(key.clone(), deciding);
+        Self { boxes }
+    }
+}
+
+/// A send has begun and has not ended: a decision is shown, prepared, being signed, signed or being sent.
+fn is_in_flight(stage: &Stage) -> bool {
+    !matches!(
+        stage,
+        Stage::Reviewing { .. } | Stage::Held | Stage::Gone | Stage::Sent
+    )
+}

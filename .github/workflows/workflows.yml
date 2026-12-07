@@ -1,7 +1,7 @@
 name: workflows
 
 # A change to a workflow, read by the linters.
-# Called by ci.yml (a check of it reports as `<job of ci.yml> / <job here>`), and run by hand from the Actions tab.
+# Called by main.yml (a check of it reports as `<job of main.yml> / <job here>`), and run by hand from the Actions tab.
 on:
   workflow_call:
   workflow_dispatch:

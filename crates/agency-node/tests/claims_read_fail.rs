@@ -157,7 +157,7 @@ async fn an_address_whose_guest_record_cannot_be_read_is_not_taken_as_free_for_a
 #[tokio::test]
 async fn a_confirmation_is_refused_while_the_guest_record_of_its_address_cannot_be_read() {
     let (alice, _) = with_a_waiting_claim().await;
-    let before = alice.node.store().load_org(&id("acme")).unwrap().body.version;
+    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
     let path = break_guest(&alice, CAROL);
     let pairing = phone().public().pairing_code();
 
@@ -166,7 +166,7 @@ async fn a_confirmation_is_refused_while_the_guest_record_of_its_address_cannot_
         .unwrap_err();
 
     says_it_could_not_be_read(&error);
-    assert_eq!(alice.node.store().load_org(&id("acme")).unwrap().body.version, before);
+    assert_eq!(alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version, before);
     assert_eq!(std::fs::read_to_string(path).unwrap(), BROKEN, "the record is not written over");
 }
 

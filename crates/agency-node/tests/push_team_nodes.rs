@@ -283,7 +283,7 @@ fn keep_view_of(alice: &Running, team: &str, view: TeamView) {
     let mut replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id(team))
+        .load_replica(&id("acme"), &id(team)).unwrap()
         .unwrap_or_default();
     replica.view = Some(view);
     alice

@@ -71,7 +71,7 @@ fn version(alice: &Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version
@@ -292,7 +292,7 @@ async fn with_a_root_key_that_asks_for_presence_a_confirmation_is_held_and_named
     assert_eq!(status, 202, "{answer}");
     let handle = answer["pending"].as_str().unwrap().to_owned();
     assert_eq!(held(&alice), std::slice::from_ref(&handle));
-    let current = alice.node.store().load_org(&id("acme")).unwrap().body;
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body;
     let waiting = agency_core::pending_root::waiting(&alice.node).unwrap();
     assert!(
         waiting[0].named(&current).ends_with(&format!(
@@ -356,7 +356,7 @@ async fn root_sign_names_the_claim_and_makes_the_seat_a_member_with_the_persons_
         "{prompts:?}"
     );
     assert_eq!(version(&alice), before + 1);
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let dave = doc.body.member(&id("dave")).unwrap();
     assert!(dave.is_hosted());
     assert_eq!(dave.devices[0].public_key, phone().public());
@@ -564,7 +564,7 @@ async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() 
         id("dave"),
         "the address is the first member's sign-in"
     );
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(
         doc.body.member(&id("erin")).is_none(),
         "erin is still a seat"

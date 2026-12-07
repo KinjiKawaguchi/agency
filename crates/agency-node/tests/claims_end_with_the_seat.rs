@@ -54,7 +54,7 @@ async fn redeem(alice: &Running, code: &str, email: &str) -> agency_core::Result
 }
 
 fn carols_seat_is_in_the_org(alice: &Running) -> bool {
-    alice.node.store().load_org(&acme()).unwrap().body.seats.iter().any(|one| one.id == id("carol"))
+    alice.node.store().load_org(&acme()).unwrap().unwrap().body.seats.iter().any(|one| one.id == id("carol"))
 }
 
 #[tokio::test]

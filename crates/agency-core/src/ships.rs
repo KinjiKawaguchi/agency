@@ -29,7 +29,7 @@ pub(crate) fn remembered(node: &Node, org: &Id) -> Result<Shipped> {
 pub(crate) async fn aimed_views(
     node: &Node,
     definition: &OrgDefinition,
-) -> BTreeMap<Id, Option<TeamView>> {
+) -> Result<BTreeMap<Id, Option<TeamView>>> {
     let mut views = BTreeMap::new();
     let aimed = definition.teams().filter(|place| {
         place
@@ -42,12 +42,12 @@ pub(crate) async fn aimed_views(
             Some(hosted) => runtime_view(node, &hosted).await.ok(),
             None => node
                 .store()
-                .load_replica(&definition.org, &place.id)
+                .load_replica(&definition.org, &place.id)?
                 .and_then(|replica| replica.view),
         };
         views.insert(place.id.clone(), view);
     }
-    views
+    Ok(views)
 }
 
 /// The time an epic's last child was finished, when `view` lists the epic and says so.
@@ -99,7 +99,7 @@ pub async fn record_all(node: &Node) -> Result<()> {
         .into_iter()
         .filter(|doc| doc.body.member(&account).is_some())
     {
-        let views = aimed_views(node, &doc.body).await;
+        let views = aimed_views(node, &doc.body).await?;
         remember(node, &doc.body, &views)?;
     }
     Ok(())

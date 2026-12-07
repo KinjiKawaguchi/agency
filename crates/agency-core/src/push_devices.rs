@@ -20,7 +20,7 @@ fn device_ids_of(node: &Node, whose: Option<&GuestRef>) -> Result<Vec<Id>> {
     };
     Ok(node
         .store()
-        .load_org(&guest.org)
+        .load_org(&guest.org)?
         .map_or_else(Vec::new, |doc| {
             my_devices(&doc.body, &guest.member)
                 .iter()

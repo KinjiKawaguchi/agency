@@ -301,11 +301,11 @@ impl ConfigStore for DataDir {
 }
 
 impl OrgStore for DataDir {
-    fn load_org(&self, org: &Id) -> Option<SignedOrg> {
-        self.load_org_shared(org).map(|doc| (*doc).clone())
+    fn load_org(&self, org: &Id) -> Result<Option<SignedOrg>> {
+        Ok(self.load_org_shared(org)?.map(|doc| (*doc).clone()))
     }
 
-    fn load_org_shared(&self, org: &Id) -> Option<Arc<SignedOrg>> {
+    fn load_org_shared(&self, org: &Id) -> Result<Option<Arc<SignedOrg>>> {
         self.1.load(org, &self.org_path(org))
     }
 
@@ -627,8 +627,8 @@ impl BoundReaderStore for DataDir {
 }
 
 impl ReplicaStore for DataDir {
-    fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica> {
-        read_json(
+    fn load_replica(&self, org: &Id, team: &Id) -> Result<Option<Replica>> {
+        read_one_strict(
             &self
                 .dir("replicas")
                 .join(org.as_str())

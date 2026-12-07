@@ -18,7 +18,7 @@ fn version(running: &Running) -> u64 {
 }
 
 fn current(running: &Running) -> agency_proto::org::SignedOrg {
-    running.node.store().load_org(&id("acme")).unwrap()
+    running.node.store().load_org(&id("acme")).unwrap().unwrap()
 }
 
 fn listed(running: &Running, member: &str) -> Vec<String> {

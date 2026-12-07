@@ -23,7 +23,7 @@ fn version(alice: &common::Running) -> u64 {
     alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version
@@ -171,8 +171,8 @@ mod rotation {
         let held = holding_files().await;
         let beta = make_org(&held, "beta", Some("secret"));
         let node = &held.opened.node;
-        assert!(node.root_key_asks(&beta));
-        let version = node.store().load_org(&beta).unwrap().body.version;
+        assert!(node.root_key_asks(&beta).unwrap());
+        let version = node.store().load_org(&beta).unwrap().unwrap().body.version;
         let made = files(&held.keys_dir);
 
         let refused = choose_for_rotation(node, &beta, false, false).unwrap_err();
@@ -181,7 +181,7 @@ mod rotation {
             "{refused}"
         );
         assert_eq!(
-            node.store().load_org(&beta).unwrap().body.version,
+            node.store().load_org(&beta).unwrap().unwrap().body.version,
             version,
             "no new version"
         );
@@ -201,7 +201,7 @@ mod rotation {
     async fn a_rotation_of_a_plain_key_asks_for_no_flag() {
         let held = holding_files().await;
         let gamma = make_org(&held, "gamma", None);
-        assert!(!held.opened.node.root_key_asks(&gamma));
+        assert!(!held.opened.node.root_key_asks(&gamma).unwrap());
         assert!(choose_for_rotation(&held.opened.node, &gamma, false, false).is_ok());
         assert!(choose_for_rotation(&held.opened.node, &gamma, false, true).is_ok());
     }

@@ -152,7 +152,16 @@ pub async fn status(node: &Node, data: &DataDir) {
             team.runtime.command.join(" "),
             agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
         );
-        let doc = node.store().load_org(&team.org);
+        let doc = match node.store().load_org(&team.org) {
+            Ok(doc) => doc,
+            Err(error) => {
+                println!(
+                    "  {}",
+                    unjudged("whether the owner's messages to its agents are on", &error)
+                );
+                continue;
+            }
+        };
         let definition = doc.as_ref().map(|doc| &doc.body);
         if let Some(problem) = team.talk_problem(definition) {
             println!("  The owner's messages to its agents are off: {problem}");
@@ -198,7 +207,11 @@ async fn lead_lines(node: &Node, body: &agency_proto::OrgDefinition) -> Vec<Stri
 
 /// Says which teams run here while their org places them elsewhere, and how to fix it.
 pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
-    for misplaced in orgs::misplaced_teams(node) {
+    let misplaced = match orgs::misplaced_teams(node) {
+        Ok(misplaced) => misplaced,
+        Err(error) => return write(unjudged("where the teams run here", &error)),
+    };
+    for misplaced in misplaced {
         let Some(place) = misplaced.place else {
             write(format!(
                 "team {}/{} is in this node's config.json, but org {} does not list it, so it is not served; if the org removed it, remove it from config.json",
@@ -242,18 +255,28 @@ pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
 /// Says which entries of a team's `people` name no member, seat, or external party of its org, so that a
 /// request addressed to one is not left for no one. It is a warning: a typo here must not stop a node.
 pub fn warn_unknown_addressees(node: &Node, write: impl Fn(String)) {
-    for unknown in orgs::unknown_addressees(node) {
+    let (unknown, owned, silent) = match (
+        orgs::unknown_addressees(node),
+        orgs::teams_owned_by_node_accounts(node),
+        orgs::addressees_that_sign_nothing(node),
+    ) {
+        (Ok(unknown), Ok(owned), Ok(silent)) => (unknown, owned, silent),
+        (Err(error), ..) | (_, Err(error), _) | (.., Err(error)) => {
+            return write(unjudged("whom the teams' people entries name", &error));
+        }
+    };
+    for unknown in unknown {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, who is not a member, seat, or external party of org {}, so a request addressed to {} is answered by no one",
             unknown.org, unknown.team, unknown.name, unknown.id, unknown.org, unknown.name
         ));
     }
-    for (org, team, owner) in orgs::teams_owned_by_node_accounts(node) {
+    for (org, team, owner) in owned {
         write(format!(
             "team {org}/{team}: its owner {owner} is an account of org {org} that only hosts teams, which signs no decision, so the requests that go to the owner are answered by no one"
         ));
     }
-    for silent in orgs::addressees_that_sign_nothing(node) {
+    for silent in silent {
         write(format!(
             "team {}/{}: the people entry \"{}\" names {}, an agent or an account of org {} that only hosts teams, which signs no decision, so a request addressed to {} goes to the team's owner",
             silent.org, silent.team, silent.name, silent.id, silent.org, silent.name
@@ -275,4 +298,9 @@ pub async fn sync(node: &Node) -> Result<()> {
         outcomes.len()
     );
     Ok(())
+}
+
+/// The warning that `what` could not be judged, since an org's definition could not be read.
+fn unjudged(what: &str, error: &agency_core::Error) -> String {
+    format!("{what} could not be told: {error}; move that file out of the data directory, or put a good copy back")
 }

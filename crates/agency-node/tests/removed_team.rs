@@ -45,7 +45,7 @@ async fn a_node_does_not_serve_a_team_its_org_no_longer_lists() {
     })
     .unwrap();
     assert!(alice.node.hosted(&id("acme"), &id("app")).is_none());
-    assert_eq!(misplaced_teams(&alice.node).len(), 1, "it says so at start");
+    assert_eq!(misplaced_teams(&alice.node).unwrap().len(), 1, "it says so at start");
     let (status, _) = body(
         get(&alice, "/api/orgs/acme/teams/app/view")
             .send()
@@ -115,7 +115,7 @@ async fn the_version_that_removes_a_team_waits_for_its_node_whatever_the_root_si
 }
 
 fn body_of(running: &Running) -> agency_proto::OrgDefinition {
-    running.node.store().load_org(&id("acme")).unwrap().body
+    running.node.store().load_org(&id("acme")).unwrap().unwrap().body
 }
 
 #[tokio::test]
@@ -125,7 +125,7 @@ async fn a_member_drops_the_replica_of_a_removed_team() {
     orgs::add_team(&alice.node, &id("acme"), place("web", &alice.url())).unwrap();
     let bob = joined_bob(&alice).await;
     refresh(&bob.node).await.unwrap();
-    let replica = |team: &str| bob.node.store().load_replica(&id("acme"), &id(team));
+    let replica = |team: &str| bob.node.store().load_replica(&id("acme"), &id(team)).unwrap();
     assert!(replica("app").is_some() && replica("web").is_some());
 
     unhost(&alice, "web");

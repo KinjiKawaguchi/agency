@@ -404,7 +404,7 @@ async fn stale_registrations() -> StaleRegistrations {
     .unwrap();
     let (status, answer) = send(&alice, "/api/devices/changes", &json!(signed)).await;
     assert_eq!(status, 200, "a version that was taken is not answered as failed: {answer}");
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let devices = current.body.member(&id("alice")).unwrap().devices.clone();
     assert!(
         devices.iter().all(|one| one.id.as_str() != phone_id),

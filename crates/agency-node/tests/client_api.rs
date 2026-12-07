@@ -199,7 +199,7 @@ async fn a_team_its_node_runs_no_more_answers_404_and_one_not_read_yet_503() {
     let replica = bob
         .node
         .store()
-        .load_replica(&id("acme"), &id("app"))
+        .load_replica(&id("acme"), &id("app")).unwrap()
         .unwrap();
     assert!(replica.is_not_found, "{replica:?}");
     let (status, answer) = body(view().send().await.unwrap()).await;
@@ -574,7 +574,7 @@ async fn orgs_the_account_does_not_belong_to_are_not_found() {
     let (alice, _) = alice().await;
     let (carol_runtime, _) = memory_runtime();
     let carol = node_with("carol", carol_runtime, None).await;
-    let copy = alice.node.store().load_org(&id("acme")).unwrap();
+    let copy = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     carol.node.store().save_org(&copy).unwrap();
     let (_, me) = body(get(&carol, "/api/me").send().await.unwrap()).await;
     assert_eq!(me["orgs"], json!([]));

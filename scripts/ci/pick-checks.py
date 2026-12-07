@@ -68,11 +68,11 @@ CLIENTS = ('web', 'apple', 'android')
 DESKTOP_READS = ('testdata/client/**', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json')
 
 # The web's words the desktop generates its own from (desktop/tools/inbox-words.mjs): a change to one runs the desktop's word check, not its build.
-DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges'))
+DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'talk'))
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -111,7 +111,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The steps of the Apple build are an action of their own that only apple-build.yml calls: they come before the rule for the shared steps below, which runs everything.
     (('.github/actions/build-apple-app/**',), ('apple-build', 'workflows', 'repo'), 'the steps of the Apple build: it runs, and is linted'),
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
-    (('.github/workflows/pr.yml', '.github/workflows/main.yml', '.github/workflows/ci.yml',
+    (('.github/workflows/pr.yml', '.github/workflows/main.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
       '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
      AREAS, 'it decides what runs'),
@@ -189,6 +189,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read"),
     (('web/src/i18n/*/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read"),
+    (('web/src/i18n/ja/talk.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+     "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the talk words)"),
+    (('web/src/i18n/*/talk.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+     "words that the Android words tools, the desktop's word check and the word check read (the talk words)"),
     (('web/src/i18n/format.ts',), ('web', 'mutation', 'desktop-words', 'repo'), "words and their formats that the desktop's word check and the word check read"),
     (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo', 'apple'),
      'Japanese words that the Android words tools, the iPhone tests and the word check read'),

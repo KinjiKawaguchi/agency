@@ -1,6 +1,9 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+mod decide;
+#[cfg(test)]
+mod decide_tests;
 mod element_ids;
 mod explanation;
 #[cfg(test)]
@@ -17,10 +20,11 @@ mod rows;
 mod tests;
 mod titles;
 
+use decide::Signing;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_inbox::{AccountKey, Inbox, ItemKey, List, SignInScreen, Step};
+use desktop_inbox::{AccountKey, Decisions, Detail, Inbox, ItemKey, List, SignInScreen, Step};
 use desktop_words::Words;
 use gpui::{
     Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent, ScrollHandle,
@@ -62,6 +66,9 @@ impl EventEmitter<SignInGone> for InboxView {}
 
 pub struct InboxView {
     inbox: Inbox,
+    /// The box of each request the person has opened, kept while the inbox is read again.
+    decisions: Decisions,
+    signing: Signing,
     words: Words,
     read: Read,
     task: Option<Task<()>>,
@@ -107,6 +114,8 @@ impl InboxView {
         window.focus(&focus);
         Self {
             inbox: Inbox::new(account),
+            decisions: Decisions::default(),
+            signing: Signing::Unavailable,
             words,
             read,
             task: None,
@@ -125,6 +134,13 @@ impl InboxView {
     /// Opens an item: it is marked seen, shown from its top, and its title takes the focus.
     fn open_item(&mut self, key: &ItemKey, window: &mut Window, cx: &mut Context<Self>) {
         self.inbox = self.inbox.open(key);
+        let decidable = match self.inbox.data().and_then(|data| data.detail(key)) {
+            Some(Detail::Request(detail)) => detail.decidable(),
+            _ => None,
+        };
+        if let Some(decidable) = decidable {
+            self.decisions = self.decisions.opened(key, decidable);
+        }
         self.opened = Opened {
             is_shown: true,
             ..Opened::default()
@@ -225,6 +241,9 @@ impl InboxView {
                 this.inbox = this
                     .inbox
                     .finish_refresh(&refresh, result, |change| titles::root_title(words, change));
+                if let Some(data) = this.inbox.data() {
+                    this.decisions = this.decisions.after_read(data);
+                }
                 cx.notify();
             })
             .ok();

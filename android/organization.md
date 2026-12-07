@@ -83,6 +83,27 @@ which is kept as the node wrote it so that it joins with the tickets. Anything e
 read. A project the answer does not list moved in no window. `unavailable` and `cut` keep the
 team ids; the node's reasons are not kept, since no screen says them.
 
+## Funding reads
+
+`FundingReads` reads the owner's funding for the Budget tab from the admitted home node only
+(docs/protocol.md "The owner's view: `GET /api/funding`" and "Progress"): the funding overview
+and the home node's thresholds of `GET /api/orgs/<org>/progress?days=7` (capability
+`orgProgress`). The route is the owner's alone (the node answers anyone else 403), so its refusal
+is also the answer to whether there is funding to show, and no other route is asked for that. A
+guest is not asked, nor is an org the account does not have; a 403 or 404 is `Denied` and the org
+is not asked again in this session. Other failures carry only a fixed failure kind and may be read
+again. The read goes through the admission boundary (`AdmittedFunding`,
+spec/android-organization-reads).
+
+Each answer is checked whole before any of it is drawn, as the web's `readBudgetFunding` checks
+it: every node is listed once by origin and exactly one is the home node; a node is `read` with
+its sources, `notShown`, `notOffered` with the release it names, or `unreachable` with a reason
+(not kept: no screen says it); each source is listed once, of kind `subscription` or `apiKey`,
+with at most one window of each name and that name's length; a use is a whole percent up to 1000,
+a forecast the node's own status, and a time a wire timestamp; a threshold is a whole percent from
+1 to 100, once for each source. Labels, ids and the sources another node reports the same account
+as are kept as the node gave them; a screen makes them printable. Anything else fails the read.
+
 ## Budget reads
 
 `BudgetReads` reads this week's spend against the weekly budgets from the admitted home node
@@ -103,6 +124,29 @@ ever `true`. A missing budget stays missing, never $0. A unit row has a state ex
 a budget, `exceeded` exactly when the node gave more than the budget, and the org's row names no
 unit and gives nothing. Each unit is listed once, under the asked org. Anything else fails the
 read.
+
+## Budget tab
+
+A unit page's 予算 tab draws the budget reads as the web's does, in three parts.
+
+- **This week's spend.** Where the node reads units' budgets, the unit's own row: the spend since
+  the week's first day, the weekly budget on a bar with its 100% mark, and what is left, or by how
+  much it is over, with the over notice when the node says `over`. A partial spend says so and has
+  no exact remainder. Without units' budgets, the spend of the unit's teams added up: only
+  answers for one week are added, and a team that answered for another week, or whose spend was
+  not read or is partial, is named instead of being counted as $0.
+- **Allocation.** For a unit with units below it: each one's weekly budget within the unit's own,
+  as a share of it, or not set. Budget given beyond the unit's budget is said, and nothing is
+  stopped.
+- **Breakdown.** What each unit below spent, and the unit's own team when it spent anything, as a
+  share of the whole. There is no breakdown when the teams answered for different weeks.
+
+Each part has its own loading place (no number in it), its own failure with a way to read again,
+and its own quiet refusal: a refused part is left out and the others stay. The tab is there
+unless the node refuses every part it would show (the teams' spend, and the units' budgets or a
+unit with nothing below it). Both reads start when the unit page opens, so that the tab can
+appear, and are read again every 30 seconds while the tab is the open one and the app is
+started. A refusal or a sign-in failure ends that read.
 
 ## Project progress bars
 

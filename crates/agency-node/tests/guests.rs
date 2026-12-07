@@ -346,7 +346,7 @@ async fn a_record_on_a_node_that_is_not_the_roots_admits_no_one() {
         "carol is a guest while alice is root: {me}"
     );
     // The org as a node that is not its root holds it: bob's root, kept as read.
-    let mut doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     doc.body.root.account = id("bob");
     doc.body.root.public_key = AccountKey::from_seed([0x84; 32]).public();
     alice.replace_kept_version(&doc);

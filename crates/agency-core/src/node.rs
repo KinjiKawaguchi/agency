@@ -395,10 +395,11 @@ impl Node {
 
     /// Whether signing with the org's current root key asks for something that only a person can give (a keychain's
     /// presence, a passphrase typed at the terminal). False for an org this node holds no root key of.
-    pub fn root_key_asks(&self, org: &Id) -> bool {
-        self.store()
-            .load_org(org)
-            .is_some_and(|doc| self.root_keys().asks_for(org, &doc.body.root.public_key))
+    pub fn root_key_asks(&self, org: &Id) -> Result<bool> {
+        Ok(self
+            .store()
+            .load_org(org)?
+            .is_some_and(|doc| self.root_keys().asks_for(org, &doc.body.root.public_key)))
     }
 
     pub(crate) fn root_keys(&self) -> &dyn RootKeys {
@@ -498,12 +499,14 @@ impl Node {
     /// The team, if this node serves it: it is in the node's own hosted-team configuration, and in the
     /// org's definition when the node has one. The org's `TeamPlace.node` never decides, since it is only
     /// where other nodes reach the team and can lag behind a change of this node's URL. A team the org
-    /// removed stays in the configuration until its owner takes it out, and is not served meanwhile.
+    /// removed stays in the configuration until its owner takes it out, and is not served meanwhile. Nor is a team
+    /// whose org's definition the node keeps and cannot read: whether the org still lists it is not known.
     pub fn hosted(&self, org: &Id, team: &Id) -> Option<HostedTeam> {
         let hosted = self.config().hosted(org, team).cloned()?;
         let is_listed = self
             .store()
             .load_org_shared(org)
+            .ok()?
             .is_none_or(|doc| doc.body.team(team).is_some());
         is_listed.then_some(hosted)
     }

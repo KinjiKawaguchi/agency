@@ -87,6 +87,29 @@ def reversal_reason(old, new, start, end):
     return None
 
 
+# A line shorter than this says nothing about where a file went: a brace, `end`, `})`.
+MOVED_LINE_LENGTH = 4
+# How much of what a pull request takes out of a file must turn up in the other files it changes for the file to count as moved.
+MOVED_SHARE = 0.8
+
+
+def text_lines(value):
+    """The lines of a text blob that say something, stripped; none for a binary blob or an absent file."""
+    if value is None or b'\0' in value:
+        return frozenset()
+    return frozenset(line for line in (raw.strip() for raw in value.decode('utf-8', 'replace').splitlines()) if len(line) >= MOVED_LINE_LENGTH)
+
+
+def moved_elsewhere(path, current):
+    """Whether what the pull request took out of `path` is, for the most part, what it added to its other files: a file split, merged or moved is not undone."""
+    start, end = current[path]
+    lost = text_lines(start) - text_lines(end)
+    if not lost:
+        return False
+    added = frozenset().union(*(text_lines(after) - text_lines(before) for other, (before, after) in current.items() if other != path))
+    return len(lost & added) >= MOVED_SHARE * len(lost)
+
+
 def recent_reversals(repo, base, ancestor, head, paths, days):
     cutoff = int(git(repo, 'show', '-s', '--format=%ct', base)) - days * 86400
     history = git(repo, 'log', '--first-parent', f'--since-as-filter=@{cutoff}',
@@ -100,7 +123,7 @@ def recent_reversals(repo, base, ancestor, head, paths, days):
         touched = set(changed_paths(repo, parents[0], commit)).intersection(paths)
         for path in sorted(touched):
             reason = reversal_reason(blob(repo, parents[0], path), blob(repo, commit, path), *current[path])
-            if reason:
+            if reason and not moved_elsewhere(path, current):
                 found.append(Reversal(path, commit, reason))
     return tuple(found)
 

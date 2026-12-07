@@ -216,7 +216,7 @@ fn person<'a>(definition: &'a OrgDefinition, id: &Id) -> Option<&'a Person> {
 /// The fingerprint `allow` pins for `member` of `org`: the account key of a person who reads as a person.
 fn pinned_key(data: &DataDir, org: &Id, member: &Id) -> Result<(String, String)> {
     let doc = data
-        .load_org(org)
+        .load_org(org)?
         .ok_or_else(|| anyhow::anyhow!("this node has no org {org}"))?;
     let person = person(&doc.body, member)
         .ok_or_else(|| anyhow::anyhow!("{org} has no member {member} with an account key"))?;
@@ -280,7 +280,7 @@ fn readers(data: &DataDir) -> Result<()> {
     }
     for one in listed {
         let found = data
-            .load_org(&one.org)
+            .load_org(&one.org)?
             .and_then(|doc| person(&doc.body, &one.member).cloned());
         let line = match found {
             None => format!(

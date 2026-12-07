@@ -11,8 +11,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: tla-model-${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # A new push to a pull request cancels its older run. A call by main.yml (the run after a push to main) is cancelled with that run, which a newer push cancels, and a merge
+  # group is a verdict on its commit: each has the commit's group.
+  group: tla-model-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   held-owner-change:

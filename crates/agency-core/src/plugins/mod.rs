@@ -128,12 +128,13 @@ fn entry(
     }
 }
 
-/// The units `plugin` is attached to that their definitions name now, at most `MAX_ATTACHMENTS`.
+/// The units `plugin` is attached to that their definitions name now, at most `MAX_ATTACHMENTS`. A unit of an org whose
+/// definition cannot be read is not named: it is not known to be there.
 fn attached_to(node: &Node, plugin: &Id, state: &PluginState) -> Vec<UnitOf> {
     listed(&state.attachments, plugin, |org, unit| {
         node.store()
             .load_org_shared(org)
-            .is_some_and(|current| names_unit(&current.body, unit))
+            .is_ok_and(|current| current.is_some_and(|current| names_unit(&current.body, unit)))
     })
 }
 
@@ -183,7 +184,7 @@ pub async fn switch(
 fn check_unit(node: &Node, org: &Id, unit: &Id) -> Result<()> {
     let is_named = node
         .store()
-        .load_org_shared(org)
+        .load_org_shared(org)?
         .is_some_and(|current| names_unit(&current.body, unit));
     if is_named {
         Ok(())

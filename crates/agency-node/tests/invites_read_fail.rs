@@ -41,12 +41,12 @@ async fn a_join_with_an_invite_that_cannot_be_read_fails_and_changes_nothing() {
     let (alice, _) = alice().await;
     let link = invite(&alice.node, &acme(), None, Role::Member).unwrap();
     let path = break_invite(&alice, &link);
-    let before = alice.node.store().load_org(&acme()).unwrap();
+    let before = alice.node.store().load_org(&acme()).unwrap().unwrap();
     let bob = node("bob", memory_runtime().0).await;
 
     let refused = join(&bob.node, &link, |_| true).await.unwrap_err();
     assert!(refused.to_string().contains("could not be read"), "the reason, not an unknown code: {refused}");
-    assert_eq!(alice.node.store().load_org(&acme()).unwrap(), before, "no one was added");
+    assert_eq!(alice.node.store().load_org(&acme()).unwrap().unwrap(), before, "no one was added");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN, "the invite was not written over");
 }
 
@@ -91,12 +91,12 @@ async fn a_signing_run_stops_and_keeps_every_held_join_while_one_invite_cannot_b
     let held: Vec<String> = pending_root::waiting(&alice.node).unwrap().into_iter().map(|one| one.id).collect();
     assert_eq!(held.len(), 2);
     let path = break_invite(&alice, &link);
-    let before = alice.node.store().load_org(&acme()).unwrap();
+    let before = alice.node.store().load_org(&acme()).unwrap().unwrap();
 
     let error = pending_root::sign_held(&alice.node, &acme(), &held).await.unwrap_err();
     says_it_could_not_be_read(&error);
     assert_eq!(pending_root::waiting(&alice.node).unwrap().len(), 2, "both joins are still held, none dropped");
-    assert_eq!(alice.node.store().load_org(&acme()).unwrap(), before, "nothing was signed, carol's join neither");
+    assert_eq!(alice.node.store().load_org(&acme()).unwrap().unwrap(), before, "nothing was signed, carol's join neither");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), BROKEN, "the invite was not given back over it");
     let bobs = pending_root::waiting(&alice.node)
         .unwrap()

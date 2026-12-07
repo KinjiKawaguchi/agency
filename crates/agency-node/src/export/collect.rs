@@ -19,7 +19,7 @@ pub const OUTCOMES_PATH: &str = "outcomes.json";
 /// it joined at, and the last is the definition it holds now.
 pub fn kept_versions(node: &Node, org: &Id) -> Result<Vec<SignedOrg>> {
     let store = node.store();
-    let Some(current) = store.load_org(org) else {
+    let Some(current) = store.load_org(org)? else {
         bail!("this node holds no org {org}");
     };
     let chain = (1..=current.body.version)

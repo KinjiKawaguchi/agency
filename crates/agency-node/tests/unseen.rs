@@ -347,7 +347,7 @@ async fn a_device_change_that_fails_its_check_looks_like_one_for_an_org_that_is_
 async fn a_definition_not_signed_by_the_root_looks_like_one_for_an_org_that_is_not_here() {
     let (alice, _) = alice().await;
     let bob = joined_bob(&alice).await;
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let forge = |version_offset: u64| -> SignedOrg {
         let mut body = OrgDefinition::successor_of(&current, alice.node.now_text());
         body.version += version_offset;
@@ -373,7 +373,7 @@ async fn a_definition_not_signed_by_the_root_looks_like_one_for_an_org_that_is_n
         let path = format!("/fed/v1/orgs/{org}/definition");
         assert_refused(&answer(post(running, &path, &body)).await, case);
     }
-    assert!(alice.node.store().load_org(&id("planted")).is_none());
+    assert!(alice.node.store().load_org(&id("planted")).unwrap().is_none());
     let resent = answer(post(&bob, "/fed/v1/orgs/acme/definition", &current)).await;
     assert_ne!(
         resent.0,

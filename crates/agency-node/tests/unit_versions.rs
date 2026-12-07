@@ -25,7 +25,7 @@ fn unit_key() -> AccountKey {
 }
 
 fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&acme()).unwrap()
+    running.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 /// alice's org in units, with bob the head of `dev`, a sequencer key on alice's node, and `dev` delegated to bob's key.
@@ -104,7 +104,7 @@ async fn the_roots_node_marks_a_unit_signed_version_without_the_root_key() {
 /// (`put_org_in_units`), signed with alice's account key: bob's node is given it as it is, and takes the root's and
 /// the unit's versions after it.
 async fn copy_to(alice: &Running, bob: &Running) {
-    let mut version = alice.node.store().load_org(&acme()).unwrap().body.version;
+    let mut version = alice.node.store().load_org(&acme()).unwrap().unwrap().body.version;
     while version > 1
         && alice
             .node

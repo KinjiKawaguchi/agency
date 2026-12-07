@@ -191,12 +191,12 @@ async fn a_hosted_member_is_not_removed_while_the_push_registrations_cannot_be_r
             .node
             .update_config(|config| config.teams.iter_mut().for_each(|team| team.people.clear()))
             .unwrap();
-        let version = alice.node.store().load_org(&acme()).unwrap();
+        let version = alice.node.store().load_org(&acme()).unwrap().unwrap();
         std::fs::write(file(&alice, name), BROKEN).unwrap();
 
         let error = remove_member(&alice.node, &acme(), &id("carol")).unwrap_err();
         says_it_could_not_be_read(&error, name);
-        assert_eq!(alice.node.store().load_org(&acme()).unwrap(), version, "{name}: no version was signed");
+        assert_eq!(alice.node.store().load_org(&acme()).unwrap().unwrap(), version, "{name}: no version was signed");
         assert!(is_kept(&alice, name));
     }
 }

@@ -77,7 +77,7 @@ pub fn org_plugins(node: &Node, org: &Id) -> Result<OrgPlugins> {
 /// The definition of `org`, which this node has and which is written in units; 404 otherwise.
 fn in_units(node: &Node, org: &Id) -> Result<OrgDefinition> {
     node.store()
-        .load_org_shared(org)
+        .load_org_shared(org)?
         .map(|current| current.body.clone())
         .filter(OrgDefinition::is_in_units)
         .ok_or_else(|| Error::not_found(format!("no org {org} written in units")))

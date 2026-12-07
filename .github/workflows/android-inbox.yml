@@ -1,27 +1,6 @@
 name: android-inbox
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/android-inbox.yml'
-      - 'android/**'
-      - 'crates/agency-proto/**'
-      - 'crates/agency-client-protocol/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'testdata/vectors.json'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/request-mock.sample.json'
-      - 'testdata/label-hidden-chars.json'
-      - 'web/src/i18n/en/inbox.ts'
-      - 'web/src/i18n/ja/inbox.ts'
-      - 'web/src/i18n/en/shell.ts'
-      - 'web/src/i18n/ja/shell.ts'
-      - 'web/src/i18n/en/desk.ts'
-      - 'web/src/i18n/ja/desk.ts'
-      - '.github/actions/**'
   workflow_dispatch:
     inputs:
       update_references:
@@ -34,10 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. After a push to main one run goes on and one waits: a train's commits in between are replaced by the
-  # newest, and the run that has started is not cancelled, since it saves the caches of main at its end. A merge group, a run by hand and a call by another
-  # workflow are verdicts on their commit: each has the commit's group and is never cancelled.
-  group: android-inbox-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'android-inbox' && 'main' || github.sha }}
+  # A new push to a pull request cancels its older run. A call by main.yml (the run after a push to main) is cancelled with that run, which a newer push cancels; a merge
+  # group and a run by hand are verdicts on their commit: each has the commit's group and is never cancelled.
+  group: android-inbox-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

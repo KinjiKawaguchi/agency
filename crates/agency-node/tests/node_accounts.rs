@@ -21,7 +21,7 @@ fn acme() -> Id {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn move_to_units(alice: &Running) {
@@ -95,7 +95,7 @@ async fn a_request_addressed_to_a_node_account_goes_to_the_teams_owner() {
     let hosted = &config.teams[0];
     let addressee = hosted.addressee(Some("reviewer"));
     assert_eq!(answerers(&doc.body, hosted, addressee), [&id("alice")]);
-    let warned = orgs::addressees_that_sign_nothing(&alice.node);
+    let warned = orgs::addressees_that_sign_nothing(&alice.node).unwrap();
     assert_eq!(warned.len(), 1);
     assert_eq!(
         (warned[0].name.as_str(), &warned[0].id),
@@ -188,7 +188,7 @@ async fn a_request_addressed_to_an_agent_goes_to_the_teams_owner() {
         [&id("bob")],
         "a person stays the addressee"
     );
-    let warned = orgs::addressees_that_sign_nothing(&alice.node);
+    let warned = orgs::addressees_that_sign_nothing(&alice.node).unwrap();
     let names: Vec<&str> = warned.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(names, ["planner"]);
 }
@@ -241,7 +241,7 @@ async fn the_owner_of_a_team_here_is_not_made_a_node_account_and_one_elsewhere_i
         .member(&id("bob"))
         .is_some_and(|bob| !bob.is_node()));
     assert!(
-        orgs::teams_owned_by_node_accounts(&alice.node).is_empty(),
+        orgs::teams_owned_by_node_accounts(&alice.node).unwrap().is_empty(),
         "a person owning a team is no warning"
     );
 
@@ -257,7 +257,7 @@ async fn the_owner_of_a_team_here_is_not_made_a_node_account_and_one_elsewhere_i
     })
     .unwrap();
     assert_eq!(
-        orgs::teams_owned_by_node_accounts(&alice.node),
+        orgs::teams_owned_by_node_accounts(&alice.node).unwrap(),
         [(acme(), id("app"), id("bob"))]
     );
 }

@@ -137,7 +137,7 @@ async fn a_root_key_that_is_the_account_key_fails() {
     let (alice, _) = alice().await;
     // A version whose root key is the account key, as an org made before root keys of their own were: kept as it
     // is, since only the root key the node holds signs a version.
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let mut body = agency_proto::OrgDefinition::successor_of(&current, current.body.at.clone());
     body.root.public_key = alice.node.key().public();
     let next =

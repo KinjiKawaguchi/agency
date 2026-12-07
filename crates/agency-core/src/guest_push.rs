@@ -33,15 +33,21 @@ fn with_destinations(node: &Node) -> Result<Vec<GuestRef>> {
 
 /// The requests that wait for the guest's member in the teams on this node, while it is still a guest
 /// (this node is the org's root and the member hosted); none otherwise.
-async fn waiting_for(node: &Node, guest: &GuestRef, is_hidden: bool) -> Option<Vec<Candidate>> {
-    let doc = node.store().load_org(&guest.org)?;
+async fn waiting_for(
+    node: &Node,
+    guest: &GuestRef,
+    is_hidden: bool,
+) -> Result<Option<Vec<Candidate>>> {
+    let Some(doc) = node.store().load_org(&guest.org)? else {
+        return Ok(None);
+    };
     let is_guest = crate::orgs::is_root(node, &doc)
         && doc
             .body
             .member(&guest.member)
             .is_some_and(|member| member.is_hosted());
     if !is_guest {
-        return None;
+        return Ok(None);
     }
     let mut all = vec![];
     for place in doc.body.teams() {
@@ -49,7 +55,7 @@ async fn waiting_for(node: &Node, guest: &GuestRef, is_hidden: bool) -> Option<V
             all.extend(waiting_in_hosted(node, &doc.body, &hosted, &guest.member, is_hidden).await);
         }
     }
-    Some(all)
+    Ok(Some(all))
 }
 
 /// Tells one guest of the requests that started waiting for its member since its last pass. Its first pass
@@ -60,7 +66,7 @@ async fn notify_guest(
     is_hidden: bool,
     pass: &mut Pass,
 ) -> Result<()> {
-    let Some(requests) = waiting_for(node, guest, is_hidden).await else {
+    let Some(requests) = waiting_for(node, guest, is_hidden).await? else {
         return Ok(());
     };
     let Some(mut notified) = node.store().guest_notified(guest)? else {

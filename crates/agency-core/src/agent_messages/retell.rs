@@ -79,7 +79,7 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
             retold.expired += 1;
             continue;
         }
-        if let Some(reason) = removed_end(node, &message) {
+        if let Some(reason) = removed_end(node, &message)? {
             set_state(node, &message, SentState::Refused, Some(reason.into())).await?;
             retold.refused += 1;
             continue;
@@ -109,7 +109,7 @@ async fn retell_org(node: &Node, org: &Id, retold: &mut Retold) -> Result<()> {
         retold.told += 1;
         let place = node
             .store()
-            .load_org(org)
+            .load_org(org)?
             .and_then(|doc| doc.body.team(&message.team));
         let answer = match place {
             Some(place) => deliver(node, &place.node, &message).await,
@@ -137,15 +137,17 @@ pub const ADDRESSEE_REMOVED: &str = "the agent it is for is no longer in the org
 
 /// Why `message` is not told again when the org has taken its sender or its addressee out (by the team's `people`, on a
 /// team this node runs): the sender's, first.
-fn removed_end(node: &Node, message: &MessageFromAgent) -> Option<&'static str> {
-    let removed = |team: &Id, name: &str| mapping_here(node, &message.org, team, name).is_removed();
-    if removed(&message.from_team, &message.from) {
+fn removed_end(node: &Node, message: &MessageFromAgent) -> Result<Option<&'static str>> {
+    let removed = |team: &Id, name: &str| {
+        mapping_here(node, &message.org, team, name).map(|mapping| mapping.is_removed())
+    };
+    Ok(if removed(&message.from_team, &message.from)? {
         Some(SENDER_REMOVED)
-    } else if removed(&message.team, &message.to) {
+    } else if removed(&message.team, &message.to)? {
         Some(ADDRESSEE_REMOVED)
     } else {
         None
-    }
+    })
 }
 
 /// Why a message written with an agent key that no longer holds a grant is refused.
