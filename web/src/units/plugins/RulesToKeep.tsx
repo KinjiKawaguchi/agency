@@ -53,7 +53,7 @@ export function RulesToKeep({ rules, units, hasTargets }: Props) {
             <span className="plugin-rule-text">
               <strong>{one.rule.label}</strong>
               <span className="muted plugin-rule-meta">
-                {metaOf(one, text.from(unitLabel(one.attachedTo)), figuresOf(one.rule, text, t.durationUnits)).map((piece, index, all) => (
+                {metaOf(one, t.unitPlugins.from(unitLabel(one.attachedTo)), figuresOf(one.rule, text, t.durationUnits)).map((piece, index, all) => (
                   // A figure stays whole: the line breaks between pieces, never between a number and its unit.
                   <span key={index} className={piece.isFigure ? 'plugin-figure' : undefined}>
                     {piece.text}

@@ -1,6 +1,34 @@
 // A unit's plugins on the org screen: the rules to keep on the 目標 tab and the mark in the tree. Its Japanese follows the owner's mock v28 and docs/glossary.md; the four states of a rule and
 // its figures are the proposal that is on the owner's table, and the wording of a rule that is kept follows it.
 export const unitPlugins = {
+  /** Beside a plugin of an upper unit, on the units below it: where it is attached. */
+  from: (unit: string) => `Attached to ${unit}`,
+  /** Attaching a plugin to a unit, and detaching it: the unit page's 状態 tab. */
+  attach: {
+    add: 'Add a plugin',
+    title: 'Add a plugin',
+    scope: (unit: string) => `It is attached to ${unit}. It shows on the units below too.`,
+    /** A plugin in the add sheet that is attached to the unit already, and so cannot be chosen. */
+    taken: (name: string) => `${name} (attached)`,
+    submit: 'Add',
+    cancel: 'Cancel',
+    failed: 'The plugin was not added.',
+    detach: 'Detach',
+    detachFailed: 'The plugin was not detached.',
+  },
+  panel: {
+    kind: 'Plugin',
+    /** How often the node reads it. */
+    every: {
+      seconds: (count: number) => `every ${count} s`,
+      minutes: (count: number) => `every ${count} min`,
+      hours: (count: number) => (count === 1 ? 'every hour' : `every ${count} hours`),
+      days: (count: number) => (count === 1 ? 'every day' : `every ${count} days`),
+    },
+    /** What stands in place of a body that is not a current answer: the node has no answer to show. */
+    unread: 'Cannot be read',
+    rules: (labels: readonly string[]) => `Rules to keep: ${labels.join('; ')}.`,
+  },
   rules: {
     title: 'Rules to keep',
     /** Under the title of a unit that has no KPI target: what it keeps to is the rules of its plugins. */
@@ -11,8 +39,6 @@ export const unitPlugins = {
     noLimit: 'No limit',
     /** Under a broken rule: the names of the items that break it, as the plugin gave them, and how many there are in all. */
     beyond: { label: 'Not kept:', separator: ', ', count: (count: number) => `${count} in all` },
-    /** Where the rule is of a plugin attached to a unit above. */
-    from: (unit: string) => `Attached to ${unit}`,
     value: {
       count: (value: string) => value,
       percent: (value: string) => `${value}%`,

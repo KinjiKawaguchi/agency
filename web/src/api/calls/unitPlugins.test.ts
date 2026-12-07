@@ -12,7 +12,7 @@ describe('the calls of a unit’s plugins', () => {
   it('make each by its own method and route, with the names in the address and the attachment in the body', async () => {
     const sent: Array<{ route: string; path: string; body?: unknown }> = []
     const recording: Transport = {
-      get: <T,>(target: { route: string; path: string }) => (sent.push({ route: target.route, path: target.path }), Promise.resolve((target.route.endsWith('/units/{unit}/plugins') ? sample.panels : sample.attachments) as T)),
+      get: <T,>(target: { route: string; path: string }) => (sent.push({ route: target.route, path: target.path }), Promise.resolve((target.route === 'GET /api/plugins' ? { plugins: [] } : target.route.endsWith('/units/{unit}/plugins') ? sample.panels : sample.attachments) as T)),
       post: () => Promise.reject(new Error('not sent')),
       put: <T,>(target: { route: string; path: string }, body: unknown) => (sent.push({ route: target.route, path: target.path, body }), Promise.resolve(sample.attachment as T)),
       remove: (target) => (sent.push({ route: target.route, path: target.path }), Promise.resolve(undefined)),
@@ -20,12 +20,14 @@ describe('the calls of a unit’s plugins', () => {
     const calls = unitPluginsCalls(recording)
     await calls.unitPlugins('acme', 'app')
     await calls.orgPlugins('acme')
+    expect(await calls.pluginSpecs()).toEqual([])
     const input = { limits: [{ rule: 'slow', limit: '2' }], onBroken: ['mark' as const], everySeconds: 3600 }
     expect(await calls.attachPlugin('acme', 'app', 'uptime', input)).toEqual(sample.attachment)
     expect(await calls.detachPlugin('acme', 'app', 'uptime')).toBeUndefined()
     expect(sent).toEqual([
       at('GET /api/orgs/{org}/units/{unit}/plugins', { org: 'acme', unit: 'app' }),
       at('GET /api/orgs/{org}/plugins', { org: 'acme' }),
+      at('GET /api/plugins'),
       { ...at('PUT /api/orgs/{org}/units/{unit}/plugins/{plugin}', { org: 'acme', unit: 'app', plugin: 'uptime' }), body: input },
       at('DELETE /api/orgs/{org}/units/{unit}/plugins/{plugin}', { org: 'acme', unit: 'app', plugin: 'uptime' }),
     ])
