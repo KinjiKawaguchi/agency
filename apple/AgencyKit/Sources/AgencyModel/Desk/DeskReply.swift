@@ -84,8 +84,26 @@ public struct PreparedDecision: Equatable, Sendable {
         isComment = false
     }
 
+    /// The owner's request for a new ticket: no request is answered, so the envelope names the place by the target its team's runtime gave (`createWith`), with the title as its text and the
+    /// priority, when the owner chose one, as its choice. `title` is the trimmed title, which the node keeps in its log as it keeps a request's.
+    init(newTicketAt target: String, title: String, priority: TicketPriority?, org: String, team: String) {
+        self.org = org
+        self.team = team
+        answerWith = AnswerWith(kind: .createTicket, target: target)
+        kind = nil
+        let trimmed = NewTask.title(of: title)
+        self.title = Self.clipped(trimmed)
+        text = trimmed
+        choice = priority?.rawValue
+        choiceLabel = priority.map { Self.clipped(Ja.UnitTasks.priority($0)) }
+        isComment = false
+    }
+
     /// Whether it sets a ticket's priority.
     public var isPriority: Bool { answerWith.kind == .prioritize }
+
+    /// Whether it asks for a new ticket.
+    public var isNewTicket: Bool { answerWith.kind == .createTicket }
 
     /// The envelope this decision is signed as.
     public func envelope(id: String, account: String, at: String) -> DecisionEnvelope {

@@ -432,7 +432,7 @@ if [ "$signpath_only" -ne 2 ]; then
   failures=$((failures + 1))
 fi
 require "the 'sign-windows' job of release-desktop.yml does not wait for the signing request as long as an approval can take (wait-for-completion-timeout-in-seconds: 18000)." "$desktop_sign_windows" "wait-for-completion-timeout-in-seconds: 18000"
-require "the 'sign-windows' job of release-desktop.yml does not run on a GitHub-hosted Linux runner: SignPath Foundation needs every job up to the signing request to run on GitHub-hosted runners." "$desktop_sign_windows" "runs-on: ubuntu-24.04"
+require "the 'sign-windows' job of release-desktop.yml does not run on a GitHub-hosted Linux runner: SignPath Foundation needs every job up to the signing request to run on GitHub-hosted runners." "$desktop_sign_windows" "runs-on: ubuntu-latest"
 # The job that gets the SignPath token has exactly contents: read (the lines of its permissions block; blank and comment-only lines
 # inside a block mapping are skipped, as YAML skips them, so they cannot hide a scope after them). Nothing in it writes to the repository.
 sign_windows_permissions="$(awk '/^    permissions:/ { inside = 1; next } inside && /^[[:space:]]*(#.*)?$/ { next } inside && /^      / { print; next } inside { exit }' <<<"$desktop_sign_windows" | sed 's/[[:space:]]*#.*$//; s/^[[:space:]]*//; /^$/d')"
