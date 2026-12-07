@@ -204,7 +204,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   /** The page's token goes stale when the node starts again: a token read from `/api/session` after that is kept for the writes that follow. */
   let renewedToken: string | undefined
 
-  const write = <T>(method: 'POST' | 'DELETE', target: Target, body: unknown, token: string, keepalive = false): Promise<T> => {
+  const write = <T>(method: 'POST' | 'PUT' | 'DELETE', target: Target, body: unknown, token: string, keepalive = false): Promise<T> => {
     const request = new Request(url(target.path), { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), 'x-agency-token': token }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), ...(keepalive ? { keepalive: true } : {}) })
     return measured(target, request, () => dispatch(request).then(readJson<T>))
   }
@@ -214,7 +214,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
    * starts, so a page that was open across a start gets 403 "missing or wrong write token": it asks the node for the
    * token once, and sends the write again once (docs/protocol.md, `/api/session`). A second refusal, or any other, is the answer.
    */
-  const submit = async <T>(method: 'POST' | 'DELETE', target: Target, body: unknown, keepalive = false): Promise<T> => {
+  const submit = async <T>(method: 'POST' | 'PUT' | 'DELETE', target: Target, body: unknown, keepalive = false): Promise<T> => {
     try {
       return await write<T>(method, target, body, renewedToken ?? readToken(), keepalive)
     } catch (error) {
@@ -224,10 +224,11 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     }
   }
   const post = <T>(target: Target<`POST ${string}`>, body: unknown, keepalive = false): Promise<T> => submit<T>('POST', target, body, keepalive)
+  const put = <T>(target: Target<`PUT ${string}`>, body: unknown): Promise<T> => submit<T>('PUT', target, body)
   /** A DELETE has the write token and no body. */
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
-  const transport: Transport = { get, post, remove }
+  const transport: Transport = { get, post, put, remove }
   return { ...failingAsCalls<ClientCalls>({
     // The features first: a call of the client's own (the sign-in, the decisions) is never replaced by a feature's of the same name.
     ...featureCalls(transport),

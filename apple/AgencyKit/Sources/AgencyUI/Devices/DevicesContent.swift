@@ -91,6 +91,8 @@ struct YourDevicesCard: View {
     let now: Date
     /// `nil` where the removal is not offered.
     var removal: RemovalSupport?
+    /// `nil` where the rename is not offered.
+    var rename: RenameSupport?
     @State private var asking: DeviceFacts.Row?
 
     var body: some View {
@@ -107,6 +109,7 @@ struct YourDevicesCard: View {
                     Text("\(Ja.Devices.addedOn(Ago.text(from: row.addedAt.date, now: now))) · \(Ja.Devices.inOrgs(row.orgs.joined(separator: "、")))")
                         .font(.footnote).foregroundStyle(.secondary).wrapping()
                     Text(row.id).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    if let rename { RenameControl(row: row, support: rename) }
                     if let removal { removalLines(for: row, removal) }
                 }
                 if row.id != rows.last?.id { Divider() }
@@ -234,6 +237,8 @@ struct DevicesContent: View {
     let onConfirm: (DeviceRequest, DeviceFacts.AddPlan) -> Void
     /// What the removal of a device needs; `nil` where it is not offered.
     var removal: RemovalSupport?
+    /// What the rename of a device needs; `nil` where it is not offered.
+    var rename: RenameSupport?
 
     @Environment(\.keyProtection) private var protection
 
@@ -252,7 +257,7 @@ struct DevicesContent: View {
                 Text(Ja.Devices.loadingList).font(.footnote).foregroundStyle(.secondary).wrapping()
             }
             if isAdded {
-                if !rows.isEmpty { YourDevicesCard(rows: rows, now: now, removal: removal) }
+                if !rows.isEmpty { YourDevicesCard(rows: rows, now: now, removal: removal, rename: rename) }
                 Text(Ja.Devices.requests).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 8).wrapping()
                 if isLoaded && requests.isEmpty {
                     Text(Ja.Devices.noRequests).font(.footnote).foregroundStyle(.secondary).wrapping()
@@ -337,6 +342,13 @@ public struct DevicesPane<Header: View, Footer: View>: View {
                 if let keyGone { KeyGoneCard(gone: keyGone.gone, onMakeNew: keyGone.onMakeNew) }
                 if let notice { Text(notice).font(.subheadline).foregroundStyle(noticeIsFailure ? Theme.danger : Color.primary).wrapping().card() }
                 if let pushDelivery, let lines = pushDelivery.lines { PushDeliveryCard(lines: lines) }
+                if let renamed = store.renamedNotice {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(renamed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
+                        Button(Ja.Desk.close) { store.dismissRenamedNotice() }.font(.footnote)
+                    }
+                    .card()
+                }
                 if let removed = store.removedNotice {
                     VStack(alignment: .leading, spacing: 6) {
                         Label(removed, systemImage: "checkmark.circle.fill").font(.subheadline).foregroundStyle(.green).wrapping()
@@ -355,6 +367,10 @@ public struct DevicesPane<Header: View, Footer: View>: View {
                         removal: store.offersRemoval ? RemovalSupport(
                             plan: { store.removalPlan(for: $0) }, removing: store.removing, notes: store.removalNotes,
                             failures: store.removalFailures, onRemove: { row in Task { await store.remove(row) } }
+                        ) : nil,
+                        rename: store.offersRename ? RenameSupport(
+                            plan: { store.renamePlan(for: $0, typed: $1) }, renaming: store.renaming, lines: { store.renameLines(for: $0) },
+                            failures: store.renameFailures, onRename: { row, name in Task { await store.rename(row, to: name) } }
                         ) : nil
                     )
                 }

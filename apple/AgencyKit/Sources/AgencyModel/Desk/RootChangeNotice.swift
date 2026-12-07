@@ -57,6 +57,7 @@ public struct RootChangeNotice: Equatable, Sendable {
         case ("addMember", let member?, let label?, _): Ja.RootChanges.addMember(label: label, member: member)
         case ("addDevice", let member?, let label?, _): Ja.RootChanges.addDevice(label: label, member: member)
         case ("removeDevice", let member?, _, let device?): Ja.RootChanges.removeDevice(device: device, member: member)
+        case ("renameDevice", let member?, let label?, let device?): Ja.RootChanges.renameDevice(device: device, label: label, member: member)
         default: change.what
         }
     }
