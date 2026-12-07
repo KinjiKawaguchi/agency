@@ -195,7 +195,8 @@ impl Harness<'_> {
             self.shows(selector),
             "{selector} is on screen to be clicked"
         );
-        let bounds = self.visual.debug_bounds(selector).expect(selector);
+        // Where it is drawn now: the window's own record keeps where a selector was drawn once.
+        let bounds = self.bounds(selector).expect(selector);
         self.visual
             .simulate_click(bounds.center(), Modifiers::default());
         self.visual.run_until_parked();

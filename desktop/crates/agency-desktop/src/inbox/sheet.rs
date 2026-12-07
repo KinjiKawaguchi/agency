@@ -2,7 +2,8 @@
 //! page, as the web's `DecideBar` and `DecideSheet`. Under a sheet nothing of the page runs: the mouse reaches only the
 //! sheet, and the keys that move through requests do nothing.
 use super::InboxView;
-use super::decide::{BOX_INDEX, Signing};
+use super::confirm::Signing;
+use super::decide::BOX_INDEX;
 use desktop_components::Prose;
 use desktop_decide::{Deciding, Stage};
 use desktop_inbox::{Primary, RequestDetail};
@@ -14,6 +15,8 @@ use gpui_component::{ActiveTheme, Disableable, button::*};
 pub(super) enum Sheet {
     /// The box to decide, opened from the bar.
     Decide,
+    /// The decision said back before the key signs it; open exactly while the decision awaits the person's word.
+    Confirm,
 }
 
 impl InboxView {
@@ -105,20 +108,32 @@ impl InboxView {
 
     /// The box laid over the page, with the way to close it. None when no sheet is open.
     pub(super) fn decide_sheet(&self, is_wide: bool, cx: &mut Context<Self>) -> Option<Div> {
-        self.sheet?;
+        let sheet = self.sheet?;
         let key = self.inbox.selected()?.key.clone();
         let detail = self.request_detail(&key)?;
         let deciding = self.decisions.get(&key)?;
+        let (title, content) = match (sheet, deciding.stage()) {
+            (Sheet::Confirm, Stage::Confirming(prepared)) => (
+                self.words.confirm_title(),
+                self.confirmation(&detail, prepared, cx),
+            ),
+            _ => (self.words.bar_sheet(), self.editable(&detail, deciding, cx)),
+        };
+        let selector = match sheet {
+            Sheet::Decide => "decide-sheet",
+            Sheet::Confirm => "confirm-sheet",
+        };
         let card = div()
-            .debug_selector(|| "decide-sheet".into())
+            .id(selector)
+            .debug_selector(move || selector.into())
+            .max_h_full()
+            .overflow_y_scroll()
             .occlude()
             .flex()
             .flex_col()
             .gap_3()
-            .w_full()
-            .max_w(px(560.))
-            .max_h_full()
-            .overflow_hidden()
+            .when(is_wide, |el| el.w(px(560.)))
+            .when(!is_wide, |el| el.w_full())
             .p_4()
             .rounded_lg()
             .border_1()
@@ -129,18 +144,20 @@ impl InboxView {
                     .flex()
                     .justify_between()
                     .items_center()
-                    .child(Prose::new(self.words.bar_sheet()))
-                    .child(
-                        Button::new("decide-sheet-close")
-                            .debug_selector(|| "decide-sheet-close".into())
-                            .ghost()
-                            .label(self.words.bar_close())
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
-                            ),
-                    ),
+                    .child(Prose::new(title))
+                    .when(sheet == Sheet::Decide, |el| {
+                        el.child(
+                            Button::new("decide-sheet-close")
+                                .debug_selector(|| "decide-sheet-close".into())
+                                .ghost()
+                                .label(self.words.bar_close())
+                                .on_click(
+                                    cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                                ),
+                        )
+                    }),
             )
-            .child(self.editable(&detail, deciding, cx));
+            .child(content);
         Some(
             div()
                 .debug_selector(|| "decide-sheet-backdrop".into())
@@ -169,7 +186,13 @@ impl InboxView {
         cx.notify();
     }
 
+    /// Closes the sheet. Closing the confirmation is cancelling: nothing is signed or sent, and nothing is said.
     pub(super) fn close_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sheet == Some(Sheet::Confirm)
+            && let Some(key) = self.inbox.selected().map(|row| row.key.clone())
+        {
+            self.decisions = self.decisions.step(&key, Deciding::cancel);
+        }
         if self.sheet.take().is_some() {
             window.focus(&self.focus);
             cx.notify();
@@ -178,17 +201,23 @@ impl InboxView {
 
     /// The sheet is open only over a box that is still being written: a box held, sent or gone closes it, and the
     /// note on the page is what is left to read.
-    pub(super) fn settle_sheet(&mut self) {
-        let is_open = self.sheet.is_some_and(|_| {
-            self.inbox
-                .selected()
-                .and_then(|row| self.decisions.get(&row.key))
-                .is_some_and(|deciding: &Deciding| {
-                    matches!(deciding.stage(), Stage::Reviewing { .. })
-                })
-        });
-        if !is_open {
-            self.sheet = None;
+    pub(super) fn settle_sheet(&mut self, window: &mut Window) {
+        let is_columned = window.viewport_size().width >= super::item::COLUMNED;
+        let stage = self
+            .inbox
+            .selected()
+            .and_then(|row| self.decisions.get(&row.key))
+            .map(Deciding::stage);
+        let holds_decide = self.sheet == Some(Sheet::Decide) && !is_columned;
+        let settled = match stage {
+            Some(Stage::Confirming(_)) => Some(Sheet::Confirm),
+            Some(Stage::Reviewing { .. }) if holds_decide => Some(Sheet::Decide),
+            _ => None,
+        };
+        if settled == Some(Sheet::Confirm) && self.sheet != settled {
+            // The confirmation's keys are the page's: the note, which may still hold the focus, is behind it.
+            window.focus(&self.focus);
         }
+        self.sheet = settled;
     }
 }
