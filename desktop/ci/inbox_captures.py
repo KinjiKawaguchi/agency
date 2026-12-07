@@ -376,7 +376,16 @@ def open_then(width, *keys):
 
 def hold_the_box(width, locale):
     """Open the first row, pick an option, then read again after the node rewrote the explanation: the box is held.
-    Where the item takes the list's place (below 720 px) the way to "Read again" is back, and the row is opened again."""
+    Below 720 px the item takes the list's place, so "Read again" is out of reach, and a request opened again shows the
+    explanation as it is: the held box is reached by narrowing a window that was wide when the explanation changed."""
+    if width < 720:
+        wide = hold_the_box(1000, locale)
+
+        def narrowed(window):
+            wide(window)
+            command("xdotool", "windowsize", "--sync", window, str(width), "820")
+            time.sleep(3)
+        return narrowed
     opening = open_first_row(width)
 
     def run(window):
@@ -384,13 +393,7 @@ def hold_the_box(width, locale):
         command("xdotool", "key", "--delay", "300", "1")
         time.sleep(2)
         Node.state = "rewritten"
-        if width >= 720:
-            press_read_again(window, locale, width)
-            return
-        command("xdotool", "mousemove", "--window", window, "100", "32", "click", "1")
-        time.sleep(2)
         press_read_again(window, locale, width)
-        opening(window)
     return run
 
 
