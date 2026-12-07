@@ -55,6 +55,7 @@
     "projectProgress",
     "pushDevice",
     "readAudience",
+    "recoveryNode",
     "richRequests",
     "signOut",
     "talkCustodyChanges",

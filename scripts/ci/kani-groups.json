@@ -13,6 +13,17 @@
       "proofs::succession::unit_authority_is_never_root",
       "proofs::agent_unit::agent_unit_authority_is_never_root",
       "proofs::agent_unit::a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm"
+    ],
+    "recovery-node": [
+      "proofs::succession::the_root_node_is_taken_from_a_finish_the_recovery_key_signed_and_the_start_named_it_in",
+      "proofs::succession::the_root_node_is_never_taken_from_a_finish_that_carries_a_node_of_its_own",
+      "proofs::succession::the_root_node_is_never_taken_from_a_version_the_recovery_key_signed_that_is_not_a_finish"
+    ],
+    "recovery-node-refused": [
+      "proofs::succession::the_root_node_is_never_taken_from_a_version_that_carries_a_node_of_its_own_and_is_not_a_finish",
+      "proofs::succession::the_root_node_is_never_taken_from_a_version_the_root_key_signed",
+      "proofs::succession::the_root_node_is_never_taken_from_a_version_no_current_key_signed",
+      "proofs::succession::the_root_node_is_never_taken_from_a_finish_a_stranger_signed"
     ]
   }
 }

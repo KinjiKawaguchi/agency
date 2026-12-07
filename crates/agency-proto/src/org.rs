@@ -13,7 +13,9 @@ mod validate;
 pub use definition::{OrgDefinition, SignedOrg, Versions};
 pub use people::{Custody, Department, Device, HostedBy, Person, Role};
 pub use root::{PendingRoot, Root, RECOVERY_WAIT_SECONDS};
-pub use succession::{verify_genesis, verify_root_successor, verify_successor, Succession};
+pub use succession::{
+    root_node_after, verify_genesis, verify_root_successor, verify_successor, Succession,
+};
 pub use teams::{Allocation, TeamPlace, TeamPlan, MAX_WEEKLY_BUDGET_USD};
 pub(crate) use text::unique;
 use text::unique_keys;

@@ -32,6 +32,16 @@ impl OrgDefinition {
         is_recovery_apart && new_root.is_none_or(|key| !accounts.contains(key))
     }
 
+    /// The node a started recovery names is an origin and goes with the new root key it is the home of.
+    fn is_pending_node_well_formed(&self) -> bool {
+        self.root.pending.as_ref().is_none_or(|pending| {
+            pending
+                .node
+                .as_deref()
+                .is_none_or(|node| pending.public_key.is_some() && is_node_origin(node))
+        })
+    }
+
     /// Device labels are well formed; device keys are not account or root keys, are not revoked, and are unique in
     /// the org; device ids are unique per person. Each refusal names its cause, so that whoever approves a device
     /// knows what to change: a revoked key, for one, means the device needs a new key.
@@ -89,6 +99,12 @@ impl OrgDefinition {
         if !self.are_recovery_keys_apart() {
             return Err(
                 "a recovery key, or a key a started recovery names, is the root key or an account key"
+                    .into(),
+            );
+        }
+        if !self.is_pending_node_well_formed() {
+            return Err(
+                "the node a started recovery names is not an origin, or there is no new root key to go with it"
                     .into(),
             );
         }
