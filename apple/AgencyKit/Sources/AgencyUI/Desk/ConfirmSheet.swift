@@ -9,6 +9,7 @@ struct ConfirmSheet: View {
     @Binding var skipsNext: Bool
     let onSend: () -> Void
     let onCancel: () -> Void
+    @Environment(\.keyProtection) private var protection
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing) {
@@ -20,7 +21,7 @@ struct ConfirmSheet: View {
                 if let note = summary.note { Text(Ja.InboxItem.note(note)).font(.footnote).foregroundStyle(.secondary).wrapping() }
             }
             .card()
-            Text(Ja.InboxItem.confirmHint).font(.footnote).foregroundStyle(.secondary).wrapping()
+            Text(Ja.InboxItem.confirmHint(protection)).font(.footnote).foregroundStyle(.secondary).wrapping()
             Button { skipsNext.toggle() } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: skipsNext ? "checkmark.square.fill" : "square").font(.title3).foregroundStyle(skipsNext ? Color.accentColor : .secondary)
