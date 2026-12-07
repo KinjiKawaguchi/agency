@@ -55,6 +55,7 @@ export const app: Messages['app'] = {
     targetsFull: 'この組織は、すでに持てる数の目標を持っています。',
     targetMissing: 'このユニットには、その目標はありません。',
     deviceKeyRevoked: 'このブラウザの鍵は、アカウントのある組織から外されたため、もう一度追加することはできません。このブラウザで新しい鍵を作り、その鍵で追加を頼んでください。',
+    teamMovedAway: 'このチームは今は別のノードで動いているため、このノードはもう、このチームへの決定を受け付けません。',
   },
   writeFailure: (head: string, tail: string) => `${head}${tail}`,
   signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
