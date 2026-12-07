@@ -6,6 +6,7 @@ AgencyCore
 AgencyCore2
 AgencyDesktop
 AgencyFixtures
+AgencyHarness
 AgencyLead
 AgencyOps
 AgencyRed
@@ -13,5 +14,6 @@ AgencyTalk
 AgencyTalk2
 AgencyTickets
 AgencyTickets2
+AgencyWeb2
 AgencyiOS
 AgencyiOS2
