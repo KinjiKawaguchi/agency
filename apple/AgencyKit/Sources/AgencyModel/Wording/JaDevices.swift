@@ -160,6 +160,38 @@ extension Ja {
             }
         }
 
+        /// Renaming one of the person's devices, in the web's words (`devicesPage.rename` in `ja/devicesPage.ts`), with this app's own word for the device: "アプリ".
+        public enum Rename {
+            public static let button = "名前を変える"
+            public static func buttonFor(_ label: String) -> String { "\(label)の名前を変える" }
+            public static func formFor(_ label: String) -> String { "\(label)の名前" }
+            public static let field = "名前"
+            public static let save = "保存"
+            public static let saving = "保存しています…"
+            public static let cancel = "キャンセル"
+            public static let empty = "名前を入力してください。"
+            public static let long = "80 文字以内にしてください。"
+            public static func renamed(_ label: String) -> String { "名前を\(label)に変えました。" }
+            public static func renamedIn(_ label: String, orgs: String) -> String { "\(orgs)で、名前を\(label)に変えました。" }
+            public static func notAddedIn(_ orgs: String) -> String { "このアプリは\(orgs)に追加されていないため、そこでは新しい名前に署名できません。" }
+            public static func stillOld(_ orgs: String) -> String { "\(orgs)では、まだ元の名前のままです。" }
+            public static func failedIn(_ org: String, reason: String) -> String { "\(org)では名前を変えられませんでした: \(reason)" }
+            /// The orgs give the device different names: each name with the orgs that give it.
+            public static func apart(_ parts: [(label: String, orgs: String)]) -> String {
+                "組織によって名前が違います: " + parts.map { "\($0.orgs)では\($0.label)" }.joined(separator: "、") + "。"
+            }
+            public static let gone = "このブラウザやアプリは、もう載っていません。"
+            public static func failed(_ reason: String) -> String { "名前を変えられませんでした: \(reason)" }
+            /// Said when the root's node holds the rename for its owner to sign.
+            public static func pendingRoot(command: String) -> String {
+                "新しい名前を送りました。組織の鍵のノードが署名すると有効になります。そのノードで \(command) を実行してください。"
+            }
+            /// What the system's sheet says: one confirmation signs the rename in every org that lists the device, so it says how many when there are several.
+            public static func faceIDReason(_ label: String, orgs: Int) -> String {
+                orgs > 1 ? "ブラウザやアプリの名前を変える: \(label)（\(orgs) つの組織で、まとめて署名します）" : "ブラウザやアプリの名前を変える: \(label)"
+            }
+        }
+
         /// An outcome the app does not know, with no message of the node's: never a success, so it says what is known and where the result is.
         public static let unknownOutcome = "ノードが、このアプリの知らない答えを返しました。結果は署名に使うブラウザとアプリの一覧で確かめてください。"
 
