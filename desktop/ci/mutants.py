@@ -226,10 +226,13 @@ for name, deciding, replacement in [
 for name, deciding, replacement, test in [
     ("break-rule", "!NOT_AT_LINE_START.contains(after) && !NOT_AT_LINE_END.contains(before)", "true",
      "a_closing_mark_does_not_start_a_line_and_brings_the_character_before_it_down"),
+    ("break-paragraph", ".filter(|&start| !text[..start].ends_with('\\n'))", ".filter(|_| true)",
+     "a_line_feed_the_text_has_makes_one_line_end_and_no_empty_line"),
     ("break-run-over", "None if may_break_between(before, character) => {", "None => {",
      "a_line_with_no_place_to_break_runs_over_by_the_mark_instead_of_starting_with_it"),
 ]:
-    run_case((name, "line_break.rs", deciding, replacement, test), "desktop-components")
+    run_case((name, "prose.rs" if name == "break-paragraph" else "line_break.rs", deciding, replacement, test),
+             "desktop-components")
 for name, deciding, replacement in [
     ("filter-search", ".child(self.search)", ""),
     ("filter-trigger", ".child(self.trigger)", ""),

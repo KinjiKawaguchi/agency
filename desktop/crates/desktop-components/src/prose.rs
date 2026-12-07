@@ -281,6 +281,8 @@ impl Element for Prose {
                             .into_iter()
                             .skip(1)
                             .map(|range| range.start)
+                            // The first line of a paragraph begins after a line feed the text already has.
+                            .filter(|&start| !text[..start].ends_with('\n'))
                             .collect::<Vec<_>>()
                     }
                     _ => Vec::new(),

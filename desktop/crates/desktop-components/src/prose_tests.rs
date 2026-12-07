@@ -76,6 +76,20 @@ fn a_closing_mark_brings_the_character_before_it_down_and_gpui_adds_no_wrap_of_i
 }
 
 #[gpui::test]
+fn a_line_feed_the_text_has_makes_one_line_end_and_no_empty_line(cx: &mut TestAppContext) {
+    let drawn: Rc<RefCell<Drawn>> = Rc::default();
+    let shared = drawn.clone();
+    let (_view, _cx) = cx.add_window_view(move |_, _| Page {
+        drawn: shared,
+        ..page(5, "あい。\nうえお。")
+    });
+    assert_eq!(
+        drawn.borrow().lines,
+        vec!["あい。".to_string(), "うえお。".to_string()]
+    );
+}
+
+#[gpui::test]
 fn a_text_without_marks_is_wrapped_as_gpui_wraps_it_at_every_width(cx: &mut TestAppContext) {
     let texts = [
         "あいうえおかきくけこさしすせそ",
