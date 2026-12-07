@@ -35,6 +35,7 @@ export const unitState = {
       costNotKnown: 'Not known: no team reports token usage',
       costLeftOut: (unknown: number, total: number) => `${unknown} of ${total} teams ${unknown === 1 ? 'reports' : 'report'} no token usage; the figure leaves ${unknown === 1 ? 'it' : 'them'} out`,
     },
+    teamCostNotKnown: 'not known',
     perDay: 'Merged per day',
     day: (date: string, count: number) => `${date}: ${count} merged`,
     teams: 'Teams',

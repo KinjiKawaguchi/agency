@@ -47,6 +47,16 @@ describe('the org progress on the status tab of the top unit', () => {
       expect(cost(section).querySelector('b')?.textContent).toMatch(/^\$\d+$/)
     })
 
+    it('shows a dash named not known for the team whose cost is not known, and a figure for the others', async () => {
+      open(TOP, { progressNoUsageTeams: ['site'] })
+      const section = await region()
+      const row = (name: string) => within(section).getByText(name).closest('.op-team') as HTMLElement
+      await waitFor(() => expect(within(row('site')).getByRole('img', { name: 'not known' })).toHaveTextContent('—'))
+      expect(row('site').textContent).not.toContain('$')
+      expect(within(row('App')).queryByRole('img', { name: 'not known' })).toBeNull()
+      expect(row('App').querySelector('.op-cost')?.textContent).toMatch(/^[$][0-9]+$/)
+    })
+
     it('says nothing of it when every team reports usage', async () => {
       open(TOP)
       const section = await region()
@@ -59,6 +69,7 @@ describe('the org progress on the status tab of the top unit', () => {
       open(TOP, { progressNoUsageTeams: ['site'] }, 'ja')
       const section = await region()
       await waitFor(() => expect(within(section).getByText('費用').parentElement).toHaveTextContent('2 チーム中 1 チームがトークンの使用量を報告していないため、その費用は含まれていません'))
+      expect(within(section).getByRole('img', { name: '不明' })).toHaveTextContent('—')
     })
   })
 

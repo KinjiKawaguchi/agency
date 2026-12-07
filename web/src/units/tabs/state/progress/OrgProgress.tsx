@@ -130,7 +130,9 @@ function Teams({ progress, labelOf }: { progress: OrgProgressRead | undefined; l
           <strong className="op-name">{labelOf(row.team)}</strong>
           <span className="op-track" aria-hidden="true"><i style={{ width: `${row.share}%` }} /></span>
           <span className="op-n" title={text.teamMerged}>{row.merged}</span>
-          <span className="op-cost">{row.costUsd === undefined ? '' : `$${fmt.integer(Math.round(row.costUsd))}`}</span>
+          {row.costUsd === undefined
+            ? <span className="op-cost" role="img" aria-label={text.teamCostNotKnown}>—</span>
+            : <span className="op-cost">{`$${fmt.integer(Math.round(row.costUsd))}`}</span>}
           {row.waitingSeconds === undefined ? <span /> : (
             <span className="op-wait" title={text.waitedWhy}>
               <Icon name="clock" />

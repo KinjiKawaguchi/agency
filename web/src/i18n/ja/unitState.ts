@@ -34,6 +34,7 @@ export const unitState: Messages['unitState'] = {
       costNotKnown: '不明: トークンの使用量を報告しているチームがありません',
       costLeftOut: (unknown, total) => `${total} チーム中 ${unknown} チームがトークンの使用量を報告していないため、その費用は含まれていません`,
     },
+    teamCostNotKnown: '不明',
     perDay: '1 日にマージした数',
     day: (date, count) => `${date}: ${count} 件マージ`,
     teams: 'チーム',
