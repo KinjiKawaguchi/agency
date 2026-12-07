@@ -43,7 +43,8 @@ internal class HostTalk(private val scope: CoroutineScope, private val io: Corou
     }
     private fun navigating() { navigationListeners.values.forEach { it() } }
 
-    fun open(read: suspend () -> Conversations) {
+    /** Opens the conversations, on [select]'s conversation once they are open. */
+    fun open(select: ConversationKey? = null, read: suspend () -> Conversations) {
         if (state.value.denied || state.value.session == Reading.Loading) return
         navigating()
         val turn = ++generation
@@ -54,7 +55,7 @@ internal class HostTalk(private val scope: CoroutineScope, private val io: Corou
                 val client = withContext(io) { read() }
                 if (turn != generation) return@launch
                 if (client.isGuest) deny()
-                else mutable.value = HostTalkState(visible = true, session = Reading.Complete(client))
+                else mutable.value = HostTalkState(visible = true, session = Reading.Complete(client), selected = select)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) {
                 if (turn != generation) return@launch
