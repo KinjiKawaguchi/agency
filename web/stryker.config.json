@@ -4,6 +4,7 @@
   "plugins": ["@stryker-mutator/vitest-runner"],
   "vitest": { "configFile": "vitest.mutation.config.ts" },
   "coverageAnalysis": "perTest",
+  "ignoreStatic": true,
   "reporters": ["json", "clear-text"],
   "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
   "clearTextReporter": { "reportTests": false, "reportMutants": true, "reportScoreTable": false },
