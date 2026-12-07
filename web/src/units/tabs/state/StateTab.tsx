@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useI18n } from '../../../i18n'
 import { useActivityStream } from '../../../activity/useActivityStream'
 import { useTeamStates } from '../../../api/queries'
@@ -7,7 +7,6 @@ import { treeOf } from '../../unitModel'
 import type { TabProps } from '..'
 import { BlockedWork } from './BlockedWork'
 import { FlowFeed } from './FlowFeed'
-import { PluginPanels } from '../../plugins/PluginPanels'
 import { OrgProgress } from './progress/OrgProgress'
 import { ParticipantLanes } from './ParticipantLanes'
 import { participantsOf } from './participants'
@@ -16,6 +15,9 @@ import { TalkCustodyActions } from './talk/TalkCustodyActions'
 import './state.css'
 import '../../../i18n/areas/unitParticipants'
 import '../../../i18n/areas/unitState'
+
+// The plugins' panels are the owner's and are fetched with the tab only when they are drawn, so that the tab's own weight is the weight it had.
+const PluginPanels = lazy(() => import('../../plugins/PluginPanels').then((module) => ({ default: module.PluginPanels })))
 
 /**
  * The 状態 tab: what is happening in the unit's teams now. The people and agents of those teams by state, what each team says of itself and its blocked work (from the
@@ -37,7 +39,9 @@ export default function StateTab(props: TabProps) {
   const isTop = roots.length === 1 && roots[0] === unit
   return (
     <section className="us" aria-label={t.unitState.title}>
-      <PluginPanels org={chart.org} unit={unit} units={chart.units} />
+      <Suspense fallback={null}>
+        <PluginPanels org={chart.org} unit={unit} units={chart.units} />
+      </Suspense>
       {isTop ? <OrgProgress org={chart.org} chart={chart} unit={unit} /> : null}
       <div className="us-head">
         <h3>{t.unitState.title}</h3>
