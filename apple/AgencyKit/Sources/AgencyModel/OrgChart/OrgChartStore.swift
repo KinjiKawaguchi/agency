@@ -47,6 +47,8 @@ public final class OrgChartStore {
     private var statesPending: Set<String> = []
     /// The `org/team` keys that have been read once, with any outcome.
     private var statesAsked: Set<String> = []
+    /// Why the last read of a team failed, by `org/team`. It is said only while the team has no answer (`teamRead`): a team that was read keeps its last answer.
+    private var teamFailures: [String: TeamFailure] = [:]
     /// What is known of each org's chart of units; an org with no entry has not been asked.
     var chartStates: [String: ChartState] = [:]
     @ObservationIgnored var nodeAbout: About?
@@ -90,6 +92,22 @@ public final class OrgChartStore {
         statesPending.contains { $0.hasPrefix(org + "/") }
     }
 
+    /// What is known of one team's view, for the unit page's state tab: its last answer once it was read (a copy included), why it could not be read when it never was, and still being
+    /// read before that. `nil` for a team the account does not list, which is none of the viewer's.
+    public func teamRead(org: String, team: String) -> TeamRead? {
+        guard hasListed(org: org, team: team) else {
+            if case .loading = orgsRead { return .loading }
+            return nil
+        }
+        let key = TeamReader.key(org: org, team: team)
+        if let snapshot = snapshots[key] { return .ready(Team(snapshot: snapshot)) }
+        return teamFailures[key].map(TeamRead.failed) ?? .loading
+    }
+
+    private func hasListed(org: String, team: String) -> Bool {
+        orgs.first { $0.id == org }?.teams.contains { $0.id == team } == true
+    }
+
     // MARK: Reading
 
     /// Reads again. A read already running is waited for, not repeated.
@@ -109,6 +127,7 @@ public final class OrgChartStore {
             memberStates = memberStates.filter { keys.contains($0.key) }
             snapshots = snapshots.filter { keys.contains($0.key) }
             statesAsked = statesAsked.intersection(keys)
+            teamFailures = teamFailures.filter { keys.contains($0.key) }
             statesPending = keys.subtracting(memberStates.keys).subtracting(statesAsked)
             async let chartsRead: Void = readCharts()
             await readTeams(of: me.orgs, readBy: me.account.id)
@@ -137,6 +156,7 @@ public final class OrgChartStore {
                 memberStates[key] = UnitMembers.states(from: [snapshot])
                 snapshots[key] = snapshot
             case .failure(let error):
+                teamFailures[key] = TeamFailure(error: error)
                 // A team that was read keeps its last answer until it can be read again.
                 if TeamFailure(error: error).signInEnded { needsSignIn = true }
             }

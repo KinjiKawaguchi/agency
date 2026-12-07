@@ -17,7 +17,8 @@ import kotlinx.coroutines.*
 /** No timer survives closing the page, backgrounding the app, or replacing the admitted session. `reads` is where the blocking reads run. */
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
-    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null, onBack: () -> Unit) {
+    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
+    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, onBack: () -> Unit) {
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
@@ -52,7 +53,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
         }
     }
     UnitPageFrame(chart, unit, showBack, onBack, selected, tasksVisible, { tab = it }) {
-        if (selected == "tasks") UnitTasksPanel(chart, unit, taskRead) { attempt++ }
+        if (selected == "tasks") UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
         else UnitStatePanel(chart, unit, agents, flows, links)
     }
 }

@@ -151,7 +151,7 @@ fn place_web_elsewhere(alice: &Running) {
 }
 
 fn own_copy(alice: &Running) -> Vec<agency_core::conversations::ConversationRecord> {
-    alice.node.store().conversation(&id("acme"), &id("web"))
+    alice.node.store().conversation(&id("acme"), &id("web")).unwrap()
 }
 
 #[tokio::test]
@@ -388,7 +388,7 @@ async fn at_most_thirty_messages_wait_for_one_team() {
 
 /// The conversation of acme/app as this node keeps it: for a team that runs here, the team's own record.
 fn here(alice: &Running) -> Vec<agency_core::conversations::ConversationRecord> {
-    alice.node.store().conversation(&id("acme"), &id("app"))
+    alice.node.store().conversation(&id("acme"), &id("app")).unwrap()
 }
 
 #[tokio::test]

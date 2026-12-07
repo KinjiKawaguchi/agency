@@ -2,7 +2,7 @@
 //! the system browser is sent to the node's page, the callback is waited for, the code is redeemed, the token is
 //! read once for the account it belongs to, and then kept. Only the key of the kept token comes back.
 use super::{
-    Loopback, SignInError, SignInStart, TokenKey, TokenStore,
+    Cancel, Loopback, SignInError, SignInStart, TokenKey, TokenStore,
     redeem::{client, redeem},
 };
 use crate::{ClientIdentity, NodeOrigin, ReadClient, SignedInTransport};
@@ -25,6 +25,8 @@ pub struct SignInSettings<'a> {
     pub wait: Duration,
     /// The words of the page the browser is answered with.
     pub page: &'a str,
+    /// Asked by the person to stop waiting for the browser; nothing is redeemed or kept after it.
+    pub cancel: &'a Cancel,
 }
 
 /// Signs in to `origin` and keeps the token. `waiting` is told the port before the browser opens, for the person to
@@ -46,7 +48,7 @@ pub fn sign_in(
     }
     waiting(port);
     browser.open(&handoff)?;
-    let code = listener.wait(&start.state, settings.wait, settings.page)?;
+    let code = listener.wait(&start.state, settings.wait, settings.page, settings.cancel)?;
     let token = redeem(origin, &code, &start.verifier)?;
     let transport = SignedInTransport::new(origin.clone(), token.clone())
         .map_err(|_| SignInError::BadAnswer)?;

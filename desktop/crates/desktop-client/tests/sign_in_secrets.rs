@@ -4,7 +4,7 @@ mod support;
 
 use desktop_client::{
     ClientIdentity, NodeOrigin,
-    signin::{SignInSettings, challenge_of, sign_in},
+    signin::{Cancel, SignInSettings, challenge_of, sign_in},
 };
 use proptest::prelude::*;
 use std::{sync::Arc, time::Duration};
@@ -22,6 +22,7 @@ fn run(node: &Node) -> (String, Vec<String>, Vec<String>, String) {
         identity: &identity,
         wait: Duration::from_secs(10),
         page: "Done.",
+        cancel: &Cancel::default(),
     };
     let (browser, store) = (FakeBrowser::new(true), MemoryStore::default());
     let result = sign_in(&origin, &settings, &browser, &store, &|_| ());

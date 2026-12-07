@@ -105,11 +105,10 @@ pub trait ConversationStore {
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
     /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
     fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
-    /// A team's conversations, oldest first.
-    fn conversation(&self, org: &Id, team: &Id) -> Vec<crate::conversations::ConversationRecord>;
-    /// The same, for a read that is followed by a write of what was read with something added: a file that is there and
-    /// cannot be read is an error, so that it is not written over.
-    fn conversation_to_keep(
+    /// A team's conversations, oldest first; none when the node keeps none. A file that is there and cannot be read or
+    /// parsed is an error that names it, never an empty list: what reads it answers with the error, and what writes
+    /// back what it read never writes over it.
+    fn conversation(
         &self,
         org: &Id,
         team: &Id,
@@ -127,38 +126,53 @@ pub trait ConversationStore {
         &self,
         reads: &crate::conversations::ConversationReads,
     ) -> Result<()>;
-    /// What is kept of a team's conversations beside its entries; the default when nothing is.
-    fn conversation_marks(&self, org: &Id, team: &Id) -> crate::conversations::ConversationMarks;
+    /// What is kept of a team's conversations beside its entries; the default when nothing is, and an error when the file
+    /// is there and cannot be read.
+    fn conversation_marks(
+        &self,
+        org: &Id,
+        team: &Id,
+    ) -> Result<crate::conversations::ConversationMarks>;
     fn save_conversation_marks(
         &self,
         org: &Id,
         team: &Id,
         marks: &crate::conversations::ConversationMarks,
     ) -> Result<()>;
-    /// The agent messages the agents of this node's teams wrote in `org`, oldest first.
-    fn agent_messages_sent(&self, org: &Id) -> Vec<crate::agent_messages::SentRecord>;
+    /// The agent messages the agents of this node's teams wrote in `org`, oldest first; an error when the file is there
+    /// and cannot be read.
+    fn agent_messages_sent(&self, org: &Id) -> Result<Vec<crate::agent_messages::SentRecord>>;
     fn save_agent_messages_sent(
         &self,
         org: &Id,
         records: &[crate::agent_messages::SentRecord],
     ) -> Result<()>;
-    /// The agent messages this node took for `team`, oldest first.
-    fn agent_messages_taken(&self, org: &Id, team: &Id) -> Vec<crate::agent_messages::TakenRecord>;
+    /// The agent messages this node took for `team`, oldest first; an error when the file is there and cannot be read.
+    fn agent_messages_taken(
+        &self,
+        org: &Id,
+        team: &Id,
+    ) -> Result<Vec<crate::agent_messages::TakenRecord>>;
     fn save_agent_messages_taken(
         &self,
         org: &Id,
         team: &Id,
         records: &[crate::agent_messages::TakenRecord],
     ) -> Result<()>;
-    /// The copy of the agent messages this node's teams' agents wrote and took in `org`, oldest first.
-    fn agent_message_copies(&self, org: &Id) -> Vec<crate::agent_messages::CopiedMessage>;
+    /// The copy of the agent messages this node's teams' agents wrote and took in `org`, oldest first; an error when the
+    /// file is there and cannot be read.
+    fn agent_message_copies(&self, org: &Id) -> Result<Vec<crate::agent_messages::CopiedMessage>>;
     fn save_agent_message_copies(
         &self,
         org: &Id,
         copies: &[crate::agent_messages::CopiedMessage],
     ) -> Result<()>;
-    /// How many copies of each team the cap dropped before their 7 days, by day.
-    fn agent_message_copies_dropped(&self, org: &Id) -> Vec<crate::agent_messages::DroppedCopies>;
+    /// How many copies of each team the cap dropped before their 7 days, by day; an error when the file is there and
+    /// cannot be read.
+    fn agent_message_copies_dropped(
+        &self,
+        org: &Id,
+    ) -> Result<Vec<crate::agent_messages::DroppedCopies>>;
     fn save_agent_message_copies_dropped(
         &self,
         org: &Id,

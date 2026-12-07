@@ -181,7 +181,7 @@ fn queued(number: u8, from_team: &str, from: &str, team: &str, to: &str) -> Sent
 }
 
 fn state_of(alice: &Running, number: u8) -> (SentState, Option<String>) {
-    let records = alice.node.store().agent_messages_sent(&id("acme"));
+    let records = alice.node.store().agent_messages_sent(&id("acme")).unwrap();
     let one = records
         .iter()
         .find(|record| record.message.id == EnvelopeId::from_bytes([number; 16]))

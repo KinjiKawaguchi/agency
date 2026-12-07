@@ -13,7 +13,7 @@ mod store;
 pub use bound::StoredTransport;
 pub use credentials::{CredentialStore, Credentials, CredentialsError};
 pub use flow::{Browser, SignInSettings, sign_in};
-pub use loopback::{Code, Loopback, SignInError};
+pub use loopback::{Cancel, Code, Loopback, SignInError};
 pub use secret::{Secret, challenge_of};
 pub use store::{StoreError, TokenKey, TokenStore};
 

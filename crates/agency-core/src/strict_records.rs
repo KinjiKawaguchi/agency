@@ -54,7 +54,7 @@ pub(crate) fn conversation_to_keep(
     org: &Id,
     team: &Id,
 ) -> Result<Vec<ConversationRecord>> {
-    node.store().conversation_to_keep(org, team).map_err(|_| {
+    node.store().conversation(org, team).map_err(|_| {
         Error::new(
             ErrorKind::Unavailable,
             "this node could not read the conversation now; send it again",

@@ -11,6 +11,7 @@ public struct OrganizationScreen: View {
     private let onOpenConversation: (ConversationRoute) -> Void
     private let onOpenRequest: (String) -> Void
     private let onOpenInbox: () -> Void
+    private let onOpenTeamDesk: (TeamScope) -> Void
     private let onSignInAgain: () -> Void
     @Binding private var unitToOpen: UnitRoute?
 
@@ -21,14 +22,17 @@ public struct OrganizationScreen: View {
     ///   - onOpenConversation: shows a conversation, in the talk entry (a "Talk to" on a member).
     ///   - onOpenInbox: shows the inbox on every team (the link on the owner's own page).
     ///   - onOpenRequest: shows a request of the viewer in the inbox (the link on the page of a member who waits for their answer), by its desk key.
+    ///   - onOpenTeamDesk: shows the requests of one team in the inbox (the link of a team's line on the 状態 tab).
     ///   - onSignInAgain: runs the Access sign-in again, when the session has ended.
     public init(
         orgChart: OrgChartStore, unitPage: UnitPageKit, talk: TalkKit? = nil,
         unitToOpen: Binding<UnitRoute?> = .constant(nil), onOpenConversation: @escaping (ConversationRoute) -> Void = { _ in },
-        onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {}, onSignInAgain: @escaping () -> Void
+        onOpenRequest: @escaping (String) -> Void = { _ in }, onOpenInbox: @escaping () -> Void = {},
+        onOpenTeamDesk: @escaping (TeamScope) -> Void = { _ in }, onSignInAgain: @escaping () -> Void
     ) {
         self.onOpenRequest = onOpenRequest
         self.onOpenInbox = onOpenInbox
+        self.onOpenTeamDesk = onOpenTeamDesk
         self.orgChart = orgChart
         self.unitPage = unitPage
         self.talk = talk
@@ -45,7 +49,8 @@ public struct OrganizationScreen: View {
 
     public var body: some View {
         NavigationStack {
-            UnitsPage(store: orgChart, unitPage: unitPage, talk: talkEntry, toOpen: $unitToOpen, onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox, onSignInAgain: onSignInAgain)
+            UnitsPage(store: orgChart, unitPage: unitPage, talk: talkEntry, toOpen: $unitToOpen, onOpenRequest: onOpenRequest, onOpenInbox: onOpenInbox,
+                       onOpenTeamDesk: onOpenTeamDesk, onSignInAgain: onSignInAgain)
             .navigationTitle(Ja.Tabs.organization)
             // Whether the tasks tab and the "Talk to" of a member are offered is known only after the node has answered the owner.
             .task {

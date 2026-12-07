@@ -44,7 +44,8 @@ struct AuthoredTextGuardTests {
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Text(verbatim: row.label)", "the label of a change is a short chart label: no link"),
         ("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift", "Text(verbatim: item.label)", "the label of a bar is a short chart label: no link"),
         ("AgencyKit/Sources/AgencyUI/OrgUnits/UnitTaskDetailView.swift", "AuthoredText(text: detail.title)", "the title of a task"),
-        ("AgencyKit/Sources/AgencyUI/OrgUnits/UnitStateTab.swift", "AuthoredText(text: note)", "the note an agent's state carries"),
+        ("AgencyKit/Sources/AgencyUI/OrgUnits/UnitParticipantsView.swift", "AuthoredText(text: row.person.status)", "the line a participant's team gives of what they are doing"),
+        ("AgencyKit/Sources/AgencyUI/OrgUnits/UnitParticipantsView.swift", "AuthoredText(text: row.item.title)", "the title of the work that cannot move"),
     ]
 
     /// What ExplanationView must not do: its free texts are drawn through `AuthoredText`, which is the one place that makes a link and opens it, and nothing in them is Markdown or a control.

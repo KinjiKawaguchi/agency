@@ -133,7 +133,7 @@ pub(super) async fn take(node: &Node, message: MessageFromAgent) -> Result<Accep
 fn copy_of(node: &Node, org: &Id, team: &Id, id: &EnvelopeId) -> Result<Accepted> {
     let is_being_handed = node
         .store()
-        .agent_messages_taken(org, team)
+        .agent_messages_taken(org, team)?
         .iter()
         .any(|record| &record.id == id && !record.is_handed && !record.is_refused);
     if is_being_handed {
@@ -150,7 +150,7 @@ async fn mark_handed(node: &Node, message: &MessageFromAgent) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let records: Vec<TakenRecord> = node
         .store()
-        .agent_messages_taken(&message.org, &message.team)
+        .agent_messages_taken(&message.org, &message.team)?
         .into_iter()
         .map(|record| TakenRecord {
             is_handed: record.is_handed || record.id == message.id,
@@ -180,7 +180,7 @@ async fn reserve(node: &Node, message: &MessageFromAgent) -> Result<Option<Resul
     // never added to, so the id has one record and counts once in the rate.
     let kept: Vec<TakenRecord> = node
         .store()
-        .agent_messages_taken(&message.org, &message.team)
+        .agent_messages_taken(&message.org, &message.team)?
         .into_iter()
         .filter(|record| is_kept(&record.taken_at, now))
         .filter(|record| record.id != message.id)
@@ -244,7 +244,7 @@ async fn settle_refusal(
     let _guard = node.write_lock().lock().await;
     let kept = node
         .store()
-        .agent_messages_taken(&message.org, &message.team);
+        .agent_messages_taken(&message.org, &message.team)?;
     let records: Vec<TakenRecord> = if is_final {
         kept.into_iter()
             .map(|record| TakenRecord {

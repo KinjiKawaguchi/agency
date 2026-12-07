@@ -16,6 +16,7 @@ jobs:
   # required checks yet: the lead adds it once it has run clean on the pull requests that change a workflow.
   workflow-lint:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:

@@ -113,7 +113,7 @@ pub async fn log_of(
     let me = sender(node, org, team, name, by).await?;
     let sent = node
         .store()
-        .agent_messages_sent(org)
+        .agent_messages_sent(org)?
         .into_iter()
         .filter(|record| &record.message.from_team == team && record.message.from == me)
         .map(|record| SentEntry {
@@ -127,7 +127,7 @@ pub async fn log_of(
         .collect();
     let taken = node
         .store()
-        .agent_messages_taken(org, team)
+        .agent_messages_taken(org, team)?
         .into_iter()
         .filter(|record| record.to == me && !record.is_refused)
         .map(|record| TakenEntry {

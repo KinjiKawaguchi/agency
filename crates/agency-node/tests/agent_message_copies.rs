@@ -125,7 +125,7 @@ async fn a_message_between_two_teams_of_one_node_is_one_entry_taken() {
     add_ops(&alice);
     let message = taken(&alice, written("ops", "planner", "Deploy at noon?")).await;
 
-    let kept = alice.node.store().agent_message_copies(&id("acme"));
+    let kept = alice.node.store().agent_message_copies(&id("acme")).unwrap();
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].message.id, message);
     assert!(kept[0].taken_at.is_some());
@@ -221,7 +221,7 @@ async fn a_copy_is_kept_seven_days_and_a_read_gives_the_newest() {
     );
 
     let message = taken(&bob, written("web", "reviewer", "One more.")).await;
-    let kept = bob.node.store().agent_message_copies(&id("acme"));
+    let kept = bob.node.store().agent_message_copies(&id("acme")).unwrap();
     assert_eq!(
         kept.len(),
         COPIES_PER_READ + 1,
@@ -247,7 +247,7 @@ async fn a_teams_copy_says_how_many_its_cap_dropped_before_their_week() {
     let (status, said) = read(&alice, &bob, "web").await;
     assert_eq!(status, StatusCode::OK, "{said}");
     assert_eq!(said["droppedEarly"], 1, "{}", said["droppedEarly"]);
-    let kept = bob.node.store().agent_message_copies(&id("acme"));
+    let kept = bob.node.store().agent_message_copies(&id("acme")).unwrap();
     assert_eq!(kept.len(), COPIES_PER_TEAM);
     assert_eq!(kept[0], full[1], "web's oldest went");
 }

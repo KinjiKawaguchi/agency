@@ -51,7 +51,7 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
         .ok_or_else(|| Error::not_found("not found"))?;
     let mut read = RuntimeRead::default();
     for _ in 0..MOST_PAGES {
-        let marks = node.store().conversation_marks(org, team);
+        let marks = node.store().conversation_marks(org, team)?;
         let after = marks
             .team_node_cursor
             .as_deref()
@@ -72,7 +72,7 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
         let marks = ConversationMarks {
             team_node_cursor: Some(feed.cursor.clone()),
             read_at: Some(node.now_text()),
-            ..node.store().conversation_marks(org, team)
+            ..node.store().conversation_marks(org, team)?
         };
         node.store().save_conversation_marks(org, team, &marks)?;
         if !feed.truncated {
