@@ -38,7 +38,7 @@ extension Ja {
             }
         }
 
-        public static func reachesThreshold(_ percent: String, _ time: String) -> String { "\(time) に \(percent)" }
+        public static func reachesThreshold(_ percent: String, _ time: String) -> String { "\(time) に \(percent) の見込み" }
         public static let reachesThresholdTitle = "このペースでしきい値に届く時刻"
         public static let limitTitle = "このペースで枠を使い切る時刻"
         public static func expected(_ percent: String) -> String { "リセットまで約 \(percent)" }

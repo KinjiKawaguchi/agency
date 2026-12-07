@@ -1,7 +1,7 @@
 import type { Messages } from '../en'
 
 export const funding: Messages['funding'] = {
-  reachesThreshold: (percent, time) => `${time} に ${percent}`,
+  reachesThreshold: (percent, time) => `${time} に ${percent} の見込み`,
   reachesThresholdTitle: 'このペースでしきい値に届く時刻',
   limitTitle: 'このペースで枠を使い切る時刻',
   expected: (percent) => `リセットまで約 ${percent}`,
