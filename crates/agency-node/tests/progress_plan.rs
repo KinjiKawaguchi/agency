@@ -106,6 +106,10 @@ async fn a_team_with_no_plan_has_none_and_no_state_and_the_org_no_budget() {
         "the spend is told with no plan too"
     );
     assert!(answer.budget.is_none());
+    assert!(
+        answer.cost_usd.is_some() && answer.by_day.iter().all(|day| day.cost_usd.is_some()),
+        "the team knows its cost, so the org has one: {answer:?}"
+    );
     let said = serde_json::to_value(&answer.by_team[0]).unwrap();
     assert!(said.get("plan").is_none() && said.get("budgetState").is_none());
 }
@@ -130,6 +134,10 @@ async fn a_team_whose_effort_or_usage_is_not_known_is_left_out_of_the_numbers_an
     assert!(
         team.cost_usd.is_none(),
         "a team whose usage is not known has no cost, not a cost of 0: {team:?}"
+    );
+    assert!(
+        answer.cost_usd.is_none() && answer.by_day.iter().all(|day| day.cost_usd.is_none()),
+        "no team of the org knows its cost, so the org has none, not 0: {answer:?}"
     );
     assert!(answer.cost_by_type.is_none());
     assert_eq!(answer.effort_unavailable.len(), 1);

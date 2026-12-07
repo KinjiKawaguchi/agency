@@ -163,6 +163,14 @@ describe('readEvaluation: a cost that is not known', () => {
     expect(zero?.summary.costPerMergedPrUsd).toBe(0)
   })
 
+  it('keeps the team’s word that its usage is known, and leaves it out otherwise', () => {
+    const team = (extra: Record<string, unknown>) => ({ team: 'app', ...period, summary: { merged, reverts: 0, mainRedSeconds: 0, longestRedSeconds: 0 }, byDay: [], ...extra })
+    expect(readEvaluation({ ...header, teams: [team({ usageKnown: true })] }).teams[0]).toHaveProperty('usageKnown', true)
+    expect(readEvaluation({ ...header, teams: [team({})] }).teams[0]).not.toHaveProperty('usageKnown')
+    expect(readEvaluation({ ...header, teams: [team({ usageKnown: false })] }).teams[0]).not.toHaveProperty('usageKnown')
+    expect(() => readEvaluation({ ...header, teams: [team({ usageKnown: 'yes' })] })).toThrow(/bad/)
+  })
+
   it('refuses a day cost that is not a number or is negative', () => {
     for (const costUsd of ['1', -1]) {
       expect(() => readEvaluation({ ...header, teams: [{ team: 'app', ...period, summary: { merged, reverts: 0, mainRedSeconds: 0, longestRedSeconds: 0 }, byDay: [{ ...row, costUsd }] }] })).toThrow(/bad/)

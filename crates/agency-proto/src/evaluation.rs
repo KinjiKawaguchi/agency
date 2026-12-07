@@ -193,6 +193,16 @@ pub struct TeamEvaluation {
     pub summary: EvaluationSummary,
     /// Oldest day first; days with nothing in them may be left out.
     pub by_day: Vec<DayEvaluation>,
+    /// Whether the team's runtime reports token usage, so that its costs are costs. It is true for a team that spent
+    /// nothing too, which has no day with a cost to say so; it is left out for a team whose usage is not known, and by
+    /// a node of an earlier release, whose days then say it: a day with a cost.
+    #[serde(
+        rename = "usageKnown",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    #[ts(as = "Option<bool>", optional)]
+    pub is_usage_known: bool,
     /// The team's participants, by name, when its runtime reports them: none otherwise (also from a node
     /// that does not know of them).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -516,6 +526,9 @@ fn check_costs_known(team: &TeamEvaluation) -> Result<(), String> {
         .count();
     if with_cost != 0 && with_cost != team.by_day.len() {
         return Err("reported a cost for some days of a team and not for the others".into());
+    }
+    if team.is_usage_known && with_cost != team.by_day.len() {
+        return Err("reported a team's usage as known and a day of it with no cost".into());
     }
     if team.summary.cost_per_merged_pr_usd.is_some() && with_cost != team.by_day.len() {
         return Err(

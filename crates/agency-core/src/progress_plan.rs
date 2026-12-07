@@ -490,7 +490,7 @@ mod tests {
             "10 dollars over the 2 features of the team that is known, not over 10"
         );
         assert_eq!(answer.ratios.cost_per_merged_pr_usd, Some(5.0));
-        assert_eq!(answer.cost_usd, 10.0);
+        assert_eq!(answer.cost_usd, Some(10.0));
     }
 
     #[test]
