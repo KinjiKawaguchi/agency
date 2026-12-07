@@ -19,4 +19,12 @@ struct FirstDevicePlanLinesGuardTests {
         #expect(view.contains("if !plan.adds.isEmpty { Text(Ja.Devices.Plan.adds(plan.adds))"))
         #expect(view.contains("if !plan.addsFirst.isEmpty { Text(Ja.Devices.Plan.firsts(plan.addsFirst))"))
     }
+
+    @Test("the button is drawn only with a plan that can be approved, and approves the plan it is drawn with, which the list passes on with the request")
+    func buttonApprovesWhatIsShown() throws {
+        let view = try Self.collapsed("AgencyKit/Sources/AgencyUI/Devices/DevicesContent.swift")
+        #expect(view.contains("} else if let plan, plan.canApprove, held == nil || failure != nil { Button { onConfirm(plan) } label: {"))
+        #expect(view.contains(") { shown in onConfirm(request, shown) }"))
+        #expect(view.contains("onConfirm: { request, shown in Task { await store.confirm(request, shown: shown) } },"))
+    }
 }

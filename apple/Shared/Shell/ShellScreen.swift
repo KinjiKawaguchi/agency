@@ -32,7 +32,7 @@ struct ShellScreen: View {
                 confirmation: session.desk.confirmation,
                 widgets: session.widgets.preferences,
                 devices: session.devices,
-                nodeSpeed: session.evaluation.nodeSpeed,
+                nodeSpeed: session.nodeSpeed,
                 subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
@@ -55,7 +55,7 @@ struct ShellScreen: View {
         if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }
         return TalkKit(
             store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) }),
-            seeInOrg: seeInOrg
+            seeInOrg: seeInOrg, devices: session.devices, openDevices: { [router = model.router] in router.openSettings(row: .devices) }
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,

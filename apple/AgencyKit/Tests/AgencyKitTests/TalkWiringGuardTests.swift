@@ -17,6 +17,8 @@ struct TalkWiringGuardTests {
         TicketsScreenGuardTests.code(try String(contentsOf: rootURL().appendingPathComponent(path), encoding: .utf8))
     }
 
+    private static let F = "AgencyKit/Sources/AgencyUI/Devices/CustodyFixSheet.swift"
+
     /// What each file has to say, each with why.
     static let required: [(file: String, code: String, why: String)] = [
         ("Shared/Native/NativeSession.swift", "talk = TalkStore(source: client, search: client)", "the list reads the home node's client, and its search and read marks go to it"),
@@ -68,6 +70,21 @@ struct TalkWiringGuardTests {
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "Button(Ja.Talk.Refusal.writeAgain) { onWriteAgain?(refusal.messageID) }.buttonStyle(.bordered).font(.subheadline).disabled(isBusy)", "write again for a message that expired, which waits while a message is signed"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "case .seeAgents? where onSeeAgents != nil: IconButton(name: .agent, word: Ja.Talk.Refusal.seeAgents) { onSeeAgents?() }", "the agents there are, for a message to one that takes none"),
         ("AgencyKit/Sources/AgencyUI/Talk/TalkScreen.swift", "conversation(of: $0, onSeeAgents: { conversations = [] })", "a pushed conversation goes back to the list; one beside it offers no such step"),
+        ("Shared/Shell/ShellScreen.swift", "devices: session.devices, openDevices: { [router = model.router] in router.openSettings(row: .devices) }", "the way to fix a key the team does not take reads and removes this device through the devices store, and its list is the devices row of the settings"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "onHowToFix: keyFix == nil ? nil : { isFixingKey = true },", "直し方 is offered only where there are devices to read"),
+        ("AgencyKit/Sources/AgencyUI/Talk/ConversationScreen.swift", "CustodyFixSheet(store: keyFix.devices, device: store.ownDevice.named, onOpenList: keyFix.openList)", "the sheet names the device the app is on"),
+        ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "case .howToFix? where onHowToFix != nil: Button(Ja.Talk.Refusal.howToFix) { onHowToFix?() }", "the key a team does not take has the word button to its way to fix"),
+        ("AgencyKit/Sources/AgencyUI/Devices/CustodyFixSheet.swift", "case .atHand(let id): if let other = fix.others.first(where: { $0.id == id }) { steps(fix, other) }", "removing this device is offered only once a device that can add it again is said to be at hand"),
+        ("AgencyKit/Sources/AgencyUI/Devices/CustodyFixSheet.swift", "if !fix.hasOther { notNow(Ja.Talk.Refusal.Fix.noneRegistered,", "and never when there is none"),
+        (F, "Button(Ja.Talk.Refusal.Fix.yes) { answer = .atHand(other.id) } Button(Ja.Talk.Refusal.Fix.no) { answer = .notAtHand }", "with one device: yes is that it is at hand, no is that none is"),
+        (F, "ForEach(fix.others) { other in choice(other.label, hasCheck: true) { answer = .atHand(other.id) } }", "with several: a row is the one that is at hand"),
+        (F, "choice(Ja.Talk.Refusal.Fix.noneAtHand, hasCheck: false) { answer = .notAtHand }", "and the last row is that none is"),
+        (F, "pointer: fix.others.count == 1 ? Ja.Talk.Refusal.Fix.comeBack(fix.others[0].label) : Ja.Talk.Refusal.Fix.comeBackWithOneOfThem, showsList: false", "none at hand says where to come back from, by the one device or by one of them, and has no link to the list"),
+        (F, "if !leftOut.isEmpty { Text(Ja.Talk.Refusal.Fix.returnsOnly(fix.returnsTo(by: other).joined(separator: \"、\"), left: leftOut.joined(separator: \"、\")))", "the orgs it does not come back to are named, and only when there are some"),
+        (F, "let isRemoved = store.didRemoveThisDevice", "the last step waits for the removal that took effect"),
+        (F, "isDimmed: !isRemoved)", "and is dimmed until then"),
+        (F, "Button(Ja.Talk.Refusal.Fix.toTheList) { onClose() onOpenList() }", "the link to the list closes the sheet and opens the list"),
+        ("AgencyKit/Sources/AgencyUI/Devices/CustodyFixSheet.swift", "RemovalConfirmation(plan: plan) { isConfirming = false Task { await store.remove(row) }", "the removal asks for the confirmation of the devices list and is the store's own"),
         ("Shared/Shell/ShellScreen.swift", "drafts: drafts, ownDevice: .current", "the sentence of a key this team does not take names the device the app is on"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", ".buttonStyle(.bordered) .font(.subheadline) .disabled(isBusy)", "and wait for it: nothing is sent or put in the composer meanwhile"),
         ("AgencyKit/Sources/AgencyUI/Talk/MessageRow.swift", "if pending.canSendAgain { Button(Ja.Outbox.sendAgain) { onSendAgain?(pending.id) } }", "send again for a message that was tried"),
