@@ -3,13 +3,10 @@
 mod body;
 #[cfg(test)]
 mod column_tests;
-mod confirm;
+pub(crate) mod confirm;
 #[cfg(test)]
 mod confirm_tests;
 mod decide;
-pub(crate) use confirm::Signing;
-#[cfg(feature = "capture-fixtures")]
-pub(crate) use confirm::{Deliver, Ready};
 pub(crate) use decide::bind_keys;
 #[cfg(test)]
 mod decide_tests;
@@ -32,6 +29,7 @@ mod sheet_tests;
 mod tests;
 mod titles;
 
+use confirm::Signing;
 use decide::KEY_CONTEXT;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,

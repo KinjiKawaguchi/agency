@@ -3,7 +3,7 @@
 //! start, held in memory only, never written or logged, that signs what the person confirms, and the decision is
 //! posted to the disposable node, which refuses it because the key is not one of the account's devices. The builds
 //! that ship do not have the feature, so the flag is not in them: it is an unknown argument there.
-use crate::inbox::{Deliver, Ready, Signing};
+use crate::inbox::confirm::{Deliver, Ready, Signing};
 use crate::launch::{Mode, USAGE};
 use agency_proto::{Envelope, Id, PublicKey, Signed};
 use base64::Engine;
