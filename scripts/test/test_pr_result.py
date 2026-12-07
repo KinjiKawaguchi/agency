@@ -268,7 +268,7 @@ class PrYml(unittest.TestCase):
         back = next(step for step in steps if step.get('run') == 'git checkout -q --detach HEAD^1')
         self.assertEqual(back['if'], "github.event_name == 'pull_request'")
         self.assertEqual(steps.index(checkouts[0]) + 1, steps.index(back), 'a step between the checkout and the move to the parent')
-        default_branch_scripts = ('scripts/ci/check-pr-title.sh', 'scripts/ci/check-pr-owner.sh', 'python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"')
+        default_branch_scripts = ('scripts/ci/check-pr-title.sh', 'python3 -I -B scripts/ci/check_case_twins.py "$GITHUB_SHA"')
         self.assertTrue(all('scripts/ci/pr_result.py' in step['run'] or step['run'] in default_branch_scripts for step in steps if 'run' in step and step is not back))
         for step in steps[steps.index(back) + 1:]:
             self.assertNotIn('refs/', str(step.get('run', '')))
@@ -314,15 +314,6 @@ class PrYml(unittest.TestCase):
         self.assertEqual(self.jobs['pr-result']['permissions']['pull-requests'], 'read', 'the API read of the title')
         self.assertNotIn('${{', step['run'], 'text anyone can write never goes into the script')
         self.assertIn('edited', self.document[True]['pull_request']['types'], 'an edited title is checked again')
-
-    def test_pr_result_checks_the_owner_line_of_a_pull_request_as_the_api_has_the_body_now(self) -> None:
-        steps = self.jobs['pr-result']['steps']
-        step = next(step for step in steps if step.get('run') == 'scripts/ci/check-pr-owner.sh')
-        title = next(step for step in steps if step.get('run') == 'scripts/ci/check-pr-title.sh')
-        self.assertEqual(step['if'], title['if'], 'checked whatever the verdict, only for a pull request, and only with the default branch checked out')
-        self.assertEqual(step['env'], title['env'], 'the body comes from the API, and a bot is told apart by its login')
-        self.assertNotIn('${{', step['run'], 'text anyone can write never goes into the script')
-        self.assertGreater(steps.index(step), steps.index(next(step for step in steps if step.get('id') == 'base')), 'after the checkout of the default branch')
 
     def test_a_change_to_the_script_or_to_the_picker_selects_everything(self) -> None:
         picker = ROOT / 'scripts' / 'ci' / 'pick-checks.py'
