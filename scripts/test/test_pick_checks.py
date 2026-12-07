@@ -48,6 +48,7 @@ EXAMPLES = {
     'runs the Rust mutants': ('scripts/ci/mutants-in-diff.sh', {'mutation', 'repo'}),
     'cuts the end-to-end browser tests into the parts of equal time': ('scripts/ci/e2e-shards.py', {'e2e', 'repo', 'mutation-python'}),
     'a step of the end-to-end runs: the check of the screenshots taken outside the switch': ('scripts/ci/check-e2e-screenshots.sh', {'e2e', 'repo'}),
+    'installs the browsers of the end-to-end runs and runs the legs of the browser tests': ('scripts/ci/install-playwright.sh', {'e2e', 'repo'}),
     'the groups the Kani proofs run in, and the script that reads them': ('scripts/ci/kani-groups.json', {'kani', 'repo'}),
     'a script, tested by its own tests': ('scripts/release/sbom.sh', {'repo'}),
     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it), and which the Kani proofs prove':
