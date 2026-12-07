@@ -67,7 +67,9 @@ EXAMPLES = {
     'the dependencies of the workspace, which the Kani proofs build': ('Cargo.lock', {'rust', 'mutation', 'kani', 'android', 'android-protocol'}),
     'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs': ('.cargo/config.toml', {'rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'}),
     'the mutants settings': ('.cargo/mutants.toml', {'rust', 'mutation'}),
-    'the code the TLA+ models of the held owner change and of a seat\'s claim stand for': ('crates/agency-core/src/claims.rs', {'rust', 'mutation', 'proofs'}),
+    'the Rust code a model of spec/ stands for (MODEL_CODE)': ('crates/agency-adapters/src/plugin_runner/slots.rs', {'rust', 'mutation', 'proofs'}),
+    'the Swift code a model of spec/ stands for (MODEL_CODE)': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift', {'apple', 'apple-build', 'proofs'}),
+    'the desktop code a model of spec/ stands for (MODEL_CODE)': ('desktop/crates/desktop-decide/src/deciding.rs', {'desktop', 'desktop-mutants', 'proofs'}),
     'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for': ('android/app/src/main/kotlin/agency/android/app/admission/browser/AdmittedHomeNode.kt', {'android', 'proofs'}),
     'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file': ('crates/agency-core/src/conversations/refusal.rs', {'rust', 'mutation', 'web', 'apple'}),
     'attributes change how every check reads the files below': ('web/.gitattributes', set(PICK.AREAS)),
@@ -386,7 +388,9 @@ class RulesTest(unittest.TestCase):
                 self.assertIn('mutation', selected(path))
 
     def test_the_code_the_models_stand_for_runs_the_models(self):
-        for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'):
+        for path in ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs',
+                     'crates/agency-adapters/src/plugin_runner/slots.rs', 'crates/agency-adapters/src/plugin_runner/process.rs',
+                     'crates/agency-core/src/plugins/reads.rs', 'crates/agency-core/src/plugins/reads/due.rs', 'crates/agency-core/src/seat_links.rs'):
             with self.subTest(path):
                 self.assertEqual(selected(path), {'rust', 'mutation', 'proofs', 'e2e'})
         self.assertEqual(selected('scripts/test/test_check_tla.py'), {'proofs', 'repo'})
@@ -486,6 +490,10 @@ class GlobTest(unittest.TestCase):
         self.assertFalse(PICK.glob_regex('Cargo.toml').match('crates/Cargo.toml'))
         self.assertFalse(PICK.glob_regex('Cargo.toml').match('Cargo.toml.bak'))
 
+        self.assertEqual(selected('crates/agency-adapters/src/plugin_runner/limits.rs'), {'rust', 'mutation', 'e2e'}, 'the rest of the runner does not run the models')
+        self.assertEqual(selected('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift'), {'apple', 'apple-build', 'proofs'})
+        self.assertEqual(selected('desktop/crates/desktop-decide/src/deciding.rs'), {'desktop', 'desktop-words', 'desktop-mutants', 'proofs'})
+
 
 class RepositoryTest(unittest.TestCase):
     def test_every_file_of_this_repository_is_read_by_a_rule(self):
@@ -496,6 +504,22 @@ class RepositoryTest(unittest.TestCase):
             self.skipTest('not a git checkout')
         unread = [name.decode() for name in names if name and PICK.areas_of(name.decode())[1] == 'no rule names it']
         self.assertEqual(unread[:10], [], 'add a rule for a new kind of file, so that it selects what it needs and not everything')
+
+    def test_every_model_of_spec_names_the_code_it_stands_for_and_that_code_runs_the_models(self):
+        try:
+            raw = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z'], check=True, capture_output=True).stdout.split(b'\0')
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest('not a git checkout')
+        names = [name.decode() for name in raw if name]
+        folders = {Path(name).parts[1] for name in names if name.startswith('spec/') and name.endswith(('.tla', '.qnt')) and not name.startswith('spec/vendor/')}
+        self.assertEqual(sorted(folders - set(PICK.MODEL_CODE)), [], 'name the code a new model stands for in MODEL_CODE of pick-checks.py')
+        self.assertEqual(sorted(set(PICK.MODEL_CODE) - folders), [], 'a folder of MODEL_CODE holds no model')
+        for model, patterns in PICK.MODEL_CODE.items():
+            for pattern in patterns:
+                with self.subTest(model=model, pattern=pattern):
+                    matched = [name for name in names if PICK.glob_regex(pattern).fullmatch(name)]
+                    self.assertTrue(matched, f'{pattern} names no file of the repository')
+                    self.assertEqual([name for name in matched if 'proofs' not in PICK.areas_of(name)[0]], [], 'a rule above shadows the one that runs the models')
 
 
 TESTS = re.compile(r'(^|/)(tests?|[A-Za-z]*Tests?)/|\.test\.tsx?$|_tests?\.rs$|/tests\.rs$|Tests?\.(swift|kt)$|/(Fixtures?|WebWords)\.swift$')

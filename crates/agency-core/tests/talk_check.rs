@@ -158,18 +158,18 @@ fn a_team_left_at_hardware_passes_and_any_other_custody_fails() {
 
 #[test]
 fn the_owner_passes_only_with_a_hardware_device_and_its_pairing_code_is_said() {
-    let none = owner_device(&org(vec![]), &id("alice"));
+    let none = owner_device(&org(vec![]), &id("alice"), false);
     assert_eq!(none.outcome, Outcome::Failed);
     assert!(none.says.contains("no devices"), "{}", none.says);
     let unsaid = org(vec![device(3, None), device(4, Some(Custody::Browser))]);
     assert_eq!(
-        owner_device(&unsaid, &id("alice")).outcome,
+        owner_device(&unsaid, &id("alice"), false).outcome,
         Outcome::Failed,
         "listed before custody, and a browser"
     );
     let phone = device(5, Some(Custody::Hardware));
     let code = phone.public_key.pairing_code();
-    let check = owner_device(&org(vec![phone]), &id("alice"));
+    let check = owner_device(&org(vec![phone]), &id("alice"), false);
     assert_eq!(check.outcome, Outcome::Passed);
     assert!(check.says.contains(&code), "{}", check.says);
 }
@@ -178,7 +178,7 @@ fn the_owner_passes_only_with_a_hardware_device_and_its_pairing_code_is_said() {
 fn a_device_that_states_no_custody_is_named_as_a_file_key_with_how_to_add_it_again() {
     let unsaid = device(3, None);
     let label = unsaid.label.clone();
-    let check = owner_device(&org(vec![unsaid]), &id("alice"));
+    let check = owner_device(&org(vec![unsaid]), &id("alice"), false);
     assert_eq!(check.outcome, Outcome::Failed);
     assert!(
         check
@@ -200,7 +200,11 @@ fn a_device_that_states_no_custody_is_named_as_a_file_key_with_how_to_add_it_aga
 fn a_device_that_states_its_custody_is_listed_with_it_and_needs_no_adding_again() {
     let browser = device(4, Some(Custody::Browser));
     let file = device(6, Some(Custody::File));
-    let failing = owner_device(&org(vec![browser.clone(), file.clone()]), &id("alice"));
+    let failing = owner_device(
+        &org(vec![browser.clone(), file.clone()]),
+        &id("alice"),
+        false,
+    );
     assert_eq!(failing.outcome, Outcome::Failed);
     assert!(
         failing
@@ -216,7 +220,11 @@ fn a_device_that_states_its_custody_is_listed_with_it_and_needs_no_adding_again(
     );
     assert!(!failing.says.contains("add it again"), "{}", failing.says);
     let phone = device(5, Some(Custody::Hardware));
-    let passing = owner_device(&org(vec![phone.clone(), device(3, None)]), &id("alice"));
+    let passing = owner_device(
+        &org(vec![phone.clone(), device(3, None)]),
+        &id("alice"),
+        false,
+    );
     assert_eq!(passing.outcome, Outcome::Passed);
     assert!(
         passing.says.contains(&format!("{}: hardware", phone.label)),
@@ -228,6 +236,59 @@ fn a_device_that_states_its_custody_is_listed_with_it_and_needs_no_adding_again(
         "{}",
         passing.says
     );
+}
+
+#[test]
+fn a_node_reached_from_this_machine_only_names_the_app_here_and_not_the_phone() {
+    let local = owner_device(&org(vec![]), &id("alice"), true);
+    assert_eq!(local.outcome, Outcome::Failed);
+    assert!(
+        local
+            .says
+            .contains("add the app on this machine again, with a key the hardware keeps"),
+        "{}",
+        local.says
+    );
+    assert!(
+        local.says.contains("no phone can reach this node"),
+        "{}",
+        local.says
+    );
+    assert!(local.says.contains("with the app's"), "{}", local.says);
+    assert!(
+        !local.says.contains("add the phone again"),
+        "{}",
+        local.says
+    );
+    assert!(!local.says.contains("the phone's"), "{}", local.says);
+    let phone = device(5, Some(Custody::Hardware));
+    let passing = owner_device(&org(vec![phone]), &id("alice"), true);
+    assert_eq!(passing.outcome, Outcome::Passed);
+    assert!(
+        passing.says.contains("in the app on this machine"),
+        "{}",
+        passing.says
+    );
+    assert!(!passing.says.contains("on the phone"), "{}", passing.says);
+}
+
+#[test]
+fn a_node_others_can_reach_keeps_the_words_about_the_phone() {
+    let reachable = owner_device(&org(vec![]), &id("alice"), false);
+    assert!(
+        reachable.says.contains("add the phone again from the app"),
+        "{}",
+        reachable.says
+    );
+    assert!(reachable.says.contains("the phone's"), "{}", reachable.says);
+    assert!(
+        !reachable.says.contains("this machine"),
+        "{}",
+        reachable.says
+    );
+    let phone = device(5, Some(Custody::Hardware));
+    let passing = owner_device(&org(vec![phone]), &id("alice"), false);
+    assert!(passing.says.contains("on the phone"), "{}", passing.says);
 }
 
 #[test]
