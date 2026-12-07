@@ -117,42 +117,6 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
     let replace_finish = sign(body, &recovery);
     is(&replace_start, &replace_finish, Succession::RecoveryFinish);
 
-    // A start that names the node where the new root key was made: the finish hands that node, and only that, to the
-    // org's other nodes. A finish after a start that names none, and a version that is not a finish, hand none.
-    let mut body = next(&with_recovery);
-    body.root.pending = Some(
-        PendingRoot::new()
-            .with_public_key(Some(new_root.public()))
-            .with_node("https://new.example"),
-    );
-    let start_naming_a_node = sign(body, &recovery);
-    is(
-        &with_recovery,
-        &start_naming_a_node,
-        Succession::RecoveryStart,
-    );
-    let mut body = next(&start_naming_a_node);
-    body.root.public_key = new_root.public();
-    body.root.pending = None;
-    let finish_after_a_node = sign(body, &recovery);
-    is(
-        &start_naming_a_node,
-        &finish_after_a_node,
-        Succession::RecoveryFinish,
-    );
-    let mut body = next(&start_naming_a_node);
-    body.root.pending = None;
-    let cancel_of_a_node = sign(body, root);
-    assert_eq!(
-        root_node_after(&start_naming_a_node, &finish_after_a_node),
-        Some("https://new.example".to_owned())
-    );
-    assert_eq!(
-        root_node_after(&start_naming_a_node, &cancel_of_a_node),
-        None
-    );
-    assert_eq!(root_node_after(&start, &finish), None);
-
     let refused = |current: &SignedOrg, doc: SignedOrg, why: &str| {
         let error = verify_successor(current, &doc).unwrap_err();
         assert!(error.contains(why), "{error}");
@@ -177,6 +141,80 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
         sign(body, root),
         "does not start a recovery",
     );
+    let mut body = next(&with_recovery);
+    body.root.recovery = Some(new_recovery.public());
+    let recovery_by_root = refused(&with_recovery, sign(body, root), "only the recovery key");
+
+    let signed = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signature": doc.signature, "digest": doc.digest() });
+    serde_json::json!({
+        "recoverySeed": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+        "newRootSeed": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+        "newRecoverySeed": "1010101010101010101010101010101010101010101010101010101010101010",
+        "addingTheRecoveryKey": signed(&with_recovery),
+        "start": signed(&start),
+        "cancel": signed(&cancel),
+        "finish": signed(&finish),
+        "replacingTheWordsStart": signed(&replace_start),
+        "replacingTheWordsFinish": signed(&replace_finish),
+        "refused": {
+            "startChangingMore": start_changing_more,
+            "rotationWithoutAStart": rotation_without_a_start,
+            "startSignedByTheRoot": start_by_root,
+            "recoveryChangedByTheRoot": recovery_by_root,
+        },
+    })
+}
+
+/// A recovery that names the node of the new root key (agency#3022), on the chain `root_recovery` has: the recovery key
+/// (seed `0e…`) is added, a start names the new root key (seed `0f…`) and the node `https://new.example`, and its finish
+/// hands that node over, and only that one, to the org's other nodes. A start that names none, a version that is not a
+/// finish, and a finish signed by a key of no one hand none over.
+pub fn root_recovery_node(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
+    let (recovery, new_root, new_recovery) = (
+        AccountKey::from_seed([0x0e; 32]),
+        AccountKey::from_seed([0x0f; 32]),
+        AccountKey::from_seed([0x10; 32]),
+    );
+    let sign = |body: OrgDefinition, key: &AccountKey| {
+        Signed::sign(Kind::Org, body, id("alice"), key).unwrap()
+    };
+    let next = |doc: &SignedOrg| OrgDefinition::successor_of(doc, AT.into());
+    let is = |current: &SignedOrg, doc: &SignedOrg, succession: Succession| {
+        assert_eq!(verify_successor(current, doc), Ok(succession));
+    };
+    let mut body = next(org);
+    body.root.recovery = Some(recovery.public());
+    let with_recovery = sign(body, root);
+    let naming = |body: &mut OrgDefinition, pending: PendingRoot| {
+        body.root.pending = Some(pending.with_node("https://new.example"));
+    };
+
+    let mut body = next(&with_recovery);
+    naming(
+        &mut body,
+        PendingRoot::new().with_public_key(Some(new_root.public())),
+    );
+    let start = sign(body, &recovery);
+    is(&with_recovery, &start, Succession::RecoveryStart);
+    let mut body = next(&start);
+    body.root.public_key = new_root.public();
+    body.root.pending = None;
+    let finish = sign(body, &recovery);
+    is(&start, &finish, Succession::RecoveryFinish);
+    let mut body = next(&start);
+    body.root.pending = None;
+    let cancel = sign(body, root);
+    assert_eq!(
+        root_node_after(&start, &finish),
+        Some("https://new.example".to_owned())
+    );
+    assert_eq!(root_node_after(&start, &cancel), None);
+
+    let refused = |current: &SignedOrg, doc: SignedOrg, why: &str| {
+        let error = verify_successor(current, &doc).unwrap_err();
+        assert!(error.contains(why), "{error}");
+        serde_json::json!({ "after": current.body.version, "canonical": canonical_of(&doc.body).unwrap(), "signature": doc.signature, "why": error })
+    };
     let mut body = next(&start);
     body.root.public_key = new_root.public();
     body.root.pending = None;
@@ -186,14 +224,9 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
         "not signed by the current root key",
     );
     let mut body = next(&with_recovery);
-    body.root.recovery = Some(new_recovery.public());
-    let recovery_by_root = refused(&with_recovery, sign(body, root), "only the recovery key");
-
-    let mut body = next(&with_recovery);
-    body.root.pending = Some(
-        PendingRoot::new()
-            .with_recovery(Some(new_recovery.public()))
-            .with_node("https://new.example"),
+    naming(
+        &mut body,
+        PendingRoot::new().with_recovery(Some(new_recovery.public())),
     );
     let node_without_a_new_root = refused(&with_recovery, sign(body, &recovery), "no new root key");
     let mut body = next(&with_recovery);
@@ -207,25 +240,14 @@ pub fn root_recovery(root: &AccountKey, org: &SignedOrg) -> serde_json::Value {
 
     let signed = |doc: &SignedOrg| serde_json::json!({ "canonical": canonical_of(&doc.body).unwrap(), "signature": doc.signature, "digest": doc.digest() });
     serde_json::json!({
-        "recoverySeed": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
-        "newRootSeed": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
-        "newRecoverySeed": "1010101010101010101010101010101010101010101010101010101010101010",
         "addingTheRecoveryKey": signed(&with_recovery),
         "start": signed(&start),
-        "cancel": signed(&cancel),
         "finish": signed(&finish),
-        "replacingTheWordsStart": signed(&replace_start),
-        "replacingTheWordsFinish": signed(&replace_finish),
-        "startNamingANode": signed(&start_naming_a_node),
-        "finishAfterANode": signed(&finish_after_a_node),
+        "cancel": signed(&cancel),
         "refused": {
             "finishSignedByAStranger": finish_by_a_stranger,
             "nodeWithoutANewRoot": node_without_a_new_root,
             "nodeThatIsNotAnOrigin": node_that_is_not_an_origin,
-            "startChangingMore": start_changing_more,
-            "rotationWithoutAStart": rotation_without_a_start,
-            "startSignedByTheRoot": start_by_root,
-            "recoveryChangedByTheRoot": recovery_by_root,
         },
     })
 }
