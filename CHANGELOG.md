@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.12.0](https://github.com/KinjiKawaguchi/agency/compare/v0.11.0...v0.12.0) (2026-12-07)
+
+
+### Features
+
+* **android:** show the unit's tasks and projects in a Tasks tab ([#3203](https://github.com/KinjiKawaguchi/agency/issues/3203)) ([a2eba10](https://github.com/KinjiKawaguchi/agency/commit/a2eba10d35d8a75a40b1ea07f9618c1dbec496a7))
+* **apple:** clear a task's priority and say when work is not handed out ([#3233](https://github.com/KinjiKawaguchi/agency/issues/3233)) ([5117f4e](https://github.com/KinjiKawaguchi/agency/commit/5117f4e0c72efd05825255ae4071029e444302c5))
+* **apple:** enter a KPI's number and read its history on the goal tab ([#3245](https://github.com/KinjiKawaguchi/agency/issues/3245)) ([4896884](https://github.com/KinjiKawaguchi/agency/commit/4896884cc8c94ab5dd67acf26cceffdd1ce22a77))
+* **apple:** say which way is better and how a KPI moved on the results tab ([#3220](https://github.com/KinjiKawaguchi/agency/issues/3220)) ([31fa3d0](https://github.com/KinjiKawaguchi/agency/commit/31fa3d0831da3f13c5e31665308c06c29aa21fae))
+* **apple:** say why the node refused a message, in the web's words ([#3213](https://github.com/KinjiKawaguchi/agency/issues/3213)) ([5b374e0](https://github.com/KinjiKawaguchi/agency/commit/5b374e057bbcd2b61c364eab44a8483ece793f78))
+* **apple:** show how to fix a key the team does not take ([#3254](https://github.com/KinjiKawaguchi/agency/issues/3254)) ([542a3b3](https://github.com/KinjiKawaguchi/agency/commit/542a3b3edce8bdf8c0b45d9fa1ca1ca6f619b349))
+* **apple:** show the readings of each aim on the goal tab ([#3262](https://github.com/KinjiKawaguchi/agency/issues/3262)) ([37ba14f](https://github.com/KinjiKawaguchi/agency/commit/37ba14f62119ba89a5c6f78b39d42d1600f1c8d0))
+* **node:** talk-check lists the owner's devices and names one that states no custody ([#3232](https://github.com/KinjiKawaguchi/agency/issues/3232)) ([b06794c](https://github.com/KinjiKawaguchi/agency/commit/b06794cdfe4f8d719a2c7d814087d83e03ed7514))
+* **node:** the root resets the devices of a person who lost them ([#3255](https://github.com/KinjiKawaguchi/agency/issues/3255)) ([4911d34](https://github.com/KinjiKawaguchi/agency/commit/4911d34ea643a27d43c16649ab6ceb58954e9b65))
+* **web:** name the phone that can approve a first device ([#3196](https://github.com/KinjiKawaguchi/agency/issues/3196)) ([b33c71c](https://github.com/KinjiKawaguchi/agency/commit/b33c71c47a79ecc98dd57d41ae1be6b9b8a3abb2))
+
+
+### Bug fixes
+
+* **adapters:** a timed-out plugin call returns within its bound ([#3278](https://github.com/KinjiKawaguchi/agency/issues/3278)) ([8f013b8](https://github.com/KinjiKawaguchi/agency/commit/8f013b89fe81dba6b72ce9f42f5658d6a3170e08))
+* **adapters:** plugin commands end when their node is gone ([#3292](https://github.com/KinjiKawaguchi/agency/issues/3292)) ([f74eaa6](https://github.com/KinjiKawaguchi/agency/commit/f74eaa682c223aa413bb72a2a0b69e5c6270d79f))
+* **apple:** write a change as the web does, and pin it to a shared table ([#3288](https://github.com/KinjiKawaguchi/agency/issues/3288)) ([5057f22](https://github.com/KinjiKawaguchi/agency/commit/5057f229b5ce8c3d8082567d94c74e616c5701b1))
+* **ci:** a body edit no longer replaces the push's pr-changes run ([#3267](https://github.com/KinjiKawaguchi/agency/issues/3267)) ([ca42a42](https://github.com/KinjiKawaguchi/agency/commit/ca42a42fe2b197a23871be50649d77b4769b5105)), closes [#3265](https://github.com/KinjiKawaguchi/agency/issues/3265)
+* **node:** a root's node applies a unit change with no root entry ([#3261](https://github.com/KinjiKawaguchi/agency/issues/3261)) ([3312a50](https://github.com/KinjiKawaguchi/agency/commit/3312a50ef10632c44fde857a475f46758d72e9b9)), closes [#3226](https://github.com/KinjiKawaguchi/agency/issues/3226)
+* **node:** serve a team only while the definition places it here ([#3044](https://github.com/KinjiKawaguchi/agency/issues/3044)) ([843d5e8](https://github.com/KinjiKawaguchi/agency/commit/843d5e8d53b734c574cf30339d511cd3f8864365))
+* **node:** talk-check names the app on this machine when no phone can reach the node ([#3248](https://github.com/KinjiKawaguchi/agency/issues/3248)) ([cd821ab](https://github.com/KinjiKawaguchi/agency/commit/cd821ab79aa9d288fee77bb30a2a2554ce9673e8))
+* **node:** the claim links and the guest records are read whole ([#3187](https://github.com/KinjiKawaguchi/agency/issues/3187)) ([e977f3c](https://github.com/KinjiKawaguchi/agency/commit/e977f3c1a7f1e09b514a1599b1d9c337f4d2f71e))
+* **node:** the history of an org's versions is read whole ([#3235](https://github.com/KinjiKawaguchi/agency/issues/3235)) ([1e7816c](https://github.com/KinjiKawaguchi/agency/commit/1e7816c52dbe83ee8a6cc556c93b9d1dc09b09b1))
+* **node:** the invites and a guest's notified list are read whole ([#3283](https://github.com/KinjiKawaguchi/agency/issues/3283)) ([4218cf9](https://github.com/KinjiKawaguchi/agency/commit/4218cf9881564a2a520df3976700669900bc0309))
+* **web:** say why the box to decide cannot send ([#3201](https://github.com/KinjiKawaguchi/agency/issues/3201)) ([63ac654](https://github.com/KinjiKawaguchi/agency/commit/63ac65405dcb8fa54d4be26ddbf21ce98b075a81))
+* **web:** the target and talk-custody sheets say a failed write in our words ([#3206](https://github.com/KinjiKawaguchi/agency/issues/3206)) ([e77fed7](https://github.com/KinjiKawaguchi/agency/commit/e77fed779f8bb9c3f7693e752be70c1f46a525cc)), closes [#1949](https://github.com/KinjiKawaguchi/agency/issues/1949)
+
+
+### Refactoring
+
+* **apple:** remove the costs page from the organization entry ([#3208](https://github.com/KinjiKawaguchi/agency/issues/3208)) ([53694c6](https://github.com/KinjiKawaguchi/agency/commit/53694c61dffecf2d7d962c631f5837d782e1e22a))
+* **apple:** remove the model code and words of the removed old screens ([#3276](https://github.com/KinjiKawaguchi/agency/issues/3276)) ([64e8ecf](https://github.com/KinjiKawaguchi/agency/commit/64e8ecfe2c4df09a87dc6bd8df800e7dcc7fccb7))
+* **proto:** a new refusal code needs no hand-kept number or second list ([#3228](https://github.com/KinjiKawaguchi/agency/issues/3228)) ([bb52cd3](https://github.com/KinjiKawaguchi/agency/commit/bb52cd3194089aace5418eb1fb638f822598d9bf))
+
+
+### Documentation
+
+* **protocol:** the root resets the devices of a person who lost them ([#3236](https://github.com/KinjiKawaguchi/agency/issues/3236)) ([5c544bb](https://github.com/KinjiKawaguchi/agency/commit/5c544bbf72eba70a004773a118bc079c0b28db02))
+
 ## [0.11.0](https://github.com/KinjiKawaguchi/agency/compare/v0.10.0...v0.11.0) (2026-12-07)
 
 
