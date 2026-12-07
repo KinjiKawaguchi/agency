@@ -202,14 +202,16 @@ impl InboxView {
     /// The sheet is open only over a box that is still being written: a box held, sent or gone closes it, and the
     /// note on the page is what is left to read.
     pub(super) fn settle_sheet(&mut self, window: &mut Window) {
+        let is_columned = window.viewport_size().width >= super::item::COLUMNED;
         let stage = self
             .inbox
             .selected()
             .and_then(|row| self.decisions.get(&row.key))
             .map(Deciding::stage);
-        let settled = match (self.sheet, stage) {
-            (_, Some(Stage::Confirming(_))) => Some(Sheet::Confirm),
-            (Some(Sheet::Decide), Some(Stage::Reviewing { .. })) => Some(Sheet::Decide),
+        let holds_decide = self.sheet == Some(Sheet::Decide) && !is_columned;
+        let settled = match stage {
+            Some(Stage::Confirming(_)) => Some(Sheet::Confirm),
+            Some(Stage::Reviewing { .. }) if holds_decide => Some(Sheet::Decide),
             _ => None,
         };
         if settled == Some(Sheet::Confirm) && self.sheet != settled {

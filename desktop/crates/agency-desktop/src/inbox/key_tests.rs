@@ -142,7 +142,7 @@ fn below_the_wide_width_a_step_opens_the_request_in_the_lists_place(cx: &mut Tes
 #[gpui::test]
 fn the_wide_layout_holds_up_to_the_widest_capture(cx: &mut TestAppContext) {
     let app = start(cx, Words::English, mixed());
-    for (width, item) in [(1000., 660.), (1560., 860.)] {
+    for (width, item) in [(1000., 660.), (1560., 1200.)] {
         app.visual.simulate_resize(size(px(width), px(820.)));
         app.visual.run_until_parked();
         let bounds = app
@@ -152,7 +152,7 @@ fn the_wide_layout_holds_up_to_the_widest_capture(cx: &mut TestAppContext) {
         assert_eq!(
             bounds.size.width,
             px(item),
-            "at {width} px: a 340 px list in a page at most 1200 px wide"
+            "at {width} px: a list beside the item, in a page at most 1760 px wide from 1400 px"
         );
     }
 }

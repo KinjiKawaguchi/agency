@@ -1,6 +1,8 @@
 //! The production inbox list. The view holds the app-owned state, the words and the retained search input;
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
+#[cfg(test)]
+mod column_tests;
 mod confirm;
 #[cfg(test)]
 mod confirm_tests;
@@ -388,6 +390,7 @@ impl Render for InboxView {
     /// list's place, with the way back.
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_wide = window.viewport_size().width >= item::WIDE;
+        let is_columned = window.viewport_size().width >= item::COLUMNED;
         let shows_item = !is_wide && self.opened.is_shown && self.inbox.selected().is_some();
         self.settle_sheet(window);
         self.keep_focus(is_wide, shows_item, window);
@@ -410,10 +413,10 @@ impl Render for InboxView {
                     .flex()
                     .h_full()
                     .w_full()
-                    .max_w(px(1200.))
+                    .max_w(if is_columned { px(1760.) } else { px(1200.) })
                     .child(
                         self.list_pane(cx)
-                            .w(px(340.))
+                            .w(if is_columned { px(360.) } else { px(340.) })
                             .flex_none()
                             .border_r_1()
                             .border_color(cx.theme().border),
@@ -424,7 +427,7 @@ impl Render for InboxView {
                             .flex_1()
                             .min_w_0()
                             .h_full()
-                            .child(self.item_pane(false, cx)),
+                            .child(self.item_pane(false, is_columned, cx)),
                     ),
             )
         } else if shows_item {
@@ -434,7 +437,7 @@ impl Render for InboxView {
                     .h_full()
                     .w_full()
                     .max_w(px(720.))
-                    .child(self.item_pane(true, cx)),
+                    .child(self.item_pane(true, false, cx)),
             )
         } else {
             page.child(self.list_pane(cx).w_full().max_w(px(720.)))

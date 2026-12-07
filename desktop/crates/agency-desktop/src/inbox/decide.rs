@@ -33,9 +33,14 @@ impl InboxView {
     pub(super) fn decide_box(
         &self,
         detail: &RequestDetail<'_>,
+        is_columned: bool,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let deciding = self.decisions.get(&detail.row.key)?;
+        if self.sheet.is_some() && is_columned {
+            // The column keeps its place behind the confirmation; the posts do not move.
+            return Some(div());
+        }
         if self.sheet.is_some() {
             // The sheet holds the box, and one note is drawn once: the page keeps the box's place.
             let height = self
