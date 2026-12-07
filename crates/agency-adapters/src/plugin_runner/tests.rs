@@ -675,8 +675,8 @@ fn within<T: Send + 'static>(
 fn a_timed_out_command_is_reaped_before_the_call_returns() {
     let bench = Arc::new(bench());
     // The process the node started, which writes its number: on Linux the reaper (the command's parent), which the
-    // command stops at once, so that only the node's KILL after the reaper's grace ends it; elsewhere the command,
-    // which ignores TERM, so that only the group's KILL ends it.
+    // command stops, so that only the node's KILL after the reaper's grace ends it; elsewhere the command, which
+    // ignores TERM, so that only the group's KILL ends it.
     #[cfg(target_os = "linux")]
     let script = "echo $PPID > started\nkill -STOP $PPID\nexec sleep 30\n";
     #[cfg(not(target_os = "linux"))]

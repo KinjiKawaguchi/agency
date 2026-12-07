@@ -55,10 +55,9 @@ TakeSlot(c) ==
     /\ pc' = [pc EXCEPT ![c] = "running"]
     /\ UNCHANGED turn
 
-(* The deadline of `process::call` is a timer on the thread that runs the call, so it fires only while nothing      *)
-(* holds that thread: the spawn returns before the command runs (the reaper closes the spawn's report of the exec   *)
-(* before it starts the command, reaper.rs), so a command that stops the reaper at once cannot hold it, and End is  *)
-(* always a step.                                                                                                   *)
+(* The deadline of `process::call` is a timer on the thread that runs the call, so End is a step as long as nothing *)
+(* holds that thread: the spawn returns before the command runs, whatever the command does (the reaper closes its   *)
+(* copy of the spawn's report of the exec before it starts the command, reaper.rs).                                 *)
 End(c) ==
     /\ pc[c] = "running"
     /\ pc' = [pc EXCEPT ![c] = "ending"]

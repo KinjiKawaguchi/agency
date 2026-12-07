@@ -31,7 +31,7 @@
   },
   {
     "invariant": "NeverStuck",
-    "break": "a call whose command stops the reaper never ends: the spawn holds the thread its deadline runs on",
+    "break": "a call never ends: its deadline does not run",
     "edits": [
       [
         "End(c) ==\n    /\\ pc[c] = \"running\"\n",

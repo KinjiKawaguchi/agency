@@ -6,11 +6,10 @@
 //! exited 0.
 //!
 //! The reaper runs between fork and exec of the node's process, so it makes only system calls and allocates nothing.
-//! It closes every descriptor but the standard three before it starts the command, among them the one through which the
-//! node's spawn learns that the exec was made: the spawn waits, on the thread that also runs the call's deadline, until
-//! every copy of it is closed, so a command that stopped the reaper first (`kill -STOP $PPID`) would hold the spawn and
-//! the deadline with it. It closes the standard three once the command has started, so that the command's output ends
-//! when the command's processes have ended.
+//! It closes every descriptor but the standard three before it starts the command, among them its copy of the one
+//! through which the node's spawn learns that the exec was made, so that the spawn returns whatever the command then
+//! does and the call's deadline runs on its thread. It closes the standard three once the command has started, so that
+//! the command's output ends when the command's processes have ended.
 //! Where the reaper cannot be made (no subreaper, no list of a process's children), the command is not run.
 use std::io;
 use std::time::Duration;
