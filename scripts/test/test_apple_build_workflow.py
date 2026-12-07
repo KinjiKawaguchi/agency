@@ -11,6 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 ACTION = ROOT / '.github' / 'actions' / 'build-apple-app' / 'action.yml'
+SELECT = ROOT / '.github' / 'actions' / 'select-xcode' / 'action.yml'
 
 
 def load(name: str) -> dict:
@@ -40,30 +41,36 @@ class AppleBuildWorkflow(unittest.TestCase):
         (entry,) = on['schedule']
         self.assertRegex(entry['cron'], r'^\d+ \d+ \* \* \*$', 'once a day')
 
-    def test_a_call_from_pr_yml_builds_on_macos_15_and_a_night_or_a_run_by_hand_on_the_newest_image(self) -> None:
+    def test_a_call_from_pr_yml_builds_on_macos_15_and_a_night_or_a_run_by_hand_on_the_newest_image_and_the_image_of_xcode_27(self) -> None:
         on = triggers(self.document)
         self.assertEqual(on['workflow_call']['inputs']['runner']['default'], 'macos-15')
         self.assertEqual(on['workflow_dispatch']['inputs']['runner']['default'], 'macos-latest')
         self.assertEqual(self.jobs['build']['runs-on'], 'macos-15')
         self.assertEqual(self.jobs['build-latest']['runs-on'], 'macos-latest')
-        cases = {('pull_request', 'macos-15'): (True, False), ('workflow_dispatch', 'macos-15'): (True, False),
-                 ('workflow_dispatch', 'macos-latest'): (False, True), ('schedule', None): (False, True)}
-        for (event, runner), (on_15, on_latest) in cases.items():
+        self.assertEqual(self.jobs['build-xcode-27']['runs-on'], 'xcode-27')
+        self.assertEqual(on['workflow_dispatch']['inputs']['runner']['options'], ['macos-latest', 'macos-15', 'xcode-27'])
+        cases = {('pull_request', 'macos-15'): (True, False, False), ('workflow_dispatch', 'macos-15'): (True, False, False),
+                 ('workflow_dispatch', 'macos-latest'): (False, True, False), ('workflow_dispatch', 'xcode-27'): (False, False, True),
+                 ('schedule', None): (False, True, True)}
+        for (event, runner), (on_15, on_latest, on_27) in cases.items():
             with self.subTest(event=event, runner=runner):
                 self.assertEqual(evaluate(self.jobs['build']['if'], event, runner), on_15)
                 self.assertEqual(evaluate(self.jobs['build-latest']['if'], event, runner), on_latest)
+                self.assertEqual(evaluate(self.jobs['build-xcode-27']['if'], event, runner), on_27)
 
     def test_runners_are_literal_labels_so_that_no_job_counts_as_one_that_may_run_self_hosted(self) -> None:
         for job in self.jobs.values():
-            self.assertRegex(job['runs-on'], r'^macos-[a-z0-9.-]+$')
+            self.assertRegex(job['runs-on'], r'^(macos|xcode)-[a-z0-9.-]+$')
 
     def test_both_apps_are_built_on_their_own_legs_and_one_leg_does_not_stop_the_other(self) -> None:
-        for job in self.jobs.values():
+        self.assertEqual(sorted(self.jobs), ['build', 'build-latest', 'build-xcode-27'])
+        for name, job in self.jobs.items():
             self.assertEqual(job['strategy']['matrix'], {'app': ['ios', 'mac']})
             self.assertIs(job['strategy']['fail-fast'], False)
             action = job['steps'][1]
             self.assertEqual(action['uses'], './.github/actions/build-apple-app')
-            self.assertEqual(action['with'], {'app': '${{ matrix.app }}'})
+            expected = {'app': '${{ matrix.app }}', **({'xcode': '27'} if name == 'build-xcode-27' else {})}
+            self.assertEqual(action['with'], expected, 'the image of Xcode 27 builds with Xcode 27 and the others with the default series')
 
     def test_each_job_has_a_time_limit_reads_the_repository_only_and_keeps_no_credentials(self) -> None:
         self.assertEqual(self.document['permissions'], {'contents': 'read'})
@@ -99,23 +106,77 @@ class BuildAppleAppAction(unittest.TestCase):
         self.assertNotIn('-allowProvisioningUpdates', build)
         self.assertEqual(self.steps['Generate the project']['run'], 'xcodegen generate --quiet')
         self.assertEqual(self.steps['Generate the project']['working-directory'], 'apple')
-        self.assertLess(self.names.index('Choose the newest Xcode 26'), self.names.index('Generate the project'))
+        self.assertLess(self.names.index('Select the Xcode'), self.names.index('Generate the project'))
         self.assertLess(self.names.index('Generate the project'), self.names.index('Build'))
 
     def test_a_failed_build_prints_its_errors_between_stop_commands_and_fails_the_job(self) -> None:
         build = self.steps['Build']['run']
+        build = build[build.index('else'):]
         self.assertLess(build.index('echo "::stop-commands::$token"'), build.index("grep -E 'error:'"))
         self.assertLess(build.index("grep -E 'error:'"), build.index('echo "::$token::"'))
         self.assertLess(build.index('echo "::$token::"'), build.rindex('exit 1'))
 
-    def test_an_image_with_no_xcode_26_fails_and_does_not_build_with_what_is_selected(self) -> None:
-        script = self.steps['Choose the newest Xcode 26']['run']
-        self.assertIn('/Applications/Xcode_26*.app', script)
-        self.assertRegex(script, r'\[ -n "\$xcode" \] \|\| \{[^}]*exit 1')
+    def test_the_series_is_handed_to_the_selection_and_defaults_to_26(self) -> None:
+        document = yaml.safe_load(ACTION.read_text())
+        self.assertEqual(document['inputs']['xcode']['default'], '26')
+        step = self.steps['Select the Xcode']
+        self.assertEqual(step['uses'], './.github/actions/select-xcode')
+        self.assertEqual(step['with'], {'series': '${{ inputs.xcode }}'})
+
+    def test_a_good_build_writes_its_warnings_to_the_summary_and_the_log_between_stop_commands(self) -> None:
+        build = self.steps['Build']['run']
+        self.assertLess(build.index('tail -n 3 "$log"'), build.index('>> "$GITHUB_STEP_SUMMARY"'))
+        self.assertLess(build.index('>> "$GITHUB_STEP_SUMMARY"'), build.index('else'))
+        self.assertIn("grep -E ' warning: ' \"$log\"", build)
+        good = build[:build.index('else')]
+        self.assertLess(good.index('echo "::stop-commands::$token"'), good.rindex('echo "$warnings"'))
+        self.assertLess(good.rindex('echo "$warnings"'), good.index('echo "::$token::"'))
 
     def test_every_step_names_its_shell(self) -> None:
         for name, step in self.steps.items():
-            self.assertEqual(step['shell'], 'bash', name)
+            if 'uses' not in step:
+                self.assertEqual(step['shell'], 'bash', name)
+
+
+class SelectXcodeAction(unittest.TestCase):
+    def setUp(self) -> None:
+        document = yaml.safe_load(SELECT.read_text())
+        self.step = document['runs']['steps'][0]
+        self.document = document
+
+    def test_an_image_with_no_xcode_of_the_series_fails_and_does_not_build_with_what_is_selected(self) -> None:
+        self.assertEqual(self.step['env'], {'SERIES': '${{ inputs.series }}'})
+        self.assertIn('/Applications/Xcode_${SERIES}"*.app', self.step['run'])
+        self.assertRegex(self.step['run'], r'\[ -n "\$xcode" \] \|\| \{[^}]*exit 1')
+        self.assertRegex(self.step['run'], r'case "\$SERIES" in 26\|27\) ;; \*\) .*exit 1 ;; esac', 'a series that is not named stops the job')
+        self.assertEqual(self.step['shell'], 'bash')
+
+
+class PackageOnXcode27(unittest.TestCase):
+    """The package's optimized tests on a Mac with Xcode 27 are a job of apple-optimized.yml, which no pull request runs."""
+
+    def setUp(self) -> None:
+        self.job = load('apple-optimized.yml')['jobs']['optimized-xcode-27']
+
+    def test_it_runs_each_night_and_by_hand_but_not_after_a_push_on_the_image_of_xcode_27_with_xcode_27_selected_first(self) -> None:
+        self.assertEqual(self.job['runs-on'], 'xcode-27')
+        for event in ('schedule', 'workflow_dispatch'):
+            self.assertEqual(evaluate(self.job['if'], event, None), True, event)
+        self.assertEqual(evaluate(self.job['if'], 'push', None), False, 'a Mac minute costs more than a Linux one, and a push to main has the Linux job')
+        self.assertEqual(self.job['steps'][1], {'uses': './.github/actions/select-xcode', 'with': {'series': '27'}})
+
+    def test_it_runs_the_optimized_command_and_prints_the_log_between_stop_commands(self) -> None:
+        step = self.job['steps'][2]
+        self.assertEqual(step['working-directory'], 'apple/AgencyKit')
+        run = step['run']
+        self.assertIn('swift test -c release -Xswiftc -enable-testing', run)
+        self.assertLess(run.index('echo "::stop-commands::$token"'), run.index('tail -n 30 "$log"'))
+        self.assertLess(run.index('tail -n 30 "$log"'), run.index('echo "::$token::"'))
+        self.assertLess(run.index('echo "::$token::"'), run.index('exit "$status"'), 'the job fails with the status of the tests')
+
+    def test_the_label_is_known_to_actionlint(self) -> None:
+        text = (ROOT / '.github' / 'actionlint.yaml').read_text()
+        self.assertIn('- xcode-27', text)
 
 
 class PrYmlAppleBuild(unittest.TestCase):

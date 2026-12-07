@@ -200,12 +200,12 @@ class WhichJobsAreJudged(unittest.TestCase):
         return bool(one('schedule', {'runs-on': runs_on, 'steps': [], 'permissions': {}, **more}))
 
     def test_literal_hosted_labels_are_not_judged(self) -> None:
-        for label in ('ubuntu-latest', 'ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2022', 'macos-14', 'macos-latest', 'UBUNTU-LATEST', ['ubuntu-latest'], ['ubuntu-24.04', 'ubuntu-latest']):
+        for label in ('ubuntu-latest', 'ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2022', 'macos-14', 'macos-latest', 'xcode-27', 'xcode-27-xlarge', 'UBUNTU-LATEST', ['ubuntu-latest'], ['ubuntu-24.04', 'ubuntu-latest']):
             self.assertFalse(self.judged(label), label)
 
     def test_every_other_label_is_judged(self) -> None:
         for label in ('self-hosted', ['Linux', 'X64'], ['self-hosted', 'Linux', 'X64'], 'freccia-linux', 'Freccia-Linux', 'FRECCIA-LINUX', ['ubuntu-latest', 'self-hosted'],
-                      'linux', 'custom', 'ubuntu', 'ubuntu-', '', '${{ vars.LINUX_RUNNER }}', '${{ inputs.runner }}', '${{ matrix }}', 'ubuntu-latest ', {'group': 'x'},
+                      'linux', 'custom', 'ubuntu', 'ubuntu-', 'xcode', 'xcode-', '', '${{ vars.LINUX_RUNNER }}', '${{ inputs.runner }}', '${{ matrix }}', 'ubuntu-latest ', {'group': 'x'},
                       {'group': 'x', 'labels': ['ubuntu-latest']}, 5, None, ['ubuntu-latest', 5]):
             self.assertTrue(self.judged(label), label)
 

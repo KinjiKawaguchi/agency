@@ -5,7 +5,8 @@ name: apple-build
 # simulator (iPhone) and for the Mac, and runs no test (the steps are .github/actions/build-apple-app).
 # A pull request runs it through pr.yml (`area-apple-build`) when a file that the apps are built from changes (`apple/` but its tests, scripts, release files and notes: the
 # picker's rules), on `macos-15`, whose queue is the short one. `pr-result` judges it. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
-# to show what a newer SDK says before a release. Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
+# to show what a newer SDK says before a release, and on `xcode-27`, GitHub's image of Xcode 27 (the iOS 27 and macOS 27 SDKs, which App Store Connect asks for from April 2027,
+# agency#248), whose warnings each build writes to the log and the run's summary (the package's tests on that image are `optimized-xcode-27` of apple-optimized.yml). Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
 # The two runners are two jobs, each with a literal label, since a label held in an input would make the job count as one that may run self-hosted (docs/ci-runners.md).
 on:
   workflow_call:
@@ -19,7 +20,7 @@ on:
       runner:
         description: The runner label.
         type: choice
-        options: [macos-latest, macos-15]
+        options: [macos-latest, macos-15, xcode-27]
         default: macos-latest
   schedule:
     - cron: '41 18 * * *'
@@ -61,3 +62,21 @@ jobs:
       - uses: ./.github/actions/build-apple-app
         with:
           app: ${{ matrix.app }}
+
+  # The image of Xcode 27: each night, and a run by hand that asks for it. The deployment targets stay as they are, so it builds what the iOS 27 and macOS 27 SDKs say of the same code.
+  build-xcode-27:
+    if: github.event_name == 'schedule' || inputs.runner == 'xcode-27'
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [ios, mac]
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-apple-app
+        with:
+          app: ${{ matrix.app }}
+          xcode: '27'
