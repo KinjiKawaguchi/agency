@@ -125,7 +125,7 @@ async fn a_member_drops_the_replica_of_a_removed_team() {
     orgs::add_team(&alice.node, &id("acme"), place("web", &alice.url())).unwrap();
     let bob = joined_bob(&alice).await;
     refresh(&bob.node).await.unwrap();
-    let replica = |team: &str| bob.node.store().load_replica(&id("acme"), &id(team));
+    let replica = |team: &str| bob.node.store().load_replica(&id("acme"), &id(team)).unwrap();
     assert!(replica("app").is_some() && replica("web").is_some());
 
     unhost(&alice, "web");

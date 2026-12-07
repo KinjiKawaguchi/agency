@@ -394,7 +394,9 @@ pub trait ClientsSeenStore {
 }
 
 pub trait ReplicaStore {
-    fn load_replica(&self, org: &Id, team: &Id) -> Option<Replica>;
+    /// What this node last read of a team on another node: none when it has read none, and an error when the file is
+    /// there and cannot be read, so that a replica that cannot be read is never taken for one that was never made.
+    fn load_replica(&self, org: &Id, team: &Id) -> Result<Option<Replica>>;
     fn save_replica(&self, org: &Id, team: &Id, replica: &Replica) -> Result<()>;
     /// Removes a team's replica. A replica that is not there is not an error.
     fn delete_replica(&self, org: &Id, team: &Id) -> Result<()>;

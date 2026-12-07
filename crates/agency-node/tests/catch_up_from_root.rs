@@ -86,7 +86,7 @@ async fn member_nodes_that_missed_versions_take_the_one_that_places_their_teams(
         let replica = alice
             .node
             .store()
-            .load_replica(&id("beta"), &id(&format!("t{index}")))
+            .load_replica(&id("beta"), &id(&format!("t{index}"))).unwrap()
             .unwrap();
         assert!(replica.error.is_none(), "t{index}: {:?}", replica.error);
         assert!(replica.view.is_some(), "t{index} was read");

@@ -249,14 +249,14 @@ async fn a_node_that_is_an_account_only_hosting_teams_does_not_read_the_teams_on
 
     agency_core::views::refresh_now(&carol.node).await.unwrap();
     assert!(
-        carol.node.store().load_replica(&org, &team).is_some(),
+        carol.node.store().load_replica(&org, &team).unwrap().is_some(),
         "a person's node reads the team on another node"
     );
 
     // The node account's reads would be refused, so its node does not make them, and keeps no failing replica.
     let _ = agency_core::views::refresh_now(&bob.node).await;
     assert!(
-        bob.node.store().load_replica(&org, &team).is_none(),
+        bob.node.store().load_replica(&org, &team).unwrap().is_none(),
         "an account that only hosts teams reads no team's view"
     );
     assert_eq!(

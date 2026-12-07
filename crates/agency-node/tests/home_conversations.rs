@@ -222,7 +222,7 @@ async fn a_team_node_that_names_another_teams_agent_as_its_own_gets_no_label() {
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),

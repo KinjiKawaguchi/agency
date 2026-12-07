@@ -47,7 +47,7 @@ async fn replica_error(alice: &Running, team: &str) -> (Option<String>, Option<R
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id(team))
+        .load_replica(&id("acme"), &id(team)).unwrap()
         .unwrap();
     (replica.error, replica.error_code)
 }
@@ -105,7 +105,7 @@ async fn the_client_api_gives_the_code_beside_the_error_of_a_replica() {
     let mut kept = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("gone"))
+        .load_replica(&id("acme"), &id("gone")).unwrap()
         .unwrap();
     kept.view = Some(agency_proto::TeamView {
         team: id("gone"),

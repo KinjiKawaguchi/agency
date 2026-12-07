@@ -32,7 +32,7 @@ fn failures(alice: &Running, team: &str) -> u32 {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id(team))
+        .load_replica(&id("acme"), &id(team)).unwrap()
         .map_or(0, |replica| replica.failures)
 }
 
@@ -47,7 +47,7 @@ async fn a_node_that_does_not_answer_is_read_less_and_less_often() {
         let replica = alice
             .node
             .store()
-            .load_replica(&id("acme"), &id("gone"))
+            .load_replica(&id("acme"), &id("gone")).unwrap()
             .unwrap();
         if tried_at.last() != Some(&replica.tried_at) {
             tried_at.push(replica.tried_at.clone());
@@ -91,7 +91,7 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
     let down = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("b0"))
+        .load_replica(&id("acme"), &id("b0")).unwrap()
         .unwrap();
     assert_eq!(
         down.error_code,
@@ -116,7 +116,7 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
     let up = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("b0"))
+        .load_replica(&id("acme"), &id("b0")).unwrap()
         .unwrap();
     assert_eq!(
         (up.error, up.error_code),
@@ -157,7 +157,7 @@ fn tried_at(alice: &Running, team: &str) -> String {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id(team))
+        .load_replica(&id("acme"), &id(team)).unwrap()
         .map(|replica| replica.tried_at)
         .unwrap()
 }
@@ -167,7 +167,7 @@ fn kept(alice: &Running, team: &str) -> String {
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id(team))
+        .load_replica(&id("acme"), &id(team)).unwrap()
         .unwrap();
     serde_json::to_string(&replica).unwrap()
 }
@@ -200,7 +200,7 @@ async fn an_outbox_delivery_to_a_node_that_is_back_has_its_teams_read_at_the_nex
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("b0"))
+        .load_replica(&id("acme"), &id("b0")).unwrap()
         .unwrap();
     assert_eq!(
         replica.error, None,

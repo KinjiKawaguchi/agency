@@ -66,7 +66,7 @@ async fn an_agent_of_a_team_elsewhere_is_named_by_its_node_and_only_as_this_node
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert_eq!(
         replica.agent_parties.len(),
@@ -123,7 +123,7 @@ async fn a_view_answer_naming_more_than_two_hundred_agent_parties_is_not_kept() 
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert!(
         replica.view.is_none() && replica.error.is_some(),
@@ -163,7 +163,7 @@ async fn a_team_node_that_names_another_team_s_agent_as_its_own_is_not_believed(
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap();
     assert!(
         replica
