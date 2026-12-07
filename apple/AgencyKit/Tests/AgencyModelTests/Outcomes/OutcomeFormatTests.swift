@@ -34,15 +34,17 @@ struct OutcomeFormatTests {
 
     @Test("a change has its sign, a percent's in points, and no change is 0")
     func change() {
+        #expect(OutcomeFormat.change(0.004, unit: .percent) == "0ポイント", "a change written as nothing has no sign")
+        #expect(OutcomeFormat.change(-0.004, unit: .money(currency: "JPY")) == "￥0")
         #expect(OutcomeFormat.change(4, unit: .percent) == "+4ポイント")
-        #expect(OutcomeFormat.change(-1.5, unit: .percent) == "-1.5ポイント")
+        #expect(OutcomeFormat.change(-1.5, unit: .percent) == "\u{2212}1.5ポイント")
         #expect(OutcomeFormat.change(150_000, unit: .money(currency: "JPY")).hasPrefix("+"))
-        #expect(OutcomeFormat.change(-150_000, unit: .money(currency: "JPY")).hasPrefix("-"))
+        #expect(OutcomeFormat.change(-150_000, unit: .money(currency: "JPY")).hasPrefix("\u{2212}"))
         #expect(OutcomeFormat.change(500, unit: .count) == "+500")
-        #expect(OutcomeFormat.change(-0.5, unit: .ratio) == "-0.5×")
+        #expect(OutcomeFormat.change(-0.5, unit: .ratio) == "\u{2212}0.5×")
         #expect(OutcomeFormat.change(3600, unit: .seconds) == "+" + DurationFormat.text(3600))
-        #expect(OutcomeFormat.change(-3600, unit: .seconds) == "-" + DurationFormat.text(3600))
-        #expect(OutcomeFormat.change(0, unit: .percent) == "0%")
+        #expect(OutcomeFormat.change(-3600, unit: .seconds) == "\u{2212}" + DurationFormat.text(3600))
+        #expect(OutcomeFormat.change(0, unit: .percent) == "0ポイント")
     }
 
     @Test("a written number is nothing when it has no digit but 0")
