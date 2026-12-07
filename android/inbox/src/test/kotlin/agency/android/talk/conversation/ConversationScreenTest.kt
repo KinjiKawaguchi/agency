@@ -1,5 +1,6 @@
 package agency.android.talk.conversation
 
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.inbox.InboxTheme
 import agency.android.talk.TalkWords
@@ -33,15 +34,15 @@ class ConversationScreenTest {
         compose.setContent { InboxTheme { ConversationScreen(state, {}, {}, {}) } }
         compose.onNodeWithText(words.text("reading")).assertExists()
         compose.onNodeWithText(words.text("nothingWritten")).assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(conversation = answer.copy(entries = emptyList(), readAt = null), reading = false) }
+        compose.runOnIdle { state = state.copy(read = Reading.Complete(answer.copy(entries = emptyList(), readAt = null))) }
         compose.onNodeWithText(words.text("reading")).assertExists()
         compose.onNodeWithText(words.text("nothingWritten")).assertDoesNotExist()
-        compose.runOnIdle { state = state.copy(conversation = answer.copy(entries = emptyList())) }
+        compose.runOnIdle { state = state.copy(read = Reading.Complete(answer.copy(entries = emptyList()))) }
         compose.onNodeWithText(words.text("nothingWritten")).assertExists()
     }
 
     @Test fun `authored text stays plain and held text is replaced by the app mark`() {
-        show(ConversationState(conversation = answer, reading = false))
+        show(ConversationState(read = Reading.Complete(answer)))
         compose.onNodeWithText("<b>My words</b>").assertExists()
         compose.onNodeWithText("A reply").assertExists()
         compose.onNodeWithText("must not appear").assertDoesNotExist()
@@ -57,7 +58,7 @@ class ConversationScreenTest {
         var active by mutableStateOf(true)
         var seen = emptySet<String>()
         compose.setContent { InboxTheme { ConversationScreen(
-            ConversationState(conversation = answer.copy(entries = long), reading = false), {}, {},
+            ConversationState(read = Reading.Complete(answer.copy(entries = long))), {}, {},
             { seen = it }, active = active, scrollToEnd = false) } }
         compose.waitForIdle()
         compose.runOnIdle { assertTrue(seen.isNotEmpty()); assertFalse("r14" in seen); assertFalse("r1" in seen) }
@@ -68,20 +69,28 @@ class ConversationScreenTest {
         compose.runOnIdle { assertTrue(seen.isEmpty()) }
     }
 
+    @Test fun `a first read that failed says so and never claims an empty conversation`() {
+        show(ConversationState(read = Reading.Unreadable(listOf(agency.android.client.reading.Failure("READ"))),
+            problem = ConversationProblem.READ))
+        compose.onNodeWithText(words.text("readFailed")).assertExists()
+        compose.onNodeWithText(words.text("nothingWritten")).assertDoesNotExist()
+        compose.onNodeWithText(words.text("reading")).assertDoesNotExist()
+    }
+
     @Test fun `reread failure retains entries and uses the shared last read sentence`() {
-        show(ConversationState(conversation = answer, reading = false, problem = ConversationProblem.READ))
+        show(ConversationState(read = Reading.Complete(answer), problem = ConversationProblem.READ))
         compose.onNodeWithText(words.text("conversation.readFailed")).assertExists()
         compose.onNodeWithText("A reply").assertExists()
         compose.onNodeWithContentDescription(words.text("retry")).assertIsEnabled()
     }
 
     @Test fun `not found has no entries and earlier reveals the folded rows`() {
-        var state by mutableStateOf(ConversationState(reading = false, problem = ConversationProblem.NOT_FOUND))
+        var state by mutableStateOf(ConversationState(read = Reading.Unreadable(listOf(agency.android.client.reading.Failure("NOT_FOUND"))), problem = ConversationProblem.NOT_FOUND))
         compose.setContent { InboxTheme { ConversationScreen(state, {}, {}, {}, scrollToEnd = false) } }
         compose.onNodeWithText(words.text("notFound")).assertExists()
         compose.onNodeWithTag("talk-thread").assertDoesNotExist()
         compose.runOnIdle { state = state.copy(problem = null,
-            conversation = answer.copy(entries = (1..10).map { entries[1].copy(id = "r$it", text = "Reply $it") })) }
+            read = Reading.Complete(answer.copy(entries = (1..10).map { entries[1].copy(id = "r$it", text = "Reply $it") }))) }
         compose.onNodeWithTag("talk-entry-r1").assertDoesNotExist()
         compose.onNodeWithText(words.text("toFirst")).performClick()
         compose.onNodeWithTag("talk-entry-r1").assertIsDisplayed()

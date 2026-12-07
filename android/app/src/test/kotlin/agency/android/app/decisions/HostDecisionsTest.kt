@@ -62,7 +62,7 @@ class HostDecisionsTest {
             }, { f.current = false; jobs.cancel(); leaves++ })
             guard.request(); runCurrent()
             assertEquals(0, leaves); assertTrue(f.current)
-            val shown = (guard.state.value as DisconnectPrompt.Confirm).snapshot
+            val shown = guard.state.value!!.snapshot!!
             assertEquals(1, shown.count)
             assertEquals(setOf(row.command.id), shown.ids)
             guard.confirm(); runCurrent()

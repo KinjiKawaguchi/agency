@@ -21,7 +21,7 @@ class DisconnectTalkWordsCriteriaTest {
 
     private fun exercise(ja: Boolean) {
         var snapshot by mutableStateOf(DisconnectSnapshot(emptySet(), emptySet(), emptySet()))
-        compose.setContent { InboxTheme { DisconnectDialog(DisconnectPrompt.Confirm(snapshot), {}, {}) } }
+        compose.setContent { InboxTheme { DisconnectDialog(disconnectReading(snapshot), {}, {}) } }
         for (mask in 0..7) {
             compose.runOnIdle { snapshot = DisconnectSnapshot(if (mask and 1 != 0) setOf("decision") else emptySet(),
                 if (mask and 2 != 0) setOf("message") else emptySet(), if (mask and 4 != 0) setOf("draft") else emptySet()) }

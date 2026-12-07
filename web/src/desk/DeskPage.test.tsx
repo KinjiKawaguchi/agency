@@ -318,6 +318,12 @@ describe('decision desk', () => {
     expect(await screen.findByText(/Showing a copy of this team from .*Its node could not be reached: connection refused/)).toBeInTheDocument()
   })
 
+  it('says a copy that could not be refreshed in the web’s words when the node gave a code, and not the node’s', async () => {
+    renderApp({ siteError: 'connection refused', siteErrorCode: 'refused' })
+    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node answered with an error\.$/)).toBeInTheDocument()
+    expect(screen.queryByText(/connection refused/)).not.toBeInTheDocument()
+  })
+
   it('says nothing about a copy that was refreshed fine', async () => {
     renderApp()
     await screen.findByRole('article')
