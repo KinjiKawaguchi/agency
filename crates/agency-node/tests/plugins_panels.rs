@@ -6,6 +6,7 @@
 //! and the node lists the capability `plugins`.
 mod common;
 
+use agency_core::config::PluginKeyConfig;
 use common::plugin_reads::*;
 use common::plugins::owner;
 use reqwest::Method;
@@ -244,4 +245,60 @@ async fn an_org_or_a_unit_the_node_does_not_have_is_404_and_the_node_lists_the_c
     let (_, about) = owner(&alice, Method::GET, "/api/about", None).await;
     let listed = about["capabilities"].as_array().unwrap();
     assert!(listed.contains(&json!("plugins")), "{about}");
+}
+
+const PRODUCT: &str = "/api/orgs/acme/units/product/plugins";
+
+/// What `PUT` took, as the panel of the unit's own attachment gives it back, so that a save of the 設定 sheet drops nothing.
+#[tokio::test]
+async fn the_panel_of_a_units_own_attachment_gives_back_what_put_took_and_one_above_gives_none() {
+    let (alice, _dir) = with_plugin(deps).await;
+    let body = json!({
+        "settings": { "repos": ["acme/app"] },
+        "limits": [{ "rule": "critical", "limit": "3" }],
+        "onBroken": ["mark"],
+        "everySeconds": 600
+    });
+    let own = "/api/orgs/acme/units/product/plugins/deps";
+    assert_eq!(owner(&alice, Method::PUT, own, Some(body)).await.0, 200);
+    let product = panels(&alice, PRODUCT).await;
+    assert_eq!(product.len(), 1);
+    assert_eq!(product[0]["onBroken"], json!(["mark"]));
+    assert_eq!(product[0]["limits"], json!([{ "rule": "critical", "limit": "3" }]));
+    assert_eq!(product[0]["settings"], json!({ "repos": ["acme/app"] }));
+    let below = one_panel(&alice).await;
+    assert_eq!(below["unit"], "product");
+    for member in ["onBroken", "limits", "settings"] {
+        assert!(below.get(member).is_none(), "{member} on a panel above: {below}");
+    }
+}
+
+#[tokio::test]
+async fn an_own_panel_says_none_as_empty_lists() {
+    let (alice, _dir) = with_plugin(deps).await;
+    let body = json!({ "settings": { "repos": ["acme/app"] } });
+    let path = "/api/orgs/acme/units/app/plugins/deps";
+    assert_eq!(owner(&alice, Method::PUT, path, Some(body)).await.0, 200);
+    let panel = one_panel(&alice).await;
+    assert_eq!(panel["onBroken"], json!([]));
+    assert_eq!(panel["limits"], json!([]), "no limit of the owner's");
+    assert_eq!(panel["rules"][0]["state"], "off", "no limit of the owner's and none by default");
+}
+
+#[tokio::test]
+async fn the_settings_of_a_plugin_with_keys_are_never_in_a_panel() {
+    // SAFETY: no other test of this binary reads or writes this variable, and each test sets the same value.
+    unsafe { std::env::set_var(KEY_ENV, KEY_VALUE) };
+    let keyed = |dir: &std::path::Path| {
+        let settings = serde_json::from_value(json!({ "repos": ["acme/keyed"] })).unwrap();
+        deps(dir)
+            .with_keys(vec![PluginKeyConfig::new("Token", KEY_ENV)])
+            .with_settings(settings)
+    };
+    let (alice, _dir) = with_plugin(keyed).await;
+    attach(&alice, json!({ "onBroken": ["mark"] })).await;
+    let panel = one_panel(&alice).await;
+    assert_eq!(panel["onBroken"], json!(["mark"]));
+    assert!(panel.get("settings").is_none(), "{panel}");
+    assert!(!panel.to_string().contains("acme/keyed"), "{panel}");
 }

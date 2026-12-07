@@ -17,6 +17,15 @@ describe('the panels of a unit as the page reads them', () => {
     expect(read.panels[0]?.rules[0]).toMatchObject({ kind: 'between', unit: 'furlongs', state: 'snoozing' })
   })
 
+  it('reads what the own panel gives back of the attachment, and none of it on a panel attached above', () => {
+    const panels = readUnitPlugins(sample.unit).panels
+    expect(panels[0]).toMatchObject({ onBroken: ['mark'], limits: [], settings: { url: 'https://status.example.com' } })
+    expect(panels[1]).not.toHaveProperty('onBroken')
+    expect(panels[1]).not.toHaveProperty('limits')
+    expect(panels[1]).not.toHaveProperty('settings')
+    expect(() => readUnitPlugins({ ...sample.unit, panels: [{ ...current, onBroken: 'mark' }] })).toThrow(MalformedAnswer)
+  })
+
   it('keeps a figure as the node’s text and never as a number', () => {
     expect(readUnitPlugins(sample.unit).panels[0]?.rules[0]).toMatchObject({ measure: '2.4', limit: '2' })
     expect(() => readUnitPlugins({ ...sample.unit, panels: [{ ...current, rules: [{ ...current?.rules[0], measure: 2.4 }] }] })).toThrow(MalformedAnswer)
