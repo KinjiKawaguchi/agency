@@ -103,6 +103,31 @@ class ChangesTest(unittest.TestCase):
         paths = {r.path for r in self.report(head, base=base).reversals}
         self.assertEqual(paths, {'web/new.txt', 'web/value.txt'})
 
+    def test_a_file_deleted_and_its_lines_added_to_other_files_of_the_change_is_not_a_reversal(self):
+        lines = b''.join(b'line %d of the added file\n' % number for number in range(10))
+        base = self.commit({'web/split.txt': lines})
+        head = self.commit({'web/split.txt': None, 'web/one.txt': lines[:len(lines) // 2], 'web/two.txt': b'  ' + lines[len(lines) // 2:].replace(b'\n', b'\n  ')})
+        self.assertFalse(self.report(head, base=base).failed)
+
+    def test_a_file_deleted_with_its_lines_gone_or_added_somewhere_else_unrelated_is_still_a_reversal(self):
+        lines = b''.join(b'line %d of the added file\n' % number for number in range(10))
+        base = self.commit({'web/split.txt': lines})
+        head = self.commit({'web/split.txt': None, 'web/other.txt': b'something else entirely\nand more of it\n'})
+        self.assertTrue(self.report(head, base=base).failed)
+        head = self.commit({'web/other.txt': lines[:75]})
+        self.assertTrue(self.report(head, base=base).failed, 'a third of the lines elsewhere is not a move')
+
+    def test_most_of_the_lines_elsewhere_is_a_move_even_when_a_few_were_dropped(self):
+        lines = b''.join(b'line %d of the added file\n' % number for number in range(10))
+        base = self.commit({'web/split.txt': lines})
+        head = self.commit({'web/split.txt': None, 'web/one.txt': b''.join(lines.splitlines(keepends=True)[:9])})
+        self.assertFalse(self.report(head, base=base).failed)
+
+    def test_lines_too_short_to_say_where_they_went_do_not_make_a_move(self):
+        base = self.commit({'web/brace.txt': b'}\n)\nend\n'})
+        head = self.commit({'web/brace.txt': None, 'web/other.txt': b'}\n)\nend\n'})
+        self.assertTrue(self.report(head, base=base).failed)
+
     def test_binary_restoration_is_detected_without_line_matching(self):
         base = self.commit({'web/value.txt': b'new\0binary'})
         head = self.commit({'web/value.txt': self.new})
