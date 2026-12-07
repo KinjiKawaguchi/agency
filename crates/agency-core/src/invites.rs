@@ -496,6 +496,17 @@ pub enum Joined {
     Waiting(String),
 }
 
+/// A join the root's node refused, withdrew or no longer knows leaves the trust it recorded when it was held with no
+/// copy of the org behind it: the node keeps what it trusts for an org only while it holds a copy of it or waits for a join
+/// of it, so that the org id is free for another root. A copy this node cannot read is a copy: the trust stays, and the
+/// failure is the caller's.
+fn drop_trust_without_copy(node: &Node, org: &Id) -> Result<()> {
+    if node.store().load_org(org)?.is_some() || !node.config().is_trusted(org) {
+        return Ok(());
+    }
+    node.update_config(|config| config.untrust(org))
+}
+
 /// Asks the root's node of each join that waits whether its owner signed it, and takes the version when
 /// they did. A join the root's node no longer knows (refused, or expired) is forgotten.
 pub async fn finish_joins(node: &Node) -> Result<Vec<Joined>> {
@@ -516,6 +527,7 @@ pub async fn finish_joins(node: &Node) -> Result<Vec<Joined>> {
             Ok(RootAnswer::Pending(_)) => {}
             Err(crate::ports::PeerError::Status { status: 404, .. }) => {
                 node.store().remove_waiting_join(&waiting.org)?;
+                drop_trust_without_copy(node, &waiting.org)?;
             }
             Err(_) => {}
         }
