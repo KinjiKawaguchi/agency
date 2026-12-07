@@ -50,20 +50,22 @@ beforeEach(() => {
 
 afterEach(() => {
   window.removeEventListener('error', onWindowError, true)
+  vi.useRealTimers()
   vi.restoreAllMocks()
   cleanup()
 })
 
 /** Waits until nothing shows it is busy and no new path was asked for during a short while, at most three seconds; with `wanted`, not before that path was asked for. */
+// Measured with `performance.now()`, not `Date.now()`: a test may stop the date (see below), and the waits must still end.
 async function settle(paths: ReadonlySet<string>, wanted?: string): Promise<void> {
-  const until = Date.now() + 3000
-  let quietSince = Date.now()
+  const until = performance.now() + 3000
+  let quietSince = performance.now()
   let seen = paths.size
-  while (Date.now() < until && (Date.now() - quietSince < 200 || (wanted !== undefined && !paths.has(wanted)))) {
+  while (performance.now() < until && (performance.now() - quietSince < 200 || (wanted !== undefined && !paths.has(wanted)))) {
     await new Promise((resolve) => setTimeout(resolve, 25))
     if (paths.size !== seen || document.querySelector('[aria-busy="true"]') !== null) {
       seen = paths.size
-      quietSince = Date.now()
+      quietSince = performance.now()
     }
   }
 }
@@ -191,6 +193,9 @@ export function describeScreenFuzz(part: number, parts: number): void {
         if (!outcome.value && outcome.refusal !== undefined) unreadable.push({ body, reason: outcome.refusal.message })
       }
       expect(unreadable.length, `no input of ${surface.name} was refused, so nothing was compared`).toBeGreaterThan(0)
+      // The renders compared must be of one moment: the mock's activity is made from the time (5-second buckets over the last hour), so
+      // two renders a few seconds apart, as on a loaded machine, would show different events. Only the date stops; timers run.
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
       const differences: string[] = []
       for (const address of SCREENS[surface.name] ?? []) {
         // The first render of an address loads the page's lazy parts, which a later one finds there: it is not the one to compare with.
@@ -206,6 +211,7 @@ export function describeScreenFuzz(part: number, parts: number): void {
           cleanup()
         }
       }
+      vi.useRealTimers()
       expect(differences.length === 0 ? '' : `${differences.length} unreadable answers were not told as a refused read is:\n${differences.slice(0, 5).join('\n')}`).toBe('')
     }, 600_000)
   })
