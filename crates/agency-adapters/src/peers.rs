@@ -1,4 +1,6 @@
 //! Other nodes over HTTP (`/fed/v1`). Signed reads travel in the `x-agency-*` headers.
+use crate::public_address::{direct, system_lookup, Lookup};
+use crate::web_push::network::PublicOnly;
 use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, PeerError, Peers, ViewRead};
 use agency_core::read_auth::ReadAuth;
@@ -7,6 +9,7 @@ use agency_proto::activity::Activity;
 use agency_proto::effort::Effort;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
+use agency_proto::public_address::names_a_local_place;
 use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
 use agency_proto::tickets::Tickets;
 use agency_proto::{DeviceChange, Envelope, JoinRequest, Signed, TokenUsage};
@@ -38,18 +41,58 @@ pub const TIMEOUT: Duration = Duration::from_secs(8);
 
 pub struct HttpPeers {
     http: reqwest::Client,
+    /// Whether this node connects to an origin that is not on the public internet (`federation.allowLocalOrigins`).
+    allows_local: bool,
 }
 
 impl HttpPeers {
-    pub fn new() -> reqwest::Result<Self> {
+    /// A client for other nodes. Unless `allows_local`, it connects only to public addresses: an origin that spells a
+    /// local place is refused before a request is made, and a name is refused after it is resolved when any address it
+    /// got is not public (`public_address`), through no proxy, which would resolve it again, past the check.
+    pub fn new(allows_local: bool) -> reqwest::Result<Self> {
+        Self::resolving_with(allows_local, system_lookup())
+    }
+
+    /// As `new`, resolving names with `lookup` (a stand-in in a test).
+    pub fn resolving_with(allows_local: bool, lookup: Lookup) -> reqwest::Result<Self> {
+        let builder = reqwest::Client::builder()
+            .user_agent(crate::USER_AGENT)
+            // Others choose where this node sends (team places, invite links, team domains); a
+            // redirect would send its requests, and their headers, somewhere else.
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(TIMEOUT);
+        let builder = if allows_local {
+            builder.dns_resolver(std::sync::Arc::new(AnyAddress(lookup)))
+        } else {
+            direct(builder).dns_resolver(std::sync::Arc::new(PublicOnly::new(lookup)))
+        };
         Ok(Self {
-            http: reqwest::Client::builder()
-                .user_agent(crate::USER_AGENT)
-                // Others choose where this node sends (team places, invite links, team domains); a
-                // redirect would send its requests, and their headers, somewhere else.
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(TIMEOUT)
-                .build()?,
+            http: builder.build()?,
+            allows_local,
+        })
+    }
+
+    /// The address of `path` on `node`, or why this node does not connect to `node`.
+    fn url(&self, node: &str, path: &str) -> Result<String, PeerError> {
+        if !self.allows_local && names_a_local_place(node) {
+            return Err(PeerError::Unreachable(
+                "its origin is not an address on the public internet".to_owned(),
+            ));
+        }
+        Ok(format!("{node}{path}"))
+    }
+}
+
+/// Resolves a name with `lookup` and connects to whatever it answers: a node that allows local origins.
+struct AnyAddress(Lookup);
+
+impl reqwest::dns::Resolve for AnyAddress {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let lookup = self.0.clone();
+        Box::pin(async move {
+            let addresses = lookup(name.as_str().to_owned(), 0).await?;
+            let addresses: reqwest::dns::Addrs = Box::new(addresses.into_iter());
+            Ok(addresses)
         })
     }
 }
@@ -168,7 +211,7 @@ impl HttpPeers {
     ) -> Result<T, PeerError> {
         answer(
             self.http
-                .post(format!("{node}{path}"))
+                .post(self.url(node, path)?)
                 .json(body)
                 .send()
                 .await,
@@ -182,7 +225,7 @@ impl HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<T, PeerError> {
-        let mut request = self.http.get(format!("{node}{path}"));
+        let mut request = self.http.get(self.url(node, path)?);
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
@@ -199,7 +242,7 @@ impl Peers for HttpPeers {
         auth: &ReadAuth,
         have: Option<&str>,
     ) -> Result<ViewRead, PeerError> {
-        let mut request = self.http.get(format!("{node}{path}"));
+        let mut request = self.http.get(self.url(node, path)?);
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
@@ -302,7 +345,7 @@ impl Peers for HttpPeers {
             DefinitionAccess::InviteCode(code) => {
                 answer(
                     self.http
-                        .get(format!("{node}{path}"))
+                        .get(self.url(node, path)?)
                         .header(INVITE_CODE, code)
                         .send()
                         .await,
@@ -347,7 +390,7 @@ impl Peers for HttpPeers {
         path: &str,
         auth: &ReadAuth,
     ) -> Result<(), PeerError> {
-        let mut request = self.http.post(format!("{node}{path}"));
+        let mut request = self.http.post(self.url(node, path)?);
         for (name, value) in read_headers(auth) {
             request = request.header(name, value);
         }
@@ -417,7 +460,7 @@ impl Peers for HttpPeers {
     }
 
     async fn get_join(&self, node: &str, path: &str) -> Result<RootAnswer, PeerError> {
-        answer::<RootWire>(self.http.get(format!("{node}{path}")).send().await)
+        answer::<RootWire>(self.http.get(self.url(node, path)?).send().await)
             .await
             .map(RootWire::into_answer)
     }

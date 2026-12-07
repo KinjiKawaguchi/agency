@@ -56,7 +56,11 @@ fn init(dir: &Path, account: &str, extra: &[&str]) -> Output {
     let mut args = vec!["init", "--account", account, "--label", account];
     args.extend(["--url", "http://127.0.0.1:1", "--listen", "127.0.0.1:1"]);
     args.extend(extra);
-    agency(dir, &args, None)
+    let made = agency(dir, &args, None);
+    if made.status.success() {
+        common::allow_local_origins(dir);
+    }
+    made
 }
 
 fn config_of(dir: &Path) -> NodeConfig {
