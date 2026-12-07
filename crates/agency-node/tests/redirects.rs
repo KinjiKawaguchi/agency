@@ -36,7 +36,7 @@ async fn a_redirect_from_another_node_is_not_followed() {
     let replica = alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("far"))
+        .load_replica(&id("acme"), &id("far")).unwrap()
         .unwrap();
     assert!(
         replica

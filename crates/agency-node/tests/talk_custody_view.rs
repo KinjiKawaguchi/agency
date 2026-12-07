@@ -39,7 +39,7 @@ async fn kept(alice: &Running) -> agency_core::views::Replica {
     alice
         .node
         .store()
-        .load_replica(&id("acme"), &id("web"))
+        .load_replica(&id("acme"), &id("web")).unwrap()
         .unwrap()
 }
 
