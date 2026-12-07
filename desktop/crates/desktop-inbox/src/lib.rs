@@ -1,4 +1,5 @@
 //! App-owned inbox state. No GPUI, credentials, signing or network scheduling.
+mod actions;
 mod adapter;
 mod decidable;
 mod decisions;
@@ -14,6 +15,7 @@ mod state;
 mod steps;
 mod time;
 
+pub use actions::{Actions, Primary, characters_over};
 pub use adapter::{Content, Group, InboxData, Row};
 pub use decisions::Decisions;
 pub use detail::{ChangeDetail, Detail, PostLine, Poster, RequestDetail, SHOWN_POSTS};
