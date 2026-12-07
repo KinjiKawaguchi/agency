@@ -295,23 +295,24 @@ pub trait AgentKeyStore {
     fn save_agent_asks(&self, asks: &[crate::agent_keys::AgentAsk]) -> Result<()>;
 }
 
-/// The owner's registered APNs device tokens, and the requests already notified.
+/// The owner's registered APNs device tokens, and the requests already notified. Each read gives what is kept, none
+/// (or an empty list) when nothing is, and an error naming the file when what is kept cannot be read.
 pub trait PushStore {
-    fn push_tokens(&self) -> Vec<PushToken>;
+    fn push_tokens(&self) -> Result<Vec<PushToken>>;
     fn save_push_tokens(&self, tokens: &[PushToken]) -> Result<()>;
     /// Keys (`org/team/request`) of requests already notified, oldest first. `None` until the first pass.
-    fn notified(&self) -> Option<Vec<String>>;
+    fn notified(&self) -> Result<Option<Vec<String>>>;
     fn save_notified(&self, keys: &[String]) -> Result<()>;
     /// What the iPhones were last woken for: the requests that waited for the owner then, and when. `None`
     /// until the first pass has recorded it.
-    fn desk_refresh(&self) -> Option<crate::push::DeskRefresh>;
+    fn desk_refresh(&self) -> Result<Option<crate::push::DeskRefresh>>;
     fn save_desk_refresh(&self, state: &crate::push::DeskRefresh) -> Result<()>;
     /// The destinations that failed to take a notice and are to be sent it again (docs/protocol.md, "Push notifications"),
     /// oldest first.
-    fn push_retries(&self) -> Vec<crate::push_retries::Retry>;
+    fn push_retries(&self) -> Result<Vec<crate::push_retries::Retry>>;
     fn save_push_retries(&self, retries: &[crate::push_retries::Retry]) -> Result<()>;
     /// The owner's registered Web Push subscriptions, oldest first.
-    fn web_subscriptions(&self) -> Vec<WebSubscription>;
+    fn web_subscriptions(&self) -> Result<Vec<WebSubscription>>;
     fn save_web_subscriptions(&self, subscriptions: &[WebSubscription]) -> Result<()>;
 }
 

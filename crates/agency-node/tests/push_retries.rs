@@ -56,7 +56,7 @@ fn counts(alice: &Running) -> (usize, usize) {
 }
 
 fn retries(alice: &Running) -> Vec<agency_core::push_retries::Retry> {
-    alice.node.store().push_retries()
+    alice.node.store().push_retries().unwrap()
 }
 
 #[tokio::test]
@@ -132,7 +132,7 @@ async fn a_destination_that_is_gone_when_it_is_tried_again_is_removed_and_its_re
     notify_waiting(&alice.node).await.unwrap();
     assert!(retries(&alice).is_empty());
     assert!(
-        alice.node.store().web_subscriptions().is_empty(),
+        alice.node.store().web_subscriptions().unwrap().is_empty(),
         "the push service said it is gone"
     );
     assert_eq!(counts(&alice), (1, 0));

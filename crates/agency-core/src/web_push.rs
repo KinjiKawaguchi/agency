@@ -202,11 +202,9 @@ pub fn register_subscription_as(
     let registered_at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
     let id = subscription_id(&endpoint);
-    let known = node
-        .store()
-        .web_subscriptions()
-        .into_iter()
-        .find(|one| one.id == id);
+    // Read once: what was known of this browser, and the list the entry goes into.
+    let kept = node.store().web_subscriptions()?;
+    let known = kept.iter().find(|one| one.id == id).cloned();
     if known.as_ref().is_some_and(|one| one.guest != guest) {
         return Err(Error::new(
             crate::error::ErrorKind::Conflict,
@@ -228,12 +226,7 @@ pub fn register_subscription_as(
         device,
         guest,
     };
-    let mut all: Vec<WebSubscription> = node
-        .store()
-        .web_subscriptions()
-        .into_iter()
-        .filter(|one| one.id != entry.id)
-        .collect();
+    let mut all: Vec<WebSubscription> = kept.into_iter().filter(|one| one.id != entry.id).collect();
     all.push(entry.clone());
     let start = all.len().saturating_sub(MAX_SUBSCRIPTIONS);
     node.store().save_web_subscriptions(&all[start..])?;
@@ -250,7 +243,7 @@ pub fn remove_subscription_as(node: &Node, caller: &crate::guests::Caller, id: &
     let guest = caller.guest_of();
     let is_own = node
         .store()
-        .web_subscriptions()
+        .web_subscriptions()?
         .iter()
         .any(|one| one.id == id && one.guest == guest);
     if !is_own {
@@ -266,7 +259,7 @@ pub(crate) fn remove_subscriptions(node: &Node, gone: &[String]) -> Result<()> {
     }
     let kept: Vec<WebSubscription> = node
         .store()
-        .web_subscriptions()
+        .web_subscriptions()?
         .into_iter()
         .filter(|one| !gone.contains(&one.id))
         .collect();
@@ -287,7 +280,7 @@ pub fn subscriptions_of(
     Ok(PushSubscriptionList {
         subscriptions: node
             .store()
-            .web_subscriptions()
+            .web_subscriptions()?
             .into_iter()
             .filter(|one| one.guest == guest)
             .map(view)
@@ -326,7 +319,7 @@ pub(crate) fn record_sends(node: &Node, results: &[(&str, Sent<'_>)]) -> Result<
     }
     let at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
-    let mut all = node.store().web_subscriptions();
+    let mut all = node.store().web_subscriptions()?;
     let mut changed = false;
     for (id, result) in results {
         let Some(one) = all.iter_mut().find(|one| one.id == *id) else {
@@ -357,7 +350,7 @@ pub(crate) fn wanting(
     };
     let mut devices = crate::push_devices::CurrentDevices::new(node);
     let mut wanting = vec![];
-    for one in node.store().web_subscriptions() {
+    for one in node.store().web_subscriptions()? {
         let is_wanted = one.key_id == key.key_id
             && notice.is_wanted_by(&one.events)
             && one.guest.as_ref() == whose;
