@@ -2,8 +2,8 @@
 # Tests the Windows packaging scripts (desktop/release/windows) on a fixture repository, with stand-ins for Inno Setup's
 # compiler, the installer it makes, the app and PowerShell (desktop/release/windows/test/fakes). Each rule of a script has a
 # case that must fail when the line that holds it is removed. What the stand-ins cannot say (that the real compiler
-# accepts agency-desktop.iss, that the real installer installs and starts the app) is exercised by the windows-installer
-# job of ci.yml, on a Windows runner.
+# accepts agency-desktop.iss, that the real installer installs and starts the app) is exercised by the `installer`
+# job of desktop-windows-installer.yml, on a Windows runner.
 # shellcheck disable=SC2016  # the text of stand-in scripts
 set -euo pipefail
 cd "$(dirname "$0")/../../../.."
