@@ -85,7 +85,8 @@ public struct UnitTaskDetail: Equatable, Sendable {
     /// The task as the last answer has it. A task that is not in it is gone only when the answer is whole for its team; while the team's read failed (`isWhole` false) the detail stays as it
     /// was, with the task as it was last read, since an answer that did not come says nothing of the task.
     public static func resolve(key: String, in tasks: [UnitTask], lastRead: UnitTask?, isWhole: Bool) -> Resolution {
-        if let found = tasks.first(where: { $0.key == key }) { return .shown(found) }
+        let current = UnitTaskItems.taskKey(in: tasks, key: key)
+        if let found = tasks.first(where: { $0.key == current }) { return .shown(found) }
         guard !isWhole, let lastRead else { return .closed }
         return .shown(lastRead)
     }
