@@ -824,6 +824,108 @@
       }
     ]
   },
+  "pluginTranslations": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"text\":\"2 repositories\"}],\"translations\":{\"ja\":[{\"type\":\"text\",\"text\":\"2 リポジトリ\"}]},\"measures\":[{\"id\":\"high\",\"value\":\"1\"}]}",
+        "result": {
+          "read": {
+            "measures": [
+              {
+                "id": "high",
+                "value": "1"
+              }
+            ],
+            "parts": [
+              {
+                "text": "2 repositories",
+                "type": "text"
+              }
+            ],
+            "translations": {
+              "ja": [
+                {
+                  "text": "2 リポジトリ",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        "resultOfACommand": {
+          "bad": "malformed"
+        },
+        "what": "a rendering in Japanese, the measures given once"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"text\":\"2 repositories\"}],\"measures\":[]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": [
+              {
+                "text": "2 repositories",
+                "type": "text"
+              }
+            ]
+          }
+        },
+        "resultOfACommand": {
+          "read": {
+            "measures": [],
+            "parts": [
+              {
+                "text": "2 repositories",
+                "type": "text"
+              }
+            ]
+          }
+        },
+        "what": "no rendering"
+      },
+      {
+        "answer": "{\"parts\":[],\"translations\":{\"fr\":[]},\"measures\":[]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "resultOfACommand": {
+          "bad": "malformed"
+        },
+        "what": "a language this version does not have"
+      },
+      {
+        "answer": "{\"parts\":[],\"translations\":{\"ja\":\"x\"},\"measures\":[]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "resultOfACommand": {
+          "bad": "malformed"
+        },
+        "what": "a rendering that is not a list of parts"
+      },
+      {
+        "answer": "{\"parts\":[],\"translations\":{\"ja\":[{\"type\":\"text\",\"text\":\"ghp_0123456789abcdef\"}]},\"measures\":[]}",
+        "result": {
+          "bad": "keyInAnswer"
+        },
+        "resultOfACommand": {
+          "bad": "keyInAnswer"
+        },
+        "what": "a rendering that holds the value of a key"
+      },
+      {
+        "answer": "{\"parts\":[],\"translations\":{\"ja\":[{\"type\":\"mock\",\"html\":\"<p>x</p>\"}]},\"measures\":[]}",
+        "result": {
+          "bad": "mock"
+        },
+        "resultOfACommand": {
+          "bad": "mock"
+        },
+        "what": "a rendering that is a mock"
+      }
+    ],
+    "key": "ghp_0123456789abcdef"
+  },
   "plugins": {
     "answers": [
       {

@@ -31,6 +31,6 @@ impl BuiltInPlugin for Fake {
         .unwrap()
     }
     async fn read(&self, _: &ReadRequest, _: &[BuiltInKey]) -> Result<Vec<u8>, PluginFailure> {
-        Ok(br#"{"parts":[{"type":"text","text":"hello"}],"measures":[]}"#.to_vec())
+        Ok("{\"parts\":[{\"type\":\"text\",\"text\":\"hello\"}],\"translations\":{\"ja\":[{\"type\":\"text\",\"text\":\"こんにちは\"}]},\"measures\":[]}".as_bytes().to_vec())
     }
 }

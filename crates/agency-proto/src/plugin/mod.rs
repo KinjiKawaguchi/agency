@@ -6,7 +6,9 @@ mod routes;
 mod rules;
 mod settings;
 
-pub use answer::{read_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES, MIN_KEY_CHARS};
+pub use answer::{
+    read_answer, read_command_answer, read_describe, BadAnswer, MAX_ANSWER_BYTES, MIN_KEY_CHARS,
+};
 pub use routes::*;
 pub use rules::{beyond, evaluate, Beyond, RuleState, MAX_BEYOND_SHOWN};
 pub use settings::{check_setting, MAX_CHOICES, MAX_INTEGER, MAX_LINES, MAX_TEXT, MAX_URL};
@@ -232,7 +234,47 @@ impl Measure {
 #[ts(export)]
 pub struct ReadAnswer {
     pub parts: Vec<Part>,
+    /// The parts of a plugin built into the node in another language, each rendering from the same read as `parts`
+    /// (English) and the measures. A command's answer has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translations: Option<Translations>,
     pub measures: Vec<Measure>,
+}
+
+/// The renderings of a built-in plugin's parts other than English: `ja` is the one language of this version, and a
+/// key of another name is not an answer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Translations {
+    pub ja: Vec<Part>,
+}
+
+/// The language a client reads in: English, or the one language the node has renderings of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Language {
+    English,
+    Japanese,
+}
+
+impl Language {
+    /// The language the query parameter `lang` names: `ja` is Japanese, and any other word or none is English.
+    pub fn from_query(word: Option<&str>) -> Self {
+        match word {
+            Some("ja") => Self::Japanese,
+            _ => Self::English,
+        }
+    }
+}
+
+impl ReadAnswer {
+    /// The parts to show a reader of `language`: its rendering when the answer has one, else the English parts.
+    pub fn parts_for(&self, language: Language) -> &[Part] {
+        match (language, &self.translations) {
+            (Language::Japanese, Some(translations)) => &translations.ja,
+            _ => &self.parts,
+        }
+    }
 }
 
 impl ReadAnswer {

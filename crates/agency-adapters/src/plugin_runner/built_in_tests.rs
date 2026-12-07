@@ -292,3 +292,24 @@ fn a_call_may_take_twenty_seconds() {
     let (runner, _) = runner(&Fake::new(Does::Answers(vec![])), Some(KEY));
     assert_eq!(runner.limit, Duration::from_secs(20));
 }
+
+#[tokio::test]
+async fn a_built_in_plugins_renderings_are_kept_and_one_that_fails_makes_the_whole_answer_bad() {
+    let with = |ja: &str| {
+        format!(
+            r#"{{"parts":[{{"type":"text","text":"a"}}],"translations":{{"ja":[{{"type":"text","text":"{ja}"}}]}},"measures":[]}}"#
+        )
+    };
+    let (runner, _) = runner(
+        &Fake::new(Does::Answers(with("あ").into_bytes())),
+        Some(KEY),
+    );
+    let read = runner.read(&entry(), &request()).await.unwrap();
+    assert!(read.translations.is_some());
+    let leaking = with(&format!("see {KEY}"));
+    let (runner, _) = self::runner(&Fake::new(Does::Answers(leaking.into_bytes())), Some(KEY));
+    assert!(matches!(
+        runner.read(&entry(), &request()).await,
+        Err(PluginFailure::BadAnswer(BadAnswer::KeyInAnswer))
+    ));
+}
