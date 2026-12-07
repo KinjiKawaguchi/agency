@@ -42,29 +42,9 @@ public struct OrgTickets: Equatable, Identifiable, Sendable {
         guard let readAt, answer != nil else { return Ja.Tickets.unreadable(failure) }
         return Ja.Tickets.stale(readAt: JaFormat.dateTime(readAt), reason: failure)
     }
-    /// Never read: nothing to draw but why.
-    public var isUnreadable: Bool { answer == nil }
-
-    private var epics: [Placed<TicketEpic>] { answer.map(TicketsOrder.epics(of:)) ?? [] }
-
-    /// The epics that still have work, by effective priority.
-    public var openEpics: [Grouped<TicketEpic>] {
-        TicketsOrder.grouped(TicketsOrder.split(epics).open) { $0.ticket.effectivePriority }
-    }
-
-    /// The epics that are finished, in the order the node gave: the screen folds them after the groups.
-    public var finishedEpics: [Placed<TicketEpic>] { TicketsOrder.split(epics).finished }
-
-    /// The tickets in no epic, by effective priority.
-    public var withoutEpic: [Grouped<Ticket>] {
-        TicketsOrder.grouped(answer.map(TicketsOrder.withoutEpic(of:)) ?? []) { $0.effectivePriority }
-    }
-
-    /// Whether the node reported nothing: no epic, finished or not, and no ticket in no epic. An org never read is not empty: it is unread.
-    public var isEmpty: Bool { answer.map { $0.teams.allSatisfy { $0.epics.isEmpty && $0.withoutEpic.isEmpty } } ?? false }
 }
 
-/// The owner's screen of all the work: every epic with its children and every ticket in no epic, in the order work is handed out.
+/// The owner's read of all the work: every epic with its children and every ticket in no epic, for the tasks of a unit.
 ///
 /// Only the owner reads it: the node lists the capability `tickets` when it serves it, a node that does not is not asked, and for one
 /// that does the owner's read is the test (403 for anyone else, 404 for an org that is not theirs). The screen is offered (`isAvailable`)
@@ -80,9 +60,6 @@ public final class TicketsStore {
     /// The Access session ended: the sign-in has to run again before anything else works.
     public private(set) var needsSignIn = false
     public var orgs: [OrgTickets] { read.whole ?? [] }
-    /// What the screen draws for each org, worked out when the orgs are set and not each time the page's body is: an org with thousands of tickets would
-    /// otherwise be sorted and worded again at every redraw.
-    public private(set) var contents: [String: TicketsScreenContent] = [:]
     /// Whether a read has finished at least once: one in which an org was read, or in which every org refused. A first read that failed has not answered.
     public var hasRead: Bool { read.whole != nil }
     /// Why the last read failed, in words: it never worked, or it did and a refresh failed. `nil` when the last read worked.
@@ -135,12 +112,6 @@ public final class TicketsStore {
 
     private func setOrgs(_ next: [OrgTickets], refreshFailed: String? = nil) {
         read = .complete(next, refreshFailed: refreshFailed)
-        contents = Dictionary(next.map { ($0.id, TicketsScreenContent($0)) }, uniquingKeysWith: { first, _ in first })
-    }
-
-    /// What the screen draws for `org`: the content worked out when it was read.
-    public func content(of org: OrgTickets) -> TicketsScreenContent {
-        contents[org.id] ?? TicketsScreenContent(org)
     }
 
     /// Whether the viewer has the tasks of `org`, as the owner's read of it says: the tab of a unit needs it. A read still going, or a first one that failed, is not an answer: the tab

@@ -13,7 +13,7 @@ extension Ja.Talk {
         public enum Device: Sendable {
             case iPhone, iPad, mac
 
-            var named: String {
+            public var named: String {
                 switch self {
                 case .iPhone: "この iPhone"
                 case .iPad: "この iPad"
