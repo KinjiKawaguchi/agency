@@ -165,14 +165,19 @@ async fn a_later_page_that_fails_or_is_over_the_bound_leaves_the_whole_list_not_
     }
 }
 
-/// A fake whose pull requests are `total` of Renovate's, in pages of 10 by `page`, with a `Link` when `has_link`.
-fn pulls_in_pages(total: usize, has_link: bool) -> impl Fn(&str) -> Response + Clone {
+/// A fake whose pull requests are `total` of Renovate's, in pages of the size asked (at most `cap`) by `page`, with a
+/// `Link` when `has_link`.
+fn pulls_in_pages(total: usize, has_link: bool, cap: usize) -> impl Fn(&str) -> Response + Clone {
     move |target: &str| {
         if !target.contains("/pulls") {
             return ok(json!([]));
         }
         let page: usize = query_of(target, "page").unwrap().parse().unwrap();
-        let size: usize = query_of(target, "per_page").unwrap().parse().unwrap();
+        let size: usize = query_of(target, "per_page")
+            .unwrap()
+            .parse::<usize>()
+            .unwrap()
+            .min(cap);
         let before = (page - 1) * size;
         let here = total.saturating_sub(before).min(size);
         let response = ok(json!(vec![
@@ -192,7 +197,7 @@ fn pulls_in_pages(total: usize, has_link: bool) -> impl Fn(&str) -> Response + C
 #[tokio::test]
 async fn the_pull_requests_are_read_page_by_page_with_or_without_a_link() {
     for has_link in [true, false] {
-        let (port, seen) = host(pulls_in_pages(25, has_link)).await;
+        let (port, seen) = host(pulls_in_pages(25, has_link, usize::MAX)).await;
         let answer = read(&plugin(port), &["acme/app"]).await;
         let (rows, _) = table(&answer);
         assert_eq!(rows[0][5], "25, oldest 1 d", "link {has_link}");
@@ -211,7 +216,7 @@ async fn the_pull_requests_are_read_page_by_page_with_or_without_a_link() {
 
 #[tokio::test]
 async fn pull_requests_beyond_the_pages_it_reads_are_not_read_short() {
-    let (port, seen) = host(pulls_in_pages(10 * 21, true)).await;
+    let (port, seen) = host(pulls_in_pages(10 * 21, true, usize::MAX)).await;
     let answer = read(&plugin(port), &["acme/app"]).await;
     let (rows, _) = table(&answer);
     assert_eq!(rows[0][5], "cannot be read");
@@ -222,4 +227,12 @@ async fn pull_requests_beyond_the_pages_it_reads_are_not_read_short() {
             .count(),
         20
     );
+}
+
+#[tokio::test]
+async fn a_host_that_gives_pull_request_pages_shorter_than_asked_is_read_to_the_end_by_its_links() {
+    let (port, _) = host(pulls_in_pages(12, true, 5)).await;
+    let answer = read(&plugin(port), &["acme/app"]).await;
+    let (rows, _) = table(&answer);
+    assert_eq!(rows[0][5], "12, oldest 1 d");
 }
