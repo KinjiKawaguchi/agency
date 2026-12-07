@@ -99,3 +99,17 @@ pub fn changed(source: &str, edit: impl FnOnce(&mut serde_json::Value)) -> Strin
     edit(&mut value);
     serde_json::to_string(&value).unwrap()
 }
+
+pub const CONVERSATION_LIST: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../testdata/conversation-list.sample.json"
+));
+pub const CONVERSATION: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../testdata/conversation.client.sample.json"
+));
+pub const CONVERSATION_STOPPED: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../testdata/conversation.stopped.sample.json"
+));
+pub const CONVERSATION_PATH: &str = "/api/orgs/acme/teams/app/conversations/lead";
