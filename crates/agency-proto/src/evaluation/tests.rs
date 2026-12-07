@@ -334,8 +334,15 @@ fn refuses_a_malformed_report() {
         refused(&|r| r.teams[0].by_day[1].date = Date::parse("2026-12-01").unwrap())
             .contains("outside")
     );
-    assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = -1.0).contains("malformed cost"));
-    assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = f64::NAN).contains("malformed cost"));
+    assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = None).contains("some days"));
+    assert!(refused(&|r| {
+        for day in &mut r.teams[0].by_day {
+            day.cost_usd = None;
+        }
+    })
+    .contains("whose days have no cost"));
+    assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = Some(-1.0)).contains("malformed cost"));
+    assert!(refused(&|r| r.teams[0].by_day[0].cost_usd = Some(f64::NAN)).contains("malformed cost"));
     assert!(
         refused(&|r| r.teams[0].summary.cost_per_merged_pr_usd = Some(f64::INFINITY))
             .contains("malformed cost")
@@ -428,7 +435,7 @@ fn the_samples_numbers_follow_the_rules() {
         total,
         "one lead time for each pull request merged, reverts included"
     );
-    let cost: f64 = days.iter().map(|day| day.cost_usd).sum();
+    let cost: f64 = days.iter().filter_map(|day| day.cost_usd).sum();
     let per_pr = summary.cost_per_merged_pr_usd.unwrap();
     assert!(
         (per_pr - cost / f64::from(total)).abs() < 0.005,
@@ -456,4 +463,29 @@ fn the_median_and_the_p90_are_worked_out_as_the_spec_says() {
     let eleven: Vec<u64> = (1..=11).collect();
     assert_eq!(p90(&eleven), Some(10), "ceil(0.9 * 11) = 10");
     assert_eq!(p90(&[5, 1, 3]), Some(5));
+}
+
+#[test]
+fn a_team_with_no_usage_known_has_no_cost_and_one_with_usage_has_every_cost() {
+    let mut unknown = sample();
+    unknown.teams[0].summary.cost_per_merged_pr_usd = None;
+    for day in &mut unknown.teams[0].by_day {
+        day.cost_usd = None;
+    }
+    assert_eq!(
+        unknown.check(&acme(), 14),
+        Ok(()),
+        "a cost that is not known is left out"
+    );
+    let json = serde_json::to_value(&unknown).unwrap();
+    assert!(json["teams"][0]["byDay"][0].get("costUsd").is_none());
+    assert!(json["teams"][0]["summary"]
+        .get("costPerMergedPrUsd")
+        .is_none());
+    let mut zero = sample();
+    for day in &mut zero.teams[0].by_day {
+        day.cost_usd = Some(0.0);
+    }
+    zero.teams[0].summary.cost_per_merged_pr_usd = Some(0.0);
+    assert_eq!(zero.check(&acme(), 14), Ok(()), "a known cost of 0 is 0");
 }

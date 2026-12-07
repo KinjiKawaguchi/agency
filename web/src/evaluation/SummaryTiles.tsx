@@ -25,6 +25,9 @@ export function SummaryTiles({ summary, days }: { summary: EvaluationSummary; da
   const merged = allMerged(summary)
   const lead = (median: number | undefined, p90: number | undefined): Pick<Parameters<typeof Tile>[0], 'value' | 'note'> =>
     median === undefined || p90 === undefined ? { value: '—', note: t.evaluation.noData } : { value: duration(median), note: text.leadNote(duration(p90)) }
+  // A cost is left out when nothing merged (nothing to share it over) and when the team's runtime reports no token usage: with something merged, its absence is the second.
+  const cost = (value: number | undefined, count: number): Pick<Parameters<typeof Tile>[0], 'value' | 'note'> =>
+    value !== undefined ? { value: fmt.money(value), note: text.costNote } : { value: '—', note: count === 0 ? t.evaluation.noData : text.costUnknown }
   return (
     <div className="ev-tiles">
       <Tile label={text.features} value={fmt.integer(summary.merged.feat)} note={text.perDay(oneDecimal(summary.merged.feat / days))} />
@@ -35,7 +38,7 @@ export function SummaryTiles({ summary, days }: { summary: EvaluationSummary; da
       <Tile label={text.issueLead} {...lead(summary.issueLeadMedianSeconds, summary.issueLeadP90Seconds)} />
       <Tile label={text.red} value={duration(summary.mainRedSeconds)} note={text.redNote(duration(summary.longestRedSeconds))} />
       <Tile label={text.reverts} value={fmt.integer(summary.reverts)} note={text.revertsNote(merged)} />
-      <Tile label={text.cost} value={summary.costPerMergedPrUsd === undefined ? '—' : fmt.money(summary.costPerMergedPrUsd)} note={summary.costPerMergedPrUsd === undefined ? t.evaluation.noData : text.costNote} />
+      <Tile label={text.cost} {...cost(summary.costPerMergedPrUsd, merged)} />
     </div>
   )
 }

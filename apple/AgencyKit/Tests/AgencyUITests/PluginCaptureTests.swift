@@ -32,8 +32,8 @@ struct PluginCaptureTests {
     private let widths: [CGFloat] = [Snapshot.phoneWidth, 820]
 
     private func panel(state: String = "ok", reason: String? = nil, unit: String = "app", readAt: String? = "2026-12-06T12:10:00Z", parts: Bool = true, rules: String = "[]") -> Panel {
-        let table = #"{"type":"table","columns":["リポジトリ","脆弱性の警告","依存の更新","最後の更新"],"rows":[["acme-py","読めません（セキュリティ警告がオフです）","5 件（いちばん古いのは 198 日前）","12/2"],["acme-js","重大 2 · 高 14 · 中 16 · 低 5","4 件（いちばん古いのは 38 日前）","11/2"],["widget-core","なし","2 件（いちばん古いのは 16 日前）","11/26"],["lab-notes","なし","なし","12/5"]]}"#
-        let summary = #"{"type":"text","text":"リポジトリ 4 つ、決まりを守れていない 3 つ"}"#
+        let table = #"{"type":"table","columns":["リポジトリ","脆弱性の警告","依存の更新","最後の更新"],"rows":[["acme-py","読めません（セキュリティ警告がオフです）","5 件（いちばん古いのは 198 日前）","12/2"],["acme-js","重大 2 · 高 14 · 中 16 · 低 5","4 件（いちばん古いのは 38 日前）","11/2"],["widget-core","なし","2 件（いちばん古いのは 16 日前）","11/26"],["lab-notes","なし","なし","12/5"]],"tones":[{"row":0,"column":1,"tone":"warn"},{"row":0,"column":2,"tone":"warn"},{"row":1,"column":1,"tone":"warn"},{"row":2,"column":1,"tone":"good"},{"row":3,"column":1,"tone":"good"},{"row":3,"column":2,"tone":"good"}]}"#
+        let summary = #"{"type":"text","text":"リポジトリ 4 つ、決まりを守れていない 3 つ","tone":"warn"}"#
         let reasonMember = reason.map { #","reason":"\#($0)""# } ?? ""
         let readMember = readAt.map { #","readAt":"\#($0)""# } ?? ""
         let body = parts ? #","parts":[\#(summary),\#(table)]"# : ""
@@ -67,8 +67,8 @@ struct PluginCaptureTests {
         }
     }
 
-    private func rule(_ id: String, _ label: String, _ state: String, unit: String = "count", measure: String? = nil, limit: String? = nil) -> PanelRules.RuleToKeep {
-        let figures = (measure.map { #","measure":"\#($0)""# } ?? "") + (limit.map { #","limit":"\#($0)""# } ?? "")
+    private func rule(_ id: String, _ label: String, _ state: String, unit: String = "count", measure: String? = nil, limit: String? = nil, beyond: String? = nil) -> PanelRules.RuleToKeep {
+        let figures = (measure.map { #","measure":"\#($0)""# } ?? "") + (limit.map { #","limit":"\#($0)""# } ?? "") + (beyond.map { #","beyond":\#($0)"# } ?? "")
         let one = try! JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"\#(id)","label":"\#(label)","kind":"atMost","unit":"\#(unit)","state":"\#(state)"\#(figures)}"#.utf8))
         return PanelRules.RuleToKeep(plugin: "maintenance", pluginLabel: "リポジトリの状態", attachedTo: "app", isReference: false, rule: one, standing: PanelRules.standing(of: one))
     }
@@ -77,7 +77,9 @@ struct PluginCaptureTests {
     func rules() {
         let rows = [
             rule("a", "重大・高の脆弱性の警告が 0 件", "ok", measure: "0", limit: "0"),
-            rule("b", "依存の更新を 7 日以上ためない", "broken", unit: "seconds", measure: "17107200", limit: "604800"),
+            rule("b", "依存の更新を 7 日以上ためない", "broken", unit: "seconds", measure: "17107200", limit: "604800", beyond: #"{"count":2,"items":["acme-py","acme-js"]}"#),
+            rule("e", "古いブランチを 5 本以上ためない", "broken", measure: "12", limit: "5", beyond: #"{"count":14,"items":["acme-py","acme-js","widget-core"]}"#),
+            rule("f", "ためた下書きを 3 件までにする", "broken", measure: "4", limit: "3"),
             rule("c", "返事待ちの依頼の数", "off"), rule("d", "応答した割合", "unknown", unit: "percent"),
         ]
         for hasTargets in [false, true] {

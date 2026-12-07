@@ -35,6 +35,26 @@ public enum RuleState: Decodable, Equatable, Sendable {
     }
 }
 
+/// The items that break a rule, for a rule the node says is broken: how many of the measure's items are beyond the limit, and the names of the first of them, which can be fewer than
+/// the count. Both are the node's; the app counts nothing itself.
+public struct Beyond: Decodable, Equatable, Sendable {
+    public let count: Int
+    public let items: [String]
+
+    private enum Keys: String, CodingKey { case count, items }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: Keys.self)
+        count = try container.decode(Int.self, forKey: .count)
+        items = try container.decode([Shown].self, forKey: .items).map(\.wrappedValue)
+    }
+
+    public init(count: Int, items: [String]) {
+        self.count = count
+        self.items = items
+    }
+}
+
 /// A rule on a panel. `measure` and `limit` are the node's decimal text (a `TargetValue`), never turned into a number; `measure` is left out for a rule that is `unknown`.
 public struct PanelRule: Decodable, Equatable, Sendable {
     public let rule: String
@@ -46,6 +66,8 @@ public struct PanelRule: Decodable, Equatable, Sendable {
     public let state: RuleState
     @ShownIfPresent public private(set) var measure: String?
     @ShownIfPresent public private(set) var limit: String?
+    /// Only for a `broken` rule whose measure named items beyond the limit.
+    public let beyond: Beyond?
 }
 
 /// A plugin's panel on a unit: attached to it (`unit` is that unit) or to a unit above it.
@@ -134,6 +156,12 @@ public struct UnitRef: Decodable, Equatable, Sendable {
         self.org = org
         self.unit = unit
     }
+}
+
+/// The language the node is asked to word a built-in plugin's parts in (`lang` of the unit's panel read). Only the two the node knows; any other word it takes as English.
+public enum PanelLanguage: String, Sendable {
+    case english = "en"
+    case japanese = "ja"
 }
 
 /// A setting a plugin takes, as the sheet that attaches it needs it: its name and whether the plugin has a default for it. A setting this app cannot read leaves the plugin out of the list.

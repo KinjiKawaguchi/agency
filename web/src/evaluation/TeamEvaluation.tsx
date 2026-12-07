@@ -3,13 +3,14 @@ import { useI18n } from '../i18n'
 import { Columns } from './Columns'
 import { DayTable } from './DayTable'
 import { durationAxis, formatDuration } from './duration'
-import { countMax, fillDays, niceMax, PULL_REQUEST_TYPES, rollingCostPerPullRequest, rollingMedian, allMerged, REVERT_COLOR, TYPE_COLORS } from './series'
+import { countMax, fillDays, hasMergesWithoutCost, niceMax, PULL_REQUEST_TYPES, rollingCostPerPullRequest, rollingMedian, allMerged, REVERT_COLOR, TYPE_COLORS } from './series'
 import { ParticipantsSection } from './ParticipantsSection'
 import { SummaryTiles } from './SummaryTiles'
 import { HOUR_SECONDS } from './time'
 import { TrendChart } from './TrendChart'
 import '../i18n/areas/evaluation'
 import '../i18n/areas/durationUnits'
+import { ChartLegend } from '../shared/ChartLegend'
 
 const TREND_DAYS = 7
 
@@ -39,6 +40,8 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
   const revertsMax = countMax(Math.max(0, ...rows.map((row) => row.reverts)))
   const costPerPr = rollingCostPerPullRequest(rows, TREND_DAYS)
   const costMax = niceMax(Math.max(0, ...costPerPr.map((value) => value ?? 0 /* stand-in-ok(scale): an axis maximum from the values that exist */)))
+  // With pull requests merged and no cost, the usage is not known: the words stand where the chart would be, which would read as a cost of 0.
+  const isCostUnknown = hasMergesWithoutCost(rows)
   const money = (value: number): string => (value === 0 ? '$0' : fmt.money(value))
 
   return (
@@ -52,7 +55,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
         <p className="card-head">
           <b>{text.charts.merged}</b> <span className="muted">{text.charts.mergedHint}</span>
         </p>
-        <ul className="legend">
+        <ChartLegend>
           {PULL_REQUEST_TYPES.map((type) => (
             <li key={type}>
               <i style={{ background: TYPE_COLORS[type] }} />
@@ -63,7 +66,7 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
             <i style={{ background: REVERT_COLOR }} />
             {text.types.revert}
           </li>
-        </ul>
+        </ChartLegend>
         <Columns
           label={text.charts.merged}
           max={mergedMax}
@@ -79,10 +82,10 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
           <p className="card-head">
             <b>{text.charts.lead}</b> <span className="muted">{text.charts.leadHint}</span>
           </p>
-          <ul className="legend">
+          <ChartLegend>
             <li><i style={{ background: 'var(--series-1)' }} />{text.charts.prLead}</li>
             <li><i style={{ background: 'var(--series-2)' }} />{text.charts.issueLead}</li>
-          </ul>
+          </ChartLegend>
           <TrendChart
             dates={dates}
             max={leadAxis.max}
@@ -99,7 +102,11 @@ export function TeamEvaluation({ label, numbers, days }: Props) {
           <p className="card-head">
             <b>{text.charts.cost}</b> <span className="muted">{text.charts.costHint}</span>
           </p>
-          <TrendChart dates={dates} max={costMax} format={money} label={text.charts.cost} noData={text.charts.noSamples} lines={[{ key: 'cost', label: text.charts.cost, color: 'var(--series-1)', values: costPerPr }]} />
+          {isCostUnknown ? (
+            <p className="ev-cost-unknown">{text.charts.costUnknown}</p>
+          ) : (
+            <TrendChart dates={dates} max={costMax} format={money} label={text.charts.cost} noData={text.charts.noSamples} lines={[{ key: 'cost', label: text.charts.cost, color: 'var(--series-1)', values: costPerPr }]} />
+          )}
         </div>
       </div>
 

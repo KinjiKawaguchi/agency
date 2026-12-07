@@ -35,13 +35,35 @@ struct PluginRuleRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(rule.rule.label).font(.subheadline.weight(.semibold)).wrapping()
                 Text(meta).font(.footnote).foregroundStyle(.secondary).wrapping()
+                if let beyond { Text(PanelRules.beyondLine(beyond)).font(.footnote).foregroundStyle(.secondary).wrapping() }
             }
             Spacer(minLength: 8)
-            Text(PanelRules.word(for: rule.standing)).font(.footnote.weight(rule.standing == .broken ? .bold : .regular))
-                .foregroundStyle(rule.standing == .broken ? Theme.warning : .secondary)
+            stateMark
         }
         .card()
         .accessibilityElement(children: .combine)
+    }
+
+    private var beyond: Beyond? { PanelRules.beyond(of: rule) }
+
+    /// At the right end: how many items break the rule when the node says which (bold amber, in the place of the state's word), else the state's word: green when it is kept, bold amber
+    /// when it is broken, grey for the others.
+    @ViewBuilder
+    private var stateMark: some View {
+        if let beyond {
+            Text(Ja.Plugins.beyondCount(beyond.count)).font(.footnote.weight(.bold)).foregroundStyle(Theme.warning)
+                .accessibilityLabel(Ja.Plugins.broken + Ja.Plugins.beyondSeparator + Ja.Plugins.beyondCount(beyond.count))
+        } else {
+            Text(PanelRules.word(for: rule.standing)).font(.footnote.weight(rule.standing == .broken ? .bold : .regular)).foregroundStyle(stateColor)
+        }
+    }
+
+    private var stateColor: Color {
+        switch rule.standing {
+        case .broken: Theme.warning
+        case .kept: Theme.good
+        case .off, .unknown: .secondary
+        }
     }
 
     /// The pieces under the name, joined by a dot: the plugin, where it is attached when that is a unit above, and the figures.

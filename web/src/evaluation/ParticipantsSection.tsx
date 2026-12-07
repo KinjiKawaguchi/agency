@@ -4,6 +4,7 @@ import { printable } from '../shared/printable'
 import { formatDuration } from './duration'
 import '../i18n/areas/evaluation'
 import '../i18n/areas/durationUnits'
+import { ChartLegend } from '../shared/ChartLegend'
 
 interface Props {
   participants: readonly ParticipantEvaluation[]
@@ -39,14 +40,14 @@ function Row({ participant }: { participant: ParticipantEvaluation }) {
           <div className="ev-timebar" role="img" aria-label={text.timeLabel(duration(participant.busySeconds), duration(participant.waitingSeconds), duration(participant.idleSeconds))}>
             {spans.map((span) => (span.share > 0 ? <span key={span.key} className={`ev-span is-${span.key}`} style={{ flex: span.share }} /> : null))}
           </div>
-          <ul className="legend ev-timelegend">
+          <ChartLegend className="ev-timelegend">
             {spans.map((span) => (
               <li key={span.key}>
                 <i className={`ev-swatch is-${span.key}`} />
                 {text[span.key]} {duration(span.seconds)}
               </li>
             ))}
-          </ul>
+          </ChartLegend>
         </div>
       )}
       <dl className="ev-facts">

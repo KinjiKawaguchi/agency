@@ -31,7 +31,7 @@ export function DayTable({ team, rows }: { team: string; rows: readonly DayEvalu
                 <td className="num">{fmt.integer(allMerged(row))}</td>
                 <td className="num">{formatDuration(row.mainRedSeconds, t.durationUnits)}</td>
                 <td className="num">{fmt.integer(row.reverts)}</td>
-                <td className="num">{fmt.money(row.costUsd)}</td>
+                <td className="num">{row.costUsd === undefined ? <span className="muted" title={text.costUnknown}>—</span> : fmt.money(row.costUsd)}</td>
               </tr>
             ))}
           </tbody>

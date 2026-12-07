@@ -1,9 +1,0 @@
-name: Make apt retry a failed fetch
-description: A fetch that fails once (the archive did not answer), or that stalls with the connection open, fails or hangs a job that installs system packages, so apt gives a stalled fetch 30 seconds and tries five times.
-
-runs:
-  using: composite
-  steps:
-    # Acquire::Retries covers a fetch that fails; a fetch that stalls never fails, so without a timeout it holds the job until the job's own time limit.
-    - shell: bash
-      run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-retries

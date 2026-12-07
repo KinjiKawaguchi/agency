@@ -95,9 +95,9 @@ async fn read_team(node: &Node, org: &Id, team: &Id) -> TeamReading {
         days: WINDOW_DAYS,
         pull_requests: &pull_requests,
         runs: &facts.runs,
-        cost_by_day: costs.as_deref().unwrap_or(&[]),
+        cost_by_day: costs.as_deref(),
     };
-    TeamReading::Read(development_numbers(&input, costs.is_some()))
+    TeamReading::Read(development_numbers(&input))
 }
 
 #[cfg(test)]

@@ -107,7 +107,9 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
+      - uses: ./.github/actions/apt-setup
       - name: Install the build dependencies
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler

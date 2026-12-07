@@ -1,0 +1,25 @@
+name: Set up apt on a hosted runner
+description: >-
+  apt on a hosted runner takes its packages from azure.archive.ubuntu.com first, which answered at about 1 MB/s while the country mirror answered at 20 MB/s or more in the same
+  minute (agency#2400), so a job that installs system packages waits minutes for them, or is cancelled at its time limit. This puts the country mirror first in the runner's own list
+  (the runner's mirrors stay behind it for a failure), tries a failed fetch five times, and cuts off a fetch that stalls with the connection open. The step that runs apt also
+  carries a time limit of its own (`timeout-minutes`, or `timeout` in a composite action): scripts/test/test_apt_steps.py fails for an apt step without these.
+
+runs:
+  using: composite
+  steps:
+    # Acquire::Retries covers a fetch that fails; a fetch that stalls never fails, so without a timeout it holds the job until the job's own time limit.
+    - shell: bash
+      run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-retries
+    # The runner's list is read by apt as `mirror+file:`, first priority first. An image without the list is left as it is.
+    - name: Put a fast Ubuntu mirror first
+      shell: bash
+      env:
+        MIRRORS: ${{ env.APT_MIRRORS_FILE || '/etc/apt/apt-mirrors.txt' }}
+      run: |
+        if [ -f "$MIRRORS" ]; then
+          sudo sed -i '1i http://us.archive.ubuntu.com/ubuntu/\tpriority:0' "$MIRRORS"
+          cat "$MIRRORS"
+        else
+          echo "no $MIRRORS on this image: apt keeps its own mirror"
+        fi

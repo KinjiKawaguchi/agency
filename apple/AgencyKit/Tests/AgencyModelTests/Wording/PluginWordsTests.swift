@@ -12,6 +12,8 @@ struct PluginWordsTests {
             ("rules.title", [], W.rulesTitle), ("rules.scope", [], W.rulesScope),
             ("rules.states.kept", [], W.kept), ("rules.states.broken", [], W.broken), ("rules.states.off", [], W.noLimit), ("rules.states.unknown", [], W.notRead),
             ("rules.now", ["5 件"], W.now("5 件")), ("rules.limit", ["0 件"], W.limit("0 件")), ("rules.noLimit", [], W.noLimitGiven),
+            // The names of what breaks a rule are the web's; their count is not: the mock says it as "N つ" at the right end, where the web says 全部で N 件 under the names.
+            ("rules.beyond.label", [], W.beyondLabel), ("rules.beyond.separator", [], W.beyondSeparator),
             ("rules.value.count", ["5"], W.count("5")), ("rules.value.percent", ["5"], W.percent("5")), ("rules.value.seconds", ["5"], W.seconds("5")),
             ("mark.title", [], W.markTitle), ("mark.label", [], W.markLabel),
         ])

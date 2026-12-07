@@ -71,12 +71,12 @@ struct PartBlock: View {
 
     var body: some View {
         switch part {
-        case .text(let title, let text):
-            authoredBlock(title) { AuthoredText(text: text).font(.subheadline).wrapping() }
+        case .text(let title, let text, let tone):
+            authoredBlock(title) { AuthoredText(text: text).font(.subheadline).toned(tone).wrapping() }
         case .delta(let title, let rows):
             authoredBlock(title) { DeltaRows(rows: rows) }
-        case .table(let title, let columns, let rows, let recommended):
-            authoredBlock(title) { TableGrid(columns: columns, rows: rows, recommended: recommended, stacks: stacksTables) }
+        case .table(let title, let columns, let rows, let recommended, let tones):
+            authoredBlock(title) { TableGrid(columns: columns, rows: rows, recommended: recommended, tones: tones, stacks: stacksTables) }
         case .bars(let title, let items, let decimals, let max, let unit):
             authoredBlock(title) { BarRows(items: items, decimals: decimals, max: max, unit: unit) }
         case .checklist(let title, let items):
@@ -164,7 +164,13 @@ private struct TableGrid: View {
     let columns: [String]
     let rows: [[String]]
     let recommended: Int?
+    var tones: [Explanation.CellTone] = []
     var stacks = false
+
+    /// How the node says the cell of a row and a column stands, or none.
+    private func tone(row: Int, column: Int) -> Explanation.Tone? {
+        tones.first { $0.row == row && $0.column == column }?.tone
+    }
 
     var body: some View {
         // The table as it is while it fits the width, and when it does not, a block for each row or a row that scrolls sideways.
@@ -177,13 +183,13 @@ private struct TableGrid: View {
     /// One block for each row: its first cell names it, and each other cell stands under the name of its column.
     private var stacked: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { at, row in
                 VStack(alignment: .leading, spacing: 4) {
-                    if let first = row.first { AuthoredText(text: first).font(.subheadline.weight(.semibold)).wrapping() }
+                    if let first = row.first { AuthoredText(text: first).font(.subheadline.weight(.semibold)).toned(tone(row: at, column: 0)).wrapping() }
                     ForEach(Array(row.enumerated().dropFirst()), id: \.offset) { index, cell in
                         VStack(alignment: .leading, spacing: 0) {
                             if index < columns.count { AuthoredText(text: columns[index]).font(.caption).foregroundStyle(.secondary).wrapping() }
-                            AuthoredText(text: cell).font(.subheadline.monospacedDigit()).wrapping()
+                            AuthoredText(text: cell).font(.subheadline.monospacedDigit()).toned(tone(row: at, column: index)).wrapping()
                         }
                     }
                 }
@@ -207,13 +213,25 @@ private struct TableGrid: View {
                         .padding(.horizontal, 4).background(index == recommended ? Color.accentColor.opacity(0.14) : .clear, in: Theme.controlCorner)
                 }
             }
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { at, row in
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { index, cell in
-                        AuthoredText(text: cell).font(.subheadline.monospacedDigit()).foregroundStyle(index == 0 ? .secondary : .primary).fixedSize(horizontal: false, vertical: true)
+                        AuthoredText(text: cell).font(.subheadline.monospacedDigit()).foregroundStyle(index == 0 ? .secondary : .primary).toned(tone(row: at, column: index)).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
+        }
+    }
+}
+
+extension View {
+    /// How a text or a cell stands, as the node says it: `warn` is amber and bold (so that it is not told by colour alone), `good` is green, and none is as it was drawn.
+    @ViewBuilder
+    func toned(_ tone: Explanation.Tone?) -> some View {
+        switch tone {
+        case .warn: bold().foregroundStyle(Theme.warning)
+        case .good: foregroundStyle(Theme.good)
+        case nil: self
         }
     }
 }

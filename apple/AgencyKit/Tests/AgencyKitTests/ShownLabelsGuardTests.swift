@@ -146,6 +146,8 @@ struct ShownLabelsGuardTests {
     /// A field with one of these names is an id, a key, a time or a code the node writes for the app, in every wire type that has one: it is matched, sent back or read, and never drawn
     /// as it is. A new field of one of these names is trusted to be that; a new name is not.
     private static let namedStrings: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Beyond.public let items: [String]":
+            "the names of what breaks a rule, each shown as it decodes (`Beyond.init(from:)` reads them as `Shown`)",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let rule: String":
             "a rule's id, which the app sends back with the limit the owner typed",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:RuleLimit.public let limit: String":

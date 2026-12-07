@@ -39,12 +39,12 @@ struct ExplanationWireTests {
         #expect(explanation.background.ifNobodyDecides.hasPrefix("The epic ends") && explanation.background.terms.map(\.term) == ["forecast"])
         #expect(!explanation.background.isEmpty)
         #expect(explanation.parts.count == 7)
-        guard case .text(nil, let text) = explanation.parts[0] else { Issue.record("part 0 is not a text"); return }
+        guard case .text(nil, let text, _) = explanation.parts[0] else { Issue.record("part 0 is not a text"); return }
         #expect(text.hasPrefix("One more agent costs usage"))
         guard case .delta(let deltaTitle, let rows) = explanation.parts[1] else { Issue.record("part 1 is not a delta"); return }
         #expect(deltaTitle == "If a second agent is added" && rows.map(\.effect) == [.better, .worse, nil])
         #expect(rows.map(\.label) == ["Epic done", "Weekly usage", "Open pull requests"] && rows[0].from == "Dec 1" && rows[0].to == "Nov 27")
-        guard case .table(_, let columns, let tableRows, let recommended) = explanation.parts[2] else { Issue.record("part 2 is not a table"); return }
+        guard case .table(_, let columns, let tableRows, let recommended, _) = explanation.parts[2] else { Issue.record("part 2 is not a table"); return }
         #expect(columns == ["", "Approve", "Reject"] && tableRows.count == 2 && tableRows[0] == ["Epic done", "Nov 27", "Dec 1"] && recommended == 1)
         guard case .bars(_, let items, let decimals, let max, let unit) = explanation.parts[3] else { Issue.record("part 3 is not bars"); return }
         #expect(items.map(\.value) == [612, 655, 701, 698] && decimals == 1 && max == 1000 && unit == "%")
@@ -156,7 +156,7 @@ struct ExplanationWireTests {
         #expect(explanation.summary == "One?Two")
         #expect(explanation.background.about == "A\nB" && explanation.background.whyNow == "C\nD" && explanation.background.ifNobodyDecides == "E\nF")
         #expect(explanation.background.terms.first?.term == "t?u" && explanation.background.terms.first?.meaning == "m?n")
-        guard case .text(_, let text) = explanation.parts[0], case .caution(let caution) = explanation.parts[1], case .source(let source) = explanation.parts[2] else { Issue.record("shape"); return }
+        guard case .text(_, let text, _) = explanation.parts[0], case .caution(let caution) = explanation.parts[1], case .source(let source) = explanation.parts[2] else { Issue.record("shape"); return }
         #expect(text == "x\ny" && caution == "p\nq" && source == "s?t")
     }
 
@@ -212,7 +212,7 @@ struct ExplanationWireTests {
         func kind(_ part: Explanation.Part) -> String {
             switch part {
             case .mock(let title, _, _): "mock \(title)"
-            case .text(let title, let text): "text \(title ?? "-") \(text)"
+            case .text(let title, let text, _): "text \(title ?? "-") \(text)"
             default: "other"
             }
         }
@@ -223,7 +223,7 @@ struct ExplanationWireTests {
     func pageLimit() throws {
         func first(_ html: String) throws -> Explanation.Part { try mocks([("T", html, "F")]).parts[0] }
         if case .mock = try first(String(repeating: "x", count: 60_000)) {} else { Issue.record("a page of 60,000 characters is a mock") }
-        guard case .text(_, let over) = try first(String(repeating: "x", count: 60_001)) else { Issue.record("a page of 60,001 is a text"); return }
+        guard case .text(_, let over, _) = try first(String(repeating: "x", count: 60_001)) else { Issue.record("a page of 60,001 is a text"); return }
         #expect(over == "F")
         guard case .text = try first("") else { Issue.record("an empty page is a text"); return }
         guard case .text = try first("\n\t ") else { Issue.record("a page of white space is a text"); return }
@@ -247,5 +247,28 @@ struct ExplanationWireTests {
         let explanation = try mocks([("one\nline", "<p>x</p>", "two\nlines")])
         guard case .mock(let title, _, let fallback) = explanation.parts[0] else { Issue.record("a mock"); return }
         #expect(title == "one?line" && fallback == "two\nlines")
+    }
+
+    private func parts(_ json: String) throws -> [Explanation.Part] {
+        let text = #"{"summary":"s","background":{"about":"a","whyNow":"w","ifNobodyDecides":"i","terms":[]},"parts":\#(json)}"#
+        return try JSONDecoder().decode(Explanation.self, from: Data(text.utf8)).parts
+    }
+
+    @Test("a text part's tone and a table's tones are read as the node's words; any other word, or one that is not a word, is no tone")
+    func tones() throws {
+        let read = try parts(#"""
+        [{"type":"text","text":"a","tone":"warn"},{"type":"text","text":"b","tone":"good"},{"type":"text","text":"c","tone":"loud"},{"type":"text","text":"d","tone":7},{"type":"text","text":"e"},
+         {"type":"table","columns":["n","v"],"rows":[["a","1"],["b","2"]],"tones":[{"row":0,"column":1,"tone":"warn"},{"row":1,"column":0,"tone":"good"},{"row":0,"column":1,"tone":"good"},{"row":1,"column":1,"tone":"loud"},{"row":"x","column":1,"tone":"warn"},{"column":1,"tone":"warn"},7]}]
+        """#)
+        let tones = read.compactMap { part -> Explanation.Tone?? in if case .text(_, _, let tone) = part { tone } else { nil } }
+        #expect(tones == [.warn, .good, nil, nil, nil])
+        guard case .table(_, _, _, _, let cells) = read[5] else { Issue.record("not a table"); return }
+        #expect(cells == [Explanation.CellTone(row: 0, column: 1, tone: .warn), Explanation.CellTone(row: 1, column: 0, tone: .good)], "a cell once (the first says it), and an entry that does not read is left out")
+    }
+
+    @Test("a table whose tones are not a list is drawn untoned, and the table is read")
+    func tonesNotAList() throws {
+        guard case .table(_, _, let rows, _, let cells) = try parts(#"[{"type":"table","columns":["n"],"rows":[["a"]],"tones":"warn"}]"#)[0] else { Issue.record("not a table"); return }
+        #expect(rows == [["a"]] && cells.isEmpty)
     }
 }

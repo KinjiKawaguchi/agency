@@ -20,9 +20,8 @@ pub struct DevelopmentNumbers {
 }
 
 /// The team's numbers over the last `WINDOW_DAYS` days. `input.days` is not read: the window is the plugin's own.
-/// `is_usage_known` says whether the team's runtime reported its token usage: without it `input.cost_by_day` is empty
-/// because nothing was reported, not because nothing was spent, so there is no cost per item (never 0).
-pub fn development_numbers(input: &Input, is_usage_known: bool) -> DevelopmentNumbers {
+/// A team whose runtime reported no token usage (`input.cost_by_day` is `None`) has no cost per item, never 0.
+pub fn development_numbers(input: &Input) -> DevelopmentNumbers {
     let week = Input {
         days: WINDOW_DAYS,
         ..*input
@@ -39,6 +38,6 @@ pub fn development_numbers(input: &Input, is_usage_known: bool) -> DevelopmentNu
             + merged.other
             + summary.reverts,
         median_seconds_to_ship: summary.pr_lead_median_seconds,
-        cost_per_item_usd: summary.cost_per_merged_pr_usd.filter(|_| is_usage_known),
+        cost_per_item_usd: summary.cost_per_merged_pr_usd,
     }
 }

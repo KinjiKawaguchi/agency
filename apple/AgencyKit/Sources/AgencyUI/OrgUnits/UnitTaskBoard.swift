@@ -79,7 +79,7 @@ struct BoardColumn: View {
         let rest = column.tasks.count - shown.count
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(shown), id: \.key) { task in
-                BoardCard(task: task, teamName: teamName?(task.team))
+                BoardCard(task: task, teamName: teamName?(task.nearestTeam))
                 Theme.hairline.frame(height: 1)
             }
             if rest > 0 {
