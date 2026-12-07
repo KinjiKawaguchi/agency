@@ -7,6 +7,7 @@
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
 pub mod breakings;
+mod broken;
 pub mod built_in;
 mod described;
 pub mod development;
@@ -253,6 +254,13 @@ fn attachment(
         }
         None => {}
     }
+    let on_broken = input.on_broken.unwrap_or_default();
+    if let Some(action) = broken::actions_of(&on_broken).first() {
+        return Err(Error::bad_request(format!(
+            "onBroken {} is not taken by this node yet",
+            action.word()
+        )));
+    }
     let every_seconds = input.every_seconds.unwrap_or(DEFAULT_EVERY_SECONDS);
     if !(MIN_EVERY_SECONDS..=MAX_EVERY_SECONDS).contains(&every_seconds) {
         return Err(Error::bad_request(format!(
@@ -265,7 +273,7 @@ fn attachment(
         plugin: plugin.id.clone(),
         settings,
         limits,
-        on_broken: input.on_broken.unwrap_or_default(),
+        on_broken,
         every_seconds,
     })
 }
@@ -298,11 +306,13 @@ pub async fn attach(
         ));
     }
     let attachments = rest.attachments.into_iter().chain([made.clone()]).collect();
-    node.store().save_plugin_state(&PluginState {
+    let state = PluginState {
         attachments,
         ..rest
-    })?;
+    };
+    node.store().save_plugin_state(&state)?;
     made_again(node, org, unit, plugin)?;
+    broken::follow(node, &state)?;
     Ok(made)
 }
 
@@ -327,7 +337,8 @@ pub async fn detach(node: &Node, org: &Id, unit: &Id, plugin: &Id) -> Result<()>
     let _guard = node.write_lock().lock().await;
     let state = node.store().plugin_state()?.without(org, unit, plugin);
     node.store().save_plugin_state(&state)?;
-    made_again(node, org, unit, plugin)
+    made_again(node, org, unit, plugin)?;
+    broken::follow(node, &state)
 }
 
 #[cfg(test)]

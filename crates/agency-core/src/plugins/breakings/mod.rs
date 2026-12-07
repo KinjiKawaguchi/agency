@@ -24,6 +24,16 @@ pub enum Action {
     Request,
 }
 
+impl Action {
+    /// The action as `onBroken` names it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Action::Notify => "notify",
+            Action::Request => "request",
+        }
+    }
+}
+
 /// Which rule: of which plugin, attached to which unit of which org. The bounds are kept by these ids, never by an
 /// attachment as such, so that taking an attachment away and making it again resets nothing.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
