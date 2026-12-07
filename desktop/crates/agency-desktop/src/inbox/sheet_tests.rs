@@ -11,15 +11,6 @@ use gpui::{Modifiers, TestAppContext, point, px, size};
 /// Posts enough that the box scrolls out of a short window.
 const POSTS: usize = 30;
 
-/// Presses where the selector is as the state is now drawn: the window's own record keeps where a selector was drawn
-/// once, which after a sheet opens is where the page's box was.
-fn tap(app: &mut Harness<'_>, selector: &'static str) {
-    let bounds = app.bounds(selector).expect(selector);
-    app.visual
-        .simulate_click(bounds.center(), Modifiers::default());
-    app.visual.run_until_parked();
-}
-
 fn short_window(app: &mut Harness<'_>) {
     app.visual.simulate_resize(size(px(1000.), px(320.)));
     app.visual.run_until_parked();
@@ -70,10 +61,10 @@ fn before_an_option_is_picked_the_bar_opens_the_box_and_the_sheet_holds_it(
     let mut app = opened_apart(cx);
     scroll_to(&mut app, -100_000.);
     assert!(app.shows("decide-bar-open") && !app.shows("decide-bar-primary"));
-    tap(&mut app, "decide-bar-open");
+    app.click("decide-bar-open");
     assert!(app.shows("decide-sheet") && app.shows("decide-box"));
     assert!(!app.shows("decide-bar"), "the sheet has the box, so no bar");
-    tap(&mut app, "decide-sheet-close");
+    app.click("decide-sheet-close");
     assert!(!app.shows("decide-sheet"));
 }
 
@@ -86,10 +77,10 @@ fn once_an_option_is_picked_the_bar_decides_at_once_and_a_second_button_opens_th
     scroll_to(&mut app, -100_000.);
     assert!(app.shows("decide-bar-primary") && app.shows("decide-bar-comment"));
     assert!(!app.shows("decide-bar-open"));
-    tap(&mut app, "decide-bar-comment");
+    app.click("decide-bar-comment");
     assert!(app.shows("decide-sheet"));
-    tap(&mut app, "decide-sheet-close");
-    tap(&mut app, "decide-bar-primary");
+    app.click("decide-sheet-close");
+    app.click("decide-bar-primary");
     assert!(matches!(stage(&mut app), Stage::Confirming(_)));
     assert!(!app.shows("decide-sheet"));
 }
@@ -102,7 +93,7 @@ fn where_no_key_can_sign_the_bar_only_opens_the_box_which_says_why(cx: &mut Test
     press(&mut app, "1");
     scroll_to(&mut app, -100_000.);
     assert!(app.shows("decide-bar-open") && !app.shows("decide-bar-primary"));
-    tap(&mut app, "decide-bar-open");
+    app.click("decide-bar-open");
     assert!(app.shows("decide-sheet") && app.shows("decide-unavailable"));
 }
 
@@ -110,7 +101,7 @@ fn where_no_key_can_sign_the_bar_only_opens_the_box_which_says_why(cx: &mut Test
 fn under_the_sheet_the_page_does_not_run(cx: &mut TestAppContext) {
     let mut app = opened_apart(cx);
     scroll_to(&mut app, -100_000.);
-    tap(&mut app, "decide-bar-open");
+    app.click("decide-bar-open");
     let opened = |app: &mut Harness<'_>| {
         app.view.read_with(&*app.visual, |view, _| {
             view.inbox.selected().map(|row| row.key.clone())
@@ -153,11 +144,11 @@ fn a_number_still_picks_in_the_sheet_and_escape_or_a_press_outside_closes_it(
 ) {
     let mut app = opened_apart(cx);
     scroll_to(&mut app, -100_000.);
-    tap(&mut app, "decide-bar-open");
+    app.click("decide-bar-open");
     press(&mut app, "escape");
     assert!(!app.shows("decide-sheet"), "escape closes");
-    tap(&mut app, "decide-bar-open");
-    tap(&mut app, "decide-option-2");
+    app.click("decide-bar-open");
+    app.click("decide-option-2");
     assert_eq!(draft(&mut app).choice.as_deref(), Some("b"));
     assert!(
         app.shows("decide-sheet"),
@@ -181,7 +172,7 @@ fn a_number_still_picks_in_the_sheet_and_escape_or_a_press_outside_closes_it(
 fn a_rewritten_explanation_closes_the_sheet(cx: &mut TestAppContext) {
     let mut app = opened_apart(cx);
     scroll_to(&mut app, -100_000.);
-    tap(&mut app, "decide-bar-open");
+    app.click("decide-bar-open");
     assert!(app.shows("decide-sheet"));
     app.answer(decision_with_posts("two", POSTS));
     app.reread();
@@ -196,7 +187,7 @@ fn sending_from_the_sheet_closes_it(cx: &mut TestAppContext) {
     let mut app = opened_apart(cx);
     press(&mut app, "1");
     scroll_to(&mut app, -100_000.);
-    tap(&mut app, "decide-bar-comment");
+    app.click("decide-bar-comment");
     assert!(app.shows("decide-sheet"));
     press(&mut app, "ctrl-enter");
     assert!(matches!(stage(&mut app), Stage::Confirming(_)));

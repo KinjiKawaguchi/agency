@@ -34,13 +34,18 @@ impl InboxView {
 
     /// The open item's place: the item, or with nothing open the line that says how to open one, only beside rows
     /// to open. Beside a list being read, empty, failed or with every row hidden, it is blank: the list says why.
-    pub(super) fn item_pane(&self, has_back: bool, cx: &mut Context<Self>) -> Div {
+    pub(super) fn item_pane(
+        &self,
+        has_back: bool,
+        is_columned: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let detail = self
             .inbox
             .selected()
             .and_then(|row| self.inbox.data()?.detail(&row.key));
         match detail {
-            Some(Detail::Request(detail)) => self.request(&detail, has_back, cx),
+            Some(Detail::Request(detail)) => self.request(&detail, has_back, is_columned, cx),
             Some(Detail::RootChange(detail)) => self.change(&detail, has_back, cx),
             None if self.inbox.visible().is_some_and(|rows| !rows.is_empty()) => div().p_4().child(
                 div()
@@ -84,6 +89,7 @@ impl InboxView {
     fn scroller(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         div()
             .id("inbox-item")
+            .debug_selector(|| "inbox-item".into())
             .track_scroll(&self.item_scroll)
             // Whether the box is in view comes from where the last frame drew it, so a scroll is drawn twice: once
             // to move, and once more to tell the bar where the box went.
@@ -100,7 +106,13 @@ impl InboxView {
             .p_4()
     }
 
-    fn request(&self, detail: &RequestDetail<'_>, has_back: bool, cx: &mut Context<Self>) -> Div {
+    fn request(
+        &self,
+        detail: &RequestDetail<'_>,
+        has_back: bool,
+        is_columned: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let (shown, folded) = detail.shown_posts(self.opened.is_unfolded);
         let fold = if folded > 0 {
             Some(
@@ -126,22 +138,32 @@ impl InboxView {
             None
         };
         // The scroller's children are flat, so that the first explanation is its last child to scroll to.
-        let decide = self.decide_box(detail, cx);
+        let decide = self.decide_box(detail, is_columned, cx);
+        let is_box_in_flow = decide.is_some() && !is_columned;
         let first_index = 1
-            + usize::from(decide.is_some())
+            + usize::from(is_box_in_flow)
             + usize::from(detail.is_long())
             + shown.len()
             + usize::from(fold.is_some());
-        let bar = self.decide_bar(detail, cx);
+        let bar = if is_columned {
+            None
+        } else {
+            self.decide_bar(detail, cx)
+        };
         let has_bar = bar.is_some();
-        div()
+        let (in_flow, column) = if is_columned {
+            (None, decide)
+        } else {
+            (decide, None)
+        };
+        let item = div()
             .size_full()
             .relative()
             .child(
                 self.scroller(cx)
                     .when(has_bar, |el| el.pb(px(72.)))
                     .child(self.request_head(detail, has_back, cx))
-                    .children(decide)
+                    .children(in_flow)
                     .when(detail.is_long(), |el| {
                         el.child(
                             div().child(
@@ -165,7 +187,27 @@ impl InboxView {
                     .children(fold.map(|button| div().child(button)))
                     .child(self.first_post(detail, cx)),
             )
-            .children(bar)
+            .children(bar);
+        match column {
+            None => item,
+            // From the columned width the box stands beside the posts, in a column that scrolls by itself.
+            Some(decide) => div()
+                .size_full()
+                .flex()
+                .child(div().flex_1().min_w_0().h_full().child(item))
+                .child(
+                    div()
+                        .id("inbox-act")
+                        .debug_selector(|| "inbox-act".into())
+                        .w(ACT_COLUMN)
+                        .flex_none()
+                        .h_full()
+                        .overflow_y_scroll()
+                        .py_4()
+                        .pr_4()
+                        .child(decide),
+                ),
+        }
     }
 
     fn request_head(
@@ -418,3 +460,8 @@ impl InboxView {
 
 /// The width from which the list and the open item are side by side (the web's `WIDE`).
 pub(super) const WIDE: gpui::Pixels = px(720.);
+/// The width from which the box to decide stands in a column beside the posts, and the bar is not drawn (the web's
+/// `min-width: 1400px`).
+pub(super) const COLUMNED: gpui::Pixels = px(1400.);
+/// The width of that column.
+pub(super) const ACT_COLUMN: gpui::Pixels = px(390.);

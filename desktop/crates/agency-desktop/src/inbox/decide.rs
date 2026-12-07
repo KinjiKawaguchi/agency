@@ -3,9 +3,10 @@
 //! drawn and written wherever the app is; the buttons are drawn only where a key can sign, and where none can the
 //! reason stands in their place.
 use super::InboxView;
+use super::confirm::Signing;
 use agency_proto::EnvelopeId;
 use desktop_components::Prose;
-use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Signer, Stage};
+use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
 use desktop_words::integer;
 use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*, px};
@@ -27,29 +28,19 @@ pub(crate) fn bind_keys(cx: &mut App) {
     }));
 }
 
-/// What the app can sign a decision with on this machine.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Signing {
-    /// No key provider that is qualified to sign is on this machine, so the app shows no button that cannot work
-    /// and says why (`docs/desktop-signing.md`).
-    Unavailable,
-    /// The device whose key signs, which the platform's key provider (#2138) gives; until it exists only tests
-    /// have one.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "made by the platform's key provider (#2138)")
-    )]
-    Ready(Box<Signer>),
-}
-
 impl InboxView {
     /// The place to decide for a request this person decides here, or nothing for one they only read.
     pub(super) fn decide_box(
         &self,
         detail: &RequestDetail<'_>,
+        is_columned: bool,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let deciding = self.decisions.get(&detail.row.key)?;
+        if self.sheet.is_some() && is_columned {
+            // The column keeps its place behind the confirmation; the posts do not move.
+            return Some(div());
+        }
         if self.sheet.is_some() {
             // The sheet holds the box, and one note is drawn once: the page keeps the box's place.
             let height = self
@@ -59,7 +50,9 @@ impl InboxView {
             return Some(div().h(height));
         }
         match deciding.stage() {
-            Stage::Reviewing { .. } | Stage::Held => Some(self.editable(detail, deciding, cx)),
+            Stage::Reviewing { .. } | Stage::Held | Stage::Confirming(_) => {
+                Some(self.editable(detail, deciding, cx))
+            }
             Stage::Gone | Stage::Sent => None,
             _ => Some(
                 div()
@@ -119,6 +112,7 @@ impl InboxView {
                         )),
                 )
             })
+            .children(self.notice_line(deciding, cx))
             .child(match &self.signing {
                 Signing::Unavailable => self.cannot_sign(cx),
                 Signing::Ready(_) => self.buttons(detail, draft, is_held, cx),
@@ -291,6 +285,23 @@ impl InboxView {
             )
     }
 
+    /// Why the last send made nothing, when it is to be said.
+    fn notice_line(&self, deciding: &Deciding, cx: &Context<Self>) -> Option<Div> {
+        let Stage::Reviewing {
+            notice: Some(notice),
+        } = deciding.stage()
+        else {
+            return None;
+        };
+        let words = self.notice_words(*notice)?;
+        Some(
+            div()
+                .debug_selector(|| "decide-notice".into())
+                .text_color(cx.theme().danger)
+                .child(Prose::new(words)),
+        )
+    }
+
     fn cannot_sign(&self, cx: &Context<Self>) -> Div {
         div()
             .debug_selector(|| "decide-unavailable".into())
@@ -366,9 +377,10 @@ impl InboxView {
 
     /// The person pressed a send button of the open request: the decision is prepared for the key that signs.
     pub(super) fn send(&mut self, kind: SendKind, cx: &mut Context<Self>) {
-        let Signing::Ready(signer) = self.signing.clone() else {
+        let Signing::Ready(ready) = self.signing.clone() else {
             return;
         };
+        let signer = ready.signer;
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
             return;
         };

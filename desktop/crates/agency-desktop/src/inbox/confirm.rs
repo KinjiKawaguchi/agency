@@ -1,0 +1,224 @@
+//! What happens after the box's send: the confirmation that says the decision back, the key that signs it, and the
+//! node that takes it. The steps are the state machine's (`desktop-decide`); this draws them and runs the two that wait,
+//! the key's answer and the node's, off the window's thread.
+use super::InboxView;
+use agency_proto::{Envelope, Signed};
+use desktop_components::Prose;
+use desktop_decide::{
+    Deciding, NoDocument, Notice, Outcome, Prepared, Provider, SendFailure, Signer, Stage,
+};
+use desktop_inbox::{ItemKey, RequestDetail};
+use gpui::{Div, div, prelude::*};
+use gpui_component::{ActiveTheme, button::*};
+use std::sync::{Arc, Mutex};
+
+/// What takes a signed decision to the home node: nothing of the answer but how it went.
+pub type Deliver = Arc<dyn Fn(&Signed<Envelope>) -> Result<(), SendFailure> + Send + Sync>;
+
+/// What the app can sign a decision with on this machine.
+#[derive(Clone)]
+pub enum Signing {
+    /// No key provider that is qualified to sign is on this machine, so the app shows no button that cannot work
+    /// and says why (`docs/desktop-signing.md`).
+    Unavailable,
+    /// A key that signs and a way to deliver what it signed; the platform's key provider (#2138) gives the first,
+    /// and until it exists only tests have one.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "made by the platform's key provider (#2138)")
+    )]
+    Ready(Box<Ready>),
+}
+
+/// The device whose key signs, the provider that asks the person for each signature, and the delivery.
+#[derive(Clone)]
+pub struct Ready {
+    pub signer: Signer,
+    pub provider: Arc<Mutex<dyn Provider + Send>>,
+    pub deliver: Deliver,
+}
+
+impl InboxView {
+    /// The confirmation card: what is about to be signed and sent, said back before the key signs it.
+    pub(super) fn confirmation(
+        &self,
+        detail: &RequestDetail<'_>,
+        prepared: &Prepared,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let payload = &prepared.envelope().payload;
+        let chosen = payload.choice.as_deref().and_then(|key| {
+            detail
+                .request
+                .options
+                .iter()
+                .find(|option| option.key == key)
+        });
+        let muted = cx.theme().muted_foreground;
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .debug_selector(|| "confirm-summary".into())
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .p_3()
+                    .rounded_md()
+                    .bg(cx.theme().muted)
+                    .child(Prose::new(detail.row.title().to_owned()))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(Prose::new(detail.place.clone())),
+                    )
+                    .child(Prose::new(match chosen {
+                        Some(option) => self.words.confirm_chose(&option.text),
+                        None => self.words.confirm_comment_only().to_owned(),
+                    }))
+                    .when(!payload.text.is_empty(), |el| {
+                        el.child(
+                            div()
+                                .debug_selector(|| "confirm-note".into())
+                                .text_xs()
+                                .child(Prose::new(self.words.confirm_note(&payload.text))),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "confirm-hint".into())
+                    .text_xs()
+                    .text_color(muted)
+                    .child(Prose::new(self.words.confirm_hint())),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        Button::new("confirm-send")
+                            .debug_selector(|| "confirm-send".into())
+                            .primary()
+                            .label(self.words.confirm_send())
+                            .on_click(cx.listener(|this, _, _, cx| this.confirm_send(cx))),
+                    )
+                    .child(
+                        Button::new("confirm-cancel")
+                            .debug_selector(|| "confirm-cancel".into())
+                            .label(self.words.confirm_cancel())
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                            ),
+                    ),
+            )
+    }
+
+    /// What the box says of why the last send made nothing. A cancel says nothing: the person did it.
+    pub(super) fn notice_words(&self, notice: Notice) -> Option<String> {
+        match notice {
+            Notice::NoDocument(NoDocument::Cancelled) => None,
+            Notice::NoDocument(NoDocument::KeyInvalidated) => {
+                Some(self.words.signing_key_gone().to_owned())
+            }
+            Notice::NoDocument(_) => Some(self.words.signing_failed().to_owned()),
+            Notice::NotSent(failure) => {
+                let tail = match failure {
+                    SendFailure::Unreachable => self.words.sign_in_unreachable(),
+                    SendFailure::Refused => self.words.sign_in_not_accepted(),
+                    SendFailure::Other => self.words.could_not_answer(),
+                };
+                Some(self.words.write_failure(self.words.send_failed(), tail))
+            }
+            // The box already says what a decision lacks (an option to pick, words past the limit).
+            Notice::NotPrepared(_) => None,
+        }
+    }
+
+    /// The person confirmed: the key is asked once, and the answer comes back to the box.
+    pub(super) fn confirm_send(&mut self, cx: &mut Context<Self>) {
+        let Signing::Ready(ready) = self.signing.clone() else {
+            return;
+        };
+        let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
+            return;
+        };
+        let mut request = None;
+        self.decisions = self.decisions.step(&key, |deciding| {
+            let (deciding, asked) = deciding.confirm().ask_presence();
+            request = asked;
+            deciding
+        });
+        cx.notify();
+        let Some(request) = request else {
+            return;
+        };
+        let provider = ready.provider.clone();
+        let answer = cx.background_executor().spawn(async move {
+            match provider.lock() {
+                Ok(mut provider) => provider.sign(&request),
+                Err(_) => Outcome::Failed,
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let outcome = answer.await;
+            this.update(cx, |this, cx| this.signed(&key, outcome, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// The key answered. A signature is sent on; any other answer is back in the box with what was written.
+    fn signed(&mut self, key: &ItemKey, outcome: Outcome, cx: &mut Context<Self>) {
+        let Signing::Ready(ready) = self.signing.clone() else {
+            return;
+        };
+        self.decisions = self
+            .decisions
+            .step(key, |deciding| deciding.answered(outcome));
+        let mut document = None;
+        if matches!(
+            self.decisions.get(key).map(Deciding::stage),
+            Some(Stage::Signed(_))
+        ) {
+            self.decisions = self.decisions.step(key, |deciding| {
+                let (deciding, signed) = deciding.sending();
+                document = signed;
+                deciding
+            });
+        }
+        cx.notify();
+        let Some(document) = document else {
+            return;
+        };
+        let deliver = ready.deliver.clone();
+        let key = key.clone();
+        let answer = cx
+            .background_executor()
+            .spawn(async move { deliver(&document) });
+        cx.spawn(async move |this, cx| {
+            let result = answer.await;
+            this.update(cx, |this, cx| this.delivered(&key, result, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// The home node answered. A decision it took empties the box, and the inbox is read again to drop the request.
+    fn delivered(
+        &mut self,
+        key: &ItemKey,
+        result: Result<(), SendFailure>,
+        cx: &mut Context<Self>,
+    ) {
+        let is_taken = result.is_ok();
+        self.decisions = self.decisions.step(key, |deciding| deciding.sent(result));
+        if is_taken {
+            self.refresh(cx);
+        }
+        cx.notify();
+    }
+}

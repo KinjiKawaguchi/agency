@@ -34,6 +34,8 @@ const labels = {
   confirm_skip: 'confirm.skip', confirm_send: 'confirm.send', confirm_cancel: 'confirm.cancel',
   explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
   item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
+  // What is said of a decision the node did not take: the web's head, then what happened.
+  send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
 }
 // The web's sentence with one word of it changed for the desktop app (the app is not a browser, and it has no
 // Command key): the web's own sentence is the source, and a change that finds its word not exactly once fails.
@@ -42,6 +44,7 @@ const changed = {
   box_keys: ['box.keys', [['⌘', 'Ctrl'], ['⌘', 'Ctrl']]],
 }
 const templates = {
+  write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
   drop_condition: ['applied.drop', ['what', '&str']],
   results: ['applied.results', ['shown', 'usize'], ['all', 'usize']],
