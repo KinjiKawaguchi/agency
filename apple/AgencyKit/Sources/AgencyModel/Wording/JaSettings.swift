@@ -47,7 +47,7 @@ extension Ja {
         // The confirmation's screen
         public static let confirmSwitch = "決める前に、確認の画面を出す"
         public static let confirmShown = "「決める」を押すと、確認の画面が出ます。"
-        public static let confirmHidden = "「決める」を押した瞬間に、署名して送ります。"
+        public static let confirmHidden = "「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。"
         public static let confirmHint = "署名のあとは取り消せません。インボックスで確認の画面の「次回から表示しない」を入れると、ここがオフになります。"
     }
 }
