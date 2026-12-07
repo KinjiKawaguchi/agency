@@ -15,7 +15,6 @@
   "budget.breakdownHint": "棒の右端は、この単位で使った合計です。",
   "budget.self": "この単位自身",
   "budget.couldNotRead": "読み込めませんでした。",
-  "budget.unitCap": "この単位の予算 {amount}",
   "budget.unitCapPercent": "この単位の予算 {amount}（100%）",
   "budget.givenTotal": "配った合計 {amount}",
   "budget.cap": "予算 {amount}",

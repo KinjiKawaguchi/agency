@@ -27,7 +27,7 @@ for (const language of ['en', 'ja']) {
     'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget,
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
       'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
-    ...Object.fromEntries(['unitCap', 'unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
+    ...Object.fromEntries(['unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
       .map(key => [`budget.${key}`, budget[key]('{amount}')])),
     ...Object.fromEntries(['subscriptions', 'allowance', 'thisNode', 'home', 'readableLess', 'unreadable', 'notShared', 'notSupported', 'notShown',
       'noSubscriptions', 'unavailable'].map(key => [`budget.${key}`, budget[key]])),

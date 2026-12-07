@@ -32,8 +32,6 @@ private fun AllocationView(split: Allocation, ui: BudgetUi) {
     val cap = split.budget.capUsd
     val exceeded = split.budget.exceeded
     val given = format.money(split.given)
-    val edge = if (cap != null && !exceeded) words.text("budget.unitCap", "amount" to format.money(cap))
-        else words.text("budget.givenTotal", "amount" to given)
     if (cap == null) Text(words.text(if (split.budget.givenUsd == null) "budget.allocationEmpty" else "budget.allocationUncapped"))
     else {
         val capText = format.money(cap)
@@ -41,7 +39,7 @@ private fun AllocationView(split: Allocation, ui: BudgetUi) {
             else words.text("budget.allocationWithin", "cap" to capText, "given" to given, "rest" to format.money(cap - split.given))
         Text(label)
         BudgetGauge(label, split.given.toDouble(), split.end.toDouble(), "$0",
-            if (exceeded) words.text("budget.givenTotal", "amount" to given) else words.text("budget.unitCap", "amount" to capText),
+            words.text("budget.givenTotal", "amount" to given),
             GaugeLimit(cap.toDouble(), words.text("budget.unitCapPercent", "amount" to capText), exceeded))
     }
     split.rows.forEach { (child, budget) ->
@@ -58,7 +56,8 @@ private fun AllocationView(split: Allocation, ui: BudgetUi) {
             }
         }
     }
-    if (cap != null || split.budget.givenUsd != null) RowsScale("$0", edge)
+    // With a budget the summary bar above names the right end; the rows' scale is where nothing else does.
+    if (cap == null && split.budget.givenUsd != null) RowsScale("$0", words.text("budget.givenTotal", "amount" to given))
     if (exceeded && cap != null) Notice(Modifier.testTag("budget-over-allocation")) {
         Text(words.text("budget.overAllocation"), fontWeight = FontWeight.Bold)
         Text(words.text("budget.overAllocationDetail", "given" to given, "cap" to format.money(cap)))

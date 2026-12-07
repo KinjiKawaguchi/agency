@@ -15,7 +15,6 @@
   "budget.breakdownHint": "The right edge of each bar is the total spent by this unit.",
   "budget.self": "This unit itself",
   "budget.couldNotRead": "Could not be read.",
-  "budget.unitCap": "This unit’s budget {amount}",
   "budget.unitCapPercent": "This unit’s budget {amount} (100%)",
   "budget.givenTotal": "Total given {amount}",
   "budget.cap": "Budget {amount}",

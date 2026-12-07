@@ -28,6 +28,8 @@ class UnitBudgetPanelTest {
         read.map { (id, answer) -> team(id) to BudgetRead.Ready(answer) } + missing.map { team(it) to BudgetRead.Failed(Failure.REJECTED) })
     private var retries = 0
     private fun weekly(matcher: SemanticsMatcher) = compose.onNodeWithTag("budget-weekly").onChildren().filter(matcher)
+    private fun inPart(tag: String, matcher: SemanticsMatcher) =
+        compose.onAllNodes(hasAnyAncestor(hasTestTag(tag)) and matcher, useUnmergedTree = true)
 
     private fun show(unit: String, spend: SpendReading, units: UnitsReading) =
         compose.setContent { InboxTheme { UnitBudgetPanel(chart, unit, BudgetReadings(spend, units)) { retries++ } } }
@@ -104,8 +106,32 @@ class UnitBudgetPanelTest {
         show("dev", refused, units(row("dev", 1.0, 500, given = 600), row("app", 1.0, 200), row("web", 1.0, 400)))
         compose.onNodeWithTag("budget-over-allocation").assertExists()
         compose.onNodeWithText("The units below have $600 in total; this unit's budget is $500.").assertExists()
-        // At the summary gauge's end and under the rows, as the web's Allocation.
-        compose.onAllNodesWithText("Total given $600").assertCountEquals(2)
+        // Under the summary gauge's end, which is past the budget's line; the rows have no scale of their own.
+        compose.onAllNodesWithText("Total given $600").assertCountEquals(1)
+        compose.onAllNodesWithText("This unit’s budget $500 (100%)").assertCountEquals(1)
+    }
+
+    @Test fun aBarWhoseBudgetLineIsAtItsEndSaysTheBudgetOnceAndOverBudgetBothEndsStay() {
+        show("dev", spend("app" to teamBudget(1.0)), units(row("dev", 430.25, 500, given = 400), row("app", 1.0, 200), row("web", 1.0, 200)))
+        compose.onAllNodesWithText("Budget $500 (100%)").assertCountEquals(1)
+        compose.onAllNodesWithText("This unit’s budget $500 (100%)").assertCountEquals(1)
+        // Each bar keeps its 0 at the left end.
+        inPart("budget-weekly", hasText("$0")).assertCountEquals(1)
+        inPart("budget-allocation", hasText("$0")).assertCountEquals(1)
+        compose.onAllNodesWithText("Spent", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Total given", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun overBudgetTheBarNamesItsLineAboveAndWhatWasSpentAtItsEnd() {
+        show("dev", spend("app" to teamBudget(1.0)), units(row("dev", 600.4, 500, BudgetState.OVER), row("app", 1.0), row("web", 1.0)))
+        compose.onAllNodesWithText("Budget $500 (100%)").assertCountEquals(1)
+        compose.onAllNodesWithText("Spent $600.4").assertCountEquals(1)
+    }
+
+    @Test fun withNoBudgetTheRowsScaleNamesWhatWasGiven() {
+        show("dev", refused, units(row("dev", 1.0, given = 300), row("app", 1.0, 200), row("web", 1.0, 100)))
+        compose.onAllNodesWithText("Total given $300").assertCountEquals(1)
+        inPart("budget-allocation", hasText("$0")).assertCountEquals(1)
     }
 
     @Test fun anAllocationTheNodeLeftARowOutOfIsAFailedReadWithARetry() {
