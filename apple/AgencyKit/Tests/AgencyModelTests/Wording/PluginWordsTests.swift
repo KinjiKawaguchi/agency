@@ -29,11 +29,11 @@ struct PluginWordsTests {
     @Test("the words of the panels and of the sheets are those of the web's panel pull request, kept here until they are on main")
     func panelsAndSheets() {
         typealias W = Ja.Plugins
-        #expect(W.from("OSS") == "OSS に付いています")
+        #expect(W.from("App") == "App に付いています")
         #expect(W.unread == "読めません" && W.kind == "プラグイン")
         #expect(W.add == "＋ プラグインを足す" && W.addTitle == "プラグインを足す" && W.confirmAdd == "足す" && W.cancel == "やめる")
-        #expect(W.addIn("OSS") == "OSS に付けます。下の単位にも出ます。")
-        #expect(W.taken("保守の状態") == "保守の状態（付いています）")
+        #expect(W.addIn("App") == "App に付けます。下の単位にも出ます。")
+        #expect(W.taken("リポジトリの状態") == "リポジトリの状態（付いています）")
         #expect(W.addFailed == "プラグインを足せませんでした。" && W.detach == "外す" && W.detachFailed == "プラグインを外せませんでした。")
     }
 }

@@ -180,6 +180,14 @@ struct UnitTreeGuardTests {
         }
     }
 
+    @Test("the plugin panels come first on the 状態 tab, above the participants, as on the web")
+    func panelsAboveParticipants() throws {
+        let code = try Self.code("UnitStateTab.swift")
+        let panels = try #require(code.range(of: "UnitPluginPanels(")?.lowerBound)
+        let participants = try #require(code.range(of: "UnitParticipantsView(")?.lowerBound)
+        #expect(panels < participants)
+    }
+
     @Test("no state stands in for one the node did not give, and no zero for a count the node did not")
     func noStandIns() throws {
         for file in ["UnitsPage.swift", "UnitTreeView.swift", "UnitTreeRows.swift", "UnitStateTab.swift", "UnitParticipantsView.swift", "UnitTasksTab.swift", "UnitTaskRows.swift", "UnitTaskBoard.swift", "UnitTaskDetailView.swift", "TaskIcons.swift"] {

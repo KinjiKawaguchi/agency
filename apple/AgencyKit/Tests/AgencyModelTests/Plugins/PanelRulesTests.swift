@@ -57,8 +57,8 @@ struct PanelRulesTests {
 
     @Test("a panel attached to another unit is a reference of the one shown")
     func reference() throws {
-        #expect(try PanelRules.isReference(panel(unit: "oss"), in: "oss-team"))
-        #expect(try !PanelRules.isReference(panel(unit: "oss"), in: "oss"))
+        #expect(try PanelRules.isReference(panel(unit: "app"), in: "app-team"))
+        #expect(try !PanelRules.isReference(panel(unit: "app"), in: "app"))
     }
 
     @Test("a rule is kept only when the node says ok: unknown is never kept, nor a word this release does not know")
@@ -73,12 +73,12 @@ struct PanelRulesTests {
     @Test("the rules of a unit are in the node's order, each with its plugin and where it is attached")
     func rulesToKeep() throws {
         let near = try panel(unit: "dev", rules: "[\(rule("a", state: "ok")),\(rule("b", state: "broken"))]", label: "Near")
-        let above = try panel(unit: "oss", rules: "[\(rule("c", state: "unknown"))]", label: "Above")
+        let above = try panel(unit: "app", rules: "[\(rule("c", state: "unknown"))]", label: "Above")
         let kept = PanelRules.rulesToKeep([near, above], in: "dev")
         #expect(kept.map(\.rule.rule) == ["a", "b", "c"])
         #expect(kept.map(\.standing) == [.kept, .broken, .unknown])
         #expect(kept.map(\.isReference) == [false, false, true])
-        #expect(kept.map(\.attachedTo) == ["dev", "dev", "oss"])
+        #expect(kept.map(\.attachedTo) == ["dev", "dev", "app"])
         #expect(kept.map(\.pluginLabel) == ["Near", "Near", "Above"])
         #expect(PanelRules.rulesToKeep([], in: "dev").isEmpty)
     }
@@ -162,7 +162,7 @@ struct RuleFiguresTests {
         #expect(Ja.Plugins.every(seconds: 90) == "90 秒ごと")
         #expect(Ja.Plugins.every(seconds: 301) == "301 秒ごと")
         #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: nil) == "プラグイン · R · 1 時間ごと")
-        #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: "OSS") == "プラグイン · R · 1 時間ごと · OSS に付いています")
+        #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: "App") == "プラグイン · R · 1 時間ごと · App に付いています")
     }
 
     @Test("the rules of a panel are one line, joined by a full stop")

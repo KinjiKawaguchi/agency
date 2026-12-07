@@ -11,7 +11,7 @@ struct UnitPluginPanels: View {
     let store: UnitPluginsStore
     let org: String
     let unit: String
-    /// The name of a unit of the org, for "OSS に付いています" and the sheet that adds a plugin.
+    /// The name of a unit of the org, for "App に付いています" and the sheet that adds a plugin.
     let label: (String) -> String
     @State private var isAdding = false
 

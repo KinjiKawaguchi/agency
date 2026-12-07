@@ -16,10 +16,10 @@ private final class CatalogSource: UnitPluginsSource, @unchecked Sendable {
     func plugins() async throws -> PluginList {
         try JSONDecoder().decode(PluginList.self, from: Data(#"""
         {"plugins":[
-          {"id":"maintenance","label":"保守の状態","reads":"GitHub（Dependabot の警告と、依存の更新のプルリクエスト）","isOn":true,"settings":[],"attachedTo":[{"org":"acme","unit":"oss"}]},
-          {"id":"deadline","label":"締め切りまで","reads":"このノードに書いた日付","isOn":true,"settings":[{"name":"date","label":"日付","kind":"text","default":"2027-03-31"}],"attachedTo":[]},
-          {"id":"uptime","label":"動いているか","reads":"決めた URL に、5 分ごとにつなぐ","isOn":true,"settings":[{"name":"url","label":"URL","kind":"url"}],"attachedTo":[]},
-          {"id":"stopped","label":"止めてあるもの","reads":"読みません","isOn":false,"settings":[],"attachedTo":[]}]}
+          {"id":"maintenance","label":"リポジトリの状態","reads":"GitHub（セキュリティ警告と、依存の更新のプルリクエスト）","isOn":true,"settings":[],"attachedTo":[{"org":"acme","unit":"app"}]},
+          {"id":"deadline","label":"期限まで","reads":"このノードに書いた日付","isOn":true,"settings":[{"name":"date","label":"日付","kind":"text","default":"2027-03-31"}],"attachedTo":[]},
+          {"id":"uptime","label":"応答しているか","reads":"決めた URL に、5 分ごとにつなぐ","isOn":true,"settings":[{"name":"url","label":"URL","kind":"url"}],"attachedTo":[]},
+          {"id":"stopped","label":"止めてある連携","reads":"読みません","isOn":false,"settings":[],"attachedTo":[]}]}
         """#.utf8))
     }
 }
@@ -31,17 +31,17 @@ private final class CatalogSource: UnitPluginsSource, @unchecked Sendable {
 struct PluginCaptureTests {
     private let widths: [CGFloat] = [Snapshot.phoneWidth, 820]
 
-    private func panel(state: String = "ok", reason: String? = nil, unit: String = "oss", readAt: String? = "2026-12-06T12:10:00Z", parts: Bool = true, rules: String = "[]") -> Panel {
-        let table = #"{"type":"table","columns":["リポジトリ","脆弱性の警告","依存の更新","最後の更新"],"rows":[["minport-py","読めません（Dependabot の警告がオフです）","5 件（いちばん古いのは 198 日前）","12/2"],["text2manim","重大 2 · 高 14 · 中 16 · 低 5","4 件（いちばん古いのは 38 日前）","11/2"],["lab-resource-manager","なし","2 件（いちばん古いのは 16 日前）","11/26"]]}"#
-        let summary = #"{"type":"text","text":"リポジトリ 3 つ、決まりを守れていない 3 つ"}"#
+    private func panel(state: String = "ok", reason: String? = nil, unit: String = "app", readAt: String? = "2026-12-06T12:10:00Z", parts: Bool = true, rules: String = "[]") -> Panel {
+        let table = #"{"type":"table","columns":["リポジトリ","脆弱性の警告","依存の更新","最後の更新"],"rows":[["acme-py","読めません（セキュリティ警告がオフです）","5 件（いちばん古いのは 198 日前）","12/2"],["acme-js","重大 2 · 高 14 · 中 16 · 低 5","4 件（いちばん古いのは 38 日前）","11/2"],["widget-core","なし","2 件（いちばん古いのは 16 日前）","11/26"],["lab-notes","なし","なし","12/5"]]}"#
+        let summary = #"{"type":"text","text":"リポジトリ 4 つ、決まりを守れていない 3 つ"}"#
         let reasonMember = reason.map { #","reason":"\#($0)""# } ?? ""
         let readMember = readAt.map { #","readAt":"\#($0)""# } ?? ""
         let body = parts ? #","parts":[\#(summary),\#(table)]"# : ""
-        return try! JSONDecoder().decode(Panel.self, from: Data(#"{"plugin":"maintenance","label":"保守の状態","reads":"GitHub（Dependabot の警告と、依存の更新のプルリクエスト）","unit":"\#(unit)","everySeconds":3600,"state":"\#(state)"\#(reasonMember)\#(readMember)\#(body),"rules":\#(rules)}"#.utf8))
+        return try! JSONDecoder().decode(Panel.self, from: Data(#"{"plugin":"maintenance","label":"リポジトリの状態","reads":"GitHub（セキュリティ警告と、依存の更新のプルリクエスト）","unit":"\#(unit)","everySeconds":3600,"state":"\#(state)"\#(reasonMember)\#(readMember)\#(body),"rules":\#(rules)}"#.utf8))
     }
 
     private func view(_ panel: Panel, isReference: Bool = false) -> some View {
-        PluginPanelView(panel: panel, isReference: isReference, attachedTo: "OSS", onDetach: { nil }).padding(Theme.gutter)
+        PluginPanelView(panel: panel, isReference: isReference, attachedTo: "App", onDetach: { nil }).padding(Theme.gutter)
     }
 
     private func expectFits(_ result: Snapshot.Result, _ name: String, width: CGFloat) {
@@ -70,7 +70,7 @@ struct PluginCaptureTests {
     private func rule(_ id: String, _ label: String, _ state: String, unit: String = "count", measure: String? = nil, limit: String? = nil) -> PanelRules.RuleToKeep {
         let figures = (measure.map { #","measure":"\#($0)""# } ?? "") + (limit.map { #","limit":"\#($0)""# } ?? "")
         let one = try! JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"\#(id)","label":"\#(label)","kind":"atMost","unit":"\#(unit)","state":"\#(state)"\#(figures)}"#.utf8))
-        return PanelRules.RuleToKeep(plugin: "maintenance", pluginLabel: "保守の状態", attachedTo: "oss", isReference: false, rule: one, standing: PanelRules.standing(of: one))
+        return PanelRules.RuleToKeep(plugin: "maintenance", pluginLabel: "リポジトリの状態", attachedTo: "app", isReference: false, rule: one, standing: PanelRules.standing(of: one))
     }
 
     @Test("the rules of a unit, one row each in the node's four states, with and without targets above them")
@@ -78,7 +78,7 @@ struct PluginCaptureTests {
         let rows = [
             rule("a", "重大・高の脆弱性の警告が 0 件", "ok", measure: "0", limit: "0"),
             rule("b", "依存の更新を 7 日以上ためない", "broken", unit: "seconds", measure: "17107200", limit: "604800"),
-            rule("c", "ためたままの下書きの数", "off"), rule("d", "サーバーが動いていた割合", "unknown", unit: "percent"),
+            rule("c", "返事待ちの依頼の数", "off"), rule("d", "応答した割合", "unknown", unit: "percent"),
         ]
         for hasTargets in [false, true] {
             for scheme in [ColorScheme.light, .dark] {
@@ -95,9 +95,9 @@ struct PluginCaptureTests {
         func unit(_ id: String, _ label: String) -> ChartUnit { try! JSONDecoder().decode(ChartUnit.self, from: Data(#"{"id":"\#(id)","label":"\#(label)","parent":null,"head":null,"holds":{"people":1,"agents":2}}"#.utf8)) }
         for scheme in [ColorScheme.light, .dark] {
             let rows = VStack(alignment: .leading, spacing: 0) {
-                UnitNodeRow(unit: unit("personal", "personal"), depth: 0, hasChildren: true, isOpen: true, isSelected: false, onSelect: {}, onToggleFold: {})
-                UnitNodeRow(unit: unit("oss", "OSS"), depth: 1, hasChildren: true, isOpen: true, isSelected: true, isMarked: true, onSelect: {}, onToggleFold: {})
-                UnitNodeRow(unit: unit("team", "OSS 保守チーム"), depth: 2, hasChildren: false, isOpen: false, isSelected: false, onSelect: {}, onToggleFold: {})
+                UnitNodeRow(unit: unit("product", "Product"), depth: 0, hasChildren: true, isOpen: true, isSelected: false, onSelect: {}, onToggleFold: {})
+                UnitNodeRow(unit: unit("app", "App"), depth: 1, hasChildren: true, isOpen: true, isSelected: true, isMarked: true, onSelect: {}, onToggleFold: {})
+                UnitNodeRow(unit: unit("dev", "Development"), depth: 2, hasChildren: false, isOpen: false, isSelected: false, onSelect: {}, onToggleFold: {})
             }
             expectFits(Snapshot.capture("plugin-tree-mark", rows.padding(Theme.gutter), scheme: scheme), "mark", width: Snapshot.phoneWidth)
         }
@@ -109,7 +109,7 @@ struct PluginCaptureTests {
         await store.loadCatalog()
         for scheme in [ColorScheme.light, .dark] {
             for width in widths {
-                let sheet = AddPluginSheet(store: store, org: "acme", unit: "oss", unitLabel: "OSS", plugins: store.attachable).roundControls()
+                let sheet = AddPluginSheet(store: store, org: "acme", unit: "app", unitLabel: "App", plugins: store.attachable).roundControls()
                 let drawn = hosted("plugin-add-sheet", sheet, scheme: scheme, width: width)
                 #expect(drawn.pixelsWide > 0 && drawn.pixelsHigh > 0, "the sheet was not drawn")
             }
