@@ -39,6 +39,34 @@ struct UnitSpendTests {
         #expect(spend.amount == nil && spend.differentWeeks == ["a", "b"] && spend.unread == ["c"])
     }
 
+    @Test("the teams named are those on another week than the one most teams answered for, whether it is the older or the newer, and none is added")
+    func theTeamsOnAnotherWeek() {
+        let behind = UnitSpend.of([reading("a", 1), reading("b", 2), reading("c", 3), reading("d", 4, week: "2026-11-23")])
+        #expect(behind.amount == nil && behind.differentWeeks == ["d"])
+        let ahead = UnitSpend.of([reading("a", 1), reading("b", 2), reading("c", 3), reading("d", 4, week: "2026-12-07")])
+        #expect(ahead.amount == nil && ahead.differentWeeks == ["d"])
+        let oneAheadOfTwo = UnitSpend.of([reading("a", 1, week: "2026-12-07"), reading("b", 2), reading("c", 3)])
+        #expect(oneAheadOfTwo.differentWeeks == ["a"])
+        let oneBehindTwoOthers = UnitSpend.of([reading("a", 1), reading("b", 2, week: "2026-11-23"), reading("c", 3, week: "2026-11-23"), reading("d", 4, week: "2026-11-23")])
+        #expect(oneBehindTwoOthers.differentWeeks == ["a"], "the week most teams gave leads, not the newest")
+    }
+
+    @Test("with no week that more teams answered for than another, every team that answered is named, as each one's week differs from another's")
+    func noSharedWeek() {
+        let twoOnTwo = UnitSpend.of([reading("a", 1), reading("b", 2, week: "2026-11-23")])
+        #expect(twoOnTwo.differentWeeks == ["a", "b"])
+        let threeOnThree = UnitSpend.of([reading("a", 1), reading("b", 2, week: "2026-11-23"), reading("c", 3, week: "2026-12-07")])
+        #expect(threeOnThree.amount == nil && threeOnThree.differentWeeks == ["a", "b", "c"])
+        let twoAndTwo = UnitSpend.of([reading("a", 1), reading("b", 2), reading("c", 3, week: "2026-11-23"), reading("d", 4, week: "2026-11-23")])
+        #expect(twoAndTwo.differentWeeks == ["a", "b", "c", "d"], "two weeks tied for the most")
+    }
+
+    @Test("the week of a team read in part is not counted, and one week adds the amounts")
+    func partialWeekAndOneWeek() {
+        let partialOnOtherWeek = UnitSpend.of([reading("a", 1), reading("b", 2), reading("c", 0, week: "2026-11-23", isPartial: true)])
+        #expect(partialOnOtherWeek.amount == 3 && partialOnOtherWeek.differentWeeks == nil && partialOnOtherWeek.unread == ["c"])
+    }
+
     @Test("a team that spent nothing is a zero that was read")
     func readZero() {
         #expect(UnitSpend.of([reading("a", 0)]).amount == 0)
