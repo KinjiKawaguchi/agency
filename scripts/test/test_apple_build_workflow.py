@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -10,6 +10,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
+sys.path.insert(0, str(ROOT / 'scripts' / 'ci'))
+
+import pr_areas  # noqa: E402
 ACTION = ROOT / '.github' / 'actions' / 'build-apple-app' / 'action.yml'
 SELECT = ROOT / '.github' / 'actions' / 'select-xcode' / 'action.yml'
 
@@ -245,9 +248,9 @@ class PrYmlAppleBuild(unittest.TestCase):
 
     def test_the_verdict_waits_for_it_and_judges_it(self) -> None:
         self.assertIn('area-apple-build', self.jobs['pr-result']['needs'])
-        text = (ROOT / 'scripts' / 'ci' / 'pr_result.py').read_text()
-        self.assertRegex(re.search(r'\nAREA_JOBS = \{.*?\n\}', text, re.S).group(0), r"'apple-build': \('area-apple-build',\)")
-        self.assertNotIn('apple-build', re.search(r'\nADVISORY_AREA_JOBS = \{.*?\n\}', text, re.S).group(0))
+        areas = pr_areas.read_areas(WORKFLOWS)
+        self.assertEqual(areas.judged['apple-build'], ('area-apple-build',))
+        self.assertNotIn('apple-build', areas.advisory)
 
     def test_the_merge_daemon_stops_for_its_checks(self) -> None:
         listed = (ROOT / '.github' / 'advisory-checks').read_text().splitlines()

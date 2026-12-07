@@ -13,7 +13,7 @@ it restored, from the lines the cache actions print:
 
 and reports, for each kind of run and each job that has a cache: how many runs of it hit exactly, fell back, or found nothing (a job with several caches counts as
 its worst case), and the median minutes the job took in each case. `--sample N` reads N runs of each kind, spread evenly over the window: a job log is one
-call, and the REST API only is used. The answer for a finished job is kept in `--cache`.
+call, and the REST API only is used. The answer for a finished job, and the jobs of a finished run, are kept in `--cache`: a recount over the same window asks again for the lists of runs only.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from github_api import Gh  # noqa: E402
-from measure_ci import instant, median, minutes_between, number_text  # noqa: E402
+from measure_ci import CachedGh, instant, median, minutes_between, number_text  # noqa: E402
 
 KINDS = ('pull request', 'train', 'main push')
 CASES = ('exact', 'fallback', 'none')  # best first: a job counts as its worst case
@@ -136,8 +136,18 @@ def runs_in(gh, repo: str, start: datetime, end: datetime) -> list[dict]:
     return sorted(found, key=lambda run: run['created_at'])
 
 
-def measure_run(gh, logs: Logs, repo: str, run: dict, least: float) -> list[Measured]:
-    jobs = gh.get(f'/repos/{repo}/actions/runs/{run["id"]}/jobs?per_page=100&filter=latest&head_sha={run["head_sha"]}')['jobs']
+def jobs_of(gh, repo: str, run: dict) -> list[dict] | None:
+    """The jobs of a run, or nothing when GitHub cannot answer for it: it answers some runs with a server error each time, and one such run must not end the count."""
+    try:
+        return gh.get(f'/repos/{repo}/actions/runs/{run["id"]}/jobs?per_page=100&filter=latest&head_sha={run["head_sha"]}')['jobs']
+    except subprocess.CalledProcessError:
+        return None
+
+
+def measure_run(gh, logs: Logs, repo: str, run: dict, least: float) -> list[Measured] | None:
+    jobs = jobs_of(gh, repo, run)
+    if jobs is None:
+        return None
     measured = []
     for job in jobs:
         if job.get('conclusion') != 'success' or not job.get('started_at') or not job.get('completed_at'):
@@ -159,8 +169,12 @@ def rows(measured: list[Measured]) -> list[tuple[str, str, dict[str, list[float]
     return [(kind, job, cases) for (kind, job), cases in sorted(grouped.items(), key=lambda item: (order[item[0][0]], item[0][1]))]
 
 
-def report(measured: list[Measured], repo: str, start: datetime, end: datetime, runs: int) -> str:
-    lines = [f'### How often the caches hit in {repo}', '', f'Window: {start.isoformat()} up to {end.isoformat()}; {runs} runs read, {len(measured)} jobs with a cache.', '',
+def left_out_text(count: int) -> str:
+    return f' {count} runs are left out: GitHub could not give their jobs.' if count else ''
+
+
+def report(measured: list[Measured], repo: str, start: datetime, end: datetime, runs: int, left_out: int = 0) -> str:
+    lines = [f'### How often the caches hit in {repo}', '', f'Window: {start.isoformat()} up to {end.isoformat()}; {runs} runs read, {len(measured)} jobs with a cache.{left_out_text(left_out)}', '',
              '| runs of | job | exact | fallback | none | minutes exact | minutes fallback | minutes none |', '| --- | --- | --- | --- | --- | --- | --- | --- |']
     for kind, job, cases in rows(measured):
         counts = ' | '.join(str(len(cases[case])) for case in CASES)
@@ -195,16 +209,18 @@ def main(argv: list[str], gh=None, logs: Logs | None = None, now: datetime | Non
         end, start = end.replace(tzinfo=timezone.utc), start.replace(tzinfo=timezone.utc)
     if end <= start:
         raise SystemExit('--to must be after --from')
-    gh, logs = gh or Gh(), logs or Logs(args.cache)
+    gh, logs = gh or CachedGh(Gh(), args.cache), logs or Logs(args.cache)
     runs = runs_in(gh, args.repo, start, end)
     chosen = [run for kind in KINDS for run in evenly([run for run in runs if kind_of(run) == kind], args.sample)]
-    measured = [one for run in chosen for one in measure_run(gh, logs, args.repo, run, args.least)]
+    results = [measure_run(gh, logs, args.repo, run, args.least) for run in chosen]
+    measured = [one for result in results if result is not None for one in result]
+    unread = sum(result is None for result in results)
     if args.json:
-        json.dump({'repo': args.repo, 'from': start.isoformat(), 'to': end.isoformat(), 'runs': len(chosen),
+        json.dump({'repo': args.repo, 'from': start.isoformat(), 'to': end.isoformat(), 'runs': len(chosen) - unread, 'leftOut': unread,
                    'jobs': [{'kind': one.kind, 'job': one.job, 'minutes': round(one.minutes, 1), 'case': one.case, 'caches': one.hits} for one in measured]}, out, indent=2)
         out.write('\n')
     else:
-        out.write(report(measured, args.repo, start, end, len(chosen)))
+        out.write(report(measured, args.repo, start, end, len(chosen) - unread, unread))
     return 0
 
 

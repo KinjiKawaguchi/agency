@@ -85,9 +85,9 @@ class TenAreasTest(unittest.TestCase):
         self.assertEqual(list(COMPARE.reported_by_pr_yml(runs)), list(COMPARE.AREA_JOBS))
 
     def test_an_area_is_picked_when_any_job_of_it_ran(self):
-        runs = [run('changes')] + [run(f'area-{job}', 'skipped') for jobs in COMPARE.AREA_JOBS.values() for job in jobs if job != 'mutation-web']
-        runs.append(run('area-mutation-web / test'))
-        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['mutation'])
+        runs = [run('changes')] + [run(f'area-{job}', 'skipped') for jobs in COMPARE.AREA_JOBS.values() for job in jobs if job != 'android-inbox']
+        runs.append(run('area-android-inbox / test'))
+        self.assertEqual(COMPARE.picked_by_pr_yml(runs), ['android'])
 
     def test_a_run_made_before_the_four_were_called_reports_six_areas(self):
         runs = pr_yml({'web'})

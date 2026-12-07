@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ci'))
 
@@ -156,7 +158,47 @@ class TheReport(unittest.TestCase):
         self.assertEqual(sorted(logs.read), [11, 21, 31])
 
 
+class AFakeGhThatCannotGiveOneRunsJobs(FakeGh):
+    def get(self, path: str):
+        if '/runs/1/jobs' in path:
+            raise subprocess.CalledProcessError(1, ['gh', 'api'], stderr='gh: Server Error (HTTP 502)')
+        return super().get(path)
+
+
+class TheRunGitHubCannotAnswerFor(unittest.TestCase):
+    def output(self, *argv: str) -> tuple[str, FakeLogs]:
+        out, logs = io.StringIO(), FakeLogs()
+        mc.main(['--repo', REPO, *argv], gh=AFakeGhThatCannotGiveOneRunsJobs(), logs=logs, now=NOW, out=out)
+        return out.getvalue(), logs
+
+    def test_it_is_left_out_and_the_others_are_counted(self) -> None:
+        text, logs = self.output()
+        self.assertEqual(sorted(logs.read), [21, 31])
+        self.assertIn('2 runs read, 2 jobs with a cache. 1 runs are left out: GitHub could not give their jobs.', text)
+        self.assertNotIn('| pull request |', text)
+
+    def test_the_json_counts_the_runs_read_and_the_runs_left_out(self) -> None:
+        answer = json.loads(self.output('--json')[0])
+        self.assertEqual((answer['runs'], answer['leftOut']), (2, 1))
+
+    def test_a_report_with_none_left_out_says_nothing_of_it(self) -> None:
+        text, _ = output()
+        self.assertNotIn('left out', text)
+        self.assertIn('3 runs read, 3 jobs with a cache.', text)
+
+
 class TheKeptAnswers(unittest.TestCase):
+    def test_the_jobs_of_a_run_are_asked_for_once_and_kept_for_a_recount(self) -> None:
+        gh = FakeGh()
+        counts = []
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mc, 'Gh', lambda: gh):
+            for _ in range(2):
+                mc.main(['--repo', REPO, '--cache', folder], logs=FakeLogs(), now=NOW, out=io.StringIO())
+                counts.append((len([path for path in gh.asked if '/jobs?' in path]), len([path for path in gh.asked if '/runs?' in path])))
+        self.assertEqual(counts[0][0], 3, 'one call for each of the three runs')
+        self.assertEqual(counts[1][0], 3, 'a recount asks for no run again')
+        self.assertGreater(counts[1][1], counts[0][1], 'the lists of runs are asked for again')
+
     def test_the_answer_for_a_job_is_read_from_the_folder_the_second_time(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             logs = mc.Logs(Path(folder))

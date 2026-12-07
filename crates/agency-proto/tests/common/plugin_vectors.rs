@@ -3,8 +3,8 @@
 use super::id;
 use agency_proto::canonical::canonical_of;
 use agency_proto::plugin::{
-    evaluate, read_answer, BadAnswer, DescribeRequest, ReadAnswer, ReadRequest, RuleKind, RuleSpec,
-    RuleUnit, SettingValue,
+    beyond, evaluate, read_answer, BadAnswer, DescribeRequest, Measure, MeasureItem, ReadAnswer,
+    ReadRequest, RuleKind, RuleSpec, RuleUnit, SettingValue,
 };
 use agency_proto::target::TargetValue;
 use agency_proto::Timestamp;
@@ -101,10 +101,10 @@ fn rule_states() -> Vec<Value> {
             let limit = limit.map(|raw| TargetValue::parse(raw).unwrap());
             let read = measure.map(|raw| ReadAnswer {
                 parts: vec![],
-                measures: vec![agency_proto::plugin::Measure {
-                    id: id("m"),
-                    value: TargetValue::parse(raw).unwrap(),
-                }],
+                measures: vec![agency_proto::plugin::Measure::new(
+                    id("m"),
+                    TargetValue::parse(raw).unwrap(),
+                )],
             });
             let state = evaluate(&rule(kind), limit.as_ref(), read.as_ref());
             json!({ "kind": kind, "limit": limit, "measure": measure, "state": state })
@@ -152,4 +152,78 @@ pub fn plugin_kept_key() -> Value {
 pub fn plugin_malformed_known_part() -> Value {
     let raw = r#"{"parts":[{"type":"table","title":"t","columns":"a","rows":[]}],"measures":[]}"#;
     json!({ "answer": raw, "result": result(raw) })
+}
+
+/// `pluginRuleItems` of the vectors: a measure may carry the items it is made of, which the node compares with a rule's
+/// limit as it does the measure and names when they break it, the first ten with the full count (agency#3444).
+pub fn plugin_rule_items() -> Value {
+    const ANSWERS: [(&str, &str); 6] = [
+        (
+            "items under a measure, a name made printable",
+            r#"{"parts":[],"measures":[{"id":"m","value":"3","items":[{"name":"acme/app","value":"2"},{"name":"acme/\u202eweb","value":"1"}]}]}"#,
+        ),
+        (
+            "no items, the measure as before",
+            r#"{"parts":[],"measures":[{"id":"m","value":"3"}]}"#,
+        ),
+        (
+            "an item given twice",
+            r#"{"parts":[],"measures":[{"id":"m","value":"3","items":[{"name":"a","value":"1"},{"name":"a","value":"2"}]}]}"#,
+        ),
+        (
+            "an item with no name",
+            r#"{"parts":[],"measures":[{"id":"m","value":"1","items":[{"name":"","value":"1"}]}]}"#,
+        ),
+        (
+            "an item whose value is not in the one form",
+            r#"{"parts":[],"measures":[{"id":"m","value":"1","items":[{"name":"a","value":1}]}]}"#,
+        ),
+        (
+            "an item named like the key",
+            r#"{"parts":[],"measures":[{"id":"m","value":"1","items":[{"name":"ghp_0123456789abcdef","value":"1"}]}]}"#,
+        ),
+    ];
+    let value = |raw: &str| TargetValue::parse(raw).unwrap();
+    let names: Vec<String> = (0..12).map(|n| format!("repo-{n:02}")).collect();
+    type Case<'a> = (RuleKind, &'a str, Vec<(&'a str, &'a str)>);
+    let cases: [Case; 4] = [
+        (
+            RuleKind::AtMost,
+            "0",
+            vec![("repo-a", "0"), ("repo-b", "2"), ("repo-c", "1")],
+        ),
+        (RuleKind::AtMost, "0", vec![("repo-a", "0")]),
+        (
+            RuleKind::AtLeast,
+            "99.9",
+            vec![("svc-a", "99.95"), ("svc-b", "99.89")],
+        ),
+        (
+            RuleKind::AtMost,
+            "0",
+            names.iter().map(|name| (name.as_str(), "1")).collect(),
+        ),
+    ];
+    let rules: Vec<Value> = cases
+        .into_iter()
+        .map(|(kind, limit, items)| {
+            let measure = Measure::new(id("m"), value("9")).with_items(
+                items
+                    .iter()
+                    .map(|(name, one)| MeasureItem::new(*name, value(one)))
+                    .collect(),
+            );
+            let read = ReadAnswer {
+                parts: vec![],
+                measures: vec![measure],
+            };
+            let named = beyond(&rule(kind), Some(&value(limit)), Some(&read));
+            json!({ "kind": kind, "limit": limit, "items": items, "beyond": named })
+        })
+        .collect();
+    json!({
+        "key": KEY,
+        "answers": ANSWERS.iter().map(|(what, raw)| json!({ "what": what, "answer": raw, "result": result(raw) })).collect::<Vec<_>>(),
+        "rules": rules,
+    })
 }

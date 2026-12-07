@@ -7,14 +7,15 @@
 // gives (no settings, no limits, `onBroken` `[]`, an hour); the mock keeps it and does not make a panel of it.
 import sample from '../../../../testdata/plugins.sample.json' with { type: 'json' }
 import { failure, json, type FeatureContext, type MockFeature } from './feature.ts'
+import { MAINTENANCE_ATTACHMENTS, MAINTENANCE_PANELS, MAINTENANCE_PLUGIN } from './pluginPanelsDemo.ts'
 
 export interface PluginsOptions {
   /** A node that serves the plugins and lists the `plugins` capability: its sample, or the entries given. Otherwise the routes answer 404. */
   plugins?: 'sample' | readonly unknown[]
-  /** The panels every unit answers with: the node's sample, or the panels given. Without it a unit has none. */
-  unitPanels?: 'sample' | readonly unknown[]
+  /** The panels every unit answers with: the node's sample, a maintenance plugin's of fictional repositories, or the panels given. Without it a unit has none. */
+  unitPanels?: 'sample' | 'maintenance' | readonly unknown[]
   /** The attachments the org answers with, `marked` and all: the node's sample, or the entries given. Without it the org has none. */
-  orgAttachments?: 'sample' | readonly unknown[]
+  orgAttachments?: 'sample' | 'maintenance' | readonly unknown[]
   /** The read of the list fails with this status (a node that is up and cannot answer, say). */
   pluginsFailWith?: number
   /** Every read of a unit's panels or of the org's attachments fails with this status. */
@@ -42,9 +43,10 @@ export const pluginsFeature: MockFeature<PluginsOptions, PluginsOptions> = {
   capability: 'plugins',
   select: ({ plugins, unitPanels, orgAttachments, pluginsFailWith, pluginSwitchFailsWith, unitPluginsFailWith }) => {
     if (plugins === undefined) return undefined
-    let entries: readonly unknown[] = plugins === 'sample' ? sample.list.plugins : plugins
-    const panels: readonly unknown[] = unitPanels === undefined ? [] : unitPanels === 'sample' ? sample.unit.panels : unitPanels
-    const attachments: readonly unknown[] = orgAttachments === undefined ? [] : orgAttachments === 'sample' ? sample.org.attachments : orgAttachments
+    // The maintenance panels are those of a plugin the node lists too, one that can be attached with no setting typed.
+    let entries: readonly unknown[] = plugins === 'sample' ? [...sample.list.plugins, ...(unitPanels === 'maintenance' ? [MAINTENANCE_PLUGIN] : [])] : plugins
+    const panels: readonly unknown[] = unitPanels === undefined ? [] : unitPanels === 'sample' ? sample.unit.panels : unitPanels === 'maintenance' ? MAINTENANCE_PANELS : unitPanels
+    const attachments: readonly unknown[] = orgAttachments === undefined ? [] : orgAttachments === 'sample' ? sample.org.attachments : orgAttachments === 'maintenance' ? MAINTENANCE_ATTACHMENTS : orgAttachments
     const unreadable = (): Response | undefined => (unitPluginsFailWith === undefined ? undefined : failure(unitPluginsFailWith, 'The plugins of the unit could not be read.'))
 
     /** An attachment as the node answers it: what the body gave, and the defaults it fills in. */
@@ -90,6 +92,11 @@ export const pluginsFeature: MockFeature<PluginsOptions, PluginsOptions> = {
     }
   },
   isOwnerRoute: (pathname) => LIST.test(pathname) || SWITCH.test(pathname) || UNIT_PANELS.test(pathname) || ORG_ATTACHMENTS.test(pathname) || ATTACHMENT.test(pathname),
-  fromQuery: (query) => (query?.get('plugins') === '1' ? { plugins: 'sample' } : {}),
-  toQuery: ({ plugins }) => (plugins === 'sample' ? [['plugins', '1']] : []),
+  // `plugins=1` lists the plugins; `pluginPanels=1` also gives every unit the sample's panels and the org the sample's attachments, for a screen to be looked at.
+  fromQuery: (query) => {
+    if (query?.get('plugins') !== '1') return {}
+    const panels = query.get('pluginPanels')
+    return { plugins: 'sample', ...(panels === '1' || panels === 'maintenance' ? { unitPanels: panels === '1' ? ('sample' as const) : ('maintenance' as const), orgAttachments: panels === '1' ? ('sample' as const) : ('maintenance' as const) } : {}) }
+  },
+  toQuery: ({ plugins, unitPanels }) => (plugins === 'sample' ? [['plugins', '1'] as [string, string], ...(unitPanels === 'sample' ? [['pluginPanels', '1'] as [string, string]] : unitPanels === 'maintenance' ? [['pluginPanels', 'maintenance'] as [string, string]] : [])] : []),
 }

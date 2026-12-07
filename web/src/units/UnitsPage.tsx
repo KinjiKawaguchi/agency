@@ -9,6 +9,7 @@ import { Loading, Skeleton } from '../shared/Skeleton'
 import { INDENT } from './unitModel'
 import { PersonPage } from './person/PersonPage'
 import { UnitPage, type AskedTask } from './UnitPage'
+import { useMarkedUnits } from './plugins/useUnitPlugins'
 import { UnitTree } from './UnitTree'
 import { tabOf, type UnitTab } from './unitTabs'
 import { useAgentStates } from './useAgentStates'
@@ -61,6 +62,7 @@ function UnitsOfOrg({ org, unit, tab, person, assignee, asked }: { org: string; 
   const navigate = useNavigate()
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
   const agentStates = useAgentStates(org)
+  const marked = useMarkedUnits(org)
   if (chart.units.length === 0) {
     return (
       <div className="empty">
@@ -74,7 +76,7 @@ function UnitsOfOrg({ org, unit, tab, person, assignee, asked }: { org: string; 
     <div className="units-split" data-open={unit === undefined && person === undefined ? undefined : ''}>
       <div className="units-list">
         <p className="units-count">{t.orgUnits.count(chart.units.length, chart.members.length)}</p>
-        <UnitTree org={org} chart={chart} agentStates={agentStates} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
+        <UnitTree org={org} chart={chart} agentStates={agentStates} marked={marked} selected={unit} openedPerson={person} onSelect={(next) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: next }, search: { tab } })} onOpenPerson={(member, from) => void navigate({ to: '/org/{-$org}/{-$unit}', params: { org, unit: from }, search: { tab, person: member } })} />
       </div>
       <div className="units-detail">
         {person !== undefined ? <PersonPage org={org} chart={chart} unit={unit} member={person} /> : unit === undefined ? <p className="muted units-choose">{t.orgUnits.page.choose}</p> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />}

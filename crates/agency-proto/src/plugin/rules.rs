@@ -33,15 +33,60 @@ pub fn evaluate(
     let Some(measure) = read.and_then(|read| read.measure(&rule.measure)) else {
         return RuleState::Unknown;
     };
-    let order = compare(measure, limit);
-    let holds = match rule.kind {
-        RuleKind::AtMost => order != Ordering::Greater,
-        RuleKind::AtLeast => order != Ordering::Less,
-    };
-    if holds {
+    if holds(rule.kind, compare(measure, limit)) {
         RuleState::Ok
     } else {
         RuleState::Broken
+    }
+}
+
+/// At most this many names of the items that break a rule are given; the count is of every one.
+pub const MAX_BEYOND_SHOWN: usize = 10;
+
+/// The items that break a rule: how many of the measure's items are beyond the limit, and the names of the first
+/// `MAX_BEYOND_SHOWN` of them in the order the plugin gave them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Beyond {
+    pub count: u32,
+    pub items: Vec<String>,
+}
+
+/// The items of `read`'s measure for `rule` that do not hold against `limit` (else the rule's default), compared as the
+/// measure is, exactly. None when the plugin gave no items or none is beyond the limit: a rule that is broken by the
+/// measure as a whole, with no item beyond the limit, names none, and a rule that is not broken names none.
+pub fn beyond(
+    rule: &RuleSpec,
+    limit: Option<&TargetValue>,
+    read: Option<&ReadAnswer>,
+) -> Option<Beyond> {
+    let limit = limit.or(rule.default.as_ref())?;
+    let measure = read?.measures.iter().find(|one| one.id == rule.measure)?;
+    let names: Vec<&str> = measure
+        .items
+        .iter()
+        .filter(|item| !holds(rule.kind, compare(&item.value, limit)))
+        .map(|item| item.name.as_str())
+        .collect();
+    if names.is_empty() {
+        return None;
+    }
+    Some(Beyond {
+        count: u32::try_from(names.len()).unwrap_or(u32::MAX),
+        items: names
+            .into_iter()
+            .take(MAX_BEYOND_SHOWN)
+            .map(str::to_owned)
+            .collect(),
+    })
+}
+
+/// Whether a value that compares `order` with the limit keeps a rule of `kind`.
+fn holds(kind: RuleKind, order: Ordering) -> bool {
+    match kind {
+        RuleKind::AtMost => order != Ordering::Greater,
+        RuleKind::AtLeast => order != Ordering::Less,
     }
 }
 
@@ -102,10 +147,7 @@ mod tests {
     fn read(measure: &str) -> ReadAnswer {
         ReadAnswer {
             parts: vec![],
-            measures: vec![Measure {
-                id: Id::parse("high").unwrap(),
-                value: value(measure),
-            }],
+            measures: vec![Measure::new(Id::parse("high").unwrap(), value(measure))],
         }
     }
 

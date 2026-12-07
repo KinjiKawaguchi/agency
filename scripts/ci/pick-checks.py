@@ -113,7 +113,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # The entry and the check workflows, the shared steps and this script decide what runs: a change to any of them runs everything.
     (('.github/workflows/pr.yml', '.github/workflows/main.yml',
       '.github/workflows/rust.yml', '.github/workflows/web.yml', '.github/workflows/apple.yml',
-      '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py'),
+      '.github/workflows/e2e.yml', '.github/workflows/repo.yml', '.github/workflows/workflows.yml', '.github/actions/**', 'scripts/ci/pick-checks.py', 'scripts/ci/pr_result.py',
+      'scripts/ci/pr_areas.py'),
      AREAS, 'it decides what runs'),
     (('.github/workflows/android-client.yml', '.github/workflows/android-inbox.yml'), ('android', 'workflows', 'repo'),
      'an Android check workflow: it runs, and is linted'),
@@ -206,7 +207,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/public/icons/**',), ('web',), 'icons'),
     (('web/src/**', 'web/mutation/**', 'web/stryker.config.json', 'web/vitest.mutation.config.ts', 'web/scripts/mutate-diff.ts'),
      ('web', 'mutation'), 'the web client and its mutants'),
-    (('web/package.json', 'web/package-lock.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
+    (('web/package-lock.json',), ('web', 'mutation', 'e2e'), 'the web dependencies, which the web mutants run on and whose Playwright version the browser cache is keyed by'),
+    (('web/package.json', 'web/vitest.config.ts'), ('web', 'mutation'), 'the web dependencies and test settings, which the web mutants run on'),
     (('web/README.md',), ('web', 'repo'), 'a test of the end-to-end workflow reads the names of the artifacts it gives'),
     (('web/**',), ('web',), 'the web client'),
 

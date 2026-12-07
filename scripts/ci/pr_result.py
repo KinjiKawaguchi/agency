@@ -37,40 +37,20 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parent))
 
 from github_api import Gh  # noqa: E402
+from pr_areas import read_areas  # noqa: E402
 
-# The areas of pick-checks.py that pr.yml judges, and the jobs of each (one for each workflow the area runs). test_pr_result.py holds this table to the
-# jobs of pr.yml.
-AREA_JOBS = {
-    'repo': ('area-repo',),
-    'rust': ('area-rust',),
-    'apple': ('area-apple',),
-    'web': ('area-web',),
-    'e2e': ('area-e2e',),
-    'workflows': ('area-workflows',),
-    # The Mac app and the iPhone app built with Xcode: a pull request that breaks either is red (agency#2668).
-    'apple-build': ('area-apple-build',),
-    'android': ('area-android-client', 'area-android-inbox'),
-    'android-protocol': ('area-android-protocol',),
-    # area-desktop-installer is a stand-in that runs the words check (pr.yml), until the follow-up of agency#2342 removes it.
-    'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
-    'desktop-words': ('area-desktop-words',),
-    # A proof that fails stops the pull request that picked it (agency#2013).
-    'kani': ('area-proofs-kani',),
-    'proofs': ('area-proofs-tla',),
-}
-# The areas that run beside and are not judged: they take long and report only (a survivor of the mutants), so `pr-result` does not wait for them
-# and does not look at them. They may skip a train branch.
-ADVISORY_AREA_JOBS = {
-    'desktop-mutants': ('area-desktop-mutants',),
-    'mutation': ('area-mutation-rust',),
-    'mutation-python': ('area-mutation-python',),
-    'macos': ('area-macos',),
-}
-JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
-ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
+# The areas pr.yml judges and the jobs of each (one for each workflow the area runs), read from pr.yml in the tree this script is in: for a pull
+# request, the default branch the merge commit was made on, as the script itself. The areas of pr-advisory.yml run beside and are not judged: they
+# take long and report only (a survivor of the mutants), so `pr-result` does not wait for them and does not look at them. They may skip a train
+# branch. A workflow that does not say its areas in the form pr_areas.py reads stops the verdict here, before any job is looked at.
+AREAS = read_areas()
+AREA_JOBS = AREAS.judged
+ADVISORY_AREA_JOBS = AREAS.advisory
+JUDGED_JOBS = AREAS.judged_jobs
+ADVISORY_JOBS = AREAS.advisory_jobs
 PASSED = 'success'
 # A run by hand (workflow_dispatch) is accepted for the branch of a release snapshot. It is not the pull request's own run, so the ruleset does not count
 # its pr-result (release-snapshot.yml approves the pull request's held pull_request run instead). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
@@ -244,7 +224,11 @@ def main(argv: list[str]) -> int:
         return 0 if ok and not refused and not wrong_base else 1
     if argv[1:] == ['timings']:
         print('### Time of each job\n')
-        print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))
+        # A table for people to read: the jobs that GitHub does not give (a server error) leave the table out and do not turn the required check red.
+        try:
+            print('\n'.join(timings(read_jobs(os.environ['REPO'], os.environ['RUN_ID']))))
+        except (KeyError, ValueError, subprocess.CalledProcessError):
+            print('The jobs of this run could not be read, so there is no table of their times.')
         return 0
     if argv[1:] == ['mirror']:
         try:

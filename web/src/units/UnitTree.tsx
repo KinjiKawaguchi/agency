@@ -10,6 +10,7 @@ import { INDENT, PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf, type Unit
 import './units.css'
 import '../i18n/areas/orgUnits'
 import '../i18n/areas/talk'
+import '../i18n/areas/unitPlugins'
 
 /** From this level on, a row says its level, since the steps no longer say it (the tree slides left as it is read). */
 const SAYS_LEVEL_FROM = 4
@@ -51,6 +52,8 @@ interface Props {
   openedPerson?: string | undefined
   /** What the teams say each agent is doing, as the node joined them to the agents of the org. */
   agentStates: AgentStates
+  /** The units the node says a plugin's broken rule marks: the tree draws a mark for these and for no other. */
+  marked?: ReadonlySet<string>
 }
 
 /**
@@ -58,7 +61,7 @@ interface Props {
  * tree slides left with it, so that the row being read stays near the left edge, and the units above it that slid out of sight stay on top, a few
  * of them, with a count of the levels they hide. Many children of one unit come a page at a time.
  */
-export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedPerson, agentStates }: Props) {
+export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedPerson, agentStates, marked }: Props) {
   const { t } = useI18n()
   const text = t.orgUnits
   const tree = useMemo(() => treeOf(chart), [chart])
@@ -184,6 +187,7 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
               )}
               <button type="button" className="unit-node" aria-current={selected === row.id ? 'true' : undefined} title={unit.label} onClick={() => onSelect(row.id)}>
                 <span className="unit-name">{unit.label}</span>
+                {marked?.has(row.id) === true ? <span className="unit-mark" role="img" title={t.unitPlugins.mark.title} aria-label={t.unitPlugins.mark.label}>!</span> : null}
                 {row.depth >= SAYS_LEVEL_FROM ? <span className="unit-level">{text.level(row.depth + 1)}</span> : null}
               </button>
             </div>

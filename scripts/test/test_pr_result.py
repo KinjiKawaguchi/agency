@@ -44,13 +44,6 @@ WORKFLOW_OF = {
 }
 
 
-# The condition of a job that is not only "its area is picked". A pick made by a picker that had no area `kani` has no output for it, and the Kani proofs ran
-# with the TLA+ models then (the area `proofs`): the pull request that adds the area is judged by that picker. The follow-up pull request removes the second term.
-CONDITION_OF = {
-    'area-proofs-kani': "needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')",
-}
-
-
 # What a job of pr-advisory.yml gives the workflow it calls: the Rust mutants run no shards for a pull request (agency#3083).
 INPUTS_OF = {'area-mutation-rust': {'with': {'shards': False}}}
 
@@ -199,6 +192,36 @@ class Verdict(unittest.TestCase):
         self.assertFalse(any('\n' in line for line in lines))
 
 
+class TimingsReadFailure(unittest.TestCase):
+    def run_timings(self, reader) -> tuple[int, str]:
+        import contextlib
+        import io
+        original, buffer = RESULT.read_jobs, io.StringIO()
+        RESULT.read_jobs = reader
+        try:
+            with contextlib.redirect_stdout(buffer):
+                status = RESULT.main(['pr_result.py', 'timings'])
+        finally:
+            RESULT.read_jobs = original
+        return status, buffer.getvalue()
+
+    def test_a_server_error_of_the_job_list_leaves_the_table_out_and_does_not_fail_the_step(self) -> None:
+        def broken(repo: str, run_id: str) -> list[dict]:
+            raise subprocess.CalledProcessError(1, ['gh', 'api'])
+        with unittest.mock.patch.dict(os.environ, {'REPO': 'acme/app', 'RUN_ID': '1'}):
+            status, output = self.run_timings(broken)
+        self.assertEqual(status, 0)
+        self.assertIn('could not be read', output)
+
+    def test_jobs_that_are_read_are_printed_as_a_table(self) -> None:
+        job = {'name': 'rust / test', 'conclusion': 'success', 'status': 'completed', 'created_at': '2026-12-03T10:00:00Z', 'started_at': '2026-12-03T10:00:20Z', 'completed_at': '2026-12-03T10:03:25Z'}
+        with unittest.mock.patch.dict(os.environ, {'REPO': 'acme/app', 'RUN_ID': '1'}):
+            status, output = self.run_timings(lambda repo, run_id: [job])
+        self.assertEqual(status, 0)
+        self.assertIn('rust / test', output)
+        self.assertNotIn('could not be read', output)
+
+
 class Timings(unittest.TestCase):
     def job(self, name: str, created: str, started: str, completed: str, conclusion: str = 'success') -> dict:
         return {'name': name, 'conclusion': conclusion, 'status': 'completed', 'created_at': created, 'started_at': started, 'completed_at': completed}
@@ -239,7 +262,7 @@ class PrYml(unittest.TestCase):
                 with self.subTest(area=area, job=job):
                     self.assertIn(job, self.jobs)
                     self.assertEqual(self.jobs[job]['needs'], 'changes')
-                    self.assertEqual(self.jobs[job]['if'], CONDITION_OF.get(job, f"needs.changes.outputs.{area} == 'true'"))
+                    self.assertEqual(self.jobs[job]['if'], f"needs.changes.outputs.{area} == 'true'")
                     self.assertEqual(self.jobs[job]['uses'], f'./.github/workflows/{WORKFLOW_OF.get(job, area + ".yml")}')
                     self.assertEqual(set(self.jobs[job]), {'needs', 'if', 'uses'}, 'nothing else is set on a job that calls a workflow')
 
@@ -331,7 +354,7 @@ class PrYml(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('pick_checks', picker)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        for path in ('scripts/ci/pr_result.py', '.github/workflows/pr.yml'):
+        for path in ('scripts/ci/pr_result.py', 'scripts/ci/pr_areas.py', '.github/workflows/pr.yml'):
             flags, _ = module.pick([path])
             self.assertTrue(all(flags.values()), path)
 

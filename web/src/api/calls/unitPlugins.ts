@@ -2,6 +2,7 @@ import type { OrgPlugins } from '../../../../bindings/OrgPlugins'
 import type { PluginAttachInput } from '../../../../bindings/PluginAttachInput'
 import type { PluginAttachment } from '../../../../bindings/PluginAttachment'
 import type { UnitPlugins } from '../../../../bindings/UnitPlugins'
+import type { PluginSpec } from '../pluginSpecsAnswers'
 import { at } from '../routes'
 import { checked, type Transport } from './transport'
 
@@ -13,7 +14,11 @@ export type { PluginAttachInput } from '../../../../bindings/PluginAttachInput'
 export type { PluginAttachment } from '../../../../bindings/PluginAttachment'
 export type { UnitPlugins } from '../../../../bindings/UnitPlugins'
 
+export type { PluginSpec } from '../pluginSpecsAnswers'
+
 export interface UnitPluginsCalls {
+  /** The node's plugins with what the owner may set when attaching one (its rules and settings): the owner's alone. A node without the capability `plugins` is not asked. */
+  pluginSpecs: () => Promise<PluginSpec[]>
   /** The panels of a unit: one for each plugin that is on and attached to it or to a unit above it, nearest first. The owner's alone; 404 for an org not written in units or a unit its definition does not name. A node without the capability `plugins` is not asked. */
   unitPlugins: (org: string, unit: string) => Promise<UnitPlugins>
   /** The org's attachments, each with its panel's state, how many rules are broken and unknown, and `marked`, by which alone the org tree marks a unit. The owner's alone. */
@@ -26,6 +31,10 @@ export interface UnitPluginsCalls {
 
 // The readers are fetched with the page that draws a unit's plugins, not with the script every page loads.
 export const unitPluginsCalls = ({ get, put, remove }: Transport): UnitPluginsCalls => ({
+  pluginSpecs: async () => {
+    const raw = await get<unknown>(at('GET /api/plugins'))
+    return checked((await import('../pluginSpecsAnswers')).readPluginSpecs)(raw)
+  },
   unitPlugins: async (org, unit) => {
     const raw = await get<unknown>(at('GET /api/orgs/{org}/units/{unit}/plugins', { org, unit }))
     return checked((await import('../unitPluginsAnswers')).readUnitPlugins)(raw)

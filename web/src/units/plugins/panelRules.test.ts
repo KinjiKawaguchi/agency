@@ -1,6 +1,6 @@
 import sample from '../../../../testdata/plugins.sample.json' with { type: 'json' }
 import type { OrgPlugins, Panel, PanelRule } from '../../api/calls/unitPlugins'
-import { isReference, markedUnits, partsOf, ruleStandingOf, rulesToKeep, standingOf } from './panelRules'
+import { everyOf, isReference, markedUnits, partsOf, ruleStandingOf, rulesToKeep, standingOf } from './panelRules'
 
 const panel = (changes: Partial<Panel>): Panel => ({ plugin: 'uptime', label: 'Uptime', reads: 'x', unit: 'app', everySeconds: 3600, state: 'ok', rules: [], ...changes })
 const rule = (changes: Partial<PanelRule>): PanelRule => ({ rule: 'slow', label: 'Answers within', kind: 'atMost', unit: 'seconds', state: 'ok', ...changes })
@@ -28,12 +28,29 @@ describe('how a panel stands', () => {
 })
 
 describe('the parts a panel draws', () => {
-  it('are those of a current answer and of a stale one, and no others', () => {
+  it('are those of a current answer, and no others: a stale one is not drawn as if it were current', () => {
     expect(partsOf(panel({ state: 'ok', parts }))).toEqual(parts)
-    expect(partsOf(panel({ state: 'stale', parts }))).toEqual(parts)
+    expect(partsOf(panel({ state: 'stale', parts }))).toEqual([])
     expect(partsOf(panel({ state: 'waiting', parts }))).toEqual([])
     expect(partsOf(panel({ state: 'unreadable', parts }))).toEqual([])
     expect(partsOf(panel({ state: 'ok' }))).toEqual([])
+  })
+
+  it('leave out a mock, which no plugin may give, and keep the others', () => {
+    const withMock = [...parts, { type: 'mock' as const, title: 'x', html: '<p>x</p>', fallback: 'x' }]
+    expect(partsOf(panel({ state: 'ok', parts: withMock }))).toEqual(parts)
+  })
+})
+
+describe('how often a panel is read', () => {
+  it('is said in whole days, hours or minutes where it is exactly so, and in seconds otherwise', () => {
+    expect(everyOf(86_400)).toEqual({ unit: 'days', count: 1 })
+    expect(everyOf(172_800)).toEqual({ unit: 'days', count: 2 })
+    expect(everyOf(3_600)).toEqual({ unit: 'hours', count: 1 })
+    expect(everyOf(7_200)).toEqual({ unit: 'hours', count: 2 })
+    expect(everyOf(300)).toEqual({ unit: 'minutes', count: 5 })
+    expect(everyOf(5_400)).toEqual({ unit: 'minutes', count: 90 })
+    expect(everyOf(301)).toEqual({ unit: 'seconds', count: 301 })
   })
 })
 
