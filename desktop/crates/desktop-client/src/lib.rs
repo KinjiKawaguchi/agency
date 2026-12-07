@@ -7,6 +7,7 @@ mod origin;
 mod printable;
 mod signed_in;
 pub mod signin;
+pub mod talk;
 mod transport;
 
 pub use about::{About, Compatibility};
@@ -21,9 +22,13 @@ pub use transport::{
 
 use inbox::{FailedTeam, InboxSnapshot, Me, TeamSnapshot};
 use printable::made_printable;
+use talk::{Conversation, ConversationList, TalkWith};
 
 /// The capability under which a node gives requests their explanation (protocol.md, "Rich requests").
 const RICH_REQUESTS: &str = "richRequests";
+
+/// The capability under which a node takes messages to agents and tells the conversations the owner reads.
+const AGENT_MESSAGES: &str = "agentMessages";
 
 /// Admission belongs to the transport adapter; every inbox read checks discovery first.
 pub struct ReadClient<T> {
@@ -100,6 +105,52 @@ impl<T: ReadTransport> ReadClient<T> {
             .filter_map(|(org, team, read)| read.err().map(|error| FailedTeam { org, team, error }))
             .collect();
         InboxSnapshot::new(me, teams, failed_teams)
+    }
+
+    /// The agents the account may talk to, or `None` when the node does not list `agentMessages`: a node that has no
+    /// talk is not a node with no agent to talk to.
+    pub fn conversations(&self) -> Result<Option<ConversationList>> {
+        if !self.offers_talk()? {
+            return Ok(None);
+        }
+        let answer = self.answer(&ReadRoute::Conversations)?;
+        ConversationList::read(answer).map(Some)
+    }
+
+    /// The account's conversation with one agent (`talk_with` is what the list gave), or `None` when the node does
+    /// not list `agentMessages`. An answer for another conversation than the one asked for is refused.
+    pub fn conversation(
+        &self,
+        org: &str,
+        team: &str,
+        talk_with: &TalkWith,
+    ) -> Result<Option<Conversation>> {
+        if !self.offers_talk()? {
+            return Ok(None);
+        }
+        let route = ReadRoute::Conversation {
+            org: org.to_owned(),
+            team: team.to_owned(),
+            target: talk_with.clone(),
+        };
+        let answer = self.answer(&route)?;
+        Conversation::read(answer, org, team, talk_with).map(Some)
+    }
+
+    /// Discovery first, as for the inbox: an app or node that needs an update stops before any talk read.
+    fn offers_talk(&self) -> Result<bool> {
+        let Some(about) = self.about()? else {
+            return Ok(false);
+        };
+        about.check(&self.identity).require_compatible()?;
+        Ok(about.has_capability(AGENT_MESSAGES))
+    }
+
+    /// An answer of the node as JSON with every string in it made printable.
+    fn answer(&self, route: &ReadRoute) -> Result<serde_json::Value> {
+        let bytes = accepted(self.get(route)?)?;
+        let value = serde_json::from_slice(&bytes).map_err(|_| Error::InvalidResponse)?;
+        Ok(made_printable(value))
     }
 
     fn team(&self, route: &ReadRoute) -> Result<TeamSnapshot> {
