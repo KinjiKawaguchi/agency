@@ -361,6 +361,22 @@ struct OutcomesStoreTests {
         #expect(source.historyReads == reads + 1, "a closed history is not read")
     }
 
+    @Test("the numbers of a KPI for the goal tab are the owner's: the KPI, the node's today and the history while it is open, and nothing for a KPI they do not have")
+    func goalNumbers() async throws {
+        let store = makeStore()
+        #expect(store.goalNumbers(of: "revenue", in: "acme") == nil, "not read yet: nothing is offered")
+        await store.refresh()
+        let numbers = try #require(store.goalNumbers(of: "revenue", in: "acme"))
+        #expect(numbers.kpi.id == "revenue")
+        #expect(numbers.today == store.orgs.first { $0.id == "acme" }?.until)
+        #expect(numbers.history == nil)
+        #expect(store.goalNumbers(of: "no-such-kpi", in: "acme") == nil)
+        #expect(store.goalNumbers(of: "revenue", in: "no-such-org") == nil)
+        source.set(history: { _, _ in [] })
+        await store.showHistory(org: "acme", kpi: revenue)
+        #expect(store.goalNumbers(of: "revenue", in: "acme")?.history == .entries([]))
+    }
+
     @Test("a history that cannot be read says why, and one closed meanwhile shows nothing")
     func historyFails() async {
         let store = makeStore()

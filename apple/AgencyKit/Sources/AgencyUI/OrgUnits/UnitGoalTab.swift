@@ -30,7 +30,7 @@ struct UnitGoalTab: View {
                 case .empty: GoalEmpty()
                 case .goals(let goals):
                     if course == .failed { Text(Ja.UnitGoal.numbersUnread).font(.subheadline).foregroundStyle(.secondary).wrapping() }
-                    ForEach(goals) { GoalCard(goal: $0, course: course) }
+                    ForEach(goals) { GoalCard(goal: $0, course: course, store: store, org: org) }
                     if content.hasAbove { Text(Ja.UnitGoal.aboutAbove).font(.footnote).foregroundStyle(.secondary).wrapping() }
                 }
             }
@@ -54,17 +54,26 @@ private struct GoalEmpty: View {
     }
 }
 
-/// A KPI of the unit: its target, the one of the unit above, and the course of its numbers.
+/// A KPI of the unit: its target, the one of the unit above, and the course of its numbers. For the owner, whose numbers these are, the head also opens the numbers entered and
+/// the sheet that enters one (`GoalNumbersHead`, `GoalNumberHistory`); for anyone else neither is there.
 private struct GoalCard: View {
     let goal: UnitGoals.Goal
     let course: UnitGoals.Course
+    let store: OutcomesStore?
+    let org: String
 
     var body: some View {
+        let numbers = store?.goalNumbers(of: goal.id, in: org)
         VStack(alignment: .leading, spacing: 6) {
-            Text(goal.label).font(.subheadline.weight(.semibold)).wrapping()
+            if let store, let numbers {
+                GoalNumbersHead(label: goal.label, numbers: numbers, org: org, store: store)
+            } else {
+                Text(goal.label).font(.subheadline.weight(.semibold)).wrapping()
+            }
             Text(goal.target ?? Ja.UnitGoal.noTarget).font(goal.target == nil ? .subheadline : .title3.weight(.semibold)).foregroundStyle(goal.target == nil ? .secondary : .primary).wrapping()
             if let above = goal.above { Text(above).font(.footnote).foregroundStyle(.secondary).wrapping() }
             courseView
+            if let store, let numbers, let history = numbers.history { GoalNumberHistory(state: history, org: org, kpi: numbers.kpi.id, store: store) }
         }
         .card()
         .accessibilityElement(children: .combine)
