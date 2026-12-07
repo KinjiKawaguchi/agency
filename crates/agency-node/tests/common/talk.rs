@@ -107,7 +107,7 @@ pub fn place_web_at(alice: &Running, node: &str) {
         tried_at: now,
         ..Default::default()
     };
-    let mut abouts = alice.node.store().peer_abouts(&id("acme"));
+    let mut abouts = alice.node.store().peer_abouts(&id("acme")).unwrap();
     abouts.insert(node.to_owned(), read);
     alice
         .node
@@ -252,7 +252,7 @@ pub fn place_team_at(alice: &Running, team: &str, node: &str) {
         tried_at: now,
         ..Default::default()
     };
-    let mut abouts = alice.node.store().peer_abouts(&id("acme"));
+    let mut abouts = alice.node.store().peer_abouts(&id("acme")).unwrap();
     abouts.insert(node.to_owned(), read);
     alice
         .node

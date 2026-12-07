@@ -569,8 +569,8 @@ impl GuestStore for DataDir {
 
 impl ClientsSeenStore for DataDir {
     /// `clients-seen.json`: no account and no device in it, so it is no more private than the rest.
-    fn clients_seen(&self) -> ClientsSeen {
-        read_json(&self.0.join("clients-seen.json")).unwrap_or_default()
+    fn clients_seen(&self) -> Result<ClientsSeen> {
+        Ok(read_one_strict(&self.0.join("clients-seen.json"))?.unwrap_or_default())
     }
 
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()> {
@@ -597,8 +597,11 @@ impl OwnOriginStore for DataDir {
 
 impl AboutStore for DataDir {
     /// `about/<org>.json`: one file for the org, since an origin is not a file name.
-    fn peer_abouts(&self, org: &Id) -> BTreeMap<String, PeerAbout> {
-        read_json(&self.dir("about").join(format!("{org}.json"))).unwrap_or_default()
+    fn peer_abouts(&self, org: &Id) -> Result<BTreeMap<String, PeerAbout>> {
+        // The file is named by its folder too: `<org>.json` alone could be any org's file of the node.
+        let kept = read_one_strict(&self.dir("about").join(format!("{org}.json")))
+            .map_err(|error| Error::internal(format!("about/{}", error.message)))?;
+        Ok(kept.unwrap_or_default())
     }
 
     fn save_peer_abouts(&self, org: &Id, abouts: &BTreeMap<String, PeerAbout>) -> Result<()> {

@@ -176,7 +176,13 @@ fn check_peer_abouts(store: &dyn AboutStore, data: &Path) -> Result<(), String> 
         let written = written
             .as_object()
             .ok_or_else(|| format!("about/{org}.json is not a map"))?;
-        let read = store.peer_abouts(&org);
+        let read = store.peer_abouts(&org).map_err(|error| {
+            format!(
+                "about/{org}.json holds {} nodes and the node reads none: {}",
+                written.len(),
+                error.message
+            )
+        })?;
         if read.len() != written.len() {
             return Err(format!(
                 "about/{org}.json holds {} nodes and the node reads {}",

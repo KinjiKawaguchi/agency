@@ -449,7 +449,7 @@ async fn chain_to(
     let mut last = current.clone();
     while last.body.version + 1 < joined.body.version {
         let path = routes::versions(&current.body.org, last.body.version);
-        let auth = sign_for_peer(node, &current.body.org, origin, &path);
+        let auth = sign_for_peer(node, &current.body.org, origin, &path)?;
         let fetched = node
             .peers()
             .get_versions(origin, &path, &auth)

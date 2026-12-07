@@ -6,7 +6,14 @@ use agency_core::Node;
 use agency_proto::client_version::Platform;
 
 pub fn seen_lines(node: &Node) -> Vec<String> {
-    lines(&seen(node), &node.config().oldest_app)
+    let floor = &node.config().oldest_app;
+    match seen(node) {
+        Ok(all) => lines(&all, floor),
+        Err(error) => floor_line(floor)
+            .into_iter()
+            .chain([format!("Apps seen: {}", error.message)])
+            .collect(),
+    }
 }
 
 fn floor_line(floor: &AppFloor) -> Option<String> {
