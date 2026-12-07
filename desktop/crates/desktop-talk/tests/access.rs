@@ -33,7 +33,7 @@ fn a_node_without_talk_is_none_and_never_an_empty_list() {
 fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_is_none() {
     for (error, failure) in [
         (Error::Transport, Failure::Unreachable),
-        (Error::NotAdmitted, Failure::Refused),
+        (Error::Rejected(409), Failure::Refused),
         (Error::InvalidResponse, Failure::Other),
     ] {
         let (talk, refresh) = Talk::new(account()).begin_refresh();
@@ -44,9 +44,11 @@ fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_is_none() {
         );
         assert_eq!(talk.status(), ReadStatus::Failed(error));
     }
-    let (talk, refresh) = Talk::new(account()).begin_refresh();
-    let talk = talk.finish_refresh(&refresh, Err(Error::Rejected(404)));
-    assert!(matches!(talk.access(), Access::None));
+    for error in [Error::Rejected(404), Error::NotAdmitted] {
+        let (talk, refresh) = Talk::new(account()).begin_refresh();
+        let talk = talk.finish_refresh(&refresh, Err(error));
+        assert!(matches!(talk.access(), Access::None), "{error:?}");
+    }
 }
 
 #[test]

@@ -4,11 +4,15 @@
 mod access;
 mod agents;
 mod custody;
+mod pages;
 mod read_mark;
+mod rows;
 
 pub use access::{Access, Place, Refresh, Talk};
 pub use agents::{
     AgentFilter, Counts, TeamChoice, counts, filter_agents, team_choices, total_unread,
 };
 pub use custody::{CustodyNote, custody_note};
+pub use pages::{Page, pages};
 pub use read_mark::{Outcome, ReadMarks};
+pub use rows::{LastLine, last_line, state_words, unread_badge};

@@ -127,10 +127,14 @@ impl Talk {
         }
     }
 
-    /// What the account has to show. A node that answers 404 or does not list the capability has no talk for the
-    /// account; a refused or failed read after an earlier answer keeps that answer, with the status saying so.
+    /// What the account has to show. A node that answers 404, refuses the account or does not list the capability has
+    /// no talk for the account (talk is the owner's alone: a guest is refused, and an expired sign-in is told by the
+    /// inbox). A refused or failed read after an earlier answer keeps that answer, with the status saying so.
     pub fn access(&self) -> Access<'_> {
-        if matches!(self.status, ReadStatus::Failed(Error::Rejected(404))) {
+        if matches!(
+            self.status,
+            ReadStatus::Failed(Error::Rejected(404) | Error::NotAdmitted)
+        ) {
             return Access::None;
         }
         match (self.answer.as_deref(), self.status) {
