@@ -13,14 +13,14 @@ use std::collections::BTreeMap;
 pub(crate) type Shipped = BTreeMap<(Id, String), Timestamp>;
 
 /// What the ledger holds for the org: the first record of each epic.
-pub(crate) fn remembered(node: &Node, org: &Id) -> Shipped {
+pub(crate) fn remembered(node: &Node, org: &Id) -> Result<Shipped> {
     let mut first = Shipped::new();
-    for record in node.store().ships(org) {
+    for record in node.store().ships(org)? {
         first
             .entry((record.team, record.epic))
             .or_insert(record.shipped_at);
     }
-    first
+    Ok(first)
 }
 
 /// The views, as this node has them, of the teams of `definition` whose plan has aims: read from the
@@ -66,7 +66,7 @@ pub(crate) fn remember(
     definition: &OrgDefinition,
     views: &BTreeMap<Id, Option<TeamView>>,
 ) -> Result<Shipped> {
-    let mut known = remembered(node, &definition.org);
+    let mut known = remembered(node, &definition.org)?;
     for place in definition.teams() {
         let (Some(plan), Some(Some(view))) = (&place.plan, views.get(&place.id)) else {
             continue;

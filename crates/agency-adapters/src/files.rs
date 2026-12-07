@@ -1,7 +1,7 @@
 //! The node's data directory. Writes go to a temporary file that then replaces the target, so readers never
 //! see a half-written file. The account key file and the directory are readable only by their owner.
 use crate::org_cache::OrgCache;
-use crate::strict_read::read_one_strict;
+use crate::strict_read::{read_lines_strict, read_one_strict};
 use agency_core::claims::ClaimRecord;
 use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
@@ -698,15 +698,10 @@ impl DecisionLogStore for DataDir {
 }
 
 impl OutcomeStore for DataDir {
-    /// The lines of `outcomes/<org>.jsonl`. A line that does not parse is skipped: it is never shown, since it
-    /// may hold a business number.
-    fn observations(&self, org: &Id) -> Vec<Observation> {
-        let Ok(text) = fs::read_to_string(self.outcome_path(org)) else {
-            return vec![];
-        };
-        text.lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect()
+    /// The lines of `outcomes/<org>.jsonl`. A line that does not parse is an error that names its number: what it holds
+    /// is never shown, since it may be a business number.
+    fn observations(&self, org: &Id) -> Result<Vec<Observation>> {
+        read_lines_strict(&self.outcome_path(org))
     }
 
     fn append_observation(&self, org: &Id, observation: &Observation) -> Result<()> {
@@ -717,14 +712,9 @@ impl OutcomeStore for DataDir {
 }
 
 impl ShipLedger for DataDir {
-    /// The lines of `outcomes/<org>.ships.jsonl`; a line that does not parse is skipped.
-    fn ships(&self, org: &Id) -> Vec<ShipRecord> {
-        let Ok(text) = fs::read_to_string(self.ships_path(org)) else {
-            return vec![];
-        };
-        text.lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect()
+    /// The lines of `outcomes/<org>.ships.jsonl`; a line that does not parse is an error that names its number.
+    fn ships(&self, org: &Id) -> Result<Vec<ShipRecord>> {
+        read_lines_strict(&self.ships_path(org))
     }
 
     fn append_ship(&self, org: &Id, record: &ShipRecord) -> Result<()> {

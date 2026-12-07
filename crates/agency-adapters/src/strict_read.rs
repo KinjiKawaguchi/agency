@@ -91,12 +91,100 @@ pub fn read_one_strict<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
     }
 }
 
+/// The lines of the file at `path`, each one value: none when the file is not there, and an error when it is there and
+/// cannot be read or a line does not parse, so that a line that cannot be read is never left out of the answer. A line
+/// may hold a number the owner entered: the error names the file and the line's number, never what the line holds. A
+/// line with nothing on it is no entry.
+pub fn read_lines_strict<T: DeserializeOwned>(path: &Path) -> Result<Vec<T>> {
+    let name = path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let unreadable =
+        |why: String| Error::internal(format!("{name} of this node could not be read: {why}"));
+    let text = match fs::read_to_string(path) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(vec![]),
+        Err(error) => return Err(unreadable(error.to_string())),
+        Ok(text) => text,
+    };
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(index, line)| {
+            serde_json::from_str(line)
+                .map_err(|_| unreadable(format!("line {} does not parse", index + 1)))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn folder() -> tempfile::TempDir {
         tempfile::tempdir().unwrap()
+    }
+
+    #[test]
+    fn the_lines_of_a_file_are_read_in_order_and_a_blank_line_is_no_entry() {
+        let root = folder();
+        let path = root.path().join("log.jsonl");
+        assert_eq!(read_lines_strict::<u32>(&path).unwrap(), Vec::<u32>::new());
+        fs::write(&path, "1\n\n  \n2\n3\n").unwrap();
+        assert_eq!(read_lines_strict::<u32>(&path).unwrap(), [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_line_that_does_not_parse_is_an_error_naming_its_number_and_never_what_it_holds() {
+        let root = folder();
+        let path = root.path().join("log.jsonl");
+        fs::write(&path, "1\n\"secret-42\"\n3\n").unwrap();
+        let error = read_lines_strict::<u32>(&path).unwrap_err().to_string();
+        assert!(
+            error.contains("log.jsonl of this node could not be read"),
+            "{error}"
+        );
+        assert!(error.contains("line 2"), "{error}");
+        assert!(!error.contains("secret-42"), "{error}");
+        assert!(!error.contains(root.path().to_str().unwrap()), "{error}");
+    }
+
+    proptest::proptest! {
+        /// For any lines before it, blank or not, the first line that does not parse is named by its number and the error
+        /// holds nothing of what it says.
+        #[test]
+        fn the_error_names_the_first_bad_line_and_holds_nothing_of_it(
+            before in proptest::collection::vec(proptest::option::of(0u32..1000), 0..6),
+            spoiled in "[a-z]{12,20}",
+            after in proptest::collection::vec(0u32..1000, 0..3),
+        ) {
+            let mut text = String::new();
+            for line in &before {
+                text += &line.map_or_else(String::new, |number| number.to_string());
+                text += "\n";
+            }
+            text += &format!("\"{spoiled}\"\n");
+            for number in &after {
+                text += &format!("{number}\n");
+            }
+            let root = folder();
+            let path = root.path().join("log.jsonl");
+            fs::write(&path, text).unwrap();
+            let error = read_lines_strict::<u32>(&path).unwrap_err().to_string();
+            proptest::prop_assert!(error.contains(&format!("line {}", before.len() + 1)), "{error}");
+            proptest::prop_assert!(!error.contains(&spoiled), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_an_error_and_not_an_empty_log() {
+        let root = folder();
+        let path = root.path().join("log.jsonl");
+        fs::create_dir(&path).unwrap();
+        let error = read_lines_strict::<u32>(&path).unwrap_err().to_string();
+        assert!(
+            error.contains("log.jsonl of this node could not be read"),
+            "{error}"
+        );
     }
 
     #[test]
