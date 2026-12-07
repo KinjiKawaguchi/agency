@@ -94,6 +94,17 @@ text of a decision or a request.
 - **The browser's speech recognition**, only when you speak a message in the web client: the browser's own recognizer turns your speech into text, not the node. Depending on the browser and the language, that is done on the device, or the browser sends the audio to its maker's service (Chrome and Edge do, unless they can recognize on the device; Safari uses Apple's recognizer), and the page says which before the first use. The node never receives the audio and writes nothing for voice; it only serves pages with `Permissions-Policy: microphone=(self)`. What the page keeps in the browser's local storage is your voice choices: whether voice is off, the language, and the languages you agreed to speak in knowing the audio goes away. The words you speak are in the message field like typed ones, and leave only when you send.
 - **Nothing else.** The node sends no telemetry of its own anywhere: the numbers in `metrics/` are read only where the node runs, or by a scrape the owner sets up.
 
+## Apple crash and hang reports
+
+The iPhone and Mac apps keep the crash and hang reports that MetricKit gives them until the home node has taken them: one file for each home node, `diagnostics-<host>.json` in the
+`agency` folder of Application Support, replaced whole and atomically, left out of backups, and readable after the first unlock on the iPhone. It holds at most 20 payloads (the
+oldest go first). A payload is the kind of the failure (a crash, a hang, a CPU exception or a disk-write exception), the span, a few numbers, the termination reason the system
+gives, the version and build of the app that had it, the OS version, and the stack frames: a binary's file name, its UUID, an offset and an address. No path, account, node
+address, key or text of the owner's is in it.
+
+A payload leaves the device only in a report to the home node (`POST /api/diagnostics`, owner only), and to no other node. It is removed from the file when the node has taken it,
+when the node refuses it for good, and when its span is 90 days old. The whole file is removed when the node is forgotten, and with the app's data. A guest keeps and sends none.
+
 ## Android voice choices
 
 The app keeps `voice/voice-choices` in its private no-backup directory: whether
