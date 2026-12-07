@@ -7,7 +7,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
     now: (value) => `いま ${value}`,
     limit: (value) => `上限 ${value}`,
     noLimit: '上限がありません',
-    beyond: { label: '守れていない:', separator: '、', count: (count) => `${count} つ` },
+    beyond: { label: '守れていない:', separator: '、', count: (count) => `全部で ${count} 件` },
     from: (unit) => `${unit} に付いています`,
     value: {
       count: (value) => `${value} 件`,

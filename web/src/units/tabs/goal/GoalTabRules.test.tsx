@@ -44,7 +44,7 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
       open('app', { unitPanels: withBeyond('broken', names) }, 'ja')
       const rule = within((await (await rules('守る決まり')).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
       expect(rule.getByText('守れていない: repo-a、repo-b')).toBeInTheDocument()
-      expect(rule.getByText('12 つ')).toBeInTheDocument()
+      expect(rule.getByText('全部で 12 件')).toBeInTheDocument()
     })
 
     it('are not drawn for a rule the node does not say is broken, or when the plugin named none', async () => {
