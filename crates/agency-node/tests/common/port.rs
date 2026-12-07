@@ -21,13 +21,11 @@ fn socket() -> TcpSocket {
 }
 
 impl HeldPort {
-    /// Takes `fixed` (a number outside those the system hands out, for a node that must be the same on every run), or
-    /// any free number. This is the only place in the node's tests where a port number is bound by its value.
-    pub fn take(fixed: Option<u16>) -> Self {
+    /// Takes a free number. A node that must be the same on every run is known by a URL of its own and reached at this
+    /// number (`PeerRoutes`): no number is bound by its value, so two runs at once never share one.
+    pub fn take() -> Self {
         let reserve = socket();
-        reserve
-            .bind(([127, 0, 0, 1], fixed.unwrap_or(0)).into())
-            .unwrap();
+        reserve.bind(([127, 0, 0, 1], 0).into()).unwrap();
         let number = reserve.local_addr().unwrap().port();
         Self { number, reserve }
     }

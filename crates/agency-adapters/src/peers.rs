@@ -1,4 +1,5 @@
 //! Other nodes over HTTP (`/fed/v1`). Signed reads travel in the `x-agency-*` headers.
+use crate::peer_routes::PeerRoutes;
 use crate::public_address::{direct, system_lookup, Lookup};
 use crate::web_push::network::PublicOnly;
 use agency_core::funding_overview::PeerFunding;
@@ -43,6 +44,7 @@ pub struct HttpPeers {
     http: reqwest::Client,
     /// Whether this node connects to an origin that is not on the public internet (`federation.allowLocalOrigins`).
     allows_local: bool,
+    routes: PeerRoutes,
 }
 
 impl HttpPeers {
@@ -69,7 +71,13 @@ impl HttpPeers {
         Ok(Self {
             http: builder.build()?,
             allows_local,
+            routes: PeerRoutes::default(),
         })
+    }
+
+    /// The same, connecting as `routes` say: only the node's tests have any (`PeerRoutes`).
+    pub fn routed(self, routes: PeerRoutes) -> Self {
+        Self { routes, ..self }
     }
 
     /// The address of `path` on `node`, or why this node does not connect to `node`.
@@ -79,7 +87,7 @@ impl HttpPeers {
                 "its origin is not an address on the public internet".to_owned(),
             ));
         }
-        Ok(format!("{node}{path}"))
+        Ok(self.routes.url(node, path))
     }
 }
 

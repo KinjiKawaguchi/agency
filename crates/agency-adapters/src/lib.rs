@@ -4,6 +4,11 @@
 /// refuse requests without one.
 pub const USER_AGENT: &str = concat!("agency-node/", env!("CARGO_PKG_VERSION"));
 
+// `test-routes` serves a test-only route and sends peers' requests where a test's node listens (`PeerRoutes`): only
+// the node's tests turn it on (its dev-dependencies), and a release build never has it.
+#[cfg(all(feature = "test-routes", not(debug_assertions)))]
+compile_error!("test-routes is for the node's tests only: a release build must not have it");
+
 pub mod access;
 mod activity_window;
 mod agent_key_files;
@@ -32,6 +37,7 @@ pub mod memory;
 pub mod metrics;
 mod org_cache;
 mod org_versions;
+pub mod peer_routes;
 pub mod peers;
 mod plugin_files;
 pub mod plugin_runner;
