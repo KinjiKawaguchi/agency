@@ -206,6 +206,7 @@ class LaunchOnXcode27(unittest.TestCase):
 
     def test_the_iphone_app_is_started_in_an_ios_27_simulator_and_must_still_run_after_ten_seconds(self) -> None:
         self.assertIn('"iOS-27" in runtime', self.text)
+        self.assertIn('"Duo" not in device["name"]', self.text, 'a model with two displays cannot be photographed without choosing one')
         for command in ('xcrun simctl boot', 'xcrun simctl install', 'xcrun simctl launch', 'xcrun simctl io "$udid" screenshot', 'launchctl list'):
             self.assertIn(command, self.text)
         self.assertLess(self.text.index('xcrun simctl launch'), self.text.index('sleep 10'))
