@@ -24,7 +24,8 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
     open('app')
     const rule = within((await (await rules()).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
     expect(rule.getByText('Not kept')).toBeInTheDocument()
-    expect(rule.getByText(/Now 2\.4 s · Limit 2 s/)).toBeInTheDocument()
+    expect(rule.getByText(/^Now 2\.4 s/)).toBeInTheDocument()
+    expect(rule.getByText(/^Limit 2 s/)).toBeInTheDocument()
   })
 
   it('never draw a rule that was not read as kept, and make up no measure for it', async () => {
@@ -35,6 +36,12 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
     expect(rule.queryByText('Kept')).not.toBeInTheDocument()
     expect(rule.queryByText(/Now/)).not.toBeInTheDocument()
     expect(rule.getByText(/Limit 5 s/)).toBeInTheDocument()
+  })
+
+  it('keep a number with its unit: each figure is one piece that the line does not break inside', async () => {
+    open('app')
+    const section = await rules()
+    for (const figure of [/^Now 2\.4 s/, /^Limit 2 s/, /^Limit 5 s/]) expect(section.getByText(figure)).toHaveClass('plugin-figure')
   })
 
   it('name the unit a plugin of an upper unit is attached to', async () => {

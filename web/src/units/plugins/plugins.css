@@ -8,6 +8,7 @@
 .plugin-rule-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .plugin-rule-text strong { font-weight: 650; }
 .plugin-rule-meta { font-size: 12px; font-variant-numeric: tabular-nums; }
+.plugin-figure { white-space: nowrap; }
 .plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
 .plugin-rule.is-broken .plugin-rule-state { color: var(--hold); font-weight: 650; }
 .plugin-rule.is-kept .plugin-rule-state { color: var(--ok); }
