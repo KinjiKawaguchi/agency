@@ -53,6 +53,11 @@ fn each_way_a_sign_in_ends_is_told_by_its_own_state() {
         SignInScreen::NoSecretStore
     );
     assert_eq!(told(SignInError::Random), SignInScreen::PortUnavailable);
+    assert_eq!(
+        told(SignInError::Cancelled),
+        SignInScreen::Fresh,
+        "a cancel is no error"
+    );
     assert_eq!(told(SignInError::Listener), SignInScreen::PortUnavailable);
     assert_eq!(
         told(SignInError::TimedOut),

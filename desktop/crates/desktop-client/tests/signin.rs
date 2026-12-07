@@ -1,5 +1,5 @@
 //! The sign-in's own values and its loopback listener (protocol, "App sign-in", `via=loopback`).
-use desktop_client::signin::{Loopback, SignInError, SignInStart, challenge_of};
+use desktop_client::signin::{Cancel, Loopback, SignInError, SignInStart, challenge_of};
 use proptest::prelude::*;
 use std::{
     io::{Read, Write},
@@ -117,7 +117,12 @@ fn only_this_sign_ins_callback_ends_the_wait_and_the_port_closes_after_it() {
         assert!(send(address, &right).contains("200"));
     });
     let code = listener
-        .wait(&start.state, Duration::from_secs(10), PAGE)
+        .wait(
+            &start.state,
+            Duration::from_secs(10),
+            PAGE,
+            &Cancel::default(),
+        )
         .unwrap();
     browser.join().unwrap();
     assert!(!format!("{code:?}").contains(CODE), "a code is never shown");
@@ -144,7 +149,12 @@ fn a_callback_sent_a_moment_after_the_connection_is_still_read() {
         let _ = stream.read_to_string(&mut answer);
         answer.lines().next().unwrap_or_default().to_owned()
     });
-    let code = listener.wait(&start.state, Duration::from_secs(3), PAGE);
+    let code = listener.wait(
+        &start.state,
+        Duration::from_secs(3),
+        PAGE,
+        &Cancel::default(),
+    );
     let answer = browser.join().unwrap();
     assert!(code.is_ok(), "{code:?}");
     assert!(answer.contains("200"), "{answer}");
@@ -156,7 +166,12 @@ fn with_no_callback_the_wait_ends_in_time_and_the_port_closes() {
     let listener = Loopback::bind().unwrap();
     let address = listener.local_addr().unwrap();
     let began = Instant::now();
-    let ended = listener.wait(&start.state, Duration::from_millis(200), PAGE);
+    let ended = listener.wait(
+        &start.state,
+        Duration::from_millis(200),
+        PAGE,
+        &Cancel::default(),
+    );
     assert_eq!(ended.unwrap_err(), SignInError::TimedOut);
     assert!(
         began.elapsed() < Duration::from_secs(2),
@@ -207,10 +222,63 @@ proptest! {
             let answers: Vec<String> = requests.iter().map(|request| send(address, request)).collect();
             (answers, send(address, &get(&format!("/callback?code={CODE}&state={state}"))))
         });
-        let code = listener.wait(&start.state, Duration::from_secs(10), PAGE);
+        let code = listener.wait(&start.state, Duration::from_secs(10), PAGE, &Cancel::default());
         let (answers, last) = browser.join().unwrap();
         prop_assert!(answers.iter().all(|answer| answer.contains("404")), "{answers:?}");
         prop_assert!(last.contains("200"), "the right callback ends it, after the others");
         prop_assert!(code.is_ok());
     }
+}
+
+#[test]
+fn a_cancel_ends_the_wait_at_once_and_closes_the_port() {
+    let start = SignInStart::new().unwrap();
+    let listener = Loopback::bind().unwrap();
+    let address = listener.local_addr().unwrap();
+    let cancel = Cancel::default();
+    let asker = cancel.clone();
+    let person = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(150));
+        asker.cancel();
+    });
+    let began = Instant::now();
+    let ended = listener.wait(&start.state, Duration::from_secs(5), PAGE, &cancel);
+    person.join().unwrap();
+    assert_eq!(ended.unwrap_err(), SignInError::Cancelled);
+    assert!(
+        began.elapsed() < Duration::from_secs(2),
+        "the wait does not run out its time"
+    );
+    assert!(TcpStream::connect(address).is_err(), "no port stays open");
+}
+
+#[test]
+fn a_callback_that_waits_in_the_queue_when_the_sign_in_was_cancelled_is_not_taken() {
+    let start = SignInStart::new().unwrap();
+    let listener = Loopback::bind().unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let state = state_of(&start);
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream
+        .write_all(get(&format!("/callback?code={CODE}&state={state}")).as_bytes())
+        .unwrap();
+    let cancel = Cancel::default();
+    cancel.cancel();
+    let ended = listener.wait(&start.state, Duration::from_secs(5), PAGE, &cancel);
+    assert_eq!(ended.unwrap_err(), SignInError::Cancelled);
+}
+
+#[test]
+fn a_cancel_of_one_sign_in_does_not_end_another() {
+    let start = SignInStart::new().unwrap();
+    let listener = Loopback::bind().unwrap();
+    let other = Cancel::default();
+    other.cancel();
+    let ended = listener.wait(
+        &start.state,
+        Duration::from_millis(200),
+        PAGE,
+        &Cancel::default(),
+    );
+    assert_eq!(ended.unwrap_err(), SignInError::TimedOut);
 }

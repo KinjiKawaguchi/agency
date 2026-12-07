@@ -125,6 +125,7 @@ impl From<SignInError> for SignInScreen {
             SignInError::NotSetUp => Self::NotSetUp,
             SignInError::NoSecretStore => Self::NoSecretStore,
             SignInError::Random | SignInError::Listener => Self::PortUnavailable,
+            SignInError::Cancelled => Self::Fresh,
             SignInError::TimedOut => Self::Failed(SignInFailure::TimedOut),
             SignInError::Refused => Self::Failed(SignInFailure::NotAccepted),
             SignInError::TooManyTries => Self::Failed(SignInFailure::Busy),
