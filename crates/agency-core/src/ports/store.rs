@@ -169,6 +169,9 @@ pub trait AppliedLog {
     /// is not written over by the records that follow.
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way
+    /// its sender should retry.
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()>;
     /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
     /// A record that is there and cannot be read is an error, never "none", and is not written over by
     /// `record_prioritized`.
