@@ -11,8 +11,6 @@ const SCALARS: BudgetFiles = {
   'initialCssGzip.json': '10000\n',
   'loadDefaultGzip.json': '20000\n',
   'totalJsGzip.json': '160000\n',
-  'firstDeskColdMs.json': '3000\n',
-  'firstDeskWarmMs.json': '1500\n',
   'growthInitialJsGzip.json': '2000\n',
   'growthLoadGzip.json': '5000\n',
 }
@@ -26,7 +24,6 @@ describe('the budget read from its files', () => {
       loadGzip: { Markdown: 50_000, 'Settings-Page_2': 28_500 },
       loadDefaultGzip: 20_000,
       totalJsGzip: 160_000,
-      firstDeskMs: { cold: 3000, warm: 1500 },
       growth: { initialJsGzip: 2000, loadGzip: 5000 },
     })
   })
@@ -63,6 +60,16 @@ describe('the budget read from its files', () => {
       expect(() => budgetFromFiles({ ...SCALARS, [path]: '1\n' })).toThrow(`web/budget/${path} is not a limit`)
     },
   )
+
+  it('accepts the limits of the load test as whole numbers, and does not need them to weigh', () => {
+    expect(budgetFromFiles({ ...SCALARS, 'firstDeskColdPercentOfReference.json': '400\n', 'firstDeskWarmPercentOfReference.json': '200\n' })).toEqual(budgetFromFiles(SCALARS))
+    expect(() => budgetFromFiles({ ...SCALARS, 'firstDeskColdPercentOfReference.json': '4.5\n' })).toThrow('a limit is one whole number of bytes above zero')
+    expect(() => budgetFromFiles({ ...SCALARS, 'firstDeskWarmPercentOfReference.json': '0\n' })).toThrow('a limit is one whole number of bytes above zero')
+  })
+
+  it('reads the budget of a base that still has the limits of the first desk in milliseconds, and ignores them', () => {
+    expect(budgetFromFiles({ ...SCALARS, 'firstDeskColdMs.json': '1000\n', 'firstDeskWarmMs.json': '500\n' })).toEqual(budgetFromFiles(SCALARS))
+  })
 
   it('does not take the name of a chunk for a property of an object', () => {
     const budget = budgetFromFiles({ ...SCALARS, 'chunks/__proto__.json': '7\n', 'chunks/constructor.json': '9\n' })
