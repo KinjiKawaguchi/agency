@@ -246,10 +246,10 @@ public final class DevicesStore {
     }
 
     /// Adds the device that asked, after the person compared the codes. One request at a time.
-    public func confirm(_ request: DeviceRequest) async {
+    /// - Parameter shown: the plan the card showed for the request when it was pressed; the approval is for the orgs that plan names, whatever the list says by now.
+    public func confirm(_ request: DeviceRequest, shown: DeviceFacts.AddPlan) async {
         let key = request.publicKey
-        // A request is listed with the plan the screen showed for it, and the approval is for the orgs that plan names: a request with no plan was never shown one.
-        guard !confirming.contains(key), let shown = plans[key] else { return }
+        guard !confirming.contains(key) else { return }
         confirming.insert(key)
         confirmFailures[key] = nil
         defer { confirming.remove(key) }
