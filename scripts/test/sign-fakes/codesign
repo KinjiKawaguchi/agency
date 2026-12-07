@@ -1,0 +1,14 @@
+#!/bin/bash
+# Stand-in for codesign: records what it was asked, and fails or waits where the test says so (FAKE_CODESIGN_FAIL=sign|verify, FAKE_CODESIGN_SLEEP=<seconds>).
+echo "$*" >> "$FAKE_STATE/codesign"
+case "$1" in
+  --verify) [ "${FAKE_CODESIGN_FAIL:-}" != verify ] || { echo "a signature problem" >&2; exit 1; }; exit 0 ;;
+  --display)
+    [ "${FAKE_CODESIGN_NO_RUNTIME:-}" = 1 ] && flags="0x2(adhoc)" || flags="0x10002(adhoc,runtime)"
+    printf 'Identifier=%s\nCodeDirectory v=20500 size=1 flags=%s hashes=1+2 location=embedded\n' "${FAKE_CODESIGN_IDENTIFIER:-org.example.agency.node}" "$flags" >&2
+    exit 0 ;;
+esac
+[ "${FAKE_CODESIGN_FAIL:-}" = sign ] || [ "$1" != --force ] || echo "#signed-marker" >> "${@: -1}"
+[ -z "${FAKE_CODESIGN_SLEEP:-}" ] || sleep "$FAKE_CODESIGN_SLEEP"
+[ "${FAKE_CODESIGN_FAIL:-}" != sign ] || { echo "no identity found" >&2; exit 1; }
+exit 0

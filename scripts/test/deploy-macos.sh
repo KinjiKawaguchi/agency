@@ -7,6 +7,9 @@ cd "$(dirname "$0")/../.."
 deploy_script="$PWD/scripts/deploy-macos.sh"
 fakes="$PWD/scripts/test/deploy-fakes"
 
+# The signing has a test of its own (scripts/test/sign-macos.sh); here a deploy must not sign with whatever identity this machine's keychain holds.
+export AGENCY_CODESIGN_IDENTITY=none
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -133,6 +136,24 @@ expect "and nothing is installed" "$(installed)" "GOOD v1"
 scenario "GOOD v1" "GOOD v2"
 deploy --url http://127.0.0.1:4777
 expect "--url is used as given" "$(sort -u "$FAKE_STATE/urls")" "http://127.0.0.1:4777/api/me"
+
+# The new binary is signed before it is installed, on a copy: what was built is not changed, and a signature that fails stops the deploy.
+sign_fakes="$PWD/scripts/test/sign-fakes"
+scenario "GOOD v1" "GOOD v2"
+AGENCY_CODESIGN_IDENTITY=- PATH="$sign_fakes:$PATH" deploy
+expect "a deploy that signs exits 0" "$status" 0
+expect "the new binary is installed" "$(installed)" "GOOD v2"
+case "$(cat "$FAKE_STATE/codesign")" in *"--sign - "*"--verify --strict"*) ;; *) fail "codesign was not asked to sign and verify: $(cat "$FAKE_STATE/codesign")" ;; esac
+case "$(grep -c -- '--sign' "$FAKE_STATE/codesign")" in 1) ;; *) fail "the binary was not signed exactly once" ;; esac
+case "$output" in *"signed and verified"*) ;; *) fail "the output does not say it was signed: $output" ;; esac
+grep -q signed-marker "$FAKE_AGENCY" || fail "the installed binary is not the signed one"
+if grep -q signed-marker "$work/s/new"; then fail "the built file itself was signed"; fi
+
+scenario "GOOD v1" "GOOD v2"
+FAKE_CODESIGN_FAIL=sign AGENCY_CODESIGN_IDENTITY=- PATH="$sign_fakes:$PATH" deploy
+expect "a binary that cannot be signed is not deployed" "$status" 1
+expect "the installed binary is untouched" "$(installed)" "GOOD v1"
+expect "and the job is not restarted" "$(kickstarts)" 0
 
 [ "$failures" -eq 0 ] && echo "deploy-macos: ok"
 exit "$failures"
