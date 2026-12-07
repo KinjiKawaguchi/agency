@@ -21,15 +21,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'proto-kani') }}
 
 jobs:
-  # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). There is one group: every harness runs in the same `cargo kani` on parallel threads,
-  # so that the set-up, the install and the compile of the crate are paid once and the job lasts as long as its longest harness (docs/proto-proofs.md). pr-result counts
+  # One job for each group of harnesses in scripts/ci/kani-groups.json (agency#2484). The harnesses of a group run in one `cargo kani` on parallel threads, one for each, and
+  # the groups run on runners of their own: all seven in one job on a 4-CPU runner took 2.8 to 4.7 minutes of proof, since their solvers and preparations shared the four
+  # CPUs and the longest harness took 212 s against 75 s of solving alone. A group of three harnesses on the four CPUs lasts as long as its longest (docs/proto-proofs.md). pr-result counts
   # the called workflow as a whole, so a failed group fails it. The names of the groups here are pinned to that file by scripts/test/test_kani_groups.py, and
   # each job checks that the file's groups name exactly the harnesses of the crate, so that a new harness cannot be left out.
   proto-kani:
     strategy:
       fail-fast: false
       matrix:
-        group: [all]
+        group: [chain, signatures, units]
     # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
     # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
     runs-on: ubuntu-latest
@@ -87,6 +88,6 @@ jobs:
           set -o pipefail
           python3 -I -B scripts/ci/kani_groups.py harness-args "$GROUP" > "$RUNNER_TEMP/harnesses"
           mapfile -t harnesses < "$RUNNER_TEMP/harnesses"
-          # One thread for each harness: the same time on a 4-CPU slot as four threads (6 runs each, 82 to 104 s of proof), and 10 % faster on a slot without a quota.
-          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 7 | tee "$RUNNER_TEMP/kani.log"
+          # One thread for each harness of the group, and no group has more than three: the four CPUs are not shared by more solvers than they have.
+          cargo kani -p agency-proto --lib -Z stubbing "${harnesses[@]}" --output-format terse -j 3 | tee "$RUNNER_TEMP/kani.log"
           python3 -I -B scripts/ci/kani_groups.py verified "$GROUP" < "$RUNNER_TEMP/kani.log"
