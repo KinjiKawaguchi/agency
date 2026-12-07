@@ -51,6 +51,6 @@ async fn a_finish_is_refused_while_the_note_of_its_start_cannot_be_read_and_not_
 
     assert_ne!(error.kind, ErrorKind::Conflict, "it is not 'no record': {error:?}");
     assert!(error.message.contains("could not be read"), "{error:?}");
-    let kept = alice.node.store().load_org(&id("acme")).unwrap();
+    let kept = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(kept.digest(), start.digest(), "the start is still the head");
 }

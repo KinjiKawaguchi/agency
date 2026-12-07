@@ -118,7 +118,7 @@ pub(crate) fn moved_away_to(node: &Node, doc: &SignedOrg, team: &Id) -> Result<O
 /// The refusal for a team that moved away from this node, with the origin it moved to in its sentence; said once in
 /// the node's log for each move. `Ok` for any other team, and for an org this node has no definition of.
 pub(crate) fn refuse_if_moved_away(node: &Node, org: &Id, team: &Id) -> Result<()> {
-    let Some(doc) = node.store().load_org(org) else {
+    let Some(doc) = node.store().load_org(org)? else {
         return Ok(());
     };
     let Some(origin) = moved_away_to(node, &doc, team)? else {
@@ -142,7 +142,7 @@ impl Node {
     /// this one after it was placed here: this node refuses its decisions, messages and notices (`agency status`).
     /// An error when a version of the org's history is kept and cannot be read.
     pub fn team_moved_to(&self, org: &Id, team: &Id) -> Result<Option<String>> {
-        let Some(doc) = self.store().load_org(org) else {
+        let Some(doc) = self.store().load_org(org)? else {
             return Ok(None);
         };
         moved_away_to(self, &doc, team)

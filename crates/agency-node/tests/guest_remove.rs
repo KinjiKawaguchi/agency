@@ -22,7 +22,7 @@ fn acme() -> Id {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn carol_ref() -> GuestRef {

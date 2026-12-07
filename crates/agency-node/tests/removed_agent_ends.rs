@@ -54,7 +54,7 @@ fn take_out(alice: &Running, agents: &[&str]) {
 }
 
 fn mapping(alice: &Running, name: &str) -> Mapping {
-    mapping_here(&alice.node, &id("acme"), &id("app"), name)
+    mapping_here(&alice.node, &id("acme"), &id("app"), name).unwrap()
 }
 
 #[tokio::test]
@@ -91,7 +91,7 @@ async fn a_participant_is_the_orgs_agent_through_the_teams_people_and_removed_wh
         "left alone, whether or not the org still has an agent of that name"
     );
     assert_eq!(
-        mapping_here(&alice.node, &id("acme"), &id("gone"), "RelayTechLead"),
+        mapping_here(&alice.node, &id("acme"), &id("gone"), "RelayTechLead").unwrap(),
         Mapping::Unmapped,
         "a team this node does not run"
     );
@@ -238,5 +238,31 @@ async fn a_queued_message_from_or_for_a_removed_agent_is_refused_and_the_others_
             !reason.contains("no longer in the org"),
             "{number}: an unmapped participant is left alone: {reason}"
         );
+    }
+}
+
+/// The org's definition cannot be read: whether an agent was taken out is not known, so the pass fails and every
+/// queued message stays queued, neither refused nor told.
+#[tokio::test]
+async fn a_queued_message_stays_queued_while_the_definition_cannot_be_read() {
+    let (alice, _, _) = team().await;
+    let records = [
+        queued(1, "web", "reviewer", "app", "RelayTechLead"),
+        queued(2, "app", "RelayTechLead", "web", "reviewer"),
+    ];
+    alice
+        .node
+        .store()
+        .save_agent_messages_sent(&id("acme"), &records)
+        .unwrap();
+    std::fs::write(alice.data_dir().join("orgs/acme.json"), "{ not a definition").unwrap();
+    let error = retell_due(&alice.node).await.unwrap_err();
+    assert!(
+        error.message.contains("orgs/acme.json of this node could not be read"),
+        "{}",
+        error.message
+    );
+    for number in [1, 2] {
+        assert_eq!(state_of(&alice, number), (SentState::Queued, None), "{number}");
     }
 }

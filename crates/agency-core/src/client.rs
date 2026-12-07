@@ -36,7 +36,7 @@ pub(crate) fn membership_of(node: &Node, caller: &Caller, org: &Id) -> Result<(S
     if !caller.is_in(org) {
         return Err(not_found());
     }
-    let doc = node.store().load_org(org).ok_or_else(not_found)?;
+    let doc = node.store().load_org(org)?.ok_or_else(not_found)?;
     let person = doc
         .body
         .member(&caller.account(node))

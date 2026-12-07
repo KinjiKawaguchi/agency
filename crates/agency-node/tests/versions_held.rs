@@ -76,7 +76,7 @@ async fn a_join_while_a_command_holds_the_versions_is_refused_after_a_short_try_
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_version_another_node_sends_while_a_command_holds_the_versions_is_answered_503() {
     let (alice, _) = alice().await;
-    let current = alice.node.store().load_org(&acme()).unwrap();
+    let current = alice.node.store().load_org(&acme()).unwrap().unwrap();
     let held = held_by_a_command(&alice);
     let node = alice.node.clone();
     let receiving = tokio::spawn(async move { agency_core::orgs::receive(&node, current).await });
@@ -134,7 +134,7 @@ async fn a_decision_is_answered_at_once_while_a_join_waits_on_a_command() {
 async fn a_decision_is_answered_at_once_while_a_received_version_waits_on_a_command() {
     let (alice, _) = alice().await;
     let key = common::device(&alice).await;
-    let current = alice.node.store().load_org(&acme()).unwrap();
+    let current = alice.node.store().load_org(&acme()).unwrap().unwrap();
     let held = held_by_a_command(&alice);
     let node = alice.node.clone();
     let receiving = tokio::spawn(async move { agency_core::orgs::receive(&node, current).await });

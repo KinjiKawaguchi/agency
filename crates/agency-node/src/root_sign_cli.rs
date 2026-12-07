@@ -54,7 +54,7 @@ pub async fn root_sign(node: &Node, args: RootSign) -> Result<()> {
     }
     for (org, list) in by_org(held) {
         println!("Org {org}:");
-        let Some(current) = node.store().load_org(&org) else {
+        let Some(current) = node.store().load_org(&org)? else {
             println!("  This node does not hold the org any more; nothing of it is signed.");
             continue;
         };

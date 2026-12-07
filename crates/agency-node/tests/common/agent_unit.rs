@@ -16,7 +16,7 @@ pub fn agent_key() -> AccountKey {
 }
 
 pub fn current(running: &Running) -> SignedOrg {
-    running.node.store().load_org(&acme()).unwrap()
+    running.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 /// alice's org in units, with the unit `dev` and the agent `scout` in it, delegated to scout's key (`per_hour` marks an

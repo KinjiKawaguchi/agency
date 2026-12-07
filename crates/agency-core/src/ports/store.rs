@@ -31,11 +31,13 @@ pub trait PendingRootStore {
 }
 
 pub trait OrgStore {
-    fn load_org(&self, org: &Id) -> Option<SignedOrg>;
+    /// The current definition of `org`: none when the node keeps none, and an error naming the file when the one it
+    /// keeps cannot be read, so that an org whose definition cannot be read is never taken for one the node is not in.
+    fn load_org(&self, org: &Id) -> Result<Option<SignedOrg>>;
     /// `load_org`, shared rather than copied, for what runs at every read of a team (agency#1082): a store that keeps
     /// the definition parsed hands out the copy it keeps.
-    fn load_org_shared(&self, org: &Id) -> Option<std::sync::Arc<SignedOrg>> {
-        self.load_org(org).map(std::sync::Arc::new)
+    fn load_org_shared(&self, org: &Id) -> Result<Option<std::sync::Arc<SignedOrg>>> {
+        Ok(self.load_org(org)?.map(std::sync::Arc::new))
     }
     /// Replaces the current definition and keeps the previous versions as history. A version is kept once: a
     /// version whose number is kept already with other content is refused (`Conflict`) and nothing of it is

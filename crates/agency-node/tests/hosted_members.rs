@@ -30,7 +30,7 @@ async fn a_read_signed_as_a_hosted_member_is_refused_like_a_strangers() {
         Ok(())
     })
     .unwrap();
-    let doc = alice.node.store().load_org(&id("acme")).unwrap();
+    let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(doc.body.member(&id("carol")).is_some_and(Person::is_hosted));
 
     let path = routes::definition(&id("acme"));

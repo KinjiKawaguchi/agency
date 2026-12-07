@@ -85,7 +85,7 @@ async fn an_export_of_an_org_with_versions_decisions_and_numbers_verifies() {
     let (alice, _) = alice_with_records().await;
     let (_dir, to) = exported(&alice);
     let verified = verify_path(&to).unwrap();
-    let last = alice.node.store().load_org(&id("acme")).unwrap();
+    let last = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(verified.manifest.first_version, 1);
     assert_eq!(verified.manifest.last_version, last.body.version);
     assert!(last.body.version >= 3, "an org with several versions");
@@ -348,7 +348,7 @@ async fn a_current_definition_that_is_not_the_last_version_kept_is_not_exported(
     let last = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .version;
@@ -385,7 +385,7 @@ async fn a_rotation_is_named_and_the_chain_still_verifies() {
     let first_root = alice
         .node
         .store()
-        .load_org(&id("acme"))
+        .load_org(&id("acme")).unwrap()
         .unwrap()
         .body
         .root

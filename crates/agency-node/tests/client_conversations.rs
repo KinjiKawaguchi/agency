@@ -235,7 +235,7 @@ async fn a_team_label_kept_from_an_older_version_is_read_printable() {
         agency_core::orgs::add_team(&alice.node, &id("acme"), ops).is_err(),
         "a new version is refused it"
     );
-    let mut kept = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut kept = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     for place in kept.body.teams_mut() {
         if place.id.as_str() == "app" {
             place.label = "App\u{202e}ppa".into();

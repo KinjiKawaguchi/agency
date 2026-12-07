@@ -286,7 +286,7 @@ pub async fn org_apply(node: &Node, args: OrgApply) -> Result<()> {
     {
         read_new_node(node, &org, &origin).await?;
     }
-    let current = node.store().load_org(&org);
+    let current = node.store().load_org(&org)?;
     for line in agency_core::change_plan::describe(&change, current.as_ref().map(|doc| &doc.body)) {
         println!("{line}");
     }

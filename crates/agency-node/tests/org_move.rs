@@ -15,7 +15,7 @@ fn acme() -> agency_proto::Id {
 }
 
 fn current(alice: &Running) -> SignedOrg {
-    alice.node.store().load_org(&acme()).unwrap()
+    alice.node.store().load_org(&acme()).unwrap().unwrap()
 }
 
 fn one(raw: &str, label: &str, kind: PersonKind, role: PersonRole) -> PersonStatus {

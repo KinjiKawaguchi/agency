@@ -301,11 +301,11 @@ impl ConfigStore for DataDir {
 }
 
 impl OrgStore for DataDir {
-    fn load_org(&self, org: &Id) -> Option<SignedOrg> {
-        self.load_org_shared(org).map(|doc| (*doc).clone())
+    fn load_org(&self, org: &Id) -> Result<Option<SignedOrg>> {
+        Ok(self.load_org_shared(org)?.map(|doc| (*doc).clone()))
     }
 
-    fn load_org_shared(&self, org: &Id) -> Option<Arc<SignedOrg>> {
+    fn load_org_shared(&self, org: &Id) -> Result<Option<Arc<SignedOrg>>> {
         self.1.load(org, &self.org_path(org))
     }
 

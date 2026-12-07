@@ -26,7 +26,7 @@ pub async fn accept_notice(
     auth: &ReadAuth,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(org, team, from_team, id);
-    let doc = node.store().load_org(org);
+    let doc = node.store().load_org(org)?;
     let definition = doc.as_ref().map(|doc| &doc.body);
     verify_read_once(
         node,

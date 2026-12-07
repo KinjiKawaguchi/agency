@@ -37,7 +37,7 @@ fn device_of(running: &Running, key: &AccountKey) -> Device {
 }
 
 fn version(running: &Running) -> u64 {
-    running.node.store().load_org(&acme()).unwrap().body.version
+    running.node.store().load_org(&acme()).unwrap().unwrap().body.version
 }
 
 /// Alice's org with team `app` on her node, addressing the seat `carol` as `finance`, with request r-2 for it
@@ -97,7 +97,7 @@ async fn a_seat_becomes_a_hosted_member_with_its_id_one_device_and_no_account_ke
 
     seats::host_seat(&alice.node, &acme(), &id("carol"), device.clone(), CAROL).unwrap();
 
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert_eq!(doc.body.version, before + 1, "one version");
     assert!(
         doc.body.seats.iter().all(|one| one.id != id("carol")),
@@ -326,7 +326,7 @@ async fn the_owners_own_address_and_another_members_address_are_refused() {
         "carol's address: {error:?}"
     );
     assert_eq!(version(&alice), before);
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert!(
         doc.body.seats.iter().any(|one| one.id == id("dan")),
         "dan is still a seat"
@@ -408,7 +408,7 @@ async fn a_sign_in_that_cannot_be_kept_leaves_the_seat_a_seat_and_publishes_noth
     .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Internal, "{error:?}");
     assert_eq!(version(&alice), before, "no version was kept");
-    let doc = alice.node.store().load_org(&acme()).unwrap();
+    let doc = alice.node.store().load_org(&acme()).unwrap().unwrap();
     assert!(doc.body.seats.iter().any(|one| one.id == id("carol")));
     assert!(doc.body.member(&id("carol")).is_none());
 }

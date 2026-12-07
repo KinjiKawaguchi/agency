@@ -296,7 +296,7 @@ async fn a_people_entry_that_names_no_one_is_found_and_the_rest_are_not() {
             config.teams[0].people.insert("typo".into(), id("zed"));
         })
         .unwrap();
-    let unknown = agency_core::orgs::unknown_addressees(&alice.node);
+    let unknown = agency_core::orgs::unknown_addressees(&alice.node).unwrap();
     let named: Vec<(String, Id)> = unknown.into_iter().map(|one| (one.name, one.id)).collect();
     assert_eq!(
         named,

@@ -241,7 +241,7 @@ async fn a_node_that_refuses_a_parcel_has_answered_and_its_teams_are_read() {
     bob.start().await;
     let tried = tried_at(&alice, "b0");
     // A version bob refuses: signed by no key of the org.
-    let mut forged = alice.node.store().load_org(&id("acme")).unwrap();
+    let mut forged = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     forged.body.label = "Forged".into();
     let parcel = Parcel::new(
         bob.url(),

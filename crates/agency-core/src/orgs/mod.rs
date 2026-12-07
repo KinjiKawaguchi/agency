@@ -31,6 +31,6 @@ use agency_proto::Id;
 
 pub(crate) fn load(node: &Node, org: &Id) -> Result<SignedOrg> {
     node.store()
-        .load_org(org)
+        .load_org(org)?
         .ok_or_else(|| Error::not_found(format!("no definition of org {org}")))
 }
