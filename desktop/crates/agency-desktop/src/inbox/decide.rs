@@ -8,10 +8,13 @@ use desktop_components::Prose;
 use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Signer, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
 use desktop_words::integer;
-use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*};
+use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*, px};
 use gpui_component::{ActiveTheme, Disableable, Sizable, button::*, input::Input};
 
 actions!(inbox, [SendByKey]);
+
+/// Where the box stands among the item's children, after its head: the bar tells by it whether the box is in view.
+pub(super) const BOX_INDEX: usize = 1;
 
 /// The key context of the inbox page, which the note's own context sits inside.
 pub(super) const KEY_CONTEXT: &str = "Inbox";
@@ -47,6 +50,14 @@ impl InboxView {
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let deciding = self.decisions.get(&detail.row.key)?;
+        if self.sheet.is_some() {
+            // The sheet holds the box, and one note is drawn once: the page keeps the box's place.
+            let height = self
+                .item_scroll
+                .bounds_for_item(BOX_INDEX)
+                .map_or(px(0.), |bounds| bounds.size.height);
+            return Some(div().h(height));
+        }
         match deciding.stage() {
             Stage::Reviewing { .. } | Stage::Held => Some(self.editable(detail, deciding, cx)),
             Stage::Gone | Stage::Sent => None,
@@ -58,7 +69,7 @@ impl InboxView {
         }
     }
 
-    fn editable(
+    pub(super) fn editable(
         &self,
         detail: &RequestDetail<'_>,
         deciding: &Deciding,
@@ -182,6 +193,21 @@ impl InboxView {
             )
     }
 
+    /// What the primary button says: what is asked for, with the option picked when one is.
+    pub(super) fn primary_words(&self, detail: &RequestDetail<'_>, draft: &Draft) -> String {
+        let chosen = detail
+            .request
+            .options
+            .iter()
+            .find(|option| draft.choice.as_deref() == Some(option.key.as_str()));
+        match (chosen, detail.actions(draft).primary) {
+            (None, Primary::Decide) => self.words.box_decide().to_owned(),
+            (None, Primary::Reply) => self.words.box_reply().to_owned(),
+            (Some(option), Primary::Decide) => self.words.decide_with(&option.text),
+            (Some(option), Primary::Reply) => self.words.reply_with(&option.text),
+        }
+    }
+
     fn buttons(
         &self,
         detail: &RequestDetail<'_>,
@@ -190,17 +216,7 @@ impl InboxView {
         cx: &mut Context<Self>,
     ) -> Div {
         let actions = detail.actions(draft);
-        let chosen = detail
-            .request
-            .options
-            .iter()
-            .find(|option| draft.choice.as_deref() == Some(option.key.as_str()));
-        let primary = match (chosen, actions.primary) {
-            (None, Primary::Decide) => self.words.box_decide().to_owned(),
-            (None, Primary::Reply) => self.words.box_reply().to_owned(),
-            (Some(option), Primary::Decide) => self.words.decide_with(&option.text),
-            (Some(option), Primary::Reply) => self.words.reply_with(&option.text),
-        };
+        let primary = self.primary_words(detail, draft);
         div()
             .flex()
             .flex_col()
@@ -325,7 +341,7 @@ impl InboxView {
         }
     }
 
-    fn request_detail(&self, key: &ItemKey) -> Option<RequestDetail<'_>> {
+    pub(super) fn request_detail(&self, key: &ItemKey) -> Option<RequestDetail<'_>> {
         match self.inbox.data()?.detail(key)? {
             Detail::Request(detail) => Some(detail),
             Detail::RootChange(_) => None,

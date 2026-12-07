@@ -15,7 +15,7 @@ use p256::ecdsa::SigningKey;
 use serde_json::json;
 
 /// The device of a key made for the tests, deciding for alice.
-fn signer() -> Signer {
+pub(super) fn signer() -> Signer {
     let key = SigningKey::from_slice(&[9; 32]).unwrap();
     let point = key.verifying_key().to_sec1_point(false);
     let public =
@@ -28,10 +28,20 @@ fn signer() -> Signer {
 }
 
 /// A decision with two options, whose explanation says `text`.
-fn decision(text: &str) -> Answer {
+pub(super) fn decision(text: &str) -> Answer {
+    decision_with_posts(text, 0)
+}
+
+/// The same, with `posts` posts under the box: enough of them make a long item, whose box can scroll out of view.
+pub(super) fn decision_with_posts(text: &str, posts: usize) -> Answer {
     let mut body = fixture("team-snapshot-local.json");
     let request = &mut body["view"]["requests"][0];
     request["kind"] = json!("proposal");
+    request["thread"] = json!(
+        (0..posts)
+            .map(|index| json!({"from": "backend", "text": format!("post {index}"), "at": "2026-01-02T00:00:00Z"}))
+            .collect::<Vec<_>>()
+    );
     request["options"] = json!([
         {"key": "a", "text": "Yes", "isRecommended": true, "detail": "Do it"},
         {"key": "b", "text": "No", "isRecommended": false},
@@ -40,32 +50,32 @@ fn decision(text: &str) -> Answer {
     Answer::RichTeam(body)
 }
 
-fn can_sign(app: &mut Harness<'_>) {
+pub(super) fn can_sign(app: &mut Harness<'_>) {
     app.view.update(&mut *app.visual, |view, _| {
         view.signing = Signing::Ready(Box::new(signer()));
     });
 }
 
-fn press(app: &mut Harness<'_>, keys: &str) {
+pub(super) fn press(app: &mut Harness<'_>, keys: &str) {
     app.visual.simulate_keystrokes(keys);
     app.visual.run_until_parked();
 }
 
-fn stage(app: &mut Harness<'_>) -> Stage {
+pub(super) fn stage(app: &mut Harness<'_>) -> Stage {
     let key = first_key(app);
     app.view.read_with(&*app.visual, |view, _| {
         view.decisions.get(&key).unwrap().stage().clone()
     })
 }
 
-fn draft(app: &mut Harness<'_>) -> Draft {
+pub(super) fn draft(app: &mut Harness<'_>) -> Draft {
     let key = first_key(app);
     app.view.read_with(&*app.visual, |view, _| {
         view.decisions.get(&key).unwrap().draft().clone()
     })
 }
 
-fn focus_note(app: &mut Harness<'_>) {
+pub(super) fn focus_note(app: &mut Harness<'_>) {
     let view = app.view.clone();
     app.visual.update(|window, cx| {
         let handle = view.read(cx).note.read(cx).focus_handle(cx);
@@ -73,7 +83,7 @@ fn focus_note(app: &mut Harness<'_>) {
     });
 }
 
-fn open_first(app: &mut Harness<'_>) {
+pub(super) fn open_first(app: &mut Harness<'_>) {
     app.visual.run_until_parked();
     let row = app
         .row_ids()
@@ -83,7 +93,7 @@ fn open_first(app: &mut Harness<'_>) {
     app.click(Box::leak(row.into_boxed_str()));
 }
 
-fn first_key(app: &mut Harness<'_>) -> ItemKey {
+pub(super) fn first_key(app: &mut Harness<'_>) -> ItemKey {
     app.view.read_with(&*app.visual, |view, _| {
         view.inbox.visible().unwrap()[0].key.clone()
     })

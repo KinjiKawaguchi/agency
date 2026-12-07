@@ -17,6 +17,9 @@ mod item_tests;
 mod key_tests;
 mod linked_text;
 mod rows;
+mod sheet;
+#[cfg(test)]
+mod sheet_tests;
 #[cfg(test)]
 mod tests;
 mod titles;
@@ -37,6 +40,7 @@ use gpui_component::{
     button::*,
     input::{InputEvent, InputState},
 };
+use sheet::Sheet;
 use std::sync::Arc;
 
 /// One read of the selected account's inbox. Each call is a new read; the view never repeats it by itself.
@@ -71,6 +75,8 @@ pub struct InboxView {
     /// The box of each request the person has opened, kept while the inbox is read again.
     decisions: Decisions,
     signing: Signing,
+    /// What is laid over the page, if anything.
+    sheet: Option<Sheet>,
     /// What is written in the open request's box; its text is the box's draft.
     note: Entity<InputState>,
     words: Words,
@@ -126,6 +132,7 @@ impl InboxView {
             inbox: Inbox::new(account),
             decisions: Decisions::default(),
             signing: Signing::Unavailable,
+            sheet: None,
             note,
             words,
             read,
@@ -181,10 +188,16 @@ impl InboxView {
     fn step_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
         let modifiers = keystroke.modifiers;
+        if keystroke.key == "escape" && self.sheet.is_some() {
+            self.close_sheet(window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if modifiers.modified() || self.is_typing(window, cx) {
             return;
         }
         let step = match keystroke.key.as_str() {
+            "j" | "k" if self.sheet.is_some() => return,
             "j" => Step::Next,
             "k" => Step::Previous,
             digit => {
@@ -365,6 +378,7 @@ impl Render for InboxView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_wide = window.viewport_size().width >= item::WIDE;
         let shows_item = !is_wide && self.opened.is_shown && self.inbox.selected().is_some();
+        self.settle_sheet();
         self.keep_focus(is_wide, shows_item, window);
         let page = div()
             .id("inbox")
@@ -373,12 +387,13 @@ impl Render for InboxView {
             .on_action(cx.listener(Self::send_by_key))
             .on_key_down(cx.listener(Self::step_key))
             .size_full()
+            .relative()
             .flex()
             .justify_center()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .text_sm();
-        if is_wide {
+        let page = if is_wide {
             page.child(
                 div()
                     .flex()
@@ -412,6 +427,7 @@ impl Render for InboxView {
             )
         } else {
             page.child(self.list_pane(cx).w_full().max_w(px(720.)))
-        }
+        };
+        page.children(self.decide_sheet(is_wide, cx))
     }
 }
