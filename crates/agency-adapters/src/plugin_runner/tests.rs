@@ -631,10 +631,15 @@ async fn on_linux_a_command_that_maps_past_the_address_space_limit_fails() {
             "python3 -c 'import mmap; mmap.mmap(-1, {bytes})' 2>/dev/null || exit 1\nprintf '%s' '{ANSWER}'\n"
         )
     };
-    let past = bench.plugin("mapper", &mapping(limits::MAX_ADDRESS_SPACE_BYTES), &[]);
+    // The call's bound is not what is tested: on a loaded machine `python3` takes seconds to start.
+    let past = bench
+        .plugin("mapper", &mapping(limits::MAX_ADDRESS_SPACE_BYTES), &[])
+        .with_timeout_seconds(30);
     let read = bench.runner.read(&past, &read_request()).await;
     assert_eq!(read.unwrap_err(), PluginFailure::Failed);
-    let within = bench.plugin("small", &mapping(64 * 1024 * 1024), &[]);
+    let within = bench
+        .plugin("small", &mapping(64 * 1024 * 1024), &[])
+        .with_timeout_seconds(30);
     let read = bench.runner.read(&within, &read_request()).await;
     assert_eq!(read.unwrap(), serde_json::from_str(ANSWER).unwrap());
 }

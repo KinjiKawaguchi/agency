@@ -28,6 +28,8 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
     case unknownCustody
     /// The removal is one the client does not make: the person's last device in an org, or no org this device can sign for.
     case nowhereToRemove
+    /// The name cannot be sent: empty, or longer than the node takes. The screen checks first, so this is for a change that got past it.
+    case unusableName
     /// The home node refused to add the account's first device in this org from this device (`POST /api/devices/first`): the status it answered.
     case firstDeviceRefused(org: String, status: Int)
     /// The node's list has changed since the screen showed which orgs an approval adds the key to: nothing was signed.
@@ -40,6 +42,7 @@ public enum DeviceChangeSenderError: Error, Equatable, LocalizedError, Sendable 
         case .nowhereToAdd: Ja.Devices.nowhereToAdd
         case .unknownCustody: Ja.Devices.unknownCustody
         case .nowhereToRemove: Ja.Devices.Remove.cannotHere
+        case .unusableName: Ja.Devices.Rename.long
         case .firstDeviceRefused(let org, let status): Ja.Devices.FirstDevice.refused(status: status, org: org)
         case .planChanged: Ja.Devices.planChanged
         }
@@ -56,8 +59,8 @@ public struct DeviceChangePartlyAnswered: Error, Sendable {
 /// change is built, stamped with the node's time, signed after Face ID, and posted. This device signs
 /// as the id the node gave it in that org.
 public struct DeviceChangeSender: Sendable {
-    private let poster: any DeviceChangePoster
-    private let signer: any DeviceSigner
+    let poster: any DeviceChangePoster
+    let signer: any DeviceSigner
 
     public init(poster: any DeviceChangePoster, signer: any DeviceSigner) {
         self.poster = poster
