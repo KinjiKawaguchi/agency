@@ -4,7 +4,7 @@ This Cargo workspace holds the Agency desktop app and the parts it is built from
 
 | Crate | What it is |
 |---|---|
-| [`agency-desktop`](#the-app) | The app the release builds package. It opens its window; the inbox and sign-in come next. |
+| [`agency-desktop`](#the-app) | The app the release builds package. It opens its window and, for a disposable node, the inbox; the sign-in comes next. |
 | [`desktop-client`](crates/desktop-client/README.md) | The Client API read boundary and startup compatibility check. The app uses discovery in its explicit development mode. |
 | [`desktop-components`](crates/desktop-components/README.md) | Reusable filter bars, read messages and skeleton bars. The caller owns policy, words and actions; the prototype is their rendering harness. |
 | [`desktop-decide`](crates/desktop-decide/README.md) | Deciding with the app's own device key: the prepared decision, the one request to the platform's key provider, and the document made only from a signature that verifies. No platform code; a recording fake provider in tests. |

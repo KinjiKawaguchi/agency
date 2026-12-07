@@ -28,6 +28,7 @@ impl From<Error> for Failure {
             Error::UpdateNode => Self::UpdateNode,
             Error::Rejected(_)
             | Error::Redirect
+            | Error::WrongAccount
             | Error::InvalidResponse
             | Error::ResponseTooLarge
             | Error::InvalidPath
