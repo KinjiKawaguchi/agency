@@ -98,8 +98,8 @@ jobs:
           xcode: '27'
       - name: Check the built iPhone app
         run: |
-          app=$(find "$RUNNER_TEMP/derived/Build/Products" -maxdepth 2 -name Agency.app | head -n 1)
-          [ -n "$app" ] || { echo "no built Agency.app" >&2; exit 1; }
+          app="$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Agency.app"
+          [ -d "$app" ] || { echo "no built iPhone app at $app" >&2; exit 1; }
           /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$app/Info.plist" > /dev/null \
             || { echo "the built iPhone app has no UIApplicationSceneManifest: an app built with the iOS 27 SDK does not start without it" >&2; exit 1; }
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
@@ -137,8 +137,9 @@ jobs:
           xcode: '27'
       - name: Start the Mac app
         run: |
-          app=$(find "$RUNNER_TEMP/derived/Build/Products" -maxdepth 2 -name AgencyMac.app | head -n 1)
-          [ -n "$app" ] || { echo "no built AgencyMac.app" >&2; exit 1; }
+          # The Mac app's product is named Agency too (PRODUCT_NAME), in the folder of its configuration.
+          app="$RUNNER_TEMP/derived/Build/Products/Debug/Agency.app"
+          [ -d "$app" ] || { echo "no built Mac app at $app" >&2; exit 1; }
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
           "$app/Contents/MacOS/$executable" > "$RUNNER_TEMP/mac-app.log" 2>&1 &
           pid=$!
