@@ -39,6 +39,11 @@ impl<T: ReadTransport> ReadClient<T> {
         }
     }
 
+    /// The account the node answers `/api/me` for, with its orgs.
+    pub fn me(&self) -> Result<Me> {
+        Me::read(&accepted(self.get(&ReadRoute::Me)?)?)
+    }
+
     pub fn about(&self) -> Result<Option<About>> {
         let response = self.get(&ReadRoute::About)?;
         if response.status == 404 {

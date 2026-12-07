@@ -14,6 +14,10 @@ generates Kotlin bindings, and measures its release APK on Linux.
 - `prepare_envelope(body_json, signer, public_key)` reads the closed `Envelope`
   schema and runs its shape validation. It returns an immutable
   `PreparedEnvelope` holding that body, signer, key and exact signing bytes.
+- `prepare_message(body_json, signer, public_key)` reads the closed `Message`
+  schema and validates its target, text, optional reply id and timestamp. Its
+  immutable `PreparedMessage` offers the same two methods, with `Kind::Message`
+  signing bytes. A decision signature cannot complete a message.
 - `PreparedEnvelope.signing_text()` returns a copy of the kind-prefixed UTF-8
   bytes from `Signed::signing_text`. The platform signs those bytes after its
   presence prompt. It must not re-encode the text or hash it twice.
@@ -27,12 +31,14 @@ The signature is standard padded base64 of 64 bytes: Ed25519, or P-256 ECDSA
 with SHA-256 as `r || s`. Android Keystore and Secure Enclave DER signatures must
 be converted by the platform adapter before completion. No private key enters
 this API. It exposes no key generation, arbitrary canonicalization, account or
-root signing, device changes, or messages. Other kinds need their own reviewed
+root signing, or device changes. Other kinds need their own reviewed
 entry points, including strict validation of flattened device changes.
 
 ## Validation and limits
 
-Public-key input is at most 128 UTF-8 bytes and envelope JSON at most 65,536.
+Public-key input is at most 128 UTF-8 bytes; envelope and message JSON are each
+at most 65,536. Message fields are strings, with an optional reply id; unknown
+and duplicate members, including duplicate null reply ids, are refused.
 The envelope and payload reject unknown and duplicate members, including
 escaped spellings of duplicate names. Their closed schema permits only one
 nested payload object: no arrays, arbitrary nested values or numeric fields.
@@ -61,6 +67,10 @@ Set `CARGO_TARGET_DIR` to disposable build storage. Tests use public keys,
 bodies and signatures from `testdata/vectors.json`; they need no private scalar.
 They cover Ed25519 and P-256 completion, Unicode signing bytes, malformed and
 noncanonical keys, changed bodies and wrong keys or kinds, malformed signatures,
-and ambiguous signed JSON. Linux JNA and the hosted 16 KB Android probe exercise
+and ambiguous signed JSON. Generated Unicode cases check that accepted message
+text is preserved exactly and that equivalent JSON keeps the same signing bytes.
+The [bounded completion proof](../../docs/proto-proofs.md) checks body, kind and
+key binding under an abstract signature model; it does not prove this JSON/FFI
+adapter or the cryptographic primitives. Linux JNA and the hosted 16 KB Android probe exercise
 the generated bindings against the same public vectors. Any added export is
 measured again before the resulting APK is accepted.

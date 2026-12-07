@@ -58,11 +58,15 @@ pub enum RefusalCode {
     TargetsFull,
     /// The unit has no such target.
     TargetMissing,
+    /// The device's key was removed from an org of the account (it is in that org's revoked list), so it cannot be added again.
+    DeviceKeyRevoked,
+    /// The team's current version places it on another node than this one, which held it before.
+    TeamMovedAway,
 }
 
 impl RefusalCode {
     /// Every code, in the order the protocol lists them.
-    pub const ALL: [RefusalCode; 23] = [
+    pub const ALL: &'static [RefusalCode] = &[
         Self::Invalid,
         Self::EnvelopeElsewhere,
         Self::EnvelopeExpired,
@@ -86,6 +90,8 @@ impl RefusalCode {
         Self::TargetExists,
         Self::TargetsFull,
         Self::TargetMissing,
+        Self::DeviceKeyRevoked,
+        Self::TeamMovedAway,
     ];
 
     /// The HTTP status this code goes with: 400 for the codes of an input the node cannot take, 409 for those of a
@@ -114,7 +120,9 @@ impl RefusalCode {
             | Self::KpiUnlisted
             | Self::TargetExists
             | Self::TargetsFull
-            | Self::TargetMissing => 409,
+            | Self::TargetMissing
+            | Self::DeviceKeyRevoked
+            | Self::TeamMovedAway => 409,
         }
     }
 
@@ -153,12 +161,14 @@ impl RefusalCode {
             Self::TargetExists => "targetExists",
             Self::TargetsFull => "targetsFull",
             Self::TargetMissing => "targetMissing",
+            Self::DeviceKeyRevoked => "deviceKeyRevoked",
+            Self::TeamMovedAway => "teamMovedAway",
         }
     }
 
     /// The code a text names, or none for one this list does not hold.
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|code| code.as_str() == text)
+        Self::ALL.iter().copied().find(|code| code.as_str() == text)
     }
 }
 

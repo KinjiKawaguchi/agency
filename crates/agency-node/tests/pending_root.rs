@@ -20,7 +20,7 @@ fn held_ids(alice: &Running) -> Vec<String> {
 
 async fn held_device_for_bob(alice: &Running, bob: &Running, label: &str) -> AccountKey {
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, label, &key.public(), None).await;
+    let added = add_device(&bob.node, label, &key.public(), None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Done(result))] if result.outcome == DeviceChangeOutcome::Pending
             && result.message.as_deref().is_some_and(|text| text.contains("agency root-sign"))),
@@ -252,7 +252,7 @@ async fn a_join_waits_for_the_owner_and_the_joiner_takes_the_version_with_its_ha
     assert!(matches!(&done[..], [Joined::Member(_)]), "{done:?}");
     let copy = carol.node.store().load_org(&id("acme")).unwrap();
     assert!(copy.body.member(&id("carol")).is_some());
-    assert!(carol.node.store().waiting_joins().is_empty());
+    assert!(carol.node.store().waiting_joins().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -265,7 +265,7 @@ async fn a_refused_join_frees_its_invite_and_the_joiner_forgets_it() {
     let id_of = held_ids(&alice).remove(0);
     pending_root::refuse(&alice.node, &id_of).unwrap();
     finish_joins(&carol.node).await.unwrap();
-    assert!(carol.node.store().waiting_joins().is_empty());
+    assert!(carol.node.store().waiting_joins().unwrap().is_empty());
     let dave = node("dave", memory_runtime().0).await;
     assert!(matches!(
         join(&dave.node, &link, |_| true).await.unwrap(),
@@ -310,6 +310,32 @@ async fn a_join_whose_version_is_out_before_a_stop_is_answered_with_the_version(
             panic!("told pending, though the version is out")
         }
     }
+}
+
+/// The version that signed a held join is read for the joiner: one this node kept and cannot read is an error, not
+/// "not found", which would tell the joiner that its join was never held.
+#[tokio::test]
+async fn the_answer_to_a_signed_join_fails_while_its_version_cannot_be_read() {
+    let (alice, _) = alice().await;
+    alice.root_keys.ask_presence(true);
+    let carol = node("carol", memory_runtime().0).await;
+    let link = invites::invite(&alice.node, &id("acme"), None, Role::Member).unwrap();
+    join(&carol.node, &link, |_| true).await.unwrap();
+    let handle = held_ids(&alice).remove(0);
+    sign_held(&alice.node, &id("acme"), std::slice::from_ref(&handle))
+        .await
+        .unwrap();
+    let signed = alice.node.store().load_org(&id("acme")).unwrap().body.version;
+    assert!(pending_root::join_answer(&alice.node, &id("acme"), &handle).is_ok());
+    let path = alice
+        .data_dir()
+        .join("orgs/acme.history")
+        .join(format!("{signed:06}.json"));
+    std::fs::write(path, "{ not a version").unwrap();
+
+    let error = pending_root::join_answer(&alice.node, &id("acme"), &handle).unwrap_err();
+
+    assert!(error.message.contains("could not be read"), "{error:?}");
 }
 
 #[tokio::test]
@@ -381,7 +407,7 @@ async fn one_account_holds_at_most_five_changes_in_an_org() {
         held_device_for_bob(&alice, &bob, label).await;
     }
     let key = AccountKey::generate();
-    let added = add_device(&bob.node, "Six", &key.public(), None).await;
+    let added = add_device(&bob.node, "Six", &key.public(), None).await.unwrap();
     assert!(
         matches!(&added[..], [(_, Added::Failed(error))] if error.message.contains("already wait")),
         "{added:?}"

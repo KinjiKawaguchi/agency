@@ -1,5 +1,247 @@
 # Changelog
 
+## [0.12.0](https://github.com/KinjiKawaguchi/agency/compare/v0.11.0...v0.12.0) (2026-12-07)
+
+
+### Features
+
+* **android:** show the unit's tasks and projects in a Tasks tab ([#3203](https://github.com/KinjiKawaguchi/agency/issues/3203)) ([a2eba10](https://github.com/KinjiKawaguchi/agency/commit/a2eba10d35d8a75a40b1ea07f9618c1dbec496a7))
+* **apple:** clear a task's priority and say when work is not handed out ([#3233](https://github.com/KinjiKawaguchi/agency/issues/3233)) ([5117f4e](https://github.com/KinjiKawaguchi/agency/commit/5117f4e0c72efd05825255ae4071029e444302c5))
+* **apple:** enter a KPI's number and read its history on the goal tab ([#3245](https://github.com/KinjiKawaguchi/agency/issues/3245)) ([4896884](https://github.com/KinjiKawaguchi/agency/commit/4896884cc8c94ab5dd67acf26cceffdd1ce22a77))
+* **apple:** say which way is better and how a KPI moved on the results tab ([#3220](https://github.com/KinjiKawaguchi/agency/issues/3220)) ([31fa3d0](https://github.com/KinjiKawaguchi/agency/commit/31fa3d0831da3f13c5e31665308c06c29aa21fae))
+* **apple:** say why the node refused a message, in the web's words ([#3213](https://github.com/KinjiKawaguchi/agency/issues/3213)) ([5b374e0](https://github.com/KinjiKawaguchi/agency/commit/5b374e057bbcd2b61c364eab44a8483ece793f78))
+* **apple:** show how to fix a key the team does not take ([#3254](https://github.com/KinjiKawaguchi/agency/issues/3254)) ([542a3b3](https://github.com/KinjiKawaguchi/agency/commit/542a3b3edce8bdf8c0b45d9fa1ca1ca6f619b349))
+* **apple:** show the readings of each aim on the goal tab ([#3262](https://github.com/KinjiKawaguchi/agency/issues/3262)) ([37ba14f](https://github.com/KinjiKawaguchi/agency/commit/37ba14f62119ba89a5c6f78b39d42d1600f1c8d0))
+* **node:** talk-check lists the owner's devices and names one that states no custody ([#3232](https://github.com/KinjiKawaguchi/agency/issues/3232)) ([b06794c](https://github.com/KinjiKawaguchi/agency/commit/b06794cdfe4f8d719a2c7d814087d83e03ed7514))
+* **node:** the root resets the devices of a person who lost them ([#3255](https://github.com/KinjiKawaguchi/agency/issues/3255)) ([4911d34](https://github.com/KinjiKawaguchi/agency/commit/4911d34ea643a27d43c16649ab6ceb58954e9b65))
+* **web:** name the phone that can approve a first device ([#3196](https://github.com/KinjiKawaguchi/agency/issues/3196)) ([b33c71c](https://github.com/KinjiKawaguchi/agency/commit/b33c71c47a79ecc98dd57d41ae1be6b9b8a3abb2))
+
+
+### Bug fixes
+
+* **adapters:** a timed-out plugin call returns within its bound ([#3278](https://github.com/KinjiKawaguchi/agency/issues/3278)) ([8f013b8](https://github.com/KinjiKawaguchi/agency/commit/8f013b89fe81dba6b72ce9f42f5658d6a3170e08))
+* **adapters:** plugin commands end when their node is gone ([#3292](https://github.com/KinjiKawaguchi/agency/issues/3292)) ([f74eaa6](https://github.com/KinjiKawaguchi/agency/commit/f74eaa682c223aa413bb72a2a0b69e5c6270d79f))
+* **apple:** write a change as the web does, and pin it to a shared table ([#3288](https://github.com/KinjiKawaguchi/agency/issues/3288)) ([5057f22](https://github.com/KinjiKawaguchi/agency/commit/5057f229b5ce8c3d8082567d94c74e616c5701b1))
+* **ci:** a body edit no longer replaces the push's pr-changes run ([#3267](https://github.com/KinjiKawaguchi/agency/issues/3267)) ([ca42a42](https://github.com/KinjiKawaguchi/agency/commit/ca42a42fe2b197a23871be50649d77b4769b5105)), closes [#3265](https://github.com/KinjiKawaguchi/agency/issues/3265)
+* **node:** a root's node applies a unit change with no root entry ([#3261](https://github.com/KinjiKawaguchi/agency/issues/3261)) ([3312a50](https://github.com/KinjiKawaguchi/agency/commit/3312a50ef10632c44fde857a475f46758d72e9b9)), closes [#3226](https://github.com/KinjiKawaguchi/agency/issues/3226)
+* **node:** serve a team only while the definition places it here ([#3044](https://github.com/KinjiKawaguchi/agency/issues/3044)) ([843d5e8](https://github.com/KinjiKawaguchi/agency/commit/843d5e8d53b734c574cf30339d511cd3f8864365))
+* **node:** talk-check names the app on this machine when no phone can reach the node ([#3248](https://github.com/KinjiKawaguchi/agency/issues/3248)) ([cd821ab](https://github.com/KinjiKawaguchi/agency/commit/cd821ab79aa9d288fee77bb30a2a2554ce9673e8))
+* **node:** the claim links and the guest records are read whole ([#3187](https://github.com/KinjiKawaguchi/agency/issues/3187)) ([e977f3c](https://github.com/KinjiKawaguchi/agency/commit/e977f3c1a7f1e09b514a1599b1d9c337f4d2f71e))
+* **node:** the history of an org's versions is read whole ([#3235](https://github.com/KinjiKawaguchi/agency/issues/3235)) ([1e7816c](https://github.com/KinjiKawaguchi/agency/commit/1e7816c52dbe83ee8a6cc556c93b9d1dc09b09b1))
+* **node:** the invites and a guest's notified list are read whole ([#3283](https://github.com/KinjiKawaguchi/agency/issues/3283)) ([4218cf9](https://github.com/KinjiKawaguchi/agency/commit/4218cf9881564a2a520df3976700669900bc0309))
+* **web:** say why the box to decide cannot send ([#3201](https://github.com/KinjiKawaguchi/agency/issues/3201)) ([63ac654](https://github.com/KinjiKawaguchi/agency/commit/63ac65405dcb8fa54d4be26ddbf21ce98b075a81))
+* **web:** the target and talk-custody sheets say a failed write in our words ([#3206](https://github.com/KinjiKawaguchi/agency/issues/3206)) ([e77fed7](https://github.com/KinjiKawaguchi/agency/commit/e77fed779f8bb9c3f7693e752be70c1f46a525cc)), closes [#1949](https://github.com/KinjiKawaguchi/agency/issues/1949)
+
+
+### Refactoring
+
+* **apple:** remove the costs page from the organization entry ([#3208](https://github.com/KinjiKawaguchi/agency/issues/3208)) ([53694c6](https://github.com/KinjiKawaguchi/agency/commit/53694c61dffecf2d7d962c631f5837d782e1e22a))
+* **apple:** remove the model code and words of the removed old screens ([#3276](https://github.com/KinjiKawaguchi/agency/issues/3276)) ([64e8ecf](https://github.com/KinjiKawaguchi/agency/commit/64e8ecfe2c4df09a87dc6bd8df800e7dcc7fccb7))
+* **proto:** a new refusal code needs no hand-kept number or second list ([#3228](https://github.com/KinjiKawaguchi/agency/issues/3228)) ([bb52cd3](https://github.com/KinjiKawaguchi/agency/commit/bb52cd3194089aace5418eb1fb638f822598d9bf))
+
+
+### Documentation
+
+* **protocol:** the root resets the devices of a person who lost them ([#3236](https://github.com/KinjiKawaguchi/agency/issues/3236)) ([5c544bb](https://github.com/KinjiKawaguchi/agency/commit/5c544bbf72eba70a004773a118bc079c0b28db02))
+
+## [0.11.0](https://github.com/KinjiKawaguchi/agency/compare/v0.10.0...v0.11.0) (2026-12-07)
+
+
+### Features
+
+* **apple:** ask for a new task from a unit's page head ([#3168](https://github.com/KinjiKawaguchi/agency/issues/3168)) ([9539b73](https://github.com/KinjiKawaguchi/agency/commit/9539b732a5b297b7d0eeee21515b18ace2936f9c))
+* **apple:** ask MetricKit for crashes and hangs and report them ([#3176](https://github.com/KinjiKawaguchi/agency/issues/3176)) ([2cb807f](https://github.com/KinjiKawaguchi/agency/commit/2cb807f0945b87240649c072160889c17de0e433))
+* **apple:** each project's progress as bars on a unit's tasks ([#3192](https://github.com/KinjiKawaguchi/agency/issues/3192)) ([5959d94](https://github.com/KinjiKawaguchi/agency/commit/5959d94bb25fbb7c6f9967b5479207219fe815cd))
+* **apple:** keep crash and hang reports and send them to the home node ([#3080](https://github.com/KinjiKawaguchi/agency/issues/3080)) ([ca90d6d](https://github.com/KinjiKawaguchi/agency/commit/ca90d6d1e7c8844c8d61b563a2d77077c4801fdb))
+* **apple:** show the home node's subscriptions in the settings ([#3190](https://github.com/KinjiKawaguchi/agency/issues/3190)) ([3b81e57](https://github.com/KinjiKawaguchi/agency/commit/3b81e578590c480bcaad2aa048c634137238706b))
+* **apple:** the goal tab says a unit's targets and its numbers ([#3034](https://github.com/KinjiKawaguchi/agency/issues/3034)) ([66ee8e3](https://github.com/KinjiKawaguchi/agency/commit/66ee8e30b2bd288b218ad88e807df62659d4bb4e))
+* **apple:** the owner sets and removes a unit's budget from its budget tab ([#3111](https://github.com/KinjiKawaguchi/agency/issues/3111)) ([8897892](https://github.com/KinjiKawaguchi/agency/commit/88978920f78a1abe615c3920078b80df0c61c9d7))
+* **ci:** judge the mutants of the lines main changed once a night ([#3096](https://github.com/KinjiKawaguchi/agency/issues/3096)) ([691074e](https://github.com/KinjiKawaguchi/agency/commit/691074ec30972ece9981c709cfcc61828cb2f6cd))
+* **devices:** log each device change the node refuses or holds ([#3177](https://github.com/KinjiKawaguchi/agency/issues/3177)) ([4d962c8](https://github.com/KinjiKawaguchi/agency/commit/4d962c89e4ea33d0239ef859204e096261cc80d2))
+* **node:** a window's forecast says whether it comes from a pace ([#3081](https://github.com/KinjiKawaguchi/agency/issues/3081)) ([0417211](https://github.com/KinjiKawaguchi/agency/commit/0417211533e1a00db09fec832619aa819dad771d))
+* **node:** serve a unit's plugin panels and an org's marks ([#3029](https://github.com/KinjiKawaguchi/agency/issues/3029)) ([e1c9765](https://github.com/KinjiKawaguchi/agency/commit/e1c9765a38a97a9296309702b686ff592cfb43fb))
+* **web:** a refused write says its reason in our words, by its code ([#3112](https://github.com/KinjiKawaguchi/agency/issues/3112)) ([967253b](https://github.com/KinjiKawaguchi/agency/commit/967253bd1a3d54f7d99472052912b8cdf42d1dfe))
+* **web:** say why a copy failed in our words when the node codes it ([#2954](https://github.com/KinjiKawaguchi/agency/issues/2954)) ([d25fba3](https://github.com/KinjiKawaguchi/agency/commit/d25fba3155f016c339f4112899bafceb5a9fb4ba))
+* **web:** take the budget off from beside the amount ([#3030](https://github.com/KinjiKawaguchi/agency/issues/3030)) ([527f0bc](https://github.com/KinjiKawaguchi/agency/commit/527f0bc9c8ab3d121f3d6c6ab8633c828fd22671))
+
+
+### Bug fixes
+
+* **adapters:** describe a team runtime again when it may list more ops ([#3126](https://github.com/KinjiKawaguchi/agency/issues/3126)) ([3552e64](https://github.com/KinjiKawaguchi/agency/commit/3552e64cc212e199ad69f6d98666efc27282a4f9))
+* **ci:** give the mutants-wanted test's shell no standard input ([#3073](https://github.com/KinjiKawaguchi/agency/issues/3073)) ([2248d09](https://github.com/KinjiKawaguchi/agency/commit/2248d09930662bdcd217c55548d11a12a54cab34))
+* **ci:** leave static mutants out of the web mutation run ([#3143](https://github.com/KinjiKawaguchi/agency/issues/3143)) ([08c29a1](https://github.com/KinjiKawaguchi/agency/commit/08c29a1c470f4be00694a42afe48f193b5d914ac))
+* **ci:** try the Playwright install again when the package index fails ([#3165](https://github.com/KinjiKawaguchi/agency/issues/3165)) ([9fc2eb0](https://github.com/KinjiKawaguchi/agency/commit/9fc2eb0a417ffc6b08f09f6fa7a2107c0b1be160))
+* **decisions:** a decision is recorded before the runtime takes it ([#3090](https://github.com/KinjiKawaguchi/agency/issues/3090)) ([6795e92](https://github.com/KinjiKawaguchi/agency/commit/6795e92dc4ad9d517b94e84b36d4c41e4784b8fd))
+* **devices:** a first-device approval is taken at most once ([#3086](https://github.com/KinjiKawaguchi/agency/issues/3086)) ([77e3b4e](https://github.com/KinjiKawaguchi/agency/commit/77e3b4e6f8cfbf05081fb9915c88c19dcb0972ff))
+* **devices:** refuse a revoked key by name; the web makes a new one ([#3151](https://github.com/KinjiKawaguchi/agency/issues/3151)) ([b987e2d](https://github.com/KinjiKawaguchi/agency/commit/b987e2d1cfb2d2a02ee06114600bd84293a764c7))
+* **federation:** no secret in a URL and none in a reported error ([#3032](https://github.com/KinjiKawaguchi/agency/issues/3032)) ([e9e8b39](https://github.com/KinjiKawaguchi/agency/commit/e9e8b393bb6c8193d7ec762f00e014bde4e655f4))
+* **node:** ask the root's node when a team node has no newer version ([#3068](https://github.com/KinjiKawaguchi/agency/issues/3068)) ([9993a77](https://github.com/KinjiKawaguchi/agency/commit/9993a77bd06816960276b9ac7412de40486fbd06))
+* **node:** keep refused parcels for 30 days ([#3064](https://github.com/KinjiKawaguchi/agency/issues/3064)) ([24a8c43](https://github.com/KinjiKawaguchi/agency/commit/24a8c436a87053e0de726d96e1d4d6c2616b2522))
+* **node:** never write over read marks the node cannot read ([#3118](https://github.com/KinjiKawaguchi/agency/issues/3118)) ([a054d2c](https://github.com/KinjiKawaguchi/agency/commit/a054d2c8e59a5e8c4a6a907f0898d8cc23bae452))
+* **node:** refuse a team's node at an address that is not public ([#3149](https://github.com/KinjiKawaguchi/agency/issues/3149)) ([01de648](https://github.com/KinjiKawaguchi/agency/commit/01de64870c1415f00b91dfd1b1819904d7e1f1b5))
+* **node:** the keys of units, their marks and a recovery's start are read whole ([#3146](https://github.com/KinjiKawaguchi/agency/issues/3146)) ([0ee4610](https://github.com/KinjiKawaguchi/agency/commit/0ee4610c6503f9d45bb8cffd5a237af8c393e028))
+* **proto:** a device add names the device by its key's pairing code ([#3094](https://github.com/KinjiKawaguchi/agency/issues/3094)) ([d4a3b05](https://github.com/KinjiKawaguchi/agency/commit/d4a3b05a2537e765d3eeef5a29a2699cc78ce94c))
+* **release:** approve the snapshot pull request's own pr.yml run ([#3122](https://github.com/KinjiKawaguchi/agency/issues/3122)) ([d4e1d12](https://github.com/KinjiKawaguchi/agency/commit/d4e1d12a1f56b29aa05a95be610756ed7a4e195c))
+* **release:** drop the snapshots that the policy no longer keeps ([#3132](https://github.com/KinjiKawaguchi/agency/issues/3132)) ([058d51c](https://github.com/KinjiKawaguchi/agency/commit/058d51c1b42dc5532187fc6af9f0648c7c8464c9))
+* **release:** let the snapshot's nodes place their team on the loopback address ([#3194](https://github.com/KinjiKawaguchi/agency/issues/3194)) ([fceaab9](https://github.com/KinjiKawaguchi/agency/commit/fceaab92032a7c1e7e1b095b829b1bcff2a5f935))
+* **web:** a link to a request the inbox lacks says so, and opens no other ([#3069](https://github.com/KinjiKawaguchi/agency/issues/3069)) ([26810c1](https://github.com/KinjiKawaguchi/agency/commit/26810c1a293200ca54fecfecaeeffd9638720261))
+* **web:** say why the box to write to an agent cannot send ([#3184](https://github.com/KinjiKawaguchi/agency/issues/3184)) ([231220e](https://github.com/KinjiKawaguchi/agency/commit/231220e646d22d74bb051d4fc05084ef4fcdce16))
+* **web:** the budget tab's tests stand the clock inside the week of their fixture ([#3142](https://github.com/KinjiKawaguchi/agency/issues/3142)) ([d5487bd](https://github.com/KinjiKawaguchi/agency/commit/d5487bd7741b2723080bc60f697ec3f3bf618d89))
+* **web:** the desk says why a decision failed, in our words ([#2284](https://github.com/KinjiKawaguchi/agency/issues/2284)) ([bcbd7b3](https://github.com/KinjiKawaguchi/agency/commit/bcbd7b337b53925bccd3d0c5a821599aceedd929))
+
+
+### Refactoring
+
+* **core:** a seat's claim links end where a version is signed ([#3054](https://github.com/KinjiKawaguchi/agency/issues/3054)) ([4ec0e84](https://github.com/KinjiKawaguchi/agency/commit/4ec0e84ea36cc77b5c81daf54a4ca070bc0168ae))
+* **web:** take no exception to the reading rule now that every screen has moved ([#3172](https://github.com/KinjiKawaguchi/agency/issues/3172)) ([f8270d5](https://github.com/KinjiKawaguchi/agency/commit/f8270d5c5bd2f76c0e9c655b02d63b4d29739004))
+* **web:** the funding card draws the node's forecast ([#3150](https://github.com/KinjiKawaguchi/agency/issues/3150)) ([d5d0740](https://github.com/KinjiKawaguchi/agency/commit/d5d0740fb1ff9cb4c82eb19be9945d2487776aa9))
+
+
+### Documentation
+
+* **release:** say that immutable releases are on from the release after v0.10.0 ([#3105](https://github.com/KinjiKawaguchi/agency/issues/3105)) ([ef44228](https://github.com/KinjiKawaguchi/agency/commit/ef442289ee66a61150d2607f55e66bf6dd9d3068))
+* say what a release's signature names and what it does not ([#2708](https://github.com/KinjiKawaguchi/agency/issues/2708)) ([27a432c](https://github.com/KinjiKawaguchi/agency/commit/27a432c173f380ef5fb87716016fe72d457e5808))
+* the sentences of the reason codes of a node's reason ([#2910](https://github.com/KinjiKawaguchi/agency/issues/2910)) ([4575b35](https://github.com/KinjiKawaguchi/agency/commit/4575b356e495587258db7a97d18887289e95c91c))
+* the words of a refused write, by the code the node gives ([#3109](https://github.com/KinjiKawaguchi/agency/issues/3109)) ([a73bff8](https://github.com/KinjiKawaguchi/agency/commit/a73bff842ef6c89fd9e0a2b7310e8acd61b65127))
+
+## [0.10.0](https://github.com/KinjiKawaguchi/agency/compare/v0.9.0...v0.10.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **node:** drop the app handoff form that put the token in a URL ([#3002](https://github.com/KinjiKawaguchi/agency/issues/3002))
+
+### Features
+
+* **adapters:** a plugin's processes end with its call, under limits ([#2931](https://github.com/KinjiKawaguchi/agency/issues/2931)) ([0a11e66](https://github.com/KinjiKawaguchi/agency/commit/0a11e66d926f68ca2f27133960a9fb907404ab40))
+* **adapters:** check the url of a plugin built into the node before each connection ([#2921](https://github.com/KinjiKawaguchi/agency/issues/2921)) ([35b75b1](https://github.com/KinjiKawaguchi/agency/commit/35b75b1d7ca981993c0d7208f397d8e12f273109))
+* **android:** connect signed talk and voice input to the host ([#2220](https://github.com/KinjiKawaguchi/agency/issues/2220)) ([42fd963](https://github.com/KinjiKawaguchi/agency/commit/42fd963b6bbc0f4d3ec57d7d8c932d470902ce4d))
+* **android:** keep organization reads within admitted sessions ([#2244](https://github.com/KinjiKawaguchi/agency/issues/2244)) ([a7d093f](https://github.com/KinjiKawaguchi/agency/commit/a7d093feb0a3b1ce16221d1d4cdee6cf11dea5e2))
+* **android:** open a unit page with its State tab ([#3045](https://github.com/KinjiKawaguchi/agency/issues/3045)) ([a3c218b](https://github.com/KinjiKawaguchi/agency/commit/a3c218b6bcffff158b8ca42081bc80c69f55cc20))
+* **android:** refresh organization reads after sign-in ([#2255](https://github.com/KinjiKawaguchi/agency/issues/2255)) ([0455d14](https://github.com/KinjiKawaguchi/agency/commit/0455d14d4b61c29e19f8fdcb75f415fe8eedf71f))
+* **android:** send unreached decisions again and align their words ([#2351](https://github.com/KinjiKawaguchi/agency/issues/2351)) ([40c196c](https://github.com/KinjiKawaguchi/agency/commit/40c196c58deb29cc10cc0393dfc1334dbe0f43da))
+* **android:** show the organization unit tree ([#2240](https://github.com/KinjiKawaguchi/agency/issues/2240)) ([63dab66](https://github.com/KinjiKawaguchi/agency/commit/63dab66115e3ddc0b409508a596080def49e795f))
+* **apple:** a person page opened from a member row, with the web's presence states ([#2813](https://github.com/KinjiKawaguchi/agency/issues/2813)) ([ea62813](https://github.com/KinjiKawaguchi/agency/commit/ea6281329d34fde61af7b5b6b103fa4ede212ec8))
+* **apple:** add a device to every org of the account ([#2753](https://github.com/KinjiKawaguchi/agency/issues/2753)) ([4264728](https://github.com/KinjiKawaguchi/agency/commit/4264728ac8e89f6c076237274e4c63e5fe87d05b))
+* **apple:** approve an org's first device with the phone's key ([#2947](https://github.com/KinjiKawaguchi/agency/issues/2947)) ([f66cf25](https://github.com/KinjiKawaguchi/agency/commit/f66cf25b2f555b3f1a160687909c53586c197807))
+* **apple:** move a Face ID-only key to one that takes the passcode ([#2801](https://github.com/KinjiKawaguchi/agency/issues/2801)) ([01b2df3](https://github.com/KinjiKawaguchi/agency/commit/01b2df3c9161b2bea68e8d46267a835c7ff73358))
+* **apple:** say a failed device removal by what the node answered ([#2926](https://github.com/KinjiKawaguchi/agency/issues/2926)) ([0706873](https://github.com/KinjiKawaguchi/agency/commit/07068739802b87f7c1ebaf9666498e6786b7d5cb)), closes [#2888](https://github.com/KinjiKawaguchi/agency/issues/2888)
+* **apple:** say that a reply was written again after a held one ([#3007](https://github.com/KinjiKawaguchi/agency/issues/3007)) ([e17f547](https://github.com/KinjiKawaguchi/agency/commit/e17f547f37e240714e175d11f1debf1e9bf6e6c1)), closes [#2894](https://github.com/KinjiKawaguchi/agency/issues/2894)
+* **apple:** show a talk row's state by its mark alone ([#2898](https://github.com/KinjiKawaguchi/agency/issues/2898)) ([66664bb](https://github.com/KinjiKawaguchi/agency/commit/66664bb908b132466ea6e5a6e626fe72e9a558a9))
+* **apple:** stop a message the node did not take in the hour it is tried for ([#2913](https://github.com/KinjiKawaguchi/agency/issues/2913)) ([b6cb1bc](https://github.com/KinjiKawaguchi/agency/commit/b6cb1bc23fc48b152a5a2fd0ede255ee66fcd0d2)), closes [#1576](https://github.com/KinjiKawaguchi/agency/issues/1576)
+* **apple:** the budget tab says this week's spend against the budget ([#2872](https://github.com/KinjiKawaguchi/agency/issues/2872)) ([858baaf](https://github.com/KinjiKawaguchi/agency/commit/858baaf8daf29e1cc5179791d1da2e6c9e854750))
+* **apple:** the budget tab says what the unit gave to the units below ([#3011](https://github.com/KinjiKawaguchi/agency/issues/3011)) ([a99eae8](https://github.com/KinjiKawaguchi/agency/commit/a99eae835fd8d5d5fd4c9c9676e714352f291271))
+* **apple:** the budget tab says where the spend went, by team ([#2973](https://github.com/KinjiKawaguchi/agency/issues/2973)) ([6270d3a](https://github.com/KinjiKawaguchi/agency/commit/6270d3aa446cc37eea7c7c8e7f5458017681c2df))
+* **apple:** the budget tab tells the subscriptions by node ([#3025](https://github.com/KinjiKawaguchi/agency/issues/3025)) ([a5d2223](https://github.com/KinjiKawaguchi/agency/commit/a5d2223788a3f80adce54cef9757eb0442f61c2d))
+* **apple:** the talk list searches the node and moves the read mark ([#2788](https://github.com/KinjiKawaguchi/agency/issues/2788)) ([3dc85ed](https://github.com/KinjiKawaguchi/agency/commit/3dc85edacbd099c35fcc5b68846dfdd020c38f30))
+* **apple:** the tasks a member holds, on their page (part 2) ([#2876](https://github.com/KinjiKawaguchi/agency/issues/2876)) ([82af360](https://github.com/KinjiKawaguchi/agency/commit/82af360415575d1c6680d232146d42ee48f04ba1))
+* **apple:** what a member is doing now, on their page (part 1) ([#2854](https://github.com/KinjiKawaguchi/agency/issues/2854)) ([4132b9b](https://github.com/KinjiKawaguchi/agency/commit/4132b9b7546c5320fe7050666510018f1d9b56f2))
+* **ci:** mutants of the Python lines a change adds ([#2967](https://github.com/KinjiKawaguchi/agency/issues/2967)) ([4e2424f](https://github.com/KinjiKawaguchi/agency/commit/4e2424fe619ead03016b825aadfa35fa51bebf02))
+* **ci:** run the Kani proofs only when their inputs change ([#3060](https://github.com/KinjiKawaguchi/agency/issues/3060)) ([8492663](https://github.com/KinjiKawaguchi/agency/commit/849266359b08c9ed23600563766b99adcec85c61))
+* **ci:** run the mutants of changed Python scripts on a pull request ([#2988](https://github.com/KinjiKawaguchi/agency/issues/2988)) ([0b60be6](https://github.com/KinjiKawaguchi/agency/commit/0b60be6c1e9a20ba90fed020f35f2433733088f1))
+* **devices:** a first device approved from another org's hardware key ([#2863](https://github.com/KinjiKawaguchi/agency/issues/2863)) ([d4f711a](https://github.com/KinjiKawaguchi/agency/commit/d4f711a650bd48c5de25b71fbee31fe0e035d0e1))
+* **invites:** the owner can withdraw an invite and list the open ones ([#2992](https://github.com/KinjiKawaguchi/agency/issues/2992)) ([a1402c5](https://github.com/KinjiKawaguchi/agency/commit/a1402c5bb85dca34dae21c2cbe5de12ca24739b8))
+* **node:** an agent holds a unit's key: apply, hold, read, take back ([#2462](https://github.com/KinjiKawaguchi/agency/issues/2462)) ([b8a6e48](https://github.com/KinjiKawaguchi/agency/commit/b8a6e48afc45d8c8575ed9865b52c30f8c5b5bc5))
+* **node:** code the reasons a node gives about another node ([#2005](https://github.com/KinjiKawaguchi/agency/issues/2005)) ([8ecb828](https://github.com/KinjiKawaguchi/agency/commit/8ecb828130cb2d36d6d6e8499877de8ea6e480d2))
+* **node:** describe each plugin at start, and check settings by it ([#2907](https://github.com/KinjiKawaguchi/agency/issues/2907)) ([eff0d51](https://github.com/KinjiKawaguchi/agency/commit/eff0d51252988070eff71c5d0b83b9bc5a85f232))
+* **node:** read each plugin attachment on its interval and keep it ([#2934](https://github.com/KinjiKawaguchi/agency/issues/2934)) ([f7269eb](https://github.com/KinjiKawaguchi/agency/commit/f7269ebd6a6db8038f515e4bb1850751822d1e7e))
+* **node:** tell the owner when an agent's key signs a version ([#2833](https://github.com/KinjiKawaguchi/agency/issues/2833)) ([8552631](https://github.com/KinjiKawaguchi/agency/commit/8552631e597922566afe87ff10145e64d0fad5ad))
+* **node:** the owner says from the app who may write to a team's agents ([#2780](https://github.com/KinjiKawaguchi/agency/issues/2780)) ([cfb6711](https://github.com/KinjiKawaguchi/agency/commit/cfb671137c925f945488e38b42402a882455044c))
+* **proto:** the org says who may write to a team's agents ([#2759](https://github.com/KinjiKawaguchi/agency/issues/2759)) ([b0c73d5](https://github.com/KinjiKawaguchi/agency/commit/b0c73d5c4c2034bdbe67c7b1d115286557d31011))
+* **release:** build the macOS node in the release workflow ([#3027](https://github.com/KinjiKawaguchi/agency/issues/3027)) ([6efeb28](https://github.com/KinjiKawaguchi/agency/commit/6efeb282f15a557205aa3e468406e7dc9e574e3d))
+* **release:** keep a release a draft until its files are attached ([#3050](https://github.com/KinjiKawaguchi/agency/issues/3050)) ([3f983fb](https://github.com/KinjiKawaguchi/agency/commit/3f983fb1d21d8e990f385dd409c5ff9d0e97c190))
+* **runtime:** hand the org's signed definition to the runtime with view ([#2865](https://github.com/KinjiKawaguchi/agency/issues/2865)) ([89ef6e7](https://github.com/KinjiKawaguchi/agency/commit/89ef6e7c2e8ecdd49b922cc499b2193c89d05037))
+* **web:** a held task opens from a member's page, and the way back returns to it ([#2820](https://github.com/KinjiKawaguchi/agency/issues/2820)) ([ae2cd8e](https://github.com/KinjiKawaguchi/agency/commit/ae2cd8ec2846160f6cd8eca44c9ad011aa531a81))
+* **web:** a 復旧の鍵 row in settings says if the recovery key exists ([#2122](https://github.com/KinjiKawaguchi/agency/issues/2122)) ([fe81f4e](https://github.com/KinjiKawaguchi/agency/commit/fe81f4ef3875c10150f422207e0f92d37fe619fe))
+* **web:** ask for a task from the unit page's head, as an icon ([#3003](https://github.com/KinjiKawaguchi/agency/issues/3003)) ([5e7cb1b](https://github.com/KinjiKawaguchi/agency/commit/5e7cb1b8fa8fc9d5dcb60ae34fcb23347600afd1))
+* **web:** ask the node for the unit notice and show it ([#2870](https://github.com/KinjiKawaguchi/agency/issues/2870)) ([045c83c](https://github.com/KinjiKawaguchi/agency/commit/045c83c5d18155062c2cdab3cf5b6e6c4d07ee2d))
+* **web:** each project's progress as bars on the Tasks tab ([#2799](https://github.com/KinjiKawaguchi/agency/issues/2799)) ([104ecbd](https://github.com/KinjiKawaguchi/agency/commit/104ecbdd55fe24bc81aeae8adcf10419624ea3dd))
+* **web:** judge each pull request by what it adds to the weight ([#2412](https://github.com/KinjiKawaguchi/agency/issues/2412)) ([80b17f2](https://github.com/KinjiKawaguchi/agency/commit/80b17f253b6ebbb0e3a18a11bce71434e638f8c9))
+* **web:** remove the five old pages the unit page took over ([#2790](https://github.com/KinjiKawaguchi/agency/issues/2790)) ([fa22f8d](https://github.com/KinjiKawaguchi/agency/commit/fa22f8d218f6a3b8a3fc81e1ef18ddc3b19eae43))
+* **web:** take the costs page away; its address opens the top unit's Budget tab ([#2809](https://github.com/KinjiKawaguchi/agency/issues/2809)) ([f14e5f6](https://github.com/KinjiKawaguchi/agency/commit/f14e5f6fc17c505504fb37d30201dc79c8ad7f21))
+* **web:** the funding on the budget tab, by node, as the shared subscription card ([#2766](https://github.com/KinjiKawaguchi/agency/issues/2766)) ([070ba34](https://github.com/KinjiKawaguchi/agency/commit/070ba34eac113dfdaeeb577f678ebf2f2a3d074e))
+* **web:** the moves of a member's tasks in their recent activity ([#2825](https://github.com/KinjiKawaguchi/agency/issues/2825)) ([dad6320](https://github.com/KinjiKawaguchi/agency/commit/dad6320bcbb571bce626795a024c8fbb83a51432))
+* **web:** the org's progress on its top unit's status tab ([#2183](https://github.com/KinjiKawaguchi/agency/issues/2183)) ([2fdd632](https://github.com/KinjiKawaguchi/agency/commit/2fdd632f1f8d98a68ff86bf8dd05644804a0a533))
+* **web:** the owner lets browsers write to a team's agents ([#2807](https://github.com/KinjiKawaguchi/agency/issues/2807)) ([a690ffb](https://github.com/KinjiKawaguchi/agency/commit/a690ffbccbbce1b26262c4651b8e67e4e68c282c))
+* **web:** words for a request that a link names and the inbox does not hold ([#2367](https://github.com/KinjiKawaguchi/agency/issues/2367)) ([8cf30a6](https://github.com/KinjiKawaguchi/agency/commit/8cf30a6984d4505ffeb1bbc0ffb55eec5a3ebe60))
+
+
+### Bug fixes
+
+* **adapters:** connect only to addresses that pass the public rule, however given ([#2952](https://github.com/KinjiKawaguchi/agency/issues/2952)) ([3c7264c](https://github.com/KinjiKawaguchi/agency/commit/3c7264c8b8265a98c6681fdddeda63b0e29099b4))
+* **apple:** every system callback enters through SystemCallback ([#2444](https://github.com/KinjiKawaguchi/agency/issues/2444)) ([cd91dd7](https://github.com/KinjiKawaguchi/agency/commit/cd91dd71e924aa3297ad51e781942efc53565f5c))
+* **ci:** a mutation share red for unjudged lines says so ([#2937](https://github.com/KinjiKawaguchi/agency/issues/2937)) ([a9b5cec](https://github.com/KinjiKawaguchi/agency/commit/a9b5cec3d5b77a70e846ae843a5eee040c09237a))
+* **ci:** an edit of a PR waits for its run in a group of its own ([#2958](https://github.com/KinjiKawaguchi/agency/issues/2958)) ([97bd27f](https://github.com/KinjiKawaguchi/agency/commit/97bd27f0d27d676533ce50c7da98092b32efbcbe))
+* **ci:** check the live title of a pull request, not the event's ([#2979](https://github.com/KinjiKawaguchi/agency/issues/2979)) ([f573c3d](https://github.com/KinjiKawaguchi/agency/commit/f573c3de90b4e84570c3fffe6e2bd5736c98816a))
+* **ci:** pass the number of a pull request to its title check ([#2993](https://github.com/KinjiKawaguchi/agency/issues/2993)) ([2041df9](https://github.com/KinjiKawaguchi/agency/commit/2041df9ae67960ed3cfeb0895611b4ccdabff7aa))
+* **ci:** run the Android release build for the Gradle files it reads ([#3072](https://github.com/KinjiKawaguchi/agency/issues/3072)) ([bc1aca6](https://github.com/KinjiKawaguchi/agency/commit/bc1aca622a904494cce04f4988fac05a410a4b5e))
+* **ci:** the shared Gradle cache of the inbox jobs holds the unit tests' dependencies ([#2837](https://github.com/KinjiKawaguchi/agency/issues/2837)) ([fa98a73](https://github.com/KinjiKawaguchi/agency/commit/fa98a73e6c03f1f837d8bf18a95d65bb68956566)), closes [#2826](https://github.com/KinjiKawaguchi/agency/issues/2826)
+* **ci:** the unjudged-lines check skips renames, syntax and imports ([#2942](https://github.com/KinjiKawaguchi/agency/issues/2942)) ([e2d2bb4](https://github.com/KinjiKawaguchi/agency/commit/e2d2bb43d47e4c2f7013ed91823882fd90fea550))
+* **core:** read a plugin at most once per interval however attached ([#2978](https://github.com/KinjiKawaguchi/agency/issues/2978)) ([04a08f7](https://github.com/KinjiKawaguchi/agency/commit/04a08f7b274d1468e5baf19cff3fef48ddbe01ed))
+* **deps:** update rust crate sha2 to v0.11.3 ([#2756](https://github.com/KinjiKawaguchi/agency/issues/2756)) ([d9bad73](https://github.com/KinjiKawaguchi/agency/commit/d9bad738a67409f71c7bd9c4f6de48ed8526b197))
+* **e2e:** a node the harness starts stops when its test process is gone ([#2811](https://github.com/KinjiKawaguchi/agency/issues/2811)) ([e616fdf](https://github.com/KinjiKawaguchi/agency/commit/e616fdf1e54748d294e52ef8078d336f2807c9f7))
+* **node:** a message the runtime refuses after taking it is refused ([#2818](https://github.com/KinjiKawaguchi/agency/issues/2818)) ([b63e58f](https://github.com/KinjiKawaguchi/agency/commit/b63e58f0a563d389680b9407a806cf3963ed7e30))
+* **node:** a push goes only to devices the orgs list now ([#2957](https://github.com/KinjiKawaguchi/agency/issues/2957)) ([6b16c5a](https://github.com/KinjiKawaguchi/agency/commit/6b16c5a19088b71f836eb6c4d4103b6e74e9f775))
+* **node:** a read of the org store covers every org or fails ([#2929](https://github.com/KinjiKawaguchi/agency/issues/2929)) ([5002d10](https://github.com/KinjiKawaguchi/agency/commit/5002d108809b86883a78692dd13b62f143a4b151))
+* **node:** never write over a record that could not be read ([#3023](https://github.com/KinjiKawaguchi/agency/issues/3023)) ([e7466b0](https://github.com/KinjiKawaguchi/agency/commit/e7466b0f506531645d171edfbe45098ea3a8634a))
+* **node:** the device list covers every org or fails ([#2901](https://github.com/KinjiKawaguchi/agency/issues/2901)) ([12ae850](https://github.com/KinjiKawaguchi/agency/commit/12ae850e0f9185957bf6bc4fb241bd019479d9fe))
+* **node:** the folders the node decides from are read whole or the read fails ([#2949](https://github.com/KinjiKawaguchi/agency/issues/2949)) ([4684ad4](https://github.com/KinjiKawaguchi/agency/commit/4684ad45067b0749fdc261ca51bbd20752b257a1))
+* **proto:** no run of agent-key versions changes who writes to agents ([#2823](https://github.com/KinjiKawaguchi/agency/issues/2823)) ([307408b](https://github.com/KinjiKawaguchi/agency/commit/307408beb2fb9ef7912fae606aacb64c4697e405))
+* **release:** accept a signature only from this repository's main ([#3006](https://github.com/KinjiKawaguchi/agency/issues/3006)) ([bd0a600](https://github.com/KinjiKawaguchi/agency/commit/bd0a6004c4da233d907f61cfd7284f5e488eab15))
+* **release:** keep the installers of a run with no tag one day ([#3057](https://github.com/KinjiKawaguchi/agency/issues/3057)) ([d93d264](https://github.com/KinjiKawaguchi/agency/commit/d93d264e7373ee43219e109db2d77a6107ba9db2))
+* **release:** the install guides check who built the file ([#3010](https://github.com/KinjiKawaguchi/agency/issues/3010)) ([5eafb52](https://github.com/KinjiKawaguchi/agency/commit/5eafb52f9770e2babb3ee14be378d6d06f5eb989))
+* **release:** the macOS upload replaces no file and reads origin's tag ([#3015](https://github.com/KinjiKawaguchi/agency/issues/3015)) ([f1e37a2](https://github.com/KinjiKawaguchi/agency/commit/f1e37a2d745272060f2ad03cc0a2846b2da1bae2))
+* **seats:** a seat's claim links end whichever way the seat leaves ([#2984](https://github.com/KinjiKawaguchi/agency/issues/2984)) ([1d2c2a5](https://github.com/KinjiKawaguchi/agency/commit/1d2c2a54c89df1094bf9a7b04ecf54ae03bb6746))
+* **talk-check:** look for the guard in the directory the team's members run under ([#2886](https://github.com/KinjiKawaguchi/agency/issues/2886)) ([ad3bcb1](https://github.com/KinjiKawaguchi/agency/commit/ad3bcb1c70ea6c7131566d9f13be93e62529eacc))
+* **web:** a failed message or task says what happened in our words ([#2283](https://github.com/KinjiKawaguchi/agency/issues/2283)) ([ed563ae](https://github.com/KinjiKawaguchi/agency/commit/ed563ae1ec9cd1e436f9c94c2b610fe88c144706))
+* **web:** cut a sentence another node wrote at 200 characters ([#2909](https://github.com/KinjiKawaguchi/agency/issues/2909)) ([0e7d0a5](https://github.com/KinjiKawaguchi/agency/commit/0e7d0a51bb5d8ec84fbc2dd4f63228ad3e05eda2))
+* **web:** say an unreadable team in its place in the inbox ([#2768](https://github.com/KinjiKawaguchi/agency/issues/2768)) ([c95fb30](https://github.com/KinjiKawaguchi/agency/commit/c95fb3069ad9e9619ea92a281a63186e4ea47958))
+* **web:** say the threshold in one Japanese word on the subscription card ([#2796](https://github.com/KinjiKawaguchi/agency/issues/2796)) ([53f9fbb](https://github.com/KinjiKawaguchi/agency/commit/53f9fbb39f0e2f75097aad3a4357dc8b13e9d83c))
+* **web:** scroll the talk list and the open conversation on their own ([#2735](https://github.com/KinjiKawaguchi/agency/issues/2735)) ([12bd996](https://github.com/KinjiKawaguchi/agency/commit/12bd996cf1391772c3432ffe188cc35d2c5c34ea))
+* **web:** stop polling a team the node says is not there ([#2775](https://github.com/KinjiKawaguchi/agency/issues/2775)) ([5fe8465](https://github.com/KinjiKawaguchi/agency/commit/5fe8465096866baa9a16d4f55c22ba749de6cab5))
+* **web:** the budget sheet and number form say why a write failed ([#2292](https://github.com/KinjiKawaguchi/agency/issues/2292)) ([8238a1d](https://github.com/KinjiKawaguchi/agency/commit/8238a1dd773c04460eeb0f10673ebad20ea55251))
+
+
+### Refactoring
+
+* **ci:** name the release and weekly workflows by their use ([#2970](https://github.com/KinjiKawaguchi/agency/issues/2970)) ([f02789f](https://github.com/KinjiKawaguchi/agency/commit/f02789fb29a2728a241e4c9e8a504ff5892440f5))
+* **node:** drop the app handoff form that put the token in a URL ([#3002](https://github.com/KinjiKawaguchi/agency/issues/3002)) ([7c71c87](https://github.com/KinjiKawaguchi/agency/commit/7c71c87d9cdcc889aab7644ba9f30dc1132f861f)), closes [#335](https://github.com/KinjiKawaguchi/agency/issues/335)
+* **web:** a failed claim says what happened in the app's words ([#2869](https://github.com/KinjiKawaguchi/agency/issues/2869)) ([dd8d6dd](https://github.com/KinjiKawaguchi/agency/commit/dd8d6dd43d1acd2631306bfaf862e6b067dcb52d))
+* **web:** a lazy page's calls load with the page, not the first script ([#2847](https://github.com/KinjiKawaguchi/agency/issues/2847)) ([10daa05](https://github.com/KinjiKawaguchi/agency/commit/10daa058eea97f644749d2653c59fb8a5913a18e))
+* **web:** devices and notices say a failed write in our words ([#2882](https://github.com/KinjiKawaguchi/agency/issues/2882)) ([92e01e9](https://github.com/KinjiKawaguchi/agency/commit/92e01e9feba38f9ff5cb8ce00931a301e933e17b))
+* **web:** devices and push calls of lazy pages leave the first script ([#2860](https://github.com/KinjiKawaguchi/agency/issues/2860)) ([2a10dc0](https://github.com/KinjiKawaguchi/agency/commit/2a10dc02ac4cd4d6846df5b07d0aae00c87685d1))
+* **web:** read desk decisions, counts and members as readings ([#2871](https://github.com/KinjiKawaguchi/agency/issues/2871)) ([e53e7d5](https://github.com/KinjiKawaguchi/agency/commit/e53e7d534deceb566b91a78038e1fa02ed21522d))
+* **web:** read the effort, budget and search as readings ([#2864](https://github.com/KinjiKawaguchi/agency/issues/2864)) ([513b41c](https://github.com/KinjiKawaguchi/agency/commit/513b41c0e03150c9a860606ed5a98987027fda79))
+* **web:** read the evaluation, speed and token use as readings ([#2867](https://github.com/KinjiKawaguchi/agency/issues/2867)) ([89d54f4](https://github.com/KinjiKawaguchi/agency/commit/89d54f4ec8cfa86b42241e5cced7659aee80932b))
+* **web:** read the org's history through the reading type ([#2873](https://github.com/KinjiKawaguchi/agency/issues/2873)) ([3bfb260](https://github.com/KinjiKawaguchi/agency/commit/3bfb260c55d41c61ef3aa7a4f211592836ca967e))
+* **web:** read who the viewer is through the reading type ([#2856](https://github.com/KinjiKawaguchi/agency/issues/2856)) ([5bc0bba](https://github.com/KinjiKawaguchi/agency/commit/5bc0bbae23f20b4b03945c981c11ec5ae00a340c))
+* **web:** the section places the controls of a budget change ([#3026](https://github.com/KinjiKawaguchi/agency/issues/3026)) ([a0c6321](https://github.com/KinjiKawaguchi/agency/commit/a0c63219b21e134f5f594b6656af5dae73bf8758))
+
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/v0.8.0...v0.9.0) (2026-12-06)
+
+
+### Features
+
+* **ci:** measure the checks of the last merged pull requests by step ([#2718](https://github.com/KinjiKawaguchi/agency/issues/2718)) ([beb4282](https://github.com/KinjiKawaguchi/agency/commit/beb4282ba9e452baecf604d5cdba9471261373e5))
+* **core:** hold a value after a credential's name, and encoded tokens ([#2650](https://github.com/KinjiKawaguchi/agency/issues/2650)) ([cdb3e09](https://github.com/KinjiKawaguchi/agency/commit/cdb3e0924c6e230779219f2c1870c66f2495326b))
+* **node:** an agent key's grant may name where it takes calls from ([#2726](https://github.com/KinjiKawaguchi/agency/issues/2726)) ([775bf75](https://github.com/KinjiKawaguchi/agency/commit/775bf754a3e07668d44870a89e383667fd39c8f0))
+* **web:** the owner sets, changes and takes out a unit's target ([#1954](https://github.com/KinjiKawaguchi/agency/issues/1954)) ([14c3173](https://github.com/KinjiKawaguchi/agency/commit/14c31730dbe0b81bc57b295c81ba0fb22f1a6917))
+
+
+### Bug fixes
+
+* **apple:** do not send a kept decision the node would refuse for age ([#2366](https://github.com/KinjiKawaguchi/agency/issues/2366)) ([5d15985](https://github.com/KinjiKawaguchi/agency/commit/5d15985a76e51982e7a97d8f58d6cc40d73ace70))
+* **ci:** fetch a release's tag before its Debian package is made ([#2702](https://github.com/KinjiKawaguchi/agency/issues/2702)) ([d36c0da](https://github.com/KinjiKawaguchi/agency/commit/d36c0dabea8b0c9df57c3f81735b3f55734e4266))
+* **node:** a team no node runs answers 404 on its view, not 503 ([#2741](https://github.com/KinjiKawaguchi/agency/issues/2741)) ([b9e6bd2](https://github.com/KinjiKawaguchi/agency/commit/b9e6bd29c889fc521199f502cf5d5ec391b18a7c))
+* **node:** let the test issuer keep its rustls provider after rustls 0.23.48 ([#2679](https://github.com/KinjiKawaguchi/agency/issues/2679)) ([5f38b6d](https://github.com/KinjiKawaguchi/agency/commit/5f38b6d9eb2f2b34080cd1f0e88289883c3892e0))
+* **web:** add a browser to the orgs of the account that lack it ([#2740](https://github.com/KinjiKawaguchi/agency/issues/2740)) ([0c5a7c8](https://github.com/KinjiKawaguchi/agency/commit/0c5a7c836a8b7d317bdfd7e53fb8d786146fa7d1))
+* **web:** say once that no request matches the inbox's conditions ([#2747](https://github.com/KinjiKawaguchi/agency/issues/2747)) ([da95b02](https://github.com/KinjiKawaguchi/agency/commit/da95b02a33fd6f82bf2c60544bf20405721d2695))
+
+
+### Refactoring
+
+* **apple:** a web-only words change does not fail Apple tests ([#2070](https://github.com/KinjiKawaguchi/agency/issues/2070)) ([fe1c16b](https://github.com/KinjiKawaguchi/agency/commit/fe1c16b4fc315a5b4eb32dc62d501a00d282dacf))
+
 ## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/v0.7.0...v0.8.0) (2026-12-06)
 
 

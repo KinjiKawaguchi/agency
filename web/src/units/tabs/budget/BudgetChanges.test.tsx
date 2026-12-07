@@ -69,6 +69,7 @@ describe('the budget change sheet', () => {
     // Settle the lazy controls too: a premature absence assertion would miss an incorrectly admitted reader.
     await act(async () => { await import('./OwnerBudgetActions') })
     expect(screen.queryByRole('button', { name: /Edit|Set budget/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
     expect(writes).toEqual([])
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -87,6 +88,7 @@ describe('the budget change sheet', () => {
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeEnabled()
     await act(view.disableWriteCapability)
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
     expect(screen.getByText('Budget $50')).toBeInTheDocument()
   })
   it('keeps the current value while held, then reads the signed value', async () => {
@@ -130,10 +132,24 @@ describe('the budget change sheet', () => {
   })
   it('sends clear with an empty body and keeps the budget until signed', async () => {
     const { writes } = show()
-    const { user, dialog } = await open()
-    await user.click(within(dialog).getByRole('button', { name: 'Remove the budget' }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Remove the budget' }))
     expect(await screen.findByRole('status')).toHaveTextContent("Taking the weekly budget off waits for the root key's signature. Until it is signed, the budget stays $50.")
     expect(writes[0]).toEqual({ path: '/api/orgs/acme/units/research/budget/clear', body: {}, token: expect.any(String) })
+  })
+  it('puts the removal beside the amount, and not in the sheet', async () => {
+    show()
+    const remove = await screen.findByRole('button', { name: 'Remove the budget' })
+    expect(remove.closest('.budget-amount')).toHaveTextContent('Budget $50')
+    const { dialog } = await open()
+    expect(within(dialog).queryByRole('button', { name: 'Remove the budget' })).toBeNull()
+  })
+  it('does not offer another removal while a change waits for the root key', async () => {
+    show()
+    const { user, input, submit } = await open()
+    await user.clear(input); await user.type(input, '80'); await user.click(submit)
+    await screen.findByRole('status')
+    expect(screen.getByRole('button', { name: 'Remove the budget' })).toBeDisabled()
   })
   it('allows zero, never invents a cap while unset, and offers no removal', async () => {
     show({ cap: null })
@@ -141,6 +157,7 @@ describe('the budget change sheet', () => {
     expect(input).toHaveValue(''); expect(submit).toBeDisabled()
     expect(screen.queryByText('Enter a whole number of US dollars, 0 or more.')).toBeNull()
     expect(within(dialog).queryByRole('button', { name: 'Remove the budget' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
     await user.type(input, '0'); await user.click(submit)
     expect(await screen.findByRole('status')).toHaveTextContent('Until it is signed, this unit has no weekly budget.')
     expect(screen.getByText('This unit’s weekly budget has not been set yet.')).toBeInTheDocument()
@@ -155,11 +172,18 @@ describe('the budget change sheet', () => {
     }
     expect(writes).toEqual([])
   })
-  it.each([403, 404, 409, 400])('keeps the draft and reason inside the sheet on %i', async writeStatus => {
+  it.each([
+    [403, 'The node does not allow this.'],
+    [404, 'It is no longer there. Open the page again to check.'],
+    [409, 'The node did not accept it: “fixture refusal”'],
+    [400, 'The node did not accept it: “fixture refusal”'],
+    [422, 'The node did not accept it.'],
+  ])('keeps the draft inside the sheet on %i, and says what the node answered in our words', async (writeStatus, words) => {
     show({ writeStatus })
     const { user, input, submit, dialog } = await open()
     await user.clear(input); await user.type(input, '1000001'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The node refused it: fixture refusal')
+    // The node's own sentence is on the screen only as the reason of a 400 and a 409.
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
     expect(input).toHaveValue('1000001')
     expect(screen.getByText('Budget $50')).toBeInTheDocument()
     if (writeStatus === 403 || writeStatus === 404) expect(submit).toBeDisabled()
@@ -186,12 +210,12 @@ describe('the budget change sheet', () => {
   })
   it.each(['en', 'ja'] as const)('keeps removal available after a 503 (%s)', async locale => {
     const { writes } = show({ locale, writeStatus: 503, writeError: 'private node diagnostic' })
-    const { user, input, dialog } = await open(locale)
-    const remove = within(dialog).getByRole('button', { name: locale === 'ja' ? '予算を外す' : 'Remove the budget' })
+    const user = userEvent.setup()
+    const remove = await screen.findByRole('button', { name: locale === 'ja' ? '予算を外す' : 'Remove the budget' })
     await user.click(remove)
-    await within(dialog).findByRole('status')
-    expect(dialog).not.toHaveTextContent('private node diagnostic')
-    expect(input).toHaveValue('50'); expect(remove).toBeEnabled()
+    await screen.findByRole('status')
+    expect(document.body).not.toHaveTextContent('private node diagnostic')
+    expect(remove).toBeEnabled()
     await user.click(remove)
     await waitFor(() => expect(writes).toHaveLength(2))
     expect(writes.map(write => write.path)).toEqual(Array(2).fill('/api/orgs/acme/units/research/budget/clear'))
@@ -201,14 +225,15 @@ describe('the budget change sheet', () => {
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja'
-      ? 'ノードが受け付けませんでした: fixture conflict' : 'The node refused it: fixture conflict')
+      ? 'ノードが受け付けませんでした: 「fixture conflict」' : 'The node did not accept it: “fixture conflict”')
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
-  it.each(([302, 500] as const).flatMap(writeStatus => (['en', 'ja'] as const).map(locale => ({ writeStatus, locale }))))('does not call HTTP $writeStatus a refusal or a busy node ($locale)', async ({ writeStatus, locale }) => {
+  it.each(([302, 500] as const).flatMap(writeStatus => (['en', 'ja'] as const).map(locale => ({ writeStatus, locale }))))('says the node could not answer for HTTP $writeStatus, never a refusal or a busy node, and not its own sentence ($locale)', async ({ writeStatus, locale }) => {
     show({ locale, writeStatus, writeError: 'fixture server failure' })
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^fixture server failure$/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja' ? /^ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。$/ : /^The node could not answer just now\. Try again in a moment\.$/)
+    expect(dialog).not.toHaveTextContent('fixture server failure')
     expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })
@@ -216,7 +241,8 @@ describe('the budget change sheet', () => {
     show({ locale, writeFailure: new TypeError('fixture connection failure') })
     const { user, input, submit, dialog } = await open(locale)
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^fixture connection failure$/)
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(locale === 'ja' ? /^ノードに接続できません。少し待って、もう一度試してください。$/ : /^The node cannot be reached\. Try again in a moment\.$/)
+    expect(dialog).not.toHaveTextContent('fixture connection failure')
     expect(within(dialog).queryByRole('status')).not.toBeInTheDocument()
     expect(input).toHaveValue('80'); expect(submit).toBeEnabled()
   })

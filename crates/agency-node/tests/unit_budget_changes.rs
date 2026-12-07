@@ -297,7 +297,7 @@ async fn a_held_change_is_checked_again_when_it_is_signed() {
 
 /// The held change `handle` as its file is.
 fn held_file(alice: &Running, handle: &str) -> pending_root::PendingRootChange {
-    let all = alice.node.store().pending_roots();
+    let all = alice.node.store().pending_roots().unwrap();
     all.into_iter().find(|one| one.id == handle).unwrap()
 }
 
@@ -401,6 +401,37 @@ async fn a_mark_whose_version_was_never_published_leaves_the_change_waiting() {
     assert_eq!(budget_of(&alice, "app"), Some(50));
 }
 
+/// A mark names a version this node kept and cannot read: whether the change was signed is not known, so it is not
+/// listed as waiting, not refused (a refused change is dropped, and it may have been signed), and not signed again.
+#[tokio::test]
+async fn a_change_whose_marked_version_cannot_be_read_is_neither_listed_refused_nor_dropped() {
+    let alice = alice_in_units().await;
+    alice.root_keys.ask_presence(true);
+    let handle = pending(request(&alice, set("app", 50)).unwrap());
+    let marked = body(&alice).version;
+    let held = pending_root::PendingRootChange {
+        signing: Some(pending_root::SigningMark {
+            version: marked,
+            digest: "the digest of the version".into(),
+        }),
+        ..held_file(&alice, &handle)
+    };
+    alice.node.store().put_pending_root(&held).unwrap();
+    let path = alice
+        .data_dir()
+        .join("orgs/acme.history")
+        .join(format!("{marked:06}.json"));
+    std::fs::write(&path, "{ not a version").unwrap();
+
+    let listed = pending_root::waiting(&alice.node).unwrap_err();
+    let refused = pending_root::refuse(&alice.node, &handle).unwrap_err();
+
+    for error in [listed, refused] {
+        assert!(error.message.contains("could not be read"), "{error:?}");
+    }
+    assert_eq!(held_file(&alice, &handle).id, handle, "the held change stays");
+}
+
 /// A unit's label is text someone wrote: it stays inside its quotes in the presence prompt and cannot read as a change.
 #[tokio::test]
 async fn a_crafted_unit_label_stays_inside_its_quotes_in_the_prompt() {
@@ -443,7 +474,7 @@ async fn budget_changes_share_the_limit_of_the_owners_app() {
         refused.message
     );
     let key = agency_proto::AccountKey::from_seed([0x41; 32]);
-    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await;
+    agency_core::devices::add_device_kept(&alice.node, "Phone", &key.public(), None, None).await.unwrap();
     assert_eq!(
         held_ids(&alice).len(),
         MOST_HELD_AIMS_PER_ORG + 1,

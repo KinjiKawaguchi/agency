@@ -58,7 +58,7 @@ class WhatEachWorkflowRuns(unittest.TestCase):
 
     def test_the_deciding_line_mutants_are_a_linux_job_of_their_own_that_the_merge_train_skips(self) -> None:
         job = MUTANTS['jobs']['mutants']
-        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertEqual(job['runs-on'], 'ubuntu-latest')
         self.assertEqual(job['if'], "${{ !startsWith(github.head_ref, 'train/') }}")
         self.assertEqual(job['strategy']['matrix']['script'], ['mutants', 'client_mutants', 'inbox_mutants', 'decide_mutants'])
         self.assertIn('workflow_call', triggers(MUTANTS))
@@ -66,8 +66,8 @@ class WhatEachWorkflowRuns(unittest.TestCase):
     def test_the_run_of_main_builds_the_packages_the_mutants_test_in_a_job_and_a_cache_of_its_own(self) -> None:
         job = PROTOTYPE['jobs']['warm-mutants']
         self.assertIn("github.ref == 'refs/heads/main'", job['if'], 'a pull request does not save a cache, so it would only spend the time')
-        self.assertIn("(inputs.os || 'ubuntu-24.04') == 'ubuntu-24.04'", job['if'], 'the mutants run on Linux')
-        self.assertEqual(job['runs-on'], 'ubuntu-24.04')
+        self.assertIn("(inputs.os || 'ubuntu-latest') == 'ubuntu-latest'", job['if'], 'the mutants run on Linux')
+        self.assertEqual(job['runs-on'], 'ubuntu-latest')
         self.assertEqual([candidate['run'] for candidate in job['steps'] if 'warm_mutants' in candidate.get('run', '')], ['python ci/warm_mutants.py'])
         setup = next(candidate for candidate in job['steps'] if candidate.get('uses') == './.github/actions/setup-rust')['with']
         self.assertEqual(setup['shared-key'], 'desktop-mutants')
@@ -98,11 +98,18 @@ class WhatEachWorkflowRuns(unittest.TestCase):
         listed = [packages(job) for job in (INBOX, PROTOTYPE['jobs']['warm-mutants'], MUTANTS['jobs']['mutants'])]
         self.assertEqual(listed.count(listed[0]), 3, listed)
         names = [candidate.get('name') for candidate in INBOX['steps']]
-        self.assertLess(names.index('Start installing the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies'))
-        self.assertLess(names.index('Wait for the Linux build and display dependencies'), names.index('Build the native application'))
-        wait = step('Wait for the Linux build and display dependencies')
-        self.assertIn('= 0 ]', wait['run'], 'a failed install fails the job')
-        self.assertEqual(wait['if'], "runner.os == 'Linux'")
+        start, wait = names.index('Install the Linux build and display dependencies'), names.index('Wait for the Linux build and display dependencies')
+        self.assertLess(start, wait)
+        self.assertLess(wait, names.index('Build the native application'))
+        installing, waiting = INBOX['steps'][start], INBOX['steps'][wait]
+        self.assertEqual((installing['id'], installing['background']), ('apt', True))
+        self.assertNotIn('if', installing, 'a wait takes no `if`: on Windows the same step ends at once')
+        self.assertIn('[ "$RUNNER_OS" = Linux ] || exit 0', installing['run'].splitlines()[0])
+        self.assertEqual(waiting.get('wait'), 'apt', 'a failed install fails the job at the wait')
+        self.assertNotIn('continue-on-error', waiting)
+        for candidate in INBOX['steps']:
+            self.assertNotIn('nohup', candidate.get('run', ''))
+            self.assertNotIn('apt.status', candidate.get('run', ''))
 
     def test_the_captures_run_by_hand_only(self) -> None:
         self.assertEqual(triggers(CAPTURES), {'workflow_dispatch'})

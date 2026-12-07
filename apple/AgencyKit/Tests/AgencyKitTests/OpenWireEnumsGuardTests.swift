@@ -9,6 +9,14 @@ import Testing
 struct OpenWireEnumsGuardTests {
     /// What is allowed to stay closed, and why. Anything new fails until it is read and named here.
     private static let allowedClosed: [String: String] = [
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DeviceClass":
+            "the app's own word for a report it sends to its home node and keeps in its pending file until the node has taken it, never read from a node",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticClient":
+            "the app's own word for a report it sends to its home node and keeps in its pending file until the node has taken it, never read from a node",
+        "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:DiagnosticKind":
+            "the app's own word for a report it sends to its home node and keeps in its pending file until the node has taken it, never read from a node",
+        "AgencyKit/Sources/AgencyAPI/Wire/UnitBudgetChangeAnswer.swift:UnitBudgetChangeAnswer":
+            "two answers of one route, told by their fields; an answer of neither shape is a failed write, never a case (`UnitBudgetChangeWireTests`)",
         "AgencyKit/Sources/AgencyKit/Push/PushRegistration.swift:PushEnvironment":
             "the app's own value for the push service it registered with, kept on this device and sent to the node, never read from it",
         "AgencyKit/Sources/AgencyModel/HomeNodes/HomeNodeList.swift:Source":

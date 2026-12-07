@@ -73,7 +73,7 @@ fn node_of(account: &str) -> Fixture {
     let root_keys = Arc::new(agency_adapters::memory::MemoryRootKeys::default());
     let ports = Ports {
         store: Arc::new(data),
-        peers: Arc::new(HttpPeers::new().unwrap()),
+        peers: Arc::new(HttpPeers::new(true).unwrap()),
         runtime: Arc::new(MemoryRuntime::default()),
         clock: Arc::new(ManualClock::at(T0)),
         random: Arc::new(CountingRandom::default()),
@@ -339,7 +339,7 @@ async fn a_join_whose_invite_was_used_while_it_waited_for_the_lock_is_refused() 
         async move { accept_join(&queued.node, &id("acme"), request).await },
         |fixture| {
             let digest = code_digest(&code);
-            let record = fixture.node.store().load_invite(&digest).unwrap();
+            let record = fixture.node.store().load_invite(&digest).unwrap().unwrap();
             let used = InviteRecord {
                 used_by: Some(id("carol")),
                 ..record

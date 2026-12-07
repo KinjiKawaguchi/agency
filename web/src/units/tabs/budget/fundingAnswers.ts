@@ -3,7 +3,9 @@ import type { FundingOverview } from '../../../../../bindings/FundingOverview'
 import type { NodeFundingEntry } from '../../../../../bindings/NodeFundingEntry'
 import type { OrgProgress } from '../../../../../bindings/OrgProgress'
 import type { UsageWindow } from '../../../../../bindings/UsageWindow'
+import type { WindowForecast } from '../../../../../bindings/WindowForecast'
 import { printable } from '../../../shared/printable'
+import { peerText } from '../../../shared/peerText'
 import { MalformedAnswer } from '../../../api/malformedAnswer'
 
 /** Only the progress fields this tab reads; no delivery figure stands in for a budget. */
@@ -26,12 +28,29 @@ const distinct = <T,>(values: T[], key: (value: T) => string): T[] => {
   return values
 }
 
+const STATUSES = ['unused', 'onPace', 'willRunOut'] as const
+
+/** The node's word on where a window is going; the status is one of the three it names, and a word it does not know is a malformed answer. */
+function forecastOf(value: unknown): WindowForecast {
+  const raw = object(value)
+  const status = STATUSES.find(one => one === raw.status)
+  if (status === undefined) throw new MalformedAnswer('funding forecast status')
+  if (raw.hasPace !== undefined && typeof raw.hasPace !== 'boolean') throw new MalformedAnswer('funding forecast pace')
+  return {
+    projectedAtReset: number(raw.projectedAtReset, 1_000_000),
+    status,
+    ...(raw.fullAt === undefined ? {} : { fullAt: timestamp(raw.fullAt) }),
+    ...(raw.hasPace === undefined ? {} : { hasPace: raw.hasPace }),
+  }
+}
+
 function windowOf(value: unknown): UsageWindow {
   const raw = object(value)
   if (raw.name !== 'sevenDay' && raw.name !== 'fiveHour') throw new MalformedAnswer('funding window')
   const lengthHours = raw.name === 'sevenDay' ? 168 : 5
   if (raw.lengthHours !== lengthHours) throw new MalformedAnswer('funding window length')
-  return { name: raw.name, lengthHours, utilization: number(raw.utilization, 1000), resetsAt: timestamp(raw.resetsAt) }
+  const forecast = raw.forecast === undefined ? {} : { forecast: forecastOf(raw.forecast) }
+  return { name: raw.name, lengthHours, utilization: number(raw.utilization, 1000), resetsAt: timestamp(raw.resetsAt), ...forecast }
 }
 
 function sourceOf(value: unknown): FundingCard {
@@ -54,7 +73,7 @@ function nodeOf(value: unknown): NodeFundingEntry {
     case 'read': return { ...base, state: 'read', sources: distinct(list(raw.sources).map(sourceOf), one => one.id) }
     case 'notShown': return { ...base, state: 'notShown' }
     case 'notOffered': return { ...base, state: 'notOffered', release: text(raw.release) }
-    case 'unreachable': return { ...base, state: 'unreachable', reason: text(raw.reason) }
+    case 'unreachable': return { ...base, state: 'unreachable', reason: peerText(text(raw.reason)) }
     default: throw new MalformedAnswer('funding state')
   }
 }

@@ -9,6 +9,7 @@ import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../../../test/testD
 import { createTicketAnswer } from './createTicket'
 import { readTickets, type OrgTicketsAnswer } from '../../../api/ticketsAnswers'
 import { TabProviders } from './TabProviders'
+import NewTaskHeadAction from './NewTaskHeadAction'
 import { TasksView } from './TasksView'
 
 type ChartUnit = OrgChart['units'][number]
@@ -20,7 +21,7 @@ const section = (name: string) => screen.getByRole('region', { name })
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-/** The tab's view with the button in its tool row, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
+/** The tab’s view and the head’s action that asks for a task, on a node that gives `given` as the owner's tickets and takes the tasks asked for when `options` says so. */
 function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer, locale: 'en' | 'ja' = 'en', _events: readonly unknown[] = [], options: Parameters<typeof createTestNode>[0] = {}, holdDecisions = false, keepStorage = false, refuseWith: number | undefined = undefined, aboutIs: 'never' | 'fails' | undefined = undefined) {
   if (!keepStorage) window.localStorage.clear()
   const node = createTestNode({ moreOrgs: false, tickets: true, ...options })
@@ -37,6 +38,7 @@ function show(chart: OrgChart, unitId: string, given: OrgTicketsAnswer = answer,
     node,
     ...render(
       <TabProviders client={client} locale={locale}>
+        <NewTaskHeadAction org="acme" chart={chart} unit={unitId} />
         <TasksView chart={chart} unit={unitId} answer={given} />
       </TabProviders>,
     ),
@@ -194,6 +196,7 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
+        <NewTaskHeadAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )
@@ -220,6 +223,7 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
+        <NewTaskHeadAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )
@@ -245,6 +249,7 @@ describe('a new task', () => {
     })
     render(
       <TabProviders client={client}>
+        <NewTaskHeadAction org="acme" chart={oneTeam} unit="top" />
         <TasksView chart={oneTeam} unit="top" answer={answer} />
       </TabProviders>,
     )

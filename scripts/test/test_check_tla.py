@@ -17,7 +17,17 @@ check_tla = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check_tla)
 
 
+def fake_lower(source, name, _home):
+    """The compiler of a model in Quint as the checks see it: a module that holds the source, so that an edited source is another module."""
+    return f"---- MODULE {name} ----\n{source}\n====\n"
+
+
 COUNTED = "12 states generated, 10 distinct states found, 0 states left on queue.\n"
+
+
+def failures(printed):
+    """The lines of what the script printed that say it failed, as a reader of the log finds them."""
+    return [line for line in printed.splitlines() if line.startswith("FAILED:")]
 
 
 def fake_tlc(_jar, _workers, _name, _module, config):
@@ -34,14 +44,17 @@ def fake_tlc(_jar, _workers, _name, _module, config):
 class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
     def run_with_config(self, config, edit, edit_breaks=lambda breaks: breaks):
         """Runs the script on a copy of every model, with `edit` applied to the configuration `config` (its name) and
-        `edit_breaks` to its breaks."""
+        `edit_breaks` to its breaks; gives what it returned and the lines that say it failed. What it prints is kept here,
+        not written to the log of the tests: the counterexamples of the breaks and the failures the tests cause on purpose
+        would read there as the cause of a red run."""
         with tempfile.TemporaryDirectory() as work:
             root = pathlib.Path(work)
             for directory, module, other in check_tla.MODELS:
                 source = check_tla.SPEC_ROOT / directory
                 place = root / directory
-                place.mkdir(exist_ok=True)
-                (place / f"{module}.tla").write_text((source / f"{module}.tla").read_text())
+                place.mkdir(parents=True, exist_ok=True)
+                extension = "qnt" if (source / f"{module}.qnt").exists() else "tla"
+                (place / f"{module}.{extension}").write_text((source / f"{module}.{extension}").read_text())
                 breaks_file = "breaks.json" if other == module else f"{other}.breaks.json"
                 breaks = json.loads((source / breaks_file).read_text())
                 text = (source / f"{other}.cfg").read_text()
@@ -51,36 +64,59 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
             with mock.patch.object(check_tla, "SPEC_ROOT", root), \
                  mock.patch.object(check_tla, "tools", lambda path: path), \
                  mock.patch.object(check_tla, "tlc", fake_tlc), \
-                 mock.patch.object(sys, "argv", ["check_tla.py"]):
-                return check_tla.main()
+                 mock.patch.object(check_tla.lowering, "lower", fake_lower), \
+                 mock.patch.object(check_tla, "vendored_problems", lambda _home: []), \
+                 mock.patch.object(sys, "argv", ["check_tla.py"]), \
+                 contextlib.redirect_stdout(io.StringIO()) as printed:
+                result = check_tla.main()
+            return result, failures(printed.getvalue())
+
+    def test_every_android_configuration_is_checked(self):
+        # A model left out of MODELS is never run, and its absence reads as a pass.
+        listed = {check_tla.SPEC_ROOT / directory / f"{config}.cfg" for directory, _, config in check_tla.MODELS}
+        self.assertEqual(set(check_tla.SPEC_ROOT.glob("android-*/**/*.cfg")) - listed, set())
 
     def test_the_configs_as_they_are_pass(self):
-        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), 0)
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), (0, []))
 
     def test_an_invariant_a_break_names_but_the_config_does_not_check_fails(self):
         # Every break still finds its counterexample (it is run with its own invariant), so only the script can see that
         # the model itself was checked without AppliedOnce.
-        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text.replace("    AppliedOnce\n", "")), 1)
+        result, failed = self.run_with_config("HeldOwnerChange", lambda text: text.replace("    AppliedOnce\n", ""))
+        self.assertEqual(result, 1)
+        self.assertEqual(len(failed), 1, failed)
+        self.assertIn("names AppliedOnce, which HeldOwnerChange.cfg does not check", failed[0])
 
     def test_an_invariant_the_config_checks_but_no_break_shows_to_be_live_fails(self):
         # The model passes and every break left finds its counterexample, so only the script can see that nothing
         # shows RecheckedAtSigning can fail.
         without = lambda breaks: [one for one in breaks if one["invariant"] != "RecheckedAtSigning"]
-        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text, without), 1)
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text, without),
+                         (1, ["FAILED: HeldOwnerChange: HeldOwnerChange.cfg checks RecheckedAtSigning, which no break shows to be live"]))
 
     def test_the_claim_model_is_checked_the_same_way(self):
-        self.assertEqual(self.run_with_config("ClaimLifecycle", lambda text: text), 0)
-        self.assertEqual(
-            self.run_with_config("ClaimLifecycle", lambda text: text.replace("    NothingSignedAfterTheEnd\n", "")), 1)
+        self.assertEqual(self.run_with_config("ClaimLifecycle", lambda text: text), (0, []))
+        result, failed = self.run_with_config("ClaimLifecycle", lambda text: text.replace("    NothingSignedAfterTheEnd\n", ""))
+        self.assertEqual(result, 1)
+        self.assertTrue(failed, "no failure is printed")
+        self.assertTrue(all("NothingSignedAfterTheEnd, which ClaimLifecycle.cfg does not check" in line for line in failed), failed)
         without = lambda breaks: [one for one in breaks if one["invariant"] != "MemberIsMarked"]
-        self.assertEqual(self.run_with_config("ClaimLifecycle", lambda text: text, without), 1)
+        self.assertEqual(self.run_with_config("ClaimLifecycle", lambda text: text, without),
+                         (1, ["FAILED: ClaimLifecycle: ClaimLifecycle.cfg checks MemberIsMarked, which no break shows to be live"]))
 
     def test_a_property_is_checked_and_needs_a_break_like_an_invariant(self):
-        self.assertEqual(self.run_with_config("ClaimLifecycleLive", lambda text: text), 0)
+        self.assertEqual(self.run_with_config("ClaimLifecycleLive", lambda text: text), (0, []))
         no_property = lambda text: text.replace("PROPERTY\n    CutMemberIsMarkedInTheEnd\n\n", "")
-        self.assertEqual(self.run_with_config("ClaimLifecycleLive", no_property), 1)
+        result, failed = self.run_with_config("ClaimLifecycleLive", no_property)
+        self.assertEqual(result, 1)
+        self.assertTrue(failed, "no failure is printed")
+        # Each break of the property says the configuration no longer checks it (the model then fails too, with its one invariant left).
+        unchecked = [line for line in failed if "names CutMemberIsMarkedInTheEnd, which ClaimLifecycleLive.cfg does not check" in line]
+        self.assertTrue(unchecked, failed)
         without = lambda breaks: [one for one in breaks if one.get("property") != "CutMemberIsMarkedInTheEnd"]
-        self.assertEqual(self.run_with_config("ClaimLifecycleLive", lambda text: text, without), 1)
+        self.assertEqual(
+            self.run_with_config("ClaimLifecycleLive", lambda text: text, without),
+            (1, ["FAILED: ClaimLifecycleLive: ClaimLifecycleLive.cfg checks CutMemberIsMarkedInTheEnd, which no break shows to be live"]))
 
     def test_a_break_is_caught_by_the_kind_of_counterexample_it_names(self):
         none = "Model checking completed. No error has been found.\n"
@@ -103,6 +139,8 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
 
         with mock.patch.object(check_tla, "tools", lambda path: path), \
              mock.patch.object(check_tla, "tlc", recording_tlc), \
+             mock.patch.object(check_tla.lowering, "lower", fake_lower), \
+             mock.patch.object(check_tla, "vendored_problems", lambda _home: []), \
              mock.patch.object(sys, "argv", ["check_tla.py"]), \
              contextlib.redirect_stdout(io.StringIO()) as printed:
             result = check_tla.main()
@@ -188,9 +226,83 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
                 self.assertNotIn("SYMMETRY", text, config)
 
     def test_type_ok_needs_no_break(self):
+        # A model in Quint is typed by Quint, so it has no TypeOK to check.
         for directory, module, config in check_tla.MODELS:
-            self.assertIn("TypeOK", (check_tla.SPEC_ROOT / directory / f"{config}.cfg").read_text())
-        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), 0)
+            if not (check_tla.SPEC_ROOT / directory / f"{module}.qnt").exists():
+                self.assertIn("TypeOK", (check_tla.SPEC_ROOT / directory / f"{config}.cfg").read_text())
+        self.assertEqual(self.run_with_config("HeldOwnerChange", lambda text: text), (0, []))
+
+    def test_a_model_in_quint_is_checked_through_its_compiled_module(self):
+        _, _, asked = self.run_recorded(lambda config: fake_tlc(None, 0, "", "", config))
+        seat_links = [module for name, module, _ in asked if name == "SeatLinks"]
+        self.assertTrue(seat_links, "the model in Quint is not run")
+        self.assertTrue(all(module.startswith("---- MODULE SeatLinks ----") for module in seat_links))
+        # A break edits the Quint, which is compiled again: the module of a break is not the model's.
+        self.assertGreater(len(set(seat_links)), 1)
+
+    def test_a_break_of_a_model_in_quint_whose_edit_does_not_match_fails(self):
+        stale = lambda breaks: [{**breaks[0], "edits": [["no such text", "other"]]}] + breaks[1:]
+        result, failed = self.run_with_config("SeatLinks", lambda text: text, stale)
+        self.assertEqual(result, 1)
+        self.assertEqual(len(failed), 1, failed)
+        self.assertIn("SeatLinks: break", failed[0])
+        self.assertIn("its edit no longer matches the model", failed[0])
+
+    def test_a_break_of_a_model_in_quint_that_does_not_compile_fails_and_the_model_still_runs(self):
+        def refusing_a_broken_source(source, name, _home):
+            if "Gone" in source:
+                raise check_tla.lowering.LoweringError("quint compile failed for the broken source")
+            return fake_lower(source, name, _home)
+
+        broken = {"invariant": "NoLiveLinkWithoutSeat", "break": "makeLink is gone", "edits": [["action makeLink", "action makeLinkGone"]]}
+        with mock.patch.object(check_tla.lowering, "lower", refusing_a_broken_source), \
+             mock.patch.object(check_tla, "source_of", lambda _dir, _name: ("action makeLink", True)), \
+             mock.patch.object(check_tla.json, "loads", lambda _text: [broken]):
+            failed, checks = check_tla.plan_model(check_tla.SPEC_ROOT / "seat-links", "SeatLinks", "SeatLinks", pathlib.Path("home"))
+        self.assertIn("SeatLinks: break 'makeLink is gone': quint compile failed for the broken source", failed)
+        self.assertEqual(len(checks), 1, "the model itself is still run")
+        self.assertIsNone(checks[0].one)
+
+    def test_a_model_in_tla_is_read_as_it_is(self):
+        source, is_quint = check_tla.source_of(check_tla.SPEC_ROOT / "key-move", "KeyMove")
+        self.assertFalse(is_quint)
+        self.assertEqual(source, (check_tla.SPEC_ROOT / "key-move" / "KeyMove.tla").read_text())
+        source, is_quint = check_tla.source_of(check_tla.SPEC_ROOT / "seat-links", "SeatLinks")
+        self.assertTrue(is_quint)
+
+    def test_the_vendored_modules_are_beside_the_module_of_every_run(self):
+        self.assertEqual(check_tla.VENDOR_DIR, check_tla.SPEC_ROOT / "vendor")
+        places = []
+
+        def recording_run(command, **kwargs):
+            places.append(sorted(path.name for path in pathlib.Path(kwargs["cwd"]).iterdir()))
+            return mock.Mock(stdout="", stderr="")
+
+        with mock.patch.object(check_tla.subprocess, "run", recording_run):
+            check_tla.tlc(pathlib.Path("tla2tools.jar"), 1, "M", "---- MODULE M ----\n====\n", "SPECIFICATION Spec\n")
+        self.assertEqual(places, [["Apalache.tla", "M.tla", "Variants.tla", "check.cfg", "tmp"]])
+
+    def test_the_vendored_modules_are_checked_only_when_a_model_in_quint_needs_them(self):
+        with tempfile.TemporaryDirectory() as work:
+            empty = pathlib.Path(work)
+            with mock.patch.object(check_tla, "SPEC_ROOT", empty), \
+                 mock.patch.object(check_tla.lowering, "apalache_dist", side_effect=AssertionError("fetched")):
+                self.assertEqual(check_tla.vendored_problems(empty), [])
+        with mock.patch.object(check_tla.lowering, "apalache_dist", return_value=pathlib.Path("dist")), \
+             mock.patch.object(check_tla.lowering, "check_vendored", return_value=["spec/vendor/Variants.tla is not the one"]):
+            self.assertEqual(check_tla.vendored_problems(pathlib.Path("home")), ["spec/vendor/Variants.tla is not the one"])
+        refusing = check_tla.lowering.LoweringError("not the pinned hash")
+        with mock.patch.object(check_tla.lowering, "apalache_dist", side_effect=refusing):
+            self.assertEqual(check_tla.vendored_problems(pathlib.Path("home")), ["not the pinned hash"])
+
+    def test_a_model_in_quint_that_does_not_compile_fails_without_running_tlc(self):
+        def refusing(_source, name, _home):
+            raise check_tla.lowering.LoweringError(f"quint compile failed for {name}")
+
+        with mock.patch.object(check_tla.lowering, "lower", refusing):
+            failed, checks = check_tla.plan_model(check_tla.SPEC_ROOT / "seat-links", "SeatLinks", "SeatLinks", pathlib.Path("home"))
+        self.assertEqual(checks, [])
+        self.assertEqual(failed, ["SeatLinks: the model: quint compile failed for SeatLinks"])
 
 
 if __name__ == "__main__":

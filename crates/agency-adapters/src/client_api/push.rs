@@ -1,8 +1,6 @@
 //! Where the node sends its notices: the APNs tokens and the browsers' Web Push subscriptions of the owner
 //! or of a guest, and the node's VAPID key a browser subscribes with.
-use super::{
-    caller_of, json_body, json_response, refuse_error, respond, Admitted, ClientApi, Route, Shared,
-};
+use super::{caller_of, json_body, refuse_error, respond, Admitted, ClientApi, Route, Shared};
 use agency_core::push::{push_tokens_of, register_push_token_as, remove_push_token_as};
 use agency_core::web_push::{
     register_subscription_as, remove_subscription_as, subscriptions_of, vapid_key,
@@ -47,10 +45,7 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
 }
 
 async fn get_push_tokens(State(api): Shared, Extension(admitted): Extension<Admitted>) -> Response {
-    json_response(
-        StatusCode::OK,
-        &push_tokens_of(&api.node, &caller_of(&admitted)),
-    )
+    respond(push_tokens_of(&api.node, &caller_of(&admitted)))
 }
 
 /// Registers an APNs device token for the owner's notifications (or updates its environment and label).

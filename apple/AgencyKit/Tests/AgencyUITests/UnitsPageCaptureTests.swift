@@ -1,6 +1,7 @@
 #if canImport(SwiftUI) && os(macOS)
 import AgencyAPI
 import AgencyModel
+import AgencyProtocol
 import AppKit
 import SwiftUI
 import Testing
@@ -85,8 +86,9 @@ struct UnitsPageCaptureTests {
 
     // MARK: A made-up org
 
-    private func unit(_ id: String, _ label: String, parent: String? = nil, head: String? = nil) -> String {
-        #"{"id":"\#(id)","label":"\#(label)","parent":\#(parent.map { "\"\($0)\"" } ?? "null"),"head":\#(head.map { "\"\($0)\"" } ?? "null"),"holds":{"people":1,"agents":2}}"#
+    private func unit(_ id: String, _ label: String, parent: String? = nil, head: String? = nil, isTeam: Bool = false) -> String {
+        let team = isTeam ? #","team":{"node":"https://node.example"}"# : ""
+        return #"{"id":"\#(id)","label":"\#(label)","parent":\#(parent.map { "\"\($0)\"" } ?? "null"),"head":\#(head.map { "\"\($0)\"" } ?? "null")\#(team),"holds":{"people":1,"agents":2}}"#
     }
 
     private func member(_ id: String, _ label: String, _ kind: String, unit: String?, team: String? = nil) -> String {
@@ -106,6 +108,14 @@ struct UnitsPageCaptureTests {
                 member("lead", "Lead", "agent", unit: "app"), member("swe", "Swe", "agent", unit: "product"), member("qa", "Qa", "agent", unit: "app"),
                 member("ann", "Ann", "person", unit: "product", team: "app"), member("bob", "Bob", "person", unit: "platform", team: "app"),
             ]
+        )
+    }
+
+    /// Product, which no harness runs, over App, which one does: the 状態 tab of Product tells the participants of App's team.
+    private var staffed: OrgChartAnswer {
+        chart(
+            units: [unit("product", "Product", head: "lead"), unit("app", "App", parent: "product", head: "lead", isTeam: true)],
+            members: [member("lead", "Lead", "agent", unit: "app"), member("swe", "Swe", "agent", unit: "product"), member("qa", "Qa", "agent", unit: "app")]
         )
     }
 
@@ -196,7 +206,7 @@ struct UnitsPageCaptureTests {
     }
 
     private func page(_ store: OrgChartStore, selected: String? = nil, tab: UnitTab? = nil, inStack: Bool = false) -> AnyView {
-        let page = UnitsPage(store: store, tickets: tickets, talk: talkEntry(), selected: selected, tab: tab, onSignInAgain: {})
+        let page = UnitsPage(store: store, unitPage: UnitPageKit(tickets: tickets), talk: talkEntry(), selected: selected, tab: tab, onSignInAgain: {})
         return inStack ? AnyView(NavigationStack { page }) : AnyView(page)
     }
 
@@ -231,12 +241,12 @@ struct UnitsPageCaptureTests {
         link.route = UnitRoute(org: "acme", unit: "app")
         let binding = Binding(get: { link.route }, set: { link.route = $0 })
         let opened = capture(
-            "units-page-link", UnitsPage(store: store, tickets: tickets, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640
+            "units-page-link", UnitsPage(store: store, unitPage: UnitPageKit(tickets: tickets), talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640
         )
         #expect(isDrawn(opened, x: 400...700, y: 10...120), "the unit the link names is drawn beside the tree")
         #expect(link.route == nil, "the link is let go once the page has taken it")
         link.route = UnitRoute(org: "elsewhere", unit: "app")
-        _ = capture("units-page-link-other", UnitsPage(store: store, tickets: tickets, talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640)
+        _ = capture("units-page-link-other", UnitsPage(store: store, unitPage: UnitPageKit(tickets: tickets), talk: talkEntry(), toOpen: binding, onSignInAgain: {}), scheme: .light, width: 760, height: 640)
         #expect(link.route == UnitRoute(org: "elsewhere", unit: "app"), "an org the account has not is not chosen, and the link waits for the node to say")
     }
 
@@ -253,30 +263,32 @@ struct UnitsPageCaptureTests {
         }
     }
 
-    @Test("the state tab lists the agents under the unit, with the states the teams gave and with the words that say none was read")
+    @Test("the state tab draws the participants of the unit's teams by what they are doing, and a team that could not be read says so")
     func stateTab() async {
-        let with = await store(people, states: true)
-        let without = await store(people, states: false)
+        let with = await store(staffed, states: true)
+        let without = await store(staffed, states: false)
         for scheme in schemes {
             let beside = capture("units-state-tab", page(with, selected: "product"), scheme: scheme, width: 760, height: 640)
-            #expect(isDrawn(beside, x: 380...740, y: 170...300), "the agents of the unit are listed beside the tree (\(scheme))")
+            #expect(isDrawn(beside, x: 380...740, y: 170...300), "the participants of the unit are drawn beside the tree (\(scheme))")
             let pushed = capture("units-state-tab-pushed", page(with, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
-            #expect(isDrawn(pushed, x: 10...380, y: 170...300), "the agents are listed on a phone (\(scheme))")
+            #expect(isDrawn(pushed, x: 10...380, y: 170...300), "the participants are drawn on a phone (\(scheme))")
             let unread = capture("units-state-tab-unread", page(without, selected: "product"), scheme: scheme, width: 760, height: 640)
-            #expect(isDrawn(unread, x: 380...740, y: 170...300), "an agent no team named says its state cannot be read (\(scheme))")
+            #expect(isDrawn(unread, x: 380...740, y: 170...300), "a team that could not be read says so (\(scheme))")
             let unreadPushed = capture("units-state-tab-unread-pushed", page(without, selected: "product", inStack: true), scheme: scheme, width: 390, height: 640)
             #expect(isDrawn(unreadPushed, x: 10...380, y: 170...300), "and on a phone (\(scheme))")
         }
     }
 
-    @Test("while the teams are read, the agents' names stand and only their states are bars")
+    @Test("while a team is read, its name stands and only its counts are a bar")
     func stateTabWhileReading() {
-        let agents = people.members.filter { $0.kind == .agent }
-        let rows = UnitAgentList.rows(of: agents, states: MemberStates())
+        let place = UnitTeam(org: "acme", team: "app", label: "App")
+        let participants = UnitParticipants.make(teams: [place]) { _ in .loading }
         for scheme in schemes {
             for width in widths {
-                let rep = capture("units-state-tab-loading", UnitStateTab(rows: rows, isReading: true, talkAgent: { _ in nil }, onTalk: { _ in }), scheme: scheme, width: width, height: 360)
-                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the names and the bars are drawn at \(Int(width)) (\(scheme))")
+                let rep = capture(
+                    "units-state-tab-loading", UnitStateTab(participants: participants, onOpenTeamDesk: { _ in }, onTryAgain: {}), scheme: scheme, width: width, height: 360
+                )
+                #expect(isDrawn(rep, x: 10...(Int(width) - 10), y: 60...220), "the name and the bar are drawn at \(Int(width)) (\(scheme))")
             }
         }
     }
@@ -364,7 +376,7 @@ struct UnitsPageCaptureTests {
         let failure: (any Error)?
         func sign(_ decision: PreparedDecision) async throws -> SignedDecision {
             if let failure { throw failure }
-            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: "2026-12-04T12:00:00Z")
+            let envelope = decision.envelope(id: String(format: "%032x", 1), account: "alice", at: Timestamp.string(from: Date()))
             return SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: decision.title, choiceLabel: decision.choiceLabel)
         }
     }
@@ -397,6 +409,18 @@ struct UnitsPageCaptureTests {
                     #expect(isDrawn(rep, x: 20...(Int(width) - 20), y: 20...360), "the properties at \(Int(width)) (\(name), \(scheme))")
                 }
             }
+        }
+    }
+
+    @Test("a task opened from a member's page has its way back named for the member, and the detail is drawn as from the list")
+    func taskDetailFromAMember() async throws {
+        let full = try await FakeTickets().orgTickets(org: "acme")
+        let task = try #require(UnitTaskItems.items(of: full.teams).tasks.first { $0.ticket.ref == "T-101" })
+        for scheme in schemes {
+            let start = TaskStart(task: task, backName: "Lead", onLeave: {})
+            let view = UnitTasksView(chart: teamed, tree: UnitTree(units: teamed.units), unit: "product", answer: full, isWhole: true, start: start)
+            let rep = capture("units-task-detail-from-member", view, scheme: scheme, width: 390, height: 560)
+            #expect(isDrawn(rep, x: 20...370, y: 20...360), "the detail is drawn (\(scheme))")
         }
     }
 

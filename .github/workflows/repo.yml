@@ -13,6 +13,7 @@ jobs:
   # Conflict markers in Markdown build and pass every test, so they are checked on their own.
   conflict-markers:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,6 +23,7 @@ jobs:
   # A word the glossary rules out cannot come back in a screen's text.
   words:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +36,7 @@ jobs:
   vectors-append-only:
     if: github.event_name != 'push'
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +47,7 @@ jobs:
   # A translated document must keep the sections of its English source.
   doc-translations:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +59,7 @@ jobs:
   # tested here too, against stand-ins, since the macOS jobs on GitHub's runners (macos.yml, apple-build.yml) run Rust tests and the Xcode build only.
   linux-scripts:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 10
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -72,13 +77,15 @@ jobs:
       - name: Test the Python scripts
         run: python3 -I -B -m unittest discover -s scripts/test
       - name: Check the scripts
-        run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/release-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/deploy-macos.sh scripts/test/release-macos.sh scripts/test/deploy-fakes/* scripts/test/release-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
+        run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/install-playwright.sh scripts/test/deploy-macos.sh scripts/test/package.sh scripts/test/deploy-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
       - name: Test the systemd unit script
         run: scripts/test/systemd-unit.sh
       - name: Test the Debian package script
         run: scripts/test/debian-package.sh
       - name: Test the check of the glibc floor
         run: scripts/test/glibc-floor.sh
+      - name: Test the install of the Playwright browsers and its tries
+        run: scripts/test/install-playwright.sh
       - name: Check the release workflow makes the SBOMs and the signed checksums
         run: scripts/ci/check-release-workflow.sh
       - name: Test the scripts that show the tests that passed only on a retry
@@ -93,10 +100,18 @@ jobs:
         run: |
           shellcheck -x scripts/test/pr-title.sh
           scripts/test/pr-title.sh
+      - name: Test the check that a pull request names its owner, and the list of agents
+        run: |
+          shellcheck -x scripts/ci/pr-owner.sh scripts/ci/check-pr-owner.sh scripts/test/pr-owner.sh
+          scripts/test/pr-owner.sh
       - name: Test the check that the newest release has its data kept
         run: |
           shellcheck -x scripts/test/release-snapshot.sh
           scripts/test/release-snapshot.sh
+      - name: Test the script that lets the snapshot's nodes place a team on the loopback address
+        run: |
+          shellcheck -x scripts/release/allow-local-origins.sh scripts/test/allow-local-origins.sh
+          scripts/test/allow-local-origins.sh
       - name: Check the script that finds what the tests left in the tree
         run: shellcheck -x scripts/ci/check-clean-tree.sh
       - name: Check that the tests left the tree as it was
@@ -108,6 +123,7 @@ jobs:
   # matrix, and side by side within a share (scripts/test/test_release_workflow_shards.py holds that the shares together run every case once).
   linux-release-scripts:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -124,11 +140,22 @@ jobs:
         env:
           RELEASE_WORKFLOW_SHARD: ${{ matrix.shard }}
         run: |
-          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
+          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/* scripts/test/release-publish.sh scripts/release/publish.sh scripts/test/publish-fakes/*
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
           scripts/test/release-checks-job.sh
           scripts/test/resolve-ref.sh
+          scripts/test/release-publish.sh
+      # The commands of a release check are run on the kept signature of a real release (testdata/release-signature), in one share only,
+      # with the cosign that scripts/release/fetch-cosign.sh pins (the runner has no tools for an installer action).
+      - name: Test the commands that check a release signature, on the kept signature of a release
+        if: matrix.shard == '1/2'
+        run: |
+          shellcheck -x scripts/release/fetch-cosign.sh scripts/test/fetch-cosign.sh scripts/test/cosign-fakes/curl scripts/test/release-signature.sh
+          scripts/test/fetch-cosign.sh
+          scripts/release/fetch-cosign.sh "$RUNNER_TEMP/cosign"
+          export PATH="$RUNNER_TEMP/cosign:$PATH"
+          scripts/test/release-signature.sh
       - name: Test the script that opens the pull request that keeps a release's data, and the job that runs ci.yml on it, against stand-ins for gh and a remote
         run: |
           shellcheck -x scripts/test/open-snapshot-pr.sh scripts/test/snapshot-pr-fakes/* scripts/test/snapshot-checks-job.sh
@@ -142,6 +169,7 @@ jobs:
   # The tests of the Android gate, the desktop packaging, the Windows installer and the deploy scripts, in a job of their own.
   linux-packaging-scripts:
     runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    timeout-minutes: 15
     env:
       # The Python of the script tests writes no .pyc into the tree: the last step finds a file nobody names there and fails (a .gitignore entry
       # for __pycache__ would make a place for a test to leave a file).
@@ -152,10 +180,11 @@ jobs:
           persist-credentials: false
       - name: Test the start-up gate, the alignment check and the Play publish scripts of the Android release, against stand-ins for adb, the ELF tools, curl and jarsigner
         run: |
-          shellcheck -x android/release/*.sh android/release/test/*.sh android/release/test/fakes/* android/release/test/play-fakes/* android/release/test/sign-fakes/*
+          shellcheck -x android/release/*.sh android/release/test/*.sh android/release/test/fakes/* android/release/test/play-fakes/* android/release/test/sign-fakes/* android/release/test/run-fakes/*
           android/release/test/run.sh
           android/release/test/play.sh
           android/release/test/sign.sh
+          android/release/test/check-run.sh
       - uses: ./.github/actions/desktop-file-utils
       - name: Test the desktop packaging scripts, with a stand-in app and stand-ins for the AppImage tool, curl and apt
         run: |
@@ -168,8 +197,8 @@ jobs:
           desktop/release/windows/test/run.sh
       - name: Test the deploy script, against stand-ins for launchctl and curl
         run: scripts/test/deploy-macos.sh
-      - name: Test the macOS release script and the packaging, against stand-ins for gh, cargo, and npm
-        run: scripts/test/release-macos.sh
+      - name: Test the packaging of a release build
+        run: scripts/test/package.sh
       - name: Check that the tests left the tree as it was
         run: |
           set -o pipefail
@@ -182,6 +211,7 @@ jobs:
   release-snapshot:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

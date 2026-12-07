@@ -9,5 +9,6 @@ dependencies {
 }
 tasks.test {
     systemProperty("agency.fixtures", rootProject.file("../testdata/client").absolutePath)
+    systemProperty("agency.releases", rootProject.file("../testdata/releases").absolutePath)
     testLogging { events("passed", "failed") }
 }

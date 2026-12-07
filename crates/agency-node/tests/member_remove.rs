@@ -155,13 +155,13 @@ async fn a_hosted_members_sign_in_and_push_registrations_go_with_it() {
         .unwrap();
 
     remove_member(&alice.node, &acme(), &id("carol")).unwrap();
-    assert!(guests::admit(&alice.node, CAROL).is_none());
+    assert!(guests::admit(&alice.node, CAROL).unwrap().is_none());
     assert!(
-        alice.node.store().guest(CAROL).is_none(),
+        alice.node.store().guest(CAROL).unwrap().is_none(),
         "the record is dropped"
     );
     assert!(
-        alice.node.store().push_tokens().is_empty(),
+        alice.node.store().push_tokens().unwrap().is_empty(),
         "and its app's token"
     );
     assert!(current(&alice).body.revoked.contains(&laptop.public()));

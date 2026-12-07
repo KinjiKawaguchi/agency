@@ -20,9 +20,22 @@ public protocol KeptItem: Equatable, Identifiable, Sendable where ID == String {
     mutating func recordFailure(reason: String, isFinal: Bool, status: Int?, retryAt: Date?)
     /// "Send again": whatever stopped it is forgotten, and it is due now.
     mutating func readyToSendAgain()
+    /// Whether it was signed longer ago than the protocol lets the node take it, so that sending it would only be refused. What has no such age (a message has its own) is never.
+    func isPastMaxAge(at now: Date) -> Bool
+    /// It stops for its age: failed for good, with nothing to wait for and no reason, since no node refused it.
+    mutating func stopForAge()
+    /// Whether it has been tried for as long as it is tried: what has no such time (a decision has its age) is never.
+    func isTriedOut(at now: Date) -> Bool
+    /// It stops being tried for want of reaching the node in that time: failed for good, with the way to send it again or to discard it.
+    mutating func stopUnreachable()
 }
 
 extension KeptItem {
+    public func isPastMaxAge(at now: Date) -> Bool { false }
+    public mutating func stopForAge() {}
+    public func isTriedOut(at now: Date) -> Bool { false }
+    public mutating func stopUnreachable() {}
+
     public mutating func recordFailure(reason: String, isFinal: Bool, status: Int?, retryAt: Date?) {
         recordFailure(reason: reason, isFinal: isFinal, retryAt: retryAt)
     }
@@ -185,8 +198,12 @@ open class KeptOutbox<Item: KeptItem> {
         return taken
     }
 
-    /// Whether the node took it.
+    /// Whether the node took it. An item signed longer ago than the protocol allows is not sent: it stops, and the owner discards it and decides again.
     private func send(_ entry: Item) async -> Bool {
+        if entry.isPastMaxAge(at: now()) {
+            stop(entry.id)
+            return false
+        }
         sending.insert(entry.id)
         defer { sending.remove(entry.id) }
         do {
@@ -209,6 +226,12 @@ open class KeptOutbox<Item: KeptItem> {
         }
     }
 
+    private func stop(_ id: String) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[index].stopForAge()
+        persist()
+    }
+
     private func took(_ id: String) {
         if let entry = entries.first(where: { $0.id == id }) { justTaken.insert(entry.itemID) }
         entries.removeAll { $0.id == id }
@@ -225,6 +248,8 @@ open class KeptOutbox<Item: KeptItem> {
         guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
         let wait = SendFailure.wait(afterAttempts: entries[index].attempts + 1, asked: asked)
         entries[index].recordFailure(reason: reason, isFinal: isFinal, status: status, retryAt: now().addingTimeInterval(wait))
+        // A try that would be made again, but the time it is tried for is up: it stops, and says the node was not reached.
+        if !isFinal, entries[index].isTriedOut(at: now()) { entries[index].stopUnreachable() }
         persist()
     }
 

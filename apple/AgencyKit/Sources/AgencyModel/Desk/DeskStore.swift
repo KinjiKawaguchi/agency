@@ -336,7 +336,7 @@ public final class DeskStore {
             Task { await outbox.flush() }
         } catch NodeError.sessionExpired {
             needsSignIn = true
-            sendFailures[id] = Ja.Outbox.signInEnded
+            sendFailures[id] = Ja.Outbox.signInEndedUnsent
         } catch OutboxError.notKept {
             sendFailures[id] = Ja.Outbox.notKept
         } catch where SigningFailure.isCancelled(error) {
@@ -349,8 +349,8 @@ public final class DeskStore {
     /// The owner lets go of a decision the node refused for good: the item returns to the pile with what they typed and picked.
     public func discardDecision(_ id: String) {
         guard let entry = outbox.entries.first(where: { $0.id == id }), outbox.discard(id) else { return }
-        // A priority is no request of the pile: there is nothing to give back.
-        guard !entry.isPriority else { return }
+        // A priority and a new task are no request of the pile: there is nothing to give back.
+        guard !entry.isPriority, !entry.isNewTicket else { return }
         drafts[entry.itemID] = DeskDraft(text: entry.text, optionKey: entry.choice)
         storage.save(drafts)
     }

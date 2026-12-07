@@ -6,6 +6,8 @@
 // is held to that chunk's own limit, never to the weight of all the other screens: the total of all the script is a ceiling with
 // room, looked at when a release is made, so that no feature has to move it.
 
+import type { Growth } from './growth.ts'
+
 export interface Asset {
   /** The file name under dist/assets, with its hash. */
   file: string
@@ -29,8 +31,8 @@ export interface Budget {
   loadDefaultGzip: number
   /** A ceiling for all the script of the client, initial and lazy, in gzip bytes. It has room on purpose: a screen's own limit is what holds its weight. */
   totalJsGzip: number
-  /** Milliseconds from the navigation to the first request drawn on the desk, in the fixed setup of e2e/load.spec.ts (median). */
-  firstDeskMs: { cold: number; warm: number }
+  /** What one pull request may add to the weight, against the base it is made on (check-growth.ts). The base's number is the one that holds. */
+  growth: Growth
 }
 
 /** The text of each file of `web/budget/`, by its path under that folder: `initialJsGzip.json`, `chunks/Markdown.json`. */
@@ -40,10 +42,23 @@ export type BudgetFiles = Readonly<Record<string, string>>
  * The limits are one to a file, each file one whole number, so that two pull requests that raise different limits edit different
  * files and merge without a conflict (the rows of one file next to each other conflict, though the two disagree about nothing).
  */
-const SCALAR_LIMITS = ['initialJsGzip', 'initialCssGzip', 'loadDefaultGzip', 'totalJsGzip', 'firstDeskColdMs', 'firstDeskWarmMs'] as const
+const SCALAR_LIMITS = [
+  'initialJsGzip',
+  'initialCssGzip',
+  'loadDefaultGzip',
+  'totalJsGzip',
+  'growthInitialJsGzip',
+  'growthLoadGzip',
+] as const
+
+/** The limits of the load test (e2e/load.spec.ts reads them itself): not of the weight, so the weighing does not need them, but each is a whole number when it is there. */
+const LOAD_TEST_LIMITS = ['firstDeskColdPercentOfReference', 'firstDeskWarmPercentOfReference'] as const
+
+/** Limits that a base of a pull request may hold in its own `web/budget/` and this script does not read: the base is weighed with the scripts of the pull request (growth-against-base.sh). */
+const BASE_ONLY_LIMITS = ['firstDeskColdMs', 'firstDeskWarmMs'] as const
 
 function limitOf(path: string, text: string): number {
-  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (milliseconds for the first desk).`)
+  const refusal = new Error(`web/budget/${path}: a limit is one whole number of bytes above zero (for the load test, a percent).`)
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -64,7 +79,9 @@ export function budgetFromFiles(files: BudgetFiles): Budget {
     const scalar = /^([A-Za-z]+)\.json$/.exec(path)
     if (chunk !== null) chunks.push([chunk[1] as string, limitOf(path, text)])
     else if (scalar !== null && (SCALAR_LIMITS as readonly string[]).includes(scalar[1] as string)) scalars.set(scalar[1] as string, limitOf(path, text))
-    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json.`)
+    else if (scalar !== null && (LOAD_TEST_LIMITS as readonly string[]).includes(scalar[1] as string)) limitOf(path, text)
+    else if (scalar !== null && (BASE_ONLY_LIMITS as readonly string[]).includes(scalar[1] as string)) continue
+    else throw new Error(`web/budget/${path} is not a limit: a limit is web/budget/<name>.json for ${SCALAR_LIMITS.join(', ')}, or web/budget/chunks/<chunk name>.json; and ${LOAD_TEST_LIMITS.join(', ')} for the load test.`)
   }
   const limit = (name: (typeof SCALAR_LIMITS)[number]): number => {
     const found = scalars.get(name)
@@ -77,7 +94,7 @@ export function budgetFromFiles(files: BudgetFiles): Budget {
     loadGzip: Object.fromEntries(chunks),
     loadDefaultGzip: limit('loadDefaultGzip'),
     totalJsGzip: limit('totalJsGzip'),
-    firstDeskMs: { cold: limit('firstDeskColdMs'), warm: limit('firstDeskWarmMs') },
+    growth: { initialJsGzip: limit('growthInitialJsGzip'), loadGzip: limit('growthLoadGzip') },
   }
 }
 
@@ -134,7 +151,7 @@ export function loadOf(asset: Asset, byFile: ReadonlyMap<string, Asset>): { gzip
 /** `Markdown-BvnFk_b2.js` is `Markdown`: the hash Vite adds is dropped. */
 export const chunkName = (file: string): string => file.replace(/\.(js|css)$/, '').replace(/-[A-Za-z0-9_-]{8}$/, '')
 
-const kb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} kB`
+export const kb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} kB`
 
 const sum = (assets: readonly Asset[], pick: (asset: Asset) => number): number => assets.reduce((total, one) => total + pick(one), 0)
 

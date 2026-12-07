@@ -1,10 +1,8 @@
 import type { ShownPriority, ShownStatus } from '../../../api/ticketsAnswers'
 import { useI18n } from '../../../i18n'
+import { priorityWord } from './priorityWord'
 import { levelOf } from './taskModel'
 import '../../../i18n/areas/unitTasks'
-
-/** The word of a priority the tab uses: a word this page does not know is said as none, as its icon draws it. */
-export const priorityWord = (priority: ShownPriority | undefined): 'highest' | 'high' | 'medium' | 'low' | 'deferred' | 'none' => (priority === undefined || priority === 'unknown' ? 'none' : priority)
 
 /**
  * A priority as an icon: "!" for the highest, three bars with 3, 2 or 1 of them dark for high, medium and low, and three light bars for deferred and none.

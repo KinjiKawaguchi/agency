@@ -51,6 +51,9 @@ struct DecidedStatesSnapshotTests {
         capture("kept-sending", DecidedRows.rows(pending: [pending(1)], recent: []))
         capture("kept-retrying", DecidedRows.rows(pending: [retrying(1)], recent: []))
         capture("kept-refused", DecidedRows.rows(pending: [refused(1)], recent: []))
+        var expired = pending(1)
+        expired.stopForAge()
+        capture("kept-expired", DecidedRows.rows(pending: [expired], recent: []))
         let log = try JSONDecoder().decode(DecisionEntry.self, from: Data("""
         {"id":"n-1","org":"acme","team":"app","kind":"answer","target":"r-x","title":"出張を承認しますか？","text":"","choice":"a","choiceLabel":"承認する",
          "decidedAt":"2026-11-27T10:30:00Z","state":{"kind":"refused","message":"この決定をする権限がありません"}}

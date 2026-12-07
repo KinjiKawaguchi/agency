@@ -12,17 +12,6 @@ extension Ja {
         public static let noNumber = "この期間の数値はありません。"
         public static let gap = "—"
 
-        /// The cost of the same days under a KPI's numbers, in the web's words.
-        public enum Cost {
-            public static let title = "同じ日の費用"
-            public static let series = "費用"
-            public static func day(_ date: String, _ cost: String) -> String { "\(date): \(cost)" }
-            public static let unavailable = "この期間の費用を読み込めませんでした。"
-            public static let none = "この期間の費用は報告されていません。"
-            public static let noCost = "費用の報告なし"
-            public static func partial(_ count: Int) -> String { "報告できなかった \(count) チームを除きます。" }
-        }
-
         public static func lastEntered(_ day: String) -> String { "最後に入れた数値: \(day)" }
         public static func lastNumber(_ value: String, day: String) -> String { "最後の数値: \(value)（\(day)）" }
         public static func trend(_ label: String) -> String { "\(label)の期間中の推移" }
@@ -31,6 +20,13 @@ extension Ja {
         public static let listed = "数値"
 
         // MARK: Movement
+
+        /// Which way is better for a KPI that says so, as the web's results tab words it.
+        public static let higher = "高いほうが良い指標です。"
+        public static let lower = "低いほうが良い指標です。"
+        /// "11月3日 の 100 から +4 上がった。": the number before the period and its day, the change and the direction.
+        public static func movementFrom(_ direction: String, change: String, base: String, day: String) -> String { "\(day) の \(base) から \(change) \(direction)。" }
+        public static func movementSame(base: String, day: String) -> String { "\(day) の \(base) から変わっていません。" }
 
         public static let rose = "上がった"
         public static let fell = "下がった"
@@ -52,7 +48,7 @@ extension Ja {
         public static let notShipped = "まだ完了していないため、比べる対象がありません。"
         public static let shipDateUnknown = "完了した日が分からないため、比べられません。"
         public static func noBaseline(day: String, windowDays: Int) -> String {
-            "完了の前の \(windowDays) 日に数値がありません。\(day) 以前の日付の数値があれば読めます。"
+            "完了の前の \(windowDays) 日に数値がありません。\(day) 以前の日付の数値を入れてください。"
         }
 
         public static func tooEarly(readableFrom day: String, settleDays: Int) -> String {
@@ -60,12 +56,12 @@ extension Ja {
         }
 
         public static func noFollowUp(windowDays: Int) -> String {
-            "完了のあとの \(windowDays) 日に数値がなく、比べられません。あとから数値が入っても読めません。"
+            "完了のあとの \(windowDays) 日に数値がなく、比べられません。これから入れても読めません。"
         }
         public static func tooFew(points: Int, needs: Int) -> String { "完了の前後の数値が足りません: \(points) / \(needs)" }
         /// A state a newer node has: nothing is claimed of it.
-        public static let unreadable = "この読み取りは、このアプリではまだ読めません。"
-        public static func overlap(_ epics: [String]) -> String { "同じ期間に完了した次の仕事とは区別できません: \(epics.joined(separator: "、"))" }
+        public static let unreadable = "この読み取りは、このバージョンでは表示できない形です。"
+        public static func overlap(_ epics: [String]) -> String { "同じ期間に完了した次の仕事とは区別できません: \(epics.joined(separator: ", "))" }
 
         /// The numbers of a ready reading: before and after the day the work shipped, each with its day.
         public static func ready(before: String, beforeDay: String, after: String, afterDay: String) -> String {

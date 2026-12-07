@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
+import { writeTail } from '../api/writeFailure'
 import { printable } from '../shared/printable'
 import { MESSAGE_ANCHOR, type KeptMessage, type OutboxEntry } from './entry'
 import { behaviorOf } from './kinds'
@@ -45,23 +46,24 @@ function DecisionRow({ entry, saysPause }: { entry: Exclude<OutboxEntry, KeptMes
   const outbox = useOutbox()
   const retry = nextTryIn(entry, t, fmt.relative)
   const title = printable(entry.itemTitle)
-  // A refusal that the page has words for is told in them; any other is shown as the node or the browser said it.
-  const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason)
+  // A refusal that the page has words for is told in them; any other is told by what the node answered, with the node's own sentence only for a 400 and a 409.
+  const refusal = behaviorOf(entry).refusalOf(entry.status, entry.reason, entry.code)
   const words: Readonly<Record<string, string>> = entry.kind === 'ticket' ? text.ticketRefusals : text.priorityRefusals
   const refusalWords = refusal === undefined ? undefined : words[refusal]
-  const failedReason = refusalWords ?? printable(entry.reason ?? '' /* stand-in-ok(optional): a failed send carries the reason the node or the browser gave; without one the line says only that it was not sent */)
-  // A decision the node refused would be refused again as it is: the row says the node refused it, with its reason, and offers only to discard it. A message keeps its words and its send again.
+  // A decision the node refused would be refused again as it is: the row says the node refused it, with what it answered, and offers only to discard it. A message keeps its words and its send again.
   const isRefusedDecision = entry.phase === 'failed'
   const isExpired = entry.isExpired === true
+  // A decision that stopped for its age was not sent, and no node answered it: there is no reason to tell.
+  const failedReason = refusalWords ?? (isExpired ? '' : writeTail(t, entry.status, entry.reason, entry.code))
   // While the sign-in is gone no time is told: a decision that waits alone says why, a group says it once at the head of the tray.
   const isWaiting = isWaitingForSignIn(outbox.isPaused, entry)
-  const stateText = isWaiting ? (saysPause ? t.desk.inbox.decided.signInEnded : '') : entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isExpired ? t.desk.inbox.decided.expired : isRefusedDecision ? t.desk.inbox.decided.refusedLead : text.failed(failedReason)
+  const stateText = isWaiting ? (saysPause ? t.desk.inbox.decided.signInEnded : '') : entry.phase === 'sending' ? text.sending : entry.phase === 'retrying' ? text.retrying(retry) : isExpired ? t.desk.inbox.decided.expired : t.desk.inbox.decided.refusedLead
   return (
     <li className={`tray-entry is-${entry.phase}`}>
       <span className="tray-title">{title}</span>
       {entry.chosenLabel === undefined ? null : <span className="tray-chose">{t.desk.recent.chose(entry.chosenLabel)}</span>}
       {stateText === '' ? null : <span className="tray-state">{stateText}</span>}
-      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{printable(entry.reason)}</span> : null}
+      {entry.phase === 'retrying' && entry.reason !== undefined ? <span className="tray-reason muted">{writeTail(t, entry.status, entry.reason, entry.code)}</span> : null}
       {isRefusedDecision && failedReason !== '' ? <span className="tray-reason muted">{failedReason}</span> : null}
       {entry.phase === 'sending' ? null : (
         <span className="tray-actions">

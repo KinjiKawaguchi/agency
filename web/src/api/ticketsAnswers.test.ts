@@ -49,6 +49,11 @@ describe('reading the tickets answer', () => {
     expect(answer.unavailable).toEqual([{ team: 'site', reason: 'down?' }])
   })
 
+  it('cuts the reason a team could not report, which its node wrote, at 200 characters', () => {
+    const answer = readTickets({ ...(answerWith(() => undefined) as object), unavailable: [{ team: 'site', reason: `${'because '.repeat(60)}end` }] })
+    expect(answer.unavailable).toEqual([{ team: 'site', reason: `${'because '.repeat(25).trimEnd()}…` }])
+  })
+
   it('reads an empty title as empty: the node may give one', () => {
     const answer = readTickets(answerWith((team) => void ((team.withoutEpic as Array<Record<string, unknown>>)[0]!.title = '')))
     expect(firstLoose(answer)?.title).toBe('')

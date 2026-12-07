@@ -65,7 +65,7 @@ async fn the_version_that_removes_a_team_is_sent_to_the_teams_own_node_too() {
     assert!(body_of(&bob).team(&id("web")).is_some());
 
     teams::remove(&alice.node, &id("acme"), &id("web")).unwrap();
-    let to_bob = pending(&alice.node)
+    let to_bob = pending(&alice.node).unwrap()
         .into_iter()
         .filter(|parcel| parcel.to == bob.url())
         .collect::<Vec<_>>();
@@ -95,7 +95,7 @@ async fn the_version_that_removes_a_team_waits_for_its_node_whatever_the_root_si
     deliver_due(&alice.node).await.unwrap();
     let bob_url = bob.url();
     let to_bob = |running: &Running| {
-        pending(&running.node)
+        pending(&running.node).unwrap()
             .into_iter()
             .filter(|parcel| parcel.to == bob_url)
             .count()

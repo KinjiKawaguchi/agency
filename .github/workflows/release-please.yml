@@ -20,6 +20,7 @@ jobs:
     # A run by hand uses the workflow of the ref it was started from; only main's is the release flow.
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     # The action tags and makes the release (contents) and opens and updates the release pull requests (pull-requests).
     permissions:
       contents: write
@@ -47,6 +48,7 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.prs != ''
     runs-on: ubuntu-26.04
+    timeout-minutes: 15
     # The one write is the push of the lock file's commit to the release branch.
     permissions:
       contents: write
@@ -74,9 +76,9 @@ jobs:
           # The checkout does not keep the token in .git/config: the steps that run the branch's code (cargo update) do not have it. The push below passes it for that one command.
           persist-credentials: false
       - if: steps.pr.outputs.branch != ''
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
       - if: steps.pr.outputs.branch != ''
         name: Update the workspace crates' versions in ${{ matrix.locks }}
         env:
@@ -205,7 +207,7 @@ jobs:
   android-builds:
     needs: release-please
     if: needs.release-please.outputs.android_released == 'true'
-    uses: ./.github/workflows/android-release.yml
+    uses: ./.github/workflows/release-android.yml
     with:
       tag: ${{ needs.release-please.outputs.android_tag }}
     permissions:
@@ -217,7 +219,7 @@ jobs:
   desktop-builds:
     needs: release-please
     if: needs.release-please.outputs.desktop_released == 'true'
-    uses: ./.github/workflows/desktop-release.yml
+    uses: ./.github/workflows/release-desktop.yml
     with:
       tag: ${{ needs.release-please.outputs.desktop_tag }}
     permissions:

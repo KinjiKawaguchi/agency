@@ -33,6 +33,10 @@ struct SettingsWiringGuardTests {
         ("Shared/Shell/ShellScreen.swift", "devicesRow: AnyView(DevicesRow(model: model, session: session))", "the devices are a row of the settings, with the app's state of this device's key"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack of one column is derived from the one open row, so a change of width carries it over"),
         ("Shared/Native/SettingsEntry.swift", "case .devices: devicesRow", "the devices row is the devices' own screen, with its cards and the way to make this device's key again"),
+        ("Shared/Native/SettingsEntry.swift", "Section { SettingsHead(.node) } Section { NodeSubscriptionsSection(store: subscriptions).listRowBackground(Color.clear) } HomeNodeSwitcherSections(", "the home node's page draws the subscriptions the node runs on, between its head and the other nodes (the web's order)"),
+        ("Shared/Native/SettingsEntry.swift", ".task { await subscriptions.refresh() }", "the node is asked for its subscriptions once the settings open"),
+        ("Shared/Shell/ShellScreen.swift", "subscriptions: session.nodeSubscriptions,", "the settings are given the session's store of the home node's subscriptions, which reads the home node"),
+        ("Shared/Native/NativeSession.swift", "nodeSubscriptions = NodeSubscriptionsStore(source: client)", "the subscriptions of the settings are read from the home node's own client"),
         ("App/Native/HomeShell.swift", "Ja.Device.label(isPad: UIDevice.current.userInterfaceIdiom == .pad)", "an iPad is listed as an iPad"),
     ]
 

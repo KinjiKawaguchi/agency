@@ -42,6 +42,7 @@ struct WireArithmeticGuardTests {
     private static let lengths = "a sum of the lengths of lists held in memory, which cannot pass Int.max"
 
     static let exceptions: [Exception] = [
+        Exception(file: "UnitBudgets/UnitBudgetDraft.swift", kind: "Int(_:)", snippet: "Int(draft), WireNumber.isCount(value)", why: "a draft of digits only (checked on the line before), and the value is refused unless `WireNumber.isCount` holds; a number past the range of Int is no amount"),
         Exception(file: "Compatibility/NodeCompatibility.swift", kind: "Int(_:)", snippet: "Int(part) :", why: "a part of at most nine digits, which fits an Int"),
         Exception(file: "Wording/JaFormat.swift", kind: "Int(_:)", snippet: "Int($0) }", why: text),
         Exception(file: "Desk/MarkdownBlocks.swift", kind: "Int(_:)", snippet: "Int(digits)", why: text),
@@ -52,19 +53,9 @@ struct WireArithmeticGuardTests {
         Exception(file: "Outcomes/OutcomeFormat.swift", kind: "Int(_:)", snippet: "Int($0) }", why: text),
         Exception(file: "TextLinks/LinkTarget.swift", kind: "Int(_:)", snippet: "Int(label)", why: text),
         Exception(file: "TextLinks/LinkScanner.swift", kind: "Int(_:)", snippet: "Int(text[", why: text),
-        Exception(file: "Evaluation/EvaluationSeries.swift", kind: "Int(_:)", snippet: "Int($0) }", why: text),
         Exception(file: "Talk/Identity.swift", kind: "Int(_:)", snippet: "Int(hash % UInt32(hueCount))", why: "the remainder of a UInt32 by a small count, which fits an Int"),
         Exception(file: "Talk/Identity.swift", kind: "Int(_:)", snippet: "UInt32(hueCount)", why: "the count of hues, a small constant"),
         Exception(file: "Telemetry/CallSample.swift", kind: "Int(_:)", snippet: "Int(max(0, milliseconds))", why: "an Int64 count of milliseconds of a local clock, which fits an Int on a 64-bit device"),
-        Exception(file: "Costs/UsageChart.swift", kind: "fold", snippet: "reduce(0, +) }", why: doubles),
-        Exception(file: "Costs/UsageChart.swift", kind: "fold", snippet: "reduce(0, +), values", why: doubles),
-        Exception(file: "Costs/UsageChart.swift", kind: "fold", snippet: "$1.costUsd }", why: doubles),
-        Exception(file: "Outcomes/CostOnDays.swift", kind: "fold", snippet: "reduce(0.0)", why: doubles),
-        Exception(file: "Evaluation/EvaluationSeries.swift", kind: "fold", snippet: "$1.costUsd }", why: doubles),
-        Exception(file: "Evaluation/EffortAnalysis.swift", kind: "fold", snippet: "costUsd ?? 0", why: doubles),
-        Exception(file: "Evaluation/EvaluationCharts.swift", kind: "fold", snippet: "$0 + ($1 ?? 0)", why: doubles),
-        Exception(file: "Evaluation/EvaluationCharts.swift", kind: "fold", snippet: "reduce(0, +) return ChartDay(", why: doubles),
-        Exception(file: "Evaluation/TeamEffortReport.swift", kind: "fold", snippet: "reduce(0, +) }.max()", why: doubles),
         Exception(file: "Inbox/InboxList.swift", kind: "fold", snippet: "$0 + $1.count }", why: lengths),
         Exception(file: "Widget/DeskReading.swift", kind: "fold", snippet: "$1.teams.count }", why: lengths),
     ]

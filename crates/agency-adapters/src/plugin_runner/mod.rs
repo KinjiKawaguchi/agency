@@ -3,7 +3,10 @@
 //! and nothing else; a working directory of the plugin's own; one request on stdin; an answer of at most 256 KiB read
 //! within the entry's `timeoutSeconds`; standard error dropped. A key that is unset or too short means no run.
 mod descriptors;
+mod limits;
 mod process;
+#[cfg(target_os = "linux")]
+mod reaper;
 mod slots;
 mod workdir;
 
@@ -170,5 +173,7 @@ impl PluginRunner for CommandPlugins {
     }
 }
 
+#[cfg(test)]
+mod environment_properties;
 #[cfg(test)]
 mod tests;

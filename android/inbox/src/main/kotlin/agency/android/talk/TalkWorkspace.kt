@@ -11,14 +11,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
-/** One admitted client owns the whole talk view. None of its search or conversation state is saved. */
+/** One admitted client owns the whole talk view. None of its search or conversation state is saved. `reads` is where the
+ * blocking reads run. */
 @Composable
-fun TalkWorkspace(client: ConversationClient, selected: ConversationKey?, onSelect: (ConversationKey?) -> Unit,
+fun TalkWorkspace(client: Conversations, selected: ConversationKey?, onSelect: (ConversationKey?) -> Unit,
     onDenied: () -> Unit, modifier: Modifier = Modifier, active: Boolean = true, refresh: Long = 0, readMarks: ReadMarkGate? = null,
+    writing: @Composable (Conversation, TalkableAgent?, () -> Unit) -> ConversationWriting? = { _, _, _ -> null },
+    reads: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO,
 ) = key(client) {
     val scope = rememberCoroutineScope()
     val marks = readMarks ?: remember { ReadMarkGate() }
-    val list = remember { TalkListSession(client, scope) }
+    val list = remember { TalkListSession(client, scope, reads) }
     DisposableEffect(list) { onDispose { list.close() } }
     val state by list.state.collectAsState()
     OnRefresh(refresh) { list.refresh() }
@@ -34,12 +37,14 @@ fun TalkWorkspace(client: ConversationClient, selected: ConversationKey?, onSele
                 if (selected != null) Box(Modifier.weight(1f)) {
                     key(selected) {
                         val reader = remember { ConversationSession(client, selected, scope,
-                            { list.marked(selected, it) }, { list.close(); onDenied() }, marks) }
+                            { list.marked(selected, it) }, { list.close(); onDenied() }, marks, reads) }
                         DisposableEffect(reader) { onDispose { reader.close() } }
                         val conversation by reader.state.collectAsState()
                         OnRefresh(refresh) { reader.refresh() }
                         ConversationScreen(conversation, { onSelect(null) }, reader::refresh, reader::visible,
-                            active = active)
+                            active = active, writing = conversation.conversation?.let { answer ->
+                                writing(answer, state.answer.rows?.agents?.firstOrNull { it.key == selected }, reader::refresh)
+                            })
                     }
                 } else if (split) Text(InboxWords.forLanguage(LocalConfiguration.current.locales[0].language)
                     .text("detail.nothingOpen"), Modifier.weight(1f).padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)

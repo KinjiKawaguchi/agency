@@ -56,7 +56,7 @@ fn hide_titles(running: &Running) {
 async fn a_token_names_the_kinds_it_wants() {
     let (alice, _) = alice().await;
     let listed = |alice: &Running| {
-        let tokens = alice.node.store().push_tokens();
+        let tokens = alice.node.store().push_tokens().unwrap();
         tokens.into_iter().map(|one| one.events).collect::<Vec<_>>()
     };
     let (status, registered) = register(&alice, TOKEN_A, None).await;
@@ -214,7 +214,7 @@ async fn a_decision_is_notified_once_when_it_is_refused() {
     };
     assert_eq!((org, team), (&id("acme"), &id("app")));
     assert_eq!(title.as_deref(), Some("Unknown"));
-    let logged = agency_core::client::decision_log(&bob.node, None);
+    let logged = agency_core::client::decision_log(&bob.node, None).unwrap();
     assert_eq!(&logged.entries[0].id, decision);
     assert_eq!(notices[0].badge, 0, "bob owns no waiting request");
 }

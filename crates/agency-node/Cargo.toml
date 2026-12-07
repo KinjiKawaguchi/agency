@@ -41,6 +41,15 @@ path = "tests/loopback_no_proxy.rs"
 name = "plugins_api"
 path = "tests/plugins_api.rs"
 
+# Sets the variable of a plugin's key that describe is run with.
+[[test]]
+name = "plugins_describe"
+path = "tests/plugins_describe.rs"
+
+[[test]]
+name = "plugins_reads"
+path = "tests/plugins_reads.rs"
+
 [dependencies]
 reqwest.workspace = true
 agency-adapters.workspace = true

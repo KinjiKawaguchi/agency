@@ -111,7 +111,7 @@ async fn keep(node: &Node, message: &MessageFromAgent, agent_key: Option<&str>) 
     let now = node.now();
     let kept: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&message.org)
+        .agent_messages_sent(&message.org)?
         .into_iter()
         .filter(|record| is_kept(&record.message.at, now))
         .collect();
@@ -150,7 +150,7 @@ pub(super) async fn notify(
     message: &MessageFromAgent,
 ) -> Result<Accepted> {
     let path = routes::agent_notice(&message.org, &message.team, &message.from_team, &message.id);
-    let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path);
+    let auth = sign_request_for_peer(node, &message.org, origin, "POST", &path)?;
     match node.peers().post_agent_notice(origin, &path, &auth).await {
         Ok(()) => Ok(Accepted::Applied),
         Err(PeerError::Status { status, .. }) => Err(refusal_of(status, message)),
@@ -221,7 +221,7 @@ pub(super) async fn set_state(
     let _guard = node.write_lock().lock().await;
     let records: Vec<SentRecord> = node
         .store()
-        .agent_messages_sent(&message.org)
+        .agent_messages_sent(&message.org)?
         .into_iter()
         .map(|record| {
             if record.message.id != message.id {

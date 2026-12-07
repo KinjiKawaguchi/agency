@@ -3,7 +3,8 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The priority of a task in its detail (`PriorityRow.tsx`): a choice of five where the board gave the task a place for it and the node takes priorities, the value as it is now. A pick is
+/// The priority of a task in its detail (`PriorityRow.tsx`): a choice of five where the board gave the task a place for it and the node takes priorities, with the entry that clears
+/// the task's own value when it has one, the value as it is now, and a line that says when the work is not handed out. A pick is
 /// signed by this device and kept like any decision; the row shows the new value only when the node's answer says it, and says meanwhile that the decision is on its way. Where it cannot be
 /// changed it says so, only when that is known; where it is not known yet it says nothing.
 struct PriorityControl: View {
@@ -22,6 +23,9 @@ struct PriorityControl: View {
                 Text(Ja.UnitTasks.Detail.cannotChange).font(.caption).foregroundStyle(.secondary).wrapping()
             case .unknown: PriorityValue(priority: current, words: words)
             }
+            if TaskPriorityRow.isNotHandedOut(task.ticket) {
+                Text(Ja.UnitTasks.Detail.notHandedOut).font(.caption).foregroundStyle(.secondary).wrapping()
+            }
             if let line = store.keptPriorityLine(of: task, in: org, now: Date()) {
                 Text(line).font(.caption).foregroundStyle(.secondary).wrapping()
             } else if let failure = store.priorityFailure(of: task) {
@@ -38,6 +42,10 @@ struct PriorityControl: View {
                 } label: {
                     if choice.priority == current { Label(Ja.UnitTasks.priority(choice.priority), systemImage: "checkmark") } else { Text(Ja.UnitTasks.priority(choice.priority)) }
                 }
+            }
+            if let entry = TaskPriorityRow.clearEntry(of: task) {
+                Divider()
+                Button(entry, role: .destructive) { Task { await store.setPriority(.clear, of: task, in: org) } }
             }
         } label: {
             HStack(spacing: 6) {

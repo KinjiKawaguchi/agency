@@ -1,0 +1,42 @@
+[
+  {
+    "invariant": "AtMostMaxCalls",
+    "break": "a call gives its slot back when it ends, before its group is reaped",
+    "edits": [
+      [
+        "    /\\ pc[c] = \"ending\"\n    /\\ group[c] = \"reaped\"\n    /\\ slots' = slots \\ {c}\n",
+        "    /\\ pc[c] = \"ending\"\n    /\\ slots' = slots \\ {c}\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "OneCallPerPlugin",
+    "break": "a call does not wait for its plugin's turn",
+    "edits": [
+      [
+        "    /\\ pc[c] = \"waitTurn\"\n    /\\ turn[PluginOf(c)] = None\n",
+        "    /\\ pc[c] = \"waitTurn\"\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NeverStuck",
+    "break": "a call that ended keeps its slot",
+    "edits": [
+      [
+        "    /\\ slots' = slots \\ {c}\n",
+        "    /\\ UNCHANGED slots\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "NeverStuck",
+    "break": "a call never ends: its deadline does not run",
+    "edits": [
+      [
+        "End(c) ==\n    /\\ pc[c] = \"running\"\n",
+        "End(c) ==\n    /\\ pc[c] = \"running\"\n    /\\ c /= <<Twice, 2>>\n"
+      ]
+    ]
+  }
+]

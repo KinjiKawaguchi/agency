@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   native-protocol-16k:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       CARGO_INCREMENTAL: 0
@@ -52,35 +52,35 @@ jobs:
           {
             printf 'PROBE_OUTPUT_DIR=%s/android-protocol\n' "$RUNNER_TEMP"
             printf 'CARGO_TARGET_DIR=%s/android-native/cargo\n' "$RUNNER_TEMP"
-            printf 'GRADLE_USER_HOME=%s/gradle\n' "$RUNNER_TEMP"
+            printf 'GRADLE_USER_HOME=%s/.gradle\n' "$HOME"
             printf 'NATIVE_OUTPUT_DIR=%s/android-native-outputs\n' "$HOME"
           } >> "$GITHUB_ENV"
-      # The packages of the Android SDK install in the background from the start of the job, beside what restores and builds: the build packages first (the NDK,
-      # the platform, the build tools), which a step waits for before anything compiles; then the emulator and its 16 KB system image, and the boot of the
-      # emulator on one core, which Gradle's tasks run beside (two cores of four for the boot slowed every Gradle task by half). The runtime test at the end
-      # is the only one that needs the emulator: a step before it waits for the shell and fails if an install, KVM or the boot did.
-      - name: Start installing the Android packages and booting the emulator
+      # The build packages of the Android SDK (the NDK, the platform, the build tools) install in the background from the start of the job, beside what restores
+      # and builds; `wait: sdk` is before anything compiles. The emulator and its 16 KB system image come after them, since two runs of the SDK manager must not
+      # overlap: the boot is on one core, which Gradle's tasks run beside (two cores of four for the boot slowed every Gradle task by half). The runtime test at the
+      # end is the only one that needs the emulator: `wait: emulator` before it fails the job if the install, KVM or the boot did.
+      - name: Install the Android build packages
+        id: sdk
+        background: true
         run: |
-          # shellcheck disable=SC2016 # the inner shell expands these, after the step has ended: the exit status of each part is what its status file holds
-          nohup setsid bash -c 'manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-            "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" > "$RUNNER_TEMP/sdk-install.log" 2>&1
-            echo $? > "$RUNNER_TEMP/sdk-install.status"
-            { "$manager" emulator "system-images;android-35;google_apis_ps16k;x86_64" && test -c /dev/kvm && sudo chmod 666 /dev/kvm && tools/runtime.sh boot; } \
-              > "$RUNNER_TEMP/emulator-boot.log" 2>&1
-            echo $? > "$RUNNER_TEMP/emulator-boot.status"' > /dev/null 2>&1 &
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - name: Cache protocol dependencies and Gradle wrapper
+      - name: Cache protocol dependencies
         uses: ./.github/actions/cache-on-main
         with:
-          path: |
-            ${{ env.GRADLE_USER_HOME }}/caches
-            ${{ env.GRADLE_USER_HOME }}/wrapper
+          path: ${{ env.GRADLE_USER_HOME }}/caches
           key: android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/**/*.gradle.kts', 'android/protocol-probe/gradle.properties', 'android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: |
             android-protocol-gradle-${{ runner.os }}-${{ runner.arch }}-
+      # One cache of the wrapper for every Gradle job (the one in android-client.yml says why).
+      - name: Cache the Gradle wrapper
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ${{ env.GRADLE_USER_HOME }}/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/protocol-probe/gradle/wrapper/gradle-wrapper.properties') }}
       # The toolchain first, for the key of the native outputs (which names it); the build cache of the dependencies is restored only when the outputs are not.
       - uses: ./.github/actions/setup-rust
         with:
@@ -127,18 +127,33 @@ jobs:
           targets: aarch64-linux-android,x86_64-linux-android
           components: rustfmt,clippy
       - name: Wait for the Android build packages
+        wait: sdk
+      - name: Install the emulator and start its boot
+        id: emulator
+        background: true
         run: |
-          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
-          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/sdk-install.status" ]; do sleep 1; done'
-          tr '\r' '\n' < "$RUNNER_TEMP/sdk-install.log" | grep -v '^\[' | tail -n 3
-          test "$(cat "$RUNNER_TEMP/sdk-install.status")" = 0
-      - name: Check the Rust boundary and build the native libraries
-        if: steps.cached.outputs.hit != 'true'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "system-images;android-35;google_apis_ps16k;x86_64"
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          tools/runtime.sh boot
+      # The checks of the Rust boundary (debug profile) and the build of the libraries (release profile) do not read each other's output: they run side by side.
+      # The checks are a background step, which a run with the native outputs cached leaves at once (a background step has no `if`); the wait for them comes after
+      # the build and before the outputs are kept, so that a failed check fails the job and keeps nothing.
+      - name: Check the Rust boundary beside the native build
+        id: rust-checks
+        background: true
+        env:
+          CACHED: ${{ steps.cached.outputs.hit }}
         run: |
+          [ "$CACHED" != true ] || exit 0
           cargo fmt --manifest-path ../../crates/agency-client-protocol/Cargo.toml -- --check
           cargo test --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-features
           cargo clippy --manifest-path ../../crates/agency-client-protocol/Cargo.toml --locked --workspace --all-targets --all-features -- -D warnings
-          python3 tools/build.py native
+      - name: Build the native libraries
+        if: steps.cached.outputs.hit != 'true'
+        run: python3 tools/build.py native
+      - name: Wait for the Rust checks
+        wait: rust-checks
       - name: Keep the native outputs for the cache
         if: steps.cached.outputs.hit != 'true'
         run: |
@@ -157,11 +172,7 @@ jobs:
           shellcheck tools/runtime.sh tools/install_retry.sh tools/test_install_retry.sh
           tools/test_install_retry.sh
       - name: Wait for the emulator to be started
-        run: |
-          # shellcheck disable=SC2016 # the shell that timeout starts expands it, on each turn of its loop
-          timeout 600 bash -c 'until [ -s "$RUNNER_TEMP/emulator-boot.status" ]; do sleep 1; done'
-          tr '\r' '\n' < "$RUNNER_TEMP/emulator-boot.log" | grep -v '^\[' | tail -n 5
-          test "$(cat "$RUNNER_TEMP/emulator-boot.status")" = 0
+        wait: emulator
       - name: Load and call JNA and Rust on 16 KB Android
         run: tools/runtime.sh test
       - name: Keep measurements and test reports

@@ -17,9 +17,17 @@ pub async fn status(node: &Node, data: &DataDir) {
         node.key().public().fingerprint()
     );
     println!("This node: {} (listening on {})", config.url, config.listen);
-    for line in agency_core::views::waiting_lines(node) {
-        println!("{line}");
+    // Read once for the lines below: a failure is said, never a shorter list.
+    let orgs = node.store().read_orgs();
+    match orgs
+        .as_ref()
+        .map_err(Clone::clone)
+        .and_then(|_| agency_core::views::waiting_lines(node))
+    {
+        Err(error) => println!("The orgs could not be read: {error}"),
+        Ok(lines) => lines.iter().for_each(|line| println!("{line}")),
     }
+    let orgs = orgs.unwrap_or_default();
     for line in agency_core::read_auth::status_lines(node) {
         println!("{line}");
     }
@@ -29,15 +37,16 @@ pub async fn status(node: &Node, data: &DataDir) {
     for line in agency_adapters::weak_keys::lines(data.root()) {
         println!("{line}");
     }
-    let waiting = agency_core::claims::pending(node).len();
+    // A claim link that cannot be read is said by `store_files::unreadable_lines`, not counted here.
+    let waiting = agency_core::claims::pending(node).map_or(0, |claims| claims.len());
     if waiting > 0 {
         println!("Claims waiting for you: {waiting} (agency claims)");
     }
     if !config.local_clients {
         println!("Local clients: refused (localClients is false); reach this node through federation or Access");
     }
-    for doc in node.store().orgs() {
-        let role = if orgs::is_root(node, &doc) {
+    for doc in &orgs {
+        let role = if orgs::is_root(node, doc) {
             "root key"
         } else if doc.body.member(&config.account.id).is_some() {
             "member"
@@ -72,7 +81,7 @@ pub async fn status(node: &Node, data: &DataDir) {
                 .collect::<Vec<_>>()
                 .join(", ")
         );
-        if let Some(problem) = agency_core::unit_versions::sequencer_problem(node, &doc) {
+        if let Some(problem) = agency_core::unit_versions::sequencer_problem(node, doc) {
             println!("  Versions a unit's key signs are not marked: {problem}.");
         }
         let held = agency_core::pending_root::waiting(node)
@@ -87,9 +96,11 @@ pub async fn status(node: &Node, data: &DataDir) {
             );
         }
         if let Some(pending) = &doc.body.root.pending {
-            let at = orgs::recovery_takes_effect(node, &doc)
-                .map(agency_proto::clock::format)
-                .unwrap_or_else(|| "a time this node has no record of".to_owned());
+            let at = match orgs::recovery_takes_effect(node, doc) {
+                Ok(Some(at)) => agency_proto::clock::format(at),
+                Ok(None) => "a time this node has no record of".to_owned(),
+                Err(error) => format!("a time this node could not read ({error})"),
+            };
             let what = if pending.public_key.is_some() {
                 "a new root key"
             } else {
@@ -116,7 +127,7 @@ pub async fn status(node: &Node, data: &DataDir) {
     for line in seen_cli::seen_lines(node) {
         println!("{line}");
     }
-    for doc in node.store().orgs() {
+    for doc in &orgs {
         let devices = doc
             .body
             .member(&config.account.id)
@@ -141,20 +152,30 @@ pub async fn status(node: &Node, data: &DataDir) {
             team.runtime.command.join(" "),
             agency_adapters::runtime_releases::say(&releases, &team.org, &team.team)
         );
-        if let Some(problem) = team.talk_problem() {
+        let doc = node.store().load_org(&team.org);
+        let definition = doc.as_ref().map(|doc| &doc.body);
+        if let Some(problem) = team.talk_problem(definition) {
             println!("  The owner's messages to its agents are off: {problem}");
+        }
+        if let Some(unread) = team.talk_overridden(definition) {
+            println!("  {unread}; take it out of config.json");
         }
     }
     warn_misplaced(node, |line| println!("{line}"));
     warn_unknown_addressees(node, |line| println!("{line}"));
-    for parcel in pending(node) {
-        println!(
-            "Outbox: {} -> {} ({} attempts, {})",
-            parcel.id,
-            parcel.to,
-            parcel.attempts,
-            parcel.last_error.unwrap_or_default()
-        );
+    if let Ok(parcels) = pending(node) {
+        for parcel in parcels {
+            println!(
+                "Outbox: {} -> {} ({} attempts, {})",
+                parcel.id,
+                parcel.to,
+                parcel.attempts,
+                parcel.last_error.unwrap_or_default()
+            );
+        }
+    }
+    for line in agency_node::store_files::unreadable_lines(node) {
+        println!("{line}");
     }
 }
 
@@ -185,6 +206,27 @@ pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
             ));
             continue;
         };
+        let moved = match node.team_moved_to(&misplaced.org, &misplaced.team) {
+            Ok(moved) => moved,
+            Err(error) => {
+                write(format!(
+                    "team {}/{}: whether it moved away could not be told, the history of org {} could not be read: {error}; move that file out of the data directory, or put a good copy back",
+                    misplaced.org, misplaced.team, misplaced.org
+                ));
+                continue;
+            }
+        };
+        if let Some(moved_to) = moved {
+            write(format!(
+                "team {}/{} moved to {moved_to}: this node takes no decision, message or agent-message notice for it any more (it answers 409 teamMovedAway); if the move was a mistake, run on the root key's node: agency team-move --org {} --team {} --node {}; otherwise remove the team from config.json",
+                misplaced.org,
+                misplaced.team,
+                misplaced.org,
+                misplaced.team,
+                node.url()
+            ));
+            continue;
+        }
         write(format!(
             "team {}/{} runs on this node ({}), but the org places it at {place}; other nodes look for it there. On the root key's node, run: agency team-move --org {} --team {} --node {}",
             misplaced.org,

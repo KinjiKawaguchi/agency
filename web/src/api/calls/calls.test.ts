@@ -1,5 +1,6 @@
 import { at } from '../routes'
 import { CALL_MODULES, featureCalls } from './index'
+import { talkCalls } from './talk'
 import type { Transport } from './transport'
 
 /** A transport that sends nothing: what a module does with it when it is made is all that is looked at here. */
@@ -12,10 +13,17 @@ describe('the calls of the features', () => {
     expect(Object.keys(featureCalls(transport)).sort()).toEqual([...names].sort())
   })
 
+  it('are the shell’s alone: the calls of a page that loads on demand are made with `api.calls(module)` by that page, so that they are not in the script every page loads', () => {
+    // A call added to this list is in the first script: add it only for a feature that script itself makes calls of (the notices, the outbox, the device the page runs on, telemetry).
+    expect(Object.keys(featureCalls(transport)).sort()).toEqual(
+      ['conversation', 'conversations', 'devices', 'registerPushSubscription', 'registerPushToken', 'removePushSubscription', 'reportTelemetry', 'sendMessage', 'vapidKey'].sort(),
+    )
+  })
+
   it('make a call by the transport they are given: a read is a read, a write is a write, a removal is a removal', async () => {
     const sent: string[] = []
     const recording: Transport = {
-      get: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({} as T)),
+      get: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({ publicKey: 'k', keyId: 'i' } as T)),
       post: <T,>(target: { route: string }) => (sent.push(target.route), Promise.resolve({} as T)),
       remove: (target) => (sent.push(target.route), Promise.resolve(undefined)),
     }
@@ -33,9 +41,9 @@ describe('the calls of the features', () => {
       post: <T,>(target: { route: string; path: string }, body?: unknown) => (sent.push({ route: target.route, path: target.path, body }), Promise.resolve(({ agents: [], unavailable: [], unread: 2 }) as T)),
       remove: () => Promise.reject(new Error('not sent')),
     }
-    const calls = featureCalls(recording)
-    await calls.searchConversations('the sign-in & more?')
-    expect(await calls.markConversationRead('acme', 'app', 'lead', 'c-0002')).toBe(2)
+    const talk = talkCalls(recording)
+    await talk.searchConversations('the sign-in & more?')
+    expect(await talk.markConversationRead('acme', 'app', 'lead', 'c-0002')).toBe(2)
     const search = at('POST /api/conversations/search')
     const mark = at('POST /api/orgs/{org}/teams/{team}/conversations/{target}/read', { org: 'acme', team: 'app', target: 'lead' })
     expect(sent).toEqual([
@@ -44,7 +52,7 @@ describe('the calls of the features', () => {
     ])
     // The words are in the body: the path is the template's, with nothing of them in it.
     expect(search.path).toBe(search.route.slice('POST '.length))
-    await expect(calls.markConversationRead('acme', 'app', '..', 'c-1')).rejects.toMatchObject({ status: 404 })
+    await expect(talk.markConversationRead('acme', 'app', '..', 'c-1')).rejects.toMatchObject({ status: 404, message: 'No such conversation.' })
     expect(sent).toHaveLength(2)
   })
 })

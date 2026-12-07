@@ -2,7 +2,7 @@
 //! from the runtime): a signed read of `GET /fed/v1/teams/<org>/<team>/conversations?after=<n>&limit=<n>`. Its cursor
 //! is the team's order of changes (`ConversationRecord::seq`). A reader that owns no team here gets an empty feed, so
 //! the answer says nothing of who writes; every failure before the read is authenticated is the 404 of every route.
-use super::{ConversationRecord, MessageState, RecordEntry};
+use super::{refusal, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, Result};
 use crate::node::Node;
 use crate::read_auth::{verify_team_read_once, ReadAuth};
@@ -64,7 +64,7 @@ pub fn member_feed(
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
     let (after, limit) = query.map_err(Error::bad_request)?;
     let records = if hosted.owner == reader.id {
-        node.store().conversation(org, team)
+        node.store().conversation(org, team)?
     } else {
         vec![]
     };
@@ -123,15 +123,24 @@ pub fn feed_of(
     feed
 }
 
-/// The entry a record is in a feed: a message is listed once it was delivered or expired (never its text), a reply with
-/// its text, a held reply without.
+/// The entry a record is in a feed: a message is listed once it was delivered, expired or refused (never its text, and a
+/// refusal with only its reason word, `refusal::reason_word`), a reply with its text, a held reply without.
 fn entry_of(record: &ConversationRecord) -> Option<ConversationEntry> {
+    let refused_because = match &record.entry {
+        RecordEntry::Message {
+            state: MessageState::Refused,
+            reason,
+            ..
+        } => reason.as_deref().and_then(refusal::reason_word),
+        _ => None,
+    };
     let (id, kind, message, in_reply_to, text, at) = match &record.entry {
         RecordEntry::Message { id, state, .. } => {
             let (word, kind) = match state {
                 MessageState::Delivered => ("delivered", ConversationEntryKind::Delivered),
                 MessageState::Expired => ("expired", ConversationEntryKind::Expired),
-                MessageState::Queued | MessageState::Refused => return None,
+                MessageState::Refused => ("refused", ConversationEntryKind::Refused),
+                MessageState::Queued => return None,
             };
             (
                 format!("{word}-{}", id.as_str()),
@@ -172,6 +181,7 @@ fn entry_of(record: &ConversationRecord) -> Option<ConversationEntry> {
         message,
         in_reply_to,
         text,
+        refused_because: refused_because.map(str::to_owned),
     })
 }
 

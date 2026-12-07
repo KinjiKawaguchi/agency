@@ -138,10 +138,14 @@ fn value_of(metric: Metric, day: &DayNumbers) -> Option<f64> {
 }
 
 /// The finished days of the window that the KPI has no number for, oldest first.
-fn empty_days(node: &Node, connector: &Connector, today: &Date) -> Vec<Date> {
+fn empty_days(
+    node: &Node,
+    connector: &Connector,
+    today: &Date,
+) -> Result<Vec<Date>, crate::error::Error> {
     let have: BTreeSet<String> = node
         .store()
-        .observations(&connector.org)
+        .observations(&connector.org)?
         .into_iter()
         .filter(|one| one.kpi == connector.kpi)
         .map(|one| one.date.as_str().to_owned())
@@ -160,7 +164,7 @@ fn empty_days(node: &Node, connector: &Connector, today: &Date) -> Vec<Date> {
         }
         day = Some(current + agency_proto::clock::Duration::days(1));
     }
-    days
+    Ok(days)
 }
 
 /// Enters, for each connector, the numbers of the finished days that have none.
@@ -174,7 +178,15 @@ pub async fn write_finished_days(node: &Node) -> Pass {
             pass.refused.push(message);
             continue;
         }
-        let missing = empty_days(node, connector, &today);
+        let missing = match empty_days(node, connector, &today) {
+            Ok(missing) => missing,
+            Err(error) => {
+                let at = format!("outcomes.connectors[{index}]");
+                pass.failures
+                    .push(format!("{at}: no numbers entered this time: {error}"));
+                continue;
+            }
+        };
         let Some(hosted) = node.hosted(&connector.org, &connector.team) else {
             continue;
         };

@@ -22,6 +22,8 @@ const labels = {
   if_nobody_decides: 'explanation.ifNobodyDecides', terms: 'explanation.terms',
   mock_not_drawn: 'explanation.mockNotDrawn', source: 'explanation.source', recommended: 'explanation.recommended',
   done: 'explanation.done', to_do: 'explanation.todo',
+  // The sign-in screen says these as the web does (its own sentences go in `signin.rs`).
+  sign_in_unreachable: 'app.unreachable', sign_in_busy: 'app.writeBusy', sign_in_not_accepted: 'app.writeNotAccepted',
 }
 const templates = {
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],

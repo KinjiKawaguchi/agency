@@ -13,9 +13,10 @@ import Testing
 struct TalkSnapshotTests {
     private let width = Snapshot.phoneWidth
 
-    private func expectFits(_ result: Snapshot.Result, _ name: String, sourceLocation: SourceLocation = #_sourceLocation) {
+    private func expectFits(_ result: Snapshot.Result, _ name: String, screenWidth: CGFloat? = nil, sourceLocation: SourceLocation = #_sourceLocation) {
+        let screen = screenWidth ?? width
         #expect(!result.png.isEmpty, "\(name) was not drawn", sourceLocation: sourceLocation)
-        #expect(result.size.width == width, "\(name) is \(result.size.width) points wide, the screen is \(width)", sourceLocation: sourceLocation)
+        #expect(result.size.width == screen, "\(name) is \(result.size.width) points wide, the screen is \(screen)", sourceLocation: sourceLocation)
         #expect(result.size.height > 40, sourceLocation: sourceLocation)
     }
 
@@ -35,6 +36,7 @@ struct TalkSnapshotTests {
       {"kind":"reply","id":"r-1","at":"2026-11-27T09:02:00Z","text":"Two of three screens are done.\nThe last one waits for the design.","inReplyTo":["m-1"]},
       {"kind":"message","id":"m-2","at":"2026-11-29T11:00:00Z","text":"Can you start the third one now?","state":"queued"},
       {"kind":"held","id":"r-2","at":"2026-11-29T11:30:00Z","inReplyTo":["m-2"]},
+      {"kind":"reply","id":"r-3","at":"2026-11-29T11:35:00Z","text":"The third screen is started.","inReplyTo":["m-2"],"isWrittenAgain":true},
       {"kind":"message","id":"m-3","at":"2026-11-29T11:40:00Z","text":"Please check the build.","state":"refused","reason":"only the owner writes"}
     ]}
     """#
@@ -46,6 +48,7 @@ struct TalkSnapshotTests {
         }
         func about() async throws -> About { About(capabilities: ["agentMessages"]) }
         func conversations() async throws -> ConversationList { list }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     /// A node whose list cannot be read: the network is down, or the sign-in has ended.
@@ -54,6 +57,7 @@ struct TalkSnapshotTests {
         func me() async throws -> Me { throw error }
         func about() async throws -> About { throw error }
         func conversations() async throws -> ConversationList { throw error }
+        func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked { throw NodeError.http(status: 404, message: nil) }
     }
 
     private struct OneConversation: ConversationSource {
@@ -77,9 +81,12 @@ struct TalkSnapshotTests {
     }
 
     /// - Parameter running: the agent is working, as the list beside it says; otherwise it is away, which the conversation says with a notice.
-    private func conversation(keeping kept: [PendingMessage] = [], draft: String = "", running: Bool = false) async throws -> ConversationStore {
-        let json = running ? Self.conversationJSON.replacingOccurrences(of: #""state":"away","readAt""#, with: #""state":"working","readAt""#) : Self.conversationJSON
+    /// - Parameter writtenAgain: the node says that the last reply was written again after a held one; otherwise it does not say so.
+    private func conversation(keeping kept: [PendingMessage] = [], draft: String = "", running: Bool = false, writtenAgain: Bool = true) async throws -> ConversationStore {
+        var json = running ? Self.conversationJSON.replacingOccurrences(of: #""state":"away","readAt""#, with: #""state":"working","readAt""#) : Self.conversationJSON
+        if !writtenAgain { json = json.replacingOccurrences(of: #","isWrittenAgain":true"#, with: "") }
         #expect(!running || json != Self.conversationJSON, "the fixture says the agent is away, so there is a state to change")
+        #expect(writtenAgain || !json.contains("isWrittenAgain"), "the fixture says a reply was written again, so there is a flag to take out")
         let outbox = MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody())
         for message in kept { try outbox.keep(message) }
         let store = ConversationStore(
@@ -202,9 +209,67 @@ struct TalkSnapshotTests {
             }
             expectFits(Snapshot.capture("talk-conversation", view, scheme: scheme), "the conversation")
         }
+        let wide = ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
+        expectFits(Snapshot.capture("talk-conversation", wide, width: 720), "the conversation at the width of an iPad or a Mac window", screenWidth: 720)
         let lines = store.thread.compactMap { store.stateLine(of: $0) }
-        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && lines.contains(Ja.Talk.Message.refused))
+        #expect(lines.contains(Ja.Talk.Message.queuedAway("Lead")) && store.thread.contains { store.refusalLine(of: $0) != nil })
         #expect(lines.contains(Ja.Talk.Kept.sending) && lines.contains(Ja.Talk.Kept.failed("the key is not accepted")))
+    }
+
+    @Test("the note of a reply written again stays on the head line while it fits and goes under the head, whole, when it does not; no other row has it")
+    func theNoteOfAReplyWrittenAgain() async throws {
+        let with = try await conversation(writtenAgain: true)
+        let without = try await conversation(writtenAgain: false)
+        func height(_ store: ConversationStore, width: CGFloat, name: String) -> CGFloat {
+            let thread = ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
+            let drawn = Snapshot.capture("talk-written-again-\(name)", thread, width: width)
+            expectFits(drawn, "the thread at \(Int(width))", screenWidth: width)
+            return drawn.size.height
+        }
+        #expect(height(with, width: 720, name: "with") == height(without, width: 720, name: "without"), "wide: the note is on the head line and adds no line")
+        let lineOfACaption: CGFloat = 12
+        #expect(height(with, width: 300, name: "with") - height(without, width: 300, name: "without") >= lineOfACaption, "narrow: the note takes a line of its own under the head")
+        #expect(with.thread.filter { if case .item(.reply(let reply)) = $0.content { reply.isWrittenAgain } else { false } }.map(\.id) == ["r-3"], "only the reply the node says was written again")
+    }
+
+    /// A conversation of `pairs` messages each answered, a day apart, so that the thread is longer than the eight entries that show at first.
+    private func longConversation(pairs: Int) async throws -> ConversationStore {
+        let entries = (1...pairs).flatMap { number -> [String] in
+            let day = String(format: "%02d", number)
+            return [
+                #"{"kind":"message","id":"m-\#(number)","at":"2026-11-\#(day)T09:00:00Z","text":"Question \#(number)","state":"delivered"}"#,
+                #"{"kind":"reply","id":"r-\#(number)","at":"2026-11-\#(day)T09:05:00Z","text":"Answer \#(number)","inReplyTo":["m-\#(number)"]}"#,
+            ]
+        }
+        let json = #"{"org":"acme","team":"app","teamLabel":"App","talkWith":"lead","label":"Lead","state":"working","readAt":"2026-11-27T09:00:00Z","isAwaitingReply":false,"entries":["#
+            + entries.joined(separator: ",") + "]}"
+        let store = ConversationStore(
+            org: "acme", team: "app", talkWith: "lead", agentLabel: "Lead", source: OneConversation(answer: decode(ConversationAnswer.self, json)),
+            outbox: MessageOutbox(storage: MemoryMessageStorage(), submitter: Nobody()), drafts: MemoryTalkDrafts(), retry: .never
+        )
+        await store.refresh()
+        return store
+    }
+
+    @Test("a long conversation shows its newest eight with the way to the earlier ones, and all of it once they are asked for, on a phone, an iPad and a Mac window")
+    func theLongThread() async throws {
+        let store = try await longConversation(pairs: 10)
+        #expect(store.thread.count == 20 && store.hiddenCount == 12 && store.shownThread.count == ConversationStore.shownAtFirst, "twenty entries, the newest eight shown")
+        for (name, device) in [("phone", Snapshot.phoneWidth), ("ipad", 820), ("mac", 640)] {
+            for scheme in [ColorScheme.light, .dark] {
+                let view = VStack(alignment: .leading, spacing: 0) {
+                    ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })
+                    Composer(store: store, access: .allowed)
+                }
+                let folded = Snapshot.capture("talk-long-folded-\(name)", view, scheme: scheme, width: device)
+                #expect(!folded.png.isEmpty && folded.size.width == device, "the folded thread is \(folded.size.width) points wide on the \(name), the window is \(device)")
+            }
+        }
+        let foldedHeight = Snapshot.render(ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })).size.height
+        store.showAll()
+        #expect(store.hiddenCount == 0 && store.shownThread.count == 20)
+        let openHeight = Snapshot.render(ConversationThread(store: store, onSeeInOrg: {}, onSendAgain: { _ in }, onDiscard: { _ in })).size.height
+        #expect(openHeight > foldedHeight, "asking for the earlier entries draws them (\(foldedHeight) points folded, \(openHeight) open)")
     }
 
     @Test("the composer says why words cannot be sent, and why none can be written")

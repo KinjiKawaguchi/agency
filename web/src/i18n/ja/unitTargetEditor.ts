@@ -19,5 +19,5 @@ export const unitTargetEditor: Messages['unitTargetEditor'] = {
   stays: value => `署名されるまで、今の ${value} のままです。`,
   staysUnset: '署名されるまで、今は目標がありません。',
   inInbox: 'インボックスの「署名が必要」に出ています。',
-  refused: reason => `ノードが受け付けませんでした: ${reason}`,
+  notChanged: '目標は変更されませんでした。',
 }

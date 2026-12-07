@@ -146,7 +146,7 @@ async fn what_is_stored_for_a_token_has_the_facts_and_a_token_stored_before_them
     notify_waiting(&alice.node).await.unwrap();
     add_request(&memory, "r-2", "First?");
     notify_waiting(&alice.node).await.unwrap();
-    let stored = serde_json::to_value(alice.node.store().push_tokens()).unwrap();
+    let stored = serde_json::to_value(alice.node.store().push_tokens().unwrap()).unwrap();
     assert!(stored[0]["lastSucceededAt"].is_string(), "{stored}");
     let before = json!({ "token": TOKEN_HEX, "environment": "sandbox", "label": "iPhone", "registeredAt": "2026-11-24T12:00:00Z", "events": ["request"] });
     let read: agency_proto::client::PushToken = serde_json::from_value(before).unwrap();

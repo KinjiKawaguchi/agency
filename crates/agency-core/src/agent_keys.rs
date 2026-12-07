@@ -312,4 +312,6 @@ pub use calls::{AgentCalls, AHEAD_SECONDS, CALLS_A_MINUTE};
 pub use removed::{mapping_here, mapping_of, Mapping};
 
 #[cfg(test)]
+mod revoked_properties;
+#[cfg(test)]
 mod tests;

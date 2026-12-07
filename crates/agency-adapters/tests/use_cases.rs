@@ -73,9 +73,13 @@ async fn invites_open_for_seven_days() {
     alice
         .clock
         .advance(Duration::days(7) - Duration::seconds(1));
-    assert!(open_invite(&alice.node, &id("acme"), &code).is_some());
+    assert!(open_invite(&alice.node, &id("acme"), &code)
+        .unwrap()
+        .is_some());
     alice.clock.advance(Duration::seconds(1));
-    assert!(open_invite(&alice.node, &id("acme"), &code).is_none());
+    assert!(open_invite(&alice.node, &id("acme"), &code)
+        .unwrap()
+        .is_none());
 }
 
 #[tokio::test]
@@ -207,26 +211,29 @@ async fn the_outbox_retries_only_when_the_backoff_is_due() {
             .find(|one| matches!(one.body, ParcelBody::Envelope(_)))
             .cloned()
     };
-    assert_eq!(envelope(&pending(&alice.node)).unwrap().attempts, 1);
+    assert_eq!(
+        envelope(&pending(&alice.node).unwrap()).unwrap().attempts,
+        1
+    );
 
     alice.clock.advance(Duration::seconds(14));
     deliver_due(&alice.node).await.unwrap();
     assert_eq!(
-        envelope(&pending(&alice.node)).unwrap().attempts,
+        envelope(&pending(&alice.node).unwrap()).unwrap().attempts,
         1,
         "not due 14 seconds after the first attempt"
     );
     alice.clock.advance(Duration::seconds(1));
     deliver_due(&alice.node).await.unwrap();
     assert_eq!(
-        envelope(&pending(&alice.node)).unwrap().attempts,
+        envelope(&pending(&alice.node).unwrap()).unwrap().attempts,
         2,
         "due after 15 seconds"
     );
     alice.clock.advance(Duration::seconds(29));
     deliver_due(&alice.node).await.unwrap();
     assert_eq!(
-        envelope(&pending(&alice.node)).unwrap().attempts,
+        envelope(&pending(&alice.node).unwrap()).unwrap().attempts,
         2,
         "the second wait is 30 seconds"
     );

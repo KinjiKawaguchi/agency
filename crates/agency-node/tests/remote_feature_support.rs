@@ -174,7 +174,7 @@ async fn a_404_from_either_read_marks_the_node_to_be_read_again_soon() {
         alice
             .node
             .store()
-            .peer_abouts(&id("acme"))
+            .peer_abouts(&id("acme")).unwrap()
             .values()
             .all(|kept| kept.should_read_again)
     };
@@ -287,7 +287,7 @@ async fn a_node_that_was_updated_since_is_read_again_and_then_asked() {
     keep_alice_as_behind(&bob, &alice);
 
     assert_eq!(read_activity(&bob).await, StatusCode::NOT_FOUND);
-    let kept = bob.node.store().peer_abouts(&id("acme"));
+    let kept = bob.node.store().peer_abouts(&id("acme")).unwrap();
     assert!(
         kept[&alice.url()].should_read_again,
         "asking marks it for a new read"

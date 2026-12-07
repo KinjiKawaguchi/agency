@@ -161,9 +161,17 @@ for name, deciding, replacement, test in [
 ]:
     run_case((name, "inbox/mod.rs", deciding, replacement, test), "agency-desktop")
 run_case(("account-flag", "launch.rs",
-          "account = Some(AccountKey::new(address, value).map_err(|_| USAGE)?);",
-          "account = AccountKey::new(address, value).ok();",
+          ".map(|id| AccountKey::new(address, &id).map_err(|_| USAGE))\n            .transpose()?;",
+          ".and_then(|id| AccountKey::new(address, &id).ok());",
           "a_development_account_is_a_valid_id_given_once_with_the_node"), "agency-desktop")
+run_case(("node-address", "launch.rs",
+          ".and_then(|address| NodeOrigin::new(address).ok())\n            .ok_or(USAGE)?;",
+          ".and_then(|address| NodeOrigin::new(address).ok())\n            .unwrap_or_else(|| NodeOrigin::new(\"https://localhost\").unwrap());",
+          "a_node_to_sign_in_to_takes_a_valid_address_and_the_shared_options_and_no_account"), "agency-desktop")
+run_case(("node-no-account", "launch.rs",
+          "} else if takes_account && flag == \"--development-account\"",
+          "} else if flag == \"--development-account\"",
+          "a_node_to_sign_in_to_takes_a_valid_address_and_the_shared_options_and_no_account"), "agency-desktop")
 run_case(("smoke-flag", "launch.rs", '[flag] if flag == "--smoke" => Ok(Self::Smoke),', '[_] => Ok(Self::Smoke),',
           "only_no_argument_or_smoke_starts_the_app"), "agency-desktop")
 for name, file, deciding, replacement, test in [

@@ -8,11 +8,13 @@
 //! these checks keep agents apart from each other's work, and do not stand between a process and the owner's routes.
 mod held_answers;
 mod messages;
+mod org_version;
 pub use held_answers::HeldAnswers;
 pub use messages::{
     log_of as agent_message_log, write as write_agent_message, AgentMessageLog, SentEntry,
     TakenEntry, ToSend, Written,
 };
+pub use org_version::org_version;
 
 use crate::agent_keys;
 use crate::config::HostedTeam;
@@ -228,7 +230,7 @@ pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Res
         .into_iter()
         .filter(|request| request.from == name)
         .collect();
-    let records = node.store().conversation(org, team);
+    let records = node.store().conversation(org, team)?;
     let messages = match &target {
         Some(target) => messages_to(&records, target),
         None => Vec::new(),
@@ -348,7 +350,7 @@ pub async fn talk_reply(
     reply.check().map_err(Error::bad_request)?;
     let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
-    let records = node.store().conversation(org, team);
+    let records = node.store().conversation(org, team)?;
     let message = records
         .iter()
         .find(|record| {

@@ -17,6 +17,14 @@ public enum UnitSubtree {
         return found
     }
 
+    /// The teams of a unit and of every unit under it, the unit's own first: the ones whose state the unit's page tells. A unit that no harness runs is not a team (`web/src/units/subtree.ts`).
+    public static func teamsUnder(_ unit: String, org: String, in tree: UnitTree) -> [UnitTeam] {
+        unitsUnder(unit, in: tree).compactMap { id in
+            guard let found = tree.units[id], found.team != nil else { return nil }
+            return UnitTeam(org: org, team: found.id, label: found.label)
+        }
+    }
+
     /// The agents that sit in a unit or in a unit under it, in the order of the chart. An agent the org put in no unit is in none.
     public static func agentsUnder(_ unit: String, in chart: OrgChartAnswer, tree: UnitTree) -> [ChartMember] {
         let inside = Set(unitsUnder(unit, in: tree))

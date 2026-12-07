@@ -1,0 +1,140 @@
+use super::AppView;
+use crate::{
+    inbox::InboxView,
+    signin::{Bridge, SignInView, fake::Fake},
+};
+use desktop_client::NodeOrigin;
+use desktop_words::Words;
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui_component::Root;
+use std::{thread, time::Duration};
+
+/// A node nothing listens on: a sign-in that reaches it finds the node unreachable, and no read leaves the machine.
+const ORIGIN: &str = "http://127.0.0.1:1";
+const TOKEN: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+fn setup(cx: &mut TestAppContext, platform: Fake) -> (Entity<AppView>, &mut VisualTestContext) {
+    setup_within(cx, platform, Duration::from_secs(5))
+}
+
+/// `within` is how long the app's calls to the store wait for this thread, which serves them between its own
+/// steps.
+fn setup_within(
+    cx: &mut TestAppContext,
+    platform: Fake,
+    within: Duration,
+) -> (Entity<AppView>, &mut VisualTestContext) {
+    cx.update(gpui_component::init);
+    let bridge = cx.update(|cx| Bridge::serve_within(platform, cx, within));
+    let mut view = None;
+    let (_, visual) = cx.add_window_view(|window, cx| {
+        let app = cx.new(|cx| {
+            AppView::new(
+                NodeOrigin::new(ORIGIN).unwrap(),
+                Words::Japanese,
+                bridge,
+                window,
+                cx,
+            )
+        });
+        view = Some(app.clone());
+        Root::new(app, window, cx)
+    });
+    (view.unwrap(), visual)
+}
+
+/// Serves the main thread's side of the bridge, and the app's own tasks, until `done` or about five seconds.
+fn until(visual: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> bool) -> bool {
+    for _ in 0..500 {
+        visual.run_until_parked();
+        if done(visual) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    false
+}
+
+fn shows(selector: &'static str) -> impl Fn(&mut VisualTestContext) -> bool {
+    move |visual| visual.debug_bounds(selector).is_some()
+}
+
+#[gpui::test]
+fn a_store_with_nothing_kept_starts_at_the_invitation_with_the_node_named(cx: &mut TestAppContext) {
+    let (app, visual) = setup(cx, Fake::default());
+    assert!(until(visual, shows("signin-fresh")));
+    assert!(visual.debug_bounds("signin-control").is_some());
+    let shown = app.read_with(visual, |app, _| app.shown.clone().unwrap());
+    assert!(shown.downcast::<SignInView>().is_ok());
+}
+
+#[gpui::test]
+fn a_pointer_whose_token_is_gone_starts_at_an_expired_sign_in(cx: &mut TestAppContext) {
+    let platform = Fake::keeping(ORIGIN, "alice", TOKEN);
+    platform
+        .kept
+        .borrow_mut()
+        .retain(|name, _| name.starts_with("agency-desktop-account:"));
+    let (_, visual) = setup(cx, platform);
+    assert!(until(visual, shows("signin-expired")));
+}
+
+#[gpui::test]
+fn a_store_that_cannot_be_reached_starts_at_no_secret_store_not_the_invitation(
+    cx: &mut TestAppContext,
+) {
+    let platform = Fake::default();
+    *platform.is_failing.borrow_mut() = true;
+    let (_, visual) = setup(cx, platform);
+    assert!(until(visual, shows("signin-no-store")));
+    assert!(visual.debug_bounds("signin-fresh").is_none());
+}
+
+#[gpui::test]
+fn a_kept_token_starts_the_inbox_and_no_sign_in(cx: &mut TestAppContext) {
+    // The inbox's first read asks the store through the bridge, which this thread serves only between its steps:
+    // the read gives up quickly here and is told as a failure, which this test does not look at.
+    let (app, visual) = setup_within(
+        cx,
+        Fake::keeping(ORIGIN, "alice", TOKEN),
+        Duration::from_millis(100),
+    );
+    for _ in 0..500 {
+        let shown = app.read_with(visual, |app, _| app.shown.clone());
+        if let Some(shown) = shown {
+            assert!(
+                shown.downcast::<InboxView>().is_ok(),
+                "the inbox, not the sign-in"
+            );
+            return;
+        }
+        visual.executor().run_until_parked();
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("no screen was shown");
+}
+
+#[gpui::test]
+fn signing_in_opens_the_browser_at_the_nodes_handoff_and_cancel_goes_back_to_the_invitation(
+    cx: &mut TestAppContext,
+) {
+    let platform = Fake::default();
+    let opened = platform.opened.clone();
+    let (_, visual) = setup(cx, platform);
+    assert!(until(visual, shows("signin-fresh")));
+    let control = visual.debug_bounds("signin-control").unwrap();
+    visual.simulate_click(control.center(), Modifiers::default());
+    assert!(until(visual, shows("signin-waiting")), "the port is told");
+    let urls = opened.borrow().clone();
+    assert_eq!(urls.len(), 1);
+    assert!(
+        urls[0].starts_with("http://127.0.0.1:1/app/handoff?"),
+        "{}",
+        urls[0]
+    );
+    assert!(urls[0].contains("via=loopback"));
+    let control = visual.debug_bounds("signin-control").unwrap();
+    visual.simulate_click(control.center(), Modifiers::default());
+    assert!(until(visual, shows("signin-fresh")), "a cancel is no error");
+    assert_eq!(opened.borrow().len(), 1, "cancel opens nothing");
+}

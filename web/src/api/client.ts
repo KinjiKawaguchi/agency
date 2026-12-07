@@ -2,9 +2,15 @@ import { labelsMadePrintable } from '../shared/printable'
 import { statusOf, wholeMs, type Sample } from '../telemetry/samples'
 import { featureCalls, type FeatureCalls } from './calls'
 import { TELEMETRY_ROUTE } from './calls/telemetry'
-import type { Transport } from './calls/transport'
-import type { About, DecisionLog, DecisionResult, Me, OrgDefinition, Session, SignedDecisionInput, TeamSnapshot } from './clientApi'
+import { checked, type Transport } from './calls/transport'
+import type { About, DecisionLog, DecisionResult, Me, OrgDefinition, SignedDecisionInput, TeamSnapshot } from './clientApi'
 import { ApiError } from './errors'
+import { MalformedAnswer } from './malformedAnswer'
+import { readAbout, readMe } from './meAnswers'
+import { readDecisionLog } from './decisionsAnswers'
+import { readSession } from './sessionAnswers'
+import { readTeamSnapshot } from './teamSnapshotAnswers'
+import { parseAnswer } from './wellFormed'
 import { at, type Target } from './routes'
 import { looksLikeExpiredSignIn, SignInExpiredError } from './session'
 
@@ -40,7 +46,10 @@ export interface CoreCalls {
 type ClientCalls = CoreCalls & FeatureCalls
 
 export type ApiClient = ClientCalls & {
-  /** Binds a lazy feature's calls to this client's sign-in, token and timing without loading the feature on every page. */
+  /**
+   * Binds the calls of a page that loads on demand to this client's sign-in, token and timing: the page imports the module of its calls, so they are fetched with it and not with the script
+   * every page loads. A call of such a module that throws before it asks fails as a call fails, with a rejected promise.
+   */
   calls: <T>(feature: (transport: Transport) => T) => T
 }
 
@@ -81,13 +90,23 @@ function readToken(): string {
   return document.querySelector('meta[name="agency-token"]')?.getAttribute('content') ?? '' /* stand-in-ok(device): the write token the node put in this page, not a value the node answers with */
 }
 
-async function readJson<T>(response: Response): Promise<T> {
-  const body: unknown = await response.json().catch(() => ({}))
+/** What a call is answered with. A read's answer is refused when a name or a text in it holds a lone surrogate (a 503, as an answer that is not what the route promises is). */
+async function readJson<T>(response: Response, isRead = false): Promise<T> {
+  // Stryker disable next-line all: whatever stands for a body that cannot be read is no JSON, which `parseAnswer` takes as `{}`
+  const text = await response.text().catch(() => '')
+  let body: unknown
+  try {
+    body = parseAnswer(text, isRead && response.ok)
+  } catch (error) {
+    throw error instanceof MalformedAnswer ? new ApiError(error.message, 503) : error
+  }
   if (!response.ok) {
     const message = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : `HTTP ${response.status}`
     const waited = Number(response.headers.get('retry-after'))
     const signOut = typeof body === 'object' && body !== null && 'signOut' in body && typeof body.signOut === 'string' ? body.signOut : undefined
-    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut)
+    // Only a 400 and a 409 carry a code; on any other status the field is not protocol and is not read.
+    const code = (response.status === 400 || response.status === 409) && typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : undefined
+    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut, code)
   }
   // The labels in an answer are drawn as they are printed on a terminal: a hidden character is a `?`.
   return labelsMadePrintable(body) as T
@@ -180,7 +199,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   }
   const get = <T>(target: Target<`GET ${string}`>, signal?: AbortSignal): Promise<T> => {
     const request = new Request(url(target.path), { headers: { accept: 'application/json' }, ...(signal === undefined ? {} : { signal }) })
-    return measured(target, request, () => dispatch(request).then(readJson<T>))
+    return measured(target, request, () => dispatch(request).then((response) => readJson<T>(response, true)))
   }
   /** The page's token goes stale when the node starts again: a token read from `/api/session` after that is kept for the writes that follow. */
   let renewedToken: string | undefined
@@ -200,7 +219,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       return await write<T>(method, target, body, renewedToken ?? readToken(), keepalive)
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 403 || !error.message.includes(STALE_TOKEN)) throw error
-      renewedToken = (await get<Session>(at('GET /api/session'))).writeToken
+      renewedToken = checked(readSession)(await get<unknown>(at('GET /api/session'))).writeToken
       return write<T>(method, target, body, renewedToken, keepalive)
     }
   }
@@ -209,32 +228,34 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
   const transport: Transport = { get, post, remove }
-  return { ...failingAsCalls({
+  return { ...failingAsCalls<ClientCalls>({
     // The features first: a call of the client's own (the sign-in, the decisions) is never replaced by a feature's of the same name.
     ...featureCalls(transport),
     onSession: (listener) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    me: () => get<Me>(at('GET /api/me')),
-    about: () => get<About>(at('GET /api/about')),
-    teamSnapshot: (org, team) => get<TeamSnapshot>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team })),
-    orgDefinition: (org) => get<OrgDefinition>(at('GET /api/orgs/{org}', { org })),
-    decisions: (limit) => get<DecisionLog>(at('GET /api/decisions', {}, { limit })),
+    me: async () => checked(readMe)(await get<unknown>(at('GET /api/me'))),
+    about: async () => checked(readAbout)(await get<unknown>(at('GET /api/about'))),
+    teamSnapshot: async (org, team) => checked(readTeamSnapshot)(await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team }))),
+    // Read by the evaluation and by a project's aim, not by every page: the reader is fetched with them.
+    orgDefinition: async (org) => checked((await import('./orgDefinitionAnswers')).readOrgDefinition)(await get<unknown>(at('GET /api/orgs/{org}', { org }))),
+    decisions: async (limit) => checked(readDecisionLog)(await get<unknown>(at('GET /api/decisions', {}, { limit }))),
     decideSigned: (org, team, { envelope, title, choiceLabel }) => {
       // The label travels only with a choice, and both notes are trimmed and cut for the log.
       const label = envelope.body.payload.choice === undefined || choiceLabel === undefined || forLog(choiceLabel) === '' ? {} : { choiceLabel: forLog(choiceLabel) }
       const input: SignedDecisionInput = { envelope, ...(title === undefined ? {} : { title: forLog(title) }), ...label }
       return post<DecisionResult>(at('POST /api/orgs/{org}/teams/{team}/envelopes', { org, team }), input)
     },
-  }), calls: feature => feature(transport) }
+  }), calls: (feature) => failingAsCalls(feature(transport)) }
 }
 
 /**
- * The client with each call that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a
- * call fails, with a rejected promise, so that a caller that waits for it or catches it sees the failure, never an exception thrown at it.
+ * Calls with each one that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a call fails, with a rejected promise, so that
+ * a caller that waits for it or catches it sees the failure, never an exception thrown at it. What is not an object of calls (a read made at once, a promise) is left as it is.
  */
-function failingAsCalls(calls: ClientCalls): ClientCalls {
+function failingAsCalls<T>(calls: T): T {
+  if (typeof calls !== 'object' || calls === null || calls instanceof Promise) return calls
   const wrapped = Object.entries(calls).map(([name, call]) => [
     name,
     (...args: unknown[]): unknown => {
@@ -245,5 +266,5 @@ function failingAsCalls(calls: ClientCalls): ClientCalls {
       }
     },
   ])
-  return Object.fromEntries(wrapped) as ClientCalls
+  return Object.fromEntries(wrapped) as T
 }

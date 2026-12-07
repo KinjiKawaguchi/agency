@@ -22,33 +22,28 @@ pub struct ReplyRead {
     pub is_held: bool,
 }
 
-/// Every reply kept for this node's account, in every team of every org it is a member of, oldest first.
-pub fn replies_for(node: &Node) -> Vec<ReplyRead> {
+/// Every reply kept for this node's account, in every team of every org it is a member of, oldest first. A team's
+/// conversation that cannot be read is an error, never a shorter list: the push pass would take the replies it did not
+/// see for ones that were not there.
+pub fn replies_for(node: &Node) -> crate::error::Result<Vec<ReplyRead>> {
     let account = node.account();
-    let mut replies: Vec<ReplyRead> = node
-        .store()
-        .orgs()
-        .into_iter()
-        .filter_map(|doc| {
-            let member = doc.body.member(&account)?.id.clone();
-            Some((doc, member))
-        })
-        .flat_map(|(doc, member)| {
-            let org = doc.body.org.clone();
-            let teams: Vec<Id> = doc.body.teams().map(|team| team.id.clone()).collect();
-            teams
-                .into_iter()
-                .flat_map(|team| of_team(node, &org, &team, &member))
-                .collect::<Vec<_>>()
-        })
-        .collect();
+    let mut replies = vec![];
+    for doc in node.store().read_orgs()? {
+        let Some(member) = doc.body.member(&account).map(|person| person.id.clone()) else {
+            continue;
+        };
+        for team in doc.body.teams() {
+            replies.extend(of_team(node, &doc.body.org, &team.id, &member)?);
+        }
+    }
     replies.sort_by_key(|reply| clock::parse(&reply.at));
-    replies
+    Ok(replies)
 }
 
-fn of_team(node: &Node, org: &Id, team: &Id, member: &Id) -> Vec<ReplyRead> {
-    node.store()
-        .conversation(org, team)
+fn of_team(node: &Node, org: &Id, team: &Id, member: &Id) -> crate::error::Result<Vec<ReplyRead>> {
+    Ok(node
+        .store()
+        .conversation(org, team)?
         .into_iter()
         .filter(|record| &record.member == member)
         .filter_map(|record| {
@@ -66,7 +61,7 @@ fn of_team(node: &Node, org: &Id, team: &Id, member: &Id) -> Vec<ReplyRead> {
                 is_held,
             })
         })
-        .collect()
+        .collect())
 }
 
 /// The label of a team's agent at `talk_with` (`talk_target`, which only an agent has) as the org's signed definition

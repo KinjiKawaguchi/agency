@@ -14,6 +14,13 @@ public struct ConversationList: Decodable, Equatable, Sendable {
         self.unavailable = unavailable
     }
 
+    /// The list with the count the node gave for one agent put in its row, every other row as it was.
+    public func with(unread: Int, org: String, team: String, talkWith: String) -> ConversationList {
+        ConversationList(
+            agents: agents.map { $0.org == org && $0.team == team && $0.talkWith == talkWith ? $0.with(unread: unread) : $0 }, unavailable: unavailable
+        )
+    }
+
     private enum CodingKeys: String, CodingKey { case agents, unavailable }
 
     public init(from decoder: any Decoder) throws {
@@ -54,13 +61,16 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
     /// How many of the agent's replies the account has not read, as the node counts them (capability `conversationUnread`): `nil` when the node keeps no read marks or gave
     /// no whole number from 0, so it is never 0 by default and never counted by the app.
     public let unread: Int?
+    /// The newest entry that holds the words searched for (`POST /api/conversations/search`, capability `conversationSearch`); `nil` in the list as it is read, and for an agent
+    /// that matches by its name or its team only.
+    public let hit: SearchHit?
     /// The key custodies a device must have for the team's node to take its messages, so that the app says before anyone writes whether this device can. Empty when
     /// the node names none: the team's setting is wrong and messages to its agents are off. A custody this app does not know (a newer release's) is left out.
     public let takesCustody: [Custody]
 
     public var id: String { "\(org)/\(team)/\(talkWith)" }
 
-    private enum CodingKeys: String, CodingKey { case org, team, teamLabel, talkWith, label, state, orgAgent, last, isAwaitingReply, unread, takesCustody }
+    private enum CodingKeys: String, CodingKey { case org, team, teamLabel, talkWith, label, state, orgAgent, last, isAwaitingReply, unread, hit, takesCustody }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -75,13 +85,14 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         isAwaitingReply = try container.decode(Bool.self, forKey: .isAwaitingReply)
         // Anything that is not a whole number from 0 is no count: it is left out, as the web does, and never read as 0.
         unread = (try? container.decodeIfPresent(Int.self, forKey: .unread)).flatMap { $0 }.flatMap { $0 >= 0 ? $0 : nil }
+        hit = try container.decodeIfPresent(SearchHit.self, forKey: .hit)
         let named = try container.decodeIfPresent([String].self, forKey: .takesCustody) ?? []
         takesCustody = named.compactMap(Custody.init(rawValue:)).filter { $0 != .unknown }
     }
 
     public init(
         org: String, team: String, teamLabel: String, talkWith: String, label: String, state: PersonStatus.State? = nil,
-        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, unread: Int? = nil, takesCustody: [Custody] = []
+        orgAgent: String? = nil, last: LastEntry? = nil, isAwaitingReply: Bool, unread: Int? = nil, hit: SearchHit? = nil, takesCustody: [Custody] = []
     ) {
         self.org = org
         self.team = team
@@ -93,7 +104,16 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
         self.last = last
         self.isAwaitingReply = isAwaitingReply
         self.unread = unread
+        self.hit = hit
         self.takesCustody = takesCustody
+    }
+
+    /// The same agent with the count the node gave after a read mark moved: the node's number, never the app's.
+    public func with(unread: Int) -> TalkableAgent {
+        TalkableAgent(
+            org: org, team: team, teamLabel: teamLabel, talkWith: talkWith, label: label, state: state, orgAgent: orgAgent, last: last,
+            isAwaitingReply: isAwaitingReply, unread: unread, hit: hit, takesCustody: takesCustody
+        )
     }
 
     /// An agent of the list as it is read: `nil` for one whose target does not fit the rule. Anything else that is wrong with it is a failure of the answer.
@@ -107,6 +127,38 @@ public struct TalkableAgent: Decodable, Equatable, Sendable, Identifiable {
 
         private enum TargetKey: String, CodingKey { case talkWith }
     }
+}
+
+/// The newest entry of a conversation that holds the words searched for, with its words as one line around the match (`docs/protocol.md`, "The list of conversations").
+public struct SearchHit: Decodable, Equatable, Sendable {
+    public let id: String
+    public let at: Instant
+    public let kind: LastEntry.Kind
+    @ShownText public private(set) var text: String
+
+    public init(id: String, at: Instant, kind: LastEntry.Kind, text: String) {
+        self.id = id
+        self.at = at
+        self.kind = kind
+        self.text = text
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, at, kind, text }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        at = try container.decode(Instant.self, forKey: .at)
+        kind = try container.decode(LastEntry.Kind.self, forKey: .kind)
+        _text = try container.decode(ShownText.self, forKey: .text)
+    }
+}
+
+/// `POST .../conversations/<target>/read`: the conversation's replies after the read mark, as the node counts them.
+public struct ReadMarked: Decodable, Equatable, Sendable {
+    public let unread: Int
+
+    public init(unread: Int) { self.unread = unread }
 }
 
 /// When a conversation last moved and how.
@@ -186,19 +238,44 @@ public enum MessageState: String, OpenWireEnum {
 /// An entry of a conversation: the account's message with where it is, the agent's reply, or a reply held back.
 public enum ConversationItem: Equatable, Sendable, Identifiable {
     case message(id: String, at: Instant, text: String, state: MessageState, reason: String?)
-    case reply(id: String, at: Instant, text: String, inReplyTo: [String])
+    case reply(Reply)
     /// A reply the agent's harness held back because it looked as if it held a secret: no text, and the screen says so in words of its own.
     case held(id: String, at: Instant, inReplyTo: [String])
 
+    /// The agent's reply, with where it stands in the thread. A field the node adds to a reply is one more property here.
+    public struct Reply: Equatable, Sendable, Decodable {
+        public let id: String
+        public let at: Instant
+        @ShownText public private(set) var text: String
+        /// The ids of the owner's messages it answers.
+        public let inReplyTo: [String]
+        /// The agent wrote it after a held reply answered one of the owner's messages. Only `true` says it, as the web reads it.
+        public let isWrittenAgain: Bool
+
+        private enum Keys: String, CodingKey { case id, at, text, inReplyTo, isWrittenAgain }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: Keys.self)
+            id = try container.decode(String.self, forKey: .id)
+            at = try container.decode(Instant.self, forKey: .at)
+            _text = try container.decode(ShownText.self, forKey: .text)
+            inReplyTo = try container.decode([String].self, forKey: .inReplyTo)
+            // Any other value than `true` is no say, and the entry is kept.
+            isWrittenAgain = (try? container.decodeIfPresent(Bool.self, forKey: .isWrittenAgain)) == true
+        }
+    }
+
     public var id: String {
         switch self {
-        case .message(let id, _, _, _, _), .reply(let id, _, _, _), .held(let id, _, _): id
+        case .message(let id, _, _, _, _), .held(let id, _, _): id
+        case .reply(let reply): reply.id
         }
     }
 
     public var at: Instant {
         switch self {
-        case .message(_, let at, _, _, _), .reply(_, let at, _, _), .held(_, let at, _): at
+        case .message(_, let at, _, _, _), .held(_, let at, _): at
+        case .reply(let reply): reply.at
         }
     }
 
@@ -210,7 +287,7 @@ public enum ConversationItem: Equatable, Sendable, Identifiable {
             let kind = try decoder.container(keyedBy: Fields.self).decode(String.self, forKey: .kind)
             switch kind {
             case "message": item = try Message(from: decoder).item
-            case "reply": item = try Reply(from: decoder).item
+            case "reply": item = .reply(try Reply(from: decoder))
             case "held": item = try Held(from: decoder).item
             default: item = nil
             }
@@ -225,14 +302,6 @@ public enum ConversationItem: Equatable, Sendable, Identifiable {
             let state: MessageState
             @ShownIfPresent var reason: String?
             var item: ConversationItem { .message(id: id, at: at, text: text, state: state, reason: reason) }
-        }
-
-        private struct Reply: Decodable {
-            let id: String
-            let at: Instant
-            @ShownText var text: String
-            let inReplyTo: [String]
-            var item: ConversationItem { .reply(id: id, at: at, text: text, inReplyTo: inReplyTo) }
         }
 
         private struct Held: Decodable {

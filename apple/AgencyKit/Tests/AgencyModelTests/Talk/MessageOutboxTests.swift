@@ -68,6 +68,64 @@ struct MessageOutboxTests {
         #expect(node.submitted.map(\.message.id) == [message.id, message.id])
     }
 
+    @Test("a message the node does not take in the hour it is tried for stops with the way to send it again or to discard it, and one tried a second short of the hour goes on")
+    func stopsAfterTheHour() async throws {
+        #expect(PendingMessage.triedFor == 60 * 60, "the hour of the web's MESSAGE_TRIED_FOR_MS")
+        node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]
+        let early = outbox()
+        let first = pending(1)
+        try early.keep(first)
+        clock.advance(PendingMessage.triedFor - 1)
+        await early.flush()
+        #expect(early.failed.isEmpty && early.entries.first?.failure?.isUnreachable == false && early.entries.first?.nextAttemptAt != nil, "a second short of the hour it is tried again")
+
+        node.submitAnswers = [.failure(NodeError.http(status: 503, message: "busy"))]
+        let late = outbox()
+        let second = pending(2)
+        try late.keep(second)
+        clock.advance(PendingMessage.triedFor)
+        await late.flush()
+        let stopped = try #require(late.failed.first { $0.id == second.id })
+        #expect(stopped.failure?.isUnreachable == true && stopped.isFinallyRefused && stopped.nextAttemptAt == nil && stopped.canDiscard && stopped.canSendAgain)
+        let sentBefore = node.submitted.count
+        clock.advance(3600)
+        await late.flush()
+        #expect(node.submitted.count == sentBefore, "a stopped message is not tried again by a flush")
+        await late.sendAgain(second.id)
+        #expect(late.entries.contains { $0.id == second.id } == false, "sent again, the node takes it")
+    }
+
+    @Test("a refusal that will not change keeps its own reason after the hour, and a network that fails stops the same way")
+    func hourDoesNotHideARefusal() async throws {
+        node.submitAnswers = [.failure(NodeError.http(status: 409, message: "only the owner writes")), .failure(URLError(.notConnectedToInternet))]
+        let outbox = outbox()
+        let refused = pending(1)
+        let offline = pending(2)
+        try outbox.keep(refused)
+        try outbox.keep(offline)
+        clock.advance(PendingMessage.triedFor + 1)
+        await outbox.flush()
+        let reasons = outbox.failed.reduce(into: [String: PendingMessage.Failure]()) { $0[$1.id] = $1.failure }
+        #expect(reasons[refused.id] == PendingMessage.Failure(reason: "only the owner writes", isFinal: true), "a refusal says what the node said")
+        #expect(reasons[offline.id]?.isUnreachable == true, "a node that was not reached says so")
+    }
+
+    @Test("a message kept before the hour was kept as a field reads back as not stopped for it, and the stop reads back as it was kept")
+    func oldFilesRead() throws {
+        var kept = pending(1)
+        kept.recordFailure(reason: "busy", isFinal: false, retryAt: clock.now)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let json = try #require(String(data: try encoder.encode(kept), encoding: .utf8))
+        #expect(json.contains("\"isUnreachable\":false"))
+        let old = try decoder.decode(PendingMessage.self, from: Data(json.replacingOccurrences(of: ",\"isUnreachable\":false", with: "").replacingOccurrences(of: "\"isUnreachable\":false,", with: "").utf8))
+        #expect(old == kept && old.failure?.isUnreachable == false)
+        kept.stopUnreachable()
+        #expect(try decoder.decode(PendingMessage.self, from: try encoder.encode(kept)).failure?.isUnreachable == true)
+    }
+
     @Test("a message that cannot be written to the device is not accepted")
     func notKept() {
         let storage = MemoryMessageStorage()

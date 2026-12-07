@@ -14,13 +14,19 @@ pub(super) const ROUTES: &[Route] = &[
     Route::get("/api/devices").for_guests().reported(),
     Route::post("/api/devices/requests").for_guests().reported(),
     Route::post("/api/devices/changes").for_guests().reported(),
+    Route::post("/api/devices/first")
+        .owner_only(FIRST_OWNER_ONLY)
+        .reported(),
 ];
+
+const FIRST_OWNER_ONLY: &str = "only the node's owner approves a first device with the account key";
 
 pub(super) fn routes() -> Router<Arc<ClientApi>> {
     Router::new()
         .route(ROUTES[0].path, get(get_devices))
         .route(ROUTES[1].path, post(post_device_request))
         .route(ROUTES[2].path, post(post_device_change))
+        .route(ROUTES[3].path, post(post_first_device))
 }
 
 /// `list` with where and how to approve a device here, for the owner only: the command holds the path of
@@ -89,6 +95,16 @@ async fn post_device_change(
         let signed: Signed<DeviceChange> = json_body(&bytes, "device change")?;
         agency_core::devices::submit_device_change_as(&api.node, &caller_of(&admitted), signed)
             .await
+    };
+    respond(result.await)
+}
+
+/// The account's first device in an org, approved by one of its hardware devices in an org whose root key is on this
+/// node, and then signed with the account key (`approve_first_device`).
+async fn post_first_device(State(api): Shared, bytes: Bytes) -> Response {
+    let result = async {
+        let approval: Signed<DeviceChange> = json_body(&bytes, "first device approval")?;
+        agency_core::devices::approve_first_device(&api.node, approval).await
     };
     respond(result.await)
 }

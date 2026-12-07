@@ -1,9 +1,20 @@
 # Bounded proofs of protocol acceptance gates
 
 The Kani harnesses in `crates/agency-proto/src/proofs/` call the production
-`verify_successor`, `verify_root_successor`, and `Signed::completed` functions.
-They are compiled only with `cfg(kani)`; normal builds have no verifier dependency.
-This is the first, bounded slice of #1740, not a proof of the whole protocol.
+`verify_successor`, `verify_root_successor`, `unit_keys::check_unmarked` (through
+`verify_successor`), `Signed::completed`, and the envelope's age checks
+(`envelope::is_within_its_life`, `envelope::is_past_its_life`). They are compiled
+only with `cfg(kani)`; normal builds have no verifier dependency. The message
+serializer and verification stubs are also compiled in unit tests, which pin their
+bounded truth tables independently of the solver. They are bounded proofs of the
+checks #1740 names, not a proof of the whole protocol:
+
+| Check | Harness |
+| --- | --- |
+| A version signed by a unit's key changes no field of the root | `a_units_key_changes_no_field_of_the_root`, and `unit_authority_is_never_root` for the authority it gets |
+| A version that does not follow the current one is refused | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` |
+| A signature by another key than the one the check needs is refused | the two chain harnesses (the current root key, never the candidate's), `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
+| An envelope past its expiry is refused | `an_envelope_is_taken_exactly_within_its_life` and `an_envelope_is_expired_exactly_after_its_life` |
 
 ## Properties
 
@@ -14,7 +25,11 @@ This is the first, bounded slice of #1740, not a proof of the whole protocol.
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | Current version 1–256, with an agent-held delegation; whether the check's answer for the version is arming (a person, a device or a delegation added) | `agent_unit_keys::check_unmarked` and `verify_successor` refuse the version exactly when the answer is arming, and take it otherwise (with a mark): the gate follows the answer both ways, so a gate that refuses everything fails it. |
 | `chain_cannot_skip_a_version_or_signature_link_signed_by_the_account` | Current version 1–256; candidate version 0–65,535; correct/incorrect previous link; signature by the current or second key; candidate root key unchanged/replaced; matching/different org; the signer is the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
 | `chain_cannot_skip_a_version_or_signature_link_signed_by_another` | The same, with the signer not the current root account | `Root` requires verification under the **current** root key, the current root account as signer, the same org, exactly the next version, and the current signed document's digest. A valid consecutive candidate is also accepted, so unconditional refusal does not satisfy the property. |
+| `message_completion_binds_body_kind_and_key` | Two bodies (0/1); signed body chosen independently; signing and verifying key independently chosen from two opaque identities; message/envelope signature kind | `Signed::completed(Kind::Message, …)` succeeds exactly for the same body, message kind and selected key. It preserves body and signer and adds no unit authority. |
 | `completion_requires_a_valid_signature` | All `u8` bodies; `Envelope` or `Org`; valid/invalid signature verdict | `Signed::completed` succeeds exactly when verification succeeds; a failed verification returns `NotCompleted::Signature`. |
+| `a_units_key_changes_no_field_of_the_root` | Current version 1–256, with unit `a` delegated to account `a` under the second key and the sequencer key set; a candidate signed by the unit's key and marked, in which each of six fields of the root is independently kept or changed: the account, the root key, the recovery key, a pending recovery, the sequencer key, the delegations | A candidate that changes any of them is refused; one that changes none is taken only as `Unit`, never `Root`. Both a taken and a refused unchanged candidate are reached (`kani::cover!`). |
+| `an_envelope_is_taken_exactly_within_its_life` | Every age, to the nanosecond: whole seconds over all of `i64`, and a fraction of a second of the same sign | `is_within_its_life` holds exactly when the age, truncated to whole seconds, is from 5 minutes ahead to 7 days old; at a whole second or more past 7 days it is refused. |
+| `an_envelope_is_expired_exactly_after_its_life` | The same ages | `is_past_its_life` holds exactly when the age in whole seconds is more than 7 days, and an expired age is never within its life. |
 
 The two chain harnesses are one proof divided by one input, whether the signer is the
 current root account. They share a body (`check_chain` in `proofs/succession.rs`) that takes
@@ -55,8 +70,14 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   resistance and the real digest's serialization are assumptions.
 - `std::fmt::format` returns an empty error string. Refusal wording is outside
   the acceptance properties; the production error branches still run.
-- `canonical_of` returns one fixed JSON text. Body/kind binding and cross-kind
-  replay protection are not established by the completion proof.
+- The succession and `completion_requires_a_valid_signature` harnesses replace
+  `canonical_of` with one fixed JSON text. The message harness instead serializes
+  the two bounded u8 bodies as their distinct canonical encodings, `0` and `1`.
+  Its signature token encodes an independent body, kind and opaque key; the
+  verification stub compares all three to the actual supplied bytes and key.
+  All 32 combinations are explored, including successful completion. Canonical
+  encoding of real Message objects, JSON/FFI parsing and actual signature
+  arithmetic still rely on the vectors and generated-input tests.
 - `OrgDefinition::validate` and `check_shape_change` succeed. The proofs exercise
   succession gates even when these independent validators allow the candidate;
   they do not establish well-formedness or shape migration rules.
@@ -85,6 +106,27 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   both is refused by `agent_unit_keys::validate`, which the harnesses do not claim). `kani::cover!` lines show that
   each harness reaches an agent's version taken and, in the second, one refused.
 
+- In `a_units_key_changes_no_field_of_the_root`, `unit_keys::check_unmarked` runs as it is up to its
+  check of what changed below the unit (`check_subtree_change`), which is replaced by a function that takes or
+  refuses, whichever the verifier picks: it reads the unit's subtree through hash sets, whose keys the verifier takes
+  as any value, and a run of the real one on a single fixed version did not finish in ten minutes. **What is proved
+  is the line of `check_unmarked` that compares the root** (`next.body.root != now.root`), which refuses before that
+  check. `residual`, inside it, keeps the root too, so the two refuse the same versions; the residual's own rule
+  (what may change below the unit, the targets, budgets, heads and quotas) is not proved by Kani and is held by
+  `tests/unit_keys.rs`. `is_marked` answers yes, as in the unit harness. The org has no units, and the agents'
+  delegations are not among the changed fields: comparing their lists of ids took the run past fifteen minutes;
+  `a_units_key_changes_nothing_of_the_root` in `tests/unit_keys.rs` changes them, with the six others, through the
+  same line. An agent's key (`agent_unit_keys`) has its own rule, which these harnesses do not reach.
+- The expiry harnesses take the age as given: the subtraction of the signed time from the node's (`now - at`, in
+  the `time` crate) and the parsing of the signed time (`clock::parse`) are assumed. A harness over two times, through
+  the crate's calendar arithmetic, did not finish in ten minutes. Each place that takes an envelope calls
+  `Envelope::is_fresh`, which is `is_within_its_life(now - at)` once the time parses; a time that does not parse is
+  never fresh. A member's message (an hour, `message::is_fresh_at`) and an agent's message use their own function and
+  are not proved here.
+  The calls are held by tests that fail when the call is removed: the team's node
+  (`accept_envelope_for` in `agency-core`) by `crates/agency-node/tests/envelope_life.rs`, and the home node that
+  relays a decision (`signed_decisions`) by `refusal_codes.rs`.
+
 Recovery, genesis, version exhaustion at `u64::MAX`, parsing unbounded data,
 replay state, storage, the node's clocks, and concurrent updates are outside this
 slice. Existing Rust tests and protocol vectors remain necessary.
@@ -99,8 +141,8 @@ cargo kani setup
 cargo kani -p agency-proto --lib -Z stubbing --harness proofs:: --output-format terse
 ```
 
-Every harness has an explicit loop-unwinding bound: 66 for the harnesses that
-compare keys, enough for the 65-byte key equality loop and its terminating
+Every harness that runs a loop has an explicit loop-unwinding bound (the two
+expiry harnesses run none): 66 for the harnesses that compare keys, enough for the 65-byte key equality loop and its terminating
 check, and 10 for the two harnesses of an agent's key, whose paths compare no
 key (the signature check, the person's-key rule and the classification are
 replaced). Unwinding assertions, overflow checks, and memory checks remain
@@ -109,18 +151,25 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as the job `area-proofs-kani / proto-kani (all)` of `pr.yml` when a change picks the proofs area, and `pr-result`
-counts it: a proof that fails stops the pull request (agency#2013). All the harnesses run in one `cargo kani` on six parallel
-threads (`-j 6`, one for each harness): the set-up, the install of the verifier and the compile of the crate are paid once, and the job
-lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of the group (the file can hold more groups,
-each a job of the matrix of `proto-kani.yml`, `scripts/test/test_kani_groups.py`). Every job first runs
+The proofs run as the jobs `area-proofs-kani / proto-kani (completion)` and `proto-kani (chains)` of `pr.yml` when a change picks the `kani` area (what the
+proofs read: the protocol crate, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
+actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts them: a proof that fails stops the pull request (agency#2013). The harnesses of a group run in one `cargo kani` on parallel
+threads (`-j 5`, one for each harness of the largest group): the set-up, the install of the verifier and the compile of the crate are paid once for the group, and the job
+lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of each group (each a job of the matrix of `proto-kani.yml`,
+`scripts/test/test_kani_groups.py`). Every job first runs
 `scripts/ci/kani_groups.py check`, which fails unless the groups name exactly the harnesses the crate writes, each once, so a new
-harness is added to the group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
+harness is added to a group in the same pull request or the proofs fail; and it fails unless the output of Kani names each
 harness of the group once as checked and says that all of them verified (`kani_groups.py verified`).
+
+Why two groups and not one: all seven harnesses in one job on a hosted 4-CPU runner took 4.8 to 5.0 minutes at the median (5.5 at the 90th percentile; the proof step 169 to 284 s),
+since seven solvers and their preparations shared four CPUs. The two harnesses of `completion` are the slowest to solve there
+(`completion_requires_a_valid_signature` took 107 to 194 s whichever group it was in, and 174 s in a group of two); the other five prove in about a minute beside each other.
+In two jobs, 4 runs on a branch took 119 to 143 s (`chains`) and 149 to 217 s (`completion`), the median of the longest 193 s. A job that holds
+`completion_requires_a_valid_signature` stays near three minutes however the others are grouped (measured with two to four groups); going lower asks for a cheaper harness, not for more jobs.
 
 What a harness costs on the loaded thalys runners (jobs of 12/05, medians): the solver and Kani's preparation of the harness (its
 `goto-cc` and `goto-instrument` passes, which run again for each harness and are not shared), and a job also spends about 100 s on
-the set-up, the install and the compile of the crate, whatever it proves.
+the set-up, the install and the compile of the crate, whatever it proves (the last row took 107 to 194 s of solver time on the hosted runners of 12/07, not 14 s).
 
 | Harness | Solver | Preparation (about) | Together |
 | --- | --- | --- | --- |
@@ -131,14 +180,13 @@ the set-up, the install and the compile of the crate, whatever it proves.
 | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` | 47 s | 12 s | 59 s |
 | `completion_requires_a_valid_signature` | 14 s | 5 s | 19 s |
 
-In one job on parallel threads the job takes the longest harness and one set-up: 2.0 to 2.5 minutes on the self-hosted slots (4
-CPUs, 96 GB) and 4.0 to 4.4 minutes on thalys, whose chain half alone is 3.9 minutes in a job of its own. The whole job peaks at
-5 GB of memory (the sum of the resident memory of `cargo kani` and its children). Three minutes on thalys is not reachable: the
-chain half's solver and preparation alone take 134 s there.
+`a_units_key_changes_no_field_of_the_root` and the two expiry harnesses are not in that measurement. They are in
+`completion`, which then holds five: alone on a freccia core the first took 103 to 115 s of solver, and each expiry
+harness under a second, so the job is still as long as `completion_requires_a_valid_signature`.
 
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
-cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save it, and by hand
+cache lacks. Main runs the proofs after every push, which saves it, and by hand
 (`gh workflow run proto-kani.yml --ref main`) to renew it, since GitHub drops an entry after seven days without a read. The
 verifier is installed in every job and not cached: in twelve runs on the thalys runners restoring its 378 MB entry took 17 to 51 s
 (24 s the median, 27 s the mean), against 30 to 34 s to install it, a gain too small and too uneven for an entry of that size
@@ -167,7 +215,10 @@ is refused whatever else is removed, so the other five can only show in the harn
 | Turn off the dispatch to an agent's rule in `unit_keys::succession`, or read the delegation from the candidate instead of the current version | `agent_unit_authority_is_never_root` and `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Take a version of an agent's key that arms (drop the arming refusal in `agent_unit_keys::check_unmarked`), or refuse one that does not arm | `a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm` |
 | Let `verify_root_successor` accept other succession kinds | `unit_authority_is_never_root` |
-| Bypass the verification refusal in `Signed::completed` | `completion_requires_a_valid_signature` |
+| Bypass the verification refusal in `Signed::completed` | `message_completion_binds_body_kind_and_key` and `completion_requires_a_valid_signature` |
+| Remove the comparison of the root in `unit_keys::check_unmarked` | `a_units_key_changes_no_field_of_the_root` |
+| Drop the upper bound of an envelope's life in `is_within_its_life` | `an_envelope_is_taken_exactly_within_its_life` |
+| Move the bound of `is_past_its_life` one second later | `an_envelope_is_expired_exactly_after_its_life` |
 
 The stubs of the agent-key harnesses (`proofs/agent_unit.rs`) are over-approximations, and a wrong stub must make a
 harness fail, or the proof says nothing. Each was broken once and run at `unwind(10)` with Kani 0.68.0 (each break fails
@@ -183,3 +234,20 @@ The harness code is compiled only under `cfg(kani)`, so `cargo mutants` makes no
 (`exclude_globs` in `.cargo/mutants.toml`): Kani and its `kani::cover!` lines are what check it. A harness whose body is
 replaced by nothing would still verify, which these breaks do not cover: the diff of a change to `proofs/` is what holds
 that.
+
+The message completion harness covers body kind, selected key, and signature binding; it does not prove cryptographic unforgeability.
+
+## Models in Quint
+
+`spec/seat-links/SeatLinks.qnt` is a safety model written in Quint. `scripts/ci/check_tla.py` compiles it with the Quint of
+`scripts/ci/check_tla_quint/package-lock.json` (`quint compile --target tlaplus`) and TLC checks the result and each break in
+`breaks.json`, as for a TLA+ model; a break edits the Quint and is compiled again. Quint starts Apalache to translate: it
+parses, types and translates the model, and it never checks one. The Apalache distribution is fetched once at 0.62.4, refused
+unless its SHA-256 is the pinned one, and kept where Quint looks for it, so Quint downloads nothing; a compile that says it did
+fails the check. `Apalache.tla` and `Variants.tla`, which the compiled module extends, are kept in `spec/vendor` and the check
+fails unless they are the ones in that distribution. A model that needs fairness, liveness or `ENABLED` stays in TLA+.
+
+What `SeatLinks` maps to: `leave` is a version that takes a seat out (`seat_links::end_for_changed_seats`), `host` is a version that
+hosts the seat (the claim a browser redeemed stays, as confirmed), `add` is a version that adds a seat. Proved, for two seats: no live
+link is of a seat the definition lacks, a confirmed claim is of a hosted member and was redeemed, and no seat is also a member.
+Assumed: the two seats stand for every seat, and the signing, the presence prompt and the store are not modelled.

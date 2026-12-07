@@ -13,7 +13,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import org.junit.Assert.*
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,14 +23,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "en-rUS-w390dp-h844dp")
 class ReadableTimeCriteriaTest {
     @get:Rule val compose = createComposeRule()
-    private val invalid = listOf("", "x", "9999999999999999", "2026-13-45T25:00:00Z")
+    private val invalid = listOf("", "x", "9999999999999999", "2026-13-45T25:00:00Z", "2026-12-01T02:00:00+01:00", "2026-12-01t12:00:00z", "+10000-01-01T00:00:00Z")
     private val valid = "2026-12-01T12:00:00Z"
     private val reason = "First line\nSecond line"
 
-    @Ignore("#1959")
     @Test fun unreadableTimeUsesEnglishWordsWithoutRawSemantics() = unknownTime("Time not known")
 
-    @Ignore("#1959")
     @Test @Config(qualifiers = "ja-w390dp-h844dp")
     fun unreadableTimeUsesJapaneseWordsWithoutRawSemantics() = unknownTime("時刻は分かりません")
 
@@ -51,7 +48,6 @@ class ReadableTimeCriteriaTest {
         absentFromSemantics(valid)
     }
 
-    @Ignore("#1959")
     @Test fun staleCopyFormatsTheFetchedTimeAndKeepsTheReasonOnOneLine() {
         val words = InboxWords.forLanguage("en")
         compose.setContent { InboxTheme {
@@ -63,10 +59,8 @@ class ReadableTimeCriteriaTest {
         absentFromSemantics(reason)
     }
 
-    @Ignore("#1959")
     @Test fun staleCopyCannotRevealAnUnreadableTime() = unknownSource("en", "Time not known")
 
-    @Ignore("#1959")
     @Test @Config(qualifiers = "ja-w390dp-h844dp")
     fun staleCopyUsesJapaneseUnknownTime() = unknownSource("ja", "時刻は分かりません")
 
@@ -84,7 +78,6 @@ class ReadableTimeCriteriaTest {
         }
     }
 
-    @Ignore("#1959")
     @Test fun neverReadKeepsTheReasonOnOneLine() {
         val words = InboxWords.forLanguage("en")
         compose.setContent { InboxTheme { InboxSourceNotice(source(null, reason), "App", words, {}) } }
@@ -92,7 +85,6 @@ class ReadableTimeCriteriaTest {
         absentFromSemantics(reason)
     }
 
-    @Ignore("#1959")
     @Test fun refusedDecisionDisplaysOneLineWithoutChangingTheKeptReason() {
         val item = fixtureItem()
         val draft = ItemDraft(item.key, "go", "")
@@ -101,15 +93,28 @@ class ReadableTimeCriteriaTest {
         val recent = RecentDecision(command, item, draft,
             result = DecisionResult.Refused(DecisionReason.fromNode(reason, 409)))
         val words = InboxWords.forLanguage("en")
-        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), false, words, true, {}, {}) } }
-        compose.onNodeWithText(words.text("decided.refused", "reason" to "First line?Second line")).assertExists()
+        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), emptyList(), false, words, true, {}, {}) } }
+        compose.onNodeWithText(words.text("decided.refusedLead")).assertExists()
+        compose.onNodeWithText("First line?Second line").assertExists()
         absentFromSemantics(reason)
         assertEquals(reason, (recent.result as DecisionResult.Refused).reason.text)
         compose.onNodeWithContentDescription(words.text("decided.resendFor", "title" to item.request.title))
             .assertDoesNotExist()
     }
 
-    @Ignore("#1959")
+    @Test fun signInPauseIsShownOnceAtTheHeadOfAGroup() {
+        val item = fixtureItem()
+        val draft = ItemDraft(item.key, "go", "")
+        val command = DecisionCommand(DecisionScope("https://node.example", item.accountId), "session", "decision",
+            item.response(draft)!!, DecisionNotes(item.request.title, "Release"))
+        val first = RecentDecision(command, item, draft,
+            result = DecisionResult.Retryable(Instant.parse(valid), kind = RetryKind.SIGN_IN))
+        val second = first.copy(command = command.copy(id = "decision-2"))
+        val words = InboxWords.forLanguage("en")
+        compose.setContent { InboxTheme { RecentDecisions(listOf(first, second), emptyList(), false, words, true, {}, {}) } }
+        compose.onAllNodesWithText(words.text("decided.signInEnded")).assertCountEquals(1)
+    }
+
     @Test fun retryableDecisionDisplaysOneLineWithoutChangingTheKeptReasonOrRetry() {
         val item = fixtureItem()
         val draft = ItemDraft(item.key, "go", "")
@@ -118,7 +123,7 @@ class ReadableTimeCriteriaTest {
         val recent = RecentDecision(command, item, draft,
             result = DecisionResult.Retryable(Instant.parse(valid), DecisionReason.fromNode(reason, 503)))
         val words = InboxWords.forLanguage("en")
-        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), false, words, true, {}, {}) } }
+        compose.setContent { InboxTheme { RecentDecisions(listOf(recent), emptyList(), false, words, true, {}, {}) } }
         compose.onNodeWithText("First line?Second line").assertExists()
         absentFromSemantics(reason)
         assertEquals(reason, (recent.result as DecisionResult.Retryable).reason?.text)

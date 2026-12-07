@@ -49,12 +49,16 @@ pub struct SigningMark {
 impl PendingRootChange {
     /// The version that carried it: `signed_version`, or the version its mark names when the store holds that version
     /// with the same digest. `None` while it waits, a mark whose version was never published included.
-    pub fn signed_in(&self, node: &Node) -> Option<u64> {
-        self.signed_version.or_else(|| {
-            let mark = self.signing.as_ref()?;
-            let kept = node.store().load_org_version(&self.org, mark.version)?;
-            (kept.digest() == mark.digest).then_some(mark.version)
-        })
+    /// An error when the version the mark names is kept and cannot be read.
+    pub fn signed_in(&self, node: &Node) -> Result<Option<u64>> {
+        if self.signed_version.is_some() {
+            return Ok(self.signed_version);
+        }
+        let Some(mark) = self.signing.as_ref() else {
+            return Ok(None);
+        };
+        let kept = node.store().load_org_version(&self.org, mark.version)?;
+        Ok(kept.and_then(|kept| (kept.digest() == mark.digest).then_some(mark.version)))
     }
 }
 
@@ -73,6 +77,14 @@ pub enum RootChange {
         seat: Id,
         seat_label: String,
         device: Box<Device>,
+    },
+    /// A version the agent that holds a unit's key signed, held because it arms or removes more than the delegation
+    /// allows (docs/protocol.md, "An agent-held delegation"): the owner signs its body as a version of the root key,
+    /// while the newest version is still the one the holder signed after. `changes` is what it does, written by this node
+    /// from the difference when it came.
+    Unit {
+        held: Box<SignedOrg>,
+        changes: Vec<String>,
     },
     /// A change of the definition the owner's app asked for (an aim, ...): kept under its own `kind` tag.
     #[serde(untagged)]
@@ -113,14 +125,17 @@ impl PendingRootChange {
             },
             RootChange::Join { request } => Some(request.body.public_key.pairing_code()),
             RootChange::ClaimSeat { device, .. } => Some(device.public_key.pairing_code()),
-            RootChange::Owner(_) => None,
+            RootChange::Owner(_) | RootChange::Unit { .. } => None,
         };
         let custody = match &self.change {
             RootChange::Device { change } => match &change.body.op {
                 DeviceOp::Add { device } => device.custody.map(custody_word),
                 DeviceOp::Remove { .. } | DeviceOp::Rename { .. } => None,
             },
-            RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => None,
+            RootChange::Join { .. }
+            | RootChange::ClaimSeat { .. }
+            | RootChange::Owner(_)
+            | RootChange::Unit { .. } => None,
         };
         if let RootChange::Owner(change) = &self.change {
             return change.words(Some(current));
@@ -163,6 +178,12 @@ impl PendingRootChange {
             } => format!(
                 "host seat {seat} ({seat_label}) as a member, with device {} ({})",
                 device.label, device.id
+            ),
+            RootChange::Unit { held, changes } => format!(
+                "sign what the agent {} changed in unit {}: {}",
+                held.signer,
+                held.unit.as_ref().map_or("?", |unit| unit.as_str()),
+                changes.join("; ")
             ),
             RootChange::Owner(change) => change.words(None),
         }
@@ -214,12 +235,22 @@ impl PendingRootChange {
                 Some(device.label.clone()),
                 Some(device.id.clone()),
             ),
+            RootChange::Unit { .. } => (RootChangeKind::UnitChange, None, None),
         };
         let desk = match &self.change {
             RootChange::Owner(change) => change.desk(),
-            RootChange::Join { .. } | RootChange::Device { .. } | RootChange::ClaimSeat { .. } => {
-                crate::owner_changes::DeskFields::default()
-            }
+            RootChange::Join { .. }
+            | RootChange::Device { .. }
+            | RootChange::ClaimSeat { .. }
+            | RootChange::Unit { .. } => crate::owner_changes::DeskFields::default(),
+        };
+        let (unit, after, changes) = match &self.change {
+            RootChange::Unit { held, changes } => (
+                held.unit.clone(),
+                Some(held.body.version.saturating_sub(1)),
+                changes.iter().map(|one| printable(one)).collect(),
+            ),
+            _ => (desk.unit, None, vec![]),
         };
         RootChangeRef {
             id: self.id.clone(),
@@ -232,10 +263,13 @@ impl PendingRootChange {
             epic: desk.epic,
             kpi: desk.kpi,
             replaces: desk.replaces,
-            unit: desk.unit,
+            unit,
+            after,
+            changes,
             value: desk.value,
             by: desk.by,
             weekly_budget_usd: desk.weekly_budget_usd,
+            custody: desk.custody,
             what: self.what(),
             received_at: self.received_at.clone(),
         }
@@ -251,6 +285,7 @@ fn account_of(change: &RootChange) -> &Id {
         RootChange::Device { change } => &change.body.account,
         RootChange::ClaimSeat { seat, .. } => seat,
         RootChange::Owner(change) => change.by(),
+        RootChange::Unit { held, .. } => &held.signer,
     }
 }
 
@@ -322,7 +357,7 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
     );
     let last = node
         .store()
-        .pending_roots()
+        .pending_roots()?
         .iter()
         .map(|one| one.order)
         .max();
@@ -343,14 +378,14 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
 
 /// The changes that wait for the owner, oldest first; expired ones are dropped on the way.
 pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
-    let mut all = node.store().pending_roots();
+    let mut all = node.store().pending_roots()?;
     all.sort_by_key(|one| one.order);
     let mut kept = vec![];
     for one in all {
         if one.is_expired(node) {
             crate::invites::release_held_invite(node, &one)?;
             node.store().remove_pending_root(&one.id)?;
-        } else if one.signed_in(node).is_none() {
+        } else if one.signed_in(node)?.is_none() {
             kept.push(one);
         }
     }
@@ -359,12 +394,14 @@ pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
 
 /// Drops a held change unsigned; a join's invite can be used again.
 pub fn refuse(node: &Node, id: &str) -> Result<()> {
-    let held = node
-        .store()
-        .pending_roots()
-        .into_iter()
-        .find(|one| one.id == id && one.signed_in(node).is_none())
-        .ok_or_else(|| Error::not_found(format!("no held change {id}")))?;
+    let mut waiting = None;
+    for one in node.store().pending_roots()? {
+        if one.id == id && one.signed_in(node)?.is_none() {
+            waiting = Some(one);
+            break;
+        }
+    }
+    let held = waiting.ok_or_else(|| Error::not_found(format!("no held change {id}")))?;
     crate::invites::release_held_invite(node, &held)?;
     node.store().remove_pending_root(id)
 }
@@ -374,7 +411,7 @@ pub fn refuse(node: &Node, id: &str) -> Result<()> {
 pub fn join_answer(node: &Node, org: &Id, id: &str) -> Result<RootAnswer> {
     let held = node
         .store()
-        .pending_roots()
+        .pending_roots()?
         .into_iter()
         .find(|one| &one.org == org && one.id == id && !one.is_expired(node))
         .filter(|one| matches!(one.change, RootChange::Join { .. }));
@@ -383,14 +420,14 @@ pub fn join_answer(node: &Node, org: &Id, id: &str) -> Result<RootAnswer> {
             "no held join of {org} with that handle"
         )));
     };
-    match held.signed_in(node) {
+    match held.signed_in(node)? {
         None => Ok(RootAnswer::Pending(PendingRootAnswer {
             pending: held.id,
             message: waiting_message(),
         })),
         Some(version) => node
             .store()
-            .load_org_version(org, version)
+            .load_org_version(org, version)?
             .map(|doc| RootAnswer::Signed(Box::new(doc)))
             .ok_or_else(|| Error::new(ErrorKind::NotFound, "not found")),
     }
@@ -524,22 +561,27 @@ pub fn cannot_sign_here(
     current: &SignedOrg,
     one: &PendingRootChange,
 ) -> Option<&'static str> {
-    let needs_presence = match &one.change {
-        RootChange::Device { change } => {
-            agency_proto::device::custody_needs_presence(&current.body, change).is_some()
-        }
-        RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Owner(_) => false,
+    let why = match &one.change {
+        RootChange::Device { change } => agency_proto::device::custody_needs_presence(&current.body, change)
+            .map(|_| {
+                "it adds or removes a key held apart from files, which is signed only after the platform's presence check, \
+                 and this node signs its root versions without one: sign it where the org's root key is in the keychain"
+            }),
+        // A browser key must never widen who writes to agents: the same presence as a device's custody.
+        RootChange::Owner(change) => change.needs_presence(&current.body).then_some(
+            "it lets browsers write to a team's agents, which is signed only after the platform's presence check, and \
+             this node signs its root versions without one: sign it where the org's root key is in the keychain",
+        ),
+        RootChange::Join { .. } | RootChange::ClaimSeat { .. } | RootChange::Unit { .. } => None,
     };
-    (needs_presence && !must_hold(node, current)).then_some(
-        "it adds or removes a key held apart from files, which is signed only after the platform's presence check, and this \
-         node signs its root versions without one: sign it where the org's root key is in the keychain",
-    )
+    why.filter(|_| !must_hold(node, current))
 }
 
 fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) -> Result<SignRun> {
     let org = &current.body.org;
     let key = current.body.root.public_key.clone();
     let mut run = SignRun::default();
+    let mut unreadable = None;
     let mut work = |sign: &crate::ports::RootSigner| -> std::result::Result<(), String> {
         let mut doc = current.clone();
         // The addresses that claims signed earlier in this run make a sign-in: their records are kept only after the
@@ -556,6 +598,13 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
                     run.signed.push((one.clone(), signed));
                 }
                 Err(error) if error.kind == ErrorKind::Forbidden => return Err(error.message),
+                // A file the check could not read decides nothing about the change: the run stops, and every change
+                // stays held, rather than one being dropped for what this node failed to read.
+                Err(error) if error.kind == ErrorKind::Internal => {
+                    let why = error.message.clone();
+                    unreadable = Some(error);
+                    return Err(why);
+                }
                 Err(error) => run.dropped.push((one.clone(), error.message)),
             }
         }
@@ -568,6 +617,9 @@ fn run_signatures(node: &Node, current: &SignedOrg, held: &[PendingRootChange]) 
         node.root_keys()
             .with_signer(org, &key, &purpose_of(&current.body, held), &mut work)
     };
+    if let Some(error) = unreadable {
+        return Err(error);
+    }
     answer.map_err(|why| {
         Error::new(
             ErrorKind::Forbidden,
@@ -589,8 +641,13 @@ fn next_body(
 ) -> Result<(agency_proto::OrgDefinition, Option<String>)> {
     match &held.change {
         RootChange::Join { request } => {
-            let record = crate::invites::held_invite(node, &request.body)
+            let record = crate::invites::held_invite(node, &request.body)?
                 .ok_or_else(|| Error::bad_request("its invite is no longer held for it"))?;
+            // The owner withdrew the invite after the join was held: the join is refused, as the owner's own refusal
+            // would, and signs nothing. The invite stays withdrawn.
+            if record.withdrawn {
+                return Err(Error::bad_request("its invite was withdrawn"));
+            }
             crate::invites::joined_body(node, doc, &request.body, &record).map(|body| (body, None))
         }
         RootChange::Device { change } => {
@@ -611,6 +668,9 @@ fn next_body(
             crate::seats::host_in(&mut body, org, seat, device.as_ref().clone())?;
             crate::capabilities::check_before_signing(node, &doc.body, &body)?;
             Ok((body, Some(address)))
+        }
+        RootChange::Unit { held, .. } => {
+            crate::unit_versions::held_body(node, doc, held).map(|body| (body, None))
         }
         RootChange::Owner(change) => change.next_body(node, doc).map(|body| (body, None)),
     }

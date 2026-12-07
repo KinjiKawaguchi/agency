@@ -114,7 +114,7 @@ fn funding(node: &Node) -> Vec<Funding> {
     funded.collect()
 }
 
-pub fn me(node: &Node) -> Me {
+pub fn me(node: &Node) -> Result<Me> {
     let config = node.config();
     let fingerprint = node.key().public().fingerprint();
     let account = AccountRef {
@@ -122,42 +122,54 @@ pub fn me(node: &Node) -> Me {
         label: config.account.label.clone(),
         fingerprint,
     };
-    let orgs = node.store().orgs().into_iter().filter_map(|doc| {
-        let person = doc.body.member(&config.account.id)?.clone();
-        let teams = doc
-            .body
-            .teams()
-            .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
-            .collect();
-        Some(OrgRef {
-            id: doc.body.org.clone(),
-            label: doc.body.label.clone(),
-            is_root: is_root(node, &doc),
-            teams,
-            recovery: started_recovery(node, &doc),
-            recovery_key: Some(crate::recovery_key_state::state(node, &doc)),
-        })
-    });
-    Me {
+    let mut orgs = vec![];
+    for doc in node.store().read_orgs()? {
+        if let Some(org) = org_ref(node, &config.account.id, &doc)? {
+            orgs.push(org);
+        }
+    }
+    Ok(Me {
         account,
-        orgs: orgs.collect(),
+        orgs,
         funding: funding(node),
         hides_titles: is_hiding_titles(node),
         node_id: agency_proto::client::node_id(&config.url),
         home_nodes: None,
         root_changes: None,
         guest: None,
-    }
+    })
+}
+
+/// The org as the account `account` is in it, if it is a member of it.
+fn org_ref(node: &Node, account: &Id, doc: &SignedOrg) -> Result<Option<OrgRef>> {
+    let Some(person) = doc.body.member(account).cloned() else {
+        return Ok(None);
+    };
+    let teams = doc
+        .body
+        .teams()
+        .map(|place| owner_team_ref(node, &doc.body.org, &place, &person))
+        .collect();
+    Ok(Some(OrgRef {
+        id: doc.body.org.clone(),
+        label: doc.body.label.clone(),
+        is_root: is_root(node, doc),
+        teams,
+        recovery: started_recovery(node, doc)?,
+        recovery_key: Some(crate::recovery_key_state::state(node, doc)?),
+    }))
 }
 
 /// The recovery of `doc` that waits, if one does.
-fn started_recovery(node: &Node, doc: &SignedOrg) -> Option<StartedRecovery> {
-    let pending = doc.body.root.pending.as_ref()?;
-    Some(StartedRecovery {
-        takes_effect_at: crate::orgs::recovery_takes_effect(node, doc).map(clock::format),
+fn started_recovery(node: &Node, doc: &SignedOrg) -> Result<Option<StartedRecovery>> {
+    let Some(pending) = doc.body.root.pending.as_ref() else {
+        return Ok(None);
+    };
+    Ok(Some(StartedRecovery {
+        takes_effect_at: crate::orgs::recovery_takes_effect(node, doc)?.map(clock::format),
         new_root_key: pending.public_key.as_ref().map(PublicKey::fingerprint),
         replaces_recovery_key: pending.recovery.is_some(),
-    })
+    }))
 }
 
 /// The current definition of an org the account belongs to.
@@ -205,15 +217,24 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         fetched_at,
         tried_at,
         error,
+        error_code,
         view,
         viewer,
         answers_for,
         agent_parties,
         person_parties,
+        is_not_found,
         ..
     } = replica;
     let Some(view) = view else {
         let why = error.unwrap_or_else(|| "not read yet".to_owned());
+        // The team's node answered that it runs no such team: an answer, which reading again does not change, so not a
+        // 503 that a client takes as "try again in a moment".
+        if is_not_found {
+            return Err(Error::not_found(format!(
+                "{org}/{team} is not running on the node the org names for it: {why}"
+            )));
+        }
         return Err(Error::new(
             ErrorKind::Unavailable,
             format!("no replica of {org}/{team} yet: {why}"),
@@ -230,6 +251,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         fetched_at: timestamp(fetched_at.as_deref()),
         tried_at,
         error,
+        error_code,
     };
     Ok(TeamSnapshot {
         relayed_for: remote_relayed_for(&doc.body, &answers_for, &node.account(), &view, &mine),
@@ -385,41 +407,41 @@ pub const DEFAULT_LOG_LIMIT: usize = 50;
 pub const MAX_LOG_LIMIT: usize = 200;
 
 /// The account's recent decisions in orgs it still belongs to, newest first, with where each one went.
-pub fn decision_log(node: &Node, limit: Option<usize>) -> DecisionLog {
+pub fn decision_log(node: &Node, limit: Option<usize>) -> Result<DecisionLog> {
     decision_log_of(node, &Caller::Owner, limit)
 }
 
 /// The caller's own recent decisions: the owner's, or a guest's, never one another's.
-pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> DecisionLog {
+pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> Result<DecisionLog> {
     let limit = limit.unwrap_or(DEFAULT_LOG_LIMIT).clamp(1, MAX_LOG_LIMIT);
     let (pending, refused) = (
-        node.store().pending_parcels(),
-        node.store().refused_parcels(),
+        node.store().pending_parcels()?,
+        node.store().refused_parcels()?,
     );
     // Read deep enough that the caller's own decisions fill the limit when others' are among them.
     let visible = node
         .store()
-        .recent_decisions(MAX_LOG_LIMIT)
+        .recent_decisions(MAX_LOG_LIMIT)?
         .into_iter()
         .filter(|record| record.is_by(&caller.account(node), &node.account()))
         .filter(|record| membership_of(node, caller, &record.org).is_ok())
         .take(limit);
-    DecisionLog {
+    Ok(DecisionLog {
         entries: visible
             .filter_map(|record| entry_of(record, &pending, &refused))
             .collect(),
-    }
+    })
 }
 
 /// One logged decision of the account, with where it is now. Not found for an id the log does not hold
 /// (it keeps the last 500), and for a decision in an org the account no longer belongs to.
 pub fn decision_entry(node: &Node, id: &str) -> Result<DecisionEntry> {
     let (pending, refused) = (
-        node.store().pending_parcels(),
-        node.store().refused_parcels(),
+        node.store().pending_parcels()?,
+        node.store().refused_parcels()?,
     );
     node.store()
-        .recent_decisions(usize::MAX)
+        .recent_decisions(usize::MAX)?
         .into_iter()
         .find(|record| {
             record.id.as_str() == id

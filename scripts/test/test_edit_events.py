@@ -41,6 +41,11 @@ def workflow(name: str) -> dict:
 
 def evaluate(expression: str, action: str | None, changes: dict | None = None, label: str | None = None) -> bool:
     """The `${{ }}` expression of a condition, for the part of the language these workflows use, against an event with this action, `changes` and label."""
+    return bool(value_of(expression, action, changes, label))
+
+
+def value_of(expression: str, action: str | None, changes: dict | None = None, label: str | None = None) -> object:
+    """What the expression says, not only whether it is true (`a && '-edit' || ''` is a string)."""
     text = expression.strip()
     match = re.fullmatch(r'\$\{\{(.*)\}\}', text, re.S)
     text = (match.group(1) if match else text).strip()
@@ -51,7 +56,7 @@ def evaluate(expression: str, action: str | None, changes: dict | None = None, l
     text = text.replace('always()', 'True')
     # `changed` is true for a property that is there, even an empty object, and false for one that is absent (null).
     namespace = {'action': action, 'label_name': label, 'changed': lambda key: key in (changes or {}), 'starts_with': lambda value, prefix: (value or '').startswith(prefix)}
-    return bool(eval(text, {'__builtins__': {}}, namespace))  # noqa: S307 - a condition of this repository's own workflow, with no builtins
+    return eval(text, {'__builtins__': {}}, namespace)  # noqa: S307 - a condition of this repository's own workflow, with no builtins
 
 
 PLAIN = "github.event.action == 'edited' && !github.event.changes.base"
@@ -75,12 +80,20 @@ class PrYmlEdits(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(self.runs_checks('edited', changes))
 
-    def test_only_a_plain_edit_waits_for_the_run_in_flight_and_every_other_event_cancels_it(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, cancels in (('synchronize', None, True), ('opened', None, True), ('reopened', None, True), (None, None, True), ('edited', {'base': {}}, True),
-                                         ('edited', {'body': {}}, False), ('edited', {'title': {}}, False)):
+    def test_only_a_plain_edit_has_a_group_of_its_own_so_that_it_never_takes_the_place_of_a_push_that_waits(self) -> None:
+        group = self.document['concurrency']['group']
+        suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
+        self.assertTrue(group.startswith('pr-${{ github.event.pull_request.number || github.ref }}'))
+        for action, changes, own in (('synchronize', None, False), ('opened', None, False), ('reopened', None, False), (None, None, False), ('edited', {'base': {}}, False),
+                                     ('edited', {'body': {}}, True), ('edited', {'title': {}}, True)):
             with self.subTest(action=action, changes=changes):
-                self.assertEqual(evaluate(expression, action, changes), cancels)
+                self.assertEqual(value_of(suffix, action, changes), '-edit' if own else '')
+
+    def test_every_event_cancels_the_run_before_it_in_its_group(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+
+    def test_a_plain_edit_may_wait_for_the_run_it_follows_as_long_as_the_wait_is_and_a_judging_run_takes_seconds(self) -> None:
+        self.assertEqual(self.jobs['pr-result']['timeout-minutes'] * 60 > RESULT.WAIT_SECONDS, True)
 
     def test_the_areas_follow_changes_and_pr_result_is_never_skipped(self) -> None:
         for name, job in self.jobs.items():
@@ -104,7 +117,7 @@ class PrYmlEdits(unittest.TestCase):
         self.assertEqual(follow['env']['HEAD_SHA'], '${{ github.event.pull_request.head.sha }}')
         self.assertEqual(follow['env']['RUN_ID'], '${{ github.run_id }}')
         self.assertNotIn('CHECK', follow['env'], 'the default check is pr-result')
-        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read'})
+        self.assertEqual(self.jobs['pr-result']['permissions'], {'contents': 'read', 'actions': 'read', 'checks': 'read', 'pull-requests': 'read'})
 
     def test_the_script_that_follows_is_the_default_branchs_and_not_the_pull_requests(self) -> None:
         checkout = self.jobs['pr-result']['steps'][0]
@@ -138,11 +151,24 @@ class PrChangesEdits(unittest.TestCase):
                 self.assertTrue(evaluate(self.follows['if'], action, changes, label))
         self.assertFalse(evaluate(self.follows['if'], 'labeled', None, 'area:web'))
 
-    def test_only_an_event_the_report_reads_cancels_the_report_in_flight(self) -> None:
-        expression = self.document['concurrency']['cancel-in-progress']
-        for action, changes, label in (('synchronize', None, None), ('labeled', None, 'area:node'), ('edited', {'title': {}}, None), ('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('unlabeled', None, 'area:ci')):
+    def test_only_an_event_the_report_does_not_read_has_a_group_of_its_own_so_that_it_never_takes_the_place_of_a_push_that_waits(self) -> None:
+        group = self.document['concurrency']['group']
+        suffix = re.findall(r'\$\{\{(.*?)\}\}', group)[-1]
+        self.assertTrue(group.startswith('pr-changes-${{ github.event.pull_request.number }}'))
+        for action, changes, label in (('synchronize', None, None), ('opened', None, None), ('reopened', None, None), ('edited', {'title': {}}, None), ('edited', {'base': {}}, None),
+                                       ('labeled', None, 'area:node'), ('unlabeled', None, 'area:web')):
             with self.subTest(action=action, changes=changes, label=label):
-                self.assertEqual(evaluate(expression, action, changes, label), self.runs_report(action, changes, label))
+                self.assertEqual(value_of(suffix, action, changes, label), '')
+        for action, changes, label in (('edited', {'body': {}}, None), ('labeled', None, 'merge-ready'), ('unlabeled', None, 'hold'), ('labeled', None, 'areas')):
+            with self.subTest(action=action, changes=changes, label=label):
+                self.assertEqual(value_of(suffix, action, changes, label), '-edit')
+                self.assertFalse(self.runs_report(action, changes, label), 'the events with a group of their own are the ones that follow the earlier result')
+
+    def test_every_event_cancels_the_run_before_it_in_its_group(self) -> None:
+        self.assertIs(self.document['concurrency']['cancel-in-progress'], True)
+
+    def test_a_mirror_may_wait_for_the_run_it_follows_as_long_as_the_wait_is(self) -> None:
+        self.assertGreater(self.document['jobs']['pr-changes']['timeout-minutes'] * 60, RESULT.WAIT_SECONDS)
 
     def test_the_test_of_the_report_is_not_run_for_an_event_it_does_not_follow_and_the_job_has_the_read_it_needs(self) -> None:
         self.assertEqual(self.steps['Test the report']['if'], '${{ !(%s) }}' % evaluate_text(self.follows['if']))

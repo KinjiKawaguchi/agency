@@ -74,6 +74,7 @@ extension Ja {
         /// What happened to a decision the node received and refused for good, above the reason as the node gave it.
         public static let decidedRefused = "ノードが決定を受け付けませんでした。"
         public static let discardNote = "破棄すると、書いた内容つきでリクエストが一覧に戻ります。"
+        public static let decidedExpired = "署名から 7 日を過ぎています。破棄して、もう一度決めてください。"
         public static let decidedSignInEnded = "サインインが切れています。サインインし直すと、この決定を送ります。"
 
         // The posts

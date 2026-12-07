@@ -201,12 +201,9 @@ async fn a_manifest_that_names_another_root_key_fails() {
 #[tokio::test]
 async fn no_file_holds_a_key() {
     // A seeded node, whose root key is the one a mutant can name again: it is alice's org's root, the key that
-    // matters most. The port is outside what the system hands out, and no other test in this file uses it.
+    // matters most.
     let (runtime, memory) = common::memory_runtime();
-    let alice = common::alice_on(
-        common::seeded_node("alice", runtime, 7, 7741).await,
-        &memory,
-    );
+    let alice = common::alice_on(common::seeded_node("alice", runtime, 7).await, &memory);
     let (alice, device_key, _bob) = filled(alice).await;
     let (_dir, to) = exported(&alice);
     let account_key = std::fs::read_to_string(alice.data_dir().join("account.key")).unwrap();
@@ -226,6 +223,19 @@ async fn no_file_holds_a_key() {
             );
         }
     }
+}
+
+#[tokio::test]
+async fn an_export_of_a_decision_log_that_cannot_be_read_fails_and_writes_nothing() {
+    let (alice, _) = alice_with_records().await;
+    std::fs::write(alice.data_dir().join("decisions.json"), "{ not a log").unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let to = dir.path().join("export");
+
+    let error = export_to(&alice.node, &id("acme"), &to).unwrap_err().to_string();
+
+    assert!(error.contains("decisions.json"), "{error}");
+    assert!(!to.exists(), "no export without its decisions");
 }
 
 #[tokio::test]
@@ -303,6 +313,23 @@ async fn a_history_with_a_version_missing_is_not_exported() {
     let error = export_to(&alice.node, &id("acme"), &dir.path().join("out")).unwrap_err();
     assert!(error.to_string().contains("a version missing"), "{error}");
     assert!(!dir.path().join("out").exists());
+}
+
+#[tokio::test]
+async fn a_history_with_a_version_that_cannot_be_read_is_not_exported_even_when_it_is_the_first() {
+    for version in [1, 2] {
+        let (alice, _) = alice_with_records().await;
+        let path = alice
+            .data_dir()
+            .join(format!("orgs/acme.history/{version:06}.json"));
+        std::fs::write(&path, "{ not a version").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+
+        let error = export_to(&alice.node, &id("acme"), &dir.path().join("out")).unwrap_err();
+
+        assert!(error.to_string().contains("could not be read"), "{version}: {error}");
+        assert!(!dir.path().join("out").exists(), "{version}");
+    }
 }
 
 #[tokio::test]

@@ -18,8 +18,10 @@ final class NativeSession {
     let keyProtection: KeyProtection
     /// This device's key is stored and cannot be used now: the whole app says so, and nothing is decided or signed meanwhile.
     let keyUnusable: KeyProblem?
-    /// Set when a key that took the passcode was in use and the Keychain has none now: nothing was made, and the person chooses.
+    /// Set when a key was in use and the Keychain has none now: nothing was made, and the person chooses.
     let keyGone: KeyGone?
+    /// Moves a key made to take the biometry alone to one that takes the passcode; `nil` for any other key.
+    let keyMover: KeyMover?
     /// The devices screen's state; `nil` when this phone has no key.
     let devices: DevicesStore?
     /// Whether APNs takes the notices the node sends this phone, read from the node's list of the owner's tokens.
@@ -40,16 +42,15 @@ final class NativeSession {
     /// Whether the home node took the kinds of push the owner chose; `false` for a node that sends requests only.
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
     private(set) var nodeSendsPushKinds: Bool?
-    /// The funding sources and each team's token use, read from the same client.
-    let costs: CostsStore
-    /// How fast each team ships, and where its effort goes, read from the same client.
-    let evaluation: EvaluationStore
+    /// The subscriptions the home node runs on, for the home node's page of the settings.
+    let nodeSubscriptions: NodeSubscriptionsStore
+    /// How fast the home node answers, for the settings' row of the node's speed.
+    let nodeSpeed: NodeSpeedStore
     /// The org chart: every org under the account, as the tree of units draws it, with what each team's view says its members are doing.
     let orgChart: OrgChartStore
-    /// The owner's numbers for what each org measures: offered only when the node lets the owner read them.
-    let outcomes: OutcomesStore
-    /// The owner's screen of all the work: read from the node at each refresh, and nothing of it kept on the device.
-    let tickets: TicketsStore
+    /// What the page of a unit draws its tabs from: the owner's tickets (read from the node at each refresh, and nothing of them kept on the device), the owner's numbers for what each
+    /// org measures (offered only when the node lets the owner read them), and the unit budgets.
+    let unitPage: UnitPageKit
     /// The agents the owner may talk to, read from the same client; offered only once the node has let the owner read them.
     let talk: TalkStore
     /// The messages to agents signed on this phone that the node has not taken yet.
@@ -62,6 +63,8 @@ final class NativeSession {
     let voice = VoiceSettingsStore(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
+    /// What MetricKit says of this app's crashes and hangs, kept until this home node has taken it, and sent to it alone.
+    let diagnostics: DiagnosticReporter
     /// What is new since the last read, as banners.
     let news: NewsStore
     /// What the widgets show, written after the desk is read.
@@ -107,12 +110,17 @@ final class NativeSession {
         pairing = signer.map { PairingStore(client: client, key: $0.publicKey, label: deviceLabel, custody: $0.custody) }
         // The decisions kept on this phone until the node has taken them: a device that signed one is not removed while it waits.
         let outbox = DecisionOutbox(storage: FileOutboxStorage(host: homeNode.host), submitter: client)
-        devices = signer.map { signer in
-            let sender = DeviceChangeSender(poster: client, signer: signer)
-            return DevicesStore(
-                source: client, adder: sender, ownKey: signer.publicKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
-            )
+        let sender = signer.map { DeviceChangeSender(poster: client, signer: $0) }
+        // A key of the kind made now, with the handle of a key that took the biometry alone still kept: the node's row of that one is named as this app's earlier key.
+        let earlierKey = signer != nil && protection.kind != .biometryAlone ? SecureEnclaveSigner.earlierPublicKey(host: homeNode.host) : nil
+        devices = signer.flatMap { signer in
+            sender.map { sender in
+                DevicesStore(
+                    source: client, adder: sender, ownKey: signer.publicKey, isKeyInHardware: signer.ownCustody?.word == .hardware, earlierKey: earlierKey, remover: sender, keptDecisions: { outbox.keptDecisions(signedBy: $0) }
+                )
+            }
         }
+        keyMover = Self.mover(signer: signer, sender: sender, protection: protection, homeNode: homeNode, client: client, label: deviceLabel, outbox: outbox)
         let ownToken = ownPushToken
         pushDelivery = PushDeliveryStore(source: client, ownToken: { ownToken.value })
         // The screens read the account and every team through one shared cache, so the app asks the node once
@@ -137,12 +145,19 @@ final class NativeSession {
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
-        costs = CostsStore(source: cached)
-        evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
+        diagnostics = DiagnosticReporter(
+            sender: client, storage: DiagnosticFiles.storage(host: homeNode.host), client: DiagnosticDevice.client, deviceClass: DiagnosticDevice.deviceClass,
+            standing: { [desk] in desk.standing }
+        )
+        nodeSubscriptions = NodeSubscriptionsStore(source: client)
+        nodeSpeed = NodeSpeedStore(source: client)
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
-        outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
-        tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox)
-        talk = TalkStore(source: client)
+        unitPage = UnitPageKit(
+            tickets: TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client)),
+            outcomes: OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client)),
+            budgets: UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client))
+        )
+        talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
         messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
         talkDrafts = TalkDraftDefaults(host: homeNode.host)
@@ -157,6 +172,18 @@ final class NativeSession {
         widgets = WidgetPublisher(
             host: homeNode.host, preferences: WidgetPreferencesStore(storage: WidgetDefaultsStorage(host: homeNode.host)),
             sink: WidgetAppGroupSink()
+        )
+    }
+
+    /// The mover of the key in use, when it is one made to take the biometry alone: the passcode kind needs none, and with no key there is nothing to move.
+    private static func mover(
+        signer: (any DeviceSigner)?, sender: DeviceChangeSender?, protection: KeyProtection, homeNode: HomeNodeURL, client: NodeClient, label: String, outbox: DecisionOutbox
+    ) -> KeyMover? {
+        guard let signer, let sender, protection.kind == .biometryAlone else { return nil }
+        let earlierID = signer.publicKey.fingerprint.deviceID
+        return KeyMover(
+            host: homeNode.host, vault: SecureEnclaveVault(), node: client, adder: sender, remover: sender, label: label, earlier: signer.publicKey,
+            keptDecisions: { outbox.keptDecisions(signedBy: earlierID) }
         )
     }
 
@@ -187,8 +214,6 @@ final class NativeSession {
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
             guard !desk.standing.isGuest else { break }
-            await costs.refresh()
-            await evaluation.refresh()
             await orgChart.refresh()
             await talk.refresh()
         case .canceled:

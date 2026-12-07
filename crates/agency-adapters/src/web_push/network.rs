@@ -2,57 +2,28 @@
 //! again when a message is sent; this checks the addresses the name resolves to when connecting, so that a
 //! name that later points inside the machine's network (DNS rebinding) is refused too.
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
-/// Whether an address is one on the public internet: not this machine, not a private, shared, link-local,
-/// documentation, multicast, or reserved range.
-pub fn is_public(address: IpAddr) -> bool {
-    match address {
-        IpAddr::V4(v4) => is_public_v4(v4),
-        IpAddr::V6(v6) => is_public_v6(v6),
+use crate::public_address::{public_addresses, Lookup};
+
+/// Resolves a name with `lookup` and refuses it when any address it got is not public (`public_address`, the rule
+/// of `checked_url` too), or when it got none.
+pub struct PublicOnly {
+    lookup: Lookup,
+}
+
+impl PublicOnly {
+    pub fn new(lookup: Lookup) -> Self {
+        Self { lookup }
     }
 }
 
-fn is_public_v4(address: Ipv4Addr) -> bool {
-    let [a, b, c, _] = address.octets();
-    let is_shared = a == 100 && (64..128).contains(&b);
-    let is_benchmark = a == 198 && (18..20).contains(&b);
-    let is_protocol = a == 192 && b == 0 && c == 0;
-    !(address.is_unspecified()
-        || address.is_loopback()
-        || address.is_private()
-        || address.is_link_local()
-        || address.is_broadcast()
-        || address.is_documentation()
-        || address.is_multicast()
-        || a == 0
-        || a >= 240
-        || is_shared
-        || is_benchmark
-        || is_protocol)
-}
-
-/// Only global unicast (`2000::/3`), without the documentation range and the 6to4 range that embeds an
-/// IPv4 address. An IPv4-mapped address is not in `2000::/3`, so it is refused.
-fn is_public_v6(address: Ipv6Addr) -> bool {
-    let segments = address.segments();
-    let is_global = segments[0] & 0xe000 == 0x2000;
-    let is_documentation = segments[0] == 0x2001 && segments[1] == 0x0db8;
-    let is_6to4 = segments[0] == 0x2002;
-    is_global && !is_documentation && !is_6to4
-}
-
-/// Resolves a name with the system resolver and keeps only its public addresses; a name with none fails.
-pub struct PublicOnly;
-
 impl Resolve for PublicOnly {
     fn resolve(&self, name: Name) -> Resolving {
+        let lookup = self.lookup.clone();
         Box::pin(async move {
-            let found = tokio::net::lookup_host((name.as_str(), 0)).await?;
-            let public: Vec<SocketAddr> = found.filter(|one| is_public(one.ip())).collect();
-            if public.is_empty() {
-                return Err("the name does not resolve to a public address".into());
-            }
+            let public = public_addresses(&lookup, name.as_str().to_owned(), 0)
+                .await
+                .map_err(|_| "the name does not resolve to public addresses only")?;
             let addresses: Addrs = Box::new(public.into_iter());
             Ok(addresses)
         })
@@ -62,57 +33,58 @@ impl Resolve for PublicOnly {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::public_address::system_lookup;
+    use std::net::SocketAddr;
+    use std::sync::Arc;
 
-    fn public(text: &str) -> bool {
-        is_public(text.parse().unwrap())
+    /// A resolver that gives `answer` in one answer.
+    fn answering(answer: &[&str]) -> PublicOnly {
+        let answer: Vec<SocketAddr> = answer
+            .iter()
+            .map(|address| SocketAddr::new(address.parse().unwrap(), 0))
+            .collect();
+        PublicOnly::new(Arc::new(move |_host, _port| {
+            let answer = answer.clone();
+            Box::pin(async move { Ok(answer) })
+        }))
     }
 
-    #[test]
-    fn only_addresses_on_the_public_internet_are_public() {
-        for refused in [
-            "127.0.0.1",
-            "10.1.2.3",
-            "172.16.0.1",
-            "172.31.255.255",
-            "192.168.1.1",
-            "169.254.169.254",
-            "0.0.0.0",
-            "100.64.0.1",
-            "100.127.255.255",
-            "198.18.0.1",
-            "192.0.0.1",
-            "224.0.0.1",
-            "255.255.255.255",
-            "240.0.0.1",
-            "192.0.2.1",
-            "::1",
-            "::",
-            "fe80::1",
-            "fc00::1",
-            "fd12::1",
-            "::ffff:127.0.0.1",
-            "::ffff:10.0.0.1",
-            "2001:db8::1",
-            "2002:7f00:1::1",
-            "ff02::1",
-        ] {
-            assert!(!public(refused), "{refused} is not public");
-        }
-        for accepted in [
-            "8.8.8.8",
-            "142.250.1.1",
-            "172.32.0.1",
-            "100.128.0.1",
-            "2a00:1450::1",
-            "2606:4700::1",
-        ] {
-            assert!(public(accepted), "{accepted} is public");
-        }
+    async fn resolved(resolver: &PublicOnly) -> Result<Vec<SocketAddr>, String> {
+        resolver
+            .resolve("push.example".parse().unwrap())
+            .await
+            .map(Iterator::collect)
+            .map_err(|error| error.to_string())
     }
 
     #[tokio::test]
     async fn a_name_that_resolves_only_inside_the_machine_is_refused() {
-        let outcome = PublicOnly.resolve("localhost".parse().unwrap()).await;
+        let outcome = PublicOnly::new(system_lookup())
+            .resolve("localhost".parse().unwrap())
+            .await;
         assert!(outcome.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_name_is_refused_when_any_address_of_one_answer_is_not_public_first_or_last() {
+        for answer in [
+            ["8.8.8.8", "127.0.0.1"],
+            ["127.0.0.1", "8.8.8.8"],
+            ["2a00:1450::1", "::1"],
+            ["8.8.8.8", "2001::1"],
+        ] {
+            assert!(resolved(&answering(&answer)).await.is_err(), "{answer:?}");
+        }
+        assert!(resolved(&answering(&[])).await.is_err(), "no address");
+        assert_eq!(
+            resolved(&answering(&["8.8.8.8", "2a00:1450::1"]))
+                .await
+                .unwrap(),
+            [
+                "8.8.8.8:0".parse::<SocketAddr>().unwrap(),
+                "[2a00:1450::1]:0".parse().unwrap()
+            ],
+            "an answer of public addresses only is kept whole"
+        );
     }
 }

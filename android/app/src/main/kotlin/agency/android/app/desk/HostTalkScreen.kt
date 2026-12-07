@@ -1,6 +1,7 @@
 package agency.android.app.desk
 
 import agency.android.app.R
+import agency.android.client.reading.Reading
 import agency.android.talk.TalkWorkspace
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -28,11 +29,19 @@ internal fun HostTalkScreen(state: HostTalkState, model: HostModel, interactive:
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
+    val host by model.state.collectAsState()
     val client = state.client
     if (client != null) TalkWorkspace(client, state.selected, model.talk::select, model.talk::deny, modifier,
-        active = resumed && LocalWindowInfo.current.isWindowFocused && interactive, refresh = state.refresh, readMarks = state.readMarks)
+        active = resumed && LocalWindowInfo.current.isWindowFocused && interactive, refresh = state.refresh, readMarks = state.readMarks,
+        writing = { conversation, agent, read -> host.messages?.let {
+            agency.android.app.talk.host.hostMessageWriting(it, conversation, agent, interactive,
+                { it.refresh(); read(); model.refreshTalk() }, { model.talk.hide(); model.selectOrg(conversation.org) },
+                visible = { model.talk.state.value.let { now -> now.visible && now.client === client &&
+                    now.selected == conversation.key } && model.state.value.messages === it &&
+                    model.departure.state.value == null }, onNavigation = model.talk::onNavigation)
+        } }, reads = model.talk.io)
     else Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.session == Reading.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.problem?.let {
             ProblemText(it)
             TextButton(onClick = model::openTalk, enabled = interactive) { Text(stringResource(R.string.read_again)) }

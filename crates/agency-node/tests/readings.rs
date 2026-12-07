@@ -324,7 +324,6 @@ async fn when_two_passes_wrote_the_same_epic_the_first_line_counts() {
     let lines = [
         r#"{"team":"app","epic":"app#10","shippedAt":"2026-10-20T10:00:00Z"}"#,
         r#"{"team":"app","epic":"app#10","shippedAt":"2026-11-02T10:00:00Z"}"#,
-        "not a record",
     ];
     std::fs::create_dir_all(alice.data_dir().join("outcomes")).unwrap();
     std::fs::write(ledger(&alice), lines.join("\n") + "\n").unwrap();
@@ -334,4 +333,46 @@ async fn when_two_passes_wrote_the_same_epic_the_first_line_counts() {
         answer.readings[0].shipped_on.as_ref().unwrap().as_str(),
         "2026-10-20"
     );
+}
+
+fn says_the_ledger_could_not_be_read(words: &str) {
+    assert!(words.contains("acme.ships.jsonl of this node could not be read"), "{words}");
+    assert!(words.contains("line 2"), "{words}");
+    assert!(!words.contains("not a record"), "what a line holds is not in it: {words}");
+}
+
+#[tokio::test]
+async fn a_ledger_that_cannot_be_read_stops_the_readings_and_nothing_is_written_over_it() {
+    let (alice, memory) = node_aiming(&["app#10"]).await;
+    enter_the_numbers(&alice).await;
+    let lines = [
+        r#"{"team":"app","epic":"app#10","shippedAt":"2026-10-20T10:00:00Z"}"#,
+        "not a record",
+    ];
+    std::fs::create_dir_all(alice.data_dir().join("outcomes")).unwrap();
+    std::fs::write(ledger(&alice), lines.join("\n") + "\n").unwrap();
+    set_epics(&memory, vec![epic("app#10", 3, Some("2026-11-02T10:00:00Z"))]);
+    let before = std::fs::read_to_string(ledger(&alice)).unwrap();
+
+    let (status, answer) = body(get(&alice, READINGS).send().await.unwrap()).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    says_the_ledger_could_not_be_read(&answer.to_string());
+    let error = record_all(&alice.node).await.unwrap_err();
+    says_the_ledger_could_not_be_read(&error.message);
+    assert_eq!(
+        std::fs::read_to_string(ledger(&alice)).unwrap(),
+        before,
+        "an epic is not written down again as first seen now"
+    );
+}
+
+#[tokio::test]
+async fn numbers_that_cannot_be_read_stop_the_readings() {
+    let (alice, _) = node_aiming(&["app#10"]).await;
+    let file = alice.data_dir().join("outcomes").join("acme.jsonl");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "{ not a number\n").unwrap();
+    let (status, answer) = body(get(&alice, READINGS).send().await.unwrap()).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{answer}");
+    assert!(answer.to_string().contains("acme.jsonl of this node could not be read"), "{answer}");
 }

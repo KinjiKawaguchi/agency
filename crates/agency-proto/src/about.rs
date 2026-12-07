@@ -247,6 +247,7 @@ capabilities! {
     DeviceCustody "deviceCustody" SignedField r#"`people[].devices[].custody` in the org definition: where a device's key is kept (`hardware`, `browser`, `file`; see "Devices" in protocol.md). The root signs a version with it only when every node of the org lists it. A device without it counts as `file`."#;
     DeviceRename "deviceRename" Feature r#"A device change that renames one of the account's devices: the op `rename` with the device's id and the new label (see "Devices" in protocol.md). The root's node takes it like an add or a remove, and holds it for the root's presence when the device is kept better than the key that signs it. A client shows the rename action only when the node lists it."#;
     Effort "effort" Feature r#"Where a team's tokens went, by work type: `GET /api/orgs/<org>/effort` and `GET /fed/v1/teams/<org>/<team>/effort`."#;
+    FirstDeviceApproval "firstDeviceApproval" Feature r#"A person's first device in an org approved from a hardware device they have in another org whose root key is on the same node: `POST /api/devices/first`, which the home node checks and then signs with the account key, as `agency device-add` does (see "A first device, from another org's device" under "Devices" in protocol.md). A client offers it only toward a node that lists it, and only from a device whose key is kept in hardware."#;
     FundingForecast "fundingForecast" Feature r#"The owner's forecast of where each of this node's funding sources is going: `GET /api/funding/forecast` (see "Funding forecast" in protocol.md). `agency mcp --reads-numbers` refuses to start toward a node that does not list it."#;
     FundingReads "fundingReads" Feature r#"A node's funding for the accounts its owner lists in `federation.fundingReaders`: `GET /fed/v1/orgs/<org>/funding` (see "Funding" in protocol.md). A home node asks only the nodes that list it."#;
     History "history" Feature r#"An org's change history for the node's owner: `GET /api/orgs/<org>/history`, the entries of `agency audit --json`."#;
@@ -263,18 +264,22 @@ capabilities! {
     OrgRecovery "orgRecovery" SignedField r#"`root.recovery` and `root.pending`: the org's recovery key, and a recovery that was started and waits."#;
     OrgSeats "orgSeats" SignedField r#"`seats`: places in the org that no one has taken yet (see Seat in the glossary), and the seats a member took: `people[].formerly` and `people[].askAbout`."#;
     Outcomes "outcomes" Feature r#"The owner's numbers and the readings of them."#;
+    Plugins "plugins" Feature r#"The owner's plugins: the list of what `config.json` makes available, the switches, the attachments to units, the panels of a unit and the marks of an org (`GET /api/plugins`, `POST /api/plugins/<plugin>/on|off`, `PUT`/`DELETE /api/orgs/<org>/units/<unit>/plugins/<plugin>`, `GET /api/orgs/<org>/units/<unit>/plugins`, `GET /api/orgs/<org>/plugins`; see "Plugins" in protocol.md). A client offers the plugin row and the panels only toward a node that lists it: from one that does not there is no row, which is not the empty list. The org tree marks a unit by an attachment's `marked` alone, never by its `broken` count: an attachment without `marked` (no node that lists `plugins` answers one, but a reader keeps to this) marks nothing, since a mark is the owner's choice."#;
     Prioritize "prioritize" Feature r#"A decision that sets a ticket's priority: the envelope kind `prioritize`, applied by the team's node for the team's owner through the runtime's `prioritize` op (see "Setting a ticket's priority" in protocol.md). A client signs one only toward a node that lists it: its home node, and for a team on another node that node, which the home node answers for the client (it gives that team's tickets without `prioritizeWith` and names the team in `prioritizeUnavailable` of the tickets answer, while the team's node was read lately without the capability). A node does not keep one for a team on a node that lacks it."#;
     ProjectProgress "projectProgress" Feature r#"How far each project moved in the last 24 hours, in five windows, for the node's owner: `GET /api/orgs/<org>/progress/projects` (see "Progress by project" in protocol.md)."#;
     PushDevice "pushDevice" Feature r#"`device` in a push registration (an APNs token or a Web Push subscription), and a registration dropped with the device it names."#;
     ReadAudience "readAudience" Feature r#"A signed read that names the node it is made for: the `x-agency-audience` header and the `agency/v2/read` signed text (see "Signed reads" in protocol.md)."#;
     RichRequests "richRequests" Feature r#"`explanation` on a request: a summary, the background and typed parts that the apps draw (see "Rich requests" in protocol.md). The node keeps and serves it with the team's view; a client that does not list it shows `context`, which holds the same content as plain text. A part type added later, such as `mock`, needs no capability of its own: a node or an app that does not know it leaves the part out and keeps the rest, and its words are in `context`."#;
     SignOut "signOut" Feature r#"`signOut` in `GET /api/about`: where a person signs out of the node's host name, by the sign-in the node is set up with (Cloudflare Access's `/cdn-cgi/access/logout`, or the gateway's sign-out that `oidc.signOutUrl` names), and absent when it has none (see "Discovery" in protocol.md). A client draws a sign-out only where the node says one; toward a node that does not list it, it cannot tell, and draws Access's path as before."#;
+    TalkCustodyChanges "talkCustodyChanges" Feature r#"The owner's app says which devices may write to a team's agents (`units[].team.talk`): `POST /api/orgs/<org>/teams/<team>/talk-custody`, which the root's node holds for `agency root-sign` as it does a target, and always when it lets browsers write (see "Who may write, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `teamTalkCustody` of every node of the org."#;
     TargetChanges "targetChanges" Feature r#"The owner's app sets, changes or takes out a unit's target (`units[].targets`): `POST /api/orgs/<org>/units/<unit>/targets` and `POST …/targets/clear`, which the root's node holds for `agency root-sign` as it does an aim (see "A target, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; an older node answers 404. It is apart from `unitTargets`, which says that every node of the org reads targets in a version."#;
     TeamNodeNotices "teamNodeNotices" Feature r#"The push kind `teamNode`: a team's node that has not answered the owner's node for 24 hours, and the same node answering again (see "Push notifications" in protocol.md). A client registers `teamNode` in `events` only toward a node that lists it; an older node refuses it in `events` (400)."#;
+    TeamTalkCustody "teamTalkCustody" SignedField r#"`units[].team.talk.custody`: which devices may write to a team's agents, `["hardware"]` or `["hardware", "browser"]`, set by the root key alone and read by the team's node and its harness (see "Who may write to a team's agents" in protocol.md). The root's node sets it only when every node of the org lists it."#;
     Tickets "tickets" Feature r#"A team's tickets, for the owner's screen of all the work: `GET /api/orgs/<org>/tickets` and `GET /fed/v1/teams/<org>/<team>/tickets` (see "Tickets" in protocol.md). A node reads a team on another node only from a node that lists it."#;
     UnitBudgetChanges "unitBudgetChanges" Feature r#"The owner's app sets, changes or takes away a unit's weekly budget (`units[].weeklyBudgetUsd`): `POST /api/orgs/<org>/units/<unit>/budget` and `POST …/budget/clear`, which the root's node holds for `agency root-sign` as it does a target (see "A unit's budget, from the owner's client" under "Pending root changes" in protocol.md). A client offers the action only toward a node that lists it; the signing also needs `unitBudgets` of every node of the org."#;
     UnitBudgets "unitBudgets" SignedField r#"`units[].weeklyBudgetUsd`: the weekly budget of a unit that has no plan, in an org written in units (see "Org definition" in protocol.md), and how this week stands against the budgets of the units: `GET /api/orgs/<org>/budget`. The root's node sets one only when every node of the org lists it."#;
     UnitKeys "unitKeys" SignedField r#"A unit's own key: `root.delegations` (a unit, the account of the person who holds its key, the key, and quotas of units and agents) and `root.sequencer`, the key the root's node marks a unit-signed version with; the version a unit's key signs for the changes below its unit (`unit` and `sequence` beside its signature), see "A unit's own key" in protocol.md. The root's node sets a delegation or the sequencer key only when every node of the org lists it."#;
+    UnitNotices "unitNotices" Feature r#"The push kind `unit`: a version of the org that an agent's unit key signed and the root's node took, told to the owner in words the node wrote from the difference (see "Push notifications" in protocol.md)."#;
     UnitShape "unitShape" SignedField r#"The org definition written in units: `shape`, `units`, `agents`, `head`, `people[].unit`, `people[].kind` and `seats[].unit`, and the version that moves an org to it (see "Org definition" in protocol.md)."#;
     UnitTargets "unitTargets" SignedField r#"`units[].targets`: a value that a KPI should reach by a date, set for a unit by the root key (see "A unit's targets" in protocol.md)."#;
     ViewUnchanged "viewUnchanged" Feature r#"A team's view read with a tag: the answer's `ETag`, and `304` with no body for a read whose `If-None-Match` is the tag of the answer (see "TeamView" in protocol.md). A reader sends the tag only to a node that lists it."#;
@@ -313,6 +318,13 @@ impl Capability {
         }
         if definition.units.iter().any(|unit| !unit.targets.is_empty()) {
             used.insert(Capability::UnitTargets);
+        }
+        if definition
+            .units
+            .iter()
+            .any(|unit| unit.team.as_ref().is_some_and(|team| team.talk.is_some()))
+        {
+            used.insert(Capability::TeamTalkCustody);
         }
         let root = &definition.root;
         let has_added = definition.units.iter().any(|one| one.added_by().is_some())
@@ -481,6 +493,8 @@ mod tests {
         ("units[].head", Capability::UnitShape),
         ("units[].team", Capability::UnitShape),
         ("units[].team.node", Capability::UnitShape),
+        ("units[].team.talk", Capability::TeamTalkCustody),
+        ("units[].team.talk.custody", Capability::TeamTalkCustody),
         ("units[].weeklyBudgetUsd", Capability::UnitBudgets),
         ("units[].plan", Capability::UnitShape),
         ("units[].plan.aims", Capability::UnitShape),
@@ -785,6 +799,11 @@ mod tests {
             "a definition with a target needs every node to read targets"
         );
         assert!(!used("orgInUnits").contains(&Capability::UnitTargets));
+        assert!(
+            used("orgWithTeamTalk").contains(&Capability::TeamTalkCustody),
+            "a team that says who may write to its agents needs every node to read it"
+        );
+        assert!(!used("orgInUnits").contains(&Capability::TeamTalkCustody));
         assert_eq!(
             used("orgWithOutcomes"),
             BTreeSet::from([

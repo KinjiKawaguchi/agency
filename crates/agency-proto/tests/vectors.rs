@@ -10,7 +10,7 @@ mod common;
 use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors};
 use common::device_vectors::*;
 use common::org_vectors::*;
-use common::plugin_vectors::{plugin_kept_key, plugin_vectors};
+use common::plugin_vectors::{plugin_kept_key, plugin_malformed_known_part, plugin_vectors};
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
 use common::weak_key_vectors::weak_keys_vectors;
@@ -120,11 +120,20 @@ fn vectors_match_testdata() {
         actual,
         [
             ("p256HighS", p256_high_s(&canonical_of(&comment).unwrap())),
+            (
+                "reasonCodes",
+                serde_json::json!(agency_proto::reason::ReasonCode::ALL),
+            ),
             ("agentUnitKeys", agent_unit_keys_vectors(&key, &org)),
             ("labelFold", label_fold_vectors()),
             ("plugins", plugin_vectors()),
             ("pluginKeptKey", plugin_kept_key()),
             ("deviceChangeRename", device_change_rename()),
+            ("pluginMalformedKnownPart", plugin_malformed_known_part()),
+            (
+                "orgWithTeamTalk",
+                org_with_team_talk(&key, &in_units_signed),
+            ),
         ],
     );
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/vectors.json");

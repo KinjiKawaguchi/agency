@@ -11,15 +11,15 @@ use crate::push::{
 use agency_proto::client::GuestRef;
 
 /// The guests that have a destination on this node: each once.
-fn with_destinations(node: &Node) -> Vec<GuestRef> {
+fn with_destinations(node: &Node) -> Result<Vec<GuestRef>> {
     let tokens = node
         .store()
-        .push_tokens()
+        .push_tokens()?
         .into_iter()
         .filter_map(|one| one.guest);
     let browsers = node
         .store()
-        .web_subscriptions()
+        .web_subscriptions()?
         .into_iter()
         .filter_map(|one| one.guest);
     let mut all: Vec<GuestRef> = vec![];
@@ -28,7 +28,7 @@ fn with_destinations(node: &Node) -> Vec<GuestRef> {
             all.push(guest);
         }
     }
-    all
+    Ok(all)
 }
 
 /// The requests that wait for the guest's member in the teams on this node, while it is still a guest
@@ -63,7 +63,7 @@ async fn notify_guest(
     let Some(requests) = waiting_for(node, guest, is_hidden).await else {
         return Ok(());
     };
-    let Some(mut notified) = node.store().guest_notified(guest) else {
+    let Some(mut notified) = node.store().guest_notified(guest)? else {
         let keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         return node.store().save_guest_notified(guest, &keys);
     };
@@ -104,7 +104,7 @@ fn keep_notified(node: &Node, guest: &GuestRef, notified: &[String]) -> Result<(
 pub(crate) async fn notify_guests(node: &Node, pass: &mut Pass) -> Result<()> {
     let is_hidden = is_hiding_titles(node);
     let mut first_failure = None;
-    for guest in with_destinations(node) {
+    for guest in with_destinations(node)? {
         if let Err(error) = notify_guest(node, &guest, is_hidden, pass).await {
             first_failure.get_or_insert(error);
         }

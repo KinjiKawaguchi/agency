@@ -13,7 +13,7 @@ function openWithTwoTeams(path: string) {
     const url = new URL(request.url, 'http://mock.local').pathname
     if (url === '/api/me') {
       const me = (await (await node.handle(request)).json()) as { orgs: Array<{ id: string; teams: Array<{ id: string; label: string }> }> }
-      return json({ ...me, orgs: me.orgs.map((org) => (org.id === 'acme' ? { ...org, teams: [...org.teams, { id: 'web', label: 'Web' }] } : org)) })
+      return json({ ...me, orgs: me.orgs.map((org) => (org.id === 'acme' ? { ...org, teams: [...org.teams, { ...org.teams[0], id: 'web', label: 'Web' }] } : org)) })
     }
     if (url === '/api/orgs/acme/teams/web/view') {
       const app = (await (await node.handle(new Request(request.url.replace('/teams/web/', '/teams/app/'), request))).json()) as { view: Record<string, unknown> }

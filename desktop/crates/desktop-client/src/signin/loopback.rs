@@ -5,6 +5,10 @@ use std::{
     fmt,
     io::{ErrorKind, Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -25,6 +29,24 @@ pub enum SignInError {
     Listener,
     /// No callback came within the wait.
     TimedOut,
+    /// The person cancelled the sign-in while it waited for the browser.
+    Cancelled,
+    /// The node could not be reached.
+    Unreachable,
+    /// The node does not sign the desktop app in (the loopback callback is off, or the node has no sign-in at all).
+    NotSetUp,
+    /// The node did not take the code: it is unknown, used, expired, or the verifier was not its own.
+    Refused,
+    /// The node limited the tries from this address.
+    TooManyTries,
+    /// The node answered with a redirect, which is never followed.
+    Redirected,
+    /// The node's answer was not the protocol's.
+    BadAnswer,
+    /// The system browser could not be opened.
+    Browser,
+    /// This computer has no secret store to keep the sign-in in, so there is no sign-in.
+    NoSecretStore,
 }
 
 impl fmt::Display for SignInError {
@@ -33,15 +55,44 @@ impl fmt::Display for SignInError {
             Self::Random => "The system gave no random bytes.",
             Self::Listener => "The sign-in listener could not be used.",
             Self::TimedOut => "The browser did not answer in time.",
+            Self::Cancelled => "The sign-in was cancelled.",
+            Self::Unreachable => "The node could not be reached.",
+            Self::NotSetUp => "This node does not sign the desktop app in.",
+            Self::Refused => "The node did not take the sign-in.",
+            Self::TooManyTries => "The node limited the tries; wait a minute.",
+            Self::Redirected => "The node redirected the sign-in.",
+            Self::BadAnswer => "The node's answer could not be read.",
+            Self::Browser => "The system browser could not be opened.",
+            Self::NoSecretStore => "This computer cannot keep the sign-in.",
         })
     }
 }
 
 impl std::error::Error for SignInError {}
 
+/// Asks a sign-in that waits for the browser to stop. It is cloned to whoever may ask; asking is final.
+#[derive(Clone, Debug, Default)]
+pub struct Cancel(Arc<AtomicBool>);
+
+impl Cancel {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
 /// The code the node handed over through the browser: worth nothing without the verifier, and never shown.
 #[derive(Clone, Eq, PartialEq)]
 pub struct Code(String);
+
+impl Code {
+    pub(crate) fn text(&self) -> &str {
+        &self.0
+    }
+}
 
 impl fmt::Debug for Code {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -70,12 +121,21 @@ impl Loopback {
             .map_err(|_| SignInError::Listener)
     }
 
-    /// Waits at most `wait` for `GET /callback?code=…&state=…` with this sign-in's state, answers it with `page`
+    /// Waits at most `wait`, or until `cancel` is asked, for `GET /callback?code=…&state=…` with this sign-in's state, answers it with `page`
     /// and gives its code. Another path, a wrong state or a malformed query is answered and the wait goes on. The
     /// listener is closed when this returns.
-    pub fn wait(self, state: &Secret, wait: Duration, page: &str) -> Result<Code, SignInError> {
+    pub fn wait(
+        self,
+        state: &Secret,
+        wait: Duration,
+        page: &str,
+        cancel: &Cancel,
+    ) -> Result<Code, SignInError> {
         let end = Instant::now() + wait;
         loop {
+            if cancel.is_cancelled() {
+                return Err(SignInError::Cancelled);
+            }
             match self.listener.accept() {
                 Ok((stream, _)) => {
                     if let Some(code) = answer(stream, state, page) {

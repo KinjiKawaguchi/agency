@@ -97,6 +97,21 @@ mutants() { # mutants <mode> [VAR=value...]: runs the script on a diff of one Ru
   status=$?
   set -e
 }
+# The diff is made with rename detection whatever the checkout's configuration says: a file that moved adds none of the lines it keeps.
+repo="$work/rename-repo"; rm -rf "$repo"; mkdir -p "$repo/src"
+printf '[workspace]\nmembers = ["src"]\n' > "$repo/Cargo.toml"
+printf 'fn a() {}\nfn b() {}\nfn c() {}\n' > "$repo/src/a.rs"
+git -C "$repo" init -q -b main
+git -C "$repo" config diff.renames false
+git -C "$repo" add -A
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m base
+git -C "$repo" checkout -q -b change
+git -C "$repo" mv src/a.rs src/b.rs
+git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q -m move
+rm -rf "$work/state" "$work/mutants-run" "$work/summary"; mkdir -p "$work/state"
+(cd "$repo" && FAKE_STATE="$work/state" FAKE_MODE=caught FAKE_LIST_NONE=1 PATH="$fakes:$PATH" GITHUB_STEP_SUMMARY="$work/summary" MUTANTS_WORK="$work/mutants-run" "$mutants_script" main > "$work/rename-output" 2>&1) || true
+expect "a moved file is a rename in the diff of the run, whatever diff.renames says" "$(grep -c '^rename from src/a.rs$' "$work/mutants-run/changes.diff")" 1
+expect "and the diff adds no line of it" "$(grep -c '^+fn ' "$work/mutants-run/changes.diff" || true)" 0
 summary_has() { case "$(cat "$work/summary")" in *"$2"*) ;; *) fail "$1: the summary lacks '$2': $(cat "$work/summary")" ;; esac; }
 
 mutants caught
@@ -273,6 +288,17 @@ summary_has "unjudged" "3 of 3 mutants judged"
 mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1
 expect "asked to block, a run that judged everything it had but left a line unjudged fails" "$status" 1
 summary_has "unjudged, blocking" "Every mutant that compiled was caught by a test."
+summary_has "unjudged, blocking" "red for the added lines below, not for a mutant"
+mutants caught FAKE_LIST_NONE=1
+case "$(cat "$work/summary")" in *"red for the added lines below"*) fail "a run that only reports says it is red: $(cat "$work/summary")" ;; esac
+# The case of agency#2907: the first pass missed two mutants, the re-run caught them, and a line no mutant is made of is what turns the share red.
+mutants missed FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=rescued
+expect "a miss caught on the re-run, and a line no mutant is made of: red, and the summary says it is for the line" "$status" 1
+summary_has "caught on the re-run, unjudged line" "Every mutant that compiled was caught by a test."
+summary_has "caught on the re-run, unjudged line" "red for the added lines below, not for a mutant"
+mutants missed MUTANTS_BLOCKING=1 FAKE_MODE_WORKSPACE=rescued
+expect "a miss caught on the re-run and no line unjudged: exit 0" "$status" 0
+case "$(cat "$work/summary")" in *"red for the added lines below"*) fail "a green run says it is red for lines: $(cat "$work/summary")" ;; esac
 mutants caught FAKE_LIST_NONE=1 MUTANTS_BLOCKING=1 MUTANTS_SHARD=1/4
 expect "another share than the first does not ask, and is not red for it" "$status" 0
 case "$(cat "$work/state/calls")" in *"--list"* | *"rust-items"*) fail "a share that is not the first asks for the listing or the items: $(cat "$work/state/calls")" ;; esac
@@ -371,7 +397,7 @@ mutants missed FAKE_MODE_WORKSPACE=broke
 expect "an error of the second pass is red even when the run only reports" "$status" 1
 summary_has "second pass broke" "cargo-mutants stopped on an error (exit 1), so this is not a complete answer."
 mutants caught
-case "$output" in *"Room to build in (at the start)"*"Room to build in (at the end)"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
+case "$output" in *"Room to build in (at the start)"*"/tmp:"*"Room to build in (at the end)"*"/tmp:"*) ;; *) fail "the log of a run does not say how much room there was at the start and at the end: $output" ;; esac
 mutants nodiskmiss MUTANTS_BLOCKING=1
 expect "a first pass that ran out of disk is red" "$status" 1
 summary_has "out of disk, first pass" "**Out of disk:**"
@@ -381,6 +407,7 @@ mutants missed FAKE_MODE_WORKSPACE=nodisk
 expect "a second pass that ran out of disk is red even when the run only reports" "$status" 1
 summary_has "out of disk, second pass" "**Out of disk:**"
 summary_has "out of disk, the place" "Filesystem"
+summary_has "out of disk, the places it writes to" "/tmp:"
 case "$(cat "$work/summary")" in *"Survivors"* | *"units.rs"* | *"stopped on an error"*) fail "a second pass that ran out of disk is told as survivors or as an error of cargo-mutants: $(cat "$work/summary")" ;; esac
 mutants missed FAKE_MODE_WORKSPACE=junkout
 expect "outcomes of the second pass that cannot be read are an error" "$status" 1

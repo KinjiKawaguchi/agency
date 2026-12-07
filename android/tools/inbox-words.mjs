@@ -12,7 +12,9 @@ const keys = [
   'box.replyLabel', 'box.decide', 'box.reply', 'box.comment', 'box.needOption',
   'thread.label', 'thread.you', 'thread.jumpToFirst', 'thread.foldOlder',
   'confirm.label', 'confirm.title', 'confirm.commentOnly', 'confirm.skip', 'confirm.send', 'confirm.cancel',
-  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.failedNote',
+  'decided.title', 'decided.commentOnly', 'decided.failed', 'decided.resend', 'decided.discard', 'decided.discardNote',
+  'decided.retryingNow', 'decided.refusedLead', 'decided.expired',
+  'decided.unconfirmed', 'decided.signInEnded',
   'settings.title', 'settings.label', 'settings.onNote', 'settings.offNote', 'settings.hint',
   'explanation.changed', 'explanation.changedRead',
   'explanation.background', 'explanation.about', 'explanation.whyNow', 'explanation.ifNobodyDecides',
@@ -23,6 +25,7 @@ const templates = {
   'box.overLimit': ['{most}', '{over}'],
   'confirm.chose': ['{choice}'], 'confirm.note': ['{text}'],
   'decided.resendFor': ['{title}'], 'decided.discardFor': ['{title}'],
+  'decided.retryingAt': ['{when}'],
   'explanation.caution': ['{author}'],
   summary: ['{requests}', '{waiting}'], 'filters.orgAll': ['{org}'], 'applied.query': ['{words}'],
   'applied.drop': ['{what}'], 'applied.results': ['{shown}', '{all}'], 'applied.matching': ['{shown}'],
@@ -30,21 +33,6 @@ const templates = {
   'detail.from': ['{name}', '{when}'], 'box.commentLabel': ['{from}'],
   'box.decideWith': ['{option}'], 'box.replyWith': ['{option}'],
   'thread.showOlder': ['{count}'], 'thread.chose': ['{choice}'], 'thread.readDocument': ['{characters}'],
-}
-// Native decision states without a shared web wording entry.
-const decisionWords = {
-  "en": {
-    "decided.expired": "This decision was signed more than seven days ago. Discard it and decide again.",
-    "decided.unexpected": "The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.",
-    "decided.discardNote": "Discarding it puts the request back in the list, with what you wrote.",
-    "decided.signIn": "Your sign-in expired. Sign in again and this decision is sent."
-  },
-  "ja": {
-    "decided.expired": "署名から 7 日を過ぎています。破棄して、もう一度決めてください。",
-    "decided.unexpected": "送信の結果を確認できませんでした。届いている場合があります。届いていたときは、もう一度決めても、受け付けられません。",
-    "decided.discardNote": "破棄すると、書いた内容つきでリクエストが一覧に戻ります。",
-    "decided.signIn": "サインインの有効期限が切れました。もう一度サインインすると、この決定を送ります。"
-  }
 }
 // The count sentence above the list, which the web no longer draws (#2028): the app keeps it in these words until its own screen drops it.
 const nativeTemplates = {
@@ -70,7 +58,7 @@ const lookup = (root, path) => path.split('.').reduce((object, key) => object[ke
 for (const locale of ['en', 'ja']) {
   const { inbox: webInbox } = await import(new URL(`../../web/src/i18n/${locale}/inbox.ts`, import.meta.url))
   const inbox = { ...webInbox, ...nativeTemplates[locale] }
-  const { app } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
+  const { app, time } = await import(new URL(`../../web/src/i18n/${locale}/shell.ts`, import.meta.url))
   const desk = await readFile(new URL(`../../web/src/i18n/${locale}/desk.ts`, import.meta.url), 'utf8')
   const rootChanges = await readFile(new URL(`../../web/src/i18n/${locale}/rootChanges.ts`, import.meta.url), 'utf8')
   // These three functions are plain template literals; fail if their shape changes.
@@ -83,9 +71,10 @@ for (const locale of ['en', 'ja']) {
   assert(refusedNoReason, `${locale}: review the paper.refused wording function`)
   const entries = [
     ...rootWords,
+    ['time.unknown', time.unknown],
     ['explanation.mockBy', inbox.explanation.mock('{author}')],
     ['decided.refusedNoReason', refusedNoReason + (locale === 'ja' ? '。' : '.')],
-    ...Object.entries(decisionWords[locale]),
+    ['recent.underMinute', desk.match(/underMinute: '([^']+)'/)?.[1]],
     ['decided.refused', desk.match(/refusedDetail: [^\n]+=> `([^`]+)`/)?.[1]?.replace('${reason}', '{reason}')],
     // The same confirmation refers to this native app rather than the web browser.
     ['confirm.hint', inbox.confirm.hint.replace(locale === 'ja' ? 'このブラウザ' : 'this browser', locale === 'ja' ? 'このアプリ' : 'this app')],
@@ -110,3 +99,4 @@ for (const locale of ['en', 'ja']) {
 }
 
 await import('./talk-words.mjs')
+await import('./org-words.mjs')

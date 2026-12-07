@@ -8,7 +8,7 @@ import { I18nProvider } from '../../../i18n'
 import TargetSheet, { type SheetMode } from './TargetSheet'
 import type { TargetChangeAnswer, TargetRequest } from './targetChanges'
 
-// The sheet on its own: what it draws for a KPI, what its form lets through, and what it asks the node. The tab's tests (TargetChanges.test.tsx) have it in the page.
+// The sheet on its own: what it draws for a KPI, what its form lets through, and what it asks the node. The tab's tests (GoalTabTargets.test.tsx) have it in the page.
 
 const KPIS = {
   revenue: { id: 'revenue', label: 'Monthly revenue', kind: 'business', unit: 'money', currency: 'JPY', goodWhen: 'higher' },
@@ -272,11 +272,12 @@ describe('sending by the keyboard, and sending twice', () => {
     await waitFor(() => expect(shown.completed).toHaveLength(1))
   })
 
-  it.each([403, 404])('leaves every control still, and says the node refused, after a %d', async (status) => {
+  it.each([[403, 'The node does not allow this.'], [404, 'It is no longer there. Open the page again to check.']])('leaves every control still, and says in our words what the node answered, after a %d', async (status, words) => {
     const shown = show(editing(), { status })
     await change(shown, '45')
     fireEvent.submit(shown.form())
-    expect(await shown.dialog.findByRole('alert')).toHaveTextContent('The node refused it: No.')
+    expect(await shown.dialog.findByRole('alert')).toHaveTextContent(`The target was not changed. ${words}`)
+    expect(shown.dialog.getByRole('alert')).not.toHaveTextContent('No.')
     expect(shown.dialog.getByLabelText('Value')).toBeDisabled()
     expect(shown.dialog.getByLabelText('Deadline')).toBeDisabled()
     expect(shown.dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
@@ -287,11 +288,29 @@ describe('sending by the keyboard, and sending twice', () => {
     expect(shown.writes).toHaveLength(1)
   })
 
-  it.each([400, 409, 500, 503])('says the node refused, and lets the owner change the draft and ask again, after a %d', async (status) => {
+  it('says it in Japanese too, with none of the node’s English, after a 403', async () => {
+    const shown = show(editing(), { status: 403, locale: 'ja' })
+    const field = shown.dialog.getByLabelText('値')
+    await shown.user.clear(field)
+    await shown.user.type(field, '45')
+    fireEvent.submit(shown.form())
+    const alert = await shown.dialog.findByRole('alert')
+    expect(alert).toHaveTextContent(/^目標は変更されませんでした。このノードでは、この操作は許されていません。/)
+    expect(alert).not.toHaveTextContent('No.')
+  })
+
+  it.each([
+    [400, 'The node did not accept it: “No.”'],
+    [409, 'The node did not accept it: “No.”'],
+    [500, 'The node could not answer just now. Try again in a moment.'],
+    [503, 'The node could not answer just now. Try again in a moment.'],
+  ])('says what the node answered in our words, quoting its sentence only for a 400 and a 409 with no code, and lets the owner ask again, after a %d', async (status, words) => {
     const shown = show(editing(), { status })
     await change(shown, '45')
     fireEvent.submit(shown.form())
-    expect(await shown.dialog.findByRole('alert')).toHaveTextContent('The node refused it: No.')
+    const alert = await shown.dialog.findByRole('alert')
+    expect(alert).toHaveTextContent(`The target was not changed. ${words}`)
+    if (status !== 400 && status !== 409) expect(alert).not.toHaveTextContent('No.')
     expect(shown.dialog.getByLabelText('Value')).toBeEnabled()
     expect(shown.dialog.getByLabelText('Deadline')).toBeEnabled()
     expect(shown.dialog.getByRole('button', { name: 'Remove the target' })).toBeEnabled()

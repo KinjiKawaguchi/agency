@@ -48,15 +48,22 @@ pub fn keep(node: &Node, guest: &Guest) -> Result<()> {
 
 /// The guest a verified Access email is, if it is one: a record for it, whose member the org's definition on
 /// this node still lists as hosted. A record whose member is gone or is no longer hosted admits no one.
-pub fn admit(node: &Node, email: &str) -> Option<Guest> {
-    let guest = node.store().guest(&email.trim().to_lowercase())?;
-    let doc = node.store().load_org(&guest.org)?;
+/// An error when the record is there and cannot be read: it is never taken for no record.
+pub fn admit(node: &Node, email: &str) -> Result<Option<Guest>> {
+    let Some(guest) = node.store().guest(&email.trim().to_lowercase())? else {
+        return Ok(None);
+    };
+    let Some(doc) = node.store().load_org(&guest.org) else {
+        return Ok(None);
+    };
     // Only the root's node hosts members.
     if !crate::orgs::is_root(node, &doc) {
-        return None;
+        return Ok(None);
     }
-    let member = doc.body.member(&guest.member)?;
-    member.is_hosted().then_some(guest)
+    let Some(member) = doc.body.member(&guest.member) else {
+        return Ok(None);
+    };
+    Ok(member.is_hosted().then_some(guest))
 }
 
 /// Who a Client API request acts as: the node's own account (its owner, or the machine's user), or a member

@@ -21,10 +21,6 @@ struct NoStandInValuesTests {
 
     /// What is allowed, and why. Anything new fails until it is read and named here.
     private static let allowedDefaults: [Use: String] = [
-        Use(file: "AgencyKit/Sources/AgencyUI/Costs/StackedColumns.swift", line: "private var maximum: Double { max(columns.map(\\.total).max() ?? 0, 0.01) }"):
-            "the scale of a chart that has no columns",
-        Use(file: "AgencyKit/Sources/AgencyUI/Charts/ChartPlots.swift", line: "private var dayCount: Int { lines.first?.count ?? 0 }"):
-            "the width of a plot with no lines",
         Use(file: "Shared/Native/NativeSession.swift", line: "let ownKey = signer?.publicKey.string ?? \"\""):
             "this device has no key: nothing of the node's",
         Use(file: "Shared/Native/DraftDefaultsStorage.swift", line: "UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: DeskDraft].self, from: $0) } ?? [:]"):
@@ -43,13 +39,15 @@ struct NoStandInValuesTests {
             "no pairing store means this device has no key, which is known; while the check runs the screen says nothing of it",
         Use(file: "Shared/Native/NativeSession.swift", line: "NotificationOwn(deviceKey: ownKey, canApprove: pairing?.isReady ?? false, sentDecisionIds: sent.ids)"):
             "what the device may approve decides which banners are made, not a shown value",
+        Use(file: "AgencyKit/Sources/AgencyUI/OrgUnits/UnitBudgetChangeControls.swift", line: "_draft = State(initialValue: current.map(String.init) ?? \"\")"):
+            "the field of the sheet starts empty for a unit that has no budget: what the owner types, not an amount the node gave",
         Use(file: "Shared/Push/PushCoordinator.swift", line: "let isGranted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false"):
             "the system's answer to the permission prompt, not the node's",
     ]
 
     private static let allowedClaims: [Use: String] = [
-        Use(file: "AgencyKit/Sources/AgencyModel/Costs/CostsStore.swift", line: "public private(set) var days = 14"):
-            "the period the owner picks, not a value of the node",
+        Use(file: "AgencyKit/Sources/AgencyModel/UnitBudgets/UnitBudgetChangeStore.swift", line: "private(set) var readCount = 0"):
+            "a count of the reads of the desk the app made, which says whether a read is newer than a change just sent; no value of the node",
         Use(file: "AgencyKit/Sources/AgencyModel/Metrics/NodeSpeedStore.swift", line: "public private(set) var days = 1"):
             "the period the owner picks, not a value of the node",
     ]

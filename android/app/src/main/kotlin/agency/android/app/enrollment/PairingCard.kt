@@ -4,6 +4,7 @@ import agency.android.app.R
 import agency.android.app.desk.*
 import agency.android.client.inbox.Org
 import agency.android.client.pairing.PairingStatus
+import agency.android.client.reading.Reading
 import agency.android.client.text.shownLabel
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -15,21 +16,22 @@ import androidx.compose.ui.unit.dp
 
 /** Enrollment appears above the inbox, using the native pairing card's states. */
 @Composable
-internal fun PairingCard(read: EnrollmentRead, orgs: List<Org>, org: String?, busy: Boolean,
+internal fun PairingCard(read: EnrollmentRead?, orgs: List<Org>, org: String?, busy: Boolean,
     onOrg: (String) -> Unit, onRequest: (String) -> Unit, onRefresh: () -> Unit) {
-    if (read == EnrollmentRead.Unavailable) return
+    if (read == null) return
     val label = stringResource(R.string.device_label)
     OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("pairing-card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OrgChoice(orgs, org, busy, onOrg)
             when (read) {
-                EnrollmentRead.Checking -> Text(stringResource(R.string.pairing_checking))
-                is EnrollmentRead.Failed -> {
-                    ProblemText(read.problem)
+                Reading.Loading -> Text(stringResource(R.string.pairing_checking))
+                is Reading.Unreadable -> {
+                    ProblemText(read.hostProblem ?: HostProblem.CONNECTION)
                     TextButton(onClick = onRefresh, enabled = !busy) { Text(stringResource(R.string.read_again)) }
                 }
-                is EnrollmentRead.Known -> PairingStatusText(read.status, busy, { onRequest(label) }, onRefresh)
-                EnrollmentRead.Unavailable -> Unit
+                is Reading.Complete -> PairingStatusText(read.value, busy, { onRequest(label) }, onRefresh)
+                // A pairing has no parts, so no read of it is partial.
+                is Reading.Partial -> Unit
             }
         }
     }

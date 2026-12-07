@@ -7,6 +7,5 @@ extension Ja {
         public static let talk = "会話"
         public static let settings = "設定"
         public static let organization = "組織"
-        public static let costs = "費用"
     }
 }

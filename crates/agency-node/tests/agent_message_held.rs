@@ -43,7 +43,7 @@ async fn an_agent_message_that_looks_secret_is_held_back_and_kept_nowhere() {
         "{}",
         refused.message
     );
-    assert!(bob.node.store().agent_messages_sent(&id("acme")).is_empty());
+    assert!(bob.node.store().agent_messages_sent(&id("acme")).unwrap().is_empty());
     assert!(app.lock().unwrap().agent_messages.is_empty());
     let log = log_of(&bob);
     assert!(log.contains("was held back"), "{log}");
@@ -109,7 +109,7 @@ async fn the_addressees_node_does_not_hand_on_a_message_that_looks_secret() {
         .unwrap();
 
     let path = routes::agent_notice(&id("acme"), &id("app"), &id("web"), &message.id);
-    let auth = sign_request_for_peer(&bob.node, &id("acme"), &alice.url(), "POST", &path);
+    let auth = sign_request_for_peer(&bob.node, &id("acme"), &alice.url(), "POST", &path).unwrap();
     let mut request = reqwest::Client::new().post(format!("{}{path}", alice.url()));
     for (name, value) in agency_adapters::peers::read_headers(&auth) {
         request = request.header(name, value);

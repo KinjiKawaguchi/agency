@@ -44,7 +44,7 @@ test('every request of every screen goes to this origin, and a listed node is on
   })
   // The listed node is not there; answer for it so the click can be seen to land.
   await page.route('https://work.example.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>work</title>' }))
-  for (const path of ['/desk', '/overview', '/org', '/people', '/costs', '/settings?item=node']) {
+  for (const path of ['/desk', '/org', '/costs', '/settings?item=node']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
   }

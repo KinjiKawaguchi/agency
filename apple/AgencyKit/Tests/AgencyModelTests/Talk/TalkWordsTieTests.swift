@@ -35,10 +35,9 @@ struct TalkWordsTieTests {
             ("youWrote", [], W.youWrote),
             ("replyFrom", ["Lead"], W.replyFrom("Lead")),
             ("held", [], W.held),
+            ("writtenAgain", [], W.writtenAgain),
             ("message.queued", ["Lead"], W.Message.queued("Lead")),
             ("message.queuedAway", ["Lead"], W.Message.queuedAway("Lead")),
-            ("message.expired", [], W.Message.expired),
-            ("message.refused", [], W.Message.refused),
             ("message.unknown", [], W.Message.unknown),
             ("noReplyYet", [], W.noReplyYet),
             ("composer.field", ["Lead"], W.Composer.field("Lead")),
@@ -53,6 +52,11 @@ struct TalkWordsTieTests {
             ("open", ["Lead"], W.open("Lead")),
             ("missing", ["acme", "app"], W.missing(org: "acme", team: "app")),
             ("head.searchHint", [], W.Head.searchHint),
+            ("head.searchHintNode", [], W.Head.searchHintNode),
+            ("head.searching", [], W.Head.searching),
+            ("head.searchFailed", ["HTTP 502"], W.Head.searchFailed("HTTP 502")),
+            ("head.searchBefore", [], W.Head.searchBefore),
+            ("head.searchAgain", [], W.Head.searchAgain),
             ("head.teams", [], W.Head.teams),
             ("head.agents", ["3", "3"], W.Head.agents(3)),
             ("head.waiting", ["2", "2"], W.Head.waiting(2)),
@@ -80,6 +84,12 @@ struct TalkWordsTieTests {
         #expect(line.contains("`${when}に送信`") && line.contains("`${when}に返信`"), Comment(rawValue: line))
         #expect(Ja.Talk.last(.message, when: "5 分前") == "5 分前に送信" && Ja.Talk.last(.reply, when: "5 分前") == "5 分前に返信")
         #expect(Ja.Talk.last(.unknown, when: "5 分前") == "5 分前", "a kind this app does not know says the time alone")
+    }
+
+    @Test("the line of a message the node never took in its hour is the desk tray's word on the web")
+    func unreachable() throws {
+        let web = try #require(try WebWords.named("desk").text("tray.unreachable"))
+        #expect(Ja.Talk.Kept.unreachable == web)
     }
 
     @Test("a delivered message has no word of its own: the web dropped it, and so did the app")

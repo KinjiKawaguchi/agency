@@ -85,6 +85,39 @@ fn every_part_is_a_test_binary() {
     );
 }
 
+/// A test that alone runs for 50 s sets how long the job of its part takes, and the hash had put it in the part whose build is the longest:
+/// it stands in part 1 (`PINNED` in the build script of agency-node-test-list).
+#[test]
+fn the_slowest_test_file_stands_in_the_part_that_ends_first() {
+    let part_of = |name: &str| {
+        agency_node_test_list::PART_OF
+            .iter()
+            .find(|(file, _)| *file == name)
+            .map(|(_, part)| *part)
+    };
+    assert_eq!(part_of("message_replay_window.rs"), Some(1));
+}
+
+#[test]
+fn every_file_is_in_one_part_that_is_a_test_binary() {
+    let parts = agency_node_test_list::PART_OF;
+    let names: Vec<&str> = parts.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        agency_node_test_list::FILES,
+        "the files and their parts list the same files"
+    );
+    let outside: Vec<&&str> = parts
+        .iter()
+        .filter(|(_, part)| *part >= agency_node_test_list::PARTS as u64)
+        .map(|(name, _)| name)
+        .collect();
+    assert!(
+        outside.is_empty(),
+        "files in a part that is no binary: {outside:?}"
+    );
+}
+
 /// Cargo would otherwise build each test file as a binary of its own too, and run its tests twice.
 #[test]
 fn cargo_builds_no_binary_a_file_for_itself() {

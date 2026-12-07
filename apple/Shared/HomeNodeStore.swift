@@ -110,6 +110,7 @@ enum HomeNodeSecrets {
         InboxSeenDefaultsStorage.forget(host: host)
         FileOutboxStorage.forget(host: host)
         FileMessageOutboxStorage.forget(host: host)
+        DiagnosticFiles.forget(host: host)
         TalkDraftDefaults.forget(host: host)
         NotificationDefaultsStorage.forget(host: host)
         WidgetDefaultsStorage.forget(host: host)

@@ -57,7 +57,7 @@ async fn a_node_that_does_not_answer_is_read_less_and_less_often() {
     // Reads at 0 s, 15 s, 45 s, 105 s, 225 s, then every 300 s: 16 in the hour instead of 240.
     assert_eq!(tried_at.len(), 16, "{tried_at:?}");
     assert_eq!(failures(&alice, "gone"), 16);
-    let lines = waiting_lines(&alice.node);
+    let lines = waiting_lines(&alice.node).unwrap();
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(
         lines[0].contains("acme/gone") && lines[0].contains("16 tries"),
@@ -88,6 +88,16 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
         1,
         "the second pass waits for the first wait to end"
     );
+    let down = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("b0"))
+        .unwrap();
+    assert_eq!(
+        down.error_code,
+        Some(agency_proto::reason::ReasonCode::CouldNotReach),
+        "{down:?}"
+    );
 
     bob.start().await;
     refresh(&alice.node).await.unwrap();
@@ -102,7 +112,17 @@ async fn one_answer_ends_the_wait_and_sync_reads_at_once() {
         0,
         "sync reads at once, and the answer ends the wait"
     );
-    assert!(waiting_lines(&alice.node).is_empty());
+    assert!(waiting_lines(&alice.node).unwrap().is_empty());
+    let up = alice
+        .node
+        .store()
+        .load_replica(&id("acme"), &id("b0"))
+        .unwrap();
+    assert_eq!(
+        (up.error, up.error_code),
+        (None, None),
+        "an answer ends the error and its code"
+    );
 }
 
 /// Bob hosts team b0 of acme, which alice places on his node; bob is then stopped and alice's read of b0 fails once.
@@ -250,7 +270,7 @@ async fn a_node_that_tells_its_about_again_has_its_teams_read_at_the_next_pass()
     let mut bob = bob_hosts_b0_and_is_down(&alice).await;
     bob.start().await;
     // alice's last read of bob's about failed, so it is read again at the next pass, and he answers it.
-    let mut about = alice.node.store().peer_abouts(&id("acme"));
+    let mut about = alice.node.store().peer_abouts(&id("acme")).unwrap();
     for entry in about.values_mut() {
         entry.error = Some("did not answer".into());
         entry.tried_at = agency_proto::clock::format(alice.node.now() - Duration::minutes(11));

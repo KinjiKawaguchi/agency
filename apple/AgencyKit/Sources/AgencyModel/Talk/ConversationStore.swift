@@ -46,7 +46,8 @@ public struct ThreadEntry: Identifiable, Equatable, Sendable {
     /// What copying this entry puts on the pasteboard: the words as they were written, with nothing added. A reply the agent's harness held back has no words.
     public var copyText: String? {
         switch content {
-        case .item(.message(_, _, let text, _, _)), .item(.reply(_, _, let text, _)): text
+        case .item(.message(_, _, let text, _, _)): text
+        case .item(.reply(let reply)): reply.text
         case .item(.held): nil
         case .kept(let pending): pending.text
         }
@@ -103,6 +104,8 @@ public final class ConversationStore {
     /// Called when the words are about to be signed, before they are read: what else writes the draft lets go of what it has not written.
     @ObservationIgnored public var willSign: (@MainActor () -> Void)?
 
+    /// Which device the app is on, for the words that name it.
+    public let ownDevice: Ja.Talk.Refusal.Device
     @ObservationIgnored private let source: any ConversationSource
     @ObservationIgnored private let outbox: MessageOutbox
     @ObservationIgnored private let signer: DeviceMessageSigner?
@@ -120,8 +123,9 @@ public final class ConversationStore {
     public init(
         org: String, team: String, talkWith: String, agentLabel: String, source: any ConversationSource, outbox: MessageOutbox,
         signer: DeviceMessageSigner? = nil, drafts: any TalkDraftStorage = MemoryTalkDrafts(), retry: RetryPolicy = .standard,
-        now: @escaping @Sendable () -> Date = { Date() }
+        ownDevice: Ja.Talk.Refusal.Device = .iPhone, now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.ownDevice = ownDevice
         self.org = org
         self.team = team
         self.talkWith = talkWith
@@ -187,6 +191,9 @@ public final class ConversationStore {
         (answer?.entries ?? []).map { ThreadEntry(content: .item($0)) } + keptMessages.map { ThreadEntry(content: .kept($0)) }
     }
 
+    /// The id of the newest entry the node holds, which a read mark names (never a message that is only kept on this device: the node does not have it).
+    public var newestHeldEntryID: String? { answer?.entries.last?.id }
+
     /// How many of the newest entries show before the owner asks for the earlier ones.
     public static let shownAtFirst = 8
 
@@ -213,13 +220,13 @@ public final class ConversationStore {
         case .item(.message(let id, let at, _, let state, _)):
             switch state {
             case .queued: return answer?.state == .away ? Ja.Talk.Message.queuedAway(label) : Ja.Talk.Message.queued(label)
-            case .expired: return Ja.Talk.Message.expired
-            case .refused: return Ja.Talk.Message.refused
+            case .expired, .refused: return nil
             case .unknown: return Ja.Talk.Message.unknown
             case .delivered:
                 let isAnswered = (answer?.entries ?? []).contains { entry in
                     switch entry {
-                    case .reply(_, _, _, let answered), .held(_, _, let answered): answered.contains(id)
+                    case .reply(let reply): reply.inReplyTo.contains(id)
+                    case .held(_, _, let answered): answered.contains(id)
                     case .message: false
                     }
                 }
@@ -230,7 +237,36 @@ public final class ConversationStore {
         }
     }
 
+    /// What a message the node refused or let expire says: the lead and the one sentence of its cause in the glossary's words, never the node's own, and the one next step it
+    /// has. A message that is neither has none.
+    public func refusalLine(of entry: ThreadEntry) -> RefusalLine? {
+        guard case .item(.message(let id, _, _, let state, let reason)) = entry.content else { return nil }
+        let refusal: MessageRefusal
+        switch state {
+        case .expired: refusal = .expired
+        case .refused: refusal = MessageRefusal(said: reason)
+        case .queued, .delivered, .unknown: return nil
+        }
+        return RefusalLine(messageID: id, refusal: refusal, sentence: Ja.Talk.Refusal.line(refusal, on: ownDevice))
+    }
+
+    /// Puts the words of a message the node refused or let expire back into the composer, in front of what has been written since, as a new message to read and send. Nothing is
+    /// kept and the message the node holds stays as the record of what happened. Not while a message is being signed, as for `discard`.
+    @discardableResult
+    public func writeAgain(_ messageID: String) -> Bool {
+        guard !isSigning, let entry = thread.first(where: { $0.id == messageID }), case .item(.message(_, _, let text, _, _)) = entry.content,
+            refusalLine(of: entry) != nil
+        else { return false }
+        putBack(text)
+        return true
+    }
+
+    private func putBack(_ words: String) {
+        draft = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? words : "\(words)\n\n\(draft)"
+    }
+
     private func keptLine(_ pending: PendingMessage) -> String {
+        if let failure = pending.failure, failure.isUnreachable { return Ja.Talk.Kept.unreachable }
         if let failure = pending.failure, failure.isFinal { return Ja.Talk.Kept.failed(failure.reason) }
         guard pending.failure != nil || pending.nextAttemptAt != nil else { return Ja.Talk.Kept.sending }
         let seconds = pending.nextAttemptAt.map { WireNumber.rounded($0.timeIntervalSince(now()), .up) } ?? 0
@@ -284,7 +320,7 @@ public final class ConversationStore {
     @discardableResult
     public func discard(_ id: String) -> Bool {
         guard !isSigning, let kept = outbox.entries(org: org, team: team, talkWith: talkWith).first(where: { $0.id == id }), outbox.discard(id) else { return false }
-        draft = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? kept.text : "\(kept.text)\n\n\(draft)"
+        putBack(kept.text)
         return true
     }
 

@@ -24,12 +24,19 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
 # generated words are checked against the web's whenever the desktop changes.
 IMPLIES = {'web': 'e2e', 'rust': 'e2e', 'desktop': 'desktop-words'}
+
+# Areas that a path selects besides the areas of the first rule that matches it (RULES): (the paths, the areas, why). The mutants of the Python scripts judge the changed
+# lines of any script that a rule above gave to its own areas, so they cannot be one more area of each of those rules.
+ALSO_RULES = (
+    (('scripts/ci/*.py', 'scripts/ci/check-clean-tree.sh'), ('mutation-python',),
+     'a Python script of the checks, or the step that looks at the tree the mutants left: the mutants of the changed Python lines run (advisory)'),
+)
 
 # What marks a line of code that only macOS compiles. The sources are held to MACOS_CODE below by test_pick_checks.py, which reads them for this.
 MACOS_MARKER = re.compile(r'target_os\s*=\s*"macos"|target_vendor\s*=\s*"apple"')
@@ -65,7 +72,39 @@ DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'j
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal')
+
+# The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
+# change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
+# test_pick_checks.py fails when a folder of spec/ that holds a model has no entry, when a path here names no file of the repository, or when a file it names
+# does not select `proofs`.
+ANDROID_APP = 'android/app/src/main/kotlin/agency/android/app/'
+MODEL_CODE: dict[str, tuple[str, ...]] = {
+    'owner-changes': ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'),
+    'claims': ('crates/agency-core/src/claims.rs', 'crates/agency-core/src/pending_root.rs'),
+    'plugin-slots': ('crates/agency-adapters/src/plugin_runner/slots.rs', 'crates/agency-adapters/src/plugin_runner/process.rs',
+                     'crates/agency-adapters/src/plugin_runner/reaper.rs'),
+    'plugin-reads': ('crates/agency-core/src/plugins/mod.rs', 'crates/agency-core/src/plugins/reads.rs', 'crates/agency-core/src/plugins/reads/**',
+                     'crates/agency-core/src/plugins/readings.rs'),
+    'seat-links': ('crates/agency-core/src/seat_links.rs',),
+    'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
+    'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
+    'android-organization-reads': (ANDROID_APP + 'admission/**',),
+    'android-talk-admission': (ANDROID_APP + 'admission/**',),
+    'android-signing': (ANDROID_APP + 'signing/**', ANDROID_APP + 'talk/signing/**'),
+    'android-message-store': (ANDROID_APP + 'talk/outbox/**',),
+    'android-message-delivery': (ANDROID_APP + 'talk/outbox/MessageDelivery.kt',),
+    'android-drafts': (ANDROID_APP + 'talk/drafts/**',),
+    'android-disconnect': (ANDROID_APP + 'desk/DisconnectGuard.kt', ANDROID_APP + 'desk/HostModel.kt', ANDROID_APP + 'talk/storage/**',
+                           ANDROID_APP + 'talk/host/**', ANDROID_APP + 'AgencyApplication.kt'),
+    'android-voice': (ANDROID_APP + 'talk/voice/**',),
+}
+
+
+def code_of(*models: str) -> tuple[str, ...]:
+    """The paths of the code the models stand for, in the order the models name them (a path two models name is there twice, which matches the same)."""
+    return tuple(path for model in models for path in MODEL_CODE[model])
+
 
 # (patterns, areas, why). `*` is a part of one name, `**` any number of folders, `**/` may be none.
 RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
@@ -83,8 +122,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'a desktop check workflow: it runs, and is linted'),
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
     (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
-    (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
-    (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-rust.yml',), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
+    (('.github/workflows/proto-kani.yml',), ('kani', 'workflows', 'repo'), "the Kani proofs' workflow: it runs, and is linted"),
+    (('.github/workflows/tla-model.yml',), ('proofs', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
@@ -103,35 +144,39 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'the test runner of Rust on Linux (nextest), its settings and the parts it runs in'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh', 'scripts/ci/mutants_open.py'), ('mutation', 'repo'), 'runs the Rust mutants'),
-    (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/check_tla*', 'scripts/ci/check_tla_quint/**', 'scripts/test/test_check_tla*.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
     (('scripts/test/mutants-second-pass/**', 'scripts/test/test_mutants_open_live.py'), ('mutation', 'repo'), 'the second pass of the Rust mutants, run with the real cargo-mutants'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh', 'scripts/ci/build-actionlint.sh', 'scripts/ci/check-actionlint-patch.sh',
       'scripts/test/actionlint-patch.sh', 'scripts/test/actionlint-parallel/**'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
+    (('scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'), ('kani', 'repo'), 'the groups the Kani proofs run in, and the script that reads them'),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
+    (('scripts/ci/install-playwright.sh', 'scripts/test/install-playwright.sh', 'scripts/ci/run-e2e-leg.sh', 'scripts/test/test_run_e2e_leg.py', 'scripts/test/test_e2e_workflow.py'),
+     ('e2e', 'repo'), 'installs the browsers of the end-to-end runs and runs the legs of the browser tests'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
-    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'proofs', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
-    (('crates/agency-proto/**',), ('rust', 'mutation', 'proofs', 'desktop', 'android-protocol') + CLIENTS,
-     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)'),
-    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'proofs', 'android-protocol') + CLIENTS, 'the protocol'),
-    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
+    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
+    (('crates/agency-proto/**',), ('rust', 'mutation', 'kani', 'desktop', 'android-protocol') + CLIENTS,
+     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it), and which the Kani proofs prove'),
+    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'android-protocol') + CLIENTS, 'the protocol'),
+    (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'android', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json',), ('rust', 'repo', 'android-protocol') + CLIENTS, 'the test vectors, which the native protocol library is tested against'),
     (('testdata/vectors-changed.txt',), ('rust', 'repo') + CLIENTS, 'the list of the test vectors that changed'),
     (DESKTOP_READS, ('rust', 'repo', 'desktop') + CLIENTS, 'test data that the tests of every client read, the desktop\'s included'),
     (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area but the desktop read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
     (('design/**',), CLIENTS, 'design assets'),
-    (('Cargo.toml',), ('rust', 'mutation', 'proofs', 'android', 'android-protocol', 'desktop'),
+    (('Cargo.toml',), ('rust', 'mutation', 'kani', 'android', 'android-protocol', 'desktop'),
      'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it'),
-    (('Cargo.lock',), ('rust', 'mutation', 'proofs', 'android', 'android-protocol'), 'the dependencies of the workspace'),
-    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
+    (('Cargo.lock',), ('rust', 'mutation', 'kani', 'android', 'android-protocol'), 'the dependencies of the workspace, which the Kani proofs build'),
+    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
-    (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ models of the held owner change and of a seat\'s claim stand for'),
-    (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web'), 'the refusals the web page names word for word: a web test reads the file'),
+    (code_of('owner-changes', 'claims', 'plugin-slots', 'plugin-reads', 'seat-links'), ('rust', 'mutation', 'proofs'), 'the Rust code a model of spec/ stands for (MODEL_CODE)'),
+    (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web', 'apple'),
+     'the refusals the web page and the Apple apps name word for word: a web test and an Apple test read the file'),
     (MACOS_CODE, ('rust', 'mutation', 'macos'), 'code that only macOS compiles: the macOS tests run too'),
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
@@ -168,6 +213,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift', 'apple/Shared/*.lproj/**'), ('apple', 'apple-build', 'repo'), 'Apple words that the word check reads, and the apps are built with'),
     (('apple/CHANGELOG.md',), ('repo',), 'written by the release; only the check of conflict markers reads it'),
     (('apple/AgencyKit/Tests/**', 'apple/scripts/**', 'apple/testflight/**', 'apple/**/*.md'), ('apple',), 'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from'),
+    (code_of('key-move'), ('apple', 'apple-build', 'proofs'), 'the Swift code a model of spec/ stands for (MODEL_CODE)'),
     (('apple/**',), ('apple', 'apple-build'), 'the Apple apps and their scripts; the apps are built from it'),
     (('android/inbox/src/main/resources/agency/**',), ('android', 'web', 'repo'), "Android words that the word check reads and the web's test of the unconfirmed result compares"),
     (('android/*/src/main/res/values*/strings.xml', 'android/*/src/main/resources/agency/**'), ('android', 'repo'), 'Android words that the word check reads'),
@@ -175,9 +221,16 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
+    (code_of('android-organization-reads', 'android-talk-admission'), ('android', 'proofs'), 'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for'),
+    (code_of('android-signing'), ('android', 'proofs'), 'the authenticated signing lifecycle'),
+    (code_of('android-message-store', 'android-message-delivery'), ('android', 'proofs'), 'the signed message retention model maps to this store'),
+    (code_of('android-drafts'), ('android', 'proofs'), 'the draft lifecycle model maps to this store'),
+    (code_of('android-disconnect'), ('android', 'proofs'), 'the disconnect confirmation lifecycle'),
+    (code_of('android-voice'), ('android', 'proofs'), 'the voice capture lifecycle'),
     (('android/**',), ('android',), 'the Android apps'),
     (('desktop/release/**', 'desktop/packaging/**'), ('desktop', 'repo'), 'the packaging scripts, tested with the scripts'),
     (('desktop/tools/**',), ('desktop', 'desktop-words', 'repo'), "the desktop's word generator and its check; a test of the picker reads the generator for the web files it loads"),
+    (code_of('desktop-deciding'), ('desktop', 'desktop-mutants', 'proofs'), 'the desktop code a model of spec/ stands for (MODEL_CODE)'),
     (('desktop/crates/**', 'desktop/ci/mutants.py', 'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py'),
      ('desktop', 'desktop-mutants'),
      "the desktop client's code and its deciding-line mutants (advisory)"),
@@ -186,7 +239,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     # Documents and the model of the protocol.
     (('spec/**',), ('proofs', 'repo'), 'the models checked by the proofs'),
     (('docs/proto-proofs.md',), ('proofs', 'repo'), 'what the proofs cover'),
-    (('docs/protocol.md',), ('rust', 'web', 'repo'), 'read by Rust tests and by the web test of the age after which a decision is not sent'),
+    (('docs/protocol.md',), ('rust', 'web', 'repo', 'apple'), 'read by Rust tests, by the web test of the age after which a decision is not sent, and by the Apple tests that pin a number of the protocol to its text'),
     (('docs/compatibility.md', 'docs/data.md'), ('rust', 'repo'), 'read by Rust tests (the routes, the stored files, the earlier versions)'),
     (('docs/**', '*.md'), ('repo',), 'documents: their translations and words are checked'),
     (('release-please-config.json', '.release-please-manifest.json', 'renovate.json'), ('repo',), 'release and dependency settings'),
@@ -211,17 +264,24 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 COMPILED = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in RULES)
 
 
+COMPILED_ALSO = tuple((tuple(glob_regex(p) for p in patterns), areas, why) for patterns, areas, why in ALSO_RULES)
+
+
 def areas_of(path: str) -> tuple[frozenset[str], str]:
-    """The areas one path selects and why; a path no rule matches selects everything."""
+    """The areas one path selects and why (the first rule's, and the areas of ALSO_RULES it matches); a path no rule matches selects everything."""
     for patterns, areas, why in COMPILED:
         if any(pattern.match(path) for pattern in patterns):
-            return frozenset(areas), why
+            also = {area for patterns, areas, _ in COMPILED_ALSO if any(pattern.match(path) for pattern in patterns) for area in areas}
+            return frozenset(areas) | also, why
     return EVERYTHING, 'no rule names it'
 
 
-def pick(paths: list[str], from_lines: list[tuple[str, frozenset[str], str]] = ()) -> tuple[dict[str, bool], dict[str, list[str]]]:
-    """For each area whether the change selects it, and the first paths that selected it. `from_lines` is what lines_selected found: (path, areas, why)."""
+def pick(paths: list[str], from_lines: list[tuple[str, frozenset[str], str]] = (), train: bool = False) -> tuple[dict[str, bool], dict[str, list[str]]]:
+    """For each area whether the change selects it, and the first paths that selected it. `from_lines` is what lines_selected found: (path, areas, why).
+    A merge train (`train`) always selects the Kani proofs: it is the last check before main."""
     chosen: dict[str, list[str]] = {}
+    if train:
+        chosen['kani'] = ['a merge train (its branch is train/...): the proofs run whatever the paths']
     for path in paths:
         selected, why = areas_of(path)
         for area in selected:
@@ -299,6 +359,11 @@ def lines_selected(repo: str, start: str, head: str, paths: list[str]) -> list[t
     return found
 
 
+def is_train(branch: str) -> bool:
+    """Whether the pull request's branch is a draft of the merge daemon's train (train/...), as criteria.yml reads it."""
+    return branch.startswith('train/')
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='Select the checks a change needs.')
     parser.add_argument('base', nargs='?')
@@ -319,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
         detail = error.stderr.decode(errors='replace').strip() if isinstance(error, subprocess.CalledProcessError) else str(error)
         print(f'pick-checks: cannot read the change from {args.base} to {args.head}: {detail}', file=sys.stderr)
         return 2
-    selected, chosen = pick(paths, from_lines)
+    selected, chosen = pick(paths, from_lines, train=is_train(os.environ.get('HEAD_REF', '')))
     sys.stdout.write(lines(selected))
     print(f'pick-checks: {len(paths)} changed paths', file=sys.stderr)
     for area in AREAS:

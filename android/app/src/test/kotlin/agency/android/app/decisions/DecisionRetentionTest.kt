@@ -28,8 +28,10 @@ class DecisionRetentionTest {
     private val file get() = File(directory, outboxFileName(fixture.scope))
     private val store get() = FileDecisionStore(directory, clock = fixture.clock, syncDirectory = {})
     private val keys = FakeKeys().apply { existing = PairingIdentity(fixture.publicKey, "local-id", "pairing-code") }
+    // An answer the app cannot read (1xx) leaves the kept decision unconfirmed: still kept and counted, and not sent again by itself.
     private val node = FakeNode().apply {
         devices = DeviceList(listOf(OrgDevices("acme", listOf(Device("approved-android", fixture.publicKey, "Android app")))), emptyList())
+        send = { agency.android.client.node.DecisionReply(100, null) }
     }
     private lateinit var model: HostModel
 
@@ -50,7 +52,7 @@ class DecisionRetentionTest {
     @Test fun deliberateChangeRequiresConsentAndCancelKeepsTheFileAndConnection() = runTest(dispatcher) {
         model.connect(fixture.scope.origin); advanceUntilIdle()
         model.departure.request(); advanceUntilIdle()
-        assertEquals(1, (model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertEquals(1, model.departure.state.value!!.snapshot!!.count)
         assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
         model.departure.cancel(); advanceUntilIdle()
         assertTrue(file.exists()); assertEquals(fixture.scope.origin, model.state.value.address)
@@ -73,7 +75,7 @@ class DecisionRetentionTest {
         file.writeText("invalid")
         model.connect(fixture.scope.origin); advanceUntilIdle()
         model.departure.request(); advanceUntilIdle()
-        assertNull((model.departure.state.value as DisconnectPrompt.Confirm).snapshot.count)
+        assertNull(model.departure.state.value!!.snapshot!!.count)
         assertTrue(file.exists())
         model.departure.confirm(); advanceUntilIdle()
         assertFalse(file.exists()); assertNull(model.state.value.address)

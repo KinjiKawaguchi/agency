@@ -7,7 +7,7 @@ use ts_rs::TS;
 
 /// What a browser sends to redeem a claim link: the code of the link, the device key it just made (as text, Ed25519
 /// or P-256), and what it calls itself. An unknown field is refused.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct ClaimInput {
@@ -15,6 +15,8 @@ pub struct ClaimInput {
     pub public_key: String,
     pub label: String,
 }
+
+crate::debug_redacting!(ClaimInput { public_key, label } redacts [code]);
 
 /// Whether the owner has confirmed the claim yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

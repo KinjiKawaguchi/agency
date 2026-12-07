@@ -48,7 +48,8 @@ say() {
 diff_file="${MUTANTS_DIFF:-${work}/changes.diff}"
 if [ -z "${MUTANTS_DIFF:-}" ]; then
   # core.quotePath=false: a file name with a non-ASCII character is written as it is, which mutants_unjudged.py reads.
-  git -c core.quotePath=false diff --no-color "${base}...HEAD" -- '*.rs' > "${diff_file}"
+  # -M: a file that moved is a rename, so what it keeps is not an added line, whatever `diff.renames` says in the checkout's configuration.
+  git -c core.quotePath=false diff --no-color -M "${base}...HEAD" -- '*.rs' > "${diff_file}"
 fi
 if [ ! -s "${diff_file}" ]; then
   printf '%s\n\nThis pull request changes no Rust line.\n' "${title}" | say
@@ -126,11 +127,15 @@ if [ "${shard%%/*}" = 0 ]; then
   test_code="$(cat "${work}/test-code.txt")" || stop_unjudged 'The lines in code compiled for tests only could not be read (mutants_unjudged.py).'
 fi
 # shellcheck disable=SC2016  # the backticks are for Markdown
-unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function and more than syntax (an attribute, a `use` with `as` or `*`, a discriminant, a `const`, a `static`, a macro), or under a test attribute that is not on an item (a statement, a field). A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
+unjudged_text="$(printf '**Added lines no mutant is made of**: the run judges none of them, so it says nothing of them. They are under `mutants::skip` (or in code that carries it), outside every function and more than syntax (a `use` with `as` or `*`, a `use` or a `mod` in a file that removes one, a discriminant, a `const`, a `static`, a macro), or under a test attribute that is not on an item (a statement, a field). A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${unjudged}" | sed 's/^/- `/; s/$/`/')")"
 # shellcheck disable=SC2016  # the backticks are for Markdown
 test_code_text="$(printf '**Added lines in code compiled for tests only** (`#[cfg(test)]`, `#[test]`): no mutant can be made of them, so the run says nothing of them and is not red for them. A reviewer reads them.\n\n%s\n' "$(printf '%s\n' "${test_code}" | sed 's/^/- `/; s/$/`/')")"
 # What the run says beside its count: the added lines it did not judge, the lines of test code, and the files it does not reach.
 notes() {
+  # A run that blocks and is red for these lines alone says so: the count above it may read "every mutant that compiled was caught".
+  if blocked_by_unjudged; then
+    printf '\n%s\n' "**This share is red for the added lines below, not for a mutant:** every mutant it judged is counted above, and a run blocks on a line that no mutant is made of."
+  fi
   [ -z "${unjudged}" ] || printf '\n%s\n' "${unjudged_text}"
   [ -z "${test_code}" ] || printf '\n%s\n' "${test_code_text}"
   [ -z "${outside_note}" ] || printf '\n%s\n' "${outside_note}"
@@ -151,8 +156,19 @@ blocked_by_unjudged() { [ "${MUTANTS_BLOCKING:-0}" = 1 ] && [ -n "${unjudged}" ]
 # is often held by the tests of another. A survivor is a mutant the tests of the whole workspace let through too. One the second pass had no time
 # for is neither a survivor nor caught: it is named in the summary as unconfirmed, and it is red when the run blocks, since it is a mutant that no
 # test of its crate noticed. The first pass is stopped early enough (MUTANTS_SECOND_PASS_MINUTES) that the second has the time it needs: it builds and tests the whole workspace once before the first mutant (a few minutes), and each mutant then takes 8 to 11.
-# How much room there is for the build, in the job's log: when a run ends out of disk, this says how much it had.
-show_room() { echo "Room to build in ($1):"; df -h "${work}" | cut -c1-200; }
+# How much room there is for the build, in the job's log: when a run ends out of disk, this says how much it had. The work directory is not the only place a
+# build writes to: cargo and rustup keep their files in the home directory and temporary files go to /tmp, each a disk of its own on a runner that has one. Each
+# of these places that exists has a line, so that the one that filled up is the one that says so.
+room() {
+  local place
+  for place in "${work}" /opt/runner/_work "${HOME:-}" /tmp; do
+    if [ -n "${place}" ] && [ -d "${place}" ]; then
+      echo "${place}:"
+      df -h "${place}" | cut -c1-200
+    fi
+  done
+}
+show_room() { echo "Room to build in ($1):"; room; }
 show_room "at the start"
 trap 'show_room "at the end"' EXIT
 limit_seconds="$(awk -v minutes="${MUTANTS_MINUTES:-20}" 'BEGIN { printf "%d", minutes * 60 }')"
@@ -261,7 +277,7 @@ case "${status}" in 0 | 2 | 3 | 124) ;; *)
       # shellcheck disable=SC2016  # the backticks are for Markdown
       printf '%s\n\n**Out of disk:** cargo-mutants could not write (`No space left on device`), so this run gives no verdict on the changed lines: not a survivor, not a caught mutant.\n\n' "${title}"
       # shellcheck disable=SC2016  # the backticks are for Markdown
-      printf 'The place it writes to, when it stopped:\n\n```\n%s\n```\n' "$(df -h "${work}" | cut -c1-200)"
+      printf 'The places it writes to, when it stopped:\n\n```\n%s\n```\n' "$(room)"
       notes
     } | say
     exit 1

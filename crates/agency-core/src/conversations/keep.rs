@@ -42,11 +42,13 @@ pub fn keep_message(node: &Node, org: &Id, team: &Id, signed: Signed<Message>) -
     );
     if node.store().put_parcel(&parcel).is_err() {
         if writes_copy {
-            let kept = node.store().conversation(org, team);
-            let others = kept
-                .into_iter()
-                .filter(|record| !record.is_message(&signed.body.id));
-            let _ = store(node, org, team, others.collect());
+            // Best effort: a conversation that cannot be read is left as it is.
+            if let Ok(kept) = node.store().conversation(org, team) {
+                let others = kept
+                    .into_iter()
+                    .filter(|record| !record.is_message(&signed.body.id));
+                let _ = store(node, org, team, others.collect());
+            }
         }
         return Err(could_not_keep());
     }
@@ -59,6 +61,7 @@ fn check_waiting(node: &Node, org: &Id, team: &Id) -> Result<()> {
     let waiting = node
         .store()
         .pending_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .filter(|parcel| matches!(&parcel.body, ParcelBody::Message(kept) if &kept.body.org == org && &kept.body.team == team))
         .count();
@@ -136,6 +139,7 @@ fn already_kept(
     let pending = node
         .store()
         .pending_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id);
     if let Some(parcel) = pending {
@@ -148,6 +152,7 @@ fn already_kept(
     let refused = node
         .store()
         .refused_parcels()
+        .map_err(|_| could_not_keep())?
         .into_iter()
         .find(|parcel| parcel.id == id);
     if let Some(parcel) = refused {
@@ -159,7 +164,7 @@ fn already_kept(
             .unwrap_or_else(|| refusal::REFUSED_BY_TEAM_NODE.to_owned());
         return Err(Error::new(ErrorKind::Conflict, reason));
     }
-    let kept = node.store().conversation(org, team);
+    let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
     let Some(record) = kept
         .into_iter()
         .find(|record| record.is_message(&message.id))
@@ -226,7 +231,7 @@ fn record_of(
 /// For a team on another node: the member's own copy of what they signed, `queued` until the team's node says more.
 fn keep_own_copy(node: &Node, org: &Id, team: &Id, message: &Message) -> Result<()> {
     let record = record_of(node, org, message, MessageState::Queued, None)?;
-    let kept = node.store().conversation(org, team);
+    let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
     store(node, org, team, [kept, vec![record]].concat()).map_err(|_| could_not_keep())
 }
 
@@ -271,7 +276,7 @@ pub(crate) async fn refused_here(
     reason: Option<String>,
 ) -> Result<()> {
     let _guard = node.write_lock().lock().await;
-    let kept = node.store().conversation(&message.org, &message.team);
+    let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
     if kept.iter().any(|record| record.is_message(&message.id)) {
         return Ok(());
     }
@@ -302,7 +307,7 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
     };
     // The member's copy is also written by `keep_message`, under the same lock; the outbox holds no lock here.
     let _intake = node.intake();
-    let kept = node.store().conversation(&message.org, &message.team);
+    let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
     let reason = (state == MessageState::Refused).then(|| reason.clone());
     store(
         node,

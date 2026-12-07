@@ -1,11 +1,21 @@
 //! Signing the desktop app in to its home node through the system browser and a loopback callback (protocol,
 //! "App sign-in", `via=loopback`, RFC 8252). This part holds the values the app keeps to itself and the listener
-//! the browser comes back to; redeeming the code and keeping the token are separate.
+//! the browser comes back to, the code exchange, the port of the secret store the token is kept in, and the one flow
+//! that joins them.
+mod bound;
+mod credentials;
+mod flow;
 mod loopback;
+mod redeem;
 mod secret;
+mod store;
 
-pub use loopback::{Code, Loopback, SignInError};
+pub use bound::StoredTransport;
+pub use credentials::{CredentialStore, Credentials, CredentialsError};
+pub use flow::{Browser, SignInSettings, sign_in};
+pub use loopback::{Cancel, Code, Loopback, SignInError};
 pub use secret::{Secret, challenge_of};
+pub use store::{StoreError, TokenKey, TokenStore};
 
 use url::Url;
 

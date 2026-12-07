@@ -6,6 +6,13 @@ import { useKeyStore } from './context'
 export type DeviceKeyState = { status: 'loading' } | { status: 'unsupported' } | { status: 'failed'; reason: string } | { status: 'ready'; key: DeviceKey }
 
 const loadings = new WeakMap<KeyStore, Promise<DeviceKeyState>>()
+const inFlight = new Set<Promise<DeviceKeyState>>()
+
+/**
+ * Resolves once every key load that has been asked for has ended. A load goes on after the screen that asked for it has gone, and writes what it noted of the key
+ * (`recordKeyLoad`) to the page's storage when it ends: a test that clears that storage waits for this first, or a load of an earlier test notes a key in the storage of the next.
+ */
+export const keyLoadsEnded = async (): Promise<void> => void (await Promise.allSettled([...inFlight]))
 
 /**
  * This device's key, made on first use and kept in the browser. A store is read once: two callers that
@@ -25,6 +32,9 @@ export function settledDeviceKey(store: KeyStore): Promise<DeviceKeyState> {
     }
   })()
   loadings.set(store, loading)
+  inFlight.add(loading)
+  const ended = (): void => void inFlight.delete(loading)
+  void loading.then(ended, ended)
   return loading
 }
 

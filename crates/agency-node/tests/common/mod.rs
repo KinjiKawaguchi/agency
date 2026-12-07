@@ -3,10 +3,15 @@
 #![allow(dead_code)]
 pub mod access;
 pub mod agent_keys;
+pub mod agent_unit;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
 pub mod oidc_issuer;
+pub mod plugin_reads;
+pub mod plugins;
+pub mod port;
+pub mod recovery;
 pub mod talk;
 
 use agency_adapters::access::CertSource;
@@ -18,6 +23,7 @@ use agency_adapters::memory::{
     MemoryRuntimeState,
 };
 use agency_core::config::{Account, HostedTeam, NodeConfig, RuntimeCommand};
+use agency_core::federation_config::FederationConfig;
 use agency_core::invites::{self, join};
 use agency_core::ports::{ConfigStore, TeamRuntime};
 use agency_core::{orgs, Node};
@@ -84,18 +90,24 @@ pub struct Running {
     pub sequencer_keys: Arc<agency_adapters::memory::MemorySequencerKeys>,
     opened: Opened,
     pub port: u16,
-    /// The socket the node will serve on, held from the moment its port was chosen until `start`: a port
-    /// that is chosen and then closed can be handed to another test before this node opens it again.
-    listener: Option<TcpListener>,
-    /// The same socket, kept while the node is paused for a restart, so that its port is never let go.
-    held: Option<std::net::TcpListener>,
+    /// The port, held from the moment it was chosen until the node is dropped (stopped or not), so that no test binds a
+    /// number it does not hold: another test that binds port 0 is handed the ports that were let go.
+    held: port::HeldPort,
+    /// The socket the node serves on, kept while the node is paused for a restart; none while it is stopped.
+    listening: Option<std::net::TcpListener>,
     server: Option<JoinHandle<()>>,
     _dir: TempDir,
 }
 
 impl Running {
+    /// Where the node listens.
     pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
+    }
+
+    /// The URL other nodes know this node by, and where it listens.
+    pub fn reached_at(&self) -> (String, String) {
+        (self.node.config().url.clone(), self.url())
     }
 
     /// The node's log, for work a test starts as the running node would.
@@ -126,6 +138,21 @@ impl Running {
         self.node.store().save_org(doc).unwrap();
     }
 
+    /// Describes the plugins of `config.json`, as `agency serve` does before it listens.
+    pub async fn describe_plugins(&self) -> anyhow::Result<()> {
+        self.opened.describe_plugins().await
+    }
+
+    pub async fn read_plugins(&self) -> usize {
+        self.opened.read_plugins().await.unwrap()
+    }
+
+    /// Starts the plugin reads that are due, each as a task of its own, as `agency serve` does, and answers how many it
+    /// started.
+    pub fn start_due_plugin_reads(&self) -> usize {
+        self.opened.start_due_plugin_reads().unwrap()
+    }
+
     /// The node's HTTP app, to call without a socket (with a chosen peer address).
     pub fn app(&self) -> axum::Router {
         self.opened
@@ -134,16 +161,10 @@ impl Running {
     }
 
     pub async fn start(&mut self) {
-        let listener = match (self.listener.take(), self.held.take()) {
-            (Some(listener), _) => listener,
-            (None, Some(held)) => TcpListener::from_std(held).unwrap(),
-            (None, None) => TcpListener::bind(("127.0.0.1", self.port)).await.unwrap(),
-        };
-        // Keep a copy of the socket for `pause`: a restart that closed it would let the port go to another test
-        // (a test that binds port 0 is handed the ports that were let go), and the node could not open it again.
-        let std_listener = listener.into_std().unwrap();
-        self.held = Some(std_listener.try_clone().unwrap());
-        let listener = TcpListener::from_std(std_listener).unwrap();
+        let listening = self.listening.take().unwrap_or_else(|| self.held.listen());
+        // Keep a copy of the socket for `pause`, so that the node serves on the same one when it starts again.
+        self.listening = Some(listening.try_clone().unwrap());
+        let listener = TcpListener::from_std(listening).unwrap();
         let app = self
             .opened
             .app_with(self.port, TOKEN.into(), Arc::new(TestWeb))
@@ -154,18 +175,24 @@ impl Running {
         }));
     }
 
-    /// Stops serving and lets the port go: what a node that is down looks like (a connection is refused).
+    /// Stops serving and closes the node's socket: what a node that is down looks like (a connection is refused). The
+    /// port stays taken, so `start` serves on it again, however many tests open ports meanwhile.
     pub async fn stop(&mut self) {
         self.pause().await;
-        self.held = None;
+        self.listening = None;
     }
 
-    /// Stops serving and keeps the port, so that `start` serves on it again, however many tests open ports meanwhile.
+    /// Stops serving and keeps the socket, so that `start` serves on it again: connections wait in its queue meanwhile.
     pub async fn pause(&mut self) {
         if let Some(server) = self.server.take() {
             server.abort();
             let _ = server.await;
         }
+    }
+
+    /// A listener on the port of a stopped node, for a stand-in peer that answers in its place.
+    pub fn stand_in(&self) -> TcpListener {
+        TcpListener::from_std(self.held.listen()).unwrap()
     }
 
     /// Serves again from the start, on the same port, for a change of the node's configuration to take effect.
@@ -185,7 +212,13 @@ pub async fn node_with(
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
 ) -> Running {
-    node_from(account, runtime, certs, None, false).await
+    node_from(account, runtime, certs, None, false, true).await
+}
+
+/// A node whose configuration does not allow local origins (`federation.allowLocalOrigins`), as a node on the public
+/// internet is: it neither takes a team at a loopback address nor connects to one.
+pub async fn node_on_the_public_internet(account: &str, runtime: Arc<dyn TeamRuntime>) -> Running {
+    node_from(account, runtime, None, None, false, false).await
 }
 
 /// A node that reads GitHub through the cache the real node has (what was read is served while it is read
@@ -194,52 +227,99 @@ pub async fn node_reading_through_the_cache(
     account: &str,
     runtime: Arc<dyn TeamRuntime>,
 ) -> Running {
-    node_from(account, runtime, None, None, true).await
+    node_from(account, runtime, None, None, true, true).await
 }
 
-/// A node that is the same on every run: its account key comes from `seed`, its random values count
-/// up, and it listens on `port` (outside the ports the system hands out), so keys, signatures, ids, and
-/// the URLs inside signed documents repeat.
-pub async fn seeded_node(
+/// What makes a node the same on every run: its account key comes from `seed` and its random values count up, so
+/// keys, signatures and ids repeat. A node `known_as` a URL keeps that URL, and so the documents that hold it, the
+/// same on every run, while it listens on a port the system hands out: the nodes `reaching` names are connected
+/// to where they listen (`PeerRoutes`).
+struct Seeded {
+    seed: u8,
+    known_as: Option<String>,
+    reaching: Vec<(String, String)>,
+}
+
+/// A node that is the same on every run (`Seeded`), at the URL of the port it listens on.
+pub async fn seeded_node(account: &str, runtime: Arc<dyn TeamRuntime>, seed: u8) -> Running {
+    let seeded = Seeded {
+        seed,
+        known_as: None,
+        reaching: Vec::new(),
+    };
+    node_from(account, runtime, None, Some(seeded), false, true).await
+}
+
+/// A node that is the same on every run (`Seeded`), known as `url` whatever port it listens on.
+pub async fn seeded_node_known_as(
     account: &str,
     runtime: Arc<dyn TeamRuntime>,
     seed: u8,
-    port: u16,
+    url: &str,
 ) -> Running {
-    node_from(account, runtime, None, Some((seed, port)), false).await
+    let seeded = Seeded {
+        seed,
+        known_as: Some(url.into()),
+        reaching: Vec::new(),
+    };
+    node_from(account, runtime, None, Some(seeded), false, true).await
+}
+
+/// A node that is the same on every run (`Seeded`), known as `url`, which reaches each of `others` where it listens.
+pub async fn seeded_node_reaching(
+    account: &str,
+    runtime: Arc<dyn TeamRuntime>,
+    seed: u8,
+    url: &str,
+    others: &[&Running],
+) -> Running {
+    let seeded = Seeded {
+        seed,
+        known_as: Some(url.into()),
+        reaching: others.iter().map(|other| other.reached_at()).collect(),
+    };
+    node_from(account, runtime, None, Some(seeded), false, true).await
 }
 
 async fn node_from(
     account: &str,
     runtime: Arc<dyn TeamRuntime>,
     certs: Option<Arc<dyn CertSource>>,
-    fixed: Option<(u8, u16)>,
+    seeded: Option<Seeded>,
     through_the_cache: bool,
+    allows_local_origins: bool,
 ) -> Running {
     let dir = TempDir::new().unwrap();
-    let listener = match fixed {
-        Some((_, port)) => TcpListener::bind(("127.0.0.1", port)).await.unwrap(),
-        None => TcpListener::bind("127.0.0.1:0").await.unwrap(),
-    };
-    let port = listener.local_addr().unwrap().port();
-    let seed = fixed.map(|(seed, _)| seed);
+    let held = port::HeldPort::take();
+    let port = held.number();
+    let seed = seeded.as_ref().map(|seeded| seeded.seed);
+    let listens_at = format!("http://127.0.0.1:{port}");
+    let known_as = seeded.as_ref().and_then(|seeded| seeded.known_as.clone());
+    let peers_reached_at: Vec<_> = seeded
+        .iter()
+        .flat_map(|seeded| seeded.reaching.iter().cloned())
+        .collect();
     let data = DataDir::new(dir.path().join("node"));
     data.create_key().unwrap();
     if let Some(seed) = seed {
         let key = agency_proto::AccountKey::from_seed([seed; 32]);
         std::fs::write(data.root().join("account.key"), key.encoded() + "\n").unwrap();
     }
-    let url = format!("http://127.0.0.1:{port}");
+    let url = known_as.unwrap_or(listens_at);
     let account = Account {
         id: id(account),
         label: account.to_uppercase(),
     };
-    data.save_config(&NodeConfig::new(
-        url,
-        format!("127.0.0.1:{port}"),
-        account,
-        "scrum",
-    ))
+    // The test nodes run on the loopback address, where their teams are placed.
+    data.save_config(
+        &NodeConfig::new(url, format!("127.0.0.1:{port}"), account, "scrum").with_federation(
+            if allows_local_origins {
+                FederationConfig::default().with_local_origins()
+            } else {
+                FederationConfig::default()
+            },
+        ),
+    )
     .unwrap();
     let clock = ManualClock::at(T0);
     let notifier = MemoryNotifier::default();
@@ -268,6 +348,7 @@ async fn node_from(
         }),
         root_keys: Some(root_keys.clone()),
         sequencer_keys: Some(sequencer_keys.clone()),
+        peer_routes: agency_adapters::peer_routes::PeerRoutes::new(peers_reached_at),
     };
     let opened = agency_node::open(data, overrides).unwrap();
     let mut running = Running {
@@ -279,8 +360,8 @@ async fn node_from(
         sequencer_keys,
         opened,
         port,
-        listener: Some(listener),
-        held: None,
+        held,
+        listening: None,
         server: None,
         _dir: dir,
     };
@@ -307,7 +388,7 @@ pub fn alice_on(running: Running, memory: &Arc<Mutex<MemoryRuntimeState>>) -> Ru
     orgs::add_team(
         node,
         &id("acme"),
-        TeamPlace::new(id("app"), "app", running.url()),
+        TeamPlace::new(id("app"), "app", running.node.config().url.clone()),
     )
     .unwrap();
     node.update_config(|config| {
@@ -318,6 +399,34 @@ pub fn alice_on(running: Running, memory: &Arc<Mutex<MemoryRuntimeState>>) -> Ru
     })
     .unwrap();
     running
+}
+
+/// As `alice`, but the org's definition has placed the team at `place` from its first version: alice's node hosts it in
+/// its configuration while no version ever placed it on this node (a definition that lags behind the node's setup).
+pub async fn alice_placed_elsewhere(place: &str) -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
+    let (runtime, memory) = memory_runtime();
+    let running = node("alice", runtime).await;
+    memory
+        .lock()
+        .unwrap()
+        .requests
+        .push(("r-1".into(), "Make a key?".into()));
+    let node = &running.node;
+    orgs::create(node, id("acme"), "Acme".into()).unwrap();
+    orgs::add_team(
+        node,
+        &id("acme"),
+        TeamPlace::new(id("app"), "app", place.to_owned()),
+    )
+    .unwrap();
+    node.update_config(|config| {
+        let runtime = RuntimeCommand::of(vec!["/nonexistent".into()]);
+        config
+            .teams
+            .push(HostedTeam::new(id("acme"), id("app"), id("alice"), runtime))
+    })
+    .unwrap();
+    (running, memory)
 }
 
 /// Makes bob the one to decide `request` in alice's team: he is the runtime name `reviewer` there, and
@@ -376,7 +485,9 @@ pub async fn body(response: Response) -> (StatusCode, Value) {
 /// Adds a first device for the node's account, as `agency device-add` does, and returns its key.
 pub async fn device(running: &Running) -> agency_proto::AccountKey {
     let key = agency_proto::AccountKey::generate();
-    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&running.node, "Test", &key.public(), None)
+        .await
+        .unwrap();
     assert!(
         added
             .iter()
@@ -428,8 +539,21 @@ pub fn sign_answer(
     payload: Payload,
 ) -> agency_proto::Signed<agency_proto::Envelope> {
     let next = NEXT_ENVELOPE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let envelope = agency_proto::EnvelopeId::from_bytes([next; 16]);
+    sign_answer_as(running, key, target, payload, envelope)
+}
+
+/// `sign_answer` with the id the caller chooses, for an answer that is the same on every run (and in runs at once,
+/// which share the count `sign_answer` takes its ids from).
+pub fn sign_answer_as(
+    running: &Running,
+    key: &agency_proto::AccountKey,
+    target: &str,
+    payload: Payload,
+    envelope: agency_proto::EnvelopeId,
+) -> agency_proto::Signed<agency_proto::Envelope> {
     let body = agency_proto::Envelope {
-        id: agency_proto::EnvelopeId::from_bytes([next; 16]),
+        id: envelope,
         kind: agency_proto::EnvelopeKind::Answer,
         org: id("acme"),
         team: id("app"),
@@ -472,6 +596,15 @@ pub fn read_delivery_on(alice: &Running, host: &str) {
 /// (`XDG_CONFIG_HOME`), so that what a command keeps there, such as an org's root key, never goes into the
 /// configuration of the account the tests run as. Every test that runs the binary starts it here
 /// (`binary_keeps_to_test_dirs.rs`).
+/// The node `agency init` made in `dir` takes and writes teams at loopback addresses, where these tests place them.
+pub fn allow_local_origins(dir: &std::path::Path) {
+    let data = DataDir::new(dir.to_owned());
+    let config = data.load_config().unwrap();
+    let federation = config.federation.clone().with_local_origins();
+    data.save_config(&config.with_federation(federation))
+        .unwrap();
+}
+
 pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
     let name = dir
         .file_name()

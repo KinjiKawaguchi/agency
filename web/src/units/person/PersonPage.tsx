@@ -19,6 +19,7 @@ import { headStateOf, membershipsOf, urgentPresence } from './presence'
 import { WaitingForAnswer } from './WaitingForAnswer'
 import { WaitingOnYou } from './WaitingOnYou'
 import { Loading, Skeleton } from '../../shared/Skeleton'
+import { useHeldRefs } from './useHeldRefs'
 import { RECENT_WINDOW_MS, recentOf } from './recent'
 import '../tabs/state/state.css'
 import './person.css'
@@ -72,14 +73,14 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
   return (
     <div className="person-page">
       {backLink}
-      <Member org={org} chart={chart} member={member} />
+      <Member org={org} chart={chart} member={member} via={unit} />
     </div>
   )
 }
 
 type Member = OrgChart['members'][number]
 
-function Member({ org, chart, member }: { org: string; chart: OrgChart; member: Member }) {
+function Member({ org, chart, member, via }: { org: string; chart: OrgChart; member: Member; via: string | undefined }) {
   const { t, fmt } = useI18n()
   const text = t.unitPerson
   const isAgent = member.kind === 'agent'
@@ -118,7 +119,7 @@ function Member({ org, chart, member }: { org: string; chart: OrgChart; member: 
       <MemberNow org={org} chart={chart} member={member} reading={reading} isTeamFailed={isTeamFailed} isStateAwaited={isStateAwaited} />
       {(isAgent || member.team !== undefined || reading !== undefined) && access !== 'none' ? (
         <Suspense fallback={<HeldLoading />}>
-          <HeldTasks org={org} chart={chart} kind={member.kind} identity={names} isAccessAwaited={access === 'loading'} />
+          <HeldTasks org={org} chart={chart} kind={member.kind} member={member.id} via={via} identity={names} isAccessAwaited={access === 'loading'} />
         </Suspense>
       ) : null}
       <Permissions org={org} chart={chart} member={member} />
@@ -167,7 +168,7 @@ function MemberNow({ org, chart, member, reading, isTeamFailed, isStateAwaited }
           ) : null}
         </div>
         {reading === undefined && !isStateAwaited ? <p className="muted">{unknownState(text, isTeamFailed, isAgent)}</p> : null}
-        {hasEvents ? <RecentActivity chart={chart} member={member} reading={reading} /> : null}
+        {hasEvents ? <RecentActivity org={org} chart={chart} member={member} reading={reading} /> : null}
       </section>
     </>
   )
@@ -187,7 +188,7 @@ function withNamingTeams(unitTeams: UnitTeam[], chart: OrgChart, naming: readonl
 }
 
 /** The events their teams report under the member's name, newest first. */
-function RecentActivity({ chart, member, reading }: { chart: OrgChart; member: Member; reading: AgentReading | undefined }) {
+function RecentActivity({ org, chart, member, reading }: { org: string; chart: OrgChart; member: Member; reading: AgentReading | undefined }) {
   const { t } = useI18n()
   const text = t.unitPerson
   const sitsIn = member.kind === 'agent' ? member.unit : member.team
@@ -199,13 +200,14 @@ function RecentActivity({ chart, member, reading }: { chart: OrgChart; member: M
   const stream = useActivityStream(teams, RECENT_WINDOW_MS)
   const labels = useMemo(() => new Map(teams.map((team) => [`${team.org}/${team.team}`, team.label])), [teams])
   const nameIn = reading?.teamNames ?? NO_NAMES
-  const recent = recentOf(stream.events, nameIn, new Set(), Date.now())
+  const held = useHeldRefs(org, nameIn)
+  const recent = recentOf(stream.events, nameIn, held.refs, Date.now())
   // Only a read that failed is one that could not be read: a team whose node answers that it reports no activity (`unreported`) is not that.
   const unread = stream.failing.map((key) => labels.get(key) ?? key)
   return (
     <div className="us-col">
       <div className="us-h">{text.recent.title}</div>
-      <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0} hasTeams={teams.length > 0} hasUnreported={stream.unreported.length > 0} />
+      <Recent recent={recent} labels={labels} unread={unread} isReading={stream.pending.length > 0 || held.isReading} hasTeams={teams.length > 0} hasUnreported={stream.unreported.length > 0} />
     </div>
   )
 }

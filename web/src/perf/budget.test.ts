@@ -1,7 +1,7 @@
 import { ceilingNotes, ceilingOf, chunkName, lazyImports, loadOf, overBudget, staticImports, type Asset, type Budget } from './budget'
 
 const asset = (file: string, gzip: number, isInitial = false, kind: Asset['kind'] = 'js', imports: string[] = []): Asset => ({ file, kind, isInitial, imports, raw: gzip * 3, gzip })
-const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, firstDeskMs: { cold: 3000, warm: 1500 } }
+const budget: Budget = { initialJsGzip: 100_000, initialCssGzip: 10_000, loadGzip: { Markdown: 50_000 }, loadDefaultGzip: 20_000, totalJsGzip: 160_000, growth: { initialJsGzip: 2_000, loadGzip: 5_000 } }
 const within = [asset('index-AbCdEfGh.js', 90_000, true), asset('index-AbCdEfGh.css', 9_000, true, 'css'), asset('Markdown-12345678.js', 48_000)]
 
 describe('the weight of the client', () => {

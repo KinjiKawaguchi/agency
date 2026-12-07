@@ -43,6 +43,10 @@ pub enum DeviceOp {
     },
 }
 
+/// What a person is told when no device of theirs signed a change they sent: the way back when none of them can sign any
+/// more (docs/protocol.md, "A person whose every device is lost").
+pub const NO_LISTED_DEVICE_SIGNED: &str = "not signed by one of the person's devices; if none of them can sign any more, the org's owner resets them (`agency device-reset` on the root's node) and a first device is then added with the account key";
+
 /// The key a device change must be signed with. The account key signs only while the person has no
 /// devices, which leaves only adding the first one; after that, only their devices sign changes.
 fn change_key<'a>(person: &'a Person, signer: &Id) -> Result<&'a PublicKey, String> {
@@ -60,7 +64,7 @@ fn change_key<'a>(person: &'a Person, signer: &Id) -> Result<&'a PublicKey, Stri
         .iter()
         .find(|device| &device.id == signer)
         .map(|device| &device.public_key)
-        .ok_or_else(|| "not signed by one of the person's devices".into())
+        .ok_or_else(|| NO_LISTED_DEVICE_SIGNED.into())
 }
 
 /// The key a device change must be signed with, when the definition lists its org and member: the
@@ -77,7 +81,8 @@ pub fn device_change_key<'a>(
 }
 
 /// Checks a signed device change against the current definition: its org and person, who signed it,
-/// that it is fresh, and that the result is a well-formed definition. Returns the changed definition's
+/// that it is fresh, that an added device's id is its key's pairing code, and that the result is a well-formed
+/// definition. Returns the changed definition's
 /// contents; the root node makes it the next version.
 pub fn check_device_change(
     current: &OrgDefinition,
@@ -98,9 +103,22 @@ pub fn check_device_change(
     if !is_fresh_at(change.at.as_str(), now) {
         return Err("the device change is too old or too far ahead".into());
     }
+    if !names_its_key(&change.op) {
+        return Err("the added device's id is not its key's pairing code".into());
+    }
     let changed = apply(current, change)?;
     changed.validate()?;
     Ok(changed)
+}
+
+/// Whether an add names its device by its key's pairing code (`PublicKey::device_id`), as the person compares it. Only
+/// a new change is checked: a version already signed that lists a device under another id stays valid, and that device
+/// can still be removed.
+fn names_its_key(op: &DeviceOp) -> bool {
+    match op {
+        DeviceOp::Add { device } => device.id == device.public_key.device_id(),
+        DeviceOp::Remove { .. } => true,
+    }
 }
 
 /// Where the key that signed a device change is kept: the account key (a file, for a person's first device) or the
