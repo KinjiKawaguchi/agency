@@ -133,3 +133,16 @@ async fn status_says_what_cannot_be_read() {
     assert!(said.contains("Peers: about/acme.json of this node could not be read"), "{said}");
     assert!(said.contains("Apps seen: clients-seen.json of this node could not be read"), "{said}");
 }
+
+/// `agency status` says that what the team runtimes said cannot be read, instead of "not read yet" for every team.
+#[tokio::test]
+async fn status_says_the_runtime_releases_cannot_be_read() {
+    let (alice, _) = alice().await;
+    std::fs::write(alice.data_dir().join("runtime-releases.json"), BROKEN).unwrap();
+    let output = common::agency_in(&alice.data_dir()).arg("status").output().unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        said.contains("runtime release not known: runtime-releases.json of this node could not be read"),
+        "{said}"
+    );
+}

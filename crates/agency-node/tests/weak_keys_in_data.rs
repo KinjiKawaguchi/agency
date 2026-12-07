@@ -105,7 +105,8 @@ async fn a_request_file_with_a_weak_key_is_not_read_and_status_names_it() {
         serde_json::to_string(&request).unwrap(),
     )
     .unwrap();
-    assert!(DataDir::new(alice.data_dir()).device_requests().is_empty());
+    let unread = DataDir::new(alice.data_dir()).device_requests().unwrap_err();
+    assert!(unread.message.contains("device-requests.json"), "not read, and not taken for none: {}", unread.message);
     let status = status_of(&alice);
     assert!(
         status.contains("device-requests.json holds a public key this node does not read"),

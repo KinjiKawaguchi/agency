@@ -25,7 +25,7 @@ use agency_proto::client::{GuestRef, PushToken};
 use agency_proto::observation::Observation;
 use agency_proto::org::SignedOrg;
 use agency_proto::{AccountKey, EnvelopeId, Id};
-use serde::{de::DeserializeOwned, Serialize};
+use serde::Serialize;
 use sha2::Digest;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -35,10 +35,6 @@ use std::sync::Arc;
 
 pub(crate) fn io_error(path: &Path, error: impl std::fmt::Display) -> Error {
     Error::internal(format!("{}: {error}", path.display()))
-}
-
-pub fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
 }
 
 /// The name next to `path` that a write of `path` by this thread goes through: this process's id and this thread's.
@@ -55,20 +51,6 @@ pub fn temp_path(path: &Path) -> PathBuf {
 pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     let text = serde_json::to_string_pretty(value).map_err(|error| io_error(path, error))? + "\n";
     crate::durable_write::write_synced(path, &text)
-}
-
-/// Reads every `.json` file in a directory, in name order, skipping files that do not parse.
-pub fn read_all<T: DeserializeOwned>(dir: &Path) -> Vec<T> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return vec![];
-    };
-    let mut paths: Vec<_> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
-        .collect();
-    paths.sort();
-    paths.iter().filter_map(|path| read_json(path)).collect()
 }
 
 fn remove(path: &Path) -> Result<()> {

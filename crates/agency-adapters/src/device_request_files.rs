@@ -1,6 +1,7 @@
 //! Where the node keeps the devices that ask to be added (`device-requests.json`, `docs/data.md`) and the first-device
 //! approvals it took (`first-device-approvals.json`). `device-requests.lock` beside them is what a writer of either holds.
-use crate::files::{io_error, read_json, write_json, DataDir};
+use crate::files::{io_error, write_json, DataDir};
+use crate::strict_read::read_one_strict;
 use agency_core::devices::DeviceRequestRecord;
 use agency_core::error::Result;
 use agency_core::ports::DeviceRequestStore;
@@ -16,8 +17,8 @@ const TAKEN_APPROVALS: &str = "first-device-approvals.json";
 const DEVICE_REQUESTS_LOCK: &str = "device-requests.lock";
 
 impl DeviceRequestStore for DataDir {
-    fn device_requests(&self) -> Vec<DeviceRequestRecord> {
-        read_json(&self.root().join(DEVICE_REQUESTS)).unwrap_or_default()
+    fn device_requests(&self) -> Result<Vec<DeviceRequestRecord>> {
+        Ok(read_one_strict(&self.root().join(DEVICE_REQUESTS))?.unwrap_or_default())
     }
 
     fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()> {
