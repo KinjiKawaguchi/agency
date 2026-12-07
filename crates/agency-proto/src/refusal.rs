@@ -66,7 +66,7 @@ pub enum RefusalCode {
 
 impl RefusalCode {
     /// Every code, in the order the protocol lists them.
-    pub const ALL: [RefusalCode; 24] = [
+    pub const ALL: [RefusalCode; 25] = [
         Self::Invalid,
         Self::EnvelopeElsewhere,
         Self::EnvelopeExpired,
