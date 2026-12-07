@@ -73,6 +73,15 @@ public enum PanelRules {
         public let isReference: Bool
         public let rule: PanelRule
         public let standing: RuleStanding
+
+        public init(plugin: String, pluginLabel: String, attachedTo: String, isReference: Bool, rule: PanelRule, standing: RuleStanding) {
+            self.plugin = plugin
+            self.pluginLabel = pluginLabel
+            self.attachedTo = attachedTo
+            self.isReference = isReference
+            self.rule = rule
+            self.standing = standing
+        }
     }
 
     /// The rules of a unit's panels, in the node's order (the nearest attachment first, each plugin's rules as it lists them), apart from the targets of its KPIs.
@@ -109,6 +118,38 @@ public enum PanelRules {
         case .broken: Ja.Plugins.broken
         case .off: Ja.Plugins.noLimit
         case .unknown: Ja.Plugins.notRead
+        }
+    }
+
+    /// A figure the node gave with its unit, for a rule's line: a count in 件, a percentage with %, a ratio as it is, and a time in the largest of days, hours, minutes and seconds
+    /// that is at least one (one decimal at most). A figure that is not a number is drawn as it came: the app never makes one up.
+    public static func figure(_ text: String, unit: String) -> String {
+        switch unit {
+        case "count": return "\(text) 件"
+        case "percent": return "\(text)%"
+        case "seconds": return duration(text)
+        default: return text
+        }
+    }
+
+    private static func duration(_ text: String) -> String {
+        guard let seconds = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { return text }
+        let steps: [(Decimal, String)] = [(86_400, "日"), (3_600, "時間"), (60, "分")]
+        let (size, word) = steps.first { seconds >= $0.0 } ?? (1, "秒")
+        var scaled = seconds / size
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 1, .plain)
+        return "\(NSDecimalNumber(decimal: rounded).stringValue) \(word)"
+    }
+
+    /// The line of figures under a rule: what the node read and the limit, only where it gave them. A rule with no limit says so; one that was not read gives no figure.
+    public static func figures(of rule: PanelRule) -> String? {
+        switch standing(of: rule) {
+        case .off: return Ja.Plugins.noLimitGiven
+        case .unknown: return nil
+        case .kept, .broken:
+            guard let measure = rule.measure, let limit = rule.limit else { return nil }
+            return Ja.Plugins.figures(now: figure(measure, unit: rule.unit), limit: figure(limit, unit: rule.unit))
         }
     }
 }

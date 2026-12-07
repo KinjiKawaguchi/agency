@@ -110,3 +110,46 @@ struct PanelRulesTests {
         #expect(PanelRules.word(for: .unknown) == "読めていません")
     }
 }
+
+@Suite("The figures of a rule")
+struct RuleFiguresTests {
+    private func rule(_ state: String, unit: String = "count", measure: String? = "2", limit: String? = "1") throws -> PanelRule {
+        let figures = (measure.map { #","measure":"\#($0)""# } ?? "") + (limit.map { #","limit":"\#($0)""# } ?? "")
+        return try JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"r","label":"R","kind":"atMost","unit":"\#(unit)","state":"\#(state)"\#(figures)}"#.utf8))
+    }
+
+    @Test("a figure is said in its rule's unit: a count in 件, a percentage with %, a time in days, hours, minutes or seconds, a figure that is no number as it came")
+    func figureUnits() {
+        #expect(PanelRules.figure("0", unit: "count") == "0 件")
+        #expect(PanelRules.figure("62.5", unit: "percent") == "62.5%")
+        #expect(PanelRules.figure("0.4", unit: "ratio") == "0.4")
+        #expect(PanelRules.figure("17107200", unit: "seconds") == "198 日")
+        #expect(PanelRules.figure("604800", unit: "seconds") == "7 日")
+        #expect(PanelRules.figure("5400", unit: "seconds") == "1.5 時間")
+        #expect(PanelRules.figure("120", unit: "seconds") == "2 分")
+        #expect(PanelRules.figure("45", unit: "seconds") == "45 秒")
+        #expect(PanelRules.figure("soon", unit: "seconds") == "soon")
+        #expect(PanelRules.figure("3", unit: "dozens") == "3")
+    }
+
+    @Test("the line of figures is the node's: now and limit where it gave both, 'no limit' for an off rule, and nothing for one it could not read")
+    func line() throws {
+        #expect(try PanelRules.figures(of: rule("broken")) == "いま 2 件 · 上限 1 件")
+        #expect(try PanelRules.figures(of: rule("ok", measure: "0", limit: "0")) == "いま 0 件 · 上限 0 件")
+        #expect(try PanelRules.figures(of: rule("off", measure: nil, limit: nil)) == "上限がありません")
+        #expect(try PanelRules.figures(of: rule("unknown", measure: nil, limit: "1")) == nil)
+        #expect(try PanelRules.figures(of: rule("unknown", measure: "9", limit: "1")) == nil)
+        #expect(try PanelRules.figures(of: rule("ok", measure: nil, limit: "1")) == nil)
+    }
+
+    @Test("how often a panel reads, in the largest whole unit")
+    func every() {
+        #expect(Ja.Plugins.every(seconds: 300) == "5 分ごと")
+        #expect(Ja.Plugins.every(seconds: 3_600) == "1 時間ごと")
+        #expect(Ja.Plugins.every(seconds: 7_200) == "2 時間ごと")
+        #expect(Ja.Plugins.every(seconds: 86_400) == "1 日ごと")
+        #expect(Ja.Plugins.every(seconds: 5_400) == "90 分ごと")
+        #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: nil) == "プラグイン · R · 1 時間ごと")
+        #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: "OSS") == "プラグイン · R · 1 時間ごと · OSSに付いています")
+    }
+}
