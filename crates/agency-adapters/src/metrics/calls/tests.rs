@@ -337,6 +337,37 @@ impl TeamRuntime for FakeRuntime {
     ) -> Result<agency_proto::conversation::ConversationFeed, RuntimeError> {
         self.fail().await
     }
+    // The node's own writes answer what no default does, so that a call the decorator does not forward is seen.
+    async fn described(
+        &self,
+        _: &HostedTeam,
+    ) -> Result<agency_proto::runtime::Describe, RuntimeError> {
+        Err(failure_of(418).expect("a failure"))
+    }
+    async fn described_now(
+        &self,
+        _: &HostedTeam,
+    ) -> Result<agency_proto::runtime::Describe, RuntimeError> {
+        Err(failure_of(419).expect("a failure"))
+    }
+    async fn node_ask(
+        &self,
+        _: &HostedTeam,
+        _: &str,
+        _: agency_proto::agent_tools::Ask,
+        _: Option<agency_proto::runtime::WriteId>,
+    ) -> Result<agency_proto::agent_tools::Asked, agency_core::ports::NodeWriteError> {
+        Ok(agency_proto::agent_tools::Asked { id: "r-1".into() })
+    }
+    async fn node_close(
+        &self,
+        _: &HostedTeam,
+        _: &str,
+        _: agency_proto::agent_tools::AgentClose,
+        _: Option<agency_proto::runtime::WriteId>,
+    ) -> Result<(), agency_core::ports::NodeWriteError> {
+        Err(agency_core::ports::NodeWriteError::NoAnswer)
+    }
 }
 
 impl FakeRuntime {
@@ -507,6 +538,44 @@ async fn a_message_and_a_conversation_read_are_each_their_own_call_series() {
             row("runtime message", "timeout", None, 1),
         ],
         "a runtime that takes no messages (404) is no call"
+    );
+}
+
+#[tokio::test]
+async fn the_nodes_own_writes_and_their_describes_reach_the_runtime() {
+    let (recorder, _dir) = recorder();
+    let runtime = TimedRuntime::new(
+        Arc::new(FakeRuntime {
+            error: None,
+            delay: Duration::ZERO,
+        }),
+        recorder,
+        SHORT,
+    );
+    let ask = serde_json::from_value(
+        serde_json::json!({ "kind": "question", "title": "t", "context": "c" }),
+    )
+    .unwrap();
+    let close = agency_proto::agent_tools::AgentClose {
+        request: "r-1".into(),
+        note: None,
+    };
+    assert_eq!(runtime.described(&team()).await.unwrap_err().status, 418);
+    assert_eq!(
+        runtime.described_now(&team()).await.unwrap_err().status,
+        419
+    );
+    assert_eq!(
+        runtime
+            .node_ask(&team(), "rules", ask, None)
+            .await
+            .unwrap()
+            .id,
+        "r-1"
+    );
+    assert_eq!(
+        runtime.node_close(&team(), "rules", close, None).await,
+        Err(agency_core::ports::NodeWriteError::NoAnswer)
     );
 }
 

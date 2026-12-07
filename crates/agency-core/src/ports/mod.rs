@@ -22,7 +22,7 @@ pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
 pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
 pub use plugin_runner::{PluginFailure, PluginRunner};
-pub use runtime::{not_offered, TeamRuntime};
+pub use runtime::{not_offered, NodeWriteError, TeamRuntime};
 pub use sources::{
     Behind, DeliveryError, DeliverySource, FundingSource, OpenRequest, ReleaseCut, RepoFacts,
     UsageReading, NOT_READ_HERE, STILL_BEING_READ,
