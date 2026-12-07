@@ -125,6 +125,10 @@ class AnInvariantLeftOutOfTheConfig(unittest.TestCase):
         self.assertTrue(check_tla.is_caught({"property": "P"}, liveness))
         self.assertFalse(check_tla.is_caught({"invariant": "I"}, liveness))
         self.assertTrue(check_tla.is_caught({"invariant": "I"}, "Error: Invariant I is violated.\n"))
+        action = "Error: Action property P is violated.\n"
+        self.assertTrue(check_tla.is_caught({"property": "P"}, action))
+        self.assertFalse(check_tla.is_caught({"property": "Q"}, action))
+        self.assertFalse(check_tla.is_caught({"invariant": "P"}, action))
 
     def run_recorded(self, answer):
         """Runs the script on the models as they are, with a TLC that records what it was asked and answers with

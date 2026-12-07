@@ -299,4 +299,16 @@ NoAskToMovedTeam == ~askedMoved
 (* An answer the node holds is of a claim it still has: a breaking that ends while its request is asked keeps the  *)
 (* claim, so that a request filed meanwhile is recorded (to be closed) and never left in the team unknown.         *)
 KnownAnswer == \A r \in Rules: answer[r] # "none" => step[r]["request"] = "claimed"
+
+(* No request the runtime holds leaves the node's knowledge but by the exits the protocol names: whenever what the  *)
+(* node knows of a rule's requests (one it recorded, or a claim the runtime took) drops by more than the runtime's   *)
+(* held requests drop, the step is a claimed request lost without a `writeId`, the claim of a team that moved, or a *)
+(* close given up after CloseTries.                                                                                *)
+Known(r) == (IF filed[r] # "none" THEN 1 ELSE 0) + (IF step[r]["request"] = "claimed" /\ took[r] THEN 1 ELSE 0)
+KnownP(r) == (IF filed'[r] # "none" THEN 1 ELSE 0) + (IF step'[r]["request"] = "claimed" /\ took'[r] THEN 1 ELSE 0)
+ByDesign(r) ==
+    \/ step[r]["request"] = "claimed" /\ ~writeId[r] /\ step'[r]["request"] # "claimed"
+    \/ step[r]["request"] = "claimed" /\ IsMoved(r) /\ step'[r]["request"] # "claimed"
+    \/ filed[r] = "toClose" /\ filed'[r] = "none" /\ held'[r] = held[r]
+NoEscape == [][\A r \in Rules: (Known(r) - KnownP(r)) > (held[r] - held'[r]) => ByDesign(r)]_vars
 =============================================================================
