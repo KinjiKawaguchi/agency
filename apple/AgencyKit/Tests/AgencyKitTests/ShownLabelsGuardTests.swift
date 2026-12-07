@@ -154,6 +154,8 @@ struct ShownLabelsGuardTests {
             "the limit the owner typed, as decimal text, which the app sends and the node answers back; a screen draws the limit of `PanelRule`, which is shown",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:PluginAttachment.public let onBroken: [String]":
             "what a broken rule does, a word of the node's (`mark`) that the app tests for and never draws",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:Panel.public let onBroken: [String]?":
+            "what a broken rule does, a word of the node's (`mark`) that the app tests for, sends back as it came and never draws",
         "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:PluginAttachInput.public let onBroken: [String]?":
             "what a broken rule does, a word the app sends (`mark`), never drawn",
         "AgencyKit/Sources/AgencyAPI/Wire/Diagnostics.swift:AppBuild.public let build: String":

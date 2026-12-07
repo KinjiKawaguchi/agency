@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import type { DayEvaluation, TeamEvaluation as TeamNumbers } from '../api/evaluationApi'
 import { I18nProvider } from '../i18n'
-import { emptyCounts } from './series'
+import { emptyCounts } from '../trends/series'
 import { TeamEvaluation } from './TeamEvaluation'
 
 const withCost = (date: string, merged: number): DayEvaluation => ({ date, merged: { ...emptyCounts(), fix: merged }, reverts: 0, mainRedSeconds: 0, costUsd: 3, prLeadSeconds: [], issueLeadSeconds: [] })

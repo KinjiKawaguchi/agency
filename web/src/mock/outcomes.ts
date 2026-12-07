@@ -1,7 +1,7 @@
 import { readNumberEntry } from '../api/outcomesAnswers'
 import type { NumberEntry } from '../api/outcomesApi'
 import { sampleOutcomes } from '../api/outcomesSamples'
-import { daysEnding } from '../evaluation/series'
+import { daysEnding } from '../trends/series'
 
 interface RawSeries {
   kpi: { id: string }

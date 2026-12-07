@@ -1,6 +1,6 @@
 import type { MergedCounts, OrgWithoutTeam } from '../api/evaluationApi'
 import { useI18n } from '../i18n'
-import { PULL_REQUEST_TYPES, totalMerged } from './series'
+import { PULL_REQUEST_TYPES, totalMerged } from '../trends/series'
 import '../i18n/areas/evaluation'
 
 /** The types a count has, in the screen's order, with how many of each: `New feature 1 · Fix 2`. */
