@@ -38,12 +38,12 @@ MUTANTS = {('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client
 # The jobs that carry the expression, and the hosted runner each had before: adding one is a decision (the check of which jobs may is test_self_hosted_routing.py).
 CARRIERS = {
     ('apple.yml', 'apple-scripts'): 'ubuntu-latest',
-    ('criteria.yml', 'criteria-held'): 'ubuntu-24.04', ('mutation-rust.yml', 'plan'): 'ubuntu-latest', ('mutation-rust.yml', 'mutation-rust'): 'ubuntu-latest',
+    ('criteria.yml', 'criteria-held'): 'ubuntu-latest', ('mutation-rust.yml', 'plan'): 'ubuntu-latest', ('mutation-rust.yml', 'mutation-rust'): 'ubuntu-latest',
     ('mutation-rust.yml', 'client-protocol'): 'ubuntu-latest', ('pr-advisory.yml', 'pick-advisory'): 'ubuntu-latest', ('pr-changes.yml', 'pr-changes'): 'ubuntu-latest',
     ('pr.yml', 'changes'): 'ubuntu-latest', ('pr.yml', 'pr-result'): 'ubuntu-latest',
     ('repo.yml', 'conflict-markers'): 'ubuntu-latest', ('repo.yml', 'words'): 'ubuntu-latest', ('repo.yml', 'vectors-append-only'): 'ubuntu-latest',
     ('repo.yml', 'doc-translations'): 'ubuntu-latest', ('repo.yml', 'linux-packaging-scripts'): 'ubuntu-latest', ('repo.yml', 'linux-release-scripts'): 'ubuntu-latest',
-    ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'lint'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-24.04',
+    ('repo.yml', 'linux-scripts'): 'ubuntu-latest', ('rust.yml', 'lint'): 'ubuntu-latest', ('rust.yml', 'test'): 'ubuntu-latest', ('tla-model.yml', 'held-owner-change'): 'ubuntu-latest',
     ('web.yml', 'test'): 'ubuntu-latest', ('workflows.yml', 'workflow-lint'): 'ubuntu-latest',
     ('mutation-nightly.yml', 'plan'): 'ubuntu-latest', ('mutation-nightly.yml', 'rust'): 'ubuntu-latest', ('mutation-nightly.yml', 'web'): 'ubuntu-latest',
 }
@@ -87,7 +87,7 @@ class TheJobsThatCarryTheVariable(unittest.TestCase):
 class TheProofs(unittest.TestCase):
     def test_the_kani_proofs_run_on_a_hosted_runner_whatever_the_variable_says(self):
         runs_on = {(workflow, job): value for workflow, job, value in jobs()}[('proto-kani.yml', 'proto-kani')]
-        self.assertEqual(runs_on, 'ubuntu-24.04', 'it waited 64 to 90 s for a slot on freccia and proves as fast on a hosted runner (docs/ci-runners.md)')
+        self.assertEqual(runs_on, 'ubuntu-latest', 'it waited 64 to 90 s for a slot on freccia and proves as fast on a hosted runner (docs/ci-runners.md)')
 
 
 class TheSmallJobs(unittest.TestCase):
@@ -183,12 +183,12 @@ class WhereAJobRuns(unittest.TestCase):
                     context = {'github.event_name': event, 'github.event.pull_request.head.repo.full_name': REPO}
                     if value is not None:
                         context['vars.LINUX_RUNNER'] = value
-                    self.assertEqual(where('ubuntu-24.04', **context), 'ubuntu-24.04')
+                    self.assertEqual(where('ubuntu-latest', **context), 'ubuntu-latest')
 
     def test_freccia_linux_moves_a_push_a_merge_group_and_a_pull_request_of_this_repository(self):
         for event in ('push', 'merge_group'):
             with self.subTest(event=event):
-                self.assertEqual(where('ubuntu-24.04', **{'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': event}), 'freccia-linux')
+                self.assertEqual(where('ubuntu-latest', **{'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': event}), 'freccia-linux')
         context = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request', 'github.event.pull_request.head.repo.full_name': REPO}
         self.assertEqual(where('ubuntu-latest', **context), 'freccia-linux')
 
@@ -198,7 +198,7 @@ class WhereAJobRuns(unittest.TestCase):
                 context = {'vars.LINUX_RUNNER': 'freccia-linux', 'github.event_name': 'pull_request'}
                 if head:
                     context['github.event.pull_request.head.repo.full_name'] = head
-                self.assertEqual(where('ubuntu-24.04', **context), 'ubuntu-24.04')
+                self.assertEqual(where('ubuntu-latest', **context), 'ubuntu-latest')
 
 
 if __name__ == '__main__':

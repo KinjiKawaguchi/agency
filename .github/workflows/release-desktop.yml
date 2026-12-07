@@ -47,7 +47,7 @@ jobs:
   # not of a release says so and ends green. A release never ends green without it: at a tag the missing crate fails.
   crate:
     needs: resolve
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       present: ${{ steps.crate.outputs.present }}
@@ -75,6 +75,7 @@ jobs:
   build:
     needs: [resolve, crate]
     if: needs.crate.outputs.present == 'true'
+    # Pinned: this job builds the Debian package and the AppImage that people install, which refer to the glibc and the toolchain of the image.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -144,7 +145,7 @@ jobs:
   # development libraries.
   smoke:
     needs: [resolve, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -232,7 +233,7 @@ jobs:
   # installer carries as it was built.
   sign-windows:
     needs: [resolve, build-windows]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     # SignPath Foundation approves a signing request by hand: the wait is up to five hours.
     timeout-minutes: 330
     environment: ${{ inputs.tag != '' && 'windows-signing' || 'windows-unsigned' }}
@@ -342,7 +343,7 @@ jobs:
     if: >-
       !cancelled() && needs.smoke.result == 'success' && needs.smoke-windows.result == 'success'
       && (needs.checks-windows.result == 'success' || (inputs.tag == '' && needs.checks-windows.result == 'skipped'))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read

@@ -19,7 +19,7 @@ jobs:
   start:
     # A run by hand from another branch would start the nightly run of that branch: the run is the default branch's.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: write
