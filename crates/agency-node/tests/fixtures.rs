@@ -116,6 +116,25 @@ async fn me_with_home_nodes(alice: &Running) -> Value {
     me
 }
 
+/// alice's `/api/me` as her node's owner reads it when her team delivers from one repository.
+async fn me_with_repository(alice: &Running) -> Value {
+    let before = alice.node.config().teams;
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0] = config.teams[0]
+                .clone()
+                .with_delivery(vec!["acme/app".into()]);
+        })
+        .unwrap();
+    let me = read(alice, "/api/me").await;
+    alice
+        .node
+        .update_config(|config| config.teams = before)
+        .unwrap();
+    me
+}
+
 async fn me_with_funding(alice: &Running) -> Value {
     let dir = tempfile::TempDir::new().unwrap();
     let usage_file = dir.path().join("max.json");
@@ -236,7 +255,7 @@ async fn nodes() -> (Running, Running, Arc<Mutex<MemoryRuntimeState>>) {
 /// Client API, a device request, and a push token.
 async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     let key = AccountKey::from_seed([9; 32]);
-    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&alice.node, "Laptop", &key.public(), None).await.unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     decide_as(alice, &key, "r-1", common::answer("a"))
         .await
@@ -290,6 +309,7 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
         ("me-funding", me_with_funding(alice).await),
         ("me-hides-titles", me_hiding_titles(alice).await),
         ("me-home-nodes", me_with_home_nodes(alice).await),
+        ("me-repository", me_with_repository(alice).await),
         ("session", read(alice, "/api/session").await),
         ("org", read(alice, "/api/orgs/acme").await),
         (
@@ -352,6 +372,7 @@ async fn org_members_answer(alice: &Running) -> Value {
             label: "Erin (outside counsel)".into(),
             ask_about: vec!["contracts".into()],
             relays: vec![id("alice")],
+            added_by: None,
         });
         Ok(())
     })
@@ -468,7 +489,7 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     let replica = read(bob, "/api/orgs/acme/teams/app/view").await;
     let me = read(bob, "/api/me").await;
     let key = AccountKey::from_seed([11; 32]);
-    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await;
+    let added = agency_core::devices::add_device(&bob.node, "Laptop", &key.public(), None).await.unwrap();
     assert_eq!(added.len(), 1, "{added:?}");
     alice.stop().await;
     let input = json!({ "envelope": sign_answer_as(bob, &key, "r-1", common::answer("b"), EnvelopeId::from_bytes([2; 16])) });

@@ -2,6 +2,7 @@
 //! nodes hold (replicas, peers, definitions, held joins), telling the owner and guests what is new (push),
 //! delivering the outbox, and reading the conversations of the teams it runs (`conversation_reads`). A team node
 //! that does not answer slows only the first: notifications and queued decisions keep their pace.
+use crate::said_once::SaidOnce;
 use agency_adapters::logging::Logger;
 use agency_adapters::system::OutboxWake;
 use agency_core::invites::finish_joins;
@@ -15,7 +16,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// How often each kind of work runs. The pause is counted from the end of a run, so a slow run never overlaps
-/// the next one of its own kind; the outbox's is the longest it waits for its bell.
+/// the next one of its own kind; except the outbox's, which is the longest it waits for its bell before it starts a
+/// pass, while an earlier pass may still be delivering (see `start`).
 #[derive(Clone, Copy, Debug)]
 pub struct Schedule {
     pub replicas: Duration,
@@ -40,9 +42,14 @@ impl Default for Schedule {
 /// How often the decision record is pruned, after the pass at the start.
 const AUDIT_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
+/// How often the refused parcels that have been kept long enough are deleted, after the pass at the start.
+const REFUSED_PRUNE_EVERY: Duration = Duration::from_secs(24 * 3600);
+
 /// Starts the schedules; each runs until the process ends. The outbox also runs as soon as a parcel is queued:
 /// the node rings its bell (`OutboxWake`), so a decision a client sent goes out at once, and `schedule.outbox` is only
-/// how long it waits at most to look for parcels whose retry is due.
+/// how long it waits at most to look for parcels whose retry is due. Each pass of the outbox is a task of its own and
+/// is not waited for: a pass that waits on a team's runtime or a node that does not answer holds that lane only
+/// (`deliver_due` leaves it to that pass), and the next pass delivers the others.
 pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     let wake = Arc::new(OutboxWake::default());
     node.set_outbox_bell(wake.clone());
@@ -50,15 +57,22 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     every(schedule.push, node.clone(), logger.clone(), push);
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
     every(
+        REFUSED_PRUNE_EVERY,
+        node.clone(),
+        logger.clone(),
+        prune_refused,
+    );
+    every(
         schedule.agent_messages,
         node.clone(),
         logger.clone(),
         retell,
     );
     crate::conversation_reads::start(node.clone(), logger.clone());
+    let said = Arc::new(SaidOnce::default());
     tokio::spawn(async move {
         loop {
-            outbox(node.clone(), logger.clone()).await;
+            tokio::spawn(outbox(node.clone(), logger.clone(), said.clone()));
             wake.wait(schedule.outbox).await;
         }
     });
@@ -79,6 +93,18 @@ where
 
 async fn replicas(node: Arc<Node>, logger: Logger) {
     // Expired held changes are dropped, and a held join's invite freed, even when nobody looks.
+    // A signing that stopped between its published version and the claim's mark is finished here, whoever confirmed.
+    match agency_core::claims::mark_hosted_claims(&node).await {
+        Ok(marked) => {
+            for (org, seat) in marked {
+                logger.warn(
+                    "claims",
+                    &format!("marked the claim of seat {seat} in {org} confirmed: its member was already published"),
+                );
+            }
+        }
+        Err(error) => logger.warn("claims", &format!("marking claims failed: {error}")),
+    }
     if let Err(error) = agency_core::pending_root::waiting(&node) {
         logger.warn("root", &format!("sweeping held changes failed: {error}"));
     }
@@ -120,9 +146,24 @@ async fn push(node: Arc<Node>, logger: Logger) {
     }
 }
 
-async fn outbox(node: Arc<Node>, logger: Logger) {
-    if let Err(error) = deliver_due(&node).await {
-        logger.warn("outbox", &format!("retrying the outbox failed: {error}"));
+/// One pass of the outbox. Passes run at every ring of the bell, so a failure that goes on (a file that cannot be read)
+/// is logged once, until a pass succeeds (`SaidOnce`).
+async fn outbox(node: Arc<Node>, logger: Logger, said: Arc<SaidOnce>) {
+    if let Some(line) = outbox_line(&said, &deliver_due(&node).await) {
+        logger.warn("outbox", &line);
+    }
+}
+
+/// The line a pass of the outbox logs: none when it succeeded, or when it failed as the pass before it did.
+fn outbox_line<T>(said: &SaidOnce, pass: &agency_core::Result<T>) -> Option<String> {
+    match pass {
+        Ok(_) => {
+            said.clear();
+            None
+        }
+        Err(error) => {
+            Some(format!("retrying the outbox failed: {error}")).filter(|line| said.is_new(line))
+        }
     }
 }
 
@@ -135,6 +176,17 @@ async fn retell(node: Arc<Node>, logger: Logger) {
     }
 }
 
+/// Deletes the refused parcels that were refused more than `REFUSED_KEEP_DAYS` days ago. It runs when the node starts and
+/// once a day, so the text of a decision that was refused does not stay on the disk for ever.
+pub async fn prune_refused(node: Arc<Node>, logger: Logger) {
+    if let Err(error) = agency_core::outbox::prune_refused_parcels(&node) {
+        logger.warn(
+            "outbox",
+            &format!("deleting the old refused parcels failed: {error}"),
+        );
+    }
+}
+
 /// Deletes the days of the decision record that are older than `audit.keepDays`, for every team on the disk. It
 /// runs when the node starts and once a day, so a team that gets no new decision, or that the node no longer
 /// runs, does not keep its lines for ever.
@@ -143,6 +195,29 @@ pub async fn prune_audit(node: Arc<Node>, logger: Logger) {
         logger.warn(
             "audit",
             &format!("dropping the old days of the decision record failed: {error}"),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_core::Error;
+
+    #[test]
+    fn a_failing_outbox_pass_is_logged_once_until_one_succeeds() {
+        let said = SaidOnce::default();
+        let failed = |why: &str| -> agency_core::Result<()> { Err(Error::internal(why)) };
+        let first = outbox_line(&said, &failed("outbox of this node could not be read"));
+        assert!(first.is_some_and(|line| line.contains("could not be read")));
+        assert_eq!(
+            outbox_line(&said, &failed("outbox of this node could not be read")),
+            None
+        );
+        assert_eq!(outbox_line(&said, &Ok(())), None, "a success says nothing");
+        assert!(
+            outbox_line(&said, &failed("outbox of this node could not be read")).is_some(),
+            "after a success the same failure is said again"
         );
     }
 }

@@ -20,11 +20,9 @@ struct ShellScreen: View {
             TalkScreen(talk: talkKit, openConversation: Bindable(model.router).openConversation, onSignInAgain: signInAgain)
         case .organization:
             OrganizationScreen(
-                orgChart: session.orgChart, people: session.people, tickets: session.tickets, outcomes: session.outcomes, talk: talkKit, page: Bindable(model.router).organizationPage,
-                unitToOpen: Bindable(model.router).unitToOpen,
-                onOpenDesk: { model.router.tab = .desk }, onOpenTeamDesk: { model.router.openDesk(on: $0) },
-                onOpenOrgResults: { model.router.openResults(of: $0) }, onOpenConversation: { model.router.showConversation($0) }, onSignInAgain: signInAgain,
-                extraPage: { organizationPage($0) }
+                orgChart: session.orgChart, unitPage: session.unitPage, talk: talkKit,
+                unitToOpen: Bindable(model.router).unitToOpen, onOpenConversation: { model.router.showConversation($0) },
+                onOpenRequest: { model.router.openRequest($0) }, onOpenInbox: { model.router.openInbox() }, onSignInAgain: signInAgain
             )
         case .settings:
             SettingsEntry(
@@ -34,7 +32,8 @@ struct ShellScreen: View {
                 confirmation: session.desk.confirmation,
                 widgets: session.widgets.preferences,
                 devices: session.devices,
-                nodeSpeed: session.evaluation.nodeSpeed,
+                nodeSpeed: session.nodeSpeed,
+                subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
@@ -47,23 +46,6 @@ struct ShellScreen: View {
         }
     }
 
-    /// The pages of the organization entry that hold their own stores: the team overview and the results, until each unit's page carries them.
-    private func organizationPage(_ page: OrganizationPage) -> AnyView {
-        switch page {
-        case .overview:
-            AnyView(OverviewScreen(store: session.overview, onOpenDesk: { model.router.tab = .desk }, onSignInAgain: signInAgain))
-        case .results:
-            AnyView(
-                ResultsScreen(
-                    costs: session.costs, evaluation: session.evaluation, outcomes: session.outcomes, orgToOpen: Bindable(model.router).resultsOrg,
-                    onSignInAgain: signInAgain
-                )
-            )
-        case .orgChart, .units, .tickets, .people:
-            AnyView(EmptyView())
-        }
-    }
-
     /// The talk with agents: the list the node gave, the kept messages, and how a conversation is made with this phone's key.
     private var talkKit: TalkKit {
         let (client, outbox, signer, drafts) = (session.client, session.messageOutbox, session.messageSigner, session.talkDrafts)
@@ -73,11 +55,11 @@ struct ShellScreen: View {
         if session.orgChart.hasUnits { seeInOrg = { router.openUnit(org: $0.org, unit: $0.unit) } }
         return TalkKit(
             store: session.talk, outbox: outbox, deviceCustody: signer?.custody, voice: VoiceKit(input: PlatformSpeechInput.shared, settings: session.voice, openSettings: { [router = model.router] in router.openSettings(row: .voice) }),
-            seeInOrg: seeInOrg
+            seeInOrg: seeInOrg, devices: session.devices, openDevices: { [router = model.router] in router.openSettings(row: .devices) }
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
-                drafts: drafts
+                drafts: drafts, ownDevice: .current
             )
         }
     }

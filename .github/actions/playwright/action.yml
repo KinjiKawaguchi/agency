@@ -15,7 +15,7 @@ runs:
   using: composite
   steps:
     - if: inputs.cache == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: ./.github/actions/cache-on-main
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
@@ -27,4 +27,4 @@ runs:
         BROWSERS: ${{ inputs.browsers }}
       run: |
         read -r -a browsers <<< "$BROWSERS"
-        npx playwright install --with-deps "${browsers[@]}"
+        "$GITHUB_WORKSPACE/scripts/ci/install-playwright.sh" "${browsers[@]}"

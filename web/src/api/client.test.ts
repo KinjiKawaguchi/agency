@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
 import { ApiError, createApiClient } from './client'
@@ -97,6 +98,22 @@ describe('the write token, which changes each time the node starts', () => {
     })
     await expect(refusing.registerPushToken(PUSH)).rejects.toMatchObject({ status: 403 })
     expect(calls).toEqual(['POST /api/push/tokens', 'GET /api/session', 'POST /api/push/tokens'])
+  })
+
+  it('carries the code of a 400 and a 409 on the error, and reads none from any other status or from a code that is not a text', async () => {
+    const codeOf = async (status: number, body: unknown): Promise<unknown> => {
+      const api = createApiClient(() => Promise.resolve(new Response(JSON.stringify(body), { status })))
+      return api.registerPushToken(PUSH).then(
+        () => 'taken',
+        (error: unknown) => (error as ApiError).code,
+      )
+    }
+    expect(await codeOf(409, { error: 'the unit has that budget', code: 'budgetAlreadySet' })).toBe('budgetAlreadySet')
+    expect(await codeOf(400, { error: 'bad body', code: 'invalid' })).toBe('invalid')
+    expect(await codeOf(409, { error: 'no code from an older node' })).toBeUndefined()
+    expect(await codeOf(409, { error: 'x', code: 7 })).toBeUndefined()
+    expect(await codeOf(422, { error: 'x', code: 'budgetAlreadySet' })).toBeUndefined()
+    expect(await codeOf(503, { error: 'x', code: 'budgetAlreadySet' })).toBeUndefined()
   })
 
   it('does not ask again for a refusal that is not about the token, or an answer that is not a 403', async () => {

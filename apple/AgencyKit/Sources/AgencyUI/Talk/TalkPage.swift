@@ -17,7 +17,7 @@ struct TalkPage: View {
             VStack(alignment: .leading, spacing: Theme.spacing) {
                 Text(Ja.Talk.title).font(.title3.weight(.semibold)).wrapping()
                 TalkBanner(store: store, onSignInAgain: onSignInAgain)
-                if store.hasAnswered { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }
+                if store.hasRead { TalkContent(store: store, openTarget: openTarget, onOpen: onOpen) }
             }
             .padding(Theme.gutter)
         }
@@ -39,9 +39,9 @@ struct TalkBanner: View {
                 Button(Ja.Desk.signInAgain, action: onSignInAgain).buttonStyle(.borderedProminent)
             }
             .card()
-        } else if case .failed(let reason) = store.loading {
+        } else if let reason = store.failureReason {
             FailedRegion(what: Ja.Talk.title, why: reason) { Task { await store.refresh() } }.card()
-        } else if !store.hasAnswered {
+        } else if !store.hasRead {
             TalkRowsLoading()
         }
     }
@@ -103,9 +103,18 @@ struct TalkContent: View {
 
     @ViewBuilder
     private var list: some View {
-        let shown = TalkList.filtered(store.agents, by: filter)
-        TalkListHead(agents: store.agents, shown: shown, filter: $filter, showsCounts: store.unavailable.isEmpty)
-        if shown.isEmpty {
+        // With the node's search the words are the node's to match (its rows, or the ones shown before while it has not answered); without it the names and teams are matched here.
+        let named = store.search.rows(listed: store.agents)
+        let shown = TalkList.shown(store.agents, named: named, by: filter)
+        let isNodeSearch = named != nil
+        TalkListHead(
+            agents: store.agents, shown: shown, unread: TalkList.totalUnread(store.agents, unavailable: store.unavailable), filter: $filter, showsCounts: store.unavailable.isEmpty,
+            isNodeSearch: isNodeSearch
+        )
+        .onChange(of: filter.query, initial: true) { _, typed in store.search.update(typed: typed, isOffered: store.offersSearch) }
+        .onChange(of: store.offersSearch) { _, offered in store.search.update(typed: filter.query, isOffered: offered) }
+        if isNodeSearch { TalkSearchLine(search: store.search) }
+        if shown.isEmpty && !store.search.isPending {
             Text(Ja.Talk.Head.noMatch).font(.subheadline).foregroundStyle(.secondary).wrapping()
         } else {
             let now = Date()
@@ -125,8 +134,23 @@ struct TalkContent: View {
     }
 }
 
-/// One agent of the list: its face with the ring of what the team's runtime says it is doing, its name, team and state in words, that a reply is awaited, and when its
-/// conversation last moved. A flat row: a rule under it, nothing around it. A screen reader says all of it, as the ring and the dimming of a face are not the only way to know a state.
+/// How many replies are new in a conversation, as the node counts them: a chat icon with a dot and the number, `99+` above 99. Its words are the row's, so it is hidden from a screen reader.
+struct UnreadMark: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Icon(.chat, size: 16).overlay(alignment: .bottomTrailing) { Circle().fill(Color.primary).frame(width: 6, height: 6).offset(x: 2, y: 2) }
+            Text(count > TalkRowWords.mostShownUnread ? "\(JaFormat.integer(TalkRowWords.mostShownUnread))+" : JaFormat.integer(count)).font(.subheadline.monospacedDigit())
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One agent of the list: its face with the ring of what the team's runtime says it is doing (the state is that mark and no word on the screen), its name and team, that a
+/// reply is awaited, and when its conversation last moved. A flat row: a rule under it, nothing around it. A screen reader says all of it, the state in words too, as the ring and
+/// the dimming of a face are not the only way to know a state.
 struct TalkRow: View {
     let agent: TalkableAgent
     let words: TalkRowWords
@@ -141,15 +165,12 @@ struct TalkRow: View {
                     ExpandableTitle(text: words.name)
                     if words.isAwaitingReply { Tag(text: Ja.Talk.awaitingReply, color: Color.accentColor) }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(words.team).wrapping()
-                    if let state = words.state { Text(state) }
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                Text(words.team).wrapping().font(.footnote).foregroundStyle(.secondary)
+                if let hit = words.hit { Text(hit).font(.footnote).lineLimit(2).wrapping() }
                 Text(words.last).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            if let unread = words.unread { UnreadMark(count: unread) }
             Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary).accessibilityHidden(true)
         }
         .padding(.vertical, 10)

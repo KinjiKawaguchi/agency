@@ -1,6 +1,7 @@
 package agency.android.client.node
 
 import agency.android.client.inbox.*
+import agency.android.client.organization.OrganizationClient
 import agency.android.client.pairing.*
 import agency.android.client.talk.ConversationClient
 import kotlinx.serialization.SerializationException
@@ -23,6 +24,11 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
 
     fun about(): About = decode<About>(get("/api/about")).also { it.check(release) }
 
+    /** Recreate after admission changes; all reads remain on this home's transport. */
+    fun organizations(): OrganizationClient = OrganizationClient(about().capabilities.toSet(), me()) {
+        path -> transport.exchange(path, headers, null)
+    }
+
     fun inbox(): InboxSnapshot {
         val richRequests = "richRequests" in about().capabilities
         val me = me()
@@ -32,16 +38,17 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
                 .let { snapshot -> if (richRequests) snapshot else snapshot.copy(view = snapshot.view.copy(
                     requests = snapshot.view.requests.map { it.copy(explanation = null) })) }
         } }
-        return InboxSnapshot(me, teams)
+        val log = decode<DecisionLogWire>(get("/api/decisions?limit=$RECENT_DECISIONS"))
+        return InboxSnapshot(me, teams, refusedLater(log, me))
     }
 
     fun devices(): DeviceList = decode(get("/api/devices"))
 
-    /** A read-only talk session; recreate it after changing the admitted account. */
+    /** A talk session bound to the admitted account; recreate it when admission changes. */
     fun conversations(): ConversationClient {
         val capabilities = about().capabilities.toSet()
-        val owner = !me().isGuest
-        return ConversationClient(capabilities, owner, { path -> transport.exchange(path, headers, null) }) { path, body ->
+        val viewer = me()
+        return ConversationClient(capabilities, !viewer.isGuest, viewer.account.id, { path -> transport.exchange(path, headers, null) }) { path, body ->
             val first = writeRequest(path, body)
             if (isStaleToken(first)) writeRequest(path, body) else first
         }
@@ -70,7 +77,7 @@ class NodeClient internal constructor(private val transport: NodeTransport, priv
     fun sendDecision(submission: SignedDecisionSubmission): DecisionReply {
         val first = writeRequest(submission.path, submission.body)
         val response = if (isStaleToken(first)) writeRequest(submission.path, submission.body) else first
-        return DecisionReply(response.status, nodeError(response.body))
+        return DecisionReply(response.status, nodeError(response.body), response.retryAfterSeconds)
     }
 
     private fun me(): Me {

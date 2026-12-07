@@ -5,8 +5,6 @@ extension Ja.Tickets {
     /// Setting a ticket's priority, in the web client's words (`tickets.set` in `web/src/i18n/ja/tickets.ts`, `desk.tray.priorityRefusals` and
     /// `desk.recent.priority*` in `ja/desk.ts`).
     public static let setPriority = "優先度を決める"
-    public static let clearPriority = "外す（プロジェクトに従う）"
-    public static func pickFor(_ title: String) -> String { "\(title) の優先度" }
     public static let notSent = "優先度を送れませんでした。"
     public static let alreadyKept = "このタスクの優先度は、まだ送っている途中です。"
 
@@ -21,9 +19,6 @@ extension Ja.Tickets {
         case .clear: "優先度なし"
         }
     }
-
-    /// An entry of the menu that offers the picks.
-    public static func menuEntry(_ choice: PriorityChoice) -> String { choice == .clear ? clearPriority : choiceLabel(choice) }
 
     /// What the sending tray says was chosen.
     public static func chosePriority(_ label: String) -> String { "優先度: \(label)" }

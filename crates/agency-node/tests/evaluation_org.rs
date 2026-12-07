@@ -266,6 +266,10 @@ async fn a_repository_that_is_not_written_owner_name_stops_the_node_and_names_th
             vec!["acme/app", "ACME/app"],
             "teams[0].delivery.repos[1] names a repository twice",
         ),
+        (
+            vec!["acme/app", "../app"],
+            "teams[0].delivery.repos[1] is not written owner/name",
+        ),
     ] {
         let mut config = agency_core::config::NodeConfig::new(
             "http://127.0.0.1:1",

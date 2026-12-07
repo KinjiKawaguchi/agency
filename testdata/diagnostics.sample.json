@@ -1,0 +1,44 @@
+{
+  "client": "ios",
+  "app": { "version": "0.5.0", "build": "412" },
+  "os": "iOS 26.1",
+  "deviceClass": "iPhone",
+  "payloads": [
+    {
+      "kind": "crash",
+      "from": "2026-12-04T08:00:00Z",
+      "to": "2026-12-04T08:00:05Z",
+      "signal": 11,
+      "exceptionType": 1,
+      "exceptionCode": 1,
+      "terminationReason": "Namespace SIGNAL, Code 11",
+      "frames": [
+        { "binary": "AgencyKit", "uuid": "5B1E6C4A-2D3F-4A7B-9C8D-0E1F2A3B4C5D", "offset": 18432, "address": 4295000000 },
+        { "binary": "libswiftCore.dylib", "uuid": "0A1B2C3D-4E5F-4061-8271-93A4B5C6D7E8", "offset": 912384, "address": 6442450000 }
+      ]
+    },
+    {
+      "kind": "hang",
+      "from": "2026-12-04T09:10:00Z",
+      "to": "2026-12-04T09:10:03Z",
+      "hangMs": 3200,
+      "frames": [
+        { "binary": "AgencyUI", "uuid": "C0FFEE00-1111-4222-8333-444455556666", "offset": 4096, "address": 4295100000 }
+      ]
+    },
+    {
+      "kind": "cpuException",
+      "from": "2026-12-03T00:00:00Z",
+      "to": "2026-12-04T00:00:00Z",
+      "frames": []
+    },
+    {
+      "kind": "diskWrite",
+      "from": "2026-12-03T00:00:00Z",
+      "to": "2026-12-04T00:00:00Z",
+      "frames": [
+        { "binary": "AgencyModel", "uuid": "DEADBEEF-0000-4000-8000-000000000001", "offset": 256, "address": 4295200000 }
+      ]
+    }
+  ]
+}

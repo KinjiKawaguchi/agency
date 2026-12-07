@@ -1,0 +1,142 @@
+[
+  {
+    "break": "ignore permission and consent",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "/\\ ~closed /\\ Allowed",
+        "/\\ ~closed"
+      ]
+    ]
+  },
+  {
+    "break": "start after permanent close",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "/\\ ~closed /\\ Allowed",
+        "/\\ Allowed"
+      ]
+    ]
+  },
+  {
+    "break": "silently switch recognition mode",
+    "invariant": "SelectedMode",
+    "edits": [
+      [
+        "![nextId] = mode",
+        "![nextId] = 1 - mode"
+      ]
+    ]
+  },
+  {
+    "break": "deliver for an obsolete target",
+    "invariant": "CurrentFinalOnly",
+    "edits": [
+      [
+        "/\\ leases[pending] = epoch /\\ Allowed /\\ ~closed",
+        "/\\ Allowed /\\ ~closed"
+      ]
+    ]
+  },
+  {
+    "break": "keep partial guesses",
+    "invariant": "CurrentFinalOnly",
+    "edits": [
+      [
+        "/\\ final\n",
+        "/\\ TRUE\n"
+      ]
+    ]
+  },
+  {
+    "break": "deliver before releasing capture",
+    "invariant": "CurrentFinalOnly",
+    "edits": [
+      [
+        "/\\ pending # None /\\ closing = None",
+        "/\\ pending # None"
+      ]
+    ]
+  },
+  {
+    "break": "deliver the result twice",
+    "invariant": "AtMostOnce",
+    "edits": [
+      [
+        "/\\ pending' = None\n          /\\ UNCHANGED",
+        "/\\ pending' = pending\n          /\\ UNCHANGED"
+      ]
+    ]
+  },
+  {
+    "break": "reuse a slot before release",
+    "invariant": "OneRecognizer",
+    "edits": [
+      [
+        "/\\ nextId < 2 /\\ active = None /\\ closing = None /\\ pending = None",
+        "/\\ nextId < 2 /\\ active = None /\\ pending = None"
+      ]
+    ]
+  },
+  {
+    "break": "accept an old capture callback",
+    "invariant": "CurrentCallback",
+    "edits": [
+      [
+        "Result(id, final) == /\\ id = active",
+        "Result(id, final) == /\\ id < nextId"
+      ]
+    ]
+  },
+  {
+    "break": "retain pending text after explicit stop",
+    "invariant": "CurrentFinalOnly",
+    "edits": [
+      [
+        "active' = None /\\ pending' = None\n        /\\ cancelled'",
+        "active' = None /\\ pending' = pending\n        /\\ cancelled'"
+      ]
+    ]
+  },
+  {
+    "break": "borrow the other language consent",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "(mode = 0 \\/ consents[language])",
+        "(mode = 0 \\/ consents[1 - language])"
+      ]
+    ]
+  },
+  {
+    "break": "choose a mode from availability",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "/\\ visible \\in BOOLEAN /\\ mode = choices[language]",
+        "/\\ visible \\in BOOLEAN /\\ mode = IF available[0] THEN 0 ELSE 1"
+      ]
+    ]
+  },
+  {
+    "break": "ignore chosen mode availability",
+    "invariant": "GatedStart",
+    "edits": [
+      [
+        "visible /\\ available[mode]",
+        "visible"
+      ]
+    ]
+  },
+  {
+    "break": "sign before capture cleanup finishes",
+    "invariant": "StoppedBeforeSend",
+    "edits": [
+      [
+        "Submit == /\\ sending /\\ closing = None",
+        "Submit == /\\ sending"
+      ]
+    ]
+  }
+]

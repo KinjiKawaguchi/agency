@@ -1,6 +1,8 @@
 package agency.android.inbox
 
 import android.content.res.Configuration
+import agency.android.client.reading.Failure
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import agency.android.talk.*
 import agency.android.talk.conversation.*
@@ -18,7 +20,7 @@ private val chat = Conversation("acme", "app", "アプリ", "builder", "アプ�
     ConversationEntry("m2", "2026-01-01T09:02:00Z", "message", "公開されたら教えてください。", state = "delivered"),
     ConversationEntry("r2", "2026-01-01T09:03:00Z", "reply", "はい。公開されたら、ここに書きます。", inReplyTo = listOf("m2")),
 ), state = "working", readAt = "2026-01-01T09:04:00Z")
-private fun chatState(answer: Conversation = chat) = ConversationState(conversation = answer, reading = false)
+private fun chatState(answer: Conversation = chat) = ConversationState(read = Reading.Complete(answer))
 
 @Composable private fun ShowConversation(state: ConversationState) {
     val agents = ConversationList(listOf(TalkableAgent("acme", "app", "アプリ", "builder", "アプリの開発", false,
@@ -30,7 +32,7 @@ private fun chatState(answer: Conversation = chat) = ConversationState(conversat
             Row {
                 if (split) {
                     Box(Modifier.width(340.dp)) { TalkListScreen(TalkListState(canSearch = true, canReadMarks = true,
-                        base = agents, answer = agents, reading = false), {}, {}, {}) }
+                        base = talkListReading(agents), answer = talkListReading(agents)), {}, {}, {}) }
                     VerticalDivider()
                 }
                 ConversationScreen(state, {}, {}, {}, Modifier.weight(1f), active = false)
@@ -50,7 +52,7 @@ fun TalkConversationHeld() = ShowConversation(chatState(chat.copy(entries = chat
 fun TalkConversationAway() = ShowConversation(chatState(chat.copy(state = "away", isAwaitingReply = true)))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkConversationLoading() = ShowConversation(ConversationState())
+fun TalkConversationLoading() = ShowConversation(ConversationState(asking = true))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkConversationEmpty() = ShowConversation(chatState(chat.copy(entries = emptyList())))
@@ -59,7 +61,7 @@ fun TalkConversationEmpty() = ShowConversation(chatState(chat.copy(entries = emp
 fun TalkConversationNotRead() = ShowConversation(chatState(chat.copy(entries = emptyList(), readAt = null)))
 
 @PreviewTest @PhonePreviews @Composable
-fun TalkConversationMissing() = ShowConversation(ConversationState(reading = false, problem = ConversationProblem.NOT_FOUND))
+fun TalkConversationMissing() = ShowConversation(ConversationState(read = Reading.Unreadable(listOf(Failure("NOT_FOUND"))), problem = ConversationProblem.NOT_FOUND))
 
 @PreviewTest @PhonePreviews @Composable
 fun TalkConversationReadFailed() = ShowConversation(chatState().copy(problem = ConversationProblem.READ))

@@ -65,12 +65,81 @@ describe('decision desk filtered to a team', () => {
   })
 })
 
+describe('a link to a request that is not on the desk', () => {
+  const GONE = '/desk?item=acme%3Aapp%3Ar-gone'
+
+  it('says it is not there, once every team was read, and opens no other request in its place', async () => {
+    renderApp({ path: GONE })
+    expect(await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeInTheDocument()
+    const pane = screen.getByRole('article')
+    expect(within(pane).queryByRole('heading')).toBeNull()
+    expect(within(pane).queryByRole('button')).toBeNull()
+    expect(within(pane).queryByRole('textbox')).toBeNull()
+    const list = await screen.findByRole('region', { name: 'Inbox' })
+    expect(within(list).getAllByRole('option').length).toBeGreaterThan(1)
+    expect(within(list).queryByRole('option', { selected: true })).toBeNull()
+  })
+
+  it('says it may be in a team that could not be read, when one could not', async () => {
+    renderApp({ path: GONE, moreOrgs: true })
+    expect(await screen.findByText('This request was not found. It may be in a team that could not be read.')).toBeInTheDocument()
+    expect(screen.queryByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeNull()
+  })
+
+  it('waits while a team is still being read, and opens no other request meanwhile', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const node = createTestNode({})
+    let isAsked = false
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname.includes('/teams/')) { isAsked = true; await gate }
+      return node.handle(request)
+    })
+    renderApp({ path: GONE, node, client })
+    await waitFor(() => expect(isAsked).toBe(true))
+    expect(screen.queryByText(/is not in the inbox/)).toBeNull()
+    expect(screen.queryByRole('heading', { level: 2, name: PROPOSAL })).toBeNull()
+    release()
+    expect(await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeInTheDocument()
+  })
+
+  it('keeps waiting for the team a request may be in while others are read, and then opens it', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const node = createTestNode({ moreOrgs: true })
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname.includes('/orgs/lab/teams/notebook')) await gate
+      return node.handle(request)
+    })
+    renderApp({ path: '/desk?item=lab%3Anotebook%3Ar-20261123-100000-a7b8', moreOrgs: true, node, client })
+    expect((await screen.findAllByText(PROPOSAL)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/is not in the inbox|was not found/)).toBeNull()
+    expect(screen.queryByRole('heading', { level: 2, name: PROPOSAL })).toBeNull()
+    release()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Publish the notebook under the lab’s name?' })).toBeInTheDocument()
+  })
+
+  it('says it in Japanese', async () => {
+    renderApp({ path: GONE, locale: 'ja' })
+    expect(await screen.findByText('このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。')).toBeInTheDocument()
+  })
+
+  it('opens the first request when the link names none, as before, and a request that is there when it names one', async () => {
+    renderApp({ path: '/desk' })
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+    expect(screen.queryByText(/is not in the inbox/)).toBeNull()
+  })
+})
+
 describe('decision desk', () => {
-  it('says in one sentence how many requests are for the viewer and how many members wait, and opens the newest decision first', async () => {
+  it('names the list, counts each group in its heading with no sentence of the totals, and opens the newest decision first', async () => {
     renderApp()
-    // The heading appears once the account is known; the sentence settles when every team has loaded.
-    await waitFor(() => expect(screen.getByText('Requests for you: 3. Participants waiting for a reply: 1.')).toBeInTheDocument())
+    // The groups' counts settle when every team has loaded: the three requests for the viewer are in them, and no sentence says the totals again.
+    const list = await screen.findByRole('region', { name: 'Inbox' })
+    await waitFor(() => expect(Array.from(list.querySelectorAll('.inbox-group-head')).filter((head) => /^(Needs a decision|Questions|Needs a signature)/.test(head.textContent?.replace(/^\W+/, '') ?? '')).reduce((sum, head) => sum + Number(head.querySelector('.count')?.textContent), 0)).toBe(3))
     expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Requests for you/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/waiting for a reply: \d/)).not.toBeInTheDocument()
     const paper = screen.getByRole('article')
     expect(within(paper).getByRole('heading', { level: 2 })).toHaveTextContent(PROPOSAL)
     expect(within(paper).getByText(/^From Lead/)).toBeInTheDocument()
@@ -234,9 +303,10 @@ describe('decision desk', () => {
     // Answer the request behind the viewer's back, so the node no longer has it.
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    // The request is off the pile and the failure is a row of the recent decisions with the node's words; discarding gives it back with what was chosen.
+    // The request is off the pile and the failure is a row of the recent decisions, told in our words for a 404 and not in the node's; discarding gives it back with what was chosen.
     const recent = await screen.findByRole('region', { name: 'Recent decisions' })
-    expect(await within(recent).findByText(/That request is not open\./)).toBeInTheDocument()
+    expect(await within(recent).findByText('It is no longer there. Open the page again to check.')).toBeInTheDocument()
+    expect(recent).not.toHaveTextContent('That request is not open.')
     expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
     await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await user.click(await pile.findByText(PROPOSAL))
@@ -246,6 +316,12 @@ describe('decision desk', () => {
   it('warns when a team’s data is a copy that could not be refreshed', async () => {
     renderApp({ siteError: 'connection refused' })
     expect(await screen.findByText(/Showing a copy of this team from .*Its node could not be reached: connection refused/)).toBeInTheDocument()
+  })
+
+  it('says a copy that could not be refreshed in the web’s words when the node gave a code, and not the node’s', async () => {
+    renderApp({ siteError: 'connection refused', siteErrorCode: 'refused' })
+    expect(await screen.findByText(/Showing a copy of this team from .*The team’s node answered with an error\.$/)).toBeInTheDocument()
+    expect(screen.queryByText(/connection refused/)).not.toBeInTheDocument()
   })
 
   it('says nothing about a copy that was refreshed fine', async () => {

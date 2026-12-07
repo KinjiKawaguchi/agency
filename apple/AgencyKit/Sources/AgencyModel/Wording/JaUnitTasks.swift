@@ -114,6 +114,11 @@ extension Ja {
             public static let pullRequests = "プルリクエスト"
             public static func openPullRequests(_ count: String) -> String { "\(count) 件が開いています" }
             public static let noPullRequests = "なし"
+            public static let cannotChange = "（このボードは、ここからは変えられません）"
+            /// The entry that clears the task's own priority, and the one for a task in a project, which then takes the project's.
+            public static let clear = "外す"
+            public static let clearToProject = "外す（プロジェクトに従う）"
+            public static let notHandedOut = "配られません"
             public static func effectiveFromProject(_ name: String) -> String { "いま効いているのは、プロジェクトの「\(name)」" }
         }
 

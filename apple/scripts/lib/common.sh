@@ -79,15 +79,15 @@ load_local_config() {
 
   if [ -z "$DEVELOPMENT_TEAM" ] || [ "$DEVELOPMENT_TEAM" = "XXXXXXXXXX" ]; then
     problem "DEVELOPMENT_TEAM in apple/Local.xcconfig is not set to your team ID"
-  elif ! printf '%s' "$DEVELOPMENT_TEAM" | grep -Eq '^[A-Z0-9]{10}$'; then
+  elif ! grep -Eq '^[A-Z0-9]{10}$' <<<"$DEVELOPMENT_TEAM"; then
     problem "DEVELOPMENT_TEAM in apple/Local.xcconfig is not a 10 character team ID"
   fi
 
   if [ -z "$BUNDLE_ID" ]; then
     problem "PRODUCT_BUNDLE_IDENTIFIER in apple/Local.xcconfig is not set"
-  elif ! printf '%s' "$BUNDLE_ID" | grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'; then
+  elif ! grep -Eq '^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' <<<"$BUNDLE_ID"; then
     problem "PRODUCT_BUNDLE_IDENTIFIER in apple/Local.xcconfig is not a bundle ID (reverse domain name)"
-  elif printf '%s' "$BUNDLE_ID" | grep -Eq '^(com|org)\.example\.'; then
+  elif grep -Eq '^(com|org)\.example\.' <<<"$BUNDLE_ID"; then
     problem "PRODUCT_BUNDLE_IDENTIFIER in apple/Local.xcconfig is still a placeholder"
   fi
 }
@@ -118,11 +118,11 @@ load_asc_credentials() {
       ASC_KEY_PATH="$(cd "$(dirname "$ASC_KEY_PATH")" && pwd -P)/$(basename "$ASC_KEY_PATH")"
     fi
   fi
-  if [ -n "${ASC_KEY_ID:-}" ] && ! printf '%s' "$ASC_KEY_ID" | grep -Eq '^[A-Z0-9]{10}$'; then
+  if [ -n "${ASC_KEY_ID:-}" ] && ! grep -Eq '^[A-Z0-9]{10}$' <<<"$ASC_KEY_ID"; then
     problem "ASC_KEY_ID is not a 10 character key ID"
   fi
   if [ -n "${ASC_ISSUER_ID:-}" ] &&
-    ! printf '%s' "$ASC_ISSUER_ID" | grep -Eq '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$'; then
+    ! grep -Eq '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$' <<<"$ASC_ISSUER_ID"; then
     problem "ASC_ISSUER_ID is not an issuer ID (a UUID)"
   fi
 }

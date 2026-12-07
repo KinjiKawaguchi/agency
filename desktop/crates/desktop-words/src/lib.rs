@@ -3,6 +3,7 @@
 mod ago;
 mod labels;
 mod relative;
+mod signin;
 mod startup;
 mod templates;
 

@@ -17,6 +17,12 @@ pub(crate) fn recovery_facts(
     agency
 }
 
+/// What an app or a browser opens an agent's version notice with: the org, the unit and the agent by id, and whether the
+/// version removes something.
+pub(crate) fn unit_facts(org: &Id, unit: &Id, agent: &Id, is_removal: bool) -> Value {
+    json!({ "type": "unit", "org": org, "unit": unit, "agent": agent, "isRemoval": is_removal })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

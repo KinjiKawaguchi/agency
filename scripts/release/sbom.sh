@@ -22,7 +22,7 @@ usage() {
 out="$1" release=0
 if [ $# -eq 2 ]; then [ "$2" = "--release" ] || usage; release=1; fi
 
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)"
 name="agency-$version"
 if [ "$release" -eq 0 ]; then name="$name-$(git rev-parse --short=7 HEAD)"; fi
 

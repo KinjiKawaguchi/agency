@@ -1,5 +1,6 @@
 package agency.android.talk
 
+import agency.android.client.reading.Reading
 import agency.android.inbox.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +22,12 @@ internal fun TalkListHead(state: TalkListState, words: TalkWords, onQuery: (Stri
             Text(words.text("list"), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             if (state.access == TalkAccess.AVAILABLE) {
                 if (state.canSearch) TalkIconButton(R.drawable.talk_search, words.text("icon.search"),
-                    enabled = state.base != null) { searchOpen = true }
-                TalkIconButton(R.drawable.talk_filter, words.text("icon.filter"), enabled = state.base != null, onClick = onFilters)
+                    enabled = state.base.rows != null) { searchOpen = true }
+                TalkIconButton(R.drawable.talk_filter, words.text("icon.filter"), enabled = state.base.rows != null, onClick = onFilters)
             }
         }
-        state.base?.let { base -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Counts of the whole list only: a list missing a team would count short.
+        (state.base as? Reading.Complete)?.value?.let { base -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val count = base.agents.size.toLong()
             val waiting = base.agents.count { it.isAwaitingReply }.toLong()
             TalkCount(R.drawable.talk_agent, count, words.count("head.agents", count))

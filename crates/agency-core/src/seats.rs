@@ -145,7 +145,7 @@ pub(crate) fn check_email_is_free(node: &Node, email: &str, org: &Id, seat: &Id)
             "that address is the node owner's sign-in, and the owner is never a guest",
         ));
     }
-    match guests::admit(node, email) {
+    match guests::admit(node, email)? {
         Some(guest) if guest.org != *org || guest.member != *seat => Err(Error::new(
             ErrorKind::Conflict,
             "that address is already the sign-in of another member this node hosts",
@@ -213,6 +213,8 @@ pub(crate) fn host_seat_held(
     )
 }
 
+/// Removes the seat, and with it every claim link made for it: a link redeems the seat it was made for, and a seat
+/// added later under the same id is another one (`seat_links`).
 pub fn remove_seat(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     amend(node, org, |body| {
         let before = body.seats.len();

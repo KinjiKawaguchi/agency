@@ -1,5 +1,3 @@
-// reading-exception(2027-01-31, #1733): read with the query's own result, not yet through the reading type
-import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { useApi } from '../api/context'
@@ -10,6 +8,8 @@ import { conversationQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { Face } from '../people/Face'
+import { errorOf } from '../reading/reading'
+import { useRead } from '../reading/useRead'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { isMessageIn, type KeptMessage } from '../outbox/entry'
 import { useOutbox } from '../outbox/OutboxProvider'
@@ -18,7 +18,10 @@ import { CustodyNotice } from './CustodyNotice'
 import { Entry, KeptEntry } from './entries'
 import { presenceOf } from './presence'
 import { readInterval } from './readInterval'
+import { useOnScreen } from './useOnScreen'
+import { useReadMark } from './useReadMark'
 import { useScrollToEnd } from './useScrollToEnd'
+import { useTalkCapabilities } from './useTalkCapabilities'
 import './talk.css'
 import '../i18n/areas/talk'
 
@@ -36,12 +39,11 @@ export function ConversationPage({ org, team, talkWith }: PageProps) {
 function Conversation({ org, team, talkWith }: PageProps) {
   const { t } = useI18n()
   const api = useApi()
-  const read = useQuery({ ...conversationQuery(api, org, team, talkWith), refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
-  if (read.data === undefined) {
-    return read.error === null ? <Loading><Skeleton kind="title" /><Skeleton /></Loading> : <p className="empty" role="alert">{readFailure(t, read.error)}</p>
-  }
-  const conversation = read.data
-  return <ConversationOf conversation={conversation} isStale={read.error !== null} org={org} team={team} talkWith={talkWith} />
+  const read = useRead({ ...conversationQuery(api, org, team, talkWith), refetchInterval: (query) => readInterval(query.state.data?.isAwaitingReply) })
+  if (read.status === 'unreadable') return <p className="empty" role="alert">{readFailure(t, errorOf(read.failures))}</p>
+  if (read.status !== 'complete') return <Loading><Skeleton kind="title" /><Skeleton /></Loading>
+  // What was read stays on the screen when a later read fails, and says so.
+  return <ConversationOf conversation={read.value} isStale={read.refreshFailed !== undefined} org={org} team={team} talkWith={talkWith} />
 }
 
 /** A conversation the node says it has none of (404) is a missing conversation, whatever else is wrong with a read is the node being out of reach. */
@@ -68,6 +70,12 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
   const chat = useRef<HTMLDivElement>(null)
   // What comes at the bottom takes the owner there: the first time the thread is drawn, a message sent, a reply that arrives.
   useScrollToEnd(total, conversation.readAt !== undefined, chat)
+  // The newest entry of the conversation that the node holds, once it has been on the screen, is what the owner has read: the node counts the replies after it, and keeps the mark for every client.
+  const [end, setEnd] = useState<HTMLLIElement | null>(null)
+  const { canCountUnread } = useTalkCapabilities()
+  const isEndOnScreen = useOnScreen(end)
+  // Only the open conversation is marked, and only once its thread is drawn: entries the node holds while the team's node has not been read are shown as a skeleton, and a skeleton is not seen.
+  useReadMark({ place: { org, team, talkWith }, newest: conversation.entries.at(-1)?.id, isOnScreen: isEndOnScreen && conversation.readAt !== undefined, isOffered: canCountUnread })
   return (
     <div className="talk-chat" ref={chat}>
       <Header conversation={conversation} org={org} team={team} />
@@ -109,6 +117,8 @@ function ConversationOf({ conversation, isStale, org, team, talkWith }: PageProp
             {shownKept.map((entry) => (
               <KeptEntry key={entry.id} entry={entry} />
             ))}
+            {/* The end of the thread, which takes no room: what the read mark waits to see on the screen. */}
+            <li ref={setEnd} className="talk-end" aria-hidden="true" />
           </ol>
         </>
       )}

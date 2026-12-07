@@ -204,7 +204,7 @@ struct NewsStoreTests {
         }
     }
 
-    @Test("a participant who now waits on the viewer makes a banner with their name, which opens the people screen")
+    @Test("a participant who now waits on the viewer makes a banner with their name, which opens that team's unit")
     func participant() async {
         let news = store()
         await news.poll()
@@ -212,7 +212,7 @@ struct NewsStoreTests {
         await news.poll()
         #expect(news.banners.map(\.kind) == [.participant])
         #expect(news.banners[0].text == "Frontend があなたの返事を待っています")
-        #expect(news.banners[0].destination == .people)
+        #expect(news.banners[0].destination == .unit(UnitRoute(org: "acme", unit: "app")))
     }
 
     @Test("several participants are counted as participants, in the words of the glossary")
@@ -235,7 +235,7 @@ struct NewsStoreTests {
         await news.poll()
         #expect(news.banners.map(\.kind) == [.blocked])
         #expect(news.banners[0].text.contains("Migrate the store") && news.banners[0].text.contains("返信待ち"))
-        #expect(news.banners[0].destination == .people)
+        #expect(news.banners[0].destination == .unit(UnitRoute(org: "acme", unit: "app")))
         source.snapshot = .success(Teams.snapshot(addWork: [item("app#31", "Migrate the store"), item("app#32", "Two"), item("app#33", "Three")]))
         await news.poll()
         #expect(news.banners.map(\.text) == ["2 件の仕事が止まりました"])

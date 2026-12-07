@@ -82,11 +82,14 @@ alice init --account alice --label Alice --url "http://127.0.0.1:$port_alice" \
   --listen "127.0.0.1:$port_alice" --scrum "$fixture/runtime.sh" >/dev/null
 bob init --account bob --label Bob --url "http://127.0.0.1:$port_bob" \
   --listen "127.0.0.1:$port_bob" --scrum "$fixture/runtime.sh" >/dev/null
+# The nodes run on the loopback address and place their team there: a release that refuses that without a setting is told
+# to allow it.
+"$repository/scripts/release/allow-local-origins.sh" "$work/source" "$work/alice" "$work/bob"
 alice org-create --org acme --label Acme >/dev/null
 alice team-add --org acme --team app --label App --state-dir "$fixture/state" >/dev/null
 alice device-add --cli >/dev/null
 invite="$(alice invite --org acme)"
-link="$(printf '%s\n' "$invite" | grep -o 'agency:join[^ ]*' | head -n 1)"
+link="$(grep -o 'agency:join[^ ]*' <<<"$invite" | sed -n 1p)"
 [ -n "$link" ] || { echo "no invite link in: $invite" >&2; exit 1; }
 
 # The node itself is started here, not through the function above: `$!` must be its process, which `kill`

@@ -8,7 +8,7 @@
 // started (`type: "recovery"`, `org`, and `startedAt`, `finishesAt` when the node gives them) and a held root change (`type:
 // "root"`, `org`, `id`, `waiting`) are worded here, in the viewer's language, and lead to the desk. An agent's reply (`type: "reply"`,
 // `org`, `team`, `talkWith`, and the agent's label as `detail` when the node allows it) is worded here too and leads to its conversation:
-// the payload never carries the reply's text, and nothing here reads one.
+// the payload never carries the reply's text, and nothing here reads one. A version of an agent's unit key (`type: "unit"`) shows the node's own `title` and `body`: the facts carry no label and no change.
 ;(function (scope) {
   /** A plain identifier: letters, digits, `.`, `_`, `-`. Anything else is never used to make an address or a tag. */
   const PLAIN = /^[A-Za-z0-9._-]{1,200}$/
@@ -91,12 +91,12 @@
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined
   }
 
-  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply` or `teamNode`; a type it does not know gives nothing. */
+  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply`, `teamNode` or `unit`; a type it does not know gives nothing. */
   function kindOf(payload) {
     const agency = payload.agency
     if (typeof agency !== 'object' || agency === null) return undefined
     if (agency.type === undefined) return 'request'
-    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode']
+    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode', 'unit']
     return known.includes(agency.type) ? agency.type : undefined
   }
 
@@ -120,6 +120,8 @@
         return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.talkWith) ? 'reply/' + agency.org + '/' + agency.team + '/' + agency.talkWith : undefined
       case 'teamNode':
         return isPlain(agency.org) && isPlain(agency.team) ? 'team-node/' + agency.org + '/' + agency.team : undefined
+      case 'unit':
+        return isPlain(agency.org) && isPlain(agency.unit) ? 'unit/' + agency.org + '/' + agency.unit + (agency.isRemoval === true ? '/remove' : '/change') : undefined
       case 'request':
         return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request) ? 'request/' + agency.org + '/' + agency.team + '/' + agency.request : undefined
       default:
@@ -177,6 +179,11 @@
       const name = cut(payload.detail, BODY_CHARS) ?? ids
       const teams = Number.isInteger(payload.agency.teams) && payload.agency.teams >= 2 && payload.agency.teams <= 9999 ? payload.agency.teams : 1
       return name === undefined ? { title: words.app, body: '', tag, url } : { title: words.app, body: words.teamNode(name, teams, payload.agency.state === 'back'), tag, url }
+    }
+    if (kind === 'unit') {
+      const title = cut(payload.title, TITLE_CHARS)
+      const body = cut(payload.body, BODY_CHARS)
+      return title === undefined || body === undefined ? { title: words.app, body: '', tag, url } : { title, body, tag, url }
     }
     // The agent's label arrives as `detail` and is left out when the node hides titles. A reply's text is never in a payload, and is never read here.
     return { title: words.app, body: words[kind](cut(payload.detail, BODY_CHARS)), tag, url }

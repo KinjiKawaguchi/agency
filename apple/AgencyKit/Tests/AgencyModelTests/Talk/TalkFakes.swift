@@ -39,6 +39,19 @@ final class FakeTalkNode: MessagePoster, TalkSource, ConversationSource, @unchec
         return try JSONDecoder().decode(About.self, from: Data(json.utf8))
     }
     func conversations() async throws -> ConversationList { record("conversations"); return try listAnswer.get() }
+    /// What a read mark answers, and the marks it was asked for, as `org/team/talkWith through entry`.
+    var markAnswers: [Result<ReadMarked, Error>] = []
+    var markAnswer: Result<ReadMarked, Error> = .success(ReadMarked(unread: 0))
+    private var _marks: [String] = []
+    var marks: [String] { lock.withLock { _marks } }
+    func markConversationRead(org: String, team: String, talkWith: String, through entry: String) async throws -> ReadMarked {
+        record("mark")
+        let answer = lock.withLock { () -> Result<ReadMarked, Error> in
+            _marks.append("\(org)/\(team)/\(talkWith) through \(entry)")
+            return markAnswers.isEmpty ? markAnswer : markAnswers.removeFirst()
+        }
+        return try answer.get()
+    }
     func conversation(org: String, team: String, talkWith: String) async throws -> ConversationAnswer {
         record("conversation")
         return try conversationAnswer.get()
@@ -73,6 +86,21 @@ final class CountingMessageSigner: DeviceSigner, @unchecked Sendable {
         lock.withLock { _reasons.append(reason) }
         return try await inner.sign(text, reason: reason)
     }
+}
+
+/// This device's key, which does not sign: the confirmation was cancelled, Face ID is locked, or the system said something else.
+final class FailingMessageSigner: DeviceSigner, @unchecked Sendable {
+    var custody: DeviceKeyCustody { .claiming(.hardware, of: publicKey) }
+    let inner: CountingMessageSigner
+    let failure: SigningFailure
+
+    init(inner: CountingMessageSigner, failure: SigningFailure) {
+        self.inner = inner
+        self.failure = failure
+    }
+
+    var publicKey: DevicePublicKey { inner.publicKey }
+    func sign(_ text: Data, reason: String) async throws -> Data { throw failure }
 }
 
 /// This device's key, held back until it is released: the owner has not yet answered Face ID. Once released it signs whoever asks, so a test that wrongly lets a

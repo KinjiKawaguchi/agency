@@ -25,13 +25,15 @@ export interface TargetNodeOptions {
   /** `/api/me` is refused with this status. */
   meStatus?: number
   /** What the node answers a target change: held for the owner's signature (the default), signed at once, a refusal, or a failure of the connection. */
-  answer?: 'held' | 'signed' | { status: number; error: string } | Error
+  answer?: 'held' | 'signed' | { status: number; error: string; code?: string } | Error
   /** What the definition lists as KPIs: the four of `KPIS` (the default), none, only Activation (which the unit has a target for), or four of which Satisfaction has no unit. */
   kpis?: 'none' | 'activation' | 'noUnit'
   /** The definition is not answered until this is. */
   definitionWait?: Promise<void>
   /** A change that waits already, as `/api/me` tells the owner (of any unit). */
   held?: readonly RootChangeRef[]
+  /** After a target change, `/api/me` waits for this before it answers, or fails with this status: the window in which the page knows only what the node answered. */
+  meAfterWrite?: Promise<void> | number
   /** The target changes wait for this before they are answered. */
   wait?: Promise<void>
 }
@@ -85,7 +87,7 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
     writes.push({ path: url.pathname, body, token: request.headers.get('x-agency-token') })
     await options.wait
     if (options.answer instanceof Error) throw options.answer
-    if (typeof options.answer === 'object') return Response.json({ error: options.answer.error }, { status: options.answer.status })
+    if (typeof options.answer === 'object') return Response.json({ error: options.answer.error, ...(options.answer.code === undefined ? {} : { code: options.answer.code }) }, { status: options.answer.status })
     const change = isClear === undefined ? body : { kpi: body.kpi }
     if (options.answer === 'signed') {
       signedTargets.set(unit, withChange(unit, change))
@@ -109,6 +111,8 @@ export function createTargetNode(options: TargetNodeOptions = {}): TargetNode {
     }
     if (url.pathname === '/api/me') {
       reads.me += 1
+      if (writes.length > 0 && typeof options.meAfterWrite === 'number') return Response.json({ error: 'identity unavailable' }, { status: options.meAfterWrite })
+      if (writes.length > 0 && options.meAfterWrite !== undefined) await options.meAfterWrite
       if (options.meStatus !== undefined) return Response.json({ error: 'identity unavailable' }, { status: options.meStatus })
       const me = await json<Me>(request)
       return Response.json({ ...me, orgs: options.notRoot === true ? me.orgs.map((org) => ({ ...org, isRoot: false })) : me.orgs, ...(held.length === 0 ? {} : { rootChanges: held }) })

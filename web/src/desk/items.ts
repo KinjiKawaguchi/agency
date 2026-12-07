@@ -96,16 +96,23 @@ export function situationOf(teams: readonly Team[], items: readonly DeskItem[]):
   }
 }
 
-/** The key that should be open: the current one if it is still on the desk, else the first. */
+/**
+ * The key that should be open: the one that is named if it is on the desk, the first when none is named, and none when the one that is named is not there. A link or a notification
+ * names one request; when it is not on the desk (it was decided, or it never waited for the viewer) another request is not opened in its place, as the viewer would answer that one.
+ */
 export function resolveSelection(items: readonly DeskItem[], selected: string | undefined): string | undefined {
-  return items.some((item) => item.key === selected) ? selected : items[0]?.key
+  if (selected === undefined) return items[0]?.key
+  return items.some((item) => item.key === selected) ? selected : undefined
 }
 
-/** The key `step` places away from `from` among `keys` (the order the list shows them in), stopping at the ends. */
+/**
+ * The key `step` places away from `from` among `keys` (the order the list shows them in), stopping at the ends. With nothing of the order open
+ * (no request, or one in a folded group or left out by the search), either step opens the first key.
+ */
 export function stepKey(keys: readonly string[], from: string | undefined, step: 1 | -1): string | undefined {
-  if (keys.length === 0) return undefined
-  const index = keys.indexOf(from ?? '' /* stand-in-ok(routing): no request is open yet, so the first is where a step starts */)
-  return keys[Math.max(0, Math.min(keys.length - 1, (index === -1 ? 0 : index) + step))]
+  const index = from === undefined ? -1 : keys.indexOf(from)
+  if (index === -1) return keys[0]
+  return keys[Math.max(0, Math.min(keys.length - 1, index + step))]
 }
 
 /** The key `step` places away from `from`, stopping at the ends. */

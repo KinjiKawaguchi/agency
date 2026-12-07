@@ -5,13 +5,9 @@ name: desktop-windows-installer
 # current user, the stand-in is started from the install, the installer is run again over it, and the app is uninstalled.
 # What the packaging scripts' own tests cannot say (they run on stand-ins for the compiler and the installer) is said
 # here: that the compiler accepts the script, that the installer installs where it is told to, and that an upgrade and
-# an uninstall work. The release workflow (desktop-release.yml) runs the same two scripts on the real app.
+# an uninstall work. The release workflow (release-desktop.yml) runs the same two scripts on the real app.
+# desktop-windows.yml calls it, with the Windows checks of the app: after a push to main, each night and by hand.
 on:
-  pull_request:
-    paths:
-      - .github/workflows/desktop-windows-installer.yml
-      - desktop/release/windows/**
-      - desktop/release/common.sh
   workflow_call:
   workflow_dispatch:
 
@@ -19,8 +15,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-windows-installer-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A verdict on a commit of main: never cancelled by a newer one.
+  group: desktop-windows-installer-${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   installer:
@@ -33,10 +30,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
           targets: x86_64-pc-windows-msvc
+          cache: 'false'
       # The installer carries the app's icon (desktop/packaging/agency-desktop.ico). Until the app has one, a stand-in of one
       # pixel (an ICO file with a single 32-bit image) is made, and a run of the check with the app's own icon uses that.
       - name: Make a stand-in icon when the app has none

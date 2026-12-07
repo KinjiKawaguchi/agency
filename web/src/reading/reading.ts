@@ -33,6 +33,16 @@ export function countOf<T, Part>(reading: Reading<T, Part>, count: (value: T) =>
   return reading.status === 'complete' ? count(reading.value) : undefined
 }
 
+/** The failure of a reading as an error, for a screen that tells one kind from another (403 from 503). */
+export const errorOf = (failures: readonly Failure[]): Error => {
+  const first = failures[0]
+  return first?.cause instanceof Error ? first.cause : new Error(first?.why ?? 'the read failed')
+}
+
+/** What a reading holds of the whole, for a screen that acts only on an answer it has: only a `complete` reading has one, and the rest is `undefined`, which the screen takes as "not known", never as none. */
+// Stryker disable next-line ConditionalExpression: a reading that is not complete has no `value`, so it is `undefined` either way; the check is what the types need.
+export const completeOf = <T, Part>(reading: Reading<T, Part>): T | undefined => (reading.status === 'complete' ? reading.value : undefined)
+
 /** The same reading with its content worked on: the whole of a `complete`, what was read of a `partial`. `loading` and `unreadable` have none. */
 export function mapReading<T, U, Part>(reading: Reading<T, Part>, map: (content: T) => U): Reading<U, Part> {
   switch (reading.status) {

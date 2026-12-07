@@ -8,17 +8,20 @@ permissions:
   contents: read
   checks: read
 
-# The report reads the title, the base and the `area:` labels (scripts/ci/pr_changes.py). An edit of the body or of any other label changes none of them:
-# it runs nothing, and it does not cancel the report in flight (it waits behind it in the group). Its result is the earlier one (pr_result.py, `mirror`),
-# not a skipped job: a later check of the same name that is skipped reads as a pass, and merge-ready counts this advisory check too.
+# The report reads the title, the base and the `area:` labels (scripts/ci/pr_changes.py). An edit of the body or of any other label changes none of them: it runs
+# nothing, and its result is the earlier one (pr_result.py, `mirror`), not a skipped job: a later check of the same name that is skipped reads as a pass, and
+# merge-ready counts this advisory check too. Such an event has a group of its own, as pr.yml gives an edit (agency#2222): in the group of the push it would take
+# the place of the push's own run when that one is pending (a run that waits behind one in progress is replaced by a newer one that waits), the push's report would
+# never run, and the edit would find no earlier result to follow. The mirror waits in its step for the runs of the same commit that are before it to end.
 concurrency:
-  group: pr-changes-${{ github.event.pull_request.number }}
-  cancel-in-progress: ${{ !((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) }}
+  group: pr-changes-${{ github.event.pull_request.number }}${{ ((github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.base) || ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && !startsWith(github.event.label.name, 'area:'))) && '-edit' || '' }}
+  cancel-in-progress: true
 
 jobs:
   pr-changes:
-    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-linux' || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    runs-on: ${{ vars.LINUX_RUNNER == 'freccia-linux' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'freccia-small' || 'ubuntu-latest' }}
+    # The mirror of an edit waits for the push's run (pr_result.py WAIT_SECONDS, 15 minutes), so the job allows more.
+    timeout-minutes: 20
     # The report check is advisory in the ruleset and merge daemon; findings remain visible.
     continue-on-error: true
     steps:

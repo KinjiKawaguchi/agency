@@ -22,11 +22,35 @@ public struct PendingMessage: Codable, Equatable, Identifiable, Sendable, KeptIt
         public let reason: String
         /// A refusal that will not change by sending again: only the owner can act on it (discard it and write it again).
         public let isFinal: Bool
+        /// The home node did not take the message in the hour it is tried for: it was not reached, and nothing it said is the reason.
+        public let isUnreachable: Bool
 
-        public init(reason: String, isFinal: Bool) {
+        public init(reason: String, isFinal: Bool, isUnreachable: Bool = false) {
             self.reason = reason
             self.isFinal = isFinal
+            self.isUnreachable = isUnreachable
         }
+
+        /// A message kept before the field existed has none, and was not stopped for the hour.
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            reason = try container.decode(String.self, forKey: .reason)
+            isFinal = try container.decode(Bool.self, forKey: .isFinal)
+            isUnreachable = try container.decodeIfPresent(Bool.self, forKey: .isUnreachable) ?? false
+        }
+    }
+
+    /// How long a message is tried for: the hour after which an agent that is away lets it expire, so that a home node that has not taken it by then has not been reached.
+    /// The web's `MESSAGE_TRIED_FOR_MS`.
+    public static let triedFor: TimeInterval = 60 * 60
+
+    /// Whether the hour it is tried for has passed since it was written.
+    public func isTriedOut(at now: Date) -> Bool { now.timeIntervalSince(createdAt) >= Self.triedFor }
+
+    /// It stops being tried: the node was not reached in the hour, and the owner sends it again or discards it.
+    public mutating func stopUnreachable() {
+        failure = Failure(reason: failure?.reason ?? "", isFinal: true, isUnreachable: true)
+        nextAttemptAt = nil
     }
 
     public init(signed: SignedMessage, agentLabel: String, createdAt: Date) {

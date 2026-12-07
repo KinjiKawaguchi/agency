@@ -34,6 +34,7 @@ fn org_with_three_teams() -> (tempfile::TempDir, std::path::PathBuf) {
         ],
     );
     assert!(init.status.success(), "{}", text(&init.stderr));
+    common::allow_local_origins(&dir);
     let created = run(&dir, &["org-create", "--org", "acme", "--label", "Acme"]);
     assert!(created.status.success(), "{}", text(&created.stderr));
     for team in ["app", "web", "ops"] {

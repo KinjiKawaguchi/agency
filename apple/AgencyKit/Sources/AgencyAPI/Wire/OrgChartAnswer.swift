@@ -10,20 +10,27 @@ public struct OrgChartAnswer: Decodable, Equatable, Sendable {
     public let version: Int
     /// The org's head (a `ChartMember.id`); `nil` when the org has none.
     public let head: String?
+    /// The member the reader is (`ChartMember.id`), as the node places the account on the chart; `nil` when the account has no member and for a node that does not say, which marks no one.
+    public let viewer: String?
     /// Every unit, a parent before the units in it.
     public let units: [ChartUnit]
     /// Every person and agent drawn.
     public let members: [ChartMember]
+    /// The KPIs that a target of the chart names, in the definition's order, so that a target is said in its KPI's unit; `nil` when no unit has a target and for a node that
+    /// does not say. The KPIs' numbers are not in the chart: they are the owner's (`Outcomes`).
+    public let kpis: [Kpi]?
     /// How the org is written: `2` when in units. `nil` when the node does not say (an older node), which is read as 1.
     public let shape: ChartShape?
 
-    public init(org: String, label: String, version: Int, head: String? = nil, units: [ChartUnit], members: [ChartMember], shape: Int? = nil) {
+    public init(org: String, label: String, version: Int, head: String? = nil, viewer: String? = nil, units: [ChartUnit], members: [ChartMember], kpis: [Kpi]? = nil, shape: Int? = nil) {
         self.org = org
         self.label = label
         self.version = version
         self.head = head
+        self.viewer = viewer
         self.units = units
         self.members = members
+        self.kpis = kpis
         self.shape = shape.map(ChartShape.init(number:))
     }
 
@@ -63,10 +70,12 @@ public struct ChartUnit: Decodable, Equatable, Sendable, Identifiable {
     public let waiting: Int?
     /// Who the team's runtime names as its lead, when that is not the unit's head.
     public let runtimeLead: ChartRuntimeLead?
+    /// The unit's own targets, in the definition's order; `nil` when it has none and for a node older than the field, which a screen cannot tell apart.
+    public let targets: [ChartTarget]?
 
     public init(
         id: String, label: String, parent: String? = nil, head: String? = nil, team: ChartTeam? = nil, holds: ChartHolds,
-        waiting: Int? = nil, runtimeLead: ChartRuntimeLead? = nil
+        waiting: Int? = nil, runtimeLead: ChartRuntimeLead? = nil, targets: [ChartTarget]? = nil
     ) {
         self.id = id
         self.label = label
@@ -76,6 +85,23 @@ public struct ChartUnit: Decodable, Equatable, Sendable, Identifiable {
         self.holds = holds
         self.waiting = waiting
         self.runtimeLead = runtimeLead
+        self.targets = targets
+    }
+}
+
+/// A value that a KPI of the org should reach by a deadline (`units[].targets[]`). The definition holds the value as decimal text, which is never a JSON number.
+public struct ChartTarget: Decodable, Equatable, Sendable {
+    /// The id of a KPI the chart lists.
+    public let kpi: String
+    /// The figure in the KPI's own unit, as the decimal text the definition holds.
+    @Shown public private(set) var value: String
+    /// The deadline: a calendar day `YYYY-MM-DD`, the end of which the target is for.
+    @Shown public private(set) var by: String
+
+    public init(kpi: String, value: String, by: String) {
+        self.kpi = kpi
+        self.value = value
+        self.by = by
     }
 }
 

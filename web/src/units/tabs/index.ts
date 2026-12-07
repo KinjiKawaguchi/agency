@@ -12,6 +12,14 @@ export interface TabProps {
   assignee?: string | undefined
   /** Puts a choice of assignee in the address (nothing for all), keeping the rest of it. */
   onAssignee?: (assignee: string | undefined) => void
+  /** A task the address asks to have open (`?task=<team>/<ref>`) and the page it was opened from, which its way back returns to; for the tab that lists tasks, the others ignore it. */
+  opening?: OpeningTask | undefined
+}
+
+/** The task to open, by the key the tasks tab knows it by, and the way back to the page that asked for it: its name and what leads there. */
+export interface OpeningTask {
+  task: string
+  back: { label: string; go: () => void }
 }
 
 /**
@@ -63,3 +71,23 @@ export const TAB_VIEWS: TabViews = Object.fromEntries(
     return [[tab, { view: lazy(load), ...(useAccess === undefined ? {} : { useAccess }) }] as const]
   }),
 )
+
+const HEAD_ACTION_LOADERS = import.meta.glob('./*/*HeadAction.tsx') as Record<string, TabLoader>
+
+/** An action of the unit page's head: drawn as an icon to the right of the tabs, for a viewer who has the tab it belongs to. */
+export interface HeadAction {
+  tab: UnitTab
+  view: LazyExoticComponent<ComponentType<TabProps>>
+}
+
+/**
+ * The actions of the head, found and not listed, as the tabs are: a file `<tab>/<Name>HeadAction.tsx` whose default export is the action, given what a tab is given. It draws itself
+ * only where it may (and nothing before it knows), and a viewer who does not have the tab is not shown it. Their order is the tabs', then the file name.
+ */
+export const HEAD_ACTIONS: readonly HeadAction[] = Object.entries(HEAD_ACTION_LOADERS)
+  .flatMap(([path, load]) => {
+    const tab = tabOfFile(path)
+    return tab === undefined ? [] : [{ tab, path, view: lazy(load) }]
+  })
+  .sort((a, b) => UNIT_TABS.indexOf(a.tab) - UNIT_TABS.indexOf(b.tab) || a.path.localeCompare(b.path))
+  .map(({ tab, view }) => ({ tab, view }))

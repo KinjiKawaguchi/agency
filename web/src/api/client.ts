@@ -40,7 +40,10 @@ export interface CoreCalls {
 type ClientCalls = CoreCalls & FeatureCalls
 
 export type ApiClient = ClientCalls & {
-  /** Binds a lazy feature's calls to this client's sign-in, token and timing without loading the feature on every page. */
+  /**
+   * Binds the calls of a page that loads on demand to this client's sign-in, token and timing: the page imports the module of its calls, so they are fetched with it and not with the script
+   * every page loads. A call of such a module that throws before it asks fails as a call fails, with a rejected promise.
+   */
   calls: <T>(feature: (transport: Transport) => T) => T
 }
 
@@ -87,7 +90,9 @@ async function readJson<T>(response: Response): Promise<T> {
     const message = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : `HTTP ${response.status}`
     const waited = Number(response.headers.get('retry-after'))
     const signOut = typeof body === 'object' && body !== null && 'signOut' in body && typeof body.signOut === 'string' ? body.signOut : undefined
-    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut)
+    // Only a 400 and a 409 carry a code; on any other status the field is not protocol and is not read.
+    const code = (response.status === 400 || response.status === 409) && typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : undefined
+    throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut, code)
   }
   // The labels in an answer are drawn as they are printed on a terminal: a hidden character is a `?`.
   return labelsMadePrintable(body) as T
@@ -209,7 +214,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
   const remove = (target: Target<`DELETE ${string}`>): Promise<unknown> => submit<unknown>('DELETE', target, undefined)
 
   const transport: Transport = { get, post, remove }
-  return { ...failingAsCalls({
+  return { ...failingAsCalls<ClientCalls>({
     // The features first: a call of the client's own (the sign-in, the decisions) is never replaced by a feature's of the same name.
     ...featureCalls(transport),
     onSession: (listener) => {
@@ -227,14 +232,15 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
       const input: SignedDecisionInput = { envelope, ...(title === undefined ? {} : { title: forLog(title) }), ...label }
       return post<DecisionResult>(at('POST /api/orgs/{org}/teams/{team}/envelopes', { org, team }), input)
     },
-  }), calls: feature => feature(transport) }
+  }), calls: (feature) => failingAsCalls(feature(transport)) }
 }
 
 /**
- * The client with each call that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a
- * call fails, with a rejected promise, so that a caller that waits for it or catches it sees the failure, never an exception thrown at it.
+ * Calls with each one that throws before it asks (a route `at` refuses, such as one with a `..` from a node's answer) failing as a call fails, with a rejected promise, so that
+ * a caller that waits for it or catches it sees the failure, never an exception thrown at it. What is not an object of calls (a read made at once, a promise) is left as it is.
  */
-function failingAsCalls(calls: ClientCalls): ClientCalls {
+function failingAsCalls<T>(calls: T): T {
+  if (typeof calls !== 'object' || calls === null || calls instanceof Promise) return calls
   const wrapped = Object.entries(calls).map(([name, call]) => [
     name,
     (...args: unknown[]): unknown => {
@@ -245,5 +251,5 @@ function failingAsCalls(calls: ClientCalls): ClientCalls {
       }
     },
   ])
-  return Object.fromEntries(wrapped) as ClientCalls
+  return Object.fromEntries(wrapped) as T
 }

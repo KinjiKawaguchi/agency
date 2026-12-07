@@ -35,6 +35,8 @@ data class RecentDecision(
     val result: DecisionResult? = null, val tries: Int = 1,
     val signedAt: java.time.Instant? = null,
     val createdAt: String = java.time.Instant.now().toString(),
+    /** When a decision that did not reach the node is sent again by itself; none while it is on its way or waits for anything else. */
+    val nextTryAt: java.time.Instant? = null,
 ) {
     val phase: DecisionPhase get() = when (result) {
         null -> DecisionPhase.PENDING

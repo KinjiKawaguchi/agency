@@ -21,6 +21,16 @@ struct WordingTests {
         #expect(Ago.text(from: now.addingTimeInterval(300), now: now) == "5 分後")
     }
 
+    @Test("how long ago in the fewest words, as the web's short format says it: no sentence, no direction")
+    func shortAgo() {
+        func short(_ seconds: Double) -> String { Ago.short(from: now.addingTimeInterval(-seconds), now: now) }
+        #expect(short(0) == "たった今" && short(59) == "たった今")
+        #expect(short(60) == "1 分" && short(20 * 60) == "20 分" && short(59 * 60) == "59 分")
+        #expect(short(3600) == "1 時間" && short(3 * 3600) == "3 時間" && short(47 * 3600) == "47 時間")
+        #expect(short(2 * 86_400) == "2 日" && short(10 * 86_400) == "10 日")
+        #expect(Ago.short(from: now.addingTimeInterval(300), now: now) == "5 分", "a time ahead is said the same: the row does not say before or after")
+    }
+
     @Test("the button of a request says it is decided, or for a question replied to, whatever the option")
     func verbs() {
         #expect([Request.Kind.proposal, .question, .pendingDecision, .unknown].map(Ja.Paper.verb) == ["決める", "返信する", "決める", "決める"])
@@ -29,8 +39,7 @@ struct WordingTests {
 
     @Test("the tab names are the web client's navigation labels")
     func tabs() {
-        #expect([Ja.Tabs.desk, Ja.Tabs.overview, Ja.Tabs.people, Ja.Tabs.costs, Ja.Tabs.orgChart]
-            == ["インボックス", "チームの状況", "メンバーの作業状況", "費用", "組織図"])
+        #expect(Ja.Tabs.desk == "インボックス")
     }
 
     @Test("the pairing card says how the device gets approved, by labels or by the node's command")
@@ -41,12 +50,6 @@ struct WordingTests {
             == "ノードを動かしているマシンで、「agency device-add --dir /srv/agency」を実行し、表示されたコードを確かめて承認してください。")
         #expect(Ja.Pairing.compare.contains("1 文字でも違えば承認しないでください"))
         #expect(Ja.Pairing.autoUpdate.contains("自動"))
-    }
-
-    @Test("a queued decision says how often it was tried and when it goes next")
-    func queued() {
-        #expect(Ja.Recent.queuedDetail(attempts: 0, retry: nil) == "まだ届いていません。まもなく再送します。")
-        #expect(Ja.Recent.queuedDetail(attempts: 2, retry: "3 分後") == "2 回試しました。次の再送は 3 分後 です。")
     }
 
     @Test("the words never explain a keyboard", arguments: [

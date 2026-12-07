@@ -1,0 +1,17 @@
+/* A subscription's card: flat, no box. A bar for each window with a tick where the node says to watch, and one quiet line of facts under it. */
+.sub-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--border); }
+.sub-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sub-head h3 { margin: 0; font-size: 15px; }
+.sub-kind, .sub-quiet { color: var(--ink-3); font-size: 13px; margin: 0; }
+.sub-window { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sub-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sub-pct { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.sub-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sub-fact { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.sub-fact .icon { width: 14px; height: 14px; flex: none; }
+.sub-fact.is-amber { color: var(--hold); }
+.sub-verdict { margin: 0; color: var(--ink-2); font-size: 13px; }
+.sub-tag { margin-left: auto; padding: 0 9px; border-radius: var(--radius-control); background: var(--raised); font-size: 12px; font-weight: 650; }
+.sub-tag.tag-onPace { background: var(--ok-soft); color: var(--ok); }
+.sub-tag.tag-unused { color: var(--hold); }
+.sub-tag.tag-willRunOut { background: var(--seal-soft); color: var(--seal); }

@@ -1,0 +1,422 @@
+[
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "entry",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 116
+    },
+    "start": {
+     "column": 1,
+     "line": 81
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/mod.rs:89:5: replace entry -> PluginEntry with Default::default()",
+  "span": {
+   "end": {
+    "column": 6,
+    "line": 115
+   },
+   "start": {
+    "column": 5,
+    "line": 89
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/mod.rs:192:5: replace attachment -> Result<PluginAttachment> with Ok(Default::default())",
+  "span": {
+   "end": {
+    "column": 7,
+    "line": 231
+   },
+   "start": {
+    "column": 5,
+    "line": 192
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "MatchArmGuard",
+  "name": "crates/agency-core/src/plugins/mod.rs:203:17: replace match guard !settings.is_empty() with true in attachment",
+  "span": {
+   "end": {
+    "column": 37,
+    "line": 203
+   },
+   "start": {
+    "column": 17,
+    "line": 203
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "MatchArmGuard",
+  "name": "crates/agency-core/src/plugins/mod.rs:203:17: replace match guard !settings.is_empty() with false in attachment",
+  "span": {
+   "end": {
+    "column": 37,
+    "line": 203
+   },
+   "start": {
+    "column": 17,
+    "line": 203
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "MatchArmGuard",
+  "name": "crates/agency-core/src/plugins/mod.rs:209:17: replace match guard !limits.is_empty() with true in attachment",
+  "span": {
+   "end": {
+    "column": 35,
+    "line": 209
+   },
+   "start": {
+    "column": 17,
+    "line": 209
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "MatchArmGuard",
+  "name": "crates/agency-core/src/plugins/mod.rs:209:17: replace match guard !limits.is_empty() with false in attachment",
+  "span": {
+   "end": {
+    "column": 35,
+    "line": 209
+   },
+   "start": {
+    "column": 17,
+    "line": 209
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "UnaryOperator",
+  "name": "crates/agency-core/src/plugins/mod.rs:203:17: delete ! in attachment",
+  "span": {
+   "end": {
+    "column": 18,
+    "line": 203
+   },
+   "start": {
+    "column": 17,
+    "line": 203
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attachment",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 232
+    },
+    "start": {
+     "column": 1,
+     "line": 182
+    }
+   }
+  },
+  "genre": "UnaryOperator",
+  "name": "crates/agency-core/src/plugins/mod.rs:209:17: delete ! in attachment",
+  "span": {
+   "end": {
+    "column": 18,
+    "line": 209
+   },
+   "start": {
+    "column": 17,
+    "line": 209
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/mod.rs",
+  "function": {
+   "function_name": "attach",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 267
+    },
+    "start": {
+     "column": 1,
+     "line": 234
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/mod.rs:243:5: replace attach -> Result<PluginAttachment> with Ok(Default::default())",
+  "span": {
+   "end": {
+    "column": 13,
+    "line": 266
+   },
+   "start": {
+    "column": 5,
+    "line": 243
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/described.rs",
+  "function": {
+   "function_name": "Descriptions::of",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 29
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/described.rs:22:9: replace Descriptions::of -> Option<Description> with None",
+  "span": {
+   "end": {
+    "column": 57,
+    "line": 28
+   },
+   "start": {
+    "column": 9,
+    "line": 22
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/described.rs",
+  "function": {
+   "function_name": "Descriptions::of",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 29
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/described.rs:22:9: replace Descriptions::of -> Option<Description> with Some(Default::default())",
+  "span": {
+   "end": {
+    "column": 57,
+    "line": 28
+   },
+   "start": {
+    "column": 9,
+    "line": 22
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/described.rs",
+  "function": {
+   "function_name": "Descriptions::of",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 29
+    },
+    "start": {
+     "column": 5,
+     "line": 20
+    }
+   }
+  },
+  "genre": "BinaryOperator",
+  "name": "crates/agency-core/src/plugins/described.rs:27:40: replace == with != in Descriptions::of",
+  "span": {
+   "end": {
+    "column": 42,
+    "line": 27
+   },
+   "start": {
+    "column": 40,
+    "line": 27
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/described.rs",
+  "function": {
+   "function_name": "Descriptions::keep",
+   "span": {
+    "end": {
+     "column": 6,
+     "line": 41
+    },
+    "start": {
+     "column": 5,
+     "line": 31
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/described.rs:33:9: replace Descriptions::keep with ()",
+  "span": {
+   "end": {
+    "column": 11,
+    "line": 40
+   },
+   "start": {
+    "column": 9,
+    "line": 33
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/described.rs",
+  "function": {
+   "function_name": "describe_all",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 58
+    },
+    "start": {
+     "column": 1,
+     "line": 44
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/described.rs:49:5: replace describe_all -> Result<(), String> with Ok(())",
+  "span": {
+   "end": {
+    "column": 63,
+    "line": 57
+   },
+   "start": {
+    "column": 5,
+    "line": 49
+   }
+  }
+ },
+ {
+  "file": "crates/agency-core/src/plugins/described.rs",
+  "function": {
+   "function_name": "check_entries",
+   "span": {
+    "end": {
+     "column": 2,
+     "line": 71
+    },
+    "start": {
+     "column": 1,
+     "line": 60
+    }
+   }
+  },
+  "genre": "FnValue",
+  "name": "crates/agency-core/src/plugins/described.rs:62:5: replace check_entries -> Result<(), String> with Ok(())",
+  "span": {
+   "end": {
+    "column": 11,
+    "line": 70
+   },
+   "start": {
+    "column": 5,
+    "line": 62
+   }
+  }
+ }
+]

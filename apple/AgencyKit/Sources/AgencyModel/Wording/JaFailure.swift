@@ -26,10 +26,30 @@ extension Ja {
         /// A conversation that the app never asked the node for: its key is not one the node could have given.
         public static let noSuchConversation = "この会話はありません。"
 
+        /// The key of this device is locked with Face ID or Touch ID, which the system has locked after attempts that did not match: the passcode of the device turns it back on.
+        /// `biometry` is "Face ID" or "Touch ID", `device` is "iPhone" or "iPad".
+        public static func biometryLocked(biometry: String, device: String) -> String {
+            "\(biometry) が使えなくなっています。\(device) のパスコードを入力して使えるようにしてから、もう一度送ってください。"
+        }
+        /// The device key did not sign and the system's reason is not one the app has words for.
+        public static let couldNotSign = "署名できませんでした。何も送っていません。もう一度試してください。"
+
         /// This phone's key could not be made.
         public static let noSecureEnclave = "この機種には Secure Enclave がありません。"
         public static func keyProtectionNotSet(_ reason: String) -> String { "鍵の保護を設定できませんでした: \(reason)" }
         /// When the system gave no reason.
         public static let unknownReason = "理由は分かりません"
+
+        /// What a write that failed says of what happened, by what the node answered: the web's words (`app.unreachable` and the `write…` words of `i18n/ja/shell.ts`).
+        public enum Write {
+            public static let unreachable = "ノードに接続できません。少し待って、もう一度試してください。"
+            public static let couldNotAnswer = "ノードがいま、答えを返せませんでした。少し待って、もう一度試してください。"
+            public static let forbidden = "このノードでは、この操作は許されていません。"
+            public static let gone = "対象は、もうありません。開き直して、確かめてください。"
+            public static let tooLarge = "大きすぎて、ノードが受け取れません。小さくしてください。"
+            public static let busy = "ノードが、受け付ける速さを抑えています。少し待って、もう一度試してください。"
+            public static let notAccepted = "ノードが受け付けませんでした。"
+            public static func refused(_ reason: String) -> String { "ノードが受け付けませんでした: 「\(reason)」" }
+        }
     }
 }

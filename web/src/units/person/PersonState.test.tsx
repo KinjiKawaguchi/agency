@@ -2,6 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '../../api/client'
 import { renderApp } from '../../test/render'
 import { createTestNode } from '../../test/testDevice'
+import { warmUnitPages } from '../../test/warmPages'
+
+beforeAll(() => warmUnitPages())
 
 const pathOf = (request: Request): string => new URL(request.url, 'http://mock.local').pathname
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -96,9 +99,9 @@ describe('the state of a person on their page', () => {
     ['ja', 'App を読めませんでした。そこで抱えているものは分かりません。'],
   ] as const)('says in %s that what they hold in a team that could not be read is not known, and not that it cannot be read yet', async (locale, sentence) => {
     open('/org/acme/app?person=dana', locale, { viewFails: 503 })
-    const section = await screen.findByRole('region', { name: locale === 'en' ? 'Tasks they hold' : '抱えているタスク' })
-    await waitFor(() => expect(section).toHaveTextContent(sentence))
-    expect(section.textContent).not.toMatch(/yet|まだ読めません/)
+    const heading = locale === 'en' ? 'Tasks they hold' : '抱えているタスク'
+    await waitFor(() => expect(screen.getByRole('region', { name: heading })).toHaveTextContent(sentence))
+    expect(screen.getByRole('region', { name: heading }).textContent).not.toMatch(/yet|まだ読めません/)
   })
 
   it('says it in Japanese for an agent whose team could not be read, and not that the team does not report its state', async () => {
