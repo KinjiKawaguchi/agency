@@ -10,15 +10,20 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import java.time.Clock
 import java.time.Instant
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.*
 
-/** No timer survives closing the page, backgrounding the app, or replacing the admitted session. `reads` is where the blocking reads run. */
+/**
+ * No timer survives closing the page, backgrounding the app, or replacing the admitted session. `reads` is where the blocking reads run;
+ * `clock` gives the time the first activity read starts from (an hour before it).
+ */
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
     reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
-    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, onBack: () -> Unit) {
+    progress: agency.android.client.organization.progress.ProjectProgressReads? = null, clock: Clock = Clock.systemUTC(),
+    onBack: () -> Unit) {
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
@@ -43,7 +48,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
                 launch {
                     while (isActive && flows[team.id]?.stopped != true) {
                         val previous = flows.getValue(team.id)
-                        val answer = readActivityRound(source, chart.org, team.id, previous, reads)
+                        val answer = readActivityRound(source, chart.org, team.id, previous, reads, clock)
                         flows = flows + (team.id to answer)
                         if (answer.answer is UnitRead.Failed && answer.answer.reason == agency.android.client.node.Failure.NOT_ADMITTED) break
                         delay(if (answer.answer == UnitRead.Unavailable) 60_000 else 10_000)
@@ -59,10 +64,10 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
 }
 
 private suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading,
-    reads: CoroutineContext): FlowReading {
+    reads: CoroutineContext, clock: Clock): FlowReading {
     var reading = previous
     var cursor = (previous.answer as? UnitRead.Ready)?.value?.through?.let(::wireInstant)
-        ?: previous.events.lastOrNull()?.at?.let(::wireInstant) ?: Instant.now().minusSeconds(3600)
+        ?: previous.events.lastOrNull()?.at?.let(::wireInstant) ?: Instant.now(clock).minusSeconds(3600)
     repeat(5) {
         val answer = withContext(reads) { source.activity(org, team, cursor.minusSeconds(1).toString()) }
         reading = reading.answered(answer)
