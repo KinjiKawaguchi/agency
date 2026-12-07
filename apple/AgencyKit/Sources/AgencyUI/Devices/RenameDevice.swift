@@ -56,12 +56,13 @@ struct RenameSheet: View {
     @State private var draft: String
     @FocusState private var isFocused: Bool
 
-    init(row: DeviceFacts.Row, plan: @escaping (String) -> DeviceRenamePlan?, onSave: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
+    /// - Parameter typed: what the field holds as it opens; the device's current name when none is given. The title is the device's current name whatever is typed.
+    init(row: DeviceFacts.Row, typed: String? = nil, plan: @escaping (String) -> DeviceRenamePlan?, onSave: @escaping (String) -> Void, onCancel: @escaping () -> Void) {
         self.row = row
         self.plan = plan
         self.onSave = onSave
         self.onCancel = onCancel
-        _draft = State(initialValue: row.label)
+        _draft = State(initialValue: typed ?? row.label)
     }
 
     private var current: DeviceRenamePlan? { plan(draft) }

@@ -52,7 +52,7 @@ struct DeviceRenameCaptureTests {
             ("device-rename-held", support(list, lines: [old: [
                 Ja.Devices.Rename.pendingRoot(command: RootChangeNotice.command), Ja.Devices.Rename.stillOld("acme、beta"),
             ]])),
-            ("device-rename-failed", support(list, lines: [old: [Ja.Devices.Rename.failedIn("beta", reason: "ノードが受け付けませんでした: 「no such device」"), Ja.Devices.Rename.stillOld("beta")]], failures: [long: Ja.Devices.Rename.failed("HTTP 502")])),
+            ("device-rename-failed", support(list, lines: [old: [Ja.Devices.Rename.failedIn("beta", reason: WriteFailure.tail(status: 409, reason: "no such device")), Ja.Devices.Rename.stillOld("beta")]], failures: [long: Ja.Devices.Rename.failed(WriteFailure.tail(status: 502, reason: nil))])),
             ("device-rename-apart", support(list, lines: [old: [Ja.Devices.Rename.apart([("Old phone", "acme"), ("Phone", "beta")])]])),
         ]
         for (name, rename) in states {
@@ -81,14 +81,11 @@ struct DeviceRenameCaptureTests {
         let list = devices
         let rows = DeviceFacts.rows(list, ownKey: "own-key")
         let old = rows.first { $0.id == "d-old000000002" }!
-        func row(labelled label: String) -> DeviceFacts.Row {
-            DeviceFacts.rows(self.list([("acme", [device("d-own000000001", "own-key", "iPhone of Erin"), device("d-old000000002", "old-key", label)])]), ownKey: "own-key").first { $0.id == "d-old000000002" }!
-        }
-        let longRow = row(labelled: String(repeating: "a", count: 81)), emptyRow = row(labelled: "")
-        for (name, row) in [("device-rename-sheet", old), ("device-rename-sheet-long", longRow), ("device-rename-sheet-empty", emptyRow)] {
+        let cases: [(String, String)] = [("device-rename-sheet", old.label), ("device-rename-sheet-long", String(repeating: "a", count: 81)), ("device-rename-sheet-empty", "")]
+        for (name, typed) in cases {
             for scheme in [ColorScheme.light, .dark] {
                 for width in widths {
-                    let sheet = RenameSheet(row: row, plan: { DeviceRenamePlan(for: row.publicKey, in: list, ownKey: "own-key", typed: $0) }, onSave: { _ in }, onCancel: {})
+                    let sheet = RenameSheet(row: old, typed: typed, plan: { DeviceRenamePlan(for: old.publicKey, in: list, ownKey: "own-key", typed: $0) }, onSave: { _ in }, onCancel: {})
                     let drawn = hosted(name, sheet.roundControls(), scheme: scheme, width: width)
                     #expect(drawn.pixelsWide > 0 && drawn.pixelsHigh > 0, "\(name) was not drawn")
                 }
