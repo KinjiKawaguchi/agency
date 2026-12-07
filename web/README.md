@@ -41,6 +41,17 @@ A test must not say something that is true only on the day it was written (a num
 
 Writes must carry the page's token: the served `index.html` has `<meta name="agency-token" content="__AGENCY_TOKEN__">`, the home node fills the placeholder in, and the client sends the value as `x-agency-token`. The dev and preview servers fill in the mock node's token.
 
+## Any bytes from the node (`src/api/wireFuzz.test.ts`, `src/app/wireFuzzScreens.test.tsx`)
+
+Every read the client decodes is fed what a node could send and what it should not: the fixtures it shares with the iPhone and Android apps (`testdata/`) with fields dropped, values of the wrong type, huge numbers, text that is not JSON, deep nesting, long strings, lone surrogates and bytes that are not text, values of other answers put in, and JSON made at random from the key names of the fixtures; and every value of every fixture at its edges (`src/test/wireFuzz/`). A call must give a value or an error it names (`ApiError`, which an answer that is not what the route promises is, as a 503; `SignInExpiredError`; `UnsafeSegment`), never any other exception; and the screens that show the value, rendered whole against a node that answers everything else well, must throw nothing unnamed (a `TypeError` that a boundary caught counts) and stay drawn. The answers are checked once at the client's edge (`src/api/shape.ts` and the `*Answers.ts` readers), so a screen never indexes into what is not there.
+
+The inputs come from a seeded generator, the same on every run, so that a failure is made again:
+
+- `AGENCY_FUZZ_SEED=<hex>`: the seed; `AGENCY_FUZZ_CASES=<n>`: random cases for each call (default 300); `AGENCY_FUZZ_EDGES=<n>`: at most this many of the values at the edges for each call, picked by the seed (default all of them: some 85,000 in all); `AGENCY_FUZZ_RENDER_CASES=<n>`: random renders for each call (default 12); `AGENCY_FUZZ_RENDER_EDGES=<n>`: renders with a value at an edge for each call (default 12).
+- `AGENCY_FUZZ_SURFACE=<name>` runs one call alone, and with `AGENCY_FUZZ_CASE=<n>` one random case of it; the report names the case as `case <n>` or `edge <n>` with the seed and the input.
+- A call added to the client is added to `SURFACES` (`src/test/wireFuzz/surfaces.ts`) with its fixtures, and to `SCREENS` (`screens.ts`) with the addresses that show it, or the test says so.
+- A `GET` route that a source asks for and no call of `SURFACES` makes fails `wireFuzz.test.ts` until it has one, or `NOT_FUZZED` in that file says why not. For each call the screens render a reply the reader cannot read and expect the words they say for a node that could not answer (the reason may differ).
+
 ## Types and data
 
 - TeamView types come from `../bindings`, generated from the Rust types. `src/api/teamview.ts` is the only module that imports them or the sample fixture.

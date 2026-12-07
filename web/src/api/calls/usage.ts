@@ -1,6 +1,6 @@
 import type { TokenUsage } from '../../../../bindings/TokenUsage'
 import { at } from '../routes'
-import type { Transport } from './transport'
+import { checked, type Transport } from './transport'
 
 export type { DayCost } from '../../../../bindings/DayCost'
 export type { PersonUsage } from '../../../../bindings/PersonUsage'
@@ -14,5 +14,5 @@ export interface UsageCalls {
 }
 
 export const usageCalls = ({ get }: Transport): UsageCalls => ({
-  usage: (org, team, days) => get<TokenUsage>(at('GET /api/orgs/{org}/teams/{team}/usage', { org, team }, { days })),
+  usage: async (org, team, days) => checked((await import('../usageAnswers')).readTokenUsage)(await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/usage', { org, team }, { days }))),
 })
