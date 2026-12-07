@@ -112,7 +112,7 @@ public struct Explanation: Decodable, Equatable, Sendable {
 }
 
 /// One part of the wire: a part this release knows, or `nil` for a type it does not.
-private struct PartSlot: Decodable {
+struct PartSlot: Decodable {
     let part: Explanation.Part?
 
     private enum Keys: String, CodingKey { case type, title, text, rows, columns, recommended, items, decimals, max, unit, html, fallback }
