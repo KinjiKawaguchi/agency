@@ -1,6 +1,6 @@
 #!/bin/bash
-# Tests scripts/ci/install-playwright.sh against stand-ins for npx and sleep: it passes the browsers on, stops at the first try that works, tries
-# again when one fails, waits between tries and not after the last, and ends red when every try failed.
+# Tests scripts/ci/install-playwright.sh against stand-ins for npx and sleep: it passes the browsers on to the install of the packages and to the download
+# of the browsers, stops at the first try that works, tries again when either fails, waits between tries and not after the last, and ends red when every try failed.
 #
 #   scripts/test/install-playwright.sh
 set -euo pipefail
@@ -11,13 +11,18 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 fail() { echo "FAIL: $*" >&2; failures=$((failures + 1)); }
 
-# The stand-in npx records its arguments and fails the first FAKE_NPX_FAILS times it is called; the stand-in sleep records the seconds.
+# The stand-in npx records its arguments; it fails the first FAKE_NPX_FAILS calls of `install-deps` (the apt side, where the failure was seen) and the first
+# FAKE_BROWSER_FAILS calls of `install` (the download); the stand-in sleep records the seconds.
 mkdir "$work/bin"
 cat > "$work/bin/npx" <<'FAKE'
 #!/bin/bash
 echo "$*" >> "$FAKE_LOG/npx"
-calls="$(wc -l < "$FAKE_LOG/npx")"
-[ "$calls" -le "${FAKE_NPX_FAILS:-0}" ] && { echo "E: Unable to locate package fonts-unifont" >&2; exit 100; }
+case "$2" in
+  install-deps)
+    [ "$(grep -c '^playwright install-deps' "$FAKE_LOG/npx")" -le "${FAKE_NPX_FAILS:-0}" ] && { echo "E: Unable to locate package fonts-unifont" >&2; exit 100; } ;;
+  install)
+    [ "$(grep -c '^playwright install ' "$FAKE_LOG/npx")" -le "${FAKE_BROWSER_FAILS:-0}" ] && { echo "download failed" >&2; exit 1; } ;;
+esac
 exit 0
 FAKE
 cat > "$work/bin/sleep" <<'FAKE'
@@ -35,15 +40,15 @@ run_install() {
   shift
   rm -rf "$work/log" && mkdir "$work/log" && touch "$work/log/npx" "$work/log/sleep"
   status=0
-  output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" FAKE_NPX_FAILS="$fails" "${environment[@]}" scripts/ci/install-playwright.sh "$@" 2>&1)" || status=$?
-  npx_calls="$(wc -l < "$work/log/npx")"
+  output="$(env PATH="$work/bin:$PATH" FAKE_LOG="$work/log" FAKE_NPX_FAILS="$fails" FAKE_BROWSER_FAILS="${FAKE_BROWSER_FAILS:-0}" "${environment[@]}" scripts/ci/install-playwright.sh "$@" 2>&1)" || status=$?
+  npx_calls="$(grep -c '^playwright install-deps' "$work/log/npx" || true)"
   sleeps="$(tr '\n' ' ' < "$work/log/sleep")"
 }
 
 run_install 0 PLAYWRIGHT_INSTALL_PAUSE=7 -- chromium firefox
 [ "$status" -eq 0 ] || fail "a first try that works: exit $status: $output"
-[ "$npx_calls" -eq 1 ] || fail "a first try that works stops there: $npx_calls calls"
-[ "$(cat "$work/log/npx")" = "playwright install --with-deps chromium firefox" ] || fail "the browsers are passed on: $(cat "$work/log/npx")"
+[ "$npx_calls" -eq 1 ] || fail "a first try that works stops there: $npx_calls tries"
+[ "$(sort "$work/log/npx")" = "$(printf 'playwright install chromium firefox\nplaywright install-deps chromium firefox')" ] || fail "the browsers are passed on to both: $(cat "$work/log/npx")"
 [ -z "$sleeps" ] || fail "no wait before the first try or after a success: $sleeps"
 
 run_install 2 PLAYWRIGHT_INSTALL_PAUSE=7 -- chromium-headless-shell
@@ -63,6 +68,11 @@ run_install 9 PLAYWRIGHT_INSTALL_PAUSE=0 PLAYWRIGHT_INSTALL_ATTEMPTS=1 -- chromi
 [ "$status" -eq 1 ] || fail "one try that fails ends red: exit $status"
 [ "$npx_calls" -eq 1 ] || fail "PLAYWRIGHT_INSTALL_ATTEMPTS sets the tries: $npx_calls"
 [ -z "$sleeps" ] || fail "no wait after the only try: '$sleeps'"
+
+FAKE_BROWSER_FAILS=1 run_install 0 PLAYWRIGHT_INSTALL_PAUSE=7 -- chromium
+[ "$status" -eq 0 ] || fail "a download that fails once and then works: exit $status: $output"
+[ "$npx_calls" -eq 2 ] || fail "a failed download is a failed try, and the packages are installed again with it: $npx_calls tries"
+[ "$sleeps" = "7 " ] || fail "it waits after the failed download: '$sleeps'"
 
 run_install 1 -- chromium
 [ "$status" -eq 0 ] || fail "a second try that works: exit $status: $output"
