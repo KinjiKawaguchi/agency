@@ -16,6 +16,7 @@ import org.robolectric.annotation.Config
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.EmptyCoroutineContext
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-w390dp-h844dp")
@@ -43,6 +44,22 @@ class UnitTasksRouteTest {
         compose.waitForIdle()
         assertEquals(1, calls.get())
         compose.onNodeWithText("Tasks", substring = false).assertDoesNotExist()
+    }
+    @Test fun aRefusalWhileTheTabIsOpenEndsItsReadsAndTheTab() {
+        // The owner stays on Tasks: the tab is still the chosen one when the refusal comes, so only the refusal can end the reads.
+        val calls = AtomicInteger()
+        val source = UnitTasks { if (calls.incrementAndGet() == 1) readyAnswer("Visible task") else TasksRead.Denied }
+        // Reads on the test's own dispatcher, so that a read the clock starts has happened when the count is checked.
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, EmptyCoroutineContext, tasks = source, onBack = {}) } }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks", substring = false).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Tasks").performClick()
+        compose.onNodeWithText("Visible task").assertExists()
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks", substring = false).fetchSemanticsNodes().isEmpty() }
+        assertEquals(2, calls.get())
+        compose.mainClock.advanceTimeBy(65_000)
+        compose.waitForIdle()
+        assertEquals(2, calls.get())
     }
     @Test fun replacedSourceDropsItsLateCompletionAndResetsTheRead() {
         val started = CountDownLatch(1); val release = CountDownLatch(1); val finished = CountDownLatch(1)
