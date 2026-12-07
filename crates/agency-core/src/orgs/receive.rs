@@ -91,6 +91,8 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
         };
     }
     let succession = verify_successor(&current, &doc).map_err(Error::bad_request)?;
+    let is_agent = matches!(succession, Succession::AgentUnit { .. });
+    super::refuse_new_local_origins(node, Some(&current.body), &doc.body, is_agent)?;
     match succession {
         // A unit-signed version is taken as a root one is: its key, its mark and its subtree are checked already.
         Succession::Root | Succession::Unit { .. } | Succession::AgentUnit { .. } => {}
@@ -202,6 +204,7 @@ pub(super) fn receive_first(node: &Node, doc: SignedOrg) -> Result<()> {
         verify_genesis(&doc).map_err(Error::bad_request)?;
     }
     doc.body.validate().map_err(Error::bad_request)?;
+    super::refuse_new_local_origins(node, None, &doc.body, false)?;
     keep_org(node, &doc)
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 fn public(text: &str) -> bool {
     is_public(text.parse().unwrap())
@@ -147,5 +148,76 @@ proptest! {
         segments[1] %= 0x0200;
         let address = Ipv6Addr::from(segments);
         prop_assert!(!is_public(IpAddr::V6(address)), "{address} is not public");
+    }
+}
+
+#[test]
+fn an_origin_that_spells_a_place_that_is_not_public_is_local() {
+    for local in [
+        "http://127.0.0.1:7",
+        "https://127.0.0.1",
+        "http://[::1]:8080",
+        "https://[fe80::1]",
+        "https://[::ffff:10.0.0.1]",
+        "https://10.1.2.3",
+        "https://192.168.0.10:8443",
+        "https://169.254.169.254",
+        "https://0.0.0.0",
+        "https://localhost",
+        "https://LOCALHOST:9",
+        "https://localhost.",
+        "https://app.localhost",
+        "https://2130706433",
+        "https://0x7f.1",
+        "https://127.1",
+        "https://010.0.0.1",
+        "https://user@127.0.0.1",
+    ] {
+        assert!(names_a_local_place(local), "{local}");
+    }
+}
+
+#[test]
+fn an_origin_of_a_public_address_or_a_name_is_not_local() {
+    for public in [
+        "https://agency.example.com",
+        "https://Agency.Example.com:8443",
+        "https://8.8.8.8",
+        "https://[2606:4700:4700::1111]",
+        "http://node-1.example.net",
+        "https://localhost.example.com",
+        "https://a.b.c1",
+    ] {
+        assert!(!names_a_local_place(public), "{public}");
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4096))]
+
+    #[test]
+    fn an_ipv4_literal_is_local_exactly_when_the_address_is_not_public(address in v4(), is_https in any::<bool>()) {
+        let address = Ipv4Addr::from(address);
+        let scheme = if is_https { "https" } else { "http" };
+        prop_assert_eq!(
+            names_a_local_place(&format!("{scheme}://{address}:7")),
+            !is_public(IpAddr::V4(address))
+        );
+    }
+
+    #[test]
+    fn an_ipv6_literal_is_local_exactly_when_the_address_is_not_public(segments in any::<[u16; 8]>()) {
+        let address = Ipv6Addr::from(segments);
+        prop_assert_eq!(
+            names_a_local_place(&format!("https://[{address}]")),
+            !is_public(IpAddr::V6(address))
+        );
+    }
+
+    #[test]
+    fn no_ipv6_form_of_a_private_ipv4_address_is_a_public_origin(address in v4()) {
+        for form in carried(address) {
+            prop_assert!(names_a_local_place(&format!("https://[{form}]")), "{form}");
+        }
     }
 }

@@ -46,6 +46,7 @@ pub mod plugin;
 pub mod prioritize;
 pub mod progress;
 pub mod project_progress;
+pub mod public_address;
 pub mod reading;
 pub mod reason;
 pub mod redacted;
