@@ -11,7 +11,7 @@ use common::agent_unit_key_vectors::{agent_unit_keys_vectors, label_fold_vectors
 use common::device_vectors::*;
 use common::org_vectors::*;
 use common::plugin_vectors::{
-    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_vectors,
+    part_tones, plugin_kept_key, plugin_malformed_known_part, plugin_rule_items, plugin_vectors,
 };
 use common::read_vectors::*;
 use common::unit_key_vectors::unit_keys_vectors;
@@ -137,6 +137,7 @@ fn vectors_match_testdata() {
                 org_with_team_talk(&key, &in_units_signed),
             ),
             ("rootRecoveryNode", root_recovery_node(&key, &org)),
+            ("pluginRuleItems", plugin_rule_items()),
             ("partTones", part_tones()),
         ],
     );

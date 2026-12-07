@@ -1,5 +1,5 @@
 //! The answers and the body of the Client API's plugin routes ("The routes" under "Plugins"). Every one is the owner's.
-use super::{RuleKind, RuleSpec, RuleState, RuleUnit, SettingSpec, SettingValue};
+use super::{Beyond, RuleKind, RuleSpec, RuleState, RuleUnit, SettingSpec, SettingValue};
 use crate::explanation::Part;
 use crate::ids::Id;
 use crate::target::TargetValue;
@@ -184,6 +184,9 @@ pub struct PanelRule {
     pub measure: Option<TargetValue>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<TargetValue>,
+    /// The items that break a broken rule, when the plugin gave the items of its measure: left out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beyond: Option<Beyond>,
 }
 
 /// A plugin's panel on a unit: attached to it (`unit` is that unit) or to a unit above it.

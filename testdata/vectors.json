@@ -624,6 +624,206 @@
       "bad": "malformed"
     }
   },
+  "pluginRuleItems": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[],\"measures\":[{\"id\":\"m\",\"value\":\"3\",\"items\":[{\"name\":\"acme/app\",\"value\":\"2\"},{\"name\":\"acme/\\u202eweb\",\"value\":\"1\"}]}]}",
+        "result": {
+          "read": {
+            "measures": [
+              {
+                "id": "m",
+                "items": [
+                  {
+                    "name": "acme/app",
+                    "value": "2"
+                  },
+                  {
+                    "name": "acme/?web",
+                    "value": "1"
+                  }
+                ],
+                "value": "3"
+              }
+            ],
+            "parts": []
+          }
+        },
+        "what": "items under a measure, a name made printable"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[{\"id\":\"m\",\"value\":\"3\"}]}",
+        "result": {
+          "read": {
+            "measures": [
+              {
+                "id": "m",
+                "value": "3"
+              }
+            ],
+            "parts": []
+          }
+        },
+        "what": "no items, the measure as before"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[{\"id\":\"m\",\"value\":\"3\",\"items\":[{\"name\":\"a\",\"value\":\"1\"},{\"name\":\"a\",\"value\":\"2\"}]}]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "an item given twice"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[{\"id\":\"m\",\"value\":\"1\",\"items\":[{\"name\":\"\",\"value\":\"1\"}]}]}",
+        "result": {
+          "bad": "overLimit"
+        },
+        "what": "an item with no name"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[{\"id\":\"m\",\"value\":\"1\",\"items\":[{\"name\":\"a\",\"value\":1}]}]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "an item whose value is not in the one form"
+      },
+      {
+        "answer": "{\"parts\":[],\"measures\":[{\"id\":\"m\",\"value\":\"1\",\"items\":[{\"name\":\"ghp_0123456789abcdef\",\"value\":\"1\"}]}]}",
+        "result": {
+          "bad": "keyInAnswer"
+        },
+        "what": "an item named like the key"
+      }
+    ],
+    "key": "ghp_0123456789abcdef",
+    "rules": [
+      {
+        "beyond": {
+          "count": 2,
+          "items": [
+            "repo-b",
+            "repo-c"
+          ]
+        },
+        "items": [
+          [
+            "repo-a",
+            "0"
+          ],
+          [
+            "repo-b",
+            "2"
+          ],
+          [
+            "repo-c",
+            "1"
+          ]
+        ],
+        "kind": "atMost",
+        "limit": "0"
+      },
+      {
+        "beyond": null,
+        "items": [
+          [
+            "repo-a",
+            "0"
+          ]
+        ],
+        "kind": "atMost",
+        "limit": "0"
+      },
+      {
+        "beyond": {
+          "count": 1,
+          "items": [
+            "svc-b"
+          ]
+        },
+        "items": [
+          [
+            "svc-a",
+            "99.95"
+          ],
+          [
+            "svc-b",
+            "99.89"
+          ]
+        ],
+        "kind": "atLeast",
+        "limit": "99.9"
+      },
+      {
+        "beyond": {
+          "count": 12,
+          "items": [
+            "repo-00",
+            "repo-01",
+            "repo-02",
+            "repo-03",
+            "repo-04",
+            "repo-05",
+            "repo-06",
+            "repo-07",
+            "repo-08",
+            "repo-09"
+          ]
+        },
+        "items": [
+          [
+            "repo-00",
+            "1"
+          ],
+          [
+            "repo-01",
+            "1"
+          ],
+          [
+            "repo-02",
+            "1"
+          ],
+          [
+            "repo-03",
+            "1"
+          ],
+          [
+            "repo-04",
+            "1"
+          ],
+          [
+            "repo-05",
+            "1"
+          ],
+          [
+            "repo-06",
+            "1"
+          ],
+          [
+            "repo-07",
+            "1"
+          ],
+          [
+            "repo-08",
+            "1"
+          ],
+          [
+            "repo-09",
+            "1"
+          ],
+          [
+            "repo-10",
+            "1"
+          ],
+          [
+            "repo-11",
+            "1"
+          ]
+        ],
+        "kind": "atMost",
+        "limit": "0"
+      }
+    ]
+  },
   "plugins": {
     "answers": [
       {

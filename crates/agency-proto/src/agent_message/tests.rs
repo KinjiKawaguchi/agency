@@ -51,7 +51,7 @@ fn both_agents_follow_the_talk_with_rule() {
 
 #[test]
 fn no_agent_message_is_from_or_to_a_name_the_runtime_keeps() {
-    for name in ["owner", "board", "unverified"] {
+    for name in ["owner", "board", "unverified", "rules"] {
         let said = Err(format!(
             "{name} is a name a team's runtime keeps for itself, not an agent's"
         ));
