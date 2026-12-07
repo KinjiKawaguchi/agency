@@ -230,7 +230,7 @@ pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Res
         .into_iter()
         .filter(|request| request.from == name)
         .collect();
-    let records = node.store().conversation(org, team);
+    let records = node.store().conversation(org, team)?;
     let messages = match &target {
         Some(target) => messages_to(&records, target),
         None => Vec::new(),
@@ -350,7 +350,7 @@ pub async fn talk_reply(
     reply.check().map_err(Error::bad_request)?;
     let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
-    let records = node.store().conversation(org, team);
+    let records = node.store().conversation(org, team)?;
     let message = records
         .iter()
         .find(|record| {

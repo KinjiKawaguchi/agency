@@ -17,7 +17,7 @@ fn state_of(running: &Running, team: &str, message: &EnvelopeId) -> (MessageStat
     running
         .node
         .store()
-        .conversation(&id("acme"), &id(team))
+        .conversation(&id("acme"), &id(team)).unwrap()
         .into_iter()
         .find_map(|record| match record.entry {
             RecordEntry::Message { id, state, reason, .. } if &id == message => Some((state, reason)),

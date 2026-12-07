@@ -43,7 +43,7 @@ async fn an_agent_message_that_looks_secret_is_held_back_and_kept_nowhere() {
         "{}",
         refused.message
     );
-    assert!(bob.node.store().agent_messages_sent(&id("acme")).is_empty());
+    assert!(bob.node.store().agent_messages_sent(&id("acme")).unwrap().is_empty());
     assert!(app.lock().unwrap().agent_messages.is_empty());
     let log = log_of(&bob);
     assert!(log.contains("was held back"), "{log}");

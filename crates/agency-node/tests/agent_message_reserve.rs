@@ -21,7 +21,7 @@ fn taken_records(alice: &Running) -> Vec<TakenRecord> {
     alice
         .node
         .store()
-        .agent_messages_taken(&id("acme"), &id("app"))
+        .agent_messages_taken(&id("acme"), &id("app")).unwrap()
 }
 
 #[tokio::test]

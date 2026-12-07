@@ -52,7 +52,7 @@ fn kept_on(bob: &Running, team: &str, at: &str, n: u8) -> MessageFromAgent {
         told_at: None,
         tries: 0,
     };
-    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     bob.node
         .store()
         .save_agent_messages_sent(&id("acme"), &[kept, vec![record]].concat())
@@ -88,7 +88,7 @@ fn tick(nodes: &[&Running]) {
 fn sent_state(bob: &Running, message: &EnvelopeId) -> SentState {
     bob.node
         .store()
-        .agent_messages_sent(&id("acme"))
+        .agent_messages_sent(&id("acme")).unwrap()
         .into_iter()
         .find(|record| &record.message.id == message)
         .unwrap()
@@ -139,7 +139,7 @@ async fn a_reviewer_on_one_node_reaches_the_author_on_another() {
     let taken_here: Vec<TakenRecord> = alice
         .node
         .store()
-        .agent_messages_taken(&id("acme"), &id("app"));
+        .agent_messages_taken(&id("acme"), &id("app")).unwrap();
     assert_eq!((taken_here.len(), taken_here[0].is_refused), (1, false));
 }
 
@@ -224,7 +224,7 @@ async fn a_message_read_back_from_a_name_the_runtime_keeps_is_not_taken() {
     let posing: Vec<SentRecord> = bob
         .node
         .store()
-        .agent_messages_sent(&id("acme"))
+        .agent_messages_sent(&id("acme")).unwrap()
         .into_iter()
         .map(|mut record| {
             record.message.from = "owner".into();
@@ -329,12 +329,12 @@ async fn an_agent_the_runtime_does_not_offer_or_a_harness_without_the_op_refuses
             "team app has no agent author that takes agent messages"
         )
     );
-    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     assert!(kept.iter().all(|record| record.state == SentState::Refused));
     let taken = alice
         .node
         .store()
-        .agent_messages_taken(&id("acme"), &id("app"));
+        .agent_messages_taken(&id("acme"), &id("app")).unwrap();
     assert_eq!(
         taken
             .iter()
@@ -420,7 +420,7 @@ async fn an_addressee_takes_at_most_its_share_from_one_team_and_the_rest_waits()
     let taken = alice
         .node
         .store()
-        .agent_messages_taken(&id("acme"), &id("app"));
+        .agent_messages_taken(&id("acme"), &id("app")).unwrap();
     assert_eq!(taken.len(), TAKEN_PER_TEAM_PER_HOUR);
 }
 
@@ -714,7 +714,7 @@ async fn the_senders_rate_is_its_own_teams_and_a_team_elsewhere_sends_nothing() 
         (refused.kind, refused.message.as_str()),
         (ErrorKind::NotFound, "team ops does not run on this node")
     );
-    let kept = bob.node.store().agent_messages_sent(&id("acme"));
+    let kept = bob.node.store().agent_messages_sent(&id("acme")).unwrap();
     assert_eq!(kept.len(), SENT_PER_TEN_MINUTES + 1, "nothing kept for ops");
     assert_eq!(app.lock().unwrap().agent_messages.len(), 1);
 }

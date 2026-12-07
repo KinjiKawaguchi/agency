@@ -116,7 +116,10 @@ fn due(node: &Node, reads: &Reads, org: &Id, team: &Id) -> Option<Source> {
     if one.is_running {
         return None;
     }
-    let how = cadence(&node.store().conversation(org, team), node.now());
+    // Only how often to try: a conversation that cannot be read is tried at the slowest cadence, and the read itself
+    // refuses it and logs why (`conversations::keep`), where nothing is written over it.
+    let records = node.store().conversation(org, team).unwrap_or_default();
+    let how = cadence(&records, node.now());
     let since = one.ended.map(|ended| ended.elapsed().as_secs());
     let source = source_for(node.runs_here(org, team), how, since, one.failures)?;
     all.insert(
