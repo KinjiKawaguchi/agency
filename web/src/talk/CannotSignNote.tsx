@@ -23,14 +23,14 @@ export function CannotSignNote({ signing, org }: Props) {
   if (signing === 'unsupported') return <p className="muted talk-cannot">{words.cannotUnsupported}</p>
   if (signing === 'unknown') return <p className="muted talk-cannot" role="status">{words.cannotUnknown}</p>
   if (signing !== 'not-added') return null
-  const to = { to: '/settings', search: { item: 'browsers' }, hash: MISSING_ORGS_ID } as const
+  const toBrowsers = { to: '/settings', search: { item: 'browsers' }, hash: MISSING_ORGS_ID } as const
   return hasAsked ? (
     <p className="muted talk-cannot">
-      {words.cannotAsked(labelOf(org))} <Link {...to}>{words.cannotAskedHow}</Link>
+      {words.cannotAsked(labelOf(org))} <Link {...toBrowsers}>{words.cannotAskedHow}</Link>
     </p>
   ) : (
     <p className="muted talk-cannot">
-      {words.cannotAddIn(labelOf(org))} <Link {...to}>{t.desk.paper.cannotSign.add}</Link>
+      {words.cannotAddIn(labelOf(org))} <Link {...toBrowsers}>{t.desk.paper.cannotSign.add}</Link>
     </p>
   )
 }
