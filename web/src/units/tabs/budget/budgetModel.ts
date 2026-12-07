@@ -21,12 +21,29 @@ export function teamsOf(chart: OrgChart, unit: string): ChartUnit[] {
   return walk(unit, new Set())
 }
 
-/** A partial team's zero is not a reading. Different node weeks cannot be added together. */
+/** The week most of the teams answered for, which the others differ from; none when two weeks have as many teams, as no week is then the rest's. */
+function sharedWeek(weeks: readonly string[]): string | undefined {
+  const counts = new Map<string, number>()
+  for (const week of weeks) counts.set(week, (counts.get(week) ?? 0) + 1)
+  const most = Math.max(...counts.values())
+  const leaders = [...counts].filter(([, count]) => count === most)
+  return leaders.length === 1 ? leaders[0]![0] : undefined
+}
+
+/**
+ * A partial team's zero is not a reading. Different node weeks cannot be added together: the total is not made, and the
+ * teams named are those that answered for another week than the one most teams answered for, or every team that answered
+ * when no week has more teams than another.
+ */
 export function spendOf(readings: readonly TeamBudget[]): Spend {
   const known = readings.filter((one): one is TeamBudget & { answer: BudgetStatus } => one.answer !== undefined && one.answer.team.partial !== true)
-  const weeks = new Set(known.map(one => one.answer.weekStart))
+  const weeks = known.map(one => one.answer.weekStart)
   const unread = readings.filter(one => one.answer === undefined || one.answer.team.partial === true).map(one => one.unit)
-  if (weeks.size > 1) return { unread, differentWeeks: known.map(one => one.unit) }
+  if (new Set(weeks).size > 1) {
+    // With no shared week every answer's week differs from it, so every team that answered is named.
+    const shared = sharedWeek(weeks)
+    return { unread, differentWeeks: known.filter(one => one.answer.weekStart !== shared).map(one => one.unit) }
+  }
   if (known.length === 0) return { unread }
   const amount = known.reduce((sum, one) => sum + one.answer.team.spentUsd, 0)
   if (!Number.isFinite(amount)) throw new MalformedAnswer('unit spend')
