@@ -77,7 +77,11 @@ impl InboxView {
                     }))
                     .child(Switch::new("settings-confirm-switch").checked(is_asked))
                     .child(
+                        // Takes the row's width left of the switch, so that the note measures to it and its lines
+                        // have the room they need under the label.
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .flex()
                             .flex_col()
                             .gap_1()
@@ -97,6 +101,7 @@ impl InboxView {
             )
             .child(
                 div()
+                    .debug_selector(|| "settings-hint".into())
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(Prose::new(self.words.settings_hint())),

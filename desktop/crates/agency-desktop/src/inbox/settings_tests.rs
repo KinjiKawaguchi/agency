@@ -159,3 +159,41 @@ fn a_changed_explanation_that_was_read_is_confirmed_whatever_the_setting_says(
     assert!(app.shows("confirm-sheet"));
     assert_eq!(signed(&rig), 0);
 }
+
+#[gpui::test]
+fn the_note_of_the_switch_keeps_its_own_lines_above_the_hint_where_it_is_narrow(
+    cx: &mut TestAppContext,
+) {
+    for words in [Words::English, Words::Japanese] {
+        let mut app = start(cx, words, decision("one"));
+        can_sign(&mut app);
+        app.visual
+            .simulate_resize(gpui::size(gpui::px(320.), gpui::px(800.)));
+        app.visual.run_until_parked();
+        app.click("inbox-settings");
+        let note = app.bounds("settings-note").expect("the note is drawn");
+        let hint = app.bounds("settings-hint").expect("the hint is drawn");
+        assert!(
+            note.bottom() <= hint.top(),
+            "the note ends above the hint: {note:?} over {hint:?}"
+        );
+        assert!(
+            note.size.height > gpui::px(18.),
+            "at 320 px the note takes more than a line, which is what the test is about: {note:?}"
+        );
+    }
+}
+
+#[gpui::test]
+fn the_note_of_the_switch_takes_the_whole_width_right_of_the_switch(cx: &mut TestAppContext) {
+    let (mut app, _rig, _kept) = ready(cx);
+    app.click("inbox-settings");
+    let card = app.bounds("settings-sheet").expect("the sheet is drawn");
+    let note = app.bounds("settings-note").expect("the note is drawn");
+    // The card has a 1 px border and 16 px of padding: a note that is measured to its own text and not to the row ends short of it.
+    assert_eq!(
+        note.right(),
+        card.right() - gpui::px(17.),
+        "the note reaches the card's inner edge: {note:?} in {card:?}"
+    );
+}
