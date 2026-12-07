@@ -50,20 +50,17 @@ fn measures(teams: &[TeamNumbers]) -> Vec<Measure> {
     if teams.is_empty() || read.len() != teams.len() {
         return vec![];
     }
-    let merges = Measure {
-        id: id(MERGES),
-        value: value(read.iter().map(|one| u64::from(one.merges)).sum()),
-    };
+    let merges = Measure::new(
+        id(MERGES),
+        value(read.iter().map(|one| u64::from(one.merges)).sum()),
+    );
     let slowest = read
         .iter()
         .map(|one| one.median_seconds_to_ship)
         .collect::<Option<Vec<u64>>>()
         .and_then(|medians| medians.into_iter().max());
     std::iter::once(merges)
-        .chain(slowest.map(|seconds| Measure {
-            id: id(SHIP_SECONDS),
-            value: value(seconds),
-        }))
+        .chain(slowest.map(|seconds| Measure::new(id(SHIP_SECONDS), value(seconds))))
         .collect()
 }
 

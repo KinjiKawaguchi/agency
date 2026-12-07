@@ -140,6 +140,7 @@ pub fn parts(teams: &[TeamNumbers], language: Language) -> Vec<Part> {
         return vec![Part::Text {
             title: None,
             text: text.none.to_owned(),
+            tone: None,
         }];
     }
     let table = Part::Table {
@@ -149,7 +150,12 @@ pub fn parts(teams: &[TeamNumbers], language: Language) -> Vec<Part> {
             .to_vec(),
         rows: teams.iter().map(|team| row(team, language)).collect(),
         recommended: None,
+        tones: None,
     };
-    let note = unread_note(teams, language).map(|text| Part::Text { title: None, text });
+    let note = unread_note(teams, language).map(|text| Part::Text {
+        title: None,
+        text,
+        tone: None,
+    });
     std::iter::once(table).chain(note).collect()
 }
