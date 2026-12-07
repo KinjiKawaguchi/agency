@@ -36,16 +36,25 @@ const labels = {
   item_missing: 'detail.missing', refused_lead: 'decided.refusedLead',   sending: 'desk.tray.sending', note_label_open: 'desk.paper.noteLabelOpen', option_recommended: 'box.recommended',
   // What is said of a decision the node did not take: the web's head, then what happened.
   send_failed: 'desk.paper.sendFailed', could_not_answer: 'app.couldNotAnswer',
+  // The setting that turns the confirmation back on, and the button that opens it.
+  settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
+  settings_on_note: 'desk.inbox.settings.onNote',
 }
-// The web's sentence with a part of it changed for the desktop app (the app is not a browser, it has no Command key,
-// and it has no setting yet to stop asking for the confirmation, so the clause that points at one is left out): the
-// web's own sentence is the source, and a change that finds its part not exactly once fails.
+// The web's sentence with a part of it changed for the desktop app (the app is not a browser, and it has no Command
+// key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
 const changed = {
-  confirm_hint: ['confirm.hint', [
-    [['this browser', 'this app'], [' This is asked every time you decide, until you choose below not to be asked again.', '']],
-    [['このブラウザ', 'このアプリ'], ['この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。', '']],
-  ]],
+  confirm_hint: ['confirm.hint', [[['this browser', 'this app']], [['このブラウザ', 'このアプリ']]]],
   box_keys: ['box.keys', [[['⌘', 'Ctrl']], [['⌘', 'Ctrl']]]],
+  // A decision whose explanation was rewritten and read is confirmed whatever the setting says, so the note of the off
+  // setting says it; and the Japanese hint quotes the check box's own words, as the confirmation reads them.
+  settings_off_note: ['desk.inbox.settings.offNote', [
+    [['at once.', 'at once, except after you have read a changed explanation: then the confirmation is asked anyway.']],
+    [['送ります。', '送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。']],
+  ]],
+  settings_hint: ['desk.inbox.settings.hint', [
+    [],
+    [['「次回から表示しない」', '「次回から、この確認を表示しない（設定でいつでも戻せます）」']],
+  ]],
 }
 const templates = {
   write_failure: ['app.writeFailure', ['head', '&str'], ['tail', '&str']],
@@ -174,10 +183,10 @@ registerHooks({
 
 export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
-  const { app, settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
+  const { app, settings, time, nav } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
   const { desk } = await import(new URL(`src/i18n/${locale}/desk.ts`, webRoot))
-  return { ...inbox, app, settings, time, rootChanges, desk }
+  return { ...inbox, app, settings, time, nav, rootChanges, desk }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)

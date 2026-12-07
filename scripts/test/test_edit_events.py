@@ -258,14 +258,14 @@ PASSED_STEPS = json.dumps([step(RESULT.VERDICT_STEP, 'success'), step(RESULT.MIR
 
 
 class MirrorCommand(unittest.TestCase):
-    """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them)."""
+    """`pr_result.py mirror` with a stand-in for gh that answers as the API does (one check run a line, as `--jq '.check_runs[]'` prints them; a job as the API gives it, with its `steps`)."""
 
     def run_mirror(self, answer: str, steps: str = PASSED_STEPS, **env: str) -> tuple[int, str, str]:
         with tempfile.TemporaryDirectory() as folder:
             bin_dir = Path(folder)
             asked = bin_dir / 'asked'
             gh = bin_dir / 'gh'
-            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncase "$*" in\n  *actions/jobs/*) cat <<\'JSON\'\n{steps}\nJSON\n  ;;\n  *) cat <<\'JSON\'\n{answer}\nJSON\n  ;;\nesac\n')
+            gh.write_text(f'#!/bin/bash\necho "$*" >> "{asked}"\ncase "$*" in\n  *actions/jobs/*) cat <<\'JSON\'\n{{"steps": {steps}}}\nJSON\n  ;;\n  *) cat <<\'JSON\'\n{answer}\nJSON\n  ;;\nesac\n')
             gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
             base = {'REPO': 'o/r', 'HEAD_SHA': 'abc123', 'RUN_ID': '99', 'PATH': f'{bin_dir}:{os.environ["PATH"]}'}
             done = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), 'mirror'], env={**base, **env}, capture_output=True, text=True)

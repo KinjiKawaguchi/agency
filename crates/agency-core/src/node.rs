@@ -36,6 +36,8 @@ pub struct Node {
     bell: OnceLock<Arc<dyn OutboxBell>>,
     /// The commit this node's binary was built from, when the build knew it (see `set_build`).
     build: OnceLock<agency_proto::about::Build>,
+    /// The plugins built into this node's release (see `set_built_ins`).
+    built_ins: OnceLock<crate::plugins::built_in::BuiltIns>,
     /// Held while a decision is checked against what the node already kept and queued, so that two sends
     /// of one envelope keep one parcel. Never held across an await.
     intake: Mutex<()>,
@@ -122,6 +124,7 @@ impl Node {
             reads: Mutex::default(),
             bell: OnceLock::new(),
             build: OnceLock::new(),
+            built_ins: OnceLock::new(),
             intake: Mutex::new(()),
             bound_readers_lock: Mutex::default(),
             is_unreadable_said: AtomicBool::new(false),
@@ -202,6 +205,17 @@ impl Node {
     /// Tells the node which commit its binary was built from, for the Client API's about answer. Set once, at start.
     pub fn set_build(&self, build: agency_proto::about::Build) {
         let _ = self.build.set(build);
+    }
+
+    /// Tells the node which plugins are built into it, for the plugin list and the words of their entries. Set once, at
+    /// start.
+    pub fn set_built_ins(&self, built_ins: crate::plugins::built_in::BuiltIns) {
+        let _ = self.built_ins.set(built_ins);
+    }
+
+    /// The plugins built into this node: none until `set_built_ins`.
+    pub fn built_ins(&self) -> crate::plugins::built_in::BuiltIns {
+        self.built_ins.get().cloned().unwrap_or_default()
     }
 
     /// The commit this node was built from, when it is known.

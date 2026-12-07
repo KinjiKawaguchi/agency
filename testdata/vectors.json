@@ -505,6 +505,112 @@
     "publicKey": "p256:BCCcMXtjeTXdPaHFT2NJXfsx+X0pPfCFcQMgWVyarLg/3eTGn8F6DHTCDMaSZi8EmJK6N6S6R9LHDNipmYY5H5s=",
     "signedText": "agency/v1/envelope\n{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"ffeeddccbbaa99887766554433221100\",\"kind\":\"answer\",\"org\":\"acme\",\"payload\":{\"text\":\"来週にしてください 🙏\\n\\\"理由\\\"は別途\"},\"target\":\"r-20260101-000000-abcd\",\"team\":\"app\"}"
   },
+  "partTones": {
+    "answers": [
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"text\":\"2 repos, 1 breaks a rule\",\"tone\":\"warn\"},{\"type\":\"table\",\"columns\":[\"\",\"Alerts\"],\"rows\":[[\"app\",\"2\"],[\"web\",\"0\"]],\"tones\":[{\"row\":0,\"column\":1,\"tone\":\"warn\"},{\"row\":1,\"column\":1,\"tone\":\"good\"}]}],\"measures\":[]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": [
+              {
+                "text": "2 repos, 1 breaks a rule",
+                "tone": "warn",
+                "type": "text"
+              },
+              {
+                "columns": [
+                  "",
+                  "Alerts"
+                ],
+                "rows": [
+                  [
+                    "app",
+                    "2"
+                  ],
+                  [
+                    "web",
+                    "0"
+                  ]
+                ],
+                "tones": [
+                  {
+                    "column": 1,
+                    "row": 0,
+                    "tone": "warn"
+                  },
+                  {
+                    "column": 1,
+                    "row": 1,
+                    "tone": "good"
+                  }
+                ],
+                "type": "table"
+              }
+            ]
+          }
+        },
+        "what": "a text tone and cell tones"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"text\":\"x\"},{\"type\":\"table\",\"columns\":[\"\",\"A\"],\"rows\":[[\"a\",\"1\"]]}],\"measures\":[]}",
+        "result": {
+          "read": {
+            "measures": [],
+            "parts": [
+              {
+                "text": "x",
+                "type": "text"
+              },
+              {
+                "columns": [
+                  "",
+                  "A"
+                ],
+                "rows": [
+                  [
+                    "a",
+                    "1"
+                  ]
+                ],
+                "type": "table"
+              }
+            ]
+          }
+        },
+        "what": "no tone, as before"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"text\":\"x\",\"tone\":\"red\"}],\"measures\":[]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "a word that is not good or warn"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"table\",\"columns\":[\"\",\"A\"],\"rows\":[[\"a\",\"1\"]],\"tones\":[{\"row\":1,\"column\":0,\"tone\":\"good\"}]}],\"measures\":[]}",
+        "result": {
+          "bad": "overLimit"
+        },
+        "what": "a tone of a cell the table does not have"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"table\",\"columns\":[\"\",\"A\"],\"rows\":[[\"a\",\"1\"]],\"tones\":[{\"row\":0,\"column\":1,\"tone\":\"good\"},{\"row\":0,\"column\":1,\"tone\":\"warn\"}]}],\"measures\":[]}",
+        "result": {
+          "bad": "overLimit"
+        },
+        "what": "a cell with two tones"
+      },
+      {
+        "answer": "{\"parts\":[{\"type\":\"text\",\"text\":\"x\",\"tone\":\"#ff0000\"}],\"measures\":[]}",
+        "result": {
+          "bad": "malformed"
+        },
+        "what": "a colour in place of a word"
+      }
+    ],
+    "key": "ghp_0123456789abcdef"
+  },
   "pluginKeptKey": {
     "answer": "{\"parts\":[{\"type\":\"source\",\"text\":\"see abcd\\tefgh\"}],\"measures\":[]}",
     "key": "abcd?efgh",

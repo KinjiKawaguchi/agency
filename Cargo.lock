@@ -42,6 +42,7 @@ name = "agency-adapters"
 version = "0.12.0"
 dependencies = [
  "aes-gcm",
+ "agency-adapters",
  "agency-core",
  "agency-proto",
  "async-trait",
