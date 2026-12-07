@@ -80,20 +80,37 @@ struct UnitResultsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.label).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).wrapping()
-            KpiCourse(row: row)
+            if let betterWhen = row.betterWhen { Text(betterWhen).font(.caption).foregroundStyle(.secondary).wrapping() }
+            KpiCourse(row: row, move: row.move)
         }
         .card()
         .accessibilityElement(children: .combine)
     }
 }
 
+/// The movement from the baseline: its sentence, and the word that says whether it is the better way, coloured as the word says (the word is there so that colour is not the only sign).
+private struct MoveLine: View {
+    let move: UnitResults.Row.Move
+
+    var body: some View {
+        if let word = move.toneWord {
+            (Text(move.sentence) + Text(" ") + Text(word).bold().foregroundStyle(move.tone == .better ? Color.green : Theme.danger)).font(.caption).foregroundStyle(.secondary).wrapping()
+        } else {
+            Text(move.sentence).font(.caption).foregroundStyle(.secondary).wrapping()
+        }
+    }
+}
+
 /// A KPI's latest number with the day it was entered, and its course: what the results tab and the goal tab draw of the owner's numbers.
 struct KpiCourse: View {
     let row: UnitResults.Row
+    /// How the number moved from the one before the period, between the number and its course; the goal tab leaves it out.
+    var move: UnitResults.Row.Move?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             figure
+            if let move { MoveLine(move: move) }
             trend
         }
     }
