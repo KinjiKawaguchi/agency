@@ -72,3 +72,12 @@ test('control characters and lone surrogates are refused', () => {
 test('braces in a wording stay literal text in the format string', () => {
   assert.equal(rustFormat(org => `{${org}} {}`, [['org', '&str']]), 'format!("{{{org}}} {{}}")')
 })
+
+test('a changed sentence is the web\'s with one word replaced, and the web\'s word is found once', () => {
+  const generated = generate(web)['labels.rs']
+  assert.match(generated, /Self::English => "[^"]*signed in this app, then sent/)
+  assert.match(generated, /Self::Japanese => "このアプリで署名してから/)
+  assert.match(generated, /send with Ctrl \+ Enter\."/)
+  assert.throws(() => generate(withEnglish('confirm.hint', 'Signed here.')), /does not hold this browser exactly once/)
+  assert.throws(() => generate(withEnglish('box.keys', 'Send with ⌘ + Enter, or ⌘ + Return.')), /does not hold ⌘ exactly once/)
+})
