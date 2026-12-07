@@ -100,7 +100,7 @@ describe('how long the page’s calls took, as the client tells it', () => {
   })
 
   it('tells nothing without a place to tell it: a client made with no listener works as before', async () => {
-    const api = createApiClient(() => Promise.resolve(json(200, {})))
+    const api = createApiClient(() => Promise.resolve(json(200, { account: { id: 'alice', label: 'Alice', fingerprint: 'f' }, orgs: [], funding: [] })))
     await expect(api.me()).resolves.toBeDefined()
   })
 })
