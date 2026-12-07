@@ -2,24 +2,28 @@
 //! protocol takes a first device only signed by the account key, which this home node holds, so the home node signs the
 //! add with it, and only for an approval it can trust as the person's own:
 //!
-//! - signed by a device of this account listed in an org whose root key this node can be shown to hold at that moment, so that no other org's
-//!   root, which lists whatever devices it likes for its members, can make this node use the account key;
+//! - signed by a device of this account listed in an org whose root key this node can be shown to hold at that
+//!   moment, so that no other org's root, which lists whatever devices it likes for its members, can make this node
+//!   use the account key;
 //! - that device's key kept in hardware: a browser key can be read by a program running as the same OS user, which
 //!   could make a request and approve it, pairing code and all;
 //! - for an org where the account has no device yet (after the first, a device of that org approves);
 //! - naming an open request's key by its pairing code (the device id), with no higher custody than the request asked;
-//! - fresh.
+//! - fresh;
+//! - not taken before: each approval taken is kept (`DeviceRequestStore::taken_approvals`) for as long as it is fresh,
+//!   so the same approval never adds its device a second time, even once that device was removed.
 //!
 //! The add is then an ordinary first-device change, so the org's root holds it for presence when the new key is held
 //! apart from files (`custody_needs_presence`).
-use super::{add_change, open_requests, submit_device_change, DeviceRequestRecord};
+use super::{add_change, open_requests, requests_busy, submit_device_change, DeviceRequestRecord};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use agency_proto::client::DeviceChangeResult;
 use agency_proto::clock::OffsetDateTime;
-use agency_proto::message::is_fresh_at;
+use agency_proto::message::{is_fresh_at, is_still_replayable};
 use agency_proto::org::{OrgDefinition, SignedOrg};
 use agency_proto::{Custody, Device, DeviceChange, DeviceOp, Id, Kind, Signed};
+use std::collections::BTreeMap;
 
 /// Why an approval of a first device is refused, each a fixed sentence (no key, no id of another org).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,13 +46,15 @@ pub enum Refused {
     NotTrusted,
     /// Too old or too far ahead.
     NotFresh,
+    /// This approval was taken before.
+    Taken,
 }
 
 impl Refused {
     pub fn kind(self) -> ErrorKind {
         match self {
             Self::NotMember => ErrorKind::NotFound,
-            Self::HasDevice => ErrorKind::Conflict,
+            Self::HasDevice | Self::Taken => ErrorKind::Conflict,
             Self::OtherAccount | Self::NotTrusted => ErrorKind::Forbidden,
             Self::NotAnAdd | Self::NoRequest | Self::WrongCode | Self::Raised | Self::NotFresh => {
                 ErrorKind::BadRequest
@@ -67,17 +73,19 @@ impl Refused {
             Self::Raised => "the device asked to be added with a key kept less well than this approval says",
             Self::NotTrusted => "only a hardware device of this account, in an org whose root key is on this node, approves a first device",
             Self::NotFresh => "the approval is too old or too far ahead",
+            Self::Taken => "this approval was taken already: approve again from the device",
         }
     }
 }
 
 /// What the check is given: this node's account, the org the device goes to, the definitions of the orgs whose root
-/// key is on this node, the open requests of the account, and the time.
+/// key is on this node, the open requests of the account, the approvals taken (by `approval_digest`), and the time.
 pub struct FirstDeviceCheck<'a> {
     pub account: &'a Id,
     pub target: &'a OrgDefinition,
     pub rooted_here: &'a [&'a OrgDefinition],
     pub requests: &'a [DeviceRequestRecord],
+    pub taken: &'a BTreeMap<String, String>,
     pub now: OffsetDateTime,
 }
 
@@ -115,6 +123,9 @@ impl FirstDeviceCheck<'_> {
         if !is_fresh_at(change.at.as_str(), self.now) {
             return Err(Refused::NotFresh);
         }
+        if approval_digest(approval).is_none_or(|digest| self.taken.contains_key(&digest)) {
+            return Err(Refused::Taken);
+        }
         Ok((**device).clone())
     }
 
@@ -130,19 +141,53 @@ impl FirstDeviceCheck<'_> {
     }
 }
 
+/// What an approval is kept under once taken: the SHA-256 of its signed body in canonical form. The body, not the
+/// signature, so that the same approval signed in another valid form is the same one. `None` for a body that cannot
+/// be written, which the check refuses as taken.
+pub fn approval_digest(approval: &Signed<DeviceChange>) -> Option<String> {
+    agency_proto::canonical::canonical_of(&approval.body)
+        .ok()
+        .map(|text| agency_proto::digest::sha256_hex(text.as_bytes()))
+}
+
 /// Approves the account's first device in `approval.body.org` from one of its hardware devices in an org whose root
-/// key is on this node: checks it (`FirstDeviceCheck`), then signs the add with the account key and has the org's
-/// root write it, as `agency device-add` does.
+/// key is on this node: checks it and records it as taken (`take`), then signs the add with the account key and has
+/// the org's root write it, as `agency device-add` does.
 pub async fn approve_first_device(
     node: &Node,
     approval: Signed<DeviceChange>,
 ) -> Result<DeviceChangeResult> {
-    let account = node.account();
-    let org = approval.body.org.clone();
+    let requests = open_requests(node, &None)?;
+    let device = take(node, &approval, &requests)?;
+    let label = requests
+        .iter()
+        .find(|record| record.public_key == device.public_key)
+        .map_or_else(|| device.label.clone(), |record| record.label.clone());
+    let signed = add_change(
+        node,
+        &approval.body.org,
+        &label,
+        &device.public_key,
+        device.custody,
+        node.account(),
+        node.key(),
+    )?;
+    submit_device_change(node, signed).await
+}
+
+/// The device to add, once `FirstDeviceCheck` passed the approval and it is recorded as taken. The check and the record
+/// are made under the device requests' lock, so that of two copies sent at once only one is taken. A taken approval
+/// stays taken when the add after it fails: the device signs a new approval to try again.
+fn take(
+    node: &Node,
+    approval: &Signed<DeviceChange>,
+    requests: &[DeviceRequestRecord],
+) -> Result<Device> {
     let refused = |why: Refused| Error::new(why.kind(), why.words());
+    let account = node.account();
     let target = node
         .store()
-        .load_org(&org)
+        .load_org(&approval.body.org)
         .ok_or_else(|| refused(Refused::NotMember))?;
     let orgs = node.store().read_orgs()?;
     let rooted_here: Vec<&OrgDefinition> = orgs
@@ -150,34 +195,44 @@ pub async fn approve_first_device(
         .filter(|doc| holds_root(node, doc))
         .map(|doc| &doc.body)
         .collect();
-    let requests = open_requests(node, &None)?;
+    let Some(_lock) = node.store().lock_device_requests(!node.is_serving())? else {
+        return Err(requests_busy());
+    };
+    let taken = node.store().taken_approvals()?;
+    let now = node.now();
     let check = FirstDeviceCheck {
         account: &account,
         target: &target.body,
         rooted_here: &rooted_here,
-        requests: &requests,
-        now: node.now(),
+        requests,
+        taken: &taken,
+        now,
     };
-    let device = check.check(&approval).map_err(refused)?;
-    let label = requests
-        .iter()
-        .find(|record| record.public_key == device.public_key)
-        .map_or_else(|| device.label.clone(), |record| record.label.clone());
-    let signed = add_change(
-        node,
-        &org,
-        &label,
-        &device.public_key,
-        device.custody,
-        account,
-        node.key(),
-    )?;
-    submit_device_change(node, signed).await
+    let device = check.check(approval).map_err(refused)?;
+    let digest = approval_digest(approval)
+        .ok_or_else(|| Error::internal("an approval could not be written to be kept"))?;
+    node.store()
+        .save_taken_approvals(&keep_taken(taken, digest, now))?;
+    Ok(device)
 }
 
-/// Whether this node can be shown to hold `doc`'s root key now: its own key, or one its root key store answers it keeps.
-/// A store that cannot answer (a locked keychain) counts as not holding it, so a first device is never approved on a
-/// root key that may be elsewhere.
+/// The approvals taken once `digest` is taken at `now`: with it, and without those taken so long ago that no
+/// approval fresh when it was taken is fresh now, so that the file holds an hour and five minutes of approvals.
+fn keep_taken(
+    taken: BTreeMap<String, String>,
+    digest: String,
+    now: OffsetDateTime,
+) -> BTreeMap<String, String> {
+    taken
+        .into_iter()
+        .filter(|(_, at)| is_still_replayable(at, now))
+        .chain([(digest, agency_proto::clock::format(now))])
+        .collect()
+}
+
+/// Whether this node can be shown to hold `doc`'s root key now: its own key, or one its root key store answers it
+/// keeps. A store that cannot answer (a locked keychain) counts as not holding it, so a first device is never approved
+/// on a root key that may be elsewhere.
 fn holds_root(node: &Node, doc: &SignedOrg) -> bool {
     let root = &doc.body.root;
     root.account == node.account()

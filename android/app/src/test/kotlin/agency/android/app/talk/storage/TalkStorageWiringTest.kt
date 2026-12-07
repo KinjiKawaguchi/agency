@@ -44,8 +44,8 @@ class TalkStorageWiringTest {
             compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); !model.state.value.busy }
             compose.onNodeWithText(compose.activity.getString(agency.android.app.R.string.change_node)).assertIsDisplayed()
             compose.runOnIdle { model.departure.request() }
-            compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); model.departure.state.value != DisconnectPrompt.Checking }
-            val snapshot = (model.departure.state.value as DisconnectPrompt.Confirm).snapshot
+            compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); model.departure.state.value != agency.android.client.reading.Reading.Loading }
+            val snapshot = model.departure.state.value!!.snapshot!!
             assertEquals(1, snapshot.messageCount)
             assertEquals(1, snapshot.draftIds?.size)
             compose.runOnIdle { model.departure.confirm() }

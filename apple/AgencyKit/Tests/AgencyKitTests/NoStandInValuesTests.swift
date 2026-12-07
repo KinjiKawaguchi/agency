@@ -43,11 +43,15 @@ struct NoStandInValuesTests {
             "no pairing store means this device has no key, which is known; while the check runs the screen says nothing of it",
         Use(file: "Shared/Native/NativeSession.swift", line: "NotificationOwn(deviceKey: ownKey, canApprove: pairing?.isReady ?? false, sentDecisionIds: sent.ids)"):
             "what the device may approve decides which banners are made, not a shown value",
+        Use(file: "AgencyKit/Sources/AgencyUI/OrgUnits/UnitBudgetChangeControls.swift", line: "_draft = State(initialValue: current.map(String.init) ?? \"\")"):
+            "the field of the sheet starts empty for a unit that has no budget: what the owner types, not an amount the node gave",
         Use(file: "Shared/Push/PushCoordinator.swift", line: "let isGranted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false"):
             "the system's answer to the permission prompt, not the node's",
     ]
 
     private static let allowedClaims: [Use: String] = [
+        Use(file: "AgencyKit/Sources/AgencyModel/UnitBudgets/UnitBudgetChangeStore.swift", line: "private(set) var readCount = 0"):
+            "a count of the reads of the desk the app made, which says whether a read is newer than a change just sent; no value of the node",
         Use(file: "AgencyKit/Sources/AgencyModel/Costs/CostsStore.swift", line: "public private(set) var days = 14"):
             "the period the owner picks, not a value of the node",
         Use(file: "AgencyKit/Sources/AgencyModel/Metrics/NodeSpeedStore.swift", line: "public private(set) var days = 1"):

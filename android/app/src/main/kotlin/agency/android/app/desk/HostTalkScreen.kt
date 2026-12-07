@@ -1,6 +1,7 @@
 package agency.android.app.desk
 
 import agency.android.app.R
+import agency.android.client.reading.Reading
 import agency.android.talk.TalkWorkspace
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -40,7 +41,7 @@ internal fun HostTalkScreen(state: HostTalkState, model: HostModel, interactive:
                     model.departure.state.value == null }, onNavigation = model.talk::onNavigation)
         } })
     else Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.session == Reading.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.problem?.let {
             ProblemText(it)
             TextButton(onClick = model::openTalk, enabled = interactive) { Text(stringResource(R.string.read_again)) }

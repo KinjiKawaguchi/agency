@@ -42,6 +42,7 @@ struct WireArithmeticGuardTests {
     private static let lengths = "a sum of the lengths of lists held in memory, which cannot pass Int.max"
 
     static let exceptions: [Exception] = [
+        Exception(file: "UnitBudgets/UnitBudgetDraft.swift", kind: "Int(_:)", snippet: "Int(draft), WireNumber.isCount(value)", why: "a draft of digits only (checked on the line before), and the value is refused unless `WireNumber.isCount` holds; a number past the range of Int is no amount"),
         Exception(file: "Compatibility/NodeCompatibility.swift", kind: "Int(_:)", snippet: "Int(part) :", why: "a part of at most nine digits, which fits an Int"),
         Exception(file: "Wording/JaFormat.swift", kind: "Int(_:)", snippet: "Int($0) }", why: text),
         Exception(file: "Desk/MarkdownBlocks.swift", kind: "Int(_:)", snippet: "Int(digits)", why: text),

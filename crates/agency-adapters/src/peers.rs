@@ -20,6 +20,8 @@ pub const DATE: &str = "x-agency-date";
 pub const SIGNATURE: &str = "x-agency-signature";
 /// The id of the node a read is made for, present only when the signature covers it.
 pub const AUDIENCE: &str = "x-agency-audience";
+/// The invite code of a joiner reading the org definition: a header, never the query string, which proxies and logs keep.
+pub const INVITE_CODE: &str = "x-agency-invite-code";
 
 pub fn read_headers(auth: &ReadAuth) -> Vec<(&'static str, String)> {
     let mut headers = vec![
@@ -52,8 +54,10 @@ impl HttpPeers {
     }
 }
 
-fn unreachable(error: impl std::fmt::Display) -> PeerError {
-    PeerError::Unreachable(error.to_string())
+/// A request that did not go through. The URL is left out of the words: it holds the org and the path, it is shown in
+/// a log, a command's message, and the last error of a parcel that a guest reads, and the caller already names the node.
+fn unreachable(error: reqwest::Error) -> PeerError {
+    PeerError::Unreachable(error.without_url().to_string())
 }
 
 /// The most this node reads of another node's answer. Another node is chosen by others (an org's root
@@ -63,7 +67,7 @@ pub const MAX_ANSWER_BYTES: usize = 2 * 1024 * 1024;
 /// The answer's body, refused once it is longer than `MAX_ANSWER_BYTES`.
 async fn capped_body(mut response: reqwest::Response) -> Result<Vec<u8>, PeerError> {
     let too_long = || {
-        unreachable(format!(
+        PeerError::Unreachable(format!(
             "the answer is longer than {MAX_ANSWER_BYTES} bytes"
         ))
     };
@@ -125,7 +129,7 @@ async fn answer<T: DeserializeOwned>(
     let bytes = capped_body(response).await?;
     if status.is_success() {
         return serde_json::from_slice(&bytes)
-            .map_err(|error| unreachable(unreadable(status, &error)));
+            .map_err(|error| PeerError::Unreachable(unreadable(status, &error)));
     }
     let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
     let message = body["error"]
@@ -299,7 +303,7 @@ impl Peers for HttpPeers {
                 answer(
                     self.http
                         .get(format!("{node}{path}"))
-                        .query(&[("code", code)])
+                        .header(INVITE_CODE, code)
                         .send()
                         .await,
                 )
