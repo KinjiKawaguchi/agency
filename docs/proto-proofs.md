@@ -131,8 +131,8 @@ harness of the group once as checked and says that all of them verified (`kani_g
 Why two groups and not one: all seven harnesses in one job on a hosted 4-CPU runner took 4.8 to 5.0 minutes at the median (5.5 at the 90th percentile; the proof step 169 to 284 s),
 since seven solvers and their preparations shared four CPUs. The two harnesses of `completion` are the slowest to solve there
 (`completion_requires_a_valid_signature` took 107 to 194 s whichever group it was in, and 174 s in a group of two); the other five prove in about a minute beside each other.
-In two jobs, 8 runs on a branch took 119 to 143 s (`chains`) and 149 to 217 s (`completion`), the median of the longest 193 s. A job that holds
-`completion_requires_a_valid_signature` stays near three minutes however the others are grouped (measured with one to four groups); going lower asks for a cheaper harness, not for more jobs.
+In two jobs, 4 runs on a branch took 119 to 143 s (`chains`) and 149 to 217 s (`completion`), the median of the longest 193 s. A job that holds
+`completion_requires_a_valid_signature` stays near three minutes however the others are grouped (measured with two to four groups); going lower asks for a cheaper harness, not for more jobs.
 
 What a harness costs on the loaded thalys runners (jobs of 12/05, medians): the solver and Kani's preparation of the harness (its
 `goto-cc` and `goto-instrument` passes, which run again for each harness and are not shared), and a job also spends about 100 s on
