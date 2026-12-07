@@ -147,9 +147,9 @@ run_case(("inbox-reread-offer", "inbox/mod.rs", ".when(can_reread, |el| {", ".wh
 run_case(("inbox-open", "inbox/mod.rs", "self.inbox = self.inbox.open(key);", "let _ = key;",
           "opening_a_row_acknowledges_only_its_new_reply"), "agency-desktop")
 for name, deciding, replacement, test in [
-    ("keys-modifier", "if event.keystroke.modifiers.modified()", "if false",
+    ("keys-modifier", "if modifiers.modified() || self.is_typing(window, cx) {", "if self.is_typing(window, cx) {",
      "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
-    ("keys-search", "|| self.search.read(cx).focus_handle(cx).is_focused(window)", "|| false",
+    ("keys-search", "self.search.read(cx).focus_handle(cx).is_focused(window)", "false",
      "a_key_with_a_modifier_or_typed_in_the_search_moves_nothing"),
     ("keys-title-focus", "if (self.title_focus.is_focused(window) && !title_drawn)", "if false",
      "the_keys_still_move_after_the_open_request_leaves_the_list"),
