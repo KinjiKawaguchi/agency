@@ -210,6 +210,12 @@ for name, file, deciding, replacement, test in [
     ("bar-offset", "inbox/sheet.rs", "laid_out.origin + self.item_scroll.offset(),", "laid_out.origin,", "the_bar_is_drawn_only_while_the_box_is_out_of_view"),
     ("bar-under-sheet", "inbox/sheet.rs", "|| self.sheet.is_some()\n", "|| false\n", "before_an_option_is_picked_the_bar_opens_the_box_and_the_sheet_holds_it"),
     ("bar-needs-key", "inbox/sheet.rs", "matches!(self.signing, Signing::Ready(_)) && actions.is_primary_ready;", "actions.is_primary_ready;", "where_no_key_can_sign_the_bar_only_opens_the_box_which_says_why"),
+    ("skip-kept", "inbox/confirm.rs", "self.set_confirmation(Confirmation::Skip, cx);", "self.confirmation = Confirmation::Skip;", "do_not_ask_again_is_kept_when_the_decision_is_sent_and_the_next_goes_straight_out"),
+    ("skip-on-send", "inbox/confirm.rs", "if self.is_skip_next_checked {", "if false {", "do_not_ask_again_is_kept_when_the_decision_is_sent_and_the_next_goes_straight_out"),
+    ("skip-forgotten", "inbox/sheet.rs", "self.is_skip_next_checked = false;\n        }", "}", "a_cancel_keeps_the_setting_and_forgets_the_check"),
+    ("skip-direct", "inbox/decide.rs", "if is_prepared {", "if false {", "with_the_confirmation_off_a_send_goes_straight_to_the_key"),
+    ("skip-setting-toggle", "inbox/settings.rs", "Confirmation::Skip => Confirmation::Ask,", "Confirmation::Skip => Confirmation::Skip,", "the_switch_in_the_settings_turns_the_confirmation_off_and_back_on"),
+    ("skip-setting-passed", "inbox/decide.rs", "deciding.send(kind, confirmation, &signer, id_at)", "deciding.send(kind, desktop_decide::Confirmation::Ask, &signer, id_at)", "with_the_confirmation_off_a_send_goes_straight_to_the_key"),
     ("sheet-j", "inbox/mod.rs", "\"j\" | \"k\" if self.sheet.is_some() => return,", "\"j\" | \"k\" if false => return,", "under_the_sheet_the_page_does_not_run"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")

@@ -6,7 +6,7 @@ use super::InboxView;
 use super::confirm::Signing;
 use agency_proto::EnvelopeId;
 use desktop_components::Prose;
-use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Stage};
+use desktop_decide::{Deciding, Draft, SendKind, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
 use desktop_words::integer;
 use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*, px};
@@ -389,9 +389,18 @@ impl InboxView {
             return;
         }
         let id_at = (EnvelopeId::from_bytes(bytes), utc_text((self.clock)()));
+        let confirmation = self.confirmation;
         self.decisions = self.decisions.step(&key, |deciding| {
-            deciding.send(kind, Confirmation::Ask, &signer, id_at)
+            deciding.send(kind, confirmation, &signer, id_at)
         });
+        // With the setting off no confirmation is asked, and the decision goes straight to the key.
+        let is_prepared = self
+            .decisions
+            .get(&key)
+            .is_some_and(|deciding| matches!(deciding.stage(), Stage::Prepared(_)));
+        if is_prepared {
+            self.confirm_send(cx);
+        }
         cx.notify();
     }
 }

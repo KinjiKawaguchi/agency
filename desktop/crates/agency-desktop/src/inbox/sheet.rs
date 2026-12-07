@@ -17,6 +17,8 @@ pub(super) enum Sheet {
     Decide,
     /// The decision said back before the key signs it; open exactly while the decision awaits the person's word.
     Confirm,
+    /// The app's setting for the confirmation, opened from the heading.
+    Settings,
 }
 
 impl InboxView {
@@ -109,6 +111,17 @@ impl InboxView {
     /// The box laid over the page, with the way to close it. None when no sheet is open.
     pub(super) fn decide_sheet(&self, is_wide: bool, cx: &mut Context<Self>) -> Option<Div> {
         let sheet = self.sheet?;
+        if sheet == Sheet::Settings {
+            let content = self.settings_card(cx);
+            return Some(self.sheet_frame(
+                "settings-sheet",
+                self.words.settings_title(),
+                content,
+                true,
+                is_wide,
+                cx,
+            ));
+        }
         let key = self.inbox.selected()?.key.clone();
         let detail = self.request_detail(&key)?;
         let deciding = self.decisions.get(&key)?;
@@ -120,9 +133,23 @@ impl InboxView {
             _ => (self.words.bar_sheet(), self.editable(&detail, deciding, cx)),
         };
         let selector = match sheet {
-            Sheet::Decide => "decide-sheet",
             Sheet::Confirm => "confirm-sheet",
+            _ => "decide-sheet",
         };
+        let has_close = sheet == Sheet::Decide;
+        Some(self.sheet_frame(selector, title, content, has_close, is_wide, cx))
+    }
+
+    /// The card over a backdrop that closes it when pressed, with its title and, when it has one, a close button.
+    fn sheet_frame(
+        &self,
+        selector: &'static str,
+        title: &'static str,
+        content: Div,
+        has_close: bool,
+        is_wide: bool,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let card = div()
             .id(selector)
             .debug_selector(move || selector.into())
@@ -145,7 +172,7 @@ impl InboxView {
                     .justify_between()
                     .items_center()
                     .child(Prose::new(title))
-                    .when(sheet == Sheet::Decide, |el| {
+                    .when(has_close, |el| {
                         el.child(
                             Button::new("decide-sheet-close")
                                 .debug_selector(|| "decide-sheet-close".into())
@@ -158,24 +185,29 @@ impl InboxView {
                     }),
             )
             .child(content);
-        Some(
-            div()
-                .debug_selector(|| "decide-sheet-backdrop".into())
-                .absolute()
-                .inset_0()
-                .occlude()
-                .flex()
-                .justify_center()
-                .when(is_wide, |el| el.items_center())
-                .when(!is_wide, |el| el.items_end())
-                .p_4()
-                .bg(black().opacity(0.4))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
-                )
-                .child(card),
-        )
+        div()
+            .debug_selector(|| "decide-sheet-backdrop".into())
+            .absolute()
+            .inset_0()
+            .occlude()
+            .flex()
+            .justify_center()
+            .when(is_wide, |el| el.items_center())
+            .when(!is_wide, |el| el.items_end())
+            .p_4()
+            .bg(black().opacity(0.4))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+            )
+            .child(card)
+    }
+
+    /// Opens the setting for the confirmation over the page.
+    pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sheet = Some(Sheet::Settings);
+        window.focus(&self.focus);
+        cx.notify();
     }
 
     /// Opens the box over the page, with the note ready to be written in.
@@ -212,11 +244,15 @@ impl InboxView {
         let settled = match stage {
             Some(Stage::Confirming(_)) => Some(Sheet::Confirm),
             Some(Stage::Reviewing { .. }) if holds_decide => Some(Sheet::Decide),
+            _ if self.sheet == Some(Sheet::Settings) => Some(Sheet::Settings),
             _ => None,
         };
         if settled == Some(Sheet::Confirm) && self.sheet != settled {
             // The confirmation's keys are the page's: the note, which may still hold the focus, is behind it.
             window.focus(&self.focus);
+        }
+        if settled != Some(Sheet::Confirm) {
+            self.is_skip_next_checked = false;
         }
         self.sheet = settled;
     }
