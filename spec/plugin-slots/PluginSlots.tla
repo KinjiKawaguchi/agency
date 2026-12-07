@@ -11,6 +11,9 @@
 (*   GiveSlot    slots.rs   Held dropped: its slot first ...                                                          *)
 (*   GiveTurn    slots.rs   ... then its plugin's turn                                                                *)
 (* A process of the group that was not killed is "live"; the model counts live groups, not calls holding a slot.     *)
+(* The model is of a node that runs, so the node's end is no step of it: the turns and slots end with the node, and  *)
+(* what its calls started ends within a bound of its own, the reaper's once its parent is no longer the node         *)
+(* (reaper.rs, `is_gone`; plugin_runner/tests/node_gone.rs).                                                         *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Plugins, Twice, MaxCalls

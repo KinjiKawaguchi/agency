@@ -860,3 +860,6 @@ async fn five_slow_plugins_run_four_at_once_and_never_two_calls_of_one() {
     }
     assert_eq!(most, slots::MAX_CALLS);
 }
+
+#[cfg(target_os = "linux")]
+mod node_gone;
