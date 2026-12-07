@@ -4,6 +4,7 @@ use crate::{
     startup::{self, Phase},
 };
 use desktop_client::{Compatibility, DevelopmentTransport, Result};
+use desktop_components::Prose;
 use desktop_words::Words;
 use gpui::{Div, FontWeight, Task, Window, div, prelude::*, px};
 use gpui_component::{ActiveTheme, button::*};
@@ -64,7 +65,7 @@ impl Shell {
             .flex()
             .flex_col()
             .gap_3()
-            .child(phase.message(self.words))
+            .child(Prose::new(phase.message(self.words)))
             .when(phase != Phase::Checking, |el| {
                 el.child(
                     Button::new("startup-retry")
