@@ -47,8 +47,10 @@ class UnitTasksHostTest {
         assertEquals(0, reads.get())
         compose.onNodeWithText("app").performClick()
         compose.onNodeWithText("State").assertIsSelected()
-        compose.waitUntil(5000) { reads.get() == 1 }
+        // The read runs off the main thread, so the count rises before its answer is drawn: wait for the tab it shows, not for the call.
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, reads.get())
         compose.onNodeWithText("Tasks").performClick()
-        compose.onNodeWithText("Task 1").assertExists()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Task 1").fetchSemanticsNodes().isNotEmpty() }
     }
 }
