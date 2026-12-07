@@ -3,6 +3,8 @@ import os
 import pathlib
 import subprocess
 
+import mutant_legs
+
 assert os.environ.get("CI") == "true", "Desktop tests run in GitHub CI only"
 root = pathlib.Path(__file__).resolve().parents[1]
 source = root / "crates" / "desktop-inbox" / "src"
@@ -243,10 +245,13 @@ def run_case(case):
     path = source / file
     original = path.read_text()
     assert original.count(deciding) == 1, (name, "deciding line changed")
+    if not mutant_legs.picked(name):
+        return
+    command = ["cargo", "test", "--locked", "-p", "desktop-inbox", *mutant_legs.targets("desktop-inbox", test), test]
     try:
         path.write_text(original.replace(deciding, replacement))
         result = subprocess.run(
-            ["cargo", "test", "--locked", "-p", "desktop-inbox", test], cwd=root,
+            command, cwd=root,
             text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
         (output / f"inbox-mutant-{name}.txt").write_text(result.stdout)

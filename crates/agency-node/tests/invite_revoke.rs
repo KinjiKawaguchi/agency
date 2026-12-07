@@ -214,6 +214,20 @@ fn the_commands_list_the_open_invites_and_withdraw_one() {
     }
 }
 
+/// An invite's code is base64url, so one in 64 begins with "-": the command takes it as the code it is withdrawing,
+/// never as an option it does not know.
+#[test]
+fn a_code_that_begins_with_a_hyphen_is_the_invite_and_not_an_option() {
+    let root = tempfile::TempDir::new().unwrap();
+    let dir = root.path().join("node");
+    let init = ["init", "--account", "alice", "--label", "alice", "--url", "http://127.0.0.1:1", "--listen", "127.0.0.1:1"];
+    assert!(agency(&dir, &init).0);
+    assert!(agency(&dir, &["org-create", "--org", "acme", "--label", "Acme"]).0);
+    let (ok, _, error) = agency(&dir, &["invite-revoke", "--org", "acme", "-9AAAAAAAAAAAAAAAAAAAAA"]);
+    assert!(!ok);
+    assert!(error.contains("no open invite"), "the command answered, not the parser: {error}");
+}
+
 /// With a root key that asks for the owner's presence, a join holds the invite it uses. Withdrawing it then marks the
 /// invite as withdrawn and names the held join, which stays held: refusing it does not give the invite back.
 #[tokio::test]

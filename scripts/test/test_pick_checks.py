@@ -318,7 +318,8 @@ class RulesTest(unittest.TestCase):
 
     def test_the_deciding_line_mutants_run_only_for_the_desktops_code_and_their_scripts(self):
         for path in ('desktop/crates/agency-desktop/src/main.rs', 'desktop/crates/desktop-inbox/tests/explanation.rs', 'desktop/ci/mutants.py',
-                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py', '.github/workflows/desktop-mutants.yml'):
+                     'desktop/ci/client_mutants.py', 'desktop/ci/inbox_mutants.py', 'desktop/ci/decide_mutants.py', 'desktop/ci/mutant_legs.py',
+                     '.github/workflows/desktop-mutants.yml'):
             with self.subTest(path):
                 self.assertIn('desktop-mutants', selected(path))
         for path in ('desktop/README.md', 'desktop/ci/smoke.py', 'desktop/ci/screenshots.sh', 'desktop/packaging/make.sh', 'desktop/tools/inbox-words.mjs',
