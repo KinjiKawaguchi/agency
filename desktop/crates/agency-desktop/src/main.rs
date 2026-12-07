@@ -11,6 +11,7 @@ mod app;
 mod capture_fixtures;
 mod inbox;
 mod launch;
+mod preferences;
 mod shell;
 mod signin;
 mod smoke;
