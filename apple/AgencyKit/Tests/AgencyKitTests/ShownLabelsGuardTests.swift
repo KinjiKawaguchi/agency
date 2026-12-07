@@ -162,7 +162,7 @@ struct ShownLabelsGuardTests {
         "id": "an id", "org": "an org id", "team": "a team id", "unit": "a unit id", "parent": "a unit or department id", "head": "a member id",
         "heads": "member ids", "party": "a participant name that is matched, never drawn", "node": "a node id", "nodeId": "a node id", "department": "a department id",
         "account": "an account id", "reportsTo": "a member id", "orgAgent": "an org agent's id", "talkWith": "a target the app sends a message to, offered only when it fits the rule",
-        "target": "the target of an envelope the app sends", "prioritizeWith": "the target of a priority decision the app sends",
+        "target": "the target of an envelope the app sends", "prioritizeWith": "the target of a priority decision the app sends", "createWith": "the target of a new-task decision the app sends",
         "key": "the key of an option", "by": "the id of the member who decided, compared with the account id", "blocks": "participant names that are matched, never drawn",
         "issue": "an issue reference, never drawn", "kpi": "a KPI id; a screen that has no label for it draws `NodeLabel.shown` of it", "person": "a participant name that is matched; a screen draws its label, else `NodeLabel.shown` of it",
         "enteredBy": "a member id, never drawn", "group": "a name of the node's own route groups", "peer": "a node the node names itself", "client": "a client the node names itself",

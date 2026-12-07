@@ -27,13 +27,16 @@ public struct TeamTickets: Decodable, Equatable, Sendable {
     public let generatedAt: String
     public let epics: [TicketEpic]
     public let withoutEpic: [Ticket]
+    /// Where a ticket in no epic is made (`createTicket`'s `target`); given only where the team's runtime makes tickets and its node takes the kind. Never made up.
+    public let createWith: String?
 
-    public init(org: String, team: String, generatedAt: String, epics: [TicketEpic], withoutEpic: [Ticket]) {
+    public init(org: String, team: String, generatedAt: String, epics: [TicketEpic], withoutEpic: [Ticket], createWith: String? = nil) {
         self.org = org
         self.team = team
         self.generatedAt = generatedAt
         self.epics = epics
         self.withoutEpic = withoutEpic
+        self.createWith = createWith
     }
 }
 
@@ -102,19 +105,24 @@ public struct Ticket: Decodable, Equatable, Sendable, Identifiable {
 public struct TicketEpic: Decodable, Equatable, Sendable, Identifiable {
     public let ticket: Ticket
     public let children: [Ticket]
+    /// Where a ticket under this epic is made; given only where the team's runtime makes tickets under an epic.
+    public let createWith: String?
 
     public var id: String { ticket.rawRef }
 
-    public init(ticket: Ticket, children: [Ticket]) {
+    public init(ticket: Ticket, children: [Ticket], createWith: String? = nil) {
         self.ticket = ticket
         self.children = children
+        self.createWith = createWith
     }
 
-    private enum Keys: String, CodingKey { case children }
+    private enum Keys: String, CodingKey { case children, createWith }
 
     public init(from decoder: any Decoder) throws {
         ticket = try Ticket(from: decoder)
-        children = try decoder.container(keyedBy: Keys.self).decode([Ticket].self, forKey: .children)
+        let container = try decoder.container(keyedBy: Keys.self)
+        children = try container.decode([Ticket].self, forKey: .children)
+        createWith = try container.decodeIfPresent(String.self, forKey: .createWith)
     }
 }
 
