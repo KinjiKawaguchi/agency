@@ -6,6 +6,9 @@ import agency.android.organization.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -49,6 +52,20 @@ class UnitPageRouteTest {
         compose.waitForIdle()
         compose.onNodeWithTag("unit-page").assertDoesNotExist()
         compose.onNodeWithText("Old session text").assertDoesNotExist()
+    }
+    @Test fun theFirstActivityReadStartsAnHourBeforeTheClockItIsGiven() {
+        val asked = mutableListOf<String>()
+        val source = object : UnitStates {
+            override fun agents(org: String, team: String) = UnitRead.Ready(emptyList<AgentState>())
+            override fun activity(org: String, team: String, since: String): UnitRead<ActivityPage> {
+                asked += since; return UnitRead.Unavailable
+            }
+        }
+        val clock = Clock.fixed(Instant.parse("2026-12-04T11:00:00Z"), ZoneOffset.UTC)
+        compose.setContent { InboxTheme { UnitPageRoute(sample(), "Product", source, true, EmptyCoroutineContext, clock = clock) {} } }
+        compose.waitForIdle()
+        // An hour before the clock, less the one second each read reaches back so that an event at its start is not lost.
+        assertEquals("2026-12-04T09:59:59Z", asked.first())
     }
     @Test fun aNewSourceCannotReuseTheOldSourcesEvents() {
         var source by mutableStateOf(source("First session"))
