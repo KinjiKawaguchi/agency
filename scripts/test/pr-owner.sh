@@ -127,6 +127,52 @@ status=0
 output="$(PR_BODY='Owner: AgencyNobody' "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
 [ "$status" -eq 1 ] || fail "the repository's own list holds AgencyNobody: $output"
 
+# The body as the API has it now, not as the event of an earlier run had it (PR_NUMBER): a stand-in for `gh` answers, and keeps what it was asked.
+fake="$(mktemp -d)"
+trap 'rm -rf "${scratch:?}" "${fake:?}"' EXIT
+cat > "$fake/gh" <<'GH'
+#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE_ASKED"
+count="$(cat "$FAKE_COUNT" 2>/dev/null || echo 0)"
+echo $((count + 1)) > "$FAKE_COUNT"
+[ "$((count + 1))" -gt "${FAKE_FAILS:-0}" ] || exit 1
+printf '%s' "$FAKE_ANSWER"
+GH
+cat > "$fake/sleep" <<'SLEEP'
+#!/bin/bash
+printf '%s\n' "$*" >> "$FAKE_SLEPT"
+SLEEP
+chmod +x "$fake/gh" "$fake/sleep"
+# live <what> <ok|bad> <answer> [fails [author [event body]]]: the body of the event says the other thing and must not matter. Sets output.
+live() {
+  local status=0
+  rm -f "$fake/asked" "$fake/count" "$fake/slept"
+  output="$(PATH="$fake:$PATH" FAKE_ASKED="$fake/asked" FAKE_COUNT="$fake/count" FAKE_SLEPT="$fake/slept" FAKE_ANSWER="$3" FAKE_FAILS="${4:-0}" PR_FETCH_PAUSE=7 \
+    PR_REPO=acme/app PR_NUMBER=7 PR_AUTHOR="${5:-}" PR_BODY="${6:-the body of the event}" AGENTS_FILE="$agents" "$scratch/scripts/ci/check-pr-owner.sh" 2>&1)" || status=$?
+  if [ "$2" = ok ] && [ "$status" -ne 0 ]; then fail "$1: wanted ok, got $status: $output"; fi
+  if [ "$2" = bad ] && [ "$status" -ne 1 ]; then fail "$1: wanted a failure, got $status: $output"; fi
+  return 0
+}
+live "the API's body names an owner, the event's does not" ok 'Owner: AgencyOps'
+[ "$(cat "$fake/asked")" = "api repos/acme/app/pulls/7 --jq .body // \"\"" ] || fail "the API was asked for something else: $(cat "$fake/asked")"
+live "the API's body names none, the event's does" bad 'Because.' 0 '' 'Owner: AgencyOps'
+mentions "the API's body names none" "The body names no owner"
+live "the API's body names an unknown agent" bad 'Owner: AgencyNobody'
+live "an empty body from the API" bad ''
+mentions "an empty body from the API" "The body names no owner"
+live "the first ask fails" ok 'Owner: AgencyOps' 1
+[ "$(wc -l < "$fake/asked")" -eq 2 ] || fail "the API was asked $(wc -l < "$fake/asked") times, not 2"
+live "the second ask fails" ok 'Owner: AgencyOps' 2
+[ "$(wc -l < "$fake/asked")" -eq 3 ] || fail "the API was asked $(wc -l < "$fake/asked") times, not 3"
+[ "$(cat "$fake/slept")" = "$(printf '7\n7')" ] || fail "it waits PR_FETCH_PAUSE seconds between the asks and not after the last: $(cat "$fake/slept")"
+live "the API cannot be read" bad 'Owner: AgencyOps' 3
+mentions "the API cannot be read" "could not be read from the API"
+[ "$(wc -l < "$fake/asked")" -eq 3 ] || fail "the API was asked $(wc -l < "$fake/asked") times, not 3 before giving up"
+[ "$(cat "$fake/slept")" = "$(printf '7\n7')" ] || fail "it does not wait after the last ask that fails: $(cat "$fake/slept")"
+live "the body of the event is never taken in the place of the API's" bad 'Owner: AgencyOps' 3 '' 'Owner: AgencyOps'
+live "a bot's pull request is not asked about" ok 'Because.' 3 'renovate[bot]'
+[ ! -e "$fake/asked" ] || fail "a bot's pull request asked the API"
+
 # The list of agents: one name a line, sorted (byte order), no repeats, no blank lines, nothing but a name on a line.
 # list_problem <file>: says what is wrong with the file, or nothing.
 list_problem() {

@@ -5,6 +5,13 @@
 # queue meanwhile.
 #
 #   PR_BODY='...' [PR_AUTHOR=login] [AGENTS_FILE=path] scripts/ci/check-pr-owner.sh
+#   PR_REPO=owner/repo PR_NUMBER=7 GH_TOKEN=... [PR_AUTHOR=login] [AGENTS_FILE=path] scripts/ci/check-pr-owner.sh
+#
+# The body is text anyone can write: it comes in the environment, never on a command line. With PR_NUMBER the script
+# reads the body of the pull request as it is now, from the API: a rerun of an earlier run replays the event of that
+# run, whose body is the one the pull request had then (check-pr-title.sh does the same for the title). The API is asked
+# three times (PR_FETCH_PAUSE seconds apart, 5 by default); a body that cannot be read fails the check, and the event's
+# body is never taken in its place.
 #
 # The owner is the one scripts/ci/pr-owner.sh reads, and it must be a name of .github/agents.txt. A bot's pull
 # request (a dependency update, a release) has no agent behind it and is let through.
@@ -23,6 +30,21 @@ fail() {
   echo "$1" >&2
   exit 1
 }
+
+if [ -n "${PR_NUMBER:-}" ]; then
+  repository="${PR_REPO:?PR_REPO is not set}"
+  fetched=false
+  body=''
+  for attempt in 1 2 3; do
+    if body="$(gh api "repos/${repository}/pulls/${PR_NUMBER}" --jq '.body // ""' 2>/dev/null)"; then
+      fetched=true
+      break
+    fi
+    [ "$attempt" -lt 3 ] && sleep "${PR_FETCH_PAUSE:-5}"
+  done
+  "$fetched" || fail "The body of pull request #${PR_NUMBER} could not be read from the API, so its owner was not checked."
+  export PR_BODY="$body"
+fi
 how_to_name="Write a line 'Owner: <agent name>' in the body of the pull request. A new agent's name is added to .github/agents.txt in the same pull request that first uses it."
 
 owner="$("$here/pr-owner.sh" || true)"

@@ -1,7 +1,7 @@
 name: pr
 
 # The entry for pull requests (agency#1823): `changes` picks the areas the change needs (scripts/ci/pick-checks.py), each picked area runs its
-# reusable workflow, and `pr-result` says whether every area that was picked passed, whether the title is one a release can be made from, and
+# reusable workflow, and `pr-result` says whether every area that was picked passed, whether the title is one a release can be made from, whether the body names the agent that owns the pull request, and
 # whether two script files of one folder differ only by case (scripts/ci/check_case_twins.py).
 # pr-result is the one check the ruleset requires. This is the only workflow that runs the checks pr-result stands for on a pull request: the
 # others that listen to pull_request check other things (criteria.yml, pr-changes.yml, and the dry runs of the release builds), and
@@ -227,6 +227,17 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/ci/check-pr-title.sh
+      # The merge daemon tells the agent that owns a pull request when it takes `merge-ready` off (a conflict with main, a red train), and finds it from a
+      # line of the body (scripts/ci/pr-owner.sh): a pull request without one sends the notice to the lead. Checked as the title is: whatever the verdict
+      # was, from the API as the body is now, with the default branch's script, and again after an edit.
+      - name: Check that the body names the agent that owns the pull request
+        if: always() && github.event_name == 'pull_request' && steps.base.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: scripts/ci/check-pr-owner.sh
       # Two script files of one folder whose names differ only by case build on Linux and not on macOS, where an import cannot tell them apart
       # (agency#1793). Every pull request is checked, whatever areas it picked: any area can add a script file. The check is the default branch's,
       # as above, and reads only the names of the merge commit. A title or body edit changes no name, so it is not run again for one.
