@@ -1,0 +1,172 @@
+use desktop_client::{
+    Error, Result,
+    talk::{Agent, ConversationList, TalkWith},
+};
+use desktop_inbox::{AccountKey, Failure, ReadStatus};
+use std::sync::Arc;
+
+/// An opaque completion handle. Keep it with the read of the captured account's transport.
+#[derive(Clone, Debug)]
+pub struct Refresh(Arc<()>);
+
+/// Where a conversation is: an agent of a team, as the list names it.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct Place {
+    pub org: String,
+    pub team: String,
+    pub talk_with: TalkWith,
+}
+
+impl Place {
+    pub fn of(agent: &Agent) -> Self {
+        Self {
+            org: agent.org.clone(),
+            team: agent.team.clone(),
+            talk_with: agent.talk_with.clone(),
+        }
+    }
+
+    fn is_of(&self, agent: &Agent) -> bool {
+        self.org == agent.org && self.team == agent.team && self.talk_with == agent.talk_with
+    }
+}
+
+/// Whether the account has conversations with agents to show. A guest is never asked: the shell starts no read for one.
+#[derive(Clone, Copy, Debug)]
+pub enum Access<'a> {
+    /// Not read yet: not known, which is not "no".
+    Loading,
+    /// The node does not list `agentMessages`, or does not take the account as the owner: nothing is shown, not even
+    /// that talk exists.
+    None,
+    /// The read failed and there is no earlier answer: a node that is down does not take the page from the owner.
+    Unknown(Failure),
+    /// The list that was read: a screen draws the agents from it and from nothing else.
+    Available(&'a ConversationList),
+}
+
+/// What a complete read said: the node has talk or it has none.
+#[derive(Clone, Debug)]
+enum Answer {
+    NotOffered,
+    Offered(ConversationList),
+}
+
+#[derive(Clone, Debug)]
+pub struct Talk {
+    account: AccountKey,
+    answer: Option<Arc<Answer>>,
+    status: ReadStatus,
+    pending: Option<Refresh>,
+}
+
+impl Talk {
+    pub fn new(account: AccountKey) -> Self {
+        Self {
+            account,
+            answer: None,
+            status: ReadStatus::NotStarted,
+            pending: None,
+        }
+    }
+
+    /// Also call this when admission changes, even if the account key is unchanged.
+    pub fn switch_account(&self, account: AccountKey) -> Self {
+        Self::new(account)
+    }
+
+    pub fn account(&self) -> &AccountKey {
+        &self.account
+    }
+
+    pub fn status(&self) -> ReadStatus {
+        self.status
+    }
+
+    /// A refresh keeps the last complete answer and supersedes every earlier attempt.
+    pub fn begin_refresh(&self) -> (Self, Refresh) {
+        let refresh = Refresh(Arc::new(()));
+        (
+            Self {
+                status: ReadStatus::Loading,
+                pending: Some(refresh.clone()),
+                ..self.clone()
+            },
+            refresh,
+        )
+    }
+
+    /// `None` from the client is a node that has no talk. Only the current attempt completes, and only once.
+    pub fn finish_refresh(
+        &self,
+        refresh: &Refresh,
+        result: Result<Option<ConversationList>>,
+    ) -> Self {
+        let is_current = self
+            .pending
+            .as_ref()
+            .is_some_and(|pending| Arc::ptr_eq(&pending.0, &refresh.0));
+        if !is_current {
+            return self.clone();
+        }
+        match result {
+            Ok(read) => Self {
+                answer: Some(Arc::new(match read {
+                    Some(list) => Answer::Offered(list),
+                    None => Answer::NotOffered,
+                })),
+                status: ReadStatus::Ready,
+                pending: None,
+                ..self.clone()
+            },
+            Err(error) => Self {
+                status: ReadStatus::Failed(error),
+                pending: None,
+                ..self.clone()
+            },
+        }
+    }
+
+    /// What the account has to show. A node that answers 404 or does not list the capability has no talk for the
+    /// account; a refused or failed read after an earlier answer keeps that answer, with the status saying so.
+    pub fn access(&self) -> Access<'_> {
+        if matches!(self.status, ReadStatus::Failed(Error::Rejected(404))) {
+            return Access::None;
+        }
+        match (self.answer.as_deref(), self.status) {
+            (Some(Answer::NotOffered), _) => Access::None,
+            (Some(Answer::Offered(list)), _) => Access::Available(list),
+            (None, ReadStatus::Failed(error)) => Access::Unknown(Failure::from(error)),
+            (None, _) => Access::Loading,
+        }
+    }
+
+    /// The list with the node's count put in the row of one agent, and every other row as it was: the count a read
+    /// mark answered, never a count of the app's own.
+    pub fn with_unread(&self, place: &Place, unread: u32) -> Self {
+        let Some(Answer::Offered(list)) = self.answer.as_deref() else {
+            return self.clone();
+        };
+        let agents = list
+            .agents
+            .iter()
+            .map(|agent| {
+                if place.is_of(agent) {
+                    Agent {
+                        unread: Some(unread),
+                        ..agent.clone()
+                    }
+                } else {
+                    agent.clone()
+                }
+            })
+            .collect();
+        Self {
+            answer: Some(Arc::new(Answer::Offered(ConversationList {
+                agents,
+                ..list.clone()
+            }))),
+            ..self.clone()
+        }
+    }
+}

@@ -1,0 +1,141 @@
+mod support;
+
+use desktop_client::{Error, talk::TalkWith};
+use desktop_inbox::{Failure, ReadStatus};
+use desktop_talk::{Access, Place, Talk};
+use support::{account, agent, list};
+
+fn offered(talk: &Talk, agents: Vec<desktop_client::talk::Agent>) -> Talk {
+    let (talk, refresh) = talk.begin_refresh();
+    talk.finish_refresh(&refresh, Ok(Some(list(agents))))
+}
+
+#[test]
+fn nothing_is_known_until_the_node_has_answered() {
+    let talk = Talk::new(account());
+    assert!(matches!(talk.access(), Access::Loading));
+    assert_eq!(talk.status(), ReadStatus::NotStarted);
+    let (talk, _) = talk.begin_refresh();
+    assert!(matches!(talk.access(), Access::Loading));
+    assert_eq!(talk.status(), ReadStatus::Loading);
+}
+
+#[test]
+fn a_node_without_talk_is_none_and_never_an_empty_list() {
+    let (talk, refresh) = Talk::new(account()).begin_refresh();
+    let talk = talk.finish_refresh(&refresh, Ok(None));
+    assert!(matches!(talk.access(), Access::None));
+    let empty = offered(&Talk::new(account()), vec![]);
+    assert!(matches!(empty.access(), Access::Available(list) if list.agents.is_empty()));
+}
+
+#[test]
+fn a_failed_first_read_is_unknown_told_by_its_kind_and_a_404_is_none() {
+    for (error, failure) in [
+        (Error::Transport, Failure::Unreachable),
+        (Error::NotAdmitted, Failure::Refused),
+        (Error::InvalidResponse, Failure::Other),
+    ] {
+        let (talk, refresh) = Talk::new(account()).begin_refresh();
+        let talk = talk.finish_refresh(&refresh, Err(error));
+        assert!(
+            matches!(talk.access(), Access::Unknown(got) if got == failure),
+            "{error:?}"
+        );
+        assert_eq!(talk.status(), ReadStatus::Failed(error));
+    }
+    let (talk, refresh) = Talk::new(account()).begin_refresh();
+    let talk = talk.finish_refresh(&refresh, Err(Error::Rejected(404)));
+    assert!(matches!(talk.access(), Access::None));
+}
+
+#[test]
+fn a_later_failure_keeps_the_list_that_was_read_and_says_so_in_the_status() {
+    let talk = offered(
+        &Talk::new(account()),
+        vec![agent("acme", "app", "App", "lead", "Lead")],
+    );
+    let (talk, refresh) = talk.begin_refresh();
+    assert!(
+        matches!(talk.access(), Access::Available(_)),
+        "a refresh keeps the list"
+    );
+    let talk = talk.finish_refresh(&refresh, Err(Error::Transport));
+    assert!(matches!(talk.access(), Access::Available(list) if list.agents.len() == 1));
+    assert_eq!(talk.status(), ReadStatus::Failed(Error::Transport));
+}
+
+#[test]
+fn a_node_that_stops_taking_the_account_takes_the_page_away() {
+    let talk = offered(
+        &Talk::new(account()),
+        vec![agent("acme", "app", "App", "lead", "Lead")],
+    );
+    let (talk, refresh) = talk.begin_refresh();
+    let talk = talk.finish_refresh(&refresh, Err(Error::Rejected(404)));
+    assert!(matches!(talk.access(), Access::None));
+}
+
+#[test]
+fn only_the_current_attempt_completes_and_only_once() {
+    let (first, old) = Talk::new(account()).begin_refresh();
+    let (second, current) = first.begin_refresh();
+    let ignored = second.finish_refresh(&old, Ok(Some(list(vec![]))));
+    assert!(matches!(ignored.access(), Access::Loading));
+    let done = second.finish_refresh(&current, Ok(Some(list(vec![]))));
+    assert!(matches!(done.access(), Access::Available(_)));
+    let again = done.finish_refresh(&current, Err(Error::Transport));
+    assert_eq!(again.status(), ReadStatus::Ready);
+    let (fresh, _) = done.begin_refresh();
+    assert_eq!(
+        fresh.finish_refresh(&current, Ok(None)).status(),
+        ReadStatus::Loading
+    );
+}
+
+#[test]
+fn a_switch_of_account_drops_the_answer_and_a_late_completion_cannot_apply() {
+    let (talk, refresh) = Talk::new(account()).begin_refresh();
+    let switched = talk.switch_account(account());
+    assert!(matches!(switched.access(), Access::Loading));
+    let late = switched.finish_refresh(&refresh, Ok(Some(list(vec![]))));
+    assert!(matches!(late.access(), Access::Loading));
+    assert_eq!(late.status(), ReadStatus::NotStarted);
+}
+
+#[test]
+fn a_count_the_node_gave_goes_in_one_row_and_no_other() {
+    let mut lead = agent("acme", "app", "App", "lead", "Lead");
+    lead.unread = Some(4);
+    let mut other = agent("acme", "web", "Web", "lead", "Lead");
+    other.unread = Some(1);
+    let mut elsewhere = agent("beta", "app", "App", "lead", "Lead");
+    elsewhere.unread = Some(2);
+    let talk = offered(
+        &Talk::new(account()),
+        vec![
+            lead.clone(),
+            other.clone(),
+            elsewhere,
+            agent("acme", "app", "App", "swe-1", "SWE 1"),
+        ],
+    );
+    let after = talk.with_unread(&Place::of(&lead), 7);
+    let Access::Available(list) = after.access() else {
+        panic!("a list")
+    };
+    let unread: Vec<_> = list.agents.iter().map(|agent| agent.unread).collect();
+    assert_eq!(unread, [Some(7), Some(1), Some(2), None]);
+    let none = Talk::new(account()).with_unread(&Place::of(&lead), 3);
+    assert!(matches!(none.access(), Access::Loading));
+    let named = Place {
+        org: "acme".into(),
+        team: "app".into(),
+        talk_with: TalkWith::new("nobody").unwrap(),
+    };
+    let same = talk.with_unread(&named, 9);
+    let Access::Available(list) = same.access() else {
+        panic!("a list")
+    };
+    assert_eq!(list.agents[0].unread, Some(4));
+}
