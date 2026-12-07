@@ -230,6 +230,11 @@ cases = [
     ("act-comment", "actions.rs", "has_comment: !is_question && has_options,", "has_comment: has_options,", "a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment"),
     ("act-primary", "actions.rs", "primary: if is_question {", "primary: if !is_question {", "a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment"),
     ("act-comment-ready", "actions.rs", "is_comment_ready: has_text,", "is_comment_ready: has_choice,", "a_decision_with_options_needs_one_picked_and_offers_a_comment"),
+    ("time-text-clamp", "time.rs", "millis.clamp(0, LAST)", "millis.clamp(i64::MIN, LAST)", "a_moment_is_said_in_the_protocols_form"),
+    ("time-text-last", "time.rs", "const LAST: i64 = 253_402_300_799_000;", "const LAST: i64 = 253_402_300_800_000;", "a_moment_is_said_in_the_protocols_form"),
+    ("time-text-minutes", "time.rs", "second_of_day % 3_600 / 60,", "second_of_day / 60,", "a_moment_is_said_in_the_protocols_form"),
+    ("time-text-month", "time.rs", "i64::from(month <= 2)", "i64::from(month < 2)", "a_moment_said_is_read_back"),
+    ("time-text-day", "time.rs", "let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;", "let day = day_of_year - (153 * month_from_march + 2) / 5 + 2;", "a_moment_is_said_in_the_protocols_form"),
 ]
 
 
