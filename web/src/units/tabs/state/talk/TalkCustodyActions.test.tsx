@@ -90,11 +90,23 @@ describe('who may write to a team’s agents, on its status tab', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('says the node’s refusal with its reason', async () => {
+  it('says the node’s refusal with its reason, quoted, as a refusal that has no code to say it', async () => {
     const user = userEvent.setup()
     show({ custody: ['hardware'], writeStatus: 409 })
     await user.click(await screen.findByRole('button', { name: 'Let browsers write' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not changed: team app already takes messages from hardware')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not changed. The node did not accept it: “team app already takes messages from hardware”')
+  })
+
+  it.each([
+    [403, 'The node does not allow this.'],
+    [500, 'The node could not answer just now. Try again in a moment.'],
+  ])('says what the node answered (%d) in our words, and leaves its own sentence out', async (status, words) => {
+    const user = userEvent.setup()
+    show({ custody: ['hardware'], writeStatus: status })
+    await user.click(await screen.findByRole('button', { name: 'Let browsers write' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(`Not changed. ${words}`)
+    expect(alert).not.toHaveTextContent('already takes messages')
   })
 
   it.each([

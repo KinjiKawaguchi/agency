@@ -1,6 +1,7 @@
 //! Where a team runs: the node's own hosted-team configuration decides, while the org's place is only
-//! where other nodes reach it. A place that lags behind this node's URL is reported and fixed with
-//! `team-move`, and the team keeps running here meanwhile.
+//! where other nodes reach it. A place that lags behind this node's URL (the org never placed the team here) is
+//! reported and fixed with `team-move`, and the team keeps running here meanwhile. A team the org moved away from
+//! this node is another matter (`team_moved_away.rs`).
 mod common;
 
 use agency_core::decisions::Decided;
@@ -11,15 +12,25 @@ use agency_core::signed_decisions::decide_with_device;
 use agency_core::views::refresh;
 use agency_core::ErrorKind;
 use agency_proto::{AccountKey, EnvelopeKind, Payload};
-use common::{alice, body, get, id, joined_bob, post, signed_answer, ENVELOPES, TOKEN};
+use common::{
+    alice, alice_placed_elsewhere, body, get, id, joined_bob, post, signed_answer, ENVELOPES, TOKEN,
+};
 use serde_json::json;
 
 const ELSEWHERE: &str = "http://127.0.0.1:9";
 
 #[tokio::test]
 async fn a_hosted_team_runs_here_even_when_its_place_names_another_origin() {
-    let (alice, memory) = alice().await;
-    move_team(&alice.node, &id("acme"), &id("app"), ELSEWHERE.into()).unwrap();
+    let (alice, memory) = alice_placed_elsewhere(ELSEWHERE).await;
+    // The versions made before the node hosted the team went to its place; what the next one does is the question.
+    for parcel in pending(&alice.node).unwrap() {
+        alice.node.store().remove_parcel(&parcel.id).unwrap();
+    }
+    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        body.label = "Acme, Inc.".into();
+        Ok(())
+    })
+    .unwrap();
     assert_eq!(
         misplaced_teams(&alice.node),
         vec![Misplaced {

@@ -47,6 +47,8 @@ interface EntryBase {
   reason?: string
   /** The HTTP status of the answer that stopped it or made it wait, when the node gave one: the words of some decisions, and what a screen says happened, are chosen by it. */
   status?: number
+  /** The `code` of the node's 400 or 409 that stopped it (`ApiError.code`), as the node wrote it: what says the reason in our words when this client knows it. */
+  code?: string
   /** It stopped because its signature is older than the protocol allows (`expiry.ts`): it was not sent, and the node gave no reason. */
   isExpired?: true
   /** A message the home node did not take in the hour after it was written: the tries stopped because the node did not answer, not because it refused. */
@@ -94,17 +96,17 @@ export const BACKOFF_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000]
 export const backoffMs = (attempts: number): number => BACKOFF_MS[Math.min(Math.max(attempts, 1), BACKOFF_MS.length) - 1] ?? 300_000
 
 /** How a try that did not take ends: it is tried again, it stops for good, or all sending waits for the sign-in. */
-export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number; status?: number } | { kind: 'stop'; reason: string; status?: number } | { kind: 'sign-in' }
+export type Failure = { kind: 'retry'; reason: string; retryAfterMs?: number; status?: number; code?: string } | { kind: 'stop'; reason: string; status?: number; code?: string } | { kind: 'sign-in' }
 
-export function classify(failure: { status?: number; message: string; isNetwork?: boolean; isSignIn?: boolean; retryAfterSeconds?: number }): Failure {
+export function classify(failure: { status?: number; code?: string; message: string; isNetwork?: boolean; isSignIn?: boolean; retryAfterSeconds?: number }): Failure {
   if (failure.isSignIn === true) return { kind: 'sign-in' }
   if (failure.isNetwork === true) return { kind: 'retry', reason: failure.message }
   const status = failure.status
   if (status !== undefined && (status >= 500 || RETRIED_STATUSES.includes(status))) {
     const retryAfterMs = failure.retryAfterSeconds === undefined ? undefined : Math.min(failure.retryAfterSeconds, 3600) * 1000
-    return { kind: 'retry', reason: failure.message, status, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
+    return { kind: 'retry', reason: failure.message, status, ...(failure.code === undefined ? {} : { code: failure.code }), ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
   }
-  return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }) }
+  return { kind: 'stop', reason: failure.message, ...(status === undefined ? {} : { status }), ...(failure.code === undefined ? {} : { code: failure.code }) }
 }
 
 /** How long a message is tried for: the hour after which an agent that is away lets it expire. A home node that has not taken it by then has not been reached. */
@@ -118,13 +120,13 @@ export function afterFailure(entry: OutboxEntry, failure: Failure, now: number):
   if (failure.kind === 'retry' && entry.kind === 'message' && now - Date.parse(entry.createdAt) >= MESSAGE_TRIED_FOR_MS) {
     return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, isUnreachable: true }
   }
-  if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
+  if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }), ...(failure.code === undefined ? {} : { code: failure.code }) }
   const wait = failure.retryAfterMs === undefined ? backoffMs(attempts) : Math.max(failure.retryAfterMs, backoffMs(attempts))
-  return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }) }
+  return { ...withoutNext(entry), attempts, phase: 'retrying', nextAt: new Date(now + wait).toISOString(), reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }), ...(failure.code === undefined ? {} : { code: failure.code }) }
 }
 
-/** The entry without what a try that ended left: its next time and the status that stopped it. */
-const withoutNext = ({ nextAt: _nextAt, status: _status, isUnreachable: _isUnreachable, ...rest }: OutboxEntry): OutboxEntry => rest
+/** The entry without what a try that ended left: its next time, and the status and the code that stopped it. */
+const withoutNext = ({ nextAt: _nextAt, status: _status, code: _code, isUnreachable: _isUnreachable, ...rest }: OutboxEntry): OutboxEntry => rest
 
 /** Whether a decision (never a message, which has its own hour) is too old to be sent: the receiver would refuse it. */
 export const isExpiredDecision = (entry: OutboxEntry, nowMs: number): boolean => entry.kind !== 'message' && isPastMaxAge(entry.envelope.body.at, nowMs)

@@ -32,7 +32,10 @@ struct UnitTasksTab: View {
             if isAnswered { board } else { UnitTabScroll { board } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .polling { await tickets.refresh() }
+        .polling {
+            await tickets.refresh()
+            await tickets.progress?.refresh(org: org)
+        }
     }
 
     /// What the last read says first: that the sign-in ended in it, or, for an org read before and not again, that the tasks below are the earlier ones and when they were read.
@@ -293,7 +296,7 @@ struct UnitTasksView: View {
                 ForEach(UnitTaskList.groups(of: tasks)) { TaskGroupView(group: $0, teamName: teamName) }
             }
         } else {
-            ProjectListView(projects: projects, teamName: teamName)
+            ProjectProgressSection(projects: projects, teamName: teamName, progress: store?.progress, org: org, teams: scoped.teams.map(\.team))
         }
     }
 

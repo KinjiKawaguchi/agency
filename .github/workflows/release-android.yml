@@ -22,9 +22,11 @@ on:
   pull_request:
     paths:
       - .github/workflows/release-android.yml
+      - .github/actions/**
       - android/release/**
       - 'android/tools/*gradle*'
       - 'android/*.gradle.kts'
+      - 'android/**/*.gradle.kts'
       - android/gradle.properties
       - 'android/gradlew*'
       - 'android/gradle/**'
@@ -52,6 +54,7 @@ jobs:
     env:
       AGENCY_ANDROID_APP_LINK_HOST: ${{ vars.AGENCY_ANDROID_APP_LINK_HOST }}
     needs: resolve
+    # Pinned: this job builds the APK and the bundle that are released, with the SDK, the NDK and the JDK of the image.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -85,10 +88,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
           targets: aarch64-linux-android,x86_64-linux-android
+          cache: 'false'
       - name: Install the Android build packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"'
       # No cache of dependencies or of Cargo: what a release is made of is what the lock files name.
@@ -130,6 +133,7 @@ jobs:
   # The release APK is installed on an emulator and started cold, twice. The signing waits for it.
   gate:
     needs: [resolve, build]
+    # Pinned until a run has shown it on the latest image: the build before it failed in the run of the change that moved it (agency#3164).
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -166,6 +170,7 @@ jobs:
   # What the gate passed is the release: its files, and for a tag the signed checksums. They are workflow artifacts.
   sign:
     needs: [resolve, build, gate]
+    # Pinned with `gate`.
     runs-on: ubuntu-24.04
     permissions:
       contents: read

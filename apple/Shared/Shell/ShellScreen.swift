@@ -33,6 +33,7 @@ struct ShellScreen: View {
                 widgets: session.widgets.preferences,
                 devices: session.devices,
                 nodeSpeed: session.evaluation.nodeSpeed,
+                subscriptions: session.nodeSubscriptions,
                 voice: session.voice,
                 nodeSendsPushKinds: session.nodeSendsPushKinds,
                 pushKinds: session.offeredPushKinds,
@@ -58,7 +59,7 @@ struct ShellScreen: View {
         ) { agent in
             ConversationStore(
                 org: agent.org, team: agent.team, talkWith: agent.talkWith, agentLabel: agent.label, source: client, outbox: outbox, signer: signer,
-                drafts: drafts
+                drafts: drafts, ownDevice: .current
             )
         }
     }

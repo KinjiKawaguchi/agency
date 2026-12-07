@@ -33,6 +33,7 @@ struct Vectors {
     let envelope: Signed
     let commentEnvelope: Signed
     let prioritizeEnvelope: Signed
+    let createTicketEnvelope: Signed
     let message: Signed
     let messageWithReply: Signed
     let messageP256: P256Signed
@@ -115,6 +116,7 @@ struct Vectors {
             envelope: signed("envelope"),
             commentEnvelope: signed("commentEnvelope"),
             prioritizeEnvelope: signed("prioritizeEnvelope"),
+            createTicketEnvelope: signed("createTicketEnvelope"),
             message: signed("message"),
             messageWithReply: signed("messageWithReply"),
             messageP256: P256Signed(

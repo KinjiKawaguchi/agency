@@ -37,7 +37,8 @@ pub async fn status(node: &Node, data: &DataDir) {
     for line in agency_adapters::weak_keys::lines(data.root()) {
         println!("{line}");
     }
-    let waiting = agency_core::claims::pending(node).len();
+    // A claim link that cannot be read is said by `store_files::unreadable_lines`, not counted here.
+    let waiting = agency_core::claims::pending(node).map_or(0, |claims| claims.len());
     if waiting > 0 {
         println!("Claims waiting for you: {waiting} (agency claims)");
     }
@@ -205,6 +206,17 @@ pub fn warn_misplaced(node: &Node, write: impl Fn(String)) {
             ));
             continue;
         };
+        if let Some(moved_to) = node.team_moved_to(&misplaced.org, &misplaced.team) {
+            write(format!(
+                "team {}/{} moved to {moved_to}: this node takes no decision, message or agent-message notice for it any more (it answers 409 teamMovedAway); if the move was a mistake, run on the root key's node: agency team-move --org {} --team {} --node {}; otherwise remove the team from config.json",
+                misplaced.org,
+                misplaced.team,
+                misplaced.org,
+                misplaced.team,
+                node.url()
+            ));
+            continue;
+        }
         write(format!(
             "team {}/{} runs on this node ({}), but the org places it at {place}; other nodes look for it there. On the root key's node, run: agency team-move --org {} --team {} --node {}",
             misplaced.org,

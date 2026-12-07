@@ -586,7 +586,7 @@ describe('writing to an agent', () => {
     const node = createTestNode({ conversations: true })
     renderApp({ path: PATH, node, enrolled: false })
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
-    expect(await screen.findByText(/Add this device in .+ to write to an agent there/)).toBeInTheDocument()
+    expect(await screen.findByText(/Add it there to write to an agent/)).toBeInTheDocument()
     // A key the org does not hold has no custody to warn of: the way to add it is said instead.
     expect(screen.queryByText(/keeps its key/)).not.toBeInTheDocument()
     await user.type(await field(), 'hello')

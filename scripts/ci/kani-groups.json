@@ -1,16 +1,18 @@
 {
   "groups": {
-    "all": [
-      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_the_account",
-      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_another",
-      "proofs::succession::unit_authority_is_never_root",
-      "proofs::agent_unit::agent_unit_authority_is_never_root",
-      "proofs::agent_unit::a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm",
+    "completion": [
       "proofs::signatures::completion_requires_a_valid_signature",
       "proofs::messages::message_completion_binds_body_kind_and_key",
       "proofs::unit_root::a_units_key_changes_no_field_of_the_root",
       "proofs::expiry::an_envelope_is_taken_exactly_within_its_life",
       "proofs::expiry::an_envelope_is_expired_exactly_after_its_life"
+    ],
+    "chains": [
+      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_another",
+      "proofs::succession::chain_cannot_skip_a_version_or_signature_link_signed_by_the_account",
+      "proofs::succession::unit_authority_is_never_root",
+      "proofs::agent_unit::agent_unit_authority_is_never_root",
+      "proofs::agent_unit::a_version_of_an_agents_key_is_taken_exactly_when_it_does_not_arm"
     ]
   }
 }

@@ -10,7 +10,7 @@ use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Signed};
 use common::agent_keys::{call, grant_in};
 use common::agent_unit::{acme, agent_key, current, delegated, delegated_with};
-use common::{body, id, post, Running};
+use common::{body, id, post, put_org_in_units, Running};
 use reqwest::StatusCode;
 
 /// The next version of alice's org, signed by `key` for `dev` as `scout`, with `edit` made.
@@ -460,6 +460,67 @@ async fn an_agent_with_no_delegation_or_no_name_is_not_found() {
     assert_eq!(held.unwrap(), current(&alice));
 }
 
+/// alice's org in units with `dev` and, below it, `qa`, a team on another node that the key of `scout` of `dev` reaches.
+async fn with_a_team_below(alice: &Running, node_of_qa: &str) {
+    put_org_in_units(
+        alice,
+        serde_json::json!([
+            { "id": "top", "label": "Acme", "head": "alice" },
+            { "id": "dev", "label": "Dev", "parent": "top", "head": "alice" },
+            { "id": "qa", "label": "QA", "parent": "dev", "team": { "node": node_of_qa } },
+        ]),
+        serde_json::json!([{ "id": "scout", "label": "Scout", "unit": "dev" }]),
+        &[("alice", "top")],
+        "top",
+    );
+
+    // The root's node signs a version with unit keys only when it has read the nodes of the org's teams (their releases).
+    agency_core::peer_about::read_origin(&alice.node, &acme(), node_of_qa)
+        .await
+        .unwrap();
+    unit_delegations::set_sequencer_key(&alice.node, &acme()).unwrap();
+    let until = agency_proto::clock::format(alice.node.now() + Duration::days(30));
+    let (units, agents) = unit_delegations::whole_unit(&current(alice).body, &id("dev"));
+    let delegation = agency_proto::agent_unit_keys::AgentDelegation::new(
+        id("dev"),
+        id("scout"),
+        agent_key().public(),
+    )
+    .with_until(Some(until))
+    .with_reach(units, agents, vec![])
+    .with_limits(5, 50, 50, 5);
+    unit_delegations::set_agent_delegation(&alice.node, &acme(), delegation).unwrap();
+}
+
+#[tokio::test]
+async fn a_version_an_agents_key_signed_that_takes_a_team_away_is_queued_for_the_node_it_left() {
+    let (alice, _) = common::alice().await;
+    let bob = common::joined_bob(&alice).await;
+    let former = bob.url();
+    with_a_team_below(&alice, &former).await;
+    for parcel in agency_core::outbox::pending(&alice.node).unwrap() {
+        alice.node.store().remove_parcel(&parcel.id).unwrap();
+    }
+    let before = current(&alice).body.version;
+    let (status, answer) = send(
+        &alice,
+        &signed_by(&alice, &agent_key(), |body| {
+            for unit in body.units_mut().iter_mut().filter(|one| one.id == id("qa")) {
+                unit.team = None;
+            }
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(current(&alice).body.version, before + 1);
+    let to: Vec<String> = agency_core::outbox::pending(&alice.node)
+        .unwrap()
+        .into_iter()
+        .map(|parcel| parcel.to)
+        .collect();
+    assert_eq!(to, vec![former], "the node the team left is told");
+}
+
 /// A seat in the agent's unit that its key takes out of the definition has no link left to redeem (`seat_links`): the
 /// links end before the version is marked, as they do when the root key removes the seat.
 #[tokio::test]
@@ -472,7 +533,7 @@ async fn an_agents_key_that_takes_a_seat_out_ends_the_links_made_for_it() {
     })
     .unwrap();
     claims::seat_invite(&alice.node, &acme(), id("carol"), "carol@example.com").unwrap();
-    assert_eq!(alice.node.store().claims().len(), 1);
+    assert_eq!(alice.node.store().claims().unwrap().len(), 1);
 
     let removal = signed_by(&alice, &agent_key(), |body| {
         body.seats.retain(|one| one.id != id("carol"));
@@ -482,7 +543,7 @@ async fn an_agents_key_that_takes_a_seat_out_ends_the_links_made_for_it() {
     assert_eq!(status, StatusCode::OK, "{answer}");
     assert!(current(&alice).body.seats.is_empty(), "the seat is out");
     assert!(
-        alice.node.store().claims().is_empty(),
+        alice.node.store().claims().unwrap().is_empty(),
         "the link made for the seat ended with it"
     );
 }

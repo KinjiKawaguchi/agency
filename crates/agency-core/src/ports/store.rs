@@ -79,19 +79,17 @@ pub trait InviteStore {
     fn invites(&self) -> Vec<(String, InviteRecord)>;
 }
 
-/// Seat claim links, keyed by the SHA-256 of their secret code. The seat index lets a newer link replace
-/// the older open link without keeping the code itself.
+/// Seat claim links, keyed by the SHA-256 of their secret code. A seat's links are found by reading all of them: a
+/// newer link replaces the older ones of the seat, and no index of links by seat is kept.
 pub trait ClaimStore {
-    /// The claim link kept under `digest` (the SHA-256 of its code).
-    fn load_claim(&self, digest: &str) -> Option<crate::claims::ClaimRecord>;
-    /// Every claim link, with the digest it is kept under.
-    fn claims(&self) -> Vec<(String, crate::claims::ClaimRecord)>;
-    fn claim_for_seat(&self, org: &Id, seat: &Id) -> Option<String>;
+    /// The claim link kept under `digest` (the SHA-256 of its code): none when there is not one, an error when the
+    /// file is there and cannot be read.
+    fn load_claim(&self, digest: &str) -> Result<Option<crate::claims::ClaimRecord>>;
+    /// Every claim link, with the digest it is kept under, or an error when the folder or a file in it cannot be read:
+    /// a link that cannot be read is never left out of the answer.
+    fn claims(&self) -> Result<Vec<(String, crate::claims::ClaimRecord)>>;
     fn save_claim(&self, digest: &str, record: &crate::claims::ClaimRecord) -> Result<()>;
     fn remove_claim(&self, digest: &str) -> Result<()>;
-    fn save_claim_for_seat(&self, org: &Id, seat: &Id, digest: &str) -> Result<()>;
-    /// Drops the open claim link of `seat` and the index entry that names it. Nothing to drop is not an error.
-    fn remove_claim_for_seat(&self, org: &Id, seat: &Id) -> Result<()>;
 }
 
 /// The messages to agents a team's node took, its teams' conversations (`conversations`), and the agent messages it
@@ -349,7 +347,8 @@ pub trait BoundReaderStore {
 
 /// The guests of this node, by sign-in email (`guests`), kept in its data directory.
 pub trait GuestStore {
-    fn guest(&self, email: &str) -> Option<crate::guests::Guest>;
+    /// The guest record of `email`: none when there is not one, an error when the file is there and cannot be read.
+    fn guest(&self, email: &str) -> Result<Option<crate::guests::Guest>>;
     fn put_guest(&self, guest: &crate::guests::Guest) -> Result<()>;
     fn remove_guest(&self, email: &str) -> Result<()>;
     /// Every guest record this node keeps, or an error when the folder or a file in it cannot be read.

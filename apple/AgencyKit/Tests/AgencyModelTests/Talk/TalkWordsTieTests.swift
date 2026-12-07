@@ -38,8 +38,6 @@ struct TalkWordsTieTests {
             ("writtenAgain", [], W.writtenAgain),
             ("message.queued", ["Lead"], W.Message.queued("Lead")),
             ("message.queuedAway", ["Lead"], W.Message.queuedAway("Lead")),
-            ("message.expired", [], W.Message.expired),
-            ("message.refused", [], W.Message.refused),
             ("message.unknown", [], W.Message.unknown),
             ("noReplyYet", [], W.noReplyYet),
             ("composer.field", ["Lead"], W.Composer.field("Lead")),

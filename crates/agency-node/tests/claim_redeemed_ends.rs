@@ -96,7 +96,7 @@ async fn an_address_that_redeemed_is_a_claimant_until_seven_days_after_it_redeem
     let (alice, _) = redeemed_and_almost_over().await;
     // Eight days after the link was made, six days and 23:59:59 after it was redeemed: the link's own seven days are
     // over, and the claim is not.
-    assert!(claims::is_claimant(&alice.node, CAROL));
+    assert!(claims::is_claimant(&alice.node, CAROL).unwrap());
     assert_eq!(
         asks_where_it_stands(&alice, CAROL, one_second_before_the_end()).await,
         200
@@ -104,7 +104,7 @@ async fn an_address_that_redeemed_is_a_claimant_until_seven_days_after_it_redeem
 
     alice.clock.advance(Duration::seconds(1));
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "the end itself is the end"
     );
     assert_eq!(
@@ -122,11 +122,11 @@ async fn an_address_that_redeemed_is_a_claimant_until_seven_days_after_it_redeem
 #[tokio::test]
 async fn the_owner_is_asked_to_confirm_a_claim_only_while_it_lasts() {
     let (alice, _) = redeemed_and_almost_over().await;
-    assert_eq!(claims::pending(&alice.node).len(), 1);
+    assert_eq!(claims::pending(&alice.node).unwrap().len(), 1);
 
     alice.clock.advance(Duration::seconds(1));
     assert!(
-        claims::pending(&alice.node).is_empty(),
+        claims::pending(&alice.node).unwrap().is_empty(),
         "an ended claim is not listed"
     );
     let pairing = key(0x71).public().pairing_code();
@@ -180,8 +180,8 @@ async fn a_claim_whose_redeem_time_cannot_be_read_has_ended() {
         .save_claim("unreadable", &record)
         .unwrap();
 
-    assert!(!claims::is_claimant(&alice.node, ERIN));
-    assert!(claims::pending(&alice.node).is_empty());
+    assert!(!claims::is_claimant(&alice.node, ERIN).unwrap());
+    assert!(claims::pending(&alice.node).unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -190,7 +190,7 @@ async fn a_claim_whose_end_falls_between_the_publish_and_the_mark_is_still_marke
     // The signing checked the claim (it lasted) and published the member's version; the end falls before the mark.
     alice.clock.advance(Duration::seconds(1));
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "the claim has ended"
     );
 
@@ -199,7 +199,7 @@ async fn a_claim_whose_end_falls_between_the_publish_and_the_mark_is_still_marke
     let (_, record) = alice
         .node
         .store()
-        .claims()
+        .claims().unwrap()
         .into_iter()
         .find(|(_, record)| record.email == CAROL)
         .expect("carol's claim");
@@ -220,7 +220,7 @@ async fn an_ended_claim_is_not_told_as_waiting() {
     seats::add_seat(&alice.node, &id("acme"), seat("frank", "Frank (ops)")).unwrap();
     claims::seat_invite(&alice.node, &id("acme"), id("frank"), CAROL).unwrap();
     assert!(
-        claims::is_claimant(&alice.node, CAROL),
+        claims::is_claimant(&alice.node, CAROL).unwrap(),
         "the new link makes her a claimant"
     );
 
@@ -249,7 +249,7 @@ fn state_of_carols_claim(alice: &Running) -> claims::ClaimState {
     alice
         .node
         .store()
-        .claims()
+        .claims().unwrap()
         .into_iter()
         .find(|(_, record)| record.email == CAROL)
         .expect("carol's claim")
@@ -261,7 +261,7 @@ fn has_carols_claim(alice: &Running) -> bool {
     alice
         .node
         .store()
-        .claims()
+        .claims().unwrap()
         .into_iter()
         .any(|(_, record)| record.email == CAROL)
 }
@@ -273,7 +273,7 @@ async fn confirm_marks_the_claim_of_a_member_a_stopped_signing_made_after_the_cl
     host_as_the_signing_does(&alice, "carol", CAROL, &key(0x71));
     alice.clock.advance(Duration::seconds(1));
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "the claim has ended"
     );
 
@@ -329,7 +329,7 @@ async fn stopped_after_the_publish_and_ended() -> Running {
     host_as_the_signing_does(&alice, "carol", CAROL, &key(0x71));
     alice.clock.advance(Duration::seconds(1));
     assert!(
-        !claims::is_claimant(&alice.node, CAROL),
+        !claims::is_claimant(&alice.node, CAROL).unwrap(),
         "the claim has ended"
     );
     alice
@@ -411,7 +411,7 @@ async fn the_node_leaves_a_claim_alone_when_its_seat_has_no_member_yet() {
 
     assert!(marked.is_empty(), "{marked:?}");
     assert_eq!(
-        claims::pending(&alice.node).len(),
+        claims::pending(&alice.node).unwrap().len(),
         1,
         "the claim still waits for the owner"
     );

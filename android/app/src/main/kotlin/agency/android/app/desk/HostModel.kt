@@ -7,6 +7,8 @@ import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
 import agency.android.client.node.*
 import agency.android.client.reading.Reading
+import agency.android.client.talk.ConversationKey
+import agency.android.organization.state.OrganizationTalk
 import agency.android.inbox.*
 import agency.android.inbox.item.*
 import androidx.lifecycle.ViewModel
@@ -172,7 +174,7 @@ internal class HostModel(
     fun refresh() {
         val active = session ?: return
         if (current.value.busy || departure.state.value != null) return
-        current.update { it.copy(busy = true, problem = null, read = Reading.Loading, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, problem = null, read = Reading.Loading, enrollment = Reading.Loading) }
         operation = viewModelScope.launch {
             try {
                 val snapshot = readAdmitted(active)
@@ -188,7 +190,7 @@ internal class HostModel(
             catch (error: Exception) {
                 current.value.decisions?.unavailable()
                 val failure = error as? NodeFailure ?: NodeFailure(Failure.TRANSPORT)
-                current.update { previous -> previous.copy(busy = false, read = inboxFailure(failure), enrollment = EnrollmentRead.Unavailable,
+                current.update { previous -> previous.copy(busy = false, read = inboxFailure(failure), enrollment = null,
                     problem = hostProblem(error), recoveryAddress = active.scope.origin.takeIf {
                         hostProblem(error) == HostProblem.KEPT_SIGN_IN || previous.recoveryAddress != null }) }
             }
@@ -204,15 +206,24 @@ internal class HostModel(
         }
     }
 
-    fun openTalk() {
+    /** Opens the talk entry, on [select]'s conversation when one is named. */
+    fun openTalk(select: ConversationKey? = null) {
         val active = session ?: return
         if (active.guest || !current.value.canTalk || current.value.busy || departure.state.value != null) return
         val source = active.node as? ConversationHomeNode ?: return
-        talk.open {
+        talk.open(select) {
             val snapshot = readAdmitted(active)
             if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest) throw AccountChanged()
             source.conversations()
         }
+    }
+
+    /** Talking from the organization screens: null when this account is offered no talking. */
+    fun organizationTalk(): OrganizationTalk? {
+        val active = session ?: return null
+        if (active.guest || !current.value.canTalk) return null
+        val source = active.node as? ConversationHomeNode ?: return null
+        return OrganizationTalk({ source.conversations().list().agents }, { key -> openTalk(key) })
     }
 
     fun refreshTalk() {
@@ -242,15 +253,15 @@ internal class HostModel(
         val active = session ?: return
         val org = current.value.org ?: return
         if (current.value.busy || departure.state.value != null) return
-        current.update { it.copy(busy = true, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, enrollment = Reading.Loading) }
         operation = viewModelScope.launch {
             try {
                 val status = withContext(io) { enrollment.request(active.node, active.scope, org, label) }
-                current.update { it.copy(busy = false, enrollment = EnrollmentRead.Known(status)) }
+                current.update { it.copy(busy = false, enrollment = Reading.Complete(status)) }
             } catch (error: CancellationException) { throw error }
             catch (_: AccountChanged) { disconnect(); current.value = HostState(problem = HostProblem.ACCOUNT_CHANGED) }
             catch (error: Exception) {
-                current.update { it.copy(busy = false, enrollment = EnrollmentRead.Failed(hostProblem(error))) }
+                current.update { it.copy(busy = false, enrollment = hostReadFailure(hostProblem(error))) }
             }
         }
     }
@@ -260,14 +271,14 @@ internal class HostModel(
         val snapshot = current.value.read.snapshotSoFar() ?: return
         val org = current.value.org
         if (snapshot.me.isGuest || org == null) {
-            current.update { it.copy(busy = false, enrollment = EnrollmentRead.Unavailable) }
+            current.update { it.copy(busy = false, enrollment = null) }
             return
         }
-        current.update { it.copy(busy = true, enrollment = EnrollmentRead.Checking) }
+        current.update { it.copy(busy = true, enrollment = Reading.Loading) }
         val read = try {
-            EnrollmentRead.Known(withContext(io) { enrollment.read(active.node, active.scope, org) })
+            Reading.Complete(withContext(io) { enrollment.read(active.node, active.scope, org) })
         } catch (error: CancellationException) { throw error }
-        catch (error: Exception) { EnrollmentRead.Failed(hostProblem(error)) }
+        catch (error: Exception) { hostReadFailure(hostProblem(error)) }
         current.update { it.copy(busy = false, enrollment = read) }
     }
 

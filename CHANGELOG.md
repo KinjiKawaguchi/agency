@@ -1,5 +1,65 @@
 # Changelog
 
+## [0.11.0](https://github.com/KinjiKawaguchi/agency/compare/v0.10.0...v0.11.0) (2026-12-07)
+
+
+### Features
+
+* **apple:** ask for a new task from a unit's page head ([#3168](https://github.com/KinjiKawaguchi/agency/issues/3168)) ([9539b73](https://github.com/KinjiKawaguchi/agency/commit/9539b732a5b297b7d0eeee21515b18ace2936f9c))
+* **apple:** ask MetricKit for crashes and hangs and report them ([#3176](https://github.com/KinjiKawaguchi/agency/issues/3176)) ([2cb807f](https://github.com/KinjiKawaguchi/agency/commit/2cb807f0945b87240649c072160889c17de0e433))
+* **apple:** each project's progress as bars on a unit's tasks ([#3192](https://github.com/KinjiKawaguchi/agency/issues/3192)) ([5959d94](https://github.com/KinjiKawaguchi/agency/commit/5959d94bb25fbb7c6f9967b5479207219fe815cd))
+* **apple:** keep crash and hang reports and send them to the home node ([#3080](https://github.com/KinjiKawaguchi/agency/issues/3080)) ([ca90d6d](https://github.com/KinjiKawaguchi/agency/commit/ca90d6d1e7c8844c8d61b563a2d77077c4801fdb))
+* **apple:** show the home node's subscriptions in the settings ([#3190](https://github.com/KinjiKawaguchi/agency/issues/3190)) ([3b81e57](https://github.com/KinjiKawaguchi/agency/commit/3b81e578590c480bcaad2aa048c634137238706b))
+* **apple:** the goal tab says a unit's targets and its numbers ([#3034](https://github.com/KinjiKawaguchi/agency/issues/3034)) ([66ee8e3](https://github.com/KinjiKawaguchi/agency/commit/66ee8e30b2bd288b218ad88e807df62659d4bb4e))
+* **apple:** the owner sets and removes a unit's budget from its budget tab ([#3111](https://github.com/KinjiKawaguchi/agency/issues/3111)) ([8897892](https://github.com/KinjiKawaguchi/agency/commit/88978920f78a1abe615c3920078b80df0c61c9d7))
+* **ci:** judge the mutants of the lines main changed once a night ([#3096](https://github.com/KinjiKawaguchi/agency/issues/3096)) ([691074e](https://github.com/KinjiKawaguchi/agency/commit/691074ec30972ece9981c709cfcc61828cb2f6cd))
+* **devices:** log each device change the node refuses or holds ([#3177](https://github.com/KinjiKawaguchi/agency/issues/3177)) ([4d962c8](https://github.com/KinjiKawaguchi/agency/commit/4d962c89e4ea33d0239ef859204e096261cc80d2))
+* **node:** a window's forecast says whether it comes from a pace ([#3081](https://github.com/KinjiKawaguchi/agency/issues/3081)) ([0417211](https://github.com/KinjiKawaguchi/agency/commit/0417211533e1a00db09fec832619aa819dad771d))
+* **node:** serve a unit's plugin panels and an org's marks ([#3029](https://github.com/KinjiKawaguchi/agency/issues/3029)) ([e1c9765](https://github.com/KinjiKawaguchi/agency/commit/e1c9765a38a97a9296309702b686ff592cfb43fb))
+* **web:** a refused write says its reason in our words, by its code ([#3112](https://github.com/KinjiKawaguchi/agency/issues/3112)) ([967253b](https://github.com/KinjiKawaguchi/agency/commit/967253bd1a3d54f7d99472052912b8cdf42d1dfe))
+* **web:** say why a copy failed in our words when the node codes it ([#2954](https://github.com/KinjiKawaguchi/agency/issues/2954)) ([d25fba3](https://github.com/KinjiKawaguchi/agency/commit/d25fba3155f016c339f4112899bafceb5a9fb4ba))
+* **web:** take the budget off from beside the amount ([#3030](https://github.com/KinjiKawaguchi/agency/issues/3030)) ([527f0bc](https://github.com/KinjiKawaguchi/agency/commit/527f0bc9c8ab3d121f3d6c6ab8633c828fd22671))
+
+
+### Bug fixes
+
+* **adapters:** describe a team runtime again when it may list more ops ([#3126](https://github.com/KinjiKawaguchi/agency/issues/3126)) ([3552e64](https://github.com/KinjiKawaguchi/agency/commit/3552e64cc212e199ad69f6d98666efc27282a4f9))
+* **ci:** give the mutants-wanted test's shell no standard input ([#3073](https://github.com/KinjiKawaguchi/agency/issues/3073)) ([2248d09](https://github.com/KinjiKawaguchi/agency/commit/2248d09930662bdcd217c55548d11a12a54cab34))
+* **ci:** leave static mutants out of the web mutation run ([#3143](https://github.com/KinjiKawaguchi/agency/issues/3143)) ([08c29a1](https://github.com/KinjiKawaguchi/agency/commit/08c29a1c470f4be00694a42afe48f193b5d914ac))
+* **ci:** try the Playwright install again when the package index fails ([#3165](https://github.com/KinjiKawaguchi/agency/issues/3165)) ([9fc2eb0](https://github.com/KinjiKawaguchi/agency/commit/9fc2eb0a417ffc6b08f09f6fa7a2107c0b1be160))
+* **decisions:** a decision is recorded before the runtime takes it ([#3090](https://github.com/KinjiKawaguchi/agency/issues/3090)) ([6795e92](https://github.com/KinjiKawaguchi/agency/commit/6795e92dc4ad9d517b94e84b36d4c41e4784b8fd))
+* **devices:** a first-device approval is taken at most once ([#3086](https://github.com/KinjiKawaguchi/agency/issues/3086)) ([77e3b4e](https://github.com/KinjiKawaguchi/agency/commit/77e3b4e6f8cfbf05081fb9915c88c19dcb0972ff))
+* **devices:** refuse a revoked key by name; the web makes a new one ([#3151](https://github.com/KinjiKawaguchi/agency/issues/3151)) ([b987e2d](https://github.com/KinjiKawaguchi/agency/commit/b987e2d1cfb2d2a02ee06114600bd84293a764c7))
+* **federation:** no secret in a URL and none in a reported error ([#3032](https://github.com/KinjiKawaguchi/agency/issues/3032)) ([e9e8b39](https://github.com/KinjiKawaguchi/agency/commit/e9e8b393bb6c8193d7ec762f00e014bde4e655f4))
+* **node:** ask the root's node when a team node has no newer version ([#3068](https://github.com/KinjiKawaguchi/agency/issues/3068)) ([9993a77](https://github.com/KinjiKawaguchi/agency/commit/9993a77bd06816960276b9ac7412de40486fbd06))
+* **node:** keep refused parcels for 30 days ([#3064](https://github.com/KinjiKawaguchi/agency/issues/3064)) ([24a8c43](https://github.com/KinjiKawaguchi/agency/commit/24a8c436a87053e0de726d96e1d4d6c2616b2522))
+* **node:** never write over read marks the node cannot read ([#3118](https://github.com/KinjiKawaguchi/agency/issues/3118)) ([a054d2c](https://github.com/KinjiKawaguchi/agency/commit/a054d2c8e59a5e8c4a6a907f0898d8cc23bae452))
+* **node:** refuse a team's node at an address that is not public ([#3149](https://github.com/KinjiKawaguchi/agency/issues/3149)) ([01de648](https://github.com/KinjiKawaguchi/agency/commit/01de64870c1415f00b91dfd1b1819904d7e1f1b5))
+* **node:** the keys of units, their marks and a recovery's start are read whole ([#3146](https://github.com/KinjiKawaguchi/agency/issues/3146)) ([0ee4610](https://github.com/KinjiKawaguchi/agency/commit/0ee4610c6503f9d45bb8cffd5a237af8c393e028))
+* **proto:** a device add names the device by its key's pairing code ([#3094](https://github.com/KinjiKawaguchi/agency/issues/3094)) ([d4a3b05](https://github.com/KinjiKawaguchi/agency/commit/d4a3b05a2537e765d3eeef5a29a2699cc78ce94c))
+* **release:** approve the snapshot pull request's own pr.yml run ([#3122](https://github.com/KinjiKawaguchi/agency/issues/3122)) ([d4e1d12](https://github.com/KinjiKawaguchi/agency/commit/d4e1d12a1f56b29aa05a95be610756ed7a4e195c))
+* **release:** drop the snapshots that the policy no longer keeps ([#3132](https://github.com/KinjiKawaguchi/agency/issues/3132)) ([058d51c](https://github.com/KinjiKawaguchi/agency/commit/058d51c1b42dc5532187fc6af9f0648c7c8464c9))
+* **release:** let the snapshot's nodes place their team on the loopback address ([#3194](https://github.com/KinjiKawaguchi/agency/issues/3194)) ([fceaab9](https://github.com/KinjiKawaguchi/agency/commit/fceaab92032a7c1e7e1b095b829b1bcff2a5f935))
+* **web:** a link to a request the inbox lacks says so, and opens no other ([#3069](https://github.com/KinjiKawaguchi/agency/issues/3069)) ([26810c1](https://github.com/KinjiKawaguchi/agency/commit/26810c1a293200ca54fecfecaeeffd9638720261))
+* **web:** say why the box to write to an agent cannot send ([#3184](https://github.com/KinjiKawaguchi/agency/issues/3184)) ([231220e](https://github.com/KinjiKawaguchi/agency/commit/231220e646d22d74bb051d4fc05084ef4fcdce16))
+* **web:** the budget tab's tests stand the clock inside the week of their fixture ([#3142](https://github.com/KinjiKawaguchi/agency/issues/3142)) ([d5487bd](https://github.com/KinjiKawaguchi/agency/commit/d5487bd7741b2723080bc60f697ec3f3bf618d89))
+* **web:** the desk says why a decision failed, in our words ([#2284](https://github.com/KinjiKawaguchi/agency/issues/2284)) ([bcbd7b3](https://github.com/KinjiKawaguchi/agency/commit/bcbd7b337b53925bccd3d0c5a821599aceedd929))
+
+
+### Refactoring
+
+* **core:** a seat's claim links end where a version is signed ([#3054](https://github.com/KinjiKawaguchi/agency/issues/3054)) ([4ec0e84](https://github.com/KinjiKawaguchi/agency/commit/4ec0e84ea36cc77b5c81daf54a4ca070bc0168ae))
+* **web:** take no exception to the reading rule now that every screen has moved ([#3172](https://github.com/KinjiKawaguchi/agency/issues/3172)) ([f8270d5](https://github.com/KinjiKawaguchi/agency/commit/f8270d5c5bd2f76c0e9c655b02d63b4d29739004))
+* **web:** the funding card draws the node's forecast ([#3150](https://github.com/KinjiKawaguchi/agency/issues/3150)) ([d5d0740](https://github.com/KinjiKawaguchi/agency/commit/d5d0740fb1ff9cb4c82eb19be9945d2487776aa9))
+
+
+### Documentation
+
+* **release:** say that immutable releases are on from the release after v0.10.0 ([#3105](https://github.com/KinjiKawaguchi/agency/issues/3105)) ([ef44228](https://github.com/KinjiKawaguchi/agency/commit/ef442289ee66a61150d2607f55e66bf6dd9d3068))
+* say what a release's signature names and what it does not ([#2708](https://github.com/KinjiKawaguchi/agency/issues/2708)) ([27a432c](https://github.com/KinjiKawaguchi/agency/commit/27a432c173f380ef5fb87716016fe72d457e5808))
+* the sentences of the reason codes of a node's reason ([#2910](https://github.com/KinjiKawaguchi/agency/issues/2910)) ([4575b35](https://github.com/KinjiKawaguchi/agency/commit/4575b356e495587258db7a97d18887289e95c91c))
+* the words of a refused write, by the code the node gives ([#3109](https://github.com/KinjiKawaguchi/agency/issues/3109)) ([a73bff8](https://github.com/KinjiKawaguchi/agency/commit/a73bff842ef6c89fd9e0a2b7310e8acd61b65127))
+
 ## [0.10.0](https://github.com/KinjiKawaguchi/agency/compare/v0.9.0...v0.10.0) (2026-12-06)
 
 
