@@ -1,5 +1,6 @@
 package agency.android.organization.state
 
+import kotlin.coroutines.EmptyCoroutineContext
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
 import agency.android.client.reading.Reading
@@ -29,7 +30,7 @@ class UnitPageBackTest {
             Reading.Complete(ChartRead.Ready(chart())))))
         compose.setContent {
             back = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
-            InboxTheme { OrganizationBrowser(tree, {}, source) }
+            InboxTheme { OrganizationBrowser(tree, {}, source, EmptyCoroutineContext) }
         }
         compose.onNodeWithText("App").performClick()
         compose.onNodeWithTag("unit-page").assertExists()

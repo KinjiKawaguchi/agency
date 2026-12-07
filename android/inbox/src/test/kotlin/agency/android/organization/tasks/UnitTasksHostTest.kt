@@ -1,5 +1,6 @@
 package agency.android.organization.tasks
 
+import kotlin.coroutines.EmptyCoroutineContext
 import agency.android.client.organization.*
 import agency.android.client.organization.tasks.*
 import agency.android.client.organization.progress.*
@@ -43,7 +44,7 @@ class UnitTasksHostTest {
                 }
             }
         }
-        compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null) } }
+        compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null, EmptyCoroutineContext) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("app").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, reads.get())
         compose.onNodeWithText("app").performClick()
@@ -77,7 +78,7 @@ class UnitTasksHostTest {
                     UnitRead.Ready(ActivityPage("2026-12-04T10:00:00Z", emptyList(), false, "2026-12-04T10:00:00Z"))
             }
         }
-        compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null) } }
+        compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null, EmptyCoroutineContext) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("app").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("app").performClick()
         // The tab is drawn from an answer read off the main thread: wait for it before the click.
