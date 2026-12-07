@@ -148,11 +148,41 @@ impl Inner {
             Next::Describe { kept } => kept,
         };
         let answer = call::<Describe>(&team.runtime, &request(team, RuntimeCall::Describe)).await;
-        let description = match (answer, kept) {
-            (Ok(description), _) => description,
-            (Err(_), Some(kept)) => return Ok(kept),
-            (Err(error), None) => return Err(error),
+        match (answer, kept) {
+            (Ok(description), _) => self.kept_answer(team, key, description, now),
+            (Err(_), Some(kept)) => Ok(kept),
+            (Err(error), None) => Err(error),
+        }
+    }
+
+    /// The team described now, never from what is kept (agency#3449): what a call that sends a `writeId` again is
+    /// decided by. What it answers is kept for the calls that follow; a describe that fails answers its failure, never
+    /// the kept description.
+    pub(super) async fn described_now(&self, team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        let key = (team.org.clone(), team.team.clone());
+        let now = Instant::now();
+        let description =
+            call::<Describe>(&team.runtime, &request(team, RuntimeCall::Describe)).await;
+        let result = match description {
+            Ok(description) => self.kept_answer(team, key, description, now),
+            Err(error) => Err(error),
         };
+        if result.is_err() {
+            self.observe(team, &result);
+        }
+        result
+    }
+
+    /// A description the runtime answered, asked for at `asked_at`: noted, and kept when the runtime speaks the node's
+    /// version; one that does not is forgotten and refused.
+    fn kept_answer(
+        &self,
+        team: &HostedTeam,
+        key: (Id, Id),
+        description: Describe,
+        asked_at: Instant,
+    ) -> Result<Describe, RuntimeError> {
+        let poisoned = || unavailable("runtime state is poisoned");
         if let Some(releases) = &self.releases {
             releases.note(&team.org, &team.team, &description);
         }
@@ -163,7 +193,7 @@ impl Inner {
             )));
         }
         self.described
-            .keep(key, description.clone(), now)
+            .keep(key, description.clone(), asked_at)
             .ok_or_else(poisoned)?;
         Ok(description)
     }

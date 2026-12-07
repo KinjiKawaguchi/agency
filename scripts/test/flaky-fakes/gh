@@ -2,7 +2,8 @@
 # A stand-in for gh, for scripts/test/flaky-weekly.sh: answers the three reads the script makes with
 # the JSON of GitHub's API (as `gh api --paginate` prints it), and notes a comment that is posted.
 args="$*"
-# A file server-errors-<run id> holds how many reads of that run's jobs answer HTTP 502 before one is answered; no-access-<run id> makes them answer 404.
+# A file server-errors-<run id> holds how many reads of that run's jobs answer HTTP 502 before one is answered, server-errors-job-<job id> the same for a
+# job's annotations; no-access-<run id> makes a run's jobs answer 404.
 case "$args" in
   "api repos/acme/app/actions/runs/"*"/jobs"*)
     run="${args#api repos/acme/app/actions/runs/}"; run="${run%%/*}"
@@ -12,6 +13,14 @@ case "$args" in
     if [ "$left" -gt 0 ]; then
       echo $((left - 1)) > "$FAKE_STATE/server-errors-$run"
       echo '{"jobs":[{"id":999,"name":"rust"}]}'
+      echo 'gh: Server Error (HTTP 502)' >&2
+      exit 1
+    fi ;;
+  "api repos/acme/app/check-runs/"*"/annotations"*)
+    job="${args#api repos/acme/app/check-runs/}"; job="${job%%/*}"
+    left="$(cat "${FAKE_STATE:?}/server-errors-job-$job" 2>/dev/null || echo 0)"
+    if [ "$left" -gt 0 ]; then
+      echo $((left - 1)) > "$FAKE_STATE/server-errors-job-$job"
       echo 'gh: Server Error (HTTP 502)' >&2
       exit 1
     fi ;;
