@@ -6,7 +6,7 @@ use agency_proto::agent_tools::{AgentClose, AgentReply, AgentTalkReply, Ask, Ask
 use agency_proto::create_ticket::{NewTicket, TicketCreated};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
-use agency_proto::runtime::RuntimeError;
+use agency_proto::runtime::{Describe, RuntimeError, WriteId};
 use agency_proto::runtime_members::RuntimeMembers;
 use agency_proto::tickets::Tickets;
 use agency_proto::{Id, RuntimeDecision, TeamView, Timestamp, TokenUsage};
@@ -193,6 +193,64 @@ pub trait TeamRuntime: Send + Sync {
     ) -> Result<TalkReplied, RuntimeError> {
         Err(not_offered(agency_proto::agent_tools::TALK_REPLY_OP))
     }
+
+    /// What the team's runtime says of itself in `describe`, as the node keeps it (described again when it is old, or
+    /// lacks what the node's own writes want: `ask` and `close`). A runtime that cannot be described answers its failure.
+    async fn described(&self, _team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        Err(not_offered("describe"))
+    }
+
+    /// The team's runtime described now, never from what the node keeps: what a call that sends a `writeId` again is
+    /// decided by (agency#3449), since a runtime that stopped listing `writeId` since may file the write again. A describe
+    /// that fails answers its failure, never the kept description.
+    async fn described_now(&self, _team: &HostedTeam) -> Result<Describe, RuntimeError> {
+        Err(not_offered("describe"))
+    }
+
+    /// The node's own request, filed from `from` (agency#3449): one run of the command, under `write_id` as given, with
+    /// no look at the view and no second run; the caller keeps the attempt and decides any next call. `write_id` is
+    /// `Some` only for a runtime whose `describe` lists `writeId`: a runtime that does not list `ask`, or no longer lists
+    /// `writeId` for a call that sends one, is not run (`NotListed`).
+    async fn node_ask(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _ask: Ask,
+        _write_id: Option<WriteId>,
+    ) -> Result<Asked, NodeWriteError> {
+        Err(NodeWriteError::NotListed(not_offered(
+            agency_proto::agent_tools::ASK_OP,
+        )))
+    }
+
+    /// The node's own close of a request it filed, as `node_ask` writes: one run, `write_id` as given.
+    async fn node_close(
+        &self,
+        _team: &HostedTeam,
+        _from: &str,
+        _close: AgentClose,
+        _write_id: Option<WriteId>,
+    ) -> Result<(), NodeWriteError> {
+        Err(NodeWriteError::NotListed(not_offered(
+            agency_proto::agent_tools::CLOSE_OP,
+        )))
+    }
+}
+
+/// How a write of the node's own failed (agency#3449): what tells whether the runtime may have done it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NodeWriteError {
+    /// The runtime answered with this error. A refusal (400, 403, 404, 409, 429) wrote nothing; a 503 says that it
+    /// could not act.
+    Answered(RuntimeError),
+    /// The node did not run the command (the runtime could not be described, or its command could not be started):
+    /// nothing was written.
+    NotRun(RuntimeError),
+    /// The node did not run the command, since the runtime does not list the op, or no longer lists `writeId` for a
+    /// call that sends one (404 and 409, as the node answers them).
+    NotListed(RuntimeError),
+    /// The command ran, or may have, and gave no answer the node could read: the write may have been done.
+    NoAnswer,
 }
 
 /// The 404 of an optional op the runtime does not list: it names the op, and the runtime is not run.
@@ -200,5 +258,81 @@ pub fn not_offered(op: &str) -> RuntimeError {
     RuntimeError {
         status: 404,
         message: format!("this team's harness does not take {op} yet"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::RuntimeCommand;
+    use futures_util::FutureExt;
+
+    /// A runtime that implements only what every runtime must: the node's own writes are its defaults.
+    struct Bare;
+
+    #[async_trait]
+    impl TeamRuntime for Bare {
+        async fn view(&self, _: &HostedTeam) -> Result<TeamView, RuntimeError> {
+            Err(not_offered("view"))
+        }
+        async fn decide(&self, _: &HostedTeam, _: RuntimeDecision) -> Result<(), RuntimeError> {
+            Err(not_offered("decide"))
+        }
+        async fn token_usage(&self, _: &HostedTeam, _: u32) -> Result<TokenUsage, RuntimeError> {
+            Err(not_offered("tokenUsage"))
+        }
+        async fn activity(
+            &self,
+            _: &HostedTeam,
+            _: &Timestamp,
+            _: u32,
+        ) -> Result<Activity, RuntimeError> {
+            Err(not_offered("activity"))
+        }
+        async fn talk_setup(
+            &self,
+            _: &HostedTeam,
+        ) -> Result<crate::talk_check::TalkSetup, RuntimeError> {
+            Err(not_offered("talkSetup"))
+        }
+    }
+
+    #[test]
+    fn a_runtime_that_does_not_implement_the_nodes_writes_runs_none_of_them() {
+        let id = |text: &str| Id::parse(text).expect("an id");
+        let team = HostedTeam::new(
+            id("acme"),
+            id("app"),
+            id("alice"),
+            RuntimeCommand::of(vec![]),
+        );
+        let ask = serde_json::from_value(
+            serde_json::json!({ "kind": "question", "title": "t", "context": "c" }),
+        )
+        .expect("an ask");
+        let close = AgentClose {
+            request: "r-1".into(),
+            note: None,
+        };
+        let not_listed = |op: &str| NodeWriteError::NotListed(not_offered(op));
+        let asked = Bare.node_ask(&team, "rules", ask, None).now_or_never();
+        assert_eq!(
+            asked,
+            Some(Err(not_listed(agency_proto::agent_tools::ASK_OP)))
+        );
+        let closed = Bare.node_close(&team, "rules", close, None).now_or_never();
+        assert_eq!(
+            closed,
+            Some(Err(not_listed(agency_proto::agent_tools::CLOSE_OP)))
+        );
+        for described in [
+            Bare.described(&team).now_or_never(),
+            Bare.described_now(&team).now_or_never(),
+        ] {
+            assert_eq!(
+                described.map(|one| one.map_err(|error| error.status)),
+                Some(Err(404))
+            );
+        }
     }
 }

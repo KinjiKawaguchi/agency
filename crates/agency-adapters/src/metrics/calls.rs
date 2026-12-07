@@ -548,6 +548,41 @@ impl TeamRuntime for TimedRuntime {
         self.inner.close(team, from, close).await
     }
 
+    // The node's own writes and the descriptions they are decided by are timed by the command runtime (`node_write`).
+    async fn described(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::runtime::Describe, RuntimeError> {
+        self.inner.described(team).await
+    }
+
+    async fn described_now(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::runtime::Describe, RuntimeError> {
+        self.inner.described_now(team).await
+    }
+
+    async fn node_ask(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        ask: agency_proto::agent_tools::Ask,
+        write_id: Option<agency_proto::runtime::WriteId>,
+    ) -> Result<agency_proto::agent_tools::Asked, agency_core::ports::NodeWriteError> {
+        self.inner.node_ask(team, from, ask, write_id).await
+    }
+
+    async fn node_close(
+        &self,
+        team: &HostedTeam,
+        from: &str,
+        close: agency_proto::agent_tools::AgentClose,
+        write_id: Option<agency_proto::runtime::WriteId>,
+    ) -> Result<(), agency_core::ports::NodeWriteError> {
+        self.inner.node_close(team, from, close, write_id).await
+    }
+
     async fn talk_reply(
         &self,
         team: &HostedTeam,
