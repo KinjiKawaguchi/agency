@@ -156,7 +156,7 @@ fn org_ref(node: &Node, account: &Id, doc: &SignedOrg) -> Result<Option<OrgRef>>
         is_root: is_root(node, doc),
         teams,
         recovery: started_recovery(node, doc)?,
-        recovery_key: Some(crate::recovery_key_state::state(node, doc)),
+        recovery_key: Some(crate::recovery_key_state::state(node, doc)?),
     }))
 }
 

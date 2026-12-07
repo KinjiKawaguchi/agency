@@ -22,11 +22,10 @@ pub(crate) fn publish(node: &Node, doc: &SignedOrg) -> Result<()> {
         .map(|team| team.node)
         .filter(|url| url != &me)
         .collect();
-    let previous = doc
-        .body
-        .version
-        .checked_sub(1)
-        .and_then(|version| node.store().load_org_version(&doc.body.org, version));
+    let previous = match doc.body.version.checked_sub(1) {
+        Some(version) => node.store().load_org_version(&doc.body.org, version)?,
+        None => None,
+    };
     if let Some(previous) = previous {
         targets.extend(former_nodes(&previous.body, &doc.body, &me));
     }

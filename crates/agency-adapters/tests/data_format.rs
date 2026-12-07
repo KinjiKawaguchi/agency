@@ -95,7 +95,7 @@ fn a_version_in_units_is_not_written_when_the_format_cannot_be_raised() {
         "the version before stays current"
     );
     assert_eq!(
-        data.load_org_version(org, moved.body.version),
+        data.load_org_version(org, moved.body.version).unwrap(),
         None,
         "and nothing of the move was kept"
     );

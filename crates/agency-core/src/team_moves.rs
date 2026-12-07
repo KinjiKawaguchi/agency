@@ -15,35 +15,43 @@ use agency_proto::Id;
 /// any two of the origins this node has been configured with: it was reached by another one when an earlier version
 /// was made, and a rename of its own origin is no move). `None` when the run reaches back further
 /// than an envelope can be old (every envelope still fresh was made after it), or when a version of the run is
-/// not kept here (nothing can be said, so nothing is refused for it).
+/// not kept here (nothing can be said, so nothing is refused for it). A version this node kept and cannot read is an
+/// error: that is not the same as one it did not keep.
 pub(crate) fn placed_at(
     node: &Node,
     current: &SignedOrg,
     team: &Id,
     now: OffsetDateTime,
-) -> Option<OffsetDateTime> {
+) -> Result<Option<OffsetDateTime>> {
     let org = &current.body.org;
-    let place = current.body.team(team)?.node.clone();
+    let Some(place) = current.body.team(team).map(|one| one.node.clone()) else {
+        return Ok(None);
+    };
     let own = node.own_origins();
     let is_own =
         |origin: &str| home_node_origin(origin).is_some_and(|origin| own.contains(&origin));
     let mut earliest = current.clone();
     loop {
-        let at = clock::parse(&earliest.body.at)?;
+        let Some(at) = clock::parse(&earliest.body.at) else {
+            return Ok(None);
+        };
         if (now - at).whole_seconds() > MAX_AGE_SECONDS {
-            return None;
+            return Ok(None);
         }
         if earliest.body.version <= 1 {
-            return Some(at);
+            return Ok(Some(at));
         }
-        let before = node
+        let Some(before) = node
             .store()
-            .load_org_version(org, earliest.body.version - 1)?;
+            .load_org_version(org, earliest.body.version - 1)?
+        else {
+            return Ok(None);
+        };
         let is_same_place = before.body.team(team).is_some_and(|one| {
             is_same_origin(&one.node, &place) || (is_own(&one.node) && is_own(&place))
         });
         if !is_same_place {
-            return Some(at);
+            return Ok(Some(at));
         }
         earliest = before;
     }
@@ -79,19 +87,32 @@ pub(crate) fn moved_to(
         .then_some(current)
 }
 
-/// Where `doc`'s version of the org places `team`, when the team moved away from this node (see `moved_to`).
-pub(crate) fn moved_away_to(node: &Node, doc: &SignedOrg, team: &Id) -> Option<String> {
-    let place = doc.body.team(team)?;
+/// Where `doc`'s version of the org places `team`, when the team moved away from this node (see `moved_to`). A version
+/// this node kept and cannot read is an error, never the end of the look: it would say the team did not move.
+pub(crate) fn moved_away_to(node: &Node, doc: &SignedOrg, team: &Id) -> Result<Option<String>> {
+    let Some(place) = doc.body.team(team) else {
+        return Ok(None);
+    };
     let current = place.node.as_str();
     let org = &doc.body.org;
     let own = node.own_origins();
     let is_own =
         |origin: &str| home_node_origin(origin).is_some_and(|origin| own.contains(&origin));
+    let unreadable = std::cell::RefCell::new(None);
     let earlier = (1..doc.body.version).rev().map(|version| {
-        let before = node.store().load_org_version(org, version)?;
-        Some(before.body.team(team)?.node.clone())
+        match node.store().load_org_version(org, version) {
+            Ok(before) => Some(before?.body.team(team)?.node.clone()),
+            Err(error) => {
+                unreadable.borrow_mut().get_or_insert(error);
+                None
+            }
+        }
     });
-    moved_to(current, earlier, is_own).map(str::to_owned)
+    let moved = moved_to(current, earlier, is_own).map(str::to_owned);
+    match unreadable.into_inner() {
+        Some(error) => Err(error),
+        None => Ok(moved),
+    }
 }
 
 /// The refusal for a team that moved away from this node, with the origin it moved to in its sentence; said once in
@@ -100,7 +121,7 @@ pub(crate) fn refuse_if_moved_away(node: &Node, org: &Id, team: &Id) -> Result<(
     let Some(doc) = node.store().load_org(org) else {
         return Ok(());
     };
-    let Some(origin) = moved_away_to(node, &doc, team) else {
+    let Some(origin) = moved_away_to(node, &doc, team)? else {
         return Ok(());
     };
     if node.is_first_said_moved(org, team, &origin) {
@@ -119,8 +140,11 @@ pub(crate) fn refuse_if_moved_away(node: &Node, org: &Id, team: &Id) -> Result<(
 impl Node {
     /// Where a team of this node's configuration went, when its org's latest version places it on another node than
     /// this one after it was placed here: this node refuses its decisions, messages and notices (`agency status`).
-    pub fn team_moved_to(&self, org: &Id, team: &Id) -> Option<String> {
-        let doc = self.store().load_org(org)?;
+    /// An error when a version of the org's history is kept and cannot be read.
+    pub fn team_moved_to(&self, org: &Id, team: &Id) -> Result<Option<String>> {
+        let Some(doc) = self.store().load_org(org) else {
+            return Ok(None);
+        };
         moved_away_to(self, &doc, team)
     }
 }
