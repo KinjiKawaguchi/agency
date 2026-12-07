@@ -49,7 +49,9 @@ for ago in $(seq "$days" -1 0); do
 done
 
 # A read of GitHub that ends in a server error (HTTP 5xx) is made again, up to three times in all, GH_RETRY_PAUSE seconds apart (10 by default): the
-# script makes thousands of reads, and one such answer would otherwise end it without the week's list. Any other failure ends it at once, with gh's words.
+# script makes thousands of reads, and one such answer would otherwise end it without the week's list. After the third it returns SERVER_ERRORS, so that
+# the caller can leave out what it could not read; any other failure returns gh's status at once. Either way gh's words are said, with the read they are of.
+SERVER_ERRORS=75
 gh_read() {
   local attempt answer errors status
   errors="$(mktemp)"
@@ -64,9 +66,22 @@ gh_read() {
     fi
     grep -Eq 'HTTP 5[0-9][0-9]' "$errors" || break
   done
-  cat "$errors" >&2
+  echo "reading $1: $(cat "$errors")" >&2
+  if grep -Eq 'HTTP 5[0-9][0-9]' "$errors"; then status=$SERVER_ERRORS; fi
   rm -f "$errors"
   return "$status"
+}
+
+# A run whose jobs or annotations GitHub could not give is left out of the list and named under it, instead of ending the count; the listing of the
+# runs is not, since without it nothing is known.
+# Called in the script's own shell with the status of a read: true when it was read, false when the run is left out; any other failure ends the script.
+unread=""
+was_read() {
+  local status="$1" url="$2"
+  [ "$status" -eq 0 ] && return 0
+  [ "$status" -eq "$SERVER_ERRORS" ] || exit "$status"
+  unread="$unread $url"
+  return 1
 }
 
 rows="$(mktemp)" runs="$(mktemp)" cut=""
@@ -84,10 +99,15 @@ while IFS=$'\t' read -r id branch url total window; do
   [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
   # The jobs that write a flaky report: named for the job of the push's workflow alone before the checks became reusable workflows, `<job of main.yml> / <job>` since,
   # and `<job of pr.yml> / <job>` in a pull request's run. A job in parts (`e2e / browser (2)`) is one of its parts.
-  jobs="$(gh_read "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | test("^(rust|web|e2e)$|^(area-)?(rust / test|web / test|e2e / browser)( \\([^)]*\\))?$")) | .id')"
+  status=0
+  answer="$(gh_read "repos/$repo/actions/runs/$id/jobs" --paginate)" || status=$?
+  was_read "$status" "$url" || continue
+  jobs="$(jq -r '.jobs[] | select(.name | test("^(rust|web|e2e)$|^(area-)?(rust / test|web / test|e2e / browser)( \\([^)]*\\))?$")) | .id' <<<"$answer")"
   for job in $jobs; do
-    gh_read "repos/$repo/check-runs/$job/annotations" --paginate \
-      | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"
+    status=0
+    answer="$(gh_read "repos/$repo/check-runs/$job/annotations" --paginate)" || status=$?
+    was_read "$status" "$url" || continue
+    jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' <<<"$answer" >> "$rows"
   done
 done < "$runs"
 
@@ -109,6 +129,11 @@ trap 'rm -f "$rows" "$runs" "$body"' EXIT
     done
     echo
     echo "Reply to this comment with the pull request that fixes each one."
+  fi
+  if [ -n "$unread" ]; then
+    echo
+    echo "**Runs not read:** GitHub answered a server error three times for these, so a test that was flaky only in them is not in the list:"
+    tr ' ' '\n' <<<"${unread# }" | sort -u | sed 's/^/- /'
   fi
   if [ -n "$cut" ]; then
     echo
