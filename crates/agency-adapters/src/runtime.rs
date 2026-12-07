@@ -206,7 +206,7 @@ pub const MAX_STALE: Duration = Duration::from_secs(60);
 /// What a runtime keeps and shares between calls. `CommandRuntime` holds it in an `Arc` so that a refresh in
 /// the background can own it.
 struct Inner {
-    described: Mutex<HashMap<(Id, Id), Describe>>,
+    described: Descriptions,
     /// The latest definition the node offered for each org, handed to the runtime with its `view` (agency#2834).
     definitions: Mutex<HashMap<Id, Arc<SignedOrg>>>,
     views: Swr<TeamView>,
@@ -279,7 +279,7 @@ fn request(team: &HostedTeam, call: RuntimeCall) -> RuntimeRequest {
 impl CommandRuntime {
     pub fn with_log(log: Log) -> Self {
         let inner = Inner {
-            described: Mutex::default(),
+            described: Descriptions::default(),
             definitions: Mutex::default(),
             views: Swr::new(VIEW_KEPT, MAX_STALE),
             usage: Shared::new(USAGE_KEPT),
@@ -314,6 +314,12 @@ impl CommandRuntime {
     /// How an agent's write is waited for and tried again when the runtime stalls (`StallPolicy::default` unless set).
     pub fn stalling(mut self, policy: StallPolicy) -> Self {
         self.configuring().stall = policy;
+        self
+    }
+
+    /// When each team's runtime is described again (`DescribeAgain::default` unless set).
+    pub fn describing_again(mut self, again: DescribeAgain) -> Self {
+        self.configuring().described.again = again;
         self
     }
 
@@ -419,7 +425,7 @@ impl Inner {
         timeout: Duration,
     ) -> Result<TeamView, RuntimeError> {
         let result = async {
-            self.ensure_described(team).await?;
+            self.ensure_described(team, |_| true).await?;
             let view: TeamView = call_within(
                 &team.runtime,
                 &request(
@@ -450,7 +456,7 @@ impl Inner {
         since: &Timestamp,
         limit: u32,
     ) -> Result<Activity, RuntimeError> {
-        if !self.described(team).await?.supports(ACTIVITY_OP) {
+        if !self.lists_op(team, ACTIVITY_OP).await? {
             return Err(RuntimeError {
                 status: 404,
                 message: "the team runtime does not report activity".into(),
@@ -469,7 +475,9 @@ impl Inner {
     /// since `agency talk-check` asks it once, as it is now.
     async fn run_talk_setup(&self, team: &HostedTeam) -> Result<TalkSetup, RuntimeError> {
         let run = async {
-            let described = self.ensure_described(team).await?;
+            let described = self
+                .ensure_described(team, Describe::takes_messages)
+                .await?;
             let report = if described.supports(TALK_SETTINGS_OP) {
                 Some(call(&team.runtime, &request(team, RuntimeCall::TalkSettings)).await?)
             } else {
@@ -488,7 +496,7 @@ impl Inner {
     /// One run of the team's `tickets` op, if the runtime lists it (404 without running the command
     /// otherwise): checked as the team's own answer and made printable before it is kept.
     async fn run_tickets(&self, team: &HostedTeam) -> Result<Tickets, RuntimeError> {
-        if !self.described(team).await?.supports(TICKETS_OP) {
+        if !self.lists_op(team, TICKETS_OP).await? {
             return Err(RuntimeError {
                 status: 404,
                 message: "the team runtime does not report tickets".into(),
@@ -542,46 +550,6 @@ impl Inner {
             _ => {}
         }
     }
-
-    /// `ensure_described`, noting a failure of it: that ran the team's command. An answer is not noted, since
-    /// it says nothing of the call that follows.
-    async fn described(&self, team: &HostedTeam) -> Result<Describe, RuntimeError> {
-        let result = self.ensure_described(team).await;
-        if result.is_err() {
-            self.observe(team, &result);
-        }
-        result
-    }
-
-    /// Calls `describe` once per team, refuses runtimes that do not speak agency-runtime/1, and
-    /// returns its description.
-    async fn ensure_described(&self, team: &HostedTeam) -> Result<Describe, RuntimeError> {
-        let key = (team.org.clone(), team.team.clone());
-        let known = self
-            .described
-            .lock()
-            .map_err(|_| unavailable("runtime state is poisoned"))?
-            .get(&key)
-            .cloned();
-        if let Some(description) = known {
-            return Ok(description);
-        }
-        let description: Describe =
-            call(&team.runtime, &request(team, RuntimeCall::Describe)).await?;
-        if let Some(releases) = &self.releases {
-            releases.note(&team.org, &team.team, &description);
-        }
-        if !description.speaks(RUNTIME_VERSION) {
-            return Err(unavailable(format!(
-                "the team runtime does not speak {RUNTIME_VERSION}"
-            )));
-        }
-        self.described
-            .lock()
-            .map_err(|_| unavailable("runtime state is poisoned"))?
-            .insert(key, description.clone());
-        Ok(description)
-    }
 }
 
 /// `view` without the requests whose turn is the team's: what every reader but an agent's tools reads, so that an
@@ -633,7 +601,10 @@ fn window_run(inner: &Arc<Inner>, team: &HostedTeam, start: clock::OffsetDateTim
 }
 
 mod agent_ops;
+mod described;
 use agent_ops::Written;
+pub use described::DescribeAgain;
+use described::{listing, Descriptions};
 
 #[async_trait]
 impl TeamRuntime for CommandRuntime {
@@ -676,7 +647,7 @@ impl TeamRuntime for CommandRuntime {
         }
         let started = Instant::now();
         let result = async {
-            self.inner.ensure_described(team).await?;
+            self.inner.ensure_described(team, |_| true).await?;
             let _: Decided = call(
                 &team.runtime,
                 &request(team, RuntimeCall::Decide { decision }),
@@ -697,7 +668,7 @@ impl TeamRuntime for CommandRuntime {
     async fn token_usage(&self, team: &HostedTeam, days: u32) -> Result<TokenUsage, RuntimeError> {
         // Noted where the command ran, not where an answer is read: a kept one is not a run.
         let run = async {
-            if !self.inner.described(team).await?.supports(TOKEN_USAGE_OP) {
+            if !self.inner.lists_op(team, TOKEN_USAGE_OP).await? {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not report token usage".into(),
@@ -717,7 +688,7 @@ impl TeamRuntime for CommandRuntime {
     /// Called only if the runtime listed `members` in `describe`; otherwise 404. Who runs now is not kept: each read
     /// asks the runtime.
     async fn members(&self, team: &HostedTeam) -> Result<RuntimeMembers, RuntimeError> {
-        if !self.inner.described(team).await?.supports(MEMBERS_OP) {
+        if !self.inner.lists_op(team, MEMBERS_OP).await? {
             return Err(RuntimeError {
                 status: 404,
                 message: "the team runtime does not report its members".into(),
@@ -737,12 +708,7 @@ impl TeamRuntime for CommandRuntime {
         utc_offset_minutes: i32,
     ) -> Result<ParticipantMetrics, RuntimeError> {
         let run = async {
-            if !self
-                .inner
-                .described(team)
-                .await?
-                .supports(PARTICIPANT_METRICS_OP)
-            {
+            if !self.inner.lists_op(team, PARTICIPANT_METRICS_OP).await? {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not report participant metrics".into(),
@@ -797,7 +763,7 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<(), RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.described(team).await?.supports(PRIORITIZE_OP) {
+            if !self.inner.lists_op(team, PRIORITIZE_OP).await? {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not take priorities".into(),
@@ -834,7 +800,7 @@ impl TeamRuntime for CommandRuntime {
     ) -> Result<TicketCreated, RuntimeError> {
         let started = Instant::now();
         let result = async {
-            if !self.inner.described(team).await?.supports(CREATE_TICKET_OP) {
+            if !self.inner.lists_op(team, CREATE_TICKET_OP).await? {
                 return Err(RuntimeError {
                     status: 404,
                     message: "the team runtime does not take new tickets".into(),
@@ -1026,7 +992,12 @@ pub const MALFORMED_CONVERSATION: &str = "the team runtime answered a malformed 
 impl CommandRuntime {
     /// Whether the team's runtime takes messages; a 404 that names it when it does not.
     async fn takes_messages(&self, team: &HostedTeam) -> Result<(), RuntimeError> {
-        if self.inner.described(team).await?.takes_messages() {
+        if self
+            .inner
+            .described(team, Describe::takes_messages)
+            .await?
+            .takes_messages()
+        {
             return Ok(());
         }
         Err(RuntimeError {

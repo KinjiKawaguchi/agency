@@ -7,11 +7,13 @@
 //! describe is listed without them, and an attachment that sets a setting or a limit of one is refused, since there is
 //! no spec to check it against.
 mod described;
+mod panels;
 mod readings;
 mod reads;
 mod specs;
 
 pub use described::{describe_all, Descriptions};
+pub use panels::{org_plugins, unit_plugins};
 pub use readings::{LastRead, Readings};
 pub use reads::{read_due, reading, start_due, AttachmentOf, KeptAnswer, Reading};
 pub use specs::fits;
@@ -46,6 +48,13 @@ impl PluginState {
             .chain(is_on.then(|| plugin.clone()))
             .collect();
         Self { on, ..self }
+    }
+
+    /// The attachments of `org` whose plugin is on.
+    fn on_in<'a>(&'a self, org: &'a Id) -> impl Iterator<Item = &'a PluginAttachment> + 'a {
+        self.attachments
+            .iter()
+            .filter(move |one| &one.org == org && self.on.contains(&one.plugin))
     }
 
     /// The state without the attachment of `plugin` to `unit` of `org`.
@@ -313,6 +322,20 @@ mod tests {
             on_broken: vec![],
             every_seconds: DEFAULT_EVERY_SECONDS,
         }
+    }
+
+    #[test]
+    fn the_attachments_on_in_an_org_are_its_own_of_a_plugin_switched_on() {
+        let state = PluginState {
+            on: [id("deps")].into(),
+            attachments: vec![
+                attached("acme", "app", "deps"),
+                attached("beta", "app", "deps"),
+                attached("acme", "app", "uptime"),
+            ],
+        };
+        let shown: Vec<_> = state.on_in(&id("acme")).cloned().collect();
+        assert_eq!(shown, [attached("acme", "app", "deps")]);
     }
 
     #[test]

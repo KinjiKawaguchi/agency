@@ -6,7 +6,8 @@ use crate::change_words::every_change;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{
-    hold_versions, is_root, load, publish, refuse_new_hidden_labels, refuse_new_reserved_ids,
+    hold_versions, is_root, load, publish, refuse_new_hidden_labels, refuse_new_local_origins,
+    refuse_new_reserved_ids,
 };
 use crate::pending_root::{hold, RootChange};
 use crate::ports::UnitMark;
@@ -59,6 +60,8 @@ pub fn mark(node: &Node, org: &Id, doc: SignedOrg) -> Result<RootAnswer> {
     doc.body.validate().map_err(Error::bad_request)?;
     refuse_new_hidden_labels(node, &doc.body)?;
     refuse_new_reserved_ids(node, &doc.body)?;
+    let is_agent = delegation_of(&current.body, &judged.unit).is_some();
+    refuse_new_local_origins(node, Some(&current.body), &doc.body, is_agent)?;
     // A unit's key changes no team's node and no field outside `unitShape`, so this refuses nothing today; it keeps a
     // field added later from reaching a node that does not list it.
     check_before_signing(node, &current.body, &doc.body)?;
@@ -172,6 +175,7 @@ pub(crate) fn held_body(
     held.body.validate().map_err(Error::bad_request)?;
     refuse_new_hidden_labels(node, &held.body)?;
     refuse_new_reserved_ids(node, &held.body)?;
+    refuse_new_local_origins(node, Some(&current.body), &held.body, true)?;
     check_before_signing(node, &current.body, &held.body)?;
     Ok(held.body.clone())
 }

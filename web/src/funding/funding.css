@@ -12,6 +12,6 @@
 .sub-fact.is-amber { color: var(--hold); }
 .sub-verdict { margin: 0; color: var(--ink-2); font-size: 13px; }
 .sub-tag { margin-left: auto; padding: 0 9px; border-radius: var(--radius-control); background: var(--raised); font-size: 12px; font-weight: 650; }
-.sub-tag.tag-ok { background: var(--ok-soft); color: var(--ok); }
-.sub-tag.tag-waste { color: var(--hold); }
-.sub-tag.tag-overrun { background: var(--seal-soft); color: var(--seal); }
+.sub-tag.tag-onPace { background: var(--ok-soft); color: var(--ok); }
+.sub-tag.tag-unused { color: var(--hold); }
+.sub-tag.tag-willRunOut { background: var(--seal-soft); color: var(--seal); }

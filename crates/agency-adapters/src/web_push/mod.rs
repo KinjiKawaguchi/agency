@@ -3,7 +3,7 @@
 //! node sends only where `check_endpoint` allows, never follows a redirect, never connects to an address
 //! that is not on the public internet, and sends no credentials besides the VAPID header.
 mod ece;
-mod network;
+pub(crate) mod network;
 mod vapid;
 
 use crate::public_address::{direct, system_lookup};
