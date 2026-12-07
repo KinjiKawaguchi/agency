@@ -58,6 +58,9 @@ function Group({ group, teamName, selected, onSelect }: { group: StateGroup } & 
 function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamName: ListProps['teamName']; isSelected: boolean; onSelect: (key: string) => void }) {
   const { t } = useI18n()
   const { ticket, project } = task
+  const team = teamName === undefined ? undefined : t.unitTasks.row.team(teamName(task.teams))
+  const person = ticket.assignee ?? t.unitTasks.row.unassigned
+  // A tag is cut before the title is (tasks.css), so each carries its whole text as a title.
   return (
     <li>
       <button type="button" className="ut-row" disabled={task.isProvisional === true} aria-current={isSelected ? 'true' : undefined} onClick={() => onSelect(task.key)}>
@@ -65,14 +68,14 @@ function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamNam
         <span className="ut-ref">{ticket.ref}</span>
         <StateIcon state={ticket.status} />
         <span className="ut-title">{ticket.title}</span>
-        {project === undefined ? null : <span className="ut-tag">{project.title}</span>}
-        {teamName === undefined ? null : <span className="ut-tag">{t.unitTasks.row.team(teamName(task.teams))}</span>}
+        {project === undefined ? null : <span className="ut-tag" title={project.title}>{project.title}</span>}
+        {team === undefined ? null : <span className="ut-tag" title={team}>{team}</span>}
         {ticket.pullRequests.map((pull) => (
           <span key={`${pull.repo}#${pull.number}`} className="ut-tag" title={`${pull.repo}#${pull.number} ${pull.title}`}>
             {t.unitTasks.row.pullRequest(pull.number)}
           </span>
         ))}
-        <span className="ut-tag">{ticket.assignee ?? t.unitTasks.row.unassigned}</span>
+        <span className="ut-tag" title={person}>{person}</span>
       </button>
     </li>
   )

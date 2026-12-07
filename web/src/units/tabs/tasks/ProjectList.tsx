@@ -19,6 +19,8 @@ export function ProjectList({ projects, teamName, selected, onSelect }: { projec
         const { epic } = project
         const title = shortTitle(epic.title)
         const { done, total } = progressOf(epic)
+        const person = epic.assignee ?? t.unitTasks.row.unassigned
+        const team = teamName === undefined ? undefined : t.unitTasks.row.team(teamName(project.teams))
         return (
           <button key={project.key} type="button" className="ut-project ut-row" aria-current={selected === project.key ? 'true' : undefined} onClick={() => onSelect(project.key)}>
             <span className="ut-cell">
@@ -27,8 +29,8 @@ export function ProjectList({ projects, teamName, selected, onSelect }: { projec
             </span>
             <span className="ut-cell">
               <PriorityIcon priority={epic.effectivePriority} />
-              <span className="ut-tag">{epic.assignee ?? t.unitTasks.row.unassigned}</span>
-              {teamName === undefined ? null : <span className="ut-tag">{t.unitTasks.row.team(teamName(project.teams))}</span>}
+              <span className="ut-tag" title={person}>{person}</span>
+              {team === undefined ? null : <span className="ut-tag" title={team}>{team}</span>}
             </span>
             <span className="ut-cell ut-progress">
               <Gauge label={t.unitTasks.progressOf(title)} value={done} end={total} startLabel="0" endLabel={t.unitTasks.progress(fmt.integer(done), fmt.integer(total))} />
