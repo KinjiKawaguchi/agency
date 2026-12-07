@@ -19,16 +19,16 @@ struct NotificationPreferencesTests {
     @Test("every kind starts on, and the push kinds are named as the node names them, in a fixed order")
     func standard() {
         #expect(NotificationPreferences.standard.bannerKinds == Set(EventKind.allCases))
-        #expect(NotificationPreferences.standard.pushEventNames == ["request", "device", "decision", "reply", "teamNode"])
+        #expect(NotificationPreferences.standard.pushEventNames == ["request", "device", "decision", "reply", "teamNode", "unit"])
         #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.decision, .request]).pushEventNames == ["request", "decision"])
         #expect(NotificationPreferences(bannerKinds: [], pushKinds: []).pushEventNames == [])
     }
 
-    @Test("a push kind is the push for the kind of news of the same name, and a reply and a team's node have no banner of their own yet")
+    @Test("a push kind is the push for the kind of news of the same name, and a reply, a team's node and an agent's change of a unit have no banner of their own yet")
     func eventKinds() {
-        let withBanner = PushKind.allCases.filter { $0 != .reply && $0 != .teamNode }
+        let withBanner = PushKind.allCases.filter { $0 != .reply && $0 != .teamNode && $0 != .unit }
         #expect(withBanner.map { $0.eventKind?.name } == withBanner.map(\.rawValue))
-        #expect(PushKind.reply.eventKind == nil && PushKind.teamNode.eventKind == nil)
+        #expect(PushKind.reply.eventKind == nil && PushKind.teamNode.eventKind == nil && PushKind.unit.eventKind == nil)
     }
 
     @Test("a reply is registered only toward a node that lists agentMessages, and the other kinds always")
@@ -39,7 +39,7 @@ struct NotificationPreferencesTests {
         #expect(all.pushEventNames(offeredBy: nil) == ["request", "device", "decision"], "a node that has not said is not sent a kind it may refuse")
         #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.reply]).pushEventNames(offeredBy: About(capabilities: [])) == [])
         #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.request]).pushEventNames(offeredBy: About(capabilities: ["agentMessages"])) == ["request"], "one the owner turned off is not asked for")
-        #expect(PushKind.offered(by: About(capabilities: ["agentMessages", "teamNodeNotices"])) == PushKind.allCases)
+        #expect(PushKind.offered(by: About(capabilities: ["agentMessages", "teamNodeNotices", "unitNotices"])) == PushKind.allCases)
         #expect(PushKind.offered(by: nil) == [.request, .device, .decision])
         #expect(About.Capability.agentMessages.rawValue == "agentMessages")
         #expect(Ja.NotificationSettings.title(of: PushKind.reply) == "エージェントが返信したとき")
@@ -59,6 +59,21 @@ struct NotificationPreferencesTests {
         #expect(Ja.NotificationSettings.title(of: PushKind.teamNode) == "チームのノードが応答しなくなったとき、また応答したとき")
     }
 
+    @Test("an agent's change of a unit is registered only toward a node that lists unitNotices, whatever else it lists, and never toward one that has not said")
+    func unitNoticesOnlyWhereTheNodeSendsThem() {
+        let all = NotificationPreferences.standard
+        #expect(all.pushEventNames(offeredBy: About(capabilities: ["unitNotices"])) == ["request", "device", "decision", "unit"])
+        #expect(all.pushEventNames(offeredBy: About(capabilities: ["agentMessages", "teamNodeNotices", "unitNotices"])) == ["request", "device", "decision", "reply", "teamNode", "unit"])
+        #expect(all.pushEventNames(offeredBy: About(capabilities: ["agentMessages", "teamNodeNotices"])) == ["request", "device", "decision", "reply", "teamNode"], "an older node would refuse the name (400)")
+        #expect(all.pushEventNames(offeredBy: nil) == ["request", "device", "decision"])
+        #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.unit]).pushEventNames(offeredBy: About(capabilities: [])) == [])
+        #expect(NotificationPreferences(bannerKinds: [], pushKinds: [.request]).pushEventNames(offeredBy: About(capabilities: ["unitNotices"])) == ["request"], "one the owner turned off is not asked for")
+        #expect(PushKind.offered(by: About(capabilities: ["unitNotices"])) == [.request, .device, .decision, .unit])
+        #expect(About.Capability.unitNotices.rawValue == "unitNotices")
+        #expect(PushKind.unit.rawValue == "unit", "the node's name for the kind")
+        #expect(Ja.NotificationSettings.title(of: PushKind.unit) == "エージェントが委任された単位を変えたとき")
+    }
+
     @Test("it is written as names, and what is read back is the same")
     func roundTrip() throws {
         let value = NotificationPreferences(bannerKinds: [.request, .blocked], pushKinds: [.device])
@@ -70,7 +85,7 @@ struct NotificationPreferencesTests {
 
     @Test("a name that is not known is dropped, and the others are kept")
     func unknownNames() throws {
-        let text = #"{"banners":["request","teleport"],"pushes":["decision","fax"],"offeredPushes":["request","device","decision","reply","teamNode","fax"]}"#
+        let text = #"{"banners":["request","teleport"],"pushes":["decision","fax"],"offeredPushes":["request","device","decision","reply","teamNode","unit","fax"]}"#
         let value = try JSONDecoder().decode(NotificationPreferences.self, from: Data(text.utf8))
         #expect(value == NotificationPreferences(bannerKinds: [.request], pushKinds: [.decision]))
     }
@@ -78,7 +93,7 @@ struct NotificationPreferencesTests {
     @Test("the push kinds the app offered are written with the choices")
     func writesWhatWasOffered() throws {
         let data = try JSONEncoder().encode(NotificationPreferences(bannerKinds: [], pushKinds: [.request]))
-        #expect(String(decoding: data, as: UTF8.self).contains(#""offeredPushes":["request","device","decision","reply","teamNode"]"#))
+        #expect(String(decoding: data, as: UTF8.self).contains(#""offeredPushes":["request","device","decision","reply","teamNode","unit"]"#))
     }
 
     @Test("a kind the app never offered to this owner is on, and one the owner turned off stays off, after a save and a read")
@@ -86,22 +101,22 @@ struct NotificationPreferencesTests {
         // Written by an app that knew three kinds, with the owner's device switch off.
         let text = #"{"banners":["request"],"pushes":["request","decision"],"offeredPushes":["request","device","decision"]}"#
         let value = try JSONDecoder().decode(NotificationPreferences.self, from: Data(text.utf8))
-        #expect(value.pushKinds == [.request, .decision, .reply, .teamNode], "reply and teamNode were never offered: on; device was turned off: off")
+        #expect(value.pushKinds == [.request, .decision, .reply, .teamNode, .unit], "reply, teamNode and unit were never offered: on; device was turned off: off")
         let again = try JSONDecoder().decode(NotificationPreferences.self, from: JSONEncoder().encode(value))
         #expect(again == value)
         var turnedOff = value
         turnedOff.pushKinds.remove(.teamNode)
-        #expect(try JSONDecoder().decode(NotificationPreferences.self, from: JSONEncoder().encode(turnedOff)).pushKinds == [.request, .decision, .reply], "now that it was offered, off stays off")
+        #expect(try JSONDecoder().decode(NotificationPreferences.self, from: JSONEncoder().encode(turnedOff)).pushKinds == [.request, .decision, .reply, .unit], "now that it was offered, off stays off")
     }
 
-    @Test("a value written before the offered kinds were written has the three kinds of its time: reply and teamNode start on, a switch it holds stays")
+    @Test("a value written before the offered kinds were written has the three kinds of its time: reply, teamNode and unit start on, a switch it holds stays")
     func theFirstFormat() throws {
         let text = #"{"banners":["request","device"],"pushes":["request","decision"]}"#
         let value = try JSONDecoder().decode(NotificationPreferences.self, from: Data(text.utf8))
         #expect(value.bannerKinds == [.request, .device])
-        #expect(value.pushKinds == [.request, .decision, .reply, .teamNode], "device was off in it and stays off")
+        #expect(value.pushKinds == [.request, .decision, .reply, .teamNode, .unit], "device was off in it and stays off")
         let none = try JSONDecoder().decode(NotificationPreferences.self, from: Data(#"{"banners":[],"pushes":[]}"#.utf8))
-        #expect(none.pushKinds == [.reply, .teamNode], "every kind it could name is off")
+        #expect(none.pushKinds == [.reply, .teamNode, .unit], "every kind it could name is off")
     }
 
     @Test("a stored value that is not readable is an error, not 'everything off'")
@@ -129,7 +144,7 @@ struct NotificationPreferencesStoreTests {
         store.setBanner(.blocked, isOn: false)
         store.setPush(.device, isOn: false)
         #expect(store.preferences.bannerKinds == Set(EventKind.allCases).subtracting([.blocked]))
-        #expect(store.preferences.pushKinds == [.request, .decision, .reply, .teamNode])
+        #expect(store.preferences.pushKinds == [.request, .decision, .reply, .teamNode, .unit])
         #expect(storage.load() == store.preferences)
         #expect(storage.saveCount == 2)
         #expect(told.count == 2 && told.last == store.preferences)
