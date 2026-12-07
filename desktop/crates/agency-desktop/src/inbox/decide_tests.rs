@@ -279,14 +279,23 @@ fn ctrl_enter_sends_from_anywhere_in_the_open_request_when_the_primary_could_be_
 }
 
 #[gpui::test]
-fn ctrl_enter_sends_from_the_note_too(cx: &mut TestAppContext) {
+fn ctrl_enter_sends_from_the_note_and_adds_no_line_to_it(cx: &mut TestAppContext) {
     let mut app = start(cx, Words::English, decision("one"));
     can_sign(&mut app);
     open_first(&mut app);
+    focus_note(&mut app);
+    app.visual.simulate_input("why");
+    press(&mut app, "ctrl-enter");
+    assert!(
+        matches!(stage(&mut app), Stage::Reviewing { .. }),
+        "nothing is picked"
+    );
+    assert_eq!(draft(&mut app).text, "why", "the key is no new line");
     app.click("decide-option-2");
     focus_note(&mut app);
-    press(&mut app, "ctrl-enter");
+    press(&mut app, "cmd-enter");
     assert!(matches!(stage(&mut app), Stage::Confirming(_)));
+    assert_eq!(draft(&mut app).text, "why");
 }
 
 #[gpui::test]

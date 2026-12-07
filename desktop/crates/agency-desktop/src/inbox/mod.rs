@@ -2,6 +2,7 @@
 //! the read runs on the background executor and is applied to the current state, never to a captured one.
 mod body;
 mod decide;
+pub(crate) use decide::bind_keys;
 #[cfg(test)]
 mod decide_tests;
 mod element_ids;
@@ -20,6 +21,7 @@ mod rows;
 mod tests;
 mod titles;
 
+use decide::KEY_CONTEXT;
 use decide::Signing;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
@@ -114,14 +116,8 @@ impl InboxView {
         });
         let note = cx.new(|cx| InputState::new(window, cx).multi_line(true).rows(4));
         let note_subscription = cx.subscribe(&note, |this, _, event, cx| {
-            match event {
-                InputEvent::Change => this.write_note(cx),
-                // The note takes Ctrl or Command with Enter for itself (a new line) before any key handler of the
-                // view sees it, and says so here.
-                InputEvent::PressEnter { secondary: true } => {
-                    this.send_primary_by_key(cx);
-                }
-                _ => {}
+            if matches!(event, InputEvent::Change) {
+                this.write_note(cx);
             }
         });
         let focus = cx.focus_handle();
@@ -180,9 +176,8 @@ impl InboxView {
     }
 
     /// The keys of the open request, as the web's desk has them: j opens the next request and k the one before, in
-    /// the list's order; 1 to 9 pick an option; Ctrl or Command with Enter sends. A key with a modifier, or typed
-    /// in the search or the note (where an input method composes), is left alone; the sending key is taken from the
-    /// note too, since it is where the person is when they finish writing.
+    /// the list's order; 1 to 9 pick an option. A key with a modifier, or typed in the search or the note (where an
+    /// input method composes), is left alone. Ctrl or Command with Enter, which sends, is the `SendByKey` action.
     fn step_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
         let modifiers = keystroke.modifiers;
@@ -207,18 +202,6 @@ impl InboxView {
         };
         if let Some(key) = self.inbox.step(step) {
             self.open_item(&key, window, cx);
-            cx.stop_propagation();
-        }
-    }
-
-    /// Ctrl or Command with Enter sends, and is taken before the note, which would take the Enter for itself.
-    fn send_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let keystroke = &event.keystroke;
-        let modifiers = keystroke.modifiers;
-        if keystroke.key == "enter"
-            && (modifiers.control || modifiers.platform)
-            && self.send_primary_by_key(cx)
-        {
             cx.stop_propagation();
         }
     }
@@ -385,8 +368,9 @@ impl Render for InboxView {
         self.keep_focus(is_wide, shows_item, window);
         let page = div()
             .id("inbox")
+            .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
-            .capture_key_down(cx.listener(Self::send_key))
+            .on_action(cx.listener(Self::send_by_key))
             .on_key_down(cx.listener(Self::step_key))
             .size_full()
             .flex()

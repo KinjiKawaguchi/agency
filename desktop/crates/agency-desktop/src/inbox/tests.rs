@@ -213,7 +213,10 @@ impl Harness<'_> {
 }
 
 pub(super) fn start(cx: &mut TestAppContext, words: Words, first: Answer) -> Harness<'_> {
-    cx.update(gpui_component::init);
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        super::bind_keys(cx);
+    });
     let answer = Arc::new(Mutex::new(first));
     let calls = Arc::new(AtomicUsize::new(0));
     let read: Read = {

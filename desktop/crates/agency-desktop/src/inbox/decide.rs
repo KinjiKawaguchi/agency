@@ -7,8 +7,21 @@ use agency_proto::EnvelopeId;
 use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Signer, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
 use desktop_words::integer;
-use gpui::{Div, SharedString, div, prelude::*};
+use gpui::{App, Div, KeyBinding, SharedString, Window, actions, div, prelude::*};
 use gpui_component::{ActiveTheme, Disableable, Sizable, button::*, input::Input};
+
+actions!(inbox, [SendByKey]);
+
+/// The key context of the inbox page, which the note's own context sits inside.
+pub(super) const KEY_CONTEXT: &str = "Inbox";
+
+/// Ctrl or Command with Enter sends the open request's decision, on any platform as the web's does. In the note the
+/// binding is made over the note's own (a new line), so that the key sends and adds no line to what is written.
+pub(crate) fn bind_keys(cx: &mut App) {
+    cx.bind_keys(["ctrl-enter", "cmd-enter"].into_iter().flat_map(|keys| {
+        ["Input", KEY_CONTEXT].map(|context| KeyBinding::new(keys, SendByKey, Some(context)))
+    }));
+}
 
 /// What the app can sign a decision with on this machine.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -285,13 +298,13 @@ impl InboxView {
         cx.notify();
     }
 
-    /// Ctrl or Command with Enter: the primary button's send, when it could be pressed. Whether the key was taken.
-    pub(super) fn send_primary_by_key(&mut self, cx: &mut Context<Self>) -> bool {
+    /// Ctrl or Command with Enter: the primary button's send, when it could be pressed.
+    pub(super) fn send_by_key(&mut self, _: &SendByKey, _: &mut Window, cx: &mut Context<Self>) {
         let Signing::Ready(_) = self.signing else {
-            return false;
+            return;
         };
         let Some(key) = self.inbox.selected().map(|row| row.key.clone()) else {
-            return false;
+            return;
         };
         let is_ready = self
             .decisions
@@ -301,7 +314,6 @@ impl InboxView {
         if is_ready {
             self.send(SendKind::Decide, cx);
         }
-        is_ready
     }
 
     fn request_detail(&self, key: &ItemKey) -> Option<RequestDetail<'_>> {

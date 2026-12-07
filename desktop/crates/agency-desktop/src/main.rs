@@ -40,6 +40,7 @@ fn main() -> ExitCode {
     }
     Application::new().run(move |cx| {
         gpui_component::init(cx);
+        inbox::bind_keys(cx);
         Theme::sync_system_appearance(None, cx);
         if let Mode::Development {
             is_dark: Some(is_dark),
