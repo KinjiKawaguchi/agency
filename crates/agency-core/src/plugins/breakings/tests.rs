@@ -203,6 +203,27 @@ fn a_record_with_a_time_the_clock_cannot_read_is_not_read() {
 }
 
 #[test]
+fn a_claim_is_written_with_the_field_names_of_the_protocol_and_read_back() {
+    let app = rule("app", "outdated");
+    let record = RuleBreakings::default()
+        .observed(&app, RuleState::Broken, &[Action::Request], at(0))
+        .claimed(&app, Action::Request, Some("w1".into()), at(0))
+        .settled(&app, Action::Request, Outcome::Retry, at(0));
+    let text = serde_json::to_string(&record).unwrap();
+    for field in ["\"step\":\"claimed\"", "\"writeId\":\"w1\"", "\"retryAt\""] {
+        assert!(text.contains(field), "{field} in {text}");
+    }
+    assert!(
+        !text.contains("write_id") && !text.contains("retry_at"),
+        "{text}"
+    );
+    assert_eq!(
+        serde_json::from_str::<RuleBreakings>(&text).unwrap(),
+        record
+    );
+}
+
+#[test]
 fn a_claim_is_written_before_the_call_and_counts_at_once() {
     let app = rule("app", "outdated");
     let record = RuleBreakings::default()

@@ -37,7 +37,12 @@ pub struct RuleOf {
 
 /// Where an action of an open breaking is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "step", deny_unknown_fields)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "step",
+    deny_unknown_fields
+)]
 pub enum Step {
     /// Not taken yet: it is taken when it is due and a bound has room.
     Waiting,
