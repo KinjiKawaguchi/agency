@@ -189,6 +189,10 @@ cases = [
     ("ptr-forget", "signin/credentials.rs", "if kept.is_some_and(|(_, account)| account == key.account().as_bytes()) {", "if false {", "forgetting_a_token_forgets_the_pointer_only_when_it_points_at_that_account"),
     ("ptr-valid", "signin/credentials.rs", "TokenKey::new(origin, &account).map_err(|_| StoreError::Failed)?;", "", "a_pointer_that_is_not_an_account_is_not_handed_out_and_a_sandbox_has_none"),
     ("ptr-node", "signin/credentials.rs", "format!(\"agency-desktop-account:{origin}\")", "\"agency-desktop-account:\".to_owned()", "the_account_last_kept_for_a_node_is_found_by_the_node_alone"),
+    ("cancel-check", "signin/loopback.rs", "if cancel.is_cancelled() {", "if false {", "a_cancel_ends_the_wait_at_once_and_closes_the_port"),
+    ("cancel-flag", "signin/loopback.rs", "self.0.store(true, Ordering::SeqCst);", "self.0.store(false, Ordering::SeqCst);", "a_cancel_ends_the_wait_at_once_and_closes_the_port"),
+    ("cancel-before-accept", "signin/loopback.rs", "            if cancel.is_cancelled() {\n                return Err(SignInError::Cancelled);\n            }\n            match self.listener.accept() {", "            match self.listener.accept() {", "a_callback_that_waits_in_the_queue_when_the_sign_in_was_cancelled_is_not_taken"),
+    ("cancel-shared", "signin/loopback.rs", "#[derive(Clone, Debug, Default)]\npub struct Cancel(Arc<AtomicBool>);", "#[derive(Debug, Default)]\npub struct Cancel(Arc<AtomicBool>);\n\nimpl Clone for Cancel {\n    fn clone(&self) -> Self {\n        Self(Arc::new(AtomicBool::new(self.is_cancelled())))\n    }\n}", "a_cancel_ends_the_wait_at_once_and_closes_the_port"),
 ]
 
 

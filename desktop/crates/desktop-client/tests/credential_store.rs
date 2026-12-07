@@ -4,7 +4,7 @@ mod support;
 use desktop_client::{
     ClientIdentity, NodeOrigin, Token,
     signin::{
-        CredentialStore, Credentials, CredentialsError, SignInSettings, StoreError,
+        Cancel, CredentialStore, Credentials, CredentialsError, SignInSettings, StoreError,
         StoredTransport, TokenKey, TokenStore, sign_in,
     },
 };
@@ -215,6 +215,7 @@ fn a_sign_in_keeps_its_token_in_the_platforms_store_and_a_later_read_uses_it() {
         identity: &identity,
         wait: Duration::from_secs(10),
         page: "Done.",
+        cancel: &Cancel::default(),
     };
     let key = sign_in(
         &origin,

@@ -194,6 +194,7 @@ cases = [
     ("signin-port", "signin.rs", "Self::Waiting { port } => words.sign_in_waiting(port),", "Self::Waiting { port: _ } => words.sign_in_waiting(0),", "the_waiting_screen_shows_the_port_and_no_other_state_does"),
     ("signin-name", "signin.rs", "Self::Fresh => \"signin-fresh\",", "Self::Fresh => \"signin-expired\",", "every_state_says_a_sentence_of_its_own_in_each_language_and_has_one_stable_name"),
     ("signin-sentence", "signin.rs", "Self::Expired => words.sign_in_expired().into(),", "Self::Expired => words.sign_in_fresh().into(),", "every_state_says_a_sentence_of_its_own_in_each_language_and_has_one_stable_name"),
+    ("signin-cancel", "signin.rs", "SignInError::Cancelled => Self::Fresh,", "SignInError::Cancelled => Self::Failed(SignInFailure::TimedOut),", "each_way_a_sign_in_ends_is_told_by_its_own_state"),
 ]
 
 
