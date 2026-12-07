@@ -10,7 +10,7 @@ const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, 
   const node = createTestNode({ chart: 'sample', now: NOW, plugins: 'sample', unitPanels: 'sample', ...options })
   return renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node, client: createApiClient((request) => node.handle(request)), enrolled: true })
 }
-const rules = async () => within(await screen.findByRole('region', { name: 'Rules to keep' }, { timeout: 5000 }))
+const rules = async (name = 'Rules to keep') => within(await screen.findByRole('region', { name }, { timeout: 5000 }))
 
 describe('the rules of a unit’s plugins on its 目標 tab', () => {
   it('draw a unit with a plugin and no KPI as rules to keep, not as an empty tab', async () => {
@@ -26,6 +26,39 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
     expect(rule.getByText('Not kept')).toBeInTheDocument()
     expect(rule.getByText(/^Now 2\.4 s/)).toBeInTheDocument()
     expect(rule.getByText(/^Limit 2 s/)).toBeInTheDocument()
+  })
+
+  describe('the items that break a rule', () => {
+    const [own] = sample.unit.panels
+    const withBeyond = (state: string, beyond: unknown) => [{ ...own, rules: [{ ...own?.rules[0], state, beyond }] }]
+    const names = { count: 12, items: ['repo-a', 'repo-b'] }
+
+    it('are named under a broken rule, in the order the plugin gave them, with how many there are in all', async () => {
+      open('app', { unitPanels: withBeyond('broken', names) })
+      const rule = within((await (await rules()).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
+      expect(rule.getByText('Not kept: repo-a, repo-b')).toBeInTheDocument()
+      expect(rule.getByText('12 in all')).toHaveClass('plugin-figure')
+    })
+
+    it('are told in Japanese with the Japanese comma', async () => {
+      open('app', { unitPanels: withBeyond('broken', names) }, 'ja')
+      const rule = within((await (await rules('守る決まり')).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
+      expect(rule.getByText('守れていない: repo-a、repo-b')).toBeInTheDocument()
+      expect(rule.getByText('全部で 12 件')).toBeInTheDocument()
+    })
+
+    it('are not drawn for a rule the node does not say is broken, or when the plugin named none', async () => {
+      open('app', { unitPanels: withBeyond('ok', names) })
+      const kept = within((await (await rules()).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
+      expect(kept.queryByText(/repo-a/)).not.toBeInTheDocument()
+    })
+
+    it('are not drawn when there are no names, however many the count says', async () => {
+      open('app', { unitPanels: withBeyond('broken', { count: 3, items: [] }) })
+      const rule = within((await (await rules()).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
+      expect(rule.getByText('Not kept')).toBeInTheDocument()
+      expect(rule.queryByText(/in all/)).not.toBeInTheDocument()
+    })
   })
 
   it('never draw a rule that was not read as kept, and make up no measure for it', async () => {
