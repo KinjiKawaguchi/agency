@@ -80,3 +80,86 @@ jobs:
         with:
           app: ${{ matrix.app }}
           xcode: '27'
+
+  # The iPhone app and the Mac app started, not only built (agency#1487): each night and by hand, on the image of Xcode 27 and never on a pull request. The built iPhone app must hold its scene
+  # manifest and be linked against the iOS 27 SDK, then it is installed in a simulator of iOS 27, started, and looked at after some seconds: still running, and a picture of its first screen
+  # is kept as an artifact. The Mac app runs on the runner itself, with a picture when the runner lets the screen be read.
+  launch-xcode-27:
+    if: github.event_name == 'schedule' || inputs.runner == 'xcode-27'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-apple-app
+        with:
+          app: ios
+          xcode: '27'
+      - name: Check the built iPhone app
+        run: |
+          app="$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Agency.app"
+          [ -d "$app" ] || { echo "no built iPhone app at $app" >&2; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$app/Info.plist" > /dev/null \
+            || { echo "the built iPhone app has no UIApplicationSceneManifest: an app built with the iOS 27 SDK does not start without it" >&2; exit 1; }
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
+          build=$(vtool -show-build "$app/$executable")
+          echo "$build"
+          grep -Eq 'sdk 27\.' <<< "$build" || { echo "the iPhone app is not linked against an iOS 27 SDK" >&2; exit 1; }
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: Start the iPhone app in a simulator
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
+              if "iOS-27" in runtime:
+                  for device in devices:
+                      # The dual-screen model has two displays, which a picture cannot choose between.
+                      if device["name"].startswith("iPhone") and "Duo" not in device["name"]:
+                          print(device["udid"]); raise SystemExit
+          ')
+          [ -n "$udid" ] || { echo "no iPhone simulator of iOS 27 on this image" >&2; exit 1; }
+          trap 'xcrun simctl shutdown "$udid" || true' EXIT
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl install "$udid" "$APP"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl launch "$udid" "$bundle"
+          sleep 10
+          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/shots/iphone-first-screen.png"
+          running=$(xcrun simctl spawn "$udid" launchctl list | awk -v label="UIKitApplication:$bundle" 'index($3, label) == 1 && $1 ~ /^[0-9]+$/ { print $1 }')
+          [ -n "$running" ] || { echo "the iPhone app is not running ten seconds after it was started" >&2; exit 1; }
+          echo "the iPhone app runs (pid $running)"
+      - uses: ./.github/actions/build-apple-app
+        with:
+          app: mac
+          xcode: '27'
+      - name: Start the Mac app
+        run: |
+          # The Mac app's product is named Agency too (PRODUCT_NAME), in the folder of its configuration.
+          app="$RUNNER_TEMP/derived/Build/Products/Debug/Agency.app"
+          [ -d "$app" ] || { echo "no built Mac app at $app" >&2; exit 1; }
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          "$app/Contents/MacOS/$executable" > "$RUNNER_TEMP/mac-app.log" 2>&1 &
+          pid=$!
+          sleep 10
+          screencapture -x "$RUNNER_TEMP/shots/mac-first-screen.png" || echo "the runner does not let the screen be read: no picture of the Mac app"
+          if kill -0 "$pid" 2> /dev/null; then
+            echo "the Mac app runs (pid $pid)"
+            kill "$pid"
+          else
+            echo "the Mac app is not running ten seconds after it was started" >&2
+            token=$(uuidgen)
+            echo "::stop-commands::$token"
+            tail -n 30 "$RUNNER_TEMP/mac-app.log"
+            echo "::$token::"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: first-screens
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
+          retention-days: 14
