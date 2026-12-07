@@ -15,6 +15,7 @@ extension Ja {
         public static func addMember(label: String, member: String) -> String { "組織のメンバー \(label)（\(member)）の追加" }
         public static func addDevice(label: String, member: String) -> String { "\(member) のブラウザやアプリ「\(label)」の追加" }
         public static func removeDevice(device: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の取り外し" }
+        public static func renameDevice(device: String, label: String, member: String) -> String { "\(member) のブラウザやアプリ \(device) の名前を「\(label)」に変える" }
 
         /// Said on a device's request once this device approved it and the root's node holds the change.
         public static func approvedHere(command: String) -> String {

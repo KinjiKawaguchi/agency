@@ -17,8 +17,7 @@ struct SettingsWiringGuardTests {
 
     /// Lines that have to be in the source, each with why.
     static let required: [(file: String, code: String, why: String)] = [
-        ("Shared/Native/SettingsEntry.swift", "Toggle(isOn: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) }))", "the settings' row is the same value as the checkbox"),
-        ("Shared/Native/SettingsEntry.swift", "Picker(Ja.InboxItem.confirmRow, selection: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) }))", "the settings' row is the same value as the checkbox"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsPages.swift", "SettingsSwitch(isOn: Binding(get: { confirmation.isRequired }, set: { confirmation.set(isRequired: $0) }))", "the settings' row is the same value as the checkbox"),
         ("Shared/Shell/ShellScreen.swift", "confirmation: session.desk.confirmation,", "the settings are given the desk's confirmation"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "let layout = InboxLayout(width: geometry.size.width, isCompact: sizeClass == .compact) if layout.isSplit {", "the settings follow the width and the size class, as the inbox does, never the device"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "SettingsRowView(row: row, value: values.text(of: row), isSelected: row == selected) { open(row) }", "a row says its value from the model and is marked when it is the open one"),
@@ -28,12 +27,12 @@ struct SettingsWiringGuardTests {
         ("Shared/Native/SettingsEntry.swift", ".task { await readSpeed() }", "the node is asked for the speed once the settings open"),
         ("Shared/Native/SettingsEntry.swift", "await nodeSpeed.refresh(days: 1)", "the last day is read for the row without choosing it: the evaluation's period stays the owner's"),
         ("Shared/Native/SettingsEntry.swift", "deviceCount: devices.flatMap { $0.isLoaded ? $0.rows.count : nil }", "the count of devices is said only once the list is read"),
-        ("Shared/Native/SettingsEntry.swift", "Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden)", "the confirmation's screen says what the switch does now"),
+        ("AgencyKit/Sources/AgencyUI/Settings/SettingsPages.swift", "Text(confirmation.isRequired ? Ja.Settings.confirmShown : Ja.Settings.confirmHidden)", "the confirmation's screen says what the switch does now"),
         ("Shared/Shell/ShellScreen.swift", "open: Binding(get: { model.router.settings ?? SettingsOpen() }, set: { model.router.settings = $0 })", "the settings' open row is the router's, so that a banner or a tapped notification opens the devices row"),
         ("Shared/Shell/ShellScreen.swift", "devicesRow: AnyView(DevicesRow(model: model, session: session))", "the devices are a row of the settings, with the app's state of this device's key"),
         ("AgencyKit/Sources/AgencyUI/Settings/SettingsScreen.swift", "NavigationStack(path: Binding(get: { open.stack(in: layout) }, set: { open.follow(stack: $0, in: layout) }))", "the stack of one column is derived from the one open row, so a change of width carries it over"),
         ("Shared/Native/SettingsEntry.swift", "case .devices: devicesRow", "the devices row is the devices' own screen, with its cards and the way to make this device's key again"),
-        ("Shared/Native/SettingsEntry.swift", "Section { SettingsHead(.node) } Section { NodeSubscriptionsSection(store: subscriptions).listRowBackground(Color.clear) } HomeNodeSwitcherSections(", "the home node's page draws the subscriptions the node runs on, between its head and the other nodes (the web's order)"),
+        ("Shared/Native/SettingsEntry.swift", "SettingsHead(.node) NodeSubscriptionsSection(store: subscriptions) HomeNodeSwitcherSections(", "the home node's page draws the subscriptions the node runs on, between its head and the other nodes (the web's order)"),
         ("Shared/Native/SettingsEntry.swift", ".task { await subscriptions.refresh() }", "the node is asked for its subscriptions once the settings open"),
         ("Shared/Shell/ShellScreen.swift", "subscriptions: session.nodeSubscriptions,", "the settings are given the session's store of the home node's subscriptions, which reads the home node"),
         ("Shared/Native/NativeSession.swift", "nodeSubscriptions = NodeSubscriptionsStore(source: client)", "the subscriptions of the settings are read from the home node's own client"),

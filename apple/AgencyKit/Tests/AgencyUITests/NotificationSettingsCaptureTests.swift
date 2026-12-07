@@ -17,12 +17,11 @@ struct NotificationSettingsCaptureTests {
     }
 
     private func sections(offeredBy about: About) -> some View {
-        Form {
+        SettingsPage {
             NotificationSettingsSections(
                 store: NotificationPreferencesStore(storage: Storage()), nodeSendsKinds: true, pushKinds: PushKind.offered(by: about)
             )
         }
-        .formStyle(.grouped)
     }
 
     private func capture<Content: View>(_ name: String, _ content: Content, scheme: ColorScheme) -> NSBitmapImageRep {
