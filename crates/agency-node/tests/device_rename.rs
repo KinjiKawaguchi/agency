@@ -68,7 +68,7 @@ fn signed_change(change: DeviceChange, key: &AccountKey) -> Value {
 
 /// The label the root's copy of the org gives a device of a member.
 fn root_label(alice: &Running, account: &str, device: &AccountKey) -> Option<String> {
-    let doc = alice.node.store().load_org(&id("acme"))?;
+    let doc = alice.node.store().load_org(&id("acme")).unwrap()?;
     let (_, listed) = doc.body.device(&id(account), &device.public().device_id())?;
     Some(listed.label.clone())
 }
@@ -93,7 +93,7 @@ async fn bob_with_two_devices() -> (Running, Running, AccountKey, AccountKey) {
 #[tokio::test]
 async fn a_device_is_renamed_through_the_roots_node_and_only_its_label_changes() {
     let (alice, bob, laptop, phone) = bob_with_two_devices().await;
-    let before = alice.node.store().load_org(&id("acme")).unwrap();
+    let before = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let (status, result) = send(
         &bob,
         "/api/devices/changes",
@@ -109,7 +109,7 @@ async fn a_device_is_renamed_through_the_roots_node_and_only_its_label_changes()
         root_label(&alice, "bob", &phone).as_deref(),
         Some("Kitchen tablet")
     );
-    let after = alice.node.store().load_org(&id("acme")).unwrap();
+    let after = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert_eq!(after.body.version, before.body.version + 1, "one new version");
     let mut expected = before.body.clone();
     let renamed = expected
@@ -134,7 +134,7 @@ async fn a_device_is_renamed_through_the_roots_node_and_only_its_label_changes()
 #[tokio::test]
 async fn a_rename_the_rules_refuse_changes_nothing() {
     let (alice, bob, laptop, phone) = bob_with_two_devices().await;
-    let version = alice.node.store().load_org(&id("acme")).unwrap().body.version;
+    let version = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
     for label in ["", &"x".repeat(81), "tab\there", "zero\u{200b}width", "Browser"] {
         let (status, _) = send(
             &bob,
@@ -160,7 +160,7 @@ async fn a_rename_the_rules_refuse_changes_nothing() {
     .await;
     assert!(status.is_client_error(), "a key nobody lists signs nothing: {status}");
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().body.version,
+        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version,
         version,
         "no version was written"
     );
@@ -172,7 +172,7 @@ async fn a_member_cannot_rename_a_device_of_another_member() {
     let (alice, bob, laptop, _) = bob_with_two_devices().await;
     let alice_cli = AccountKey::generate();
     add_device(&alice.node, "CLI", &alice_cli.public(), None).await.unwrap();
-    let version = alice.node.store().load_org(&id("acme")).unwrap().body.version;
+    let version = alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version;
     // bob's laptop names alice's device, in a change for bob and in one for alice
     for account in ["bob", "alice"] {
         let (status, _) = send(
@@ -184,7 +184,7 @@ async fn a_member_cannot_rename_a_device_of_another_member() {
         assert!(status.is_client_error(), "{account}: {status}");
     }
     assert_eq!(
-        alice.node.store().load_org(&id("acme")).unwrap().body.version,
+        alice.node.store().load_org(&id("acme")).unwrap().unwrap().body.version,
         version
     );
     assert_eq!(root_label(&alice, "alice", &alice_cli).as_deref(), Some("CLI"));
@@ -250,7 +250,7 @@ async fn a_rename_of_a_phone_by_a_browser_waits_for_the_root_and_a_browser_renam
     let held = agency_core::pending_root::waiting(&alice.node).unwrap();
     assert_eq!(held.len(), 1);
     assert!(held[0].what().contains("rename device") && held[0].what().contains("Mine"), "{}", held[0].what());
-    let current = alice.node.store().load_org(&id("acme")).unwrap();
+    let current = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     assert!(
         held[0].named(&current.body).contains(&phone.public().pairing_code()),
         "the prompt names the key it renames by its pairing code: {}",
