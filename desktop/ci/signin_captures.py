@@ -39,10 +39,11 @@ def start_keyring():
 
 
 def same_picture(first, second):
-    """Whether two pictures of the window are the same: the same state drawn twice is."""
-    result = subprocess.run(["compare", "-metric", "AE", str(first), str(second), "null:"],
+    """Whether two pictures of the window show the same state. A button still fading from hovered to plain, or
+    a letter drawn a shade differently, is not another state: only a few pixels may differ."""
+    result = subprocess.run(["compare", "-fuzz", "5%", "-metric", "AE", str(first), str(second), "null:"],
                             capture_output=True, text=True)
-    return result.stderr.split()[0] == "0"
+    return int(float(result.stderr.split()[0])) <= 60
 
 
 class Browser:
