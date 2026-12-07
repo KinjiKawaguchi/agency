@@ -13,6 +13,7 @@ internal class AdmittedOrganizations(
     private val source: Organizations, private val boundary: OrganizationReadBoundary,
 ) : Organizations {
     override val unitTasks get() = boundary.read { source.unitTasks?.let { AdmittedUnitTasks(it, boundary) } }
+    override val projectProgress get() = boundary.read { source.projectProgress?.let { AdmittedProjectProgress(it, boundary) } }
     override val unitStates get() = boundary.read { source.unitStates?.let { AdmittedUnitStates(it, boundary) } }
     override val account get() = boundary.read { source.account }
     override val isGuest get() = boundary.read { source.isGuest }
