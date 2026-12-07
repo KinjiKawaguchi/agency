@@ -2,6 +2,7 @@
   "root.addMember": "組織のメンバー {label}（{member}）の追加",
   "root.addDevice": "{member} のブラウザやアプリ「{label}」の追加",
   "root.removeDevice": "{member} のブラウザやアプリ {device} の取り外し",
+  "root.renameDevice": "{member} のブラウザやアプリ {device} の名前を「{label}」に変える",
   "time.unknown": "時刻は分かりません",
   "explanation.mockBy": "{author} のモック",
   "decided.refusedNoReason": "チームのノードが決定を受け付けませんでした。",
