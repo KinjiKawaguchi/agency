@@ -1,7 +1,7 @@
 //! The root's node writing versions: creating an org, rotating its root key, and amending the definition (the one
 //! place a new version is made, under the versions lock), with the commands that add and move a team.
 use super::load;
-use super::publish::{forget_cancelled_root, forget_removed, publish, tell_removed};
+use super::publish::{forget_cancelled_root, forget_removed, publish};
 use super::sign::{is_root, sign, sign_as};
 use crate::capabilities;
 use crate::error::{Error, ErrorKind, Result};
@@ -155,7 +155,6 @@ pub(crate) fn amend_with_held(
     before_publish(&doc)?;
     publish(node, &doc)?;
     forget_cancelled_root(node, &current, &doc);
-    tell_removed(node, &current.body, &doc)?;
     forget_removed(node, &current.body, &doc.body)?;
     Ok(doc)
 }

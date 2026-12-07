@@ -111,6 +111,7 @@ fn checked(
             message.account
         )));
     };
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if !message.is_fresh(node.now()) {
         return Err(Error::bad_request(refusal::NOT_FRESH));
     }

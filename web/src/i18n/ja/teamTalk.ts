@@ -12,6 +12,6 @@ export const teamTalk: Messages['teamTalk'] = {
   signOn: '署名するには、組織の鍵を持つノードで次を実行してください（あなたの確認を求めます）:',
   copy: 'コピー',
   copied: 'コピーしました。',
-  refused: reason => `変更できませんでした: ${reason}`,
+  notChanged: '変更できませんでした。',
   busy: 'ノードが混み合っています。少しして、もう一度試してください。',
 }

@@ -366,7 +366,7 @@ async fn root_sign_names_the_claim_and_makes_the_seat_a_member_with_the_persons_
         "a held claim's device is a browser key too"
     );
     assert!(
-        guests::admit(&alice.node, DAVE).is_some(),
+        guests::admit(&alice.node, DAVE).unwrap().is_some(),
         "the person signs in as dave"
     );
     let (_, list) = owner(&alice, Method::GET, "/api/claims", None).await;
@@ -397,7 +397,7 @@ async fn a_claim_refused_while_its_confirmation_waited_is_dropped_at_signing() {
         run.dropped
     );
     assert_eq!(version(&alice), before);
-    assert!(guests::admit(&alice.node, DAVE).is_none());
+    assert!(guests::admit(&alice.node, DAVE).unwrap().is_none());
 }
 
 #[tokio::test]
@@ -434,7 +434,7 @@ async fn a_confirmation_held_before_the_claim_ended_is_dropped_at_signing_after_
         run.dropped
     );
     assert_eq!(version(&alice), before);
-    assert!(guests::admit(&alice.node, DAVE).is_none());
+    assert!(guests::admit(&alice.node, DAVE).unwrap().is_none());
 }
 
 #[tokio::test]
@@ -558,7 +558,7 @@ async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() 
         "{:?}",
         run.dropped
     );
-    let guest = guests::admit(&alice.node, DAVE).unwrap();
+    let guest = guests::admit(&alice.node, DAVE).unwrap().unwrap();
     assert_eq!(
         guest.member,
         id("dave"),
@@ -569,4 +569,50 @@ async fn two_claims_for_one_address_signed_in_one_run_make_one_member_with_it() 
         doc.body.member(&id("erin")).is_none(),
         "erin is still a seat"
     );
+}
+
+#[tokio::test]
+async fn a_sign_in_whose_guest_record_cannot_be_read_is_told_to_try_again_and_the_owner_is_not_held() {
+    let (alice, _) = with_guest().await;
+    let (status, about) = call(&alice, Method::GET, "/api/about", CAROL, None, false).await;
+    assert_eq!(status, 200, "{about}");
+    let name = format!("{}.json", agency_proto::digest::sha256_hex(CAROL.as_bytes()));
+    let path = alice.data_dir().join("guests").join(name);
+    std::fs::write(&path, "{ not a record").unwrap();
+
+    let (status, answer) = call(&alice, Method::GET, "/api/about", CAROL, None, false).await;
+
+    assert_eq!(status, 503, "{answer}");
+    let (status, answer) = owner(&alice, Method::GET, "/api/about", None).await;
+    assert_eq!(status, 200, "the owner's sign-in reads no record: {answer}");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not a record");
+}
+
+#[tokio::test]
+async fn a_sign_in_that_may_be_a_claimants_is_told_to_try_again_while_a_link_cannot_be_read() {
+    let alice = with_a_waiting_claim().await;
+    let (status, answer) = call(&alice, Method::GET, "/api/claim", DAVE, None, false).await;
+    assert_eq!(status, 200, "{answer}");
+    let path = alice.data_dir().join("claims").join("broken.json");
+    std::fs::write(&path, "{ not a record").unwrap();
+
+    for email in [DAVE, "mallory@example.com"] {
+        let (status, answer) = call(&alice, Method::GET, "/api/claim", email, None, false).await;
+        assert_eq!(status, 503, "{email}: {answer}");
+    }
+    let (status, answer) = call(&alice, Method::GET, "/api/about", CAROL, None, false).await;
+    assert_eq!(status, 200, "a guest is admitted by its own record: {answer}");
+}
+
+#[tokio::test]
+async fn the_owners_list_of_claims_fails_while_a_link_cannot_be_read_and_is_no_shorter_list() {
+    let alice = with_a_waiting_claim().await;
+    let (status, list) = owner(&alice, Method::GET, "/api/claims", None).await;
+    assert_eq!((status, list["claims"].as_array().map(Vec::len)), (200, Some(1)));
+    std::fs::write(alice.data_dir().join("claims").join("broken.json"), "{ not a record").unwrap();
+
+    let (status, answer) = owner(&alice, Method::GET, "/api/claims", None).await;
+
+    assert_eq!(status, 500, "{answer}");
+    assert!(answer["error"].as_str().unwrap().contains("could not be read"), "{answer}");
 }

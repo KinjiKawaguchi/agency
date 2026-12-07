@@ -95,6 +95,10 @@
     {
       "code": "deviceKeyRevoked",
       "status": 409
+    },
+    {
+      "code": "teamMovedAway",
+      "status": 409
     }
   ]
 }

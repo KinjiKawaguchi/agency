@@ -305,6 +305,7 @@ pub(crate) async fn accept_envelope_for(
             "an envelope from {account} for {org}/{team}, which does not run on this node"
         )));
     };
+    crate::team_moves::refuse_if_moved_away(node, org, team)?;
     if !envelope.is_fresh(node.now()) {
         return Err(
             Error::bad_request("the envelope expired, or its time is too far ahead")
