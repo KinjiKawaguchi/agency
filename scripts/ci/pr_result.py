@@ -35,6 +35,11 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from github_api import Gh  # noqa: E402
 
 # The areas of pick-checks.py that pr.yml judges, and the jobs of each (one for each workflow the area runs). test_pr_result.py holds this table to the
 # jobs of pr.yml.
@@ -203,39 +208,24 @@ def wait_for_earlier_runs(read: Callable[[], list[dict]], own_run_id: str, workf
 
 
 def read_runs(repo: str, sha: str) -> list[dict]:
-    out = subprocess.run(
-        ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100', '--jq', '.workflow_runs[]'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return Gh().pages(f'repos/{repo}/actions/runs?head_sha={sha}&event=pull_request&per_page=100', 'workflow_runs')
 
 
 def read_check_runs(repo: str, sha: str, name: str = 'pr-result') -> list[dict]:
-    out = subprocess.run(
-        ['gh', 'api', '--paginate', f'repos/{repo}/commits/{sha}/check-runs?check_name={name}&filter=all&per_page=100', '--jq', '.check_runs[]'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return Gh().pages(f'repos/{repo}/commits/{sha}/check-runs?check_name={name}&filter=all&per_page=100', 'check_runs')
 
 
 def read_steps(repo: str, check_run: dict) -> list[dict]:
     """The steps of the job a check run of Actions stands for (its id is the job's)."""
-    out = subprocess.run(
-        ['gh', 'api', f'repos/{repo}/actions/jobs/{int(check_run["id"])}', '--jq', '.steps'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    steps = json.loads(out or 'null')
+    job = Gh().get(f'repos/{repo}/actions/jobs/{int(check_run["id"])}')
+    steps = job.get('steps') if isinstance(job, dict) else None
     if not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps):
         raise ValueError('the steps of the job cannot be read')
     return steps
 
 
 def read_jobs(repo: str, run_id: str) -> list[dict]:
-    out = subprocess.run(
-        ['gh', 'api', '--paginate', f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', '--jq', '.jobs[]'],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    return [json.loads(line) for line in out.splitlines() if line.strip()]
+    return Gh().pages(f'repos/{repo}/actions/runs/{run_id}/jobs?per_page=100', 'jobs')
 
 
 def main(argv: list[str]) -> int:
