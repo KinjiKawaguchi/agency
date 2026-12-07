@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 desktop-client = { path = "../desktop-client" }
 desktop-components = { path = "../desktop-components" }
+desktop-decide = { path = "../desktop-decide" }
 desktop-inbox = { path = "../desktop-inbox" }
 desktop-words = { path = "../desktop-words" }
 gpui.workspace = true
