@@ -155,6 +155,11 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/budget")
     }
 
+    /// How far each project of an org moved in the last 24 hours, in the windows the node counted. Owner only (403 for anyone else); a node that does not list `projectProgress` answers 404.
+    public func projectsProgress(org: String) async throws -> ProjectsProgress {
+        try await get("/api/orgs/\(Self.segment(org))/progress/projects")
+    }
+
     /// Asks the org's root key to set the weekly budget of a unit, in whole US dollars. Owner only, on the node that holds the root key: 403 for anyone else, 404 for an org or a unit
     /// the definition does not name, 400 for a budget above the most, 409 with the reason for a state the change cannot take. A node without `unitBudgetChanges` answers 404.
     public func setUnitBudget(org: String, unit: String, weeklyBudgetUsd: Int) async throws -> UnitBudgetChangeAnswer {
