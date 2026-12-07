@@ -17,10 +17,14 @@ pub enum Start {
     Token(TokenKey),
 }
 
-/// The state of the store for `origin`: nothing kept is the invitation; an account whose token is gone is an
+/// The state of the store for `origin`: a store that cannot be used at all is told first, before anything is asked
+/// of it (a machine with no secret store has nothing kept, which is not an unreadable sign-in); nothing kept is the invitation; an account whose token is gone is an
 /// expired sign-in; a store that cannot be used or read is told as such, and a pointer that is not an account is
 /// told as a store that cannot be read.
 pub fn start(store: &dyn TokenStore, origin: &NodeOrigin) -> Start {
+    if let Err(error) = store.check() {
+        return Start::Screen(error.into());
+    }
     let account = match store.account_of(origin) {
         Ok(Some(account)) => account,
         Ok(None) => return Start::Screen(SignInScreen::Fresh),

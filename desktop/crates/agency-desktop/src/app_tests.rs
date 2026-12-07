@@ -80,11 +80,13 @@ fn a_pointer_whose_token_is_gone_starts_at_an_expired_sign_in(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn a_store_that_fails_starts_at_the_unreadable_store_not_the_invitation(cx: &mut TestAppContext) {
+fn a_store_that_cannot_be_reached_starts_at_no_secret_store_not_the_invitation(
+    cx: &mut TestAppContext,
+) {
     let platform = Fake::default();
     *platform.is_failing.borrow_mut() = true;
     let (_, visual) = setup(cx, platform);
-    assert!(until(visual, shows("signin-store-unreadable")));
+    assert!(until(visual, shows("signin-no-store")));
     assert!(visual.debug_bounds("signin-fresh").is_none());
 }
 
