@@ -1,0 +1,205 @@
+//! The bar that keeps deciding in reach while the box is out of view, and the sheet the bar opens: the box over the
+//! page, as the web's `DecideBar` and `DecideSheet`. Under a sheet nothing of the page runs: the mouse reaches only the
+//! sheet, and the keys that move through requests do nothing.
+use super::InboxView;
+use super::decide::{BOX_INDEX, CloseSheetByKey, Signing};
+use desktop_decide::{Deciding, Stage};
+use desktop_inbox::{Primary, RequestDetail};
+use gpui::{Bounds, Div, MouseButton, Window, black, div, prelude::*, px};
+use gpui_component::{ActiveTheme, Disableable, button::*};
+
+/// What is laid over the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Sheet {
+    /// The box to decide, opened from the bar.
+    Decide,
+}
+
+impl InboxView {
+    /// Whether any of the box is in the item's view. A child's bounds are where it was laid out, before the scroll, so
+    /// the scroll's offset moves them to where they are drawn. Before the item has been laid out the box is taken to
+    /// be in view, so that no bar flashes while it is being drawn.
+    pub(super) fn is_box_in_view(&self) -> bool {
+        self.item_scroll
+            .bounds_for_item(BOX_INDEX)
+            .is_none_or(|laid_out| {
+                let drawn = Bounds::new(laid_out.origin + self.item_scroll.offset(), laid_out.size);
+                self.item_scroll.bounds().intersects(&drawn)
+            })
+    }
+
+    /// The bar over the posts: with something to decide with, a button that decides at once and one that opens the
+    /// box to comment; before that, one that opens the box.
+    pub(super) fn decide_bar(
+        &self,
+        detail: &RequestDetail<'_>,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let deciding = self.decisions.get(&detail.row.key)?;
+        let is_held = matches!(deciding.stage(), Stage::Held);
+        if !(is_held || matches!(deciding.stage(), Stage::Reviewing { .. }))
+            || self.sheet.is_some()
+            || self.is_box_in_view()
+        {
+            return None;
+        }
+        let actions = detail.actions(deciding.draft());
+        let can_decide_here = matches!(self.signing, Signing::Ready(_)) && actions.is_primary_ready;
+        let open = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.open_sheet(window, cx);
+        };
+        let buttons = if can_decide_here {
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    Button::new("decide-bar-primary")
+                        .debug_selector(|| "decide-bar-primary".into())
+                        .primary()
+                        .label(self.primary_words(detail, deciding.draft()))
+                        .disabled(is_held)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.send(desktop_decide::SendKind::Decide, cx);
+                        })),
+                )
+                .when(actions.has_comment, |el| {
+                    el.child(
+                        Button::new("decide-bar-comment")
+                            .debug_selector(|| "decide-bar-comment".into())
+                            .label(self.words.bar_comment())
+                            .disabled(is_held)
+                            .on_click(
+                                cx.listener(move |this, _, window, cx| open(this, window, cx)),
+                            ),
+                    )
+                })
+        } else {
+            let label = match (actions.primary, actions.has_comment) {
+                (Primary::Reply, _) => self.words.box_reply(),
+                (_, true) => self.words.bar_decide_or_comment(),
+                (_, false) => self.words.box_decide(),
+            };
+            div().flex().child(
+                Button::new("decide-bar-open")
+                    .debug_selector(|| "decide-bar-open".into())
+                    .primary()
+                    .label(label)
+                    .disabled(is_held)
+                    .on_click(cx.listener(move |this, _, window, cx| open(this, window, cx))),
+            )
+        };
+        Some(
+            buttons
+                .debug_selector(|| "decide-bar".into())
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .p_3()
+                .border_t_1()
+                .border_color(cx.theme().border)
+                .bg(cx.theme().background),
+        )
+    }
+
+    /// The box laid over the page, with the way to close it. None when no sheet is open.
+    pub(super) fn decide_sheet(&self, is_wide: bool, cx: &mut Context<Self>) -> Option<Div> {
+        self.sheet?;
+        let key = self.inbox.selected()?.key.clone();
+        let detail = self.request_detail(&key)?;
+        let deciding = self.decisions.get(&key)?;
+        let card = div()
+            .debug_selector(|| "decide-sheet".into())
+            .key_context("DecideSheet")
+            .occlude()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .w_full()
+            .max_w(px(560.))
+            .max_h_full()
+            .overflow_hidden()
+            .p_4()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().background)
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .child(self.words.bar_sheet())
+                    .child(
+                        Button::new("decide-sheet-close")
+                            .debug_selector(|| "decide-sheet-close".into())
+                            .ghost()
+                            .label(self.words.bar_close())
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                            ),
+                    ),
+            )
+            .child(self.editable(&detail, deciding, cx));
+        Some(
+            div()
+                .debug_selector(|| "decide-sheet-backdrop".into())
+                .absolute()
+                .inset_0()
+                .occlude()
+                .flex()
+                .justify_center()
+                .when(is_wide, |el| el.items_center())
+                .when(!is_wide, |el| el.items_end())
+                .p_4()
+                .bg(black().opacity(0.4))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| this.close_sheet(window, cx)),
+                )
+                .child(card),
+        )
+    }
+
+    /// Escape, bound over the note's own while the sheet is open.
+    pub(super) fn close_sheet_by_key(
+        &mut self,
+        _: &CloseSheetByKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.close_sheet(window, cx);
+    }
+
+    /// Opens the box over the page, with the note ready to be written in.
+    pub(super) fn open_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sheet = Some(Sheet::Decide);
+        let handle = gpui::Focusable::focus_handle(self.note.read(cx), cx);
+        window.focus(&handle);
+        cx.notify();
+    }
+
+    pub(super) fn close_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.sheet.take().is_some() {
+            window.focus(&self.focus);
+            cx.notify();
+        }
+    }
+
+    /// The sheet is open only over a box that is still being written: a box held, sent or gone closes it, and the
+    /// note on the page is what is left to read.
+    pub(super) fn settle_sheet(&mut self) {
+        let is_open = self.sheet.is_some_and(|_| {
+            self.inbox
+                .selected()
+                .and_then(|row| self.decisions.get(&row.key))
+                .is_some_and(|deciding: &Deciding| {
+                    matches!(deciding.stage(), Stage::Reviewing { .. })
+                })
+        });
+        if !is_open {
+            self.sheet = None;
+        }
+    }
+}

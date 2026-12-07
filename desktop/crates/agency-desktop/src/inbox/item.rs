@@ -80,10 +80,17 @@ impl InboxView {
             .child(title.to_owned())
     }
 
-    fn scroller(&self) -> gpui::Stateful<Div> {
+    fn scroller(&self, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
         div()
             .id("inbox-item")
             .track_scroll(&self.item_scroll)
+            // Whether the box is in view comes from where the last frame drew it, so a scroll is drawn twice: once
+            // to move, and once more to tell the bar where the box went.
+            .on_scroll_wheel(cx.listener(|_, _, window, cx| {
+                cx.notify();
+                let view = cx.entity();
+                window.on_next_frame(move |_, cx| view.update(cx, |_, cx| cx.notify()));
+            }))
             .size_full()
             .overflow_y_scroll()
             .flex()
@@ -124,33 +131,40 @@ impl InboxView {
             + usize::from(detail.is_long())
             + shown.len()
             + usize::from(fold.is_some());
-        div().size_full().child(
-            self.scroller()
-                .child(self.request_head(detail, has_back, cx))
-                .children(decide)
-                .when(detail.is_long(), |el| {
-                    el.child(
-                        div().child(
-                            Button::new("inbox-jump-first")
-                                .debug_selector(|| "inbox-jump-first".into())
-                                .ghost()
-                                .label(self.words.jump_to_first())
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.item_scroll.scroll_to_top_of_item(first_index);
-                                    cx.notify();
-                                })),
-                        ),
+        let bar = self.decide_bar(detail, cx);
+        let has_bar = bar.is_some();
+        div()
+            .size_full()
+            .relative()
+            .child(
+                self.scroller(cx)
+                    .when(has_bar, |el| el.pb(px(72.)))
+                    .child(self.request_head(detail, has_back, cx))
+                    .children(decide)
+                    .when(detail.is_long(), |el| {
+                        el.child(
+                            div().child(
+                                Button::new("inbox-jump-first")
+                                    .debug_selector(|| "inbox-jump-first".into())
+                                    .ghost()
+                                    .label(self.words.jump_to_first())
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.item_scroll.scroll_to_top_of_item(first_index);
+                                        cx.notify();
+                                    })),
+                            ),
+                        )
+                    })
+                    .children(
+                        shown
+                            .iter()
+                            .enumerate()
+                            .map(|(index, post)| self.post(index, post, cx)),
                     )
-                })
-                .children(
-                    shown
-                        .iter()
-                        .enumerate()
-                        .map(|(index, post)| self.post(index, post, cx)),
-                )
-                .children(fold.map(|button| div().child(button)))
-                .child(self.first_post(detail, cx)),
-        )
+                    .children(fold.map(|button| div().child(button)))
+                    .child(self.first_post(detail, cx)),
+            )
+            .children(bar)
     }
 
     fn request_head(
@@ -326,7 +340,7 @@ impl InboxView {
     /// A change held for the root key's signature: it is signed at the root key's node, with the app's command.
     fn change(&self, detail: &ChangeDetail<'_>, has_back: bool, cx: &mut Context<Self>) -> Div {
         div().size_full().child(
-            self.scroller()
+            self.scroller(cx)
                 .child(
                     div()
                         .flex()
