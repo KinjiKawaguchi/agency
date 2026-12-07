@@ -229,7 +229,7 @@ struct TalkSnapshotTests {
         #expect(height(with, width: 720, name: "with") == height(without, width: 720, name: "without"), "wide: the note is on the head line and adds no line")
         let lineOfACaption: CGFloat = 12
         #expect(height(with, width: 300, name: "with") - height(without, width: 300, name: "without") >= lineOfACaption, "narrow: the note takes a line of its own under the head")
-        #expect(with.thread.filter { if case .item(.reply(_, _, _, _, true)) = $0.content { true } else { false } }.map(\.id) == ["r-3"], "only the reply the node says was written again")
+        #expect(with.thread.filter { if case .item(.reply(let reply)) = $0.content { reply.isWrittenAgain } else { false } }.map(\.id) == ["r-3"], "only the reply the node says was written again")
     }
 
     /// A conversation of `pairs` messages each answered, a day apart, so that the thread is longer than the eight entries that show at first.

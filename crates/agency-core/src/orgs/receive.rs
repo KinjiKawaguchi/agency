@@ -16,6 +16,23 @@ use agency_proto::org::{
 };
 use agency_proto::{Id, Kind};
 
+/// Until when a node still takes the invite code of a definition read from the query string (`?code=`). A joiner of
+/// this release sends it in the `x-agency-invite-code` header, so that no URL a proxy or a log keeps holds it; the
+/// older joiners, whose link is good for 7 days, send the query. After this date the query is not read.
+pub const INVITE_CODE_IN_QUERY_UNTIL: &str = "2027-02-01T00:00:00Z";
+
+/// The invite code of a definition read: the header's, or else the query's while `INVITE_CODE_IN_QUERY_UNTIL` has not
+/// passed.
+pub fn definition_code<'a>(
+    node: &Node,
+    header: Option<&'a str>,
+    query: Option<&'a str>,
+) -> Option<&'a str> {
+    let is_query_taken =
+        clock::parse(INVITE_CODE_IN_QUERY_UNTIL).is_some_and(|until| node.now() < until);
+    header.or_else(|| query.filter(|_| is_query_taken))
+}
+
 /// The org definition for a member's signed read, or for anyone with an open invite code.
 pub fn read_definition(
     node: &Node,
@@ -95,15 +112,18 @@ pub async fn receive(node: &Node, doc: SignedOrg) -> Result<()> {
 
 /// When a recovery started by `start` takes effect on this node: `RECOVERY_WAIT_SECONDS` after this
 /// node took the start, by its own clock.
-pub fn recovery_takes_effect(node: &Node, start: &SignedOrg) -> Option<OffsetDateTime> {
+/// None when this node noted no start; an error when the note is there and cannot be read.
+pub fn recovery_takes_effect(node: &Node, start: &SignedOrg) -> Result<Option<OffsetDateTime>> {
     let org = &start.body.org;
-    let took = node.store().recovery_started(org, start.body.version)?;
-    Some(clock::parse(&took)? + Duration::seconds(RECOVERY_WAIT_SECONDS))
+    let Some(took) = node.store().recovery_started(org, start.body.version)? else {
+        return Ok(None);
+    };
+    Ok(clock::parse(&took).map(|at| at + Duration::seconds(RECOVERY_WAIT_SECONDS)))
 }
 
 pub(super) fn refuse_an_early_finish(node: &Node, start: &SignedOrg) -> Result<()> {
     let org = &start.body.org;
-    match recovery_takes_effect(node, start) {
+    match recovery_takes_effect(node, start)? {
         Some(at) if at <= node.now() => Ok(()),
         Some(at) => Err(Error::new(
             ErrorKind::Conflict,

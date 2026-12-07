@@ -71,7 +71,8 @@ pub fn device_change_key<'a>(
 }
 
 /// Checks a signed device change against the current definition: its org and person, who signed it,
-/// that it is fresh, and that the result is a well-formed definition. Returns the changed definition's
+/// that it is fresh, that an added device's id is its key's pairing code, and that the result is a well-formed
+/// definition. Returns the changed definition's
 /// contents; the root node makes it the next version.
 pub fn check_device_change(
     current: &OrgDefinition,
@@ -92,9 +93,22 @@ pub fn check_device_change(
     if !is_fresh_at(change.at.as_str(), now) {
         return Err("the device change is too old or too far ahead".into());
     }
+    if !names_its_key(&change.op) {
+        return Err("the added device's id is not its key's pairing code".into());
+    }
     let changed = apply(current, change)?;
     changed.validate()?;
     Ok(changed)
+}
+
+/// Whether an add names its device by its key's pairing code (`PublicKey::device_id`), as the person compares it. Only
+/// a new change is checked: a version already signed that lists a device under another id stays valid, and that device
+/// can still be removed.
+fn names_its_key(op: &DeviceOp) -> bool {
+    match op {
+        DeviceOp::Add { device } => device.id == device.public_key.device_id(),
+        DeviceOp::Remove { .. } => true,
+    }
 }
 
 /// Where the key that signed a device change is kept: the account key (a file, for a person's first device) or the

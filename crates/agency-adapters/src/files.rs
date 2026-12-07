@@ -7,7 +7,6 @@ use agency_core::clients_seen::ClientsSeen;
 use agency_core::config::NodeConfig;
 use agency_core::data_format::{is_unknown_setting, unknown_setting};
 use agency_core::decisions::DecisionRecord;
-use agency_core::devices::DeviceRequestRecord;
 use agency_core::guests::Guest;
 use agency_core::invites::InviteRecord;
 use agency_core::outbox::Parcel;
@@ -15,9 +14,8 @@ use agency_core::peer_about::PeerAbout;
 use agency_core::pending_root::{PendingRootChange, WaitingJoin};
 use agency_core::ports::{
     AboutStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore, ConfigStore,
-    DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore, OrgStore, OutboxStore,
-    OutcomeStore, OwnOriginStore, PendingRootStore, PushStore, ReplicaStore, ShipLedger,
-    ShipRecord,
+    DecisionLogStore, GuestStore, InviteStore, OrgStore, OutboxStore, OutcomeStore, OwnOriginStore,
+    PendingRootStore, PushStore, ReplicaStore, ShipLedger, ShipRecord,
 };
 use agency_core::push_retries::Retry;
 use agency_core::views::Replica;
@@ -160,7 +158,7 @@ impl DataDir {
         Ok(key)
     }
 
-    fn dir(&self, name: &str) -> PathBuf {
+    pub(crate) fn dir(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 
@@ -249,6 +247,14 @@ impl DataDir {
         Ok(read_one_strict(&self.applied_path())?.unwrap_or_default())
     }
 
+    /// The units whose keys are suspended, by org: none when the file is not there, an error when it cannot be read.
+    fn suspended_unit_keys_of_all(&self) -> Result<std::collections::BTreeMap<Id, Vec<Id>>> {
+        Ok(
+            crate::strict_read::read_one_strict(&self.0.join("suspended-unit-keys.json"))?
+                .unwrap_or_default(),
+        )
+    }
+
     fn prioritized_path(&self) -> PathBuf {
         self.0.join("prioritized.json")
     }
@@ -324,14 +330,14 @@ impl OrgStore for DataDir {
         crate::org_versions::lock(&self.dir("orgs"), org, wait)
     }
 
-    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id> {
-        let all: std::collections::BTreeMap<Id, Vec<Id>> =
-            read_json(&self.0.join("suspended-unit-keys.json")).unwrap_or_default();
-        all.get(org).cloned().unwrap_or_default()
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>> {
+        let all = self.suspended_unit_keys_of_all()?;
+        Ok(all.get(org).cloned().unwrap_or_default())
     }
 
-    fn unit_marks(&self, org: &Id) -> Vec<agency_core::ports::UnitMark> {
-        read_json(&self.dir("orgs").join(format!("{org}.unit-marks.json"))).unwrap_or_default()
+    fn unit_marks(&self, org: &Id) -> Result<Vec<agency_core::ports::UnitMark>> {
+        let path = self.dir("orgs").join(format!("{org}.unit-marks.json"));
+        Ok(crate::strict_read::read_one_strict(&path)?.unwrap_or_default())
     }
 
     fn add_unit_mark(
@@ -346,8 +352,11 @@ impl OrgStore for DataDir {
                 .zip(since)
                 .is_none_or(|(at, since)| at >= since)
         };
-        let mut marks: Vec<agency_core::ports::UnitMark> =
-            self.unit_marks(org).into_iter().filter(is_recent).collect();
+        let mut marks: Vec<agency_core::ports::UnitMark> = self
+            .unit_marks(org)?
+            .into_iter()
+            .filter(is_recent)
+            .collect();
         marks.push(mark.clone());
         write_json(
             &self.dir("orgs").join(format!("{org}.unit-marks.json")),
@@ -357,7 +366,7 @@ impl OrgStore for DataDir {
 
     fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
         let path = self.0.join("suspended-unit-keys.json");
-        let mut all: std::collections::BTreeMap<Id, Vec<Id>> = read_json(&path).unwrap_or_default();
+        let mut all = self.suspended_unit_keys_of_all()?;
         let units = all.entry(org.clone()).or_default();
         units.retain(|one| one != unit);
         if is_suspended {
@@ -377,8 +386,8 @@ impl OrgStore for DataDir {
         write_json(&self.recovery_start_path(org, version), at)
     }
 
-    fn recovery_started(&self, org: &Id, version: u64) -> Option<String> {
-        read_json(&self.recovery_start_path(org, version))
+    fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>> {
+        crate::strict_read::read_one_strict(&self.recovery_start_path(org, version))
     }
 }
 
@@ -514,6 +523,12 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
+        let mut applied = self.applied()?;
+        applied.remove(id.as_str());
+        write_json(&self.applied_path(), &applied)
+    }
+
     fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>> {
         Ok(self
             .prioritized()?
@@ -565,6 +580,10 @@ impl OutboxStore for DataDir {
 
     fn refused_parcels(&self) -> Result<Vec<Parcel>> {
         crate::strict_read::read_all_strict(&self.dir("refused"), |_| true)
+    }
+
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()> {
+        self.prune_refused_parcels(keep_days, now)
     }
 }
 
@@ -765,23 +784,6 @@ impl ShipLedger for DataDir {
         let path = self.ships_path(org);
         let line = serde_json::to_string(record).map_err(|error| io_error(&path, error))?;
         self.append_private_line(&path, &line)
-    }
-}
-
-impl DeviceRequestStore for DataDir {
-    fn device_requests(&self) -> Vec<DeviceRequestRecord> {
-        read_json(&self.0.join("device-requests.json")).unwrap_or_default()
-    }
-
-    fn save_device_requests(&self, requests: &[DeviceRequestRecord]) -> Result<()> {
-        write_json(&self.0.join("device-requests.json"), requests)
-    }
-
-    fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>> {
-        // Not `device-requests.json` itself, which is replaced by a rename: a lock is of the file it was taken on.
-        let path = self.0.join("device-requests.lock");
-        fs::create_dir_all(&self.0).map_err(|error| io_error(&self.0, error))?;
-        crate::org_versions::lock_file(&path, "device-requests.json", wait)
     }
 }
 

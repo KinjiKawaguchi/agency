@@ -60,7 +60,7 @@ async fn a_take_back_returns_the_reach_to_a_version_and_suspends_the_key_in_the_
     assert_eq!(doc.body.version, before + 3);
     assert_eq!(doc.unit, None, "the root key signed it");
     assert_eq!(agent_ids(&alice), ["scout"]);
-    assert_eq!(alice.node.store().suspended_unit_keys(&acme()), [id("dev")]);
+    assert_eq!(alice.node.store().suspended_unit_keys(&acme()).unwrap(), [id("dev")]);
 }
 
 #[tokio::test]
@@ -104,7 +104,7 @@ async fn a_reach_that_is_as_it_was_signs_no_version_and_the_key_is_suspended_all
     let nothing = take_back(&alice.node, &acme(), &id("dev"), plan).unwrap();
     assert!(nothing.doc.is_none());
     assert_eq!(current(&alice).body.version, newest);
-    assert_eq!(alice.node.store().suspended_unit_keys(&acme()), [id("dev")]);
+    assert_eq!(alice.node.store().suspended_unit_keys(&acme()).unwrap(), [id("dev")]);
 }
 
 fn plan_of_nothing(alice: &Running, version: u64) -> agency_core::unit_take_back::TakeBackPlan {
@@ -137,4 +137,21 @@ async fn only_the_roots_node_takes_back() {
     let (_alice, bob) = delegated(5, 0).await;
     let error = plan(&bob.node, &acme(), &id("dev"), Some(1)).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden);
+}
+
+#[tokio::test]
+async fn a_take_back_does_nothing_while_the_suspended_keys_cannot_be_read() {
+    let (alice, bob) = delegated(5, 0).await;
+    let before = current(&alice).body.version;
+    hired(&bob, "w1").await;
+    let p = plan(&alice.node, &acme(), &id("dev"), Some(before)).unwrap();
+    let path = alice.data_dir().join("suspended-unit-keys.json");
+    std::fs::write(&path, "{ not a record").unwrap();
+    let newest = current(&alice).body.version;
+
+    let error = take_back(&alice.node, &acme(), &id("dev"), p).unwrap_err();
+
+    assert!(error.message.contains("could not be read"), "{error:?}");
+    assert_eq!(current(&alice).body.version, newest, "no version was signed");
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "{ not a record");
 }

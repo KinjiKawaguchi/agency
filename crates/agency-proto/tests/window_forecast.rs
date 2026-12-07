@@ -33,3 +33,20 @@ fn a_forecast_is_written_as_the_protocol_names_it() {
         assert_eq!(serde_json::to_value(status).unwrap(), json!(name));
     }
 }
+
+#[test]
+fn has_pace_is_written_by_that_name_and_left_out_when_the_node_does_not_say() {
+    let said: WindowForecast = serde_json::from_value(json!({
+        "projectedAtReset": 84, "hasPace": true, "status": "unused"
+    }))
+    .unwrap();
+    assert_eq!(said.has_pace, Some(true));
+    assert_eq!(serde_json::to_value(&said).unwrap()["hasPace"], json!(true));
+    let silent: WindowForecast =
+        serde_json::from_value(json!({ "projectedAtReset": 84, "status": "unused" })).unwrap();
+    assert_eq!(silent.has_pace, None);
+    assert!(serde_json::to_value(&silent)
+        .unwrap()
+        .get("hasPace")
+        .is_none());
+}

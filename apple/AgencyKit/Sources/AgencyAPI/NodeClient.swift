@@ -155,6 +155,21 @@ public actor NodeClient {
         try await get("/api/orgs/\(Self.segment(org))/budget")
     }
 
+    /// Asks the org's root key to set the weekly budget of a unit, in whole US dollars. Owner only, on the node that holds the root key: 403 for anyone else, 404 for an org or a unit
+    /// the definition does not name, 400 for a budget above the most, 409 with the reason for a state the change cannot take. A node without `unitBudgetChanges` answers 404.
+    public func setUnitBudget(org: String, unit: String, weeklyBudgetUsd: Int) async throws -> UnitBudgetChangeAnswer {
+        let body = Data(try CanonicalJSON.encode(.object([.init("weeklyBudgetUsd", .integer(weeklyBudgetUsd))])).utf8)
+        let answer: UnitBudgetChangeAnswer = try await write("POST", "/api/orgs/\(Self.segment(org))/units/\(Self.segment(unit))/budget", body: body)
+        return try answer.checked(org: org, unit: unit)
+    }
+
+    /// Asks the org's root key to take the weekly budget of a unit away. Refused as `setUnitBudget` is.
+    public func clearUnitBudget(org: String, unit: String) async throws -> UnitBudgetChangeAnswer {
+        let body = Data(try CanonicalJSON.encode(.object([])).utf8)
+        let answer: UnitBudgetChangeAnswer = try await write("POST", "/api/orgs/\(Self.segment(org))/units/\(Self.segment(unit))/budget/clear", body: body)
+        return try answer.checked(org: org, unit: unit)
+    }
+
     /// The funding of every node the account works on, the home node first. Owner only: 403 for anyone else; a node without it answers 404.
     public func fundingOverview() async throws -> FundingOverview {
         try await get("/api/funding")

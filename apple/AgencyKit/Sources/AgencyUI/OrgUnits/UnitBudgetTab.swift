@@ -10,6 +10,7 @@ struct UnitBudgetTab: View {
     let budgets: UnitBudgetsStore
     let spend: TeamSpendStore
     let funding: OrgFundingStore
+    let change: UnitBudgetChangeStore
     let org: String
     let unit: String
     let tree: UnitTree
@@ -32,6 +33,7 @@ struct UnitBudgetTab: View {
         }
         .polling {
             await budgets.refresh(org: org)
+            await change.refresh(org: org)
             await spend.refresh(org: org, unit: unit, teams: teams)
             await funding.refresh(org: org)
         }
@@ -44,7 +46,9 @@ struct UnitBudgetTab: View {
             region(Ja.UnitBudget.weekly) {
                 switch budgets.body(of: unit, in: org) {
                 case .loading: UnitBudgetLoading()
-                case .weekly(let weekly): UnitWeeklyView(weekly: weekly)
+                case .weekly(let weekly):
+                    UnitWeeklyView(weekly: weekly)
+                    UnitBudgetChangeControls(change: change, budgets: budgets, org: org, unit: unit, tree: tree)
                 case .failed(let reason): FailedRegion(what: Ja.UnitBudget.weekly, why: reason) { Task { await budgets.refresh(org: org) } }
                 case .signInEnded: signInEnded
                 }

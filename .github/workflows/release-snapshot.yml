@@ -8,9 +8,9 @@ name: release-snapshot
 # snapshot. The data is made by throwaway nodes of the tag (scripts/release/snapshot-data.sh): test keys of an org that
 # exists nowhere else, and nothing of a real node.
 #
-# This workflow writes a branch, so it must not listen to merge_group. A pull request opened with the workflow's own token
-# starts no checks, so a job of its own runs pr.yml on the branch (workflow_dispatch, which a run of this token does start); if that
-# fails, a person closes the pull request and reopens it, as for the release pull request.
+# This workflow writes a branch, so it must not listen to merge_group. The runs of pr.yml that a pull request opened with the workflow's own
+# token gets are held for approval, so a job of its own approves the one for the branch's head; if that fails, a person closes the pull
+# request and reopens it, as for the release pull request.
 on:
   workflow_dispatch:
     inputs:
@@ -60,9 +60,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: ./.github/actions/setup-rust
         with:
-          toolchain: stable
+          cache: 'false'
       - name: Keep the data of the release
         run: scripts/release/snapshot-data.sh "$TAG"
       # The token goes to the one push inside the script, as a header, and to gh; the checkout above left it out of .git/config.
@@ -73,9 +73,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: scripts/release/open-snapshot-pr.sh "$TAG"
 
-  # The pull request that the job above opens with the workflow's own token starts no checks; a run of pr.yml that this token dispatches does,
-  # and its checks report on the branch's head, which is the pull request's head. A job of its own with that one scope: the job that writes
-  # code to the repository never starts workflows, and this one has no checkout and no other scope.
+  # The pull request that the job above opens with the workflow's own token gets runs of pr.yml (the pull_request event, by github-actions[bot]) that are
+  # held for approval (conclusion action_required, no jobs, so they cost nothing). Only the checks of those runs belong to the pull request, which is what the
+  # ruleset's required check counts: a run of pr.yml dispatched on the branch reports on the same commit but is not the pull request's, so the pull request
+  # stayed blocked with its pr-result green (agency#3115). So this job approves the held run of pr.yml for the branch's newest commit, as the `checks` job of
+  # release-please.yml does for a release pull request. It has no checkout and no other scope (the job that writes code to the repository never approves
+  # a run, and this one runs none of it): actions: write approves, contents: read names the branch's newest commit. It approves only a run of pr.yml, of
+  # the pull_request event, of this repository, for the commit the branch has now, on a branch of a snapshot.
   checks:
     needs: snapshot
     if: needs.snapshot.outputs.branch != ''
@@ -83,23 +87,38 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BRANCH: ${{ needs.snapshot.outputs.branch }}
     steps:
-      - name: Run pr.yml on the snapshot branch
+      - name: Approve the held pr.yml run of the snapshot pull request
         run: |
           printf '%s' "$BRANCH" | grep -qE '^test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$BRANCH is not the branch of a snapshot" >&2; exit 1; }
-          failed=0
-          for workflow in pr.yml; do
-            if [ "$(gh run list --workflow "$workflow" --branch "$BRANCH" --event workflow_dispatch --limit 1 --json databaseId --jq length)" != 0 ]; then
-              echo "$workflow has run on $BRANCH already"
-              continue
-            fi
-            gh workflow run "$workflow" --ref "refs/heads/$BRANCH" || {
-              echo "::error::$workflow could not be run on $BRANCH: the pull request has no checks. Close it and reopen it to start them." >&2
-              failed=1
-            }
+          sha="$(gh api "repos/$GH_REPO/git/ref/heads/$BRANCH" --jq .object.sha)" || { echo "could not read the newest commit of $BRANCH" >&2; exit 1; }
+          # The newest run of pr.yml for the commit, of the pull_request event, from this repository: "<id> <status> <conclusion>", or nothing yet.
+          newest_run() {
+            # The query narrows the answer, and the answer is checked too: GitHub ignores a parameter it does not know.
+            gh api "repos/$GH_REPO/actions/workflows/pr.yml/runs?branch=$BRANCH&event=pull_request&head_sha=$sha" \
+              | jq -r --arg sha "$sha" '[.workflow_runs[] | select(.head_repository.full_name == env.GH_REPO and .event == "pull_request" and .head_sha == $sha)] | sort_by(.created_at) | last // empty | "\(.id) \(.status) \(.conclusion)"'
+          }
+          # The run of that commit is made within seconds of the push; wait for it.
+          run=""
+          for _ in $(seq 1 24); do
+            run="$(newest_run)" || run=""
+            [ -n "$run" ] && break
+            sleep "${POLL_SECONDS:-5}"
           done
-          exit "$failed"
+          read -r run_id run_status run_conclusion <<< "$run"
+          if [ -z "$run_id" ]; then
+            echo "::error::pr.yml has no pull_request run for $sha of $BRANCH: the pull request has no checks. Close it and reopen it to start them." >&2
+            exit 1
+          elif [ "$run_conclusion" != action_required ]; then
+            echo "the pr.yml run $run_id of $BRANCH is $run_status ($run_conclusion): nothing to approve"
+          elif gh api -X POST "repos/$GH_REPO/actions/runs/$run_id/approve" > /dev/null; then
+            echo "approved the pr.yml run $run_id of $BRANCH"
+          else
+            echo "::error::could not approve the pr.yml run $run_id of $BRANCH: the pull request has no checks. Close it and reopen it to start them." >&2
+            exit 1
+          fi

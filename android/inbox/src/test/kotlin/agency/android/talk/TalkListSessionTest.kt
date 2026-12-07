@@ -1,6 +1,7 @@
 package agency.android.talk
 
 import agency.android.client.node.*
+import agency.android.client.reading.Reading
 import agency.android.client.talk.*
 import kotlinx.coroutines.*
 import org.junit.Assert.*
@@ -29,31 +30,47 @@ class TalkListSessionTest {
         yield(); source.answer(base.copy(agents = listOf(alice, other))); yield()
         session.changeQuery("reply"); yield(); source.answer(base); yield()
         session.marked(alice.key, 9)
-        assertEquals(listOf(9L, 6L), session.state.value.base!!.agents.map { it.unread })
-        assertEquals(9L, session.state.value.answer!!.agents.single().unread)
+        assertEquals(listOf(9L, 6L), session.state.value.base.rows!!.agents.map { it.unread })
+        assertEquals(9L, session.state.value.answer.rows!!.agents.single().unread)
         session.close(); session.marked(alice.key, 0)
-        assertNull(session.state.value.base); assertNull(session.state.value.answer)
+        assertEquals(Reading.Loading, session.state.value.base); assertEquals(Reading.Loading, session.state.value.answer)
         val unsupported = session(source, this)
         yield(); source.answer(base); yield(); unsupported.marked(alice.key, 0)
-        assertEquals(3L, unsupported.state.value.answer!!.agents.single().unread)
+        assertEquals(3L, unsupported.state.value.answer.rows!!.agents.single().unread)
         unsupported.close()
     }
 
     @Test fun `initial read has no stand-in answer and unavailable clients send nothing`() = runBlocking {
         val source = Source()
         val session = session(source, this)
-        assertNull(session.state.value.answer)
-        assertTrue(session.state.value.reading)
+        assertEquals(Reading.Loading, session.state.value.answer)
+        assertNotNull(session.state.value.asking)
         yield()
         assertEquals("", source.answer(base)); yield()
-        assertEquals(base, session.state.value.answer)
+        assertEquals(Reading.Complete(base), session.state.value.answer)
         for (access in listOf(TalkAccess.HIDDEN, TalkAccess.UNAVAILABLE)) {
             val unavailable = session(source, this, TalkListState(access = access))
             unavailable.refresh(); unavailable.changeQuery("hello"); yield()
             assertTrue(source.pending.isEmpty())
-            assertNull(unavailable.state.value.answer)
+            assertEquals(Reading.Loading, unavailable.state.value.answer)
             unavailable.close()
         }
+        session.close()
+    }
+
+    @Test fun `a list missing a team is partial and a failed first read is unreadable, never an empty whole`() = runBlocking {
+        val source = Source(); val session = session(source, this)
+        yield(); source.fail(NodeFailure(Failure.TRANSPORT)); yield()
+        assertTrue(session.state.value.answer is Reading.Unreadable)
+        assertNull(session.state.value.answer.rows)
+        session.refresh(); yield()
+        assertEquals("no stand-in while it is asked again", Reading.Loading, session.state.value.answer)
+        val missing = UnreadTeam("acme", "site")
+        source.answer(base.copy(unavailable = listOf(missing))); yield()
+        val partial = session.state.value.answer as Reading.Partial
+        assertEquals(listOf(missing), partial.missing.map { it.part })
+        assertTrue(session.state.value.base is Reading.Partial)
+        assertEquals(base.agents, session.state.value.answer.rows!!.agents)
         session.close()
     }
 
@@ -61,17 +78,17 @@ class TalkListSessionTest {
         val source = Source(); val session = session(source, this)
         yield(); source.answer(base); yield()
         session.changeQuery("  words 😀  "); yield()
-        assertTrue(session.state.value.reading)
-        assertEquals(base, session.state.value.answer)
+        assertNotNull(session.state.value.asking)
+        assertEquals(Reading.Complete(base), session.state.value.answer)
         source.fail(NodeFailure(Failure.TRANSPORT)); yield()
-        assertEquals(base, session.state.value.answer)
+        assertEquals(Reading.Complete(base), session.state.value.answer)
         assertEquals(TalkProblem.UNREACHABLE, session.state.value.problem)
         session.refresh(); yield()
         assertEquals("  words 😀  ", source.answer(empty)); yield()
-        assertEquals(empty, session.state.value.answer)
-        assertEquals(base, session.state.value.base)
+        assertEquals(Reading.Complete(empty), session.state.value.answer)
+        assertEquals(Reading.Complete(base), session.state.value.base)
         assertNull(session.state.value.problem)
-        assertFalse(session.state.value.reading)
+        assertNull(session.state.value.asking)
         session.close()
     }
 
@@ -80,9 +97,9 @@ class TalkListSessionTest {
         yield(); source.answer(base); yield()
         session.changeQuery("none"); yield(); source.answer(empty); yield()
         session.changeQuery("\u0085"); yield()
-        assertEquals(base, session.state.value.answer)
+        assertEquals(Reading.Complete(base), session.state.value.answer)
         assertEquals("", source.answer(base)); yield()
-        assertEquals(base, session.state.value.base)
+        assertEquals(Reading.Complete(base), session.state.value.base)
         session.close()
     }
 
@@ -95,7 +112,7 @@ class TalkListSessionTest {
             session.changeQuery("new"); yield(); source.answer(empty); yield()
             if (failed) old.result.resumeWithException(ConversationHttpFailure(403)) else old.result.resume(base)
             yield()
-            assertEquals(empty, session.state.value.answer)
+            assertEquals(Reading.Complete(empty), session.state.value.answer)
             assertEquals(TalkAccess.AVAILABLE, session.state.value.access)
             assertNull(session.state.value.problem)
             session.close()
@@ -110,8 +127,8 @@ class TalkListSessionTest {
         while (source.pending.isNotEmpty()) source.answer(empty)
         yield()
         assertEquals(TalkAccess.HIDDEN, session.state.value.access)
-        assertNull(session.state.value.answer)
-        assertNull(session.state.value.base)
+        assertEquals(Reading.Loading, session.state.value.answer)
+        assertEquals(Reading.Loading, session.state.value.base)
         assertEquals(0, requestsAfterClose)
     }
 
@@ -121,7 +138,7 @@ class TalkListSessionTest {
         session.refresh(); yield(); source.fail(ConversationHttpFailure(403)); yield()
         session.refresh(); session.changeQuery("find"); yield()
         assertEquals(TalkAccess.HIDDEN, session.state.value.access)
-        assertNull(session.state.value.answer)
+        assertEquals(Reading.Loading, session.state.value.answer)
         assertNull(session.state.value.problem)
         assertTrue(source.pending.isEmpty())
     }
@@ -142,7 +159,7 @@ class TalkListSessionTest {
             yield(); source.fail(failure); yield()
             assertEquals(problem, session.state.value.problem)
             assertFalse(session.state.value.toString().contains("private diagnostic"))
-            assertFalse(session.state.value.reading)
+            assertNull(session.state.value.asking)
             session.close()
         }
     }

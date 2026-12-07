@@ -12,14 +12,26 @@ import Testing
 @MainActor
 @Suite("The budget tab, rendered", .serialized)
 struct UnitBudgetCaptureTests {
-    private final class Source: UnitBudgetsSource, TeamBudgetSource, OrgFundingSource, @unchecked Sendable {
+    private final class Source: UnitBudgetsSource, TeamBudgetSource, OrgFundingSource, UnitBudgetChangeSource, @unchecked Sendable {
         let rows: [UnitBudget]
         let isDown: Bool
         let weeks: [String: String]
         let capabilities: [String]
-        init(rows: [UnitBudget], isDown: Bool = false, weeks: [String: String] = [:], capabilities: [String] = ["unitBudgets", "budget", "orgProgress"]) {
-            (self.rows, self.isDown, self.weeks, self.capabilities) = (rows, isDown, weeks, capabilities)
+        /// Whether the viewer owns the org's root key, and the changes of the unit `dev` the node holds for the owner's signature (JSON of each).
+        let isOwner: Bool
+        let held: [String]
+        init(
+            rows: [UnitBudget], isDown: Bool = false, weeks: [String: String] = [:], capabilities: [String] = ["unitBudgets", "unitBudgetChanges", "budget", "orgProgress"], isOwner: Bool = false, held: [String] = []
+        ) {
+            (self.rows, self.isDown, self.weeks, self.capabilities, self.isOwner, self.held) = (rows, isDown, weeks, capabilities, isOwner, held)
         }
+
+        func me() async throws -> Me {
+            let json = #"{"account":{"fingerprint":"x","id":"alice","label":"Alice"},"funding":[],"orgs":[{"id":"acme","label":"Acme","isRoot":\#(isOwner),"teams":[]}],"rootChanges":[\#(held.joined(separator: ","))]}"#
+            return try JSONDecoder().decode(Me.self, from: Data(json.utf8))
+        }
+        func setUnitBudget(org: String, unit: String, weeklyBudgetUsd: Int) async throws -> UnitBudgetChangeAnswer { throw NodeError.http(status: 500, message: nil) }
+        func clearUnitBudget(org: String, unit: String) async throws -> UnitBudgetChangeAnswer { throw NodeError.http(status: 500, message: nil) }
 
         func about() async throws -> About { About(capabilities: capabilities) }
         func unitBudgets(org: String) async throws -> UnitBudgets {
@@ -76,11 +88,12 @@ struct UnitBudgetCaptureTests {
     ]
 
     private func kit(_ source: Source, refreshed: Bool = true, unit: String) async -> UnitBudgetKit {
-        let kit = UnitBudgetKit(budgets: UnitBudgetsStore(source: source), spend: TeamSpendStore(source: source), funding: OrgFundingStore(source: source))
+        let kit = UnitBudgetKit(budgets: UnitBudgetsStore(source: source), spend: TeamSpendStore(source: source), funding: OrgFundingStore(source: source), change: UnitBudgetChangeStore(source: source))
         if refreshed {
             await kit.budgets.refresh(org: "acme")
             await kit.spend.refresh(org: "acme", unit: unit, teams: UnitTasksScope.teams(of: unit, in: Self.tree))
             await kit.funding.refresh(org: "acme")
+            await kit.change.refresh(org: "acme")
         }
         return kit
     }
@@ -134,7 +147,7 @@ struct UnitBudgetCaptureTests {
         for scheme in schemes {
             for width in widths {
                 for (name, unit, kit) in kinds {
-                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
+                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, change: kit.change, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
                     let rep = capture("units-\(name)", tab, scheme: scheme, width: width, height: 640)
                     #expect(isDrawn(rep, x: 16...(Int(width) - 16), y: 16...300), "\(name) at \(Int(width)) (\(scheme))")
                 }
@@ -150,9 +163,58 @@ struct UnitBudgetCaptureTests {
             for width in widths {
                 for (name, unit, source) in cases {
                     let kit = await kit(source, unit: unit)
-                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
+                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, change: kit.change, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
                     let rep = capture("units-\(name)", tab, scheme: scheme, width: width, height: 1_700)
                     #expect(isDrawn(rep, x: 16...(Int(width) - 16), y: 16...300), "\(name) at \(Int(width)) (\(scheme))")
+                }
+            }
+        }
+    }
+
+    private static func held(_ id: String, _ kind: String, unit: String, budget: Int? = nil) -> String {
+        let amount = budget.map { #","weeklyBudgetUsd":\#($0)"# } ?? ""
+        return #"{"id":"\#(id)","org":"acme","what":"x","receivedAt":"2026-12-06T10:00:00Z","kind":"\#(kind)","unit":"\#(unit)"\#(amount)}"#
+    }
+
+    @Test("for the owner of the root key the weekly region has the button that opens the sheet, and what waits for the signature; for anyone else, nothing")
+    func owner() async {
+        let owner = Source(rows: Self.rows, isOwner: true)
+        let waiting = Source(rows: Self.rows, isOwner: true, held: [Self.held("h1", "setUnitBudget", unit: "within", budget: 800)])
+        let removing = Source(rows: Self.rows, isOwner: true, held: [Self.held("h2", "clearUnitBudget", unit: "within")])
+        let cases: [(String, String, Source)] = [
+            ("budget-owner-edit", "within", owner), ("budget-owner-set", "none", owner), ("budget-owner-waiting", "within", waiting), ("budget-owner-removing", "within", removing),
+            ("budget-member", "within", Source(rows: Self.rows)),
+        ]
+        for scheme in schemes {
+            for width in widths {
+                for (name, unit, source) in cases {
+                    let kit = await kit(source, unit: unit)
+                    let tab = UnitBudgetTab(budgets: kit.budgets, spend: kit.spend, funding: kit.funding, change: kit.change, org: "acme", unit: unit, tree: Self.tree, onOpenUnit: { _ in }, onSignInAgain: {})
+                    let rep = capture("units-\(name)", tab, scheme: scheme, width: width, height: 640)
+                    #expect(isDrawn(rep, x: 16...(Int(width) - 16), y: 16...300), "\(name) at \(Int(width)) (\(scheme))")
+                }
+            }
+        }
+        let signed = Source(rows: Self.rows, isOwner: true)
+        let kit = await kit(signed, unit: "within")
+        #expect(kit.change.canChange(org: "acme"))
+        let member = await self.kit(Source(rows: Self.rows), unit: "within")
+        #expect(!member.change.canChange(org: "acme"))
+    }
+
+    @Test("the sheet: a budget to change with the unit above and the way to take it away, a unit with none, a draft that gives more than the unit above has, a draft that is no amount, and a refused change")
+    func sheet() {
+        let above = UnitBudgetDraft.Parent.budget(label: "Top", cap: 1_000, others: 200)
+        let cases: [(String, Int?, UnitBudgetDraft.Parent, String?)] = [
+            ("budget-sheet-edit", 500, above, nil), ("budget-sheet-set", nil, above, nil), ("budget-sheet-top", 500, .top, nil),
+            ("budget-sheet-unset-parent", nil, .unset(label: "Top"), nil), ("budget-sheet-failed", 500, above, "このノードは、この単位の予算を変えられません。"),
+        ]
+        for scheme in schemes {
+            for width in widths {
+                for (name, current, parent, failure) in cases {
+                    let sheet = UnitBudgetSheet(unitLabel: "Dev", current: current, parent: parent, failure: failure, isSending: false, onSend: { _ in }, onCancel: {})
+                    let rep = capture("units-\(name)", sheet, scheme: scheme, width: width, height: 460)
+                    #expect(isDrawn(rep, x: 16...(Int(width) - 16), y: 16...200), "\(name) at \(Int(width)) (\(scheme))")
                 }
             }
         }

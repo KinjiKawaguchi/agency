@@ -196,3 +196,18 @@ replaced by nothing would still verify, which these breaks do not cover: the dif
 that.
 
 The message completion harness covers body kind, selected key, and signature binding; it does not prove cryptographic unforgeability.
+
+## Models in Quint
+
+`spec/seat-links/SeatLinks.qnt` is a safety model written in Quint. `scripts/ci/check_tla.py` compiles it with the Quint of
+`scripts/ci/check_tla_quint/package-lock.json` (`quint compile --target tlaplus`) and TLC checks the result and each break in
+`breaks.json`, as for a TLA+ model; a break edits the Quint and is compiled again. Quint starts Apalache to translate: it
+parses, types and translates the model, and it never checks one. The Apalache distribution is fetched once at 0.62.4, refused
+unless its SHA-256 is the pinned one, and kept where Quint looks for it, so Quint downloads nothing; a compile that says it did
+fails the check. `Apalache.tla` and `Variants.tla`, which the compiled module extends, are kept in `spec/vendor` and the check
+fails unless they are the ones in that distribution. A model that needs fairness, liveness or `ENABLED` stays in TLA+.
+
+What `SeatLinks` maps to: `leave` is a version that takes a seat out (`seat_links::end_for_changed_seats`), `host` is a version that
+hosts the seat (the claim a browser redeemed stays, as confirmed), `add` is a version that adds a seat. Proved, for two seats: no live
+link is of a seat the definition lacks, a confirmed claim is of a hosted member and was redeemed, and no seat is also a member.
+Assumed: the two seats stand for every seat, and the signing, the presence prompt and the store are not modelled.

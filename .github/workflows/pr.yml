@@ -9,8 +9,9 @@ name: pr
 # ends at pr-result, and a run of the next push or edit never waits for a mutation job (.github/advisory-checks); the proof areas
 # are counted (agency#2013). merge_group is not listened to (no queue is used: the merge daemon's trains are pull requests).
 #
-# A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
-# (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
+# A run by hand (workflow_dispatch, on a branch) reports on the branch's head but is not the pull request's own run, so the ruleset does not count its
+# pr-result; a pull request opened with the workflow's own token has its pull_request run held, and release-snapshot.yml approves that one. A run by
+# hand picks every area, and pr-result counts it only on a snapshot branch.
 #
 # The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change, which runs everything again, and
 # pr-result fails for a base other than the default branch. `edited` is also the event of a title or body edit (github.event.changes has no `base`), which

@@ -51,10 +51,11 @@ pub trait OrgStore {
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;
     /// The units of `org` whose keys this node, the org's root, marks no version of for now (`agency unit-key
     /// suspend`): this node's own choice, kept apart from the definition, until the root removes the delegation.
-    fn suspended_unit_keys(&self, org: &Id) -> Vec<Id>;
+    /// An error when the file cannot be read: the choice is never taken for none.
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>>;
     /// The marks this node, the org's root, made of versions a unit's key signed, in the last day or so: what the rates
-    /// of the mark path count. Empty when there is none, or when the index cannot be read.
-    fn unit_marks(&self, org: &Id) -> Vec<UnitMark>;
+    /// of the mark path count. Empty when there is none; an error when the index is there and cannot be read.
+    fn unit_marks(&self, org: &Id) -> Result<Vec<UnitMark>>;
     /// Adds `mark` to the index of `org`'s marks, and drops the ones made before `since`.
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
     /// Suspends the key of `unit` of `org` here, or lets it be marked again.
@@ -67,7 +68,7 @@ pub trait OrgStore {
     /// Notes when this node took a version that starts a recovery, by its own clock.
     fn note_recovery_start(&self, org: &Id, version: u64, at: &str) -> Result<()>;
     /// When this node took the version `version` of `org` that starts a recovery, if it did.
-    fn recovery_started(&self, org: &Id, version: u64) -> Option<String>;
+    fn recovery_started(&self, org: &Id, version: u64) -> Result<Option<String>>;
 }
 
 /// Invites, keyed by the SHA-256 of their code. The code itself is never stored.
@@ -118,8 +119,9 @@ pub trait ConversationStore {
         team: &Id,
         records: &[crate::conversations::ConversationRecord],
     ) -> Result<()>;
-    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`).
-    fn conversation_reads(&self) -> Option<crate::conversations::ConversationReads>;
+    /// The account's read marks, and when the node began keeping them; `None` before it has (`begin_reads`). A file that
+    /// is there and cannot be read or parsed is an error that names it, never `None`, so that nothing writes over it.
+    fn conversation_reads(&self) -> Result<Option<crate::conversations::ConversationReads>>;
     fn save_conversation_reads(
         &self,
         reads: &crate::conversations::ConversationReads,
@@ -169,6 +171,9 @@ pub trait AppliedLog {
     /// is not written over by the records that follow.
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way
+    /// its sender should retry.
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()>;
     /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
     /// A record that is there and cannot be read is an error, never "none", and is not written over by
     /// `record_prioritized`.
@@ -194,6 +199,10 @@ pub trait OutboxStore {
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
     /// Parcels the receiver refused, or an error when the folder or a file in it cannot be read.
     fn refused_parcels(&self) -> Result<Vec<Parcel>>;
+    /// Deletes the refused parcels that were refused more than `keep_days` days before `now`, and nothing else: not the
+    /// outbox, not a file in the refused folder that is not a parcel. Every one is tried; the first that could not be
+    /// deleted is the error.
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
@@ -247,6 +256,14 @@ pub trait DeviceRequestStore {
     /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
     /// holds it (the node that serves, which never stalls on a holder that is alive).
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The first-device approvals this node took (`devices::first_device`), by the digest of each one's signed body,
+    /// with when it was taken; written under the same lock. No file is none taken; one that cannot be read or parsed is
+    /// an error, so that no approval passes for one not taken.
+    fn taken_approvals(&self) -> Result<std::collections::BTreeMap<String, String>>;
+    fn save_taken_approvals(
+        &self,
+        taken: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()>;
 }
 
 /// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there
