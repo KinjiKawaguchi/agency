@@ -1,0 +1,32 @@
+name: main-full-start
+
+# Starts a full run of main.yml once a day (20:00 UTC): every area runs, whatever a merge train passed before, so that the caches that only a run of main saves are saved and a test
+# that depends on time is found on main. The run is started the way a person would start it by hand (a clock does not start a workflow that may reach the lab runners:
+# docs/ci-runners.md), with `night` set so that a red area opens an issue (agency#3425).
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-full-start
+  cancel-in-progress: false
+
+jobs:
+  start:
+    # A run by hand from another branch would start the full run of that branch: the run is the default branch's.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the full run on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run main.yml --repo "${REPO}" --ref main -f night=true

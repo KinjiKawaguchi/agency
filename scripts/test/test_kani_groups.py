@@ -115,7 +115,9 @@ class TheCachesTest(unittest.TestCase):
         main = yaml.safe_load((WORKFLOW.parent / 'main.yml').read_text())
         calls = [job for job in main['jobs'].values() if job.get('uses') == './.github/workflows/proto-kani.yml']
         self.assertEqual(len(calls), 1)
-        self.assertNotIn('if', calls[0], 'no condition: whatever a push changes, the proofs of main run')
+        # The only condition is the one that leaves the proofs out when a merge train passed them on the same tree and the cache of the week is in (scripts/ci/main_reuse.py).
+        self.assertEqual(calls[0]['needs'], 'reuse')
+        self.assertIn("'proofs-kani'", calls[0]['if'])
 
     def test_a_pull_request_cancels_the_older_run_and_no_other_run_is_cancelled(self) -> None:
         # The groups are evaluated for each event by test_workflow_concurrency.py.
