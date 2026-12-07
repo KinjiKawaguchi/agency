@@ -131,7 +131,8 @@ jobs:
   # The release APK is installed on an emulator and started cold, twice. The signing waits for it.
   gate:
     needs: [resolve, build]
-    runs-on: ubuntu-latest
+    # Pinned until a run has shown it on the latest image: the build before it failed in the run of the change that moved it (agency#3164).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,7 +168,8 @@ jobs:
   # What the gate passed is the release: its files, and for a tag the signed checksums. They are workflow artifacts.
   sign:
     needs: [resolve, build, gate]
-    runs-on: ubuntu-latest
+    # Pinned with `gate`.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
