@@ -1,5 +1,6 @@
 package agency.android.organization.tasks
 
+import agency.android.client.reading.Reading
 import agency.android.client.organization.OrganizationChart
 import agency.android.client.organization.tasks.*
 import agency.android.client.text.shownLabel
@@ -16,28 +17,32 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
-internal sealed interface TasksReading {
-    data object Loading : TasksReading
-    data class Answer(val read: TasksRead) : TasksReading
-}
+/** The tickets read of one org, in the shared Reading states: the client's answer, refused or failed included, is what is complete. */
+internal typealias TasksReading = Reading<TasksRead, Nothing>
+
 @Composable
 internal fun UnitTasksPanel(chart: OrganizationChart, unit: String, reading: TasksReading, onRetry: () -> Unit) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     when (reading) {
-        TasksReading.Loading -> Column(Modifier.testTag("tasks-loading"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Reading.Loading -> Column(Modifier.testTag("tasks-loading"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(words.text("tasks.loading"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             repeat(5) { Box(Modifier.fillMaxWidth(if (it % 2 == 0) .85f else .6f).height(16.dp).background(MaterialTheme.colorScheme.surfaceVariant)) }
         }
-        is TasksReading.Answer -> when (val result = reading.read) {
+        is Reading.Complete -> when (val result = reading.value) {
             TasksRead.Denied -> Unit
-            is TasksRead.Failed -> Column {
-                Text(words.text("readFailed"))
-                TextButton(onRetry, Modifier.testTag("tasks-retry")) { Text(words.text("retry")) }
-            }
+            is TasksRead.Failed -> TasksFailed(words, onRetry)
             is TasksRead.Ready -> TasksAnswer(chart, scopeTasks(chart, unit, result.answer), words)
         }
+        // One org's answer has no parts, so neither comes; were one to, it is not the whole board, so no empty board is drawn of it.
+        is Reading.Partial, is Reading.Unreadable -> TasksFailed(words, onRetry)
     }
 }
+@Composable
+private fun TasksFailed(words: OrganizationWords, onRetry: () -> Unit) = Column {
+    Text(words.text("readFailed"))
+    TextButton(onRetry, Modifier.testTag("tasks-retry")) { Text(words.text("retry")) }
+}
+
 @Composable
 private fun TasksAnswer(chart: OrganizationChart, data: ScopedTasks, words: OrganizationWords) {
     var projects by remember { mutableStateOf(false) }

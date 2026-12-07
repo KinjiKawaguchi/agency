@@ -1,5 +1,6 @@
 package agency.android.organization.tasks
 
+import agency.android.client.reading.Reading
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.tasks.*
@@ -45,8 +46,8 @@ class UnitTasksCaptureTest {
             view = LocalView.current
             InboxTheme(dark) {
                 Row(Modifier.fillMaxSize()) {
-                    if (wide) OrganizationTreeScreen(OrganizationTreeRead.Ready(listOf(OrganizationBranch(
-                        OrganizationRef("acme", "Acme"), OrganizationBranchRead.Answer(ChartRead.Ready(chart))))), {}, null, Modifier.width(360.dp))
+                    if (wide) OrganizationTreeScreen(Reading.Complete(listOf(OrganizationBranch(
+                        OrganizationRef("acme", "Acme"), Reading.Complete(ChartRead.Ready(chart))))), {}, null, Modifier.width(360.dp))
                     UnitPageFrame(chart, "root", !wide, {}, selectedTab = "tasks", tasksVisible = true) {
                         key(state) { UnitTasksPanel(chart, "root", answer(state, language)) {} }
                     }
@@ -68,8 +69,8 @@ class UnitTasksCaptureTest {
         }
     }
     private fun answer(case: String, language: String): TasksReading {
-        if (case == "loading") return TasksReading.Loading
-        if (case == "failed") return TasksReading.Answer(TasksRead.Failed(Failure.TRANSPORT))
+        if (case == "loading") return Reading.Loading
+        if (case == "failed") return Reading.Complete(TasksRead.Failed(Failure.TRANSPORT))
         val ja = language == "ja"
         val tasks = listOf(item("#12", "inProgress", "high", "writer").copy(title = if (ja) "画面の説明を分かりやすくする" else "Make the screen explanation clearer"),
             item("#13", "next", "medium").copy(title = if (ja) "検索の結果を確かめる" else "Check the search results"),

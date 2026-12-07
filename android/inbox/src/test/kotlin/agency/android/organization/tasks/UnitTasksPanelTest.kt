@@ -1,5 +1,6 @@
 package agency.android.organization.tasks
 
+import agency.android.client.reading.Reading
 import agency.android.client.node.Failure
 import agency.android.client.organization.tasks.*
 import agency.android.inbox.InboxTheme
@@ -22,12 +23,12 @@ import org.robolectric.annotation.Config
 class UnitTasksPanelTest {
     @get:Rule val compose = createComposeRule()
     @Test fun loadingFailureAndMissingNeverClaimAnEmptyBoard() {
-        var read by mutableStateOf<TasksReading>(TasksReading.Loading)
+        var read by mutableStateOf<TasksReading>(Reading.Loading)
         var retries = 0
         compose.setContent { InboxTheme { Column { UnitTasksPanel(chart(), "app", read) { retries++ } } } }
         compose.onNodeWithTag("tasks-loading").assertExists()
         compose.onNodeWithText("This unit has no tasks").assertDoesNotExist()
-        compose.runOnIdle { read = TasksReading.Answer(TasksRead.Failed(Failure.TRANSPORT)) }
+        compose.runOnIdle { read = Reading.Complete(TasksRead.Failed(Failure.TRANSPORT)) }
         compose.onNodeWithTag("tasks-retry").performClick()
         assertEquals(1, retries)
         compose.onNodeWithText("This unit has no tasks").assertDoesNotExist()
@@ -42,7 +43,7 @@ class UnitTasksPanelTest {
         compose.onNodeWithText("This unit has no tasks").assertExists()
         compose.runOnIdle { unit = "empty" }
         compose.onNodeWithText("This unit has no team").assertExists()
-        compose.runOnIdle { read = TasksReading.Answer(TasksRead.Denied) }
+        compose.runOnIdle { read = Reading.Complete(TasksRead.Denied) }
         compose.onNodeWithText("This unit has no team").assertDoesNotExist()
     }
     @Test fun rowsHaveNoUnbuiltDestinationAndDoneStartsFolded() {
@@ -80,4 +81,4 @@ class UnitTasksPanelTest {
     }
 }
 internal fun emptyAnswer() = OrgTasks("acme", listOf(TeamTasks("app", emptyList(), emptyList())), emptySet())
-internal fun ready(answer: OrgTasks) = TasksReading.Answer(TasksRead.Ready(answer))
+internal fun ready(answer: OrgTasks) = Reading.Complete(TasksRead.Ready(answer))

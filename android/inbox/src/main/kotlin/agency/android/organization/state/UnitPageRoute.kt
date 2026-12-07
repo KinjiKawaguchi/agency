@@ -5,6 +5,7 @@ import agency.android.organization.teamsUnder
 import agency.android.organization.tasks.*
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
+import agency.android.client.reading.Reading
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -16,11 +17,11 @@ import kotlinx.coroutines.*
 /** No timer survives closing the page, backgrounding the app, or replacing the admitted session. `reads` is where the blocking reads run. */
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
-    reads: CoroutineContext = Dispatchers.IO, onBack: () -> Unit, tasks: agency.android.client.organization.tasks.UnitTasks? = null) {
+    reads: CoroutineContext = Dispatchers.IO, tasks: agency.android.client.organization.tasks.UnitTasks? = null, onBack: () -> Unit) {
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
-    val tasksVisible = taskRead is TasksReading.Answer && taskRead.read != TasksRead.Denied
+    val tasksVisible = taskRead is Reading.Complete && taskRead.value != TasksRead.Denied
     val selected = if (tasksVisible) tab else "state"
     val teams = remember(chart, unit) { teamsUnder(chart, unit) }
     var agents by remember(source, chart.org, unit, teams) { mutableStateOf(emptyMap<String, UnitRead<List<AgentState>>>()) }
