@@ -1,24 +1,17 @@
 name: Install the Playwright browsers
-description: The browsers the end-to-end tests drive, with their system packages. The web client's dependencies are installed first.
+description: >-
+  The browsers the end-to-end tests drive, with their system packages. The web client's dependencies are installed first. A job that wants them cached puts
+  `./.github/actions/cache-on-main` for `~/.cache/ms-playwright` (key `playwright-<os>-<hash of web/package-lock.json>`) before this step: the save of a cache
+  action that another composite action calls is skipped, with no failure (agency#3454).
 
 inputs:
   browsers:
     description: The browsers to install, separated by spaces.
     default: chromium-headless-shell
-  cache:
-    description: >-
-      Whether to cache the browsers, keyed by web/package-lock.json (`true` or `false`). A job that installs browsers twice caches on the
-      first call only.
-    default: 'true'
 
 runs:
   using: composite
   steps:
-    - if: inputs.cache == 'true'
-      uses: ./.github/actions/cache-on-main
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
     - uses: ./.github/actions/apt-retries
     - name: Install the browsers
       shell: bash
