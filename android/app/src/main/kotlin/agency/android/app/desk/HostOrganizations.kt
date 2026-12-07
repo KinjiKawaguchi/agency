@@ -8,9 +8,9 @@ import androidx.compose.runtime.*
 /** Organization destination supplied to the shell by the admitted host. */
 @Composable
 internal fun HostOrganizations(home: OrganizationHomeNode, talk: OrganizationTalk? = null,
-    onSelect: ((String, String) -> Unit)?) {
+    reads: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO, onSelect: ((String, String) -> Unit)?) {
     key(home) {
         val session by home.organizationSession.collectAsState()
-        OrganizationTreeRoute(session, home::organizations, onSelect, talk = talk)
+        OrganizationTreeRoute(session, home::organizations, onSelect, reads, talk)
     }
 }

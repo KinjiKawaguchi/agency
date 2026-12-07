@@ -1,5 +1,6 @@
 package agency.android.organization.state
 
+import kotlin.coroutines.EmptyCoroutineContext
 import agency.android.client.node.Failure
 import agency.android.client.organization.*
 import agency.android.client.organization.state.*
@@ -22,7 +23,7 @@ import org.robolectric.annotation.Config
 class UnitPageTest {
     @get:Rule val compose = createComposeRule()
     @Test fun phoneNameOpensStateAndBackReturnsToTreeWhileFoldDoesNotNavigate() {
-        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, EmptyStates) } }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, EmptyStates, EmptyCoroutineContext) } }
         compose.onNodeWithContentDescription("Fold Product").performClick()
         compose.onNodeWithTag("unit-page").assertDoesNotExist()
         compose.onNodeWithText("Product").performClick()
@@ -37,7 +38,7 @@ class UnitPageTest {
         compose.onNodeWithTag("org-tree").assertExists()
     }
     @Test @Config(qualifiers = "en-w1200dp-h900dp") fun wideNameKeepsTreeBesideTheUnitPage() {
-        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, EmptyStates) } }
+        compose.setContent { InboxTheme { OrganizationBrowser(ready(), {}, EmptyStates, EmptyCoroutineContext) } }
         compose.onNodeWithText("Product").performClick()
         val tree = compose.onNodeWithTag("org-tree").fetchSemanticsNode().boundsInRoot
         val page = compose.onNodeWithTag("unit-page").fetchSemanticsNode().boundsInRoot

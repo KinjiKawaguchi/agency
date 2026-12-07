@@ -72,11 +72,14 @@ class HostOrganizationsTest {
             finally { finished.countDown() }
         }
         home.restore(OrganizationNode(old))
-        show()
+        // This read is held on a thread of its own until the screen has moved on.
+        show(kotlinx.coroutines.Dispatchers.IO)
         try {
             assertTrue(entered.await(5, TimeUnit.SECONDS))
             compose.runOnIdle { home.install(OrganizationNode(OrganizationSource("Current unit")), credential) }
             visible("Current unit")
+            // A held read ends on its own thread, where the test rule applies the pending changes: release it on a settled screen.
+            compose.waitForIdle()
         } finally { release.countDown() }
         assertTrue(finished.await(5, TimeUnit.SECONDS))
         compose.waitForIdle()
@@ -84,7 +87,9 @@ class HostOrganizationsTest {
         compose.onNodeWithText("Old unit").assertDoesNotExist()
     }
 
-    private fun show() { compose.setContent { InboxTheme { HostOrganizations(home) { _, _ -> } } } }
+    private fun show(reads: kotlin.coroutines.CoroutineContext = kotlin.coroutines.EmptyCoroutineContext) {
+        compose.setContent { InboxTheme { HostOrganizations(home, reads = reads) { _, _ -> } } }
+    }
     private fun visible(text: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }

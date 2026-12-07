@@ -24,7 +24,7 @@ class UnitTasksRouteTest {
     @get:Rule val compose = createComposeRule()
     @Test fun tasksTabComesWithItsContentAndRefusalRemovesOnlyTasks() {
         var source by mutableStateOf(UnitTasks { readyAnswer("Visible task") })
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, EmptyCoroutineContext, tasks = source, onBack = {}) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks", substring = false).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Tasks").performClick()
         compose.onNodeWithText("Visible task").assertExists()
@@ -38,7 +38,7 @@ class UnitTasksRouteTest {
     @Test fun refusedOrgIsNotPolledOrShownAsZero() {
         val calls = AtomicInteger()
         val source = UnitTasks { calls.incrementAndGet(); TasksRead.Denied }
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, EmptyCoroutineContext, tasks = source, onBack = {}) } }
         compose.waitUntil(5000) { calls.get() == 1 }
         compose.mainClock.advanceTimeBy(65_000)
         compose.waitForIdle()
@@ -68,12 +68,14 @@ class UnitTasksRouteTest {
             try { check(release.await(10, TimeUnit.SECONDS)); readyAnswer("Old private text") }
             finally { finished.countDown() }
         })
-        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, tasks = source, onBack = {}) } }
+        compose.setContent { InboxTheme { UnitPageRoute(chart(), "app", states, true, kotlinx.coroutines.Dispatchers.IO, tasks = source, onBack = {}) } }
         try {
             assertTrue(started.await(5, TimeUnit.SECONDS))
             compose.runOnIdle { source = UnitTasks { readyAnswer("New task text") } }
             compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks", substring = false).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Tasks").performClick()
+            // A held read ends on its own thread, where the test rule applies the pending changes: release it on a settled screen.
+            compose.waitForIdle()
         } finally { release.countDown() }
         assertTrue(finished.await(5, TimeUnit.SECONDS))
         compose.waitForIdle()
