@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [completion, chains]
+        group: [completion, chains, recovery-node, recovery-node-refused]
     # A hosted runner, not the slots on freccia: the job waited 64 to 90 s for a slot of `freccia-linux` in 2 of 3 runs while the Rust tests held them, and on a
     # hosted runner it starts in 2 to 8 s and proves in the same time (job 138 and 142 s, the proof 99 to 107 s; on freccia 151 to 225 s with 94 to 167 s of proof).
     runs-on: ubuntu-latest

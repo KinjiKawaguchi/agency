@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 /// The types built through `Type::new` and its `with_*` methods.
-const CONSTRUCTED: [&str; 10] = [
+const CONSTRUCTED: [&str; 11] = [
     "AccessConfig",
     "AndroidApp",
     "DeliverySite",
@@ -13,6 +13,7 @@ const CONSTRUCTED: [&str; 10] = [
     "NodeConfig",
     "OidcConfig",
     "OrgDefinition",
+    "PendingRoot",
     "Person",
     "Seat",
     "TeamPlace",

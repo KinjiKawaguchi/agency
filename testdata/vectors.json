@@ -719,10 +719,33 @@
       "digest": "dd03b42ed8930cfc14f29f7bab0383692abcda0d656d5d87cac9675b674d6bce",
       "signature": "ZzMLSH2rvTf5TMVBkd/W1kCszYJQIDV8IzTfBEI2tuZWLQY7HG1N0x54MmaLsCOLNQR9/+HbD87gOyo670/dDQ=="
     },
+    "finishAfterANode": {
+      "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"67c25127bf43fb3d6fd6c6e1e1b80f63a068caaa285308c69438e69f6c548b63\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"2b8hSHSKhcidparY7gsPwtEF/TnUGkx5ZTY1TwrikAw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":4}",
+      "digest": "2ba954c2ad612f52f4d77db882b2b0efab64ca608ff77ec82128e56d7d4241bd",
+      "signature": "O0vKo4sC/Vg0t7aMLVsHkmzzRj0AzAljBhfYU3ZI8Qc7vu4yMmCYrLB6d2DGhGgixhP6rzWicc6kSL8eqBy0Bg=="
+    },
     "newRecoverySeed": "1010101010101010101010101010101010101010101010101010101010101010",
     "newRootSeed": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
     "recoverySeed": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
     "refused": {
+      "finishSignedByAStranger": {
+        "after": 3,
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"77c28f718940ac7fc3d5866991b1bb09a4d16cfcd9a5b167392d3f2365daf803\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"2b8hSHSKhcidparY7gsPwtEF/TnUGkx5ZTY1TwrikAw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":4}",
+        "signature": "tDm3LKUq9FJRHnEJkneeNk2eieXFzciU8aQhQqlTunyeyCF/pDgn5vRXpBWynlj+Ct9VNUxqPFgk0HW86LMPCQ==",
+        "why": "not signed by the current root key"
+      },
+      "nodeThatIsNotAnOrigin": {
+        "after": 2,
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"338f7e224d1196882ac38089521e7800121fe2ea8ef5118b45386155166125b4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"pending\":{\"node\":\"https://new.example/path\",\"publicKey\":\"2b8hSHSKhcidparY7gsPwtEF/TnUGkx5ZTY1TwrikAw=\"},\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
+        "signature": "Ws+TK9Hy95Fxg6NC9Oi8pBLoBTzaANK5+XU6CuPsdbinddZ9CVHCr41U0N/bwp9xQK6rIGnNo8Lcc5fnAnnrAw==",
+        "why": "the node a started recovery names is not an origin, or there is no new root key to go with it"
+      },
+      "nodeWithoutANewRoot": {
+        "after": 2,
+        "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"338f7e224d1196882ac38089521e7800121fe2ea8ef5118b45386155166125b4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"pending\":{\"node\":\"https://new.example\",\"recovery\":\"XJxt8mHJy4QEdXdqrvzZRLQFMo+rKPmzqV70BJDT3oQ=\"},\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
+        "signature": "uLdP15eQ6jJ24hRAPqIGyBt60oNvbxq2+i5ZlAxsDZeiNWhum+To0kqCkDpVd6kIBqbq1x9C02tv/Q206+oyCQ==",
+        "why": "the node a started recovery names is not an origin, or there is no new root key to go with it"
+      },
       "recoveryChangedByTheRoot": {
         "after": 2,
         "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"338f7e224d1196882ac38089521e7800121fe2ea8ef5118b45386155166125b4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"XJxt8mHJy4QEdXdqrvzZRLQFMo+rKPmzqV70BJDT3oQ=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
@@ -762,6 +785,11 @@
       "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"338f7e224d1196882ac38089521e7800121fe2ea8ef5118b45386155166125b4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"pending\":{\"publicKey\":\"2b8hSHSKhcidparY7gsPwtEF/TnUGkx5ZTY1TwrikAw=\"},\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
       "digest": "77c28f718940ac7fc3d5866991b1bb09a4d16cfcd9a5b167392d3f2365daf803",
       "signature": "x/H/3KIDYCO7GGOCiYhiF3iFDw0Wiw51GqvZfe2vruBn/Q4S6stjzShSSZZiZNK1Yj1rxNgY5+j6RoCN8t9uAA=="
+    },
+    "startNamingANode": {
+      "canonical": "{\"at\":\"2026-11-24T12:00:00Z\",\"departments\":[{\"head\":\"owner\",\"id\":\"dev\",\"label\":\"開発\"}],\"label\":\"Acme\",\"org\":\"acme\",\"people\":[{\"account\":\"alice\",\"department\":\"dev\",\"id\":\"owner\",\"label\":\"Alice\",\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"role\":\"member\"}],\"prev\":\"338f7e224d1196882ac38089521e7800121fe2ea8ef5118b45386155166125b4\",\"revoked\":[],\"root\":{\"account\":\"alice\",\"pending\":{\"node\":\"https://new.example\",\"publicKey\":\"2b8hSHSKhcidparY7gsPwtEF/TnUGkx5ZTY1TwrikAw=\"},\"publicKey\":\"6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=\",\"recovery\":\"C+71qeZ55qPhNP4ng3v/MsfLX11E6gm8sOVCutakwMw=\"},\"teams\":[{\"department\":\"dev\",\"id\":\"app\",\"label\":\"app\",\"node\":\"https://alice.example\"}],\"version\":3}",
+      "digest": "67c25127bf43fb3d6fd6c6e1e1b80f63a068caaa285308c69438e69f6c548b63",
+      "signature": "kdie23+dC0u6ECgrQTSr26VPLkDiLiG2mdv7dcVdGty8ZBb0hWzdZ5A7hYMPJc8Z8KDWzstriHnliaeq2VHeBg=="
     }
   },
   "rootRotation": {

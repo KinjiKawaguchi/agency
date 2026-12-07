@@ -57,11 +57,7 @@ async fn carol_with_a_recovery_key(keys: &Keys) -> Running {
 
 fn start(previous: &SignedOrg, keys: &Keys) -> SignedOrg {
     let mut body = OrgDefinition::successor_of(previous, previous.body.at.clone());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(keys.new_root.public()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending = Some(PendingRoot::new().with_public_key(Some(keys.new_root.public())));
     sign(body, &keys.recovery)
 }
 
@@ -184,11 +180,7 @@ async fn the_root_node_cancels_by_signing_anything() {
         .await
         .unwrap();
     let mut body = OrgDefinition::successor_of(&with_recovery, alice.node.now_text());
-    body.root.pending = Some(PendingRoot {
-        public_key: Some(AccountKey::from_seed([0x26; 32]).public()),
-        recovery: None,
-        sequencer: None,
-    });
+    body.root.pending = Some(PendingRoot::new().with_public_key(Some(AccountKey::from_seed([0x26; 32]).public())));
     let started = sign(body, &recovery);
     orgs::receive(&alice.node, started).await.unwrap();
     assert!(current(&alice).body.root.pending.is_some());

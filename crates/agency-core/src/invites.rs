@@ -592,11 +592,7 @@ mod tests {
         let start = next(
             &last,
             |body| {
-                body.root.pending = Some(PendingRoot {
-                    public_key: Some(key(3).public()),
-                    recovery: None,
-                    sequencer: None,
-                });
+                body.root.pending = Some(PendingRoot::new().with_public_key(Some(key(3).public())));
             },
             &key(2),
         );
