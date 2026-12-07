@@ -23,12 +23,41 @@ import { isHeldFor } from '../rootchange/held'
 import { RemoveDevice } from './RemoveDevice'
 import { MISSING_ORGS_ID } from './missingOrgs'
 import { useOrgLabel } from './orgLabel'
-import { useDeviceKey } from './useDeviceKey'
+import { useDeviceKey, useReplaceDeviceKey } from './useDeviceKey'
+import { ApiError } from '../api/errors'
+import type { RefusalCode } from '../../../bindings/RefusalCode'
 import './device.css'
 import '../i18n/areas/deviceCustody'
 import '../i18n/areas/devicesPage'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 
+
+/** The node's code for a request whose key an org of the account has revoked: this browser was removed, and only a new key can be added. */
+const KEY_REVOKED: RefusalCode = 'deviceKeyRevoked'
+
+/** Whether a failed request was refused because this browser's key is revoked. */
+export const isKeyRevoked = (error: unknown): boolean => error instanceof ApiError && error.code === KEY_REVOKED
+
+/**
+ * The key of this browser was removed from the account: it says so, warns that the new key has to be added again in every org, and makes the new key in place of the old one
+ * (the request is then asked again with the new key, as for any browser not added yet).
+ */
+function RevokedKey({ onNewKey }: { onNewKey: () => void }) {
+  const { t } = useI18n()
+  const replaceKey = useReplaceDeviceKey()
+  const renew = useMutation({ mutationFn: replaceKey, onSuccess: onNewKey })
+  const words = t.devicesPage.revokedKey
+  return (
+    <div className="device-invalid" role="alert">
+      <p>{words.lead}</p>
+      <p>{words.everyOrg}</p>
+      <button className="btn primary" type="button" disabled={renew.isPending} onClick={() => renew.mutate()}>
+        {renew.isPending ? words.making : words.make}
+      </button>
+      {renew.error === null ? null : <p>{words.failed}</p>}
+    </div>
+  )
+}
 
 function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk: () => void; lead: string }) {
   const { t } = useI18n()
@@ -39,6 +68,7 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
     mutationFn: () => api.calls(deviceChangeCalls).requestDevice({ label: label.trim(), publicKey: deviceKey.publicKey, custody: THIS_BROWSER_CUSTODY }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
+  const isRevoked = isKeyRevoked(ask.error)
   return (
     <>
       <p className="device-lead">{lead}</p>
@@ -47,14 +77,15 @@ function AskToBeAdded({ deviceKey, onAsk, lead }: { deviceKey: DeviceKey; onAsk:
         <input type="text" value={label} maxLength={80} onChange={(event) => setLabel(event.target.value)} />
       </label>
       <p className="muted">{t.deviceCustody.thisBrowserSays}</p>
-      <button className="btn primary" type="button" disabled={ask.isPending || label.trim() === ''} onClick={() => {
+      <button className="btn primary" type="button" disabled={ask.isPending || isRevoked || label.trim() === ''} onClick={() => {
         // The click is what asks the browser to keep the key: some browsers show a prompt for it.
         onAsk()
         ask.mutate()
       }}>
         {ask.isPending ? t.devicesPage.asking : t.devicesPage.ask}
       </button>
-      {ask.error === null ? null : <p className="device-invalid" role="alert">{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</p>}
+      {isRevoked ? <RevokedKey onNewKey={() => ask.reset()} /> : null}
+      {ask.error === null || isRevoked ? null : <p className="device-invalid" role="alert">{writeFailureText(t, t.devicesPage.askFailed, ask.error)}</p>}
     </>
   )
 }

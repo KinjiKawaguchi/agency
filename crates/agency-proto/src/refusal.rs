@@ -58,11 +58,13 @@ pub enum RefusalCode {
     TargetsFull,
     /// The unit has no such target.
     TargetMissing,
+    /// The device's key was removed from the account (it is in an org's revoked list), so it cannot be added again.
+    DeviceKeyRevoked,
 }
 
 impl RefusalCode {
     /// Every code, in the order the protocol lists them.
-    pub const ALL: [RefusalCode; 23] = [
+    pub const ALL: [RefusalCode; 24] = [
         Self::Invalid,
         Self::EnvelopeElsewhere,
         Self::EnvelopeExpired,
@@ -86,6 +88,7 @@ impl RefusalCode {
         Self::TargetExists,
         Self::TargetsFull,
         Self::TargetMissing,
+        Self::DeviceKeyRevoked,
     ];
 
     /// The HTTP status this code goes with: 400 for the codes of an input the node cannot take, 409 for those of a
@@ -114,7 +117,8 @@ impl RefusalCode {
             | Self::KpiUnlisted
             | Self::TargetExists
             | Self::TargetsFull
-            | Self::TargetMissing => 409,
+            | Self::TargetMissing
+            | Self::DeviceKeyRevoked => 409,
         }
     }
 
@@ -153,6 +157,7 @@ impl RefusalCode {
             Self::TargetExists => "targetExists",
             Self::TargetsFull => "targetsFull",
             Self::TargetMissing => "targetMissing",
+            Self::DeviceKeyRevoked => "deviceKeyRevoked",
         }
     }
 

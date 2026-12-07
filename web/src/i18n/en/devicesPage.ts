@@ -27,6 +27,13 @@ export const devicesPage = {
   ask: 'Add this device',
   asking: 'Asking…',
   askFailed: 'Could not ask the node.',
+  revokedKey: {
+    lead: 'This browser’s key was removed from your account, so it cannot be added again. Make a new key for this browser and ask to add that one.',
+    everyOrg: 'The new key is in no org yet: every org this browser was in has to add it again, each approved from another device there.',
+    make: 'Make a new key for this browser',
+    making: 'Making a new key…',
+    failed: 'This browser could not make a new key.',
+  },
   waitingLead: 'Waiting for you to approve this device. This page updates by itself once it is approved.',
   approval: {
     title: 'How it gets approved',
