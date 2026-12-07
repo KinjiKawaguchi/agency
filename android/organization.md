@@ -104,6 +104,29 @@ a budget, `exceeded` exactly when the node gave more than the budget, and the or
 unit and gives nothing. Each unit is listed once, under the asked org. Anything else fails the
 read.
 
+## Budget tab
+
+A unit page's 予算 tab draws the budget reads as the web's does, in three parts.
+
+- **This week's spend.** Where the node reads units' budgets, the unit's own row: the spend since
+  the week's first day, the weekly budget on a bar with its 100% mark, and what is left, or by how
+  much it is over, with the over notice when the node says `over`. A partial spend says so and has
+  no exact remainder. Without units' budgets, the spend of the unit's teams added up: only
+  answers for one week are added, and a team that answered for another week, or whose spend was
+  not read or is partial, is named instead of being counted as $0.
+- **Allocation.** For a unit with units below it: each one's weekly budget within the unit's own,
+  as a share of it, or not set. Budget given beyond the unit's budget is said, and nothing is
+  stopped.
+- **Breakdown.** What each unit below spent, and the unit's own team when it spent anything, as a
+  share of the whole. There is no breakdown when the teams answered for different weeks.
+
+Each part has its own loading place (no number in it), its own failure with a way to read again,
+and its own quiet refusal: a refused part is left out and the others stay. The tab is there
+unless the node refuses every part it would show (the teams' spend, and the units' budgets or a
+unit with nothing below it). Both reads start when the unit page opens, so that the tab can
+appear, and are read again every 30 seconds while the tab is the open one and the app is
+started. A refusal or a sign-in failure ends that read.
+
 ## Project progress bars
 
 The Projects view of a unit's Tasks tab draws the read as the web's bars: one bar per project

@@ -3,6 +3,7 @@ package agency.android.organization.state
 import agency.android.client.organization.OrganizationChart
 import agency.android.organization.teamsUnder
 import agency.android.organization.tasks.*
+import agency.android.organization.budget.*
 import agency.android.client.organization.tasks.TasksRead
 import agency.android.client.organization.state.*
 import agency.android.client.reading.Reading
@@ -23,12 +24,17 @@ import kotlinx.coroutines.*
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
     reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
     progress: agency.android.client.organization.progress.ProjectProgressReads? = null, clock: Clock = Clock.systemUTC(),
-    onBack: () -> Unit) {
+    budgets: agency.android.client.organization.budget.BudgetReads? = null, onBack: () -> Unit) {
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
+    var budgetAttempt by remember(budgets, chart.org, unit) { mutableIntStateOf(0) }
+    val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads)
     val tasksVisible = taskRead is Reading.Complete && taskRead.value != TasksRead.Denied
-    val selected = if (tasksVisible) tab else "state"
+    val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) })
+    val selected = if (tab in tabs) tab else "state"
+    // A tab that goes away is left for good: the page shows State and the reads that only that tab polls stop.
+    LaunchedEffect(selected) { tab = selected }
     val teams = remember(chart, unit) { teamsUnder(chart, unit) }
     var agents by remember(source, chart.org, unit, teams) { mutableStateOf(emptyMap<String, UnitRead<List<AgentState>>>()) }
     var flows by remember(source, chart.org, unit, teams) { mutableStateOf(teams.associate { it.id to FlowReading() }) }
@@ -57,9 +63,12 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
             }
         }
     }
-    UnitPageFrame(chart, unit, showBack, onBack, selected, tasksVisible, { tab = it }) {
-        if (selected == "tasks") UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
-        else UnitStatePanel(chart, unit, agents, flows, links)
+    UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }) {
+        when (selected) {
+            "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
+            "budget" -> UnitBudgetPanel(chart, unit, budgetRead) { budgetAttempt++ }
+            else -> UnitStatePanel(chart, unit, agents, flows, links)
+        }
     }
 }
 
