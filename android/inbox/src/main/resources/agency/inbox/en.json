@@ -78,7 +78,7 @@
   "settings.title": "Confirm before deciding",
   "settings.label": "Ask for a confirmation before deciding",
   "settings.onNote": "Pressing Decide shows a confirmation.",
-  "settings.offNote": "Pressing Decide signs and sends at once.",
+  "settings.offNote": "Pressing Decide signs and sends at once, except after you have read a changed explanation: then the confirmation is asked anyway.",
   "settings.hint": "It cannot be taken back once signed. Choosing “Do not ask again” in the confirmation turns this off.",
   "explanation.changed": "The explanation was rewritten. Read it again before you decide.",
   "explanation.changedRead": "I have read it",
