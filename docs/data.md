@@ -60,7 +60,7 @@ text of a decision or a request.
 | `usage/` | Each funding source's usage windows (`<id>.json`) as its collector last read them, and for a Claude login or a ChatGPT plan read through Codex the hash of its account (`subscription`: SHA-256 of the account id, never the id or the email). Beside it, `<id>.readings`: a line for each read of the 7-day window (when it was read, the percent used, when the window ends), which `agency funding forecast` works a rate out of | A hash of the login's account id; how much of a subscription was used and when | `<id>.json` is rewritten at each read; `<id>.readings` keeps the last 8 days | Remove the files |
 | `diagnostics/` | The crashes and hangs the owner's apps report (`<yyyy-mm>.jsonl`, one line for each): the kind, the span, a few numbers, the app's version and build, the OS version and whether it was an iPhone, an iPad or a Mac, and the call stack as build layout (binary, UUID, offset, address): no path, account, node address or text of the owner's. Mode 0600 | Nothing that names a person | Each payload while its span ended within the last 90 days (older ones are rewritten out of the files), and at most 200 a day and 8 MiB in all | `agency diagnostics` lists them; remove the files |
 | `metrics/` | How long each request and each call to another service took, one file per UTC day: route names and status classes, never ids, addresses, bodies or tokens | No | 30 days | Remove the files |
-| `logs/` | The node's log (`node.jsonl` and closed files), and what the service manager caught (`serve.log`): finished sentences that name no token, endpoint, request body or query | Account ids, labels, request titles in some lines | By size and age: each file up to `maxSizeMib` (default 20), closed files `maxAgeDays` (default 14), at most `maxFiles` (default 50) | `agency logs` reads them; remove the files |
+| `logs/` | The node's log (`node.jsonl` and closed files), and what the service manager caught (`serve.log`): finished sentences that name no token, endpoint, request body or query | Account and device ids, labels, request titles in some lines | By size and age: each file up to `maxSizeMib` (default 20), closed files `maxAgeDays` (default 14), at most `maxFiles` (default 50) | `agency logs` reads them; remove the files |
 | `web-push-vapid.key` | The node's Web Push key, made the first time Web Push is on | No | For the node's life | Remove it: every browser must then subscribe again |
 
 ## Keys
@@ -93,6 +93,17 @@ text of a decision or a request.
 - **The AI services of the funding sources** whose usage the node collects (`funding[].collector`): it asks each for the login's usage windows, with that login's own credentials, at most every 5 minutes. For a Claude login it also reads `oauthAccount.accountUuid` of the login's `.claude.json`, and nothing else of that file, to keep its hash. It never sends them anything of the org.
 - **The browser's speech recognition**, only when you speak a message in the web client: the browser's own recognizer turns your speech into text, not the node. Depending on the browser and the language, that is done on the device, or the browser sends the audio to its maker's service (Chrome and Edge do, unless they can recognize on the device; Safari uses Apple's recognizer), and the page says which before the first use. The node never receives the audio and writes nothing for voice; it only serves pages with `Permissions-Policy: microphone=(self)`. What the page keeps in the browser's local storage is your voice choices: whether voice is off, the language, and the languages you agreed to speak in knowing the audio goes away. The words you speak are in the message field like typed ones, and leave only when you send.
 - **Nothing else.** The node sends no telemetry of its own anywhere: the numbers in `metrics/` are read only where the node runs, or by a scrape the owner sets up.
+
+## Apple crash and hang reports
+
+The iPhone and Mac apps keep the crash and hang reports that MetricKit gives them until the home node has taken them: one file for each home node, `diagnostics-<host>.json` in the
+`agency` folder of Application Support, replaced whole and atomically, left out of backups, and readable after the first unlock on the iPhone. It holds at most 20 payloads (the
+oldest go first). A payload is the kind of the failure (a crash, a hang, a CPU exception or a disk-write exception), the span, a few numbers, the termination reason the system
+gives, the version and build of the app that had it, the OS version, and the stack frames: a binary's file name, its UUID, an offset and an address. No path, account, node
+address, key or text of the owner's is in it.
+
+A payload leaves the device only in a report to the home node (`POST /api/diagnostics`, owner only), and to no other node. It is removed from the file when the node has taken it,
+when the node refuses it for good, and when its span is 90 days old. The whole file is removed when the node is forgotten, and with the app's data. A guest keeps and sends none.
 
 ## Android voice choices
 

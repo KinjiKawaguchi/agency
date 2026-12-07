@@ -103,7 +103,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: OutboxEntry; teamLabe
       {isFailed ? (
         <>
           <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>
-          {entry.isExpired === true ? null : <p className="decided-detail">{writeTail(t, entry.status, entry.reason)}</p>}
+          {entry.isExpired === true ? null : <p className="decided-detail">{writeTail(t, entry.status, entry.reason, entry.code)}</p>}
           <p className="decided-detail">{text.discardNote}</p>
           <div className="decided-acts">
             <button className="btn primary" type="button" aria-label={text.discardFor(title)} onClick={() => outbox.discard(entry.id)}>

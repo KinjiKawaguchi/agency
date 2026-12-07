@@ -37,6 +37,8 @@
 .talk-rule.talk-missing { margin-bottom: 1rem; }
 .talk-missing p, .talk-missing ul { margin: 0; }
 .talk-cannot { margin: 0; }
+/* The way on is a link, and links are plain text in this theme: underlined, so that it reads as the thing to press. */
+.talk-cannot a { text-decoration: underline; text-underline-offset: 2px; }
 .talk-count.is-over, .talk-problem { color: var(--hold); }
 .talk-interim { margin: 0; font-style: italic; opacity: 0.7; }
 

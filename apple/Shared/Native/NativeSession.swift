@@ -42,7 +42,6 @@ final class NativeSession {
     /// Whether the home node took the kinds of push the owner chose; `false` for a node that sends requests only.
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
     private(set) var nodeSendsPushKinds: Bool?
-    /// The funding sources and each team's token use, read from the same client.
     /// The subscriptions the home node runs on, for the home node's page of the settings.
     let nodeSubscriptions: NodeSubscriptionsStore
     /// How fast each team ships, and where its effort goes, read from the same client.
@@ -66,6 +65,8 @@ final class NativeSession {
     let voice = VoiceSettingsStore(input: PlatformSpeechInput.shared, preferences: SpeechPreferencesDefaults())
     /// What the app observed of its calls to this home node, for the node to show beside its own timing.
     let telemetry: ClientTelemetry
+    /// What MetricKit says of this app's crashes and hangs, kept until this home node has taken it, and sent to it alone.
+    let diagnostics: DiagnosticReporter
     /// What is new since the last read, as banners.
     let news: NewsStore
     /// What the widgets show, written after the desk is read.
@@ -146,12 +147,16 @@ final class NativeSession {
         let telemetry = ClientTelemetry(sender: client, standing: { [desk] in desk.standing })
         tap.telemetry = telemetry
         self.telemetry = telemetry
+        diagnostics = DiagnosticReporter(
+            sender: client, storage: DiagnosticFiles.storage(host: homeNode.host), client: DiagnosticDevice.client, deviceClass: DiagnosticDevice.deviceClass,
+            standing: { [desk] in desk.standing }
+        )
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
         outcomes = OutcomesStore(source: CachedOutcomesSource(cache: cache, client: client))
         unitBudgets = UnitBudgetKit(budgets: UnitBudgetsStore(source: client), spend: TeamSpendStore(source: client), funding: OrgFundingStore(source: client), change: UnitBudgetChangeStore(source: client))
-        tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox)
+        tickets = TicketsStore(source: client, signer: decisionSigner, outbox: outbox, progress: ProjectsProgressStore(source: client))
         talk = TalkStore(source: client, search: client)
         messageOutbox = MessageOutbox(storage: FileMessageOutboxStorage(host: homeNode.host), submitter: client)
         messageSigner = signer.map { DeviceMessageSigner(poster: client, signer: $0) }
