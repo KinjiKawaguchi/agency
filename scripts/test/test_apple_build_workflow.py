@@ -11,6 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 ACTION = ROOT / '.github' / 'actions' / 'build-apple-app' / 'action.yml'
+SELECT = ROOT / '.github' / 'actions' / 'select-xcode' / 'action.yml'
 
 
 def load(name: str) -> dict:
@@ -62,7 +63,8 @@ class AppleBuildWorkflow(unittest.TestCase):
             self.assertRegex(job['runs-on'], r'^(macos|xcode)-[a-z0-9.-]+$')
 
     def test_both_apps_are_built_on_their_own_legs_and_one_leg_does_not_stop_the_other(self) -> None:
-        for name, job in self.jobs.items():
+        self.assertEqual(sorted(self.jobs), ['build', 'build-latest', 'build-xcode-27', 'package-xcode-27'])
+        for name, job in ((name, job) for name, job in self.jobs.items() if name != 'package-xcode-27'):
             self.assertEqual(job['strategy']['matrix'], {'app': ['ios', 'mac']})
             self.assertIs(job['strategy']['fail-fast'], False)
             action = job['steps'][1]
@@ -104,33 +106,72 @@ class BuildAppleAppAction(unittest.TestCase):
         self.assertNotIn('-allowProvisioningUpdates', build)
         self.assertEqual(self.steps['Generate the project']['run'], 'xcodegen generate --quiet')
         self.assertEqual(self.steps['Generate the project']['working-directory'], 'apple')
-        self.assertLess(self.names.index('Choose the newest Xcode of the series'), self.names.index('Generate the project'))
+        self.assertLess(self.names.index('Select the Xcode'), self.names.index('Generate the project'))
         self.assertLess(self.names.index('Generate the project'), self.names.index('Build'))
 
     def test_a_failed_build_prints_its_errors_between_stop_commands_and_fails_the_job(self) -> None:
         build = self.steps['Build']['run']
+        build = build[build.index('else'):]
         self.assertLess(build.index('echo "::stop-commands::$token"'), build.index("grep -E 'error:'"))
         self.assertLess(build.index("grep -E 'error:'"), build.index('echo "::$token::"'))
         self.assertLess(build.index('echo "::$token::"'), build.rindex('exit 1'))
 
-    def test_an_image_with_no_xcode_of_the_series_fails_and_does_not_build_with_what_is_selected(self) -> None:
-        step = self.steps['Choose the newest Xcode of the series']
-        self.assertEqual(step['env'], {'SERIES': '${{ inputs.xcode }}'})
-        self.assertIn('/Applications/Xcode_${SERIES}"*.app', step['run'])
-        self.assertRegex(step['run'], r'\[ -n "\$xcode" \] \|\| \{[^}]*exit 1')
-        self.assertRegex(step['run'], r'case "\$SERIES" in 26\|27\) ;; \*\) .*exit 1 ;; esac', 'a series that is not named stops the job')
-
-    def test_the_series_defaults_to_26_and_a_good_build_writes_its_warnings_to_the_summary(self) -> None:
+    def test_the_series_is_handed_to_the_selection_and_defaults_to_26(self) -> None:
         document = yaml.safe_load(ACTION.read_text())
         self.assertEqual(document['inputs']['xcode']['default'], '26')
+        step = self.steps['Select the Xcode']
+        self.assertEqual(step['uses'], './.github/actions/select-xcode')
+        self.assertEqual(step['with'], {'series': '${{ inputs.xcode }}'})
+
+    def test_a_good_build_writes_its_warnings_to_the_summary_and_the_log_between_stop_commands(self) -> None:
         build = self.steps['Build']['run']
         self.assertLess(build.index('tail -n 3 "$log"'), build.index('>> "$GITHUB_STEP_SUMMARY"'))
         self.assertLess(build.index('>> "$GITHUB_STEP_SUMMARY"'), build.index('else'))
         self.assertIn("grep -E ' warning: ' \"$log\"", build)
+        good = build[:build.index('else')]
+        self.assertLess(good.index('echo "::stop-commands::$token"'), good.rindex('echo "$warnings"'))
+        self.assertLess(good.rindex('echo "$warnings"'), good.index('echo "::$token::"'))
 
     def test_every_step_names_its_shell(self) -> None:
         for name, step in self.steps.items():
-            self.assertEqual(step['shell'], 'bash', name)
+            if 'uses' not in step:
+                self.assertEqual(step['shell'], 'bash', name)
+
+
+class SelectXcodeAction(unittest.TestCase):
+    def setUp(self) -> None:
+        document = yaml.safe_load(SELECT.read_text())
+        self.step = document['runs']['steps'][0]
+        self.document = document
+
+    def test_an_image_with_no_xcode_of_the_series_fails_and_does_not_build_with_what_is_selected(self) -> None:
+        self.assertEqual(self.step['env'], {'SERIES': '${{ inputs.series }}'})
+        self.assertIn('/Applications/Xcode_${SERIES}"*.app', self.step['run'])
+        self.assertRegex(self.step['run'], r'\[ -n "\$xcode" \] \|\| \{[^}]*exit 1')
+        self.assertRegex(self.step['run'], r'case "\$SERIES" in 26\|27\) ;; \*\) .*exit 1 ;; esac', 'a series that is not named stops the job')
+        self.assertEqual(self.step['shell'], 'bash')
+
+
+class PackageOnXcode27(unittest.TestCase):
+    def setUp(self) -> None:
+        self.job = load('apple-build.yml')['jobs']['package-xcode-27']
+
+    def test_it_runs_each_night_and_by_hand_on_the_image_of_xcode_27_with_xcode_27_selected_first(self) -> None:
+        self.assertEqual(self.job['runs-on'], 'xcode-27')
+        self.assertEqual(evaluate(self.job['if'], 'schedule', None), True)
+        self.assertEqual(evaluate(self.job['if'], 'workflow_dispatch', 'xcode-27'), True)
+        for event, runner in (('pull_request', 'macos-15'), ('workflow_dispatch', 'macos-latest')):
+            self.assertEqual(evaluate(self.job['if'], event, runner), False, (event, runner))
+        self.assertEqual(self.job['steps'][1], {'uses': './.github/actions/select-xcode', 'with': {'series': '27'}})
+
+    def test_it_runs_the_release_tests_with_testing_enabled_and_prints_the_log_between_stop_commands(self) -> None:
+        step = self.job['steps'][2]
+        self.assertEqual(step['working-directory'], 'apple/AgencyKit')
+        run = step['run']
+        self.assertIn('swift test -c release -Xswiftc -enable-testing', run)
+        self.assertLess(run.index('echo "::stop-commands::$token"'), run.index('tail -n 30 "$log"'))
+        self.assertLess(run.index('tail -n 30 "$log"'), run.index('echo "::$token::"'))
+        self.assertLess(run.index('echo "::$token::"'), run.index('exit "$status"'), 'the job fails with the status of the tests')
 
 
 class PrYmlAppleBuild(unittest.TestCase):
