@@ -42,13 +42,14 @@ class ConversationSession internal constructor(
 ) : AutoCloseable {
     internal constructor(client: Conversations, key: ConversationKey, scope: CoroutineScope,
         onUnread: (Long) -> Unit, onDenied: () -> Unit, marks: ReadMarkGate = ReadMarkGate(),
+        reads: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
     ) : this(key, ConversationState(access = when {
         client.isGuest -> TalkAccess.HIDDEN
         !client.available -> TalkAccess.UNAVAILABLE
         else -> TalkAccess.AVAILABLE
     }), client.canMarkRead, scope,
-        { withContext(Dispatchers.IO) { client.conversation(key) } },
-        { id -> withContext(Dispatchers.IO) { client.markRead(key, id) } }, onUnread, onDenied, marks)
+        { withContext(reads) { client.conversation(key) } },
+        { id -> withContext(reads) { client.markRead(key, id) } }, onUnread, onDenied, marks)
 
     private val mutable = MutableStateFlow(initial)
     val state = mutable.asStateFlow()

@@ -27,7 +27,7 @@ internal data class HostTalkState(
 private fun unreadable(error: Exception): TalkSessionRead = hostReadFailure(hostProblem(error))
 
 /** A talk session never survives leaving its admitted home/account. */
-internal class HostTalk(private val scope: CoroutineScope, private val io: CoroutineDispatcher,
+internal class HostTalk(private val scope: CoroutineScope, val io: CoroutineDispatcher,
     private val accountChanged: () -> Unit = {},
 ) {
     private val mutable = MutableStateFlow(HostTalkState())
