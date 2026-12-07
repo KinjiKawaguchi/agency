@@ -300,6 +300,21 @@ describe('a new task', () => {
     expect('choice' in (node.envelopes()[0]?.body.payload ?? {})).toBe(false)
   })
 
+  it('draws a task asked for under a project that two teams of one node list in that project, by the place of the team it was asked for', async () => {
+    const user = userEvent.setup()
+    const chart = chartOf(unit('top'), unit('app', 'top', true), unit('mobile', 'top', true))
+    const copy = structuredClone(answer.teams[0]) as unknown as OrgTicketsAnswer['teams'][number]
+    const mobile = { ...copy, team: 'mobile', createWith: 'mobile', withoutEpic: [], epics: copy.epics.map((epic) => ({ ...epic, createWith: 'mobile-under-10' })) }
+    show(chart, 'top', { ...answer, teams: [answer.teams[0] as OrgTicketsAnswer['teams'][number], mobile] }, 'en', [], { createTicket: true }, true)
+    const sheet = within(await open(user))
+    await user.selectOptions(sheet.getByLabelText('Team'), 'mobile')
+    await user.selectOptions(sheet.getByLabelText('Project'), 'Sign in with a passkey')
+    await user.type(sheet.getByLabelText('Title'), 'Write the changelog')
+    await user.click(sheet.getByRole('button', { name: 'Create' }))
+    const row = (await within(section('Tasks that are backlog')).findByText('Write the changelog')).closest('.ut-row') as HTMLElement
+    expect(within(row).getByText('Sign in with a passkey')).toBeInTheDocument()
+  })
+
   it('offers only the teams of the unit that is open, though the answer has places of other teams of the org', async () => {
     const user = userEvent.setup()
     const chart = chartOf(unit('top'), unit('app', 'top', true), unit('site', 'top', true))
