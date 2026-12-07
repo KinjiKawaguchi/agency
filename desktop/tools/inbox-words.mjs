@@ -24,6 +24,22 @@ const labels = {
   done: 'explanation.done', to_do: 'explanation.todo',
   // The sign-in screen says these as the web does (its own sentences go in `signin.rs`).
   sign_in_unreachable: 'app.unreachable', sign_in_busy: 'app.writeBusy', sign_in_not_accepted: 'app.writeNotAccepted',
+  // The decide box, its bottom bar and its confirmation, as the web says them.
+  box_options: 'box.options', box_reply_label: 'box.replyLabel', box_decide: 'box.decide', box_reply: 'box.reply',
+  box_comment: 'box.comment', box_need_option: 'box.needOption',
+  bar_label: 'bar.label', bar_decide_or_comment: 'bar.decideOrComment', bar_comment: 'bar.comment',
+  bar_sheet: 'bar.sheet', bar_close: 'bar.close',
+  confirm_label: 'confirm.label', confirm_title: 'confirm.title', confirm_comment_only: 'confirm.commentOnly',
+  confirm_skip: 'confirm.skip', confirm_send: 'confirm.send', confirm_cancel: 'confirm.cancel',
+  explanation_changed: 'explanation.changed', explanation_read: 'explanation.changedRead',
+  item_missing: 'detail.missing', refused_lead: 'decided.refusedLead', // The web's tray says the same sentence (`desk.tray.sending`), whose file Node cannot load.
+  sending: 'talk.keptState.sending',
+}
+// The web's sentence with one word of it changed for the desktop app (the app is not a browser, and it has no
+// Command key): the web's own sentence is the source, and a change that finds its word not exactly once fails.
+const changed = {
+  confirm_hint: ['confirm.hint', [['this browser', 'this app'], ['このブラウザ', 'このアプリ']]],
+  box_keys: ['box.keys', [['⌘', 'Ctrl'], ['⌘', 'Ctrl']]],
 }
 const templates = {
   org_all: ['filters.orgAll', ['org', '&str']], query: ['applied.query', ['words', '&str']],
@@ -35,6 +51,9 @@ const templates = {
   from: ['detail.from', ['name', '&str'], ['when', '&str']], chose: ['thread.chose', ['choice', '&str']],
   read_document: ['thread.readDocument', ['characters', '&str']],
   caution: ['explanation.caution', ['author', '&str']], mock: ['explanation.mock', ['author', '&str']],
+  comment_label: ['box.commentLabel', ['from', '&str']], decide_with: ['box.decideWith', ['option', '&str']],
+  reply_with: ['box.replyWith', ['option', '&str']], over_limit: ['box.overLimit', ['most', '&str'], ['over', '&str']],
+  confirm_chose: ['confirm.chose', ['choice', '&str']], confirm_note: ['confirm.note', ['text', '&str']],
 }
 const counts = { posts: 'card.posts', new_replies: 'card.newReplies', blocked: 'detail.blocked', show_older: 'thread.showOlder' }
 // How long ago, in the browser's words: the web says these with Intl.RelativeTimeFormat
@@ -114,6 +133,13 @@ export const generate = inboxes => {
   assert.equal(inboxes.length, variants.length)
   const statics = Object.entries(labels).map(([name, key]) =>
     method(name, '', "&'static str", inboxes.map(inbox => rustLiteral(found(inbox, key)))))
+  const swaps = Object.entries(changed).map(([name, [key, swaps]]) =>
+    method(name, '', "&'static str", inboxes.map((inbox, index) => {
+      const [from, to] = swaps[index]
+      const text = found(inbox, key)
+      assert.equal(text.split(from).length, 2, `the web's ${key} does not hold ${from} exactly once`)
+      return rustLiteral(text.replace(from, to))
+    })))
   const formats = Object.entries(templates).map(([name, [key, ...parameters]]) =>
     method(name, parameters.map(([arg, type]) => `, ${arg}: ${type}`).join(''), 'String',
       inboxes.map(inbox => rustFormat(found(inbox, key), parameters))))
@@ -121,7 +147,7 @@ export const generate = inboxes => {
     method(name, ', count: usize', 'String', inboxes.map(inbox => countArm(found(inbox, key)))))
   const times = Object.entries(relatives).map(([name, unit]) =>
     method(name, ', count: usize', 'String', locales.map(locale => relativeArm(locale, unit))))
-  return { 'labels.rs': wrap(statics), 'templates.rs': wrap([...formats, ...plurals]), 'relative.rs': wrap(times) }
+  return { 'labels.rs': wrap([...statics, ...swaps]), 'templates.rs': wrap([...formats, ...plurals]), 'relative.rs': wrap(times) }
 }
 
 /** The names of the files whose content differs from what the web wording generates. */
@@ -131,7 +157,8 @@ export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { inbox } = await import(new URL(`src/i18n/${locale}/inbox.ts`, webRoot))
   const { app, settings, time } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
-  return { ...inbox, app, settings, time, rootChanges }
+  const { talk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
+  return { ...inbox, app, settings, time, rootChanges, talk }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)
