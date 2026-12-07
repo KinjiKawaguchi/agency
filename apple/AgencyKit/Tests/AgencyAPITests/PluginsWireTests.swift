@@ -179,4 +179,13 @@ struct PluginsWireTests {
     func capability() throws {
         #expect(About.Capability(rawValue: "plugins") != nil)
     }
+
+    @Test("what breaks a rule is the node's count and the names of the first, left out when the node gave none")
+    func beyond() throws {
+        let broken = try decode(PanelRule.self, #"{"rule":"a","label":"A","kind":"atMost","unit":"count","state":"broken","measure":"4","limit":"1","beyond":{"count":12,"items":["acme-py","acme-js"]}}"#)
+        #expect(broken.beyond == Beyond(count: 12, items: ["acme-py", "acme-js"]))
+        let plain = try decode(PanelRule.self, #"{"rule":"a","label":"A","kind":"atMost","unit":"count","state":"ok"}"#)
+        #expect(plain.beyond == nil)
+        #expect(throws: (any Error).self) { try decode(PanelRule.self, #"{"rule":"a","label":"A","kind":"atMost","unit":"count","state":"broken","beyond":{"count":"many","items":[]}}"#) }
+    }
 }

@@ -22,6 +22,9 @@ struct PluginsScreenGuardTests {
         ("UnitPluginPanels.swift", "case .unread: Text(Ja.Plugins.unread)", "a panel that has no current answer says that it cannot be read, and draws no figure"),
         ("UnitPluginPanels.swift", "let canAdd = !store.attachable.isEmpty", "the way to add a plugin is offered only where the node lists one that can be attached"),
         ("UnitPluginPanels.swift", ".disabled(isTaken || isSaving)", "a plugin already attached to the unit is not to be chosen"),
+        ("PluginRulesSection.swift", "if let beyond { Text(PanelRules.beyondLine(beyond))", "the names that break a rule are drawn under it, from the node's names, only when the model says the rule is broken and named some"),
+        ("PluginRulesSection.swift", "Text(Ja.Plugins.beyondCount(beyond.count)).font(.footnote.weight(.bold)).foregroundStyle(Theme.warning)", "the count the node gives stands at the right end in bold amber, in the place of the state's word"),
+        ("PluginRulesSection.swift", "case .kept: Theme.good", "a rule that is kept says so in green"),
         ("PluginRulesSection.swift", "if !hasTargets { Text(Ja.Plugins.rulesScope)", "a unit with no KPI target says that its rules are what it keeps to"),
         ("PluginRulesSection.swift", ".coveredWhenInactive()", "the rules, which hold what a plugin read, are covered whenever the iPhone app is not in front"),
         ("PluginRulesSection.swift", "if rule.standing == .broken { Theme.warning.frame(width: Theme.ruleWidth)", "only a rule the node says is broken has the amber rule"),
@@ -33,5 +36,21 @@ struct PluginsScreenGuardTests {
         var missing: [String] = []
         for item in Self.required where !(try Self.code(item.file)).contains(item.code) { missing.append("\(item.file): \(item.why)") }
         #expect(missing.isEmpty, Comment(rawValue: "taken out: \(missing)"))
+    }
+
+    @Test("a tone of the node is drawn on a text and on a cell, in the grid and in the stacked rows, warn bold and amber and good green")
+    func tones() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        let source = try String(contentsOf: url.appendingPathComponent("AgencyKit/Sources/AgencyUI/Inbox/ExplanationView.swift"), encoding: .utf8)
+        let code = TicketsScreenGuardTests.code(source).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        for line in [
+            "case .text(let title, let text, let tone):", ".toned(tone).wrapping()",
+            ".toned(tone(row: at, column: 0)).wrapping()", ".toned(tone(row: at, column: index)).wrapping()",
+            ".toned(tone(row: at, column: index)).fixedSize(horizontal: false, vertical: true)",
+            "case .warn: bold().foregroundStyle(Theme.warning)", "case .good: foregroundStyle(Theme.good)",
+        ] {
+            #expect(code.contains(line), "ExplanationView lacks: \(line)")
+        }
     }
 }
