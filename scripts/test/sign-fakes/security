@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stand-in for security: `find-identity` answers with the identities in $FAKE_IDENTITIES (a file), and the call is recorded.
+echo "$*" >> "$FAKE_STATE/security"
+[ "$1" = find-identity ] || exit 1
+[ ! -f "${FAKE_IDENTITIES:-}" ] || cat "$FAKE_IDENTITIES"
+echo "     $(wc -l < "${FAKE_IDENTITIES:-/dev/null}" | tr -d ' ') valid identities found"

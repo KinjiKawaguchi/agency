@@ -77,7 +77,7 @@ jobs:
       - name: Test the Python scripts
         run: python3 -I -B -m unittest discover -s scripts/test
       - name: Check the scripts
-        run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/install-playwright.sh scripts/test/deploy-macos.sh scripts/test/package.sh scripts/test/deploy-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
+        run: shellcheck -x scripts/ci/*.sh scripts/test/ci-scripts.sh scripts/test/ci-fakes/* scripts/systemd-unit.sh scripts/deploy-macos.sh scripts/sign-macos.sh scripts/test/systemd-unit.sh scripts/test/debian-package.sh scripts/test/glibc-floor.sh scripts/test/install-playwright.sh scripts/test/deploy-macos.sh scripts/test/sign-macos.sh scripts/test/package.sh scripts/test/deploy-fakes/* scripts/test/sign-fakes/* scripts/release/*.sh scripts/check-vectors-append-only.sh scripts/test/vectors-append-only.sh
       - name: Test the systemd unit script
         run: scripts/test/systemd-unit.sh
       - name: Test the Debian package script
@@ -197,6 +197,8 @@ jobs:
           desktop/release/windows/test/run.sh
       - name: Test the deploy script, against stand-ins for launchctl and curl
         run: scripts/test/deploy-macos.sh
+      - name: Test the signing script, against stand-ins for codesign and security
+        run: scripts/test/sign-macos.sh
       - name: Test the packaging of a release build
         run: scripts/test/package.sh
       - name: Check that the tests left the tree as it was

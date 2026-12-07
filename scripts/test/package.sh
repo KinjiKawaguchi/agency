@@ -14,7 +14,7 @@ expect() { [ "$2" = "$3" ] || fail "$1: got '$2', wanted '$3'"; }
 
 # A repository that holds what the script packs, committed.
 mkdir -p "$work/repo/scripts" "$work/repo/target/release"
-cp "$source_dir/scripts/launchd-plist.sh" "$source_dir/scripts/deploy-macos.sh" "$source_dir/scripts/systemd-unit.sh" "$work/repo/scripts/"
+cp "$source_dir/scripts/launchd-plist.sh" "$source_dir/scripts/deploy-macos.sh" "$source_dir/scripts/sign-macos.sh" "$source_dir/scripts/systemd-unit.sh" "$work/repo/scripts/"
 cp -R "$source_dir/scripts/release" "$work/repo/scripts/release"
 cp -R "$source_dir/docs" "$work/repo/docs"
 cp "$source_dir"/LICENSE-* "$source_dir/Cargo.toml" "$work/repo/"
@@ -24,9 +24,9 @@ chmod +x "$work/repo/target/release/agency"
 
 out="$work/out"; mkdir -p "$out"
 (cd "$work/repo" && scripts/release/package.sh target/release/agency macos arm64 "$out" --release >/dev/null)
-expect "a macOS tarball holds the binary, the launchd and deploy scripts, the guides, and the licenses" \
+expect "a macOS tarball holds the binary, the launchd, deploy and signing scripts, the guides, and the licenses" \
   "$(tar tzf "$out/agency-$version-macos-arm64.tar.gz" | sed 's#^[^/]*/##' | LC_ALL=C sort | tr '\n' ' ')" \
-  " LICENSE-APACHE LICENSE-MIT agency deploy-macos.sh install.ja.md install.md launchd-plist.sh "
+  " LICENSE-APACHE LICENSE-MIT agency deploy-macos.sh install.ja.md install.md launchd-plist.sh sign-macos.sh "
 (cd "$work/repo" && scripts/release/package.sh target/release/agency linux arm64 "$out" >/dev/null)
 linux=""
 for candidate in "$out"/agency-"$version"-???????-linux-arm64.tar.gz; do
