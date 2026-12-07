@@ -261,3 +261,18 @@ fn a_write_id_is_sent_beside_the_write_and_only_when_there_is_one() {
     .unwrap();
     assert!(!plain.takes_write_id() && plain.features.is_empty());
 }
+
+#[test]
+fn a_node_write_id_is_32_lowercase_hex_of_its_bytes_and_debug_does_not_show_it() {
+    use crate::runtime::{is_write_id, WriteId};
+    let bytes = [
+        0x00, 0x01, 0x0a, 0xff, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xb0,
+        0xc0,
+    ];
+    let id = WriteId::from_bytes(bytes);
+    assert_eq!(id.as_str(), "00010aff102030405060708090a0b0c0");
+    assert!(is_write_id(id.as_str()));
+    assert_eq!(WriteId::parse(id.as_str()), Some(id.clone()));
+    assert_eq!(WriteId::parse("0123456789ABCDEF0123"), None);
+    assert_eq!(format!("{id:?}"), "WriteId(..)");
+}
