@@ -30,3 +30,12 @@ describe('the limit on the first run of the tests', () => {
     expect(stryker.dryRunTimeoutMinutes).toBeGreaterThan(5)
   })
 })
+
+describe('the mutants that run while a file loads', () => {
+  const stryker = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'stryker.config.json'), 'utf8')) as { ignoreStatic?: boolean }
+
+  // The vitest runner puts a static mutant (a constant, a function defined at the top of a file) to every test but reports it as surviving although the same change by hand fails tests, so a survivor it files would not be real.
+  it('are left out, so that no survivor is reported that the tests do catch', () => {
+    expect(stryker.ignoreStatic).toBe(true)
+  })
+})

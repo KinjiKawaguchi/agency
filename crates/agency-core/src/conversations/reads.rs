@@ -38,9 +38,10 @@ fn key(org: &Id, team: &Id, talk_with: &str) -> String {
     format!("{org}/{team}/{talk_with}")
 }
 
-/// Keeps the time the node began keeping read marks, once: a node that has none yet has them from now.
+/// Keeps the time the node began keeping read marks, once: a node that has none yet has them from now. A file of marks
+/// that cannot be read is an error, so the node does not open over it and the marks can be repaired or moved aside.
 pub fn begin_reads(node: &Node) -> Result<()> {
-    if node.store().conversation_reads().is_some() {
+    if node.store().conversation_reads()?.is_some() {
         return Ok(());
     }
     node.store().save_conversation_reads(&ConversationReads {
@@ -121,7 +122,7 @@ pub fn mark_read(node: &Node, org: &Id, team: &Id, talk_with: &str, through: &st
     let _intake = node.intake();
     let mut reads = node
         .store()
-        .conversation_reads()
+        .conversation_reads()?
         .ok_or_else(|| Error::new(ErrorKind::Unavailable, "the node keeps no read marks yet"))?;
     let key = key(org, team, talk_with);
     let is_forward = reads.marks.get(&key).is_none_or(|mark| seq > mark.seq);

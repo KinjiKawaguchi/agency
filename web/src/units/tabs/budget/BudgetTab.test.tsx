@@ -11,6 +11,9 @@ import type { BudgetFunding } from './fundingAnswers'
 import { POLL_MS } from '../../../api/queries'
 import BudgetTab from './BudgetTab'
 
+// The fixture's funding windows reset at fixed times (src/test/unitBudget.ts): the clock stands inside the week they belong to, so that what a window says (how far it is,
+// whether it runs out before it resets) is the same whatever day the test runs. A test that needs another time sets its own.
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T12:00:00Z') }))
 afterEach(() => vi.useRealTimers())
 
 function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding | (() => BudgetFunding); wait?: Promise<void>; fail?: () => boolean } = {}) {

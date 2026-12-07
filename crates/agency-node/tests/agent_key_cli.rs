@@ -355,7 +355,7 @@ async fn revoking_a_grant_whose_key_holds_a_delegation_says_the_delegation_goes_
     .await;
     assert!(is_granted, "{said}");
     assert!(
-        alice.node.store().suspended_unit_keys(&acme()).is_empty(),
+        alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty(),
         "granting suspends nothing"
     );
     let (is_revoked, printed, said) =
@@ -366,7 +366,7 @@ async fn revoking_a_grant_whose_key_holds_a_delegation_says_the_delegation_goes_
         "{printed}"
     );
     assert!(
-        alice.node.store().suspended_unit_keys(&acme()).is_empty(),
+        alice.node.store().suspended_unit_keys(&acme()).unwrap().is_empty(),
         "a node that is not the root's marks and suspends nothing"
     );
 }

@@ -10,6 +10,7 @@ pub mod handoff;
 pub mod oidc_issuer;
 pub mod plugins;
 pub mod port;
+pub mod recovery;
 pub mod talk;
 
 use agency_adapters::access::CertSource;
