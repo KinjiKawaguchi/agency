@@ -14,6 +14,8 @@ mod signin;
 mod smoke;
 mod standard_error;
 mod startup;
+#[cfg(test)]
+mod wrapping_tests;
 
 use gpui::{
     App, Application, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size,

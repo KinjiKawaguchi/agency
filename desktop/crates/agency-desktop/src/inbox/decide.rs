@@ -4,6 +4,7 @@
 //! reason stands in their place.
 use super::InboxView;
 use agency_proto::EnvelopeId;
+use desktop_components::Prose;
 use desktop_decide::{Confirmation, Deciding, Draft, SendKind, Signer, Stage};
 use desktop_inbox::{Detail, ItemKey, Primary, RequestDetail, characters_over, utc_text};
 use desktop_words::integer;
@@ -90,17 +91,21 @@ impl InboxView {
             .when(!options.is_empty(), |el| {
                 el.child(self.options(detail, draft, cx))
             })
-            .child(div().text_color(cx.theme().muted_foreground).child(label))
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(Prose::new(label)),
+            )
             .child(Input::new(&self.note))
             .when(over > 0, |el| {
                 el.child(
                     div()
                         .debug_selector(|| "decide-over".into())
                         .text_color(cx.theme().danger)
-                        .child(
+                        .child(Prose::new(
                             self.words
                                 .over_limit(&integer(desktop_inbox::MAX_TEXT), &integer(over)),
-                        ),
+                        )),
                 )
             })
             .child(match &self.signing {
@@ -152,7 +157,11 @@ impl InboxView {
                                             .flex()
                                             .flex_wrap()
                                             .gap_2()
-                                            .child(option.text.clone())
+                                            .child(
+                                                div()
+                                                    .min_w_0()
+                                                    .child(Prose::new(option.text.clone())),
+                                            )
                                             .when(option.is_recommended, |el| {
                                                 el.child(
                                                     div()
@@ -166,7 +175,7 @@ impl InboxView {
                                         div()
                                             .text_xs()
                                             .text_color(cx.theme().muted_foreground)
-                                            .child(text)
+                                            .child(Prose::new(text))
                                     })),
                             )
                     }),
@@ -233,7 +242,7 @@ impl InboxView {
                             .debug_selector(|| "decide-need-option".into())
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(self.words.box_need_option()),
+                            .child(Prose::new(self.words.box_need_option())),
                     )
                 },
             )
@@ -241,7 +250,7 @@ impl InboxView {
                 div()
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
-                    .child(self.words.box_keys()),
+                    .child(Prose::new(self.words.box_keys())),
             )
     }
 
@@ -253,7 +262,7 @@ impl InboxView {
             .flex_wrap()
             .items_center()
             .gap_2()
-            .child(self.words.explanation_changed())
+            .child(Prose::new(self.words.explanation_changed()))
             .child(
                 Button::new("decide-held-read")
                     .debug_selector(|| "decide-held-read".into())
@@ -274,7 +283,7 @@ impl InboxView {
             .bg(cx.theme().muted)
             .text_color(cx.theme().muted_foreground)
             .whitespace_normal()
-            .child(self.words.signing_unavailable())
+            .child(Prose::new(self.words.signing_unavailable()))
     }
 
     /// The person picked the option at `index` (the number key's, counted from 0).

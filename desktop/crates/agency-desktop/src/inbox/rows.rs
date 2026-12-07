@@ -1,10 +1,11 @@
 //! The groups and their rows. Identity is the scoped key; labels are only shown.
 use super::{InboxView, body::group_label, element_ids::row_id};
+use desktop_components::Prose;
 use desktop_inbox::{Excerpt, Group, Row, highlights};
-use gpui::{App, Div, FontWeight, HighlightStyle, SharedString, StyledText, div, prelude::*};
+use gpui::{App, Div, FontWeight, HighlightStyle, SharedString, div, prelude::*};
 use gpui_component::{ActiveTheme, button::*, list::ListItem};
 
-fn marked(text: String, query: &str, cx: &App) -> StyledText {
+fn marked(text: String, query: &str, cx: &App) -> Prose {
     let spans: Vec<_> = highlights(&text, query)
         .into_iter()
         .map(|range| {
@@ -18,7 +19,7 @@ fn marked(text: String, query: &str, cx: &App) -> StyledText {
             )
         })
         .collect();
-    StyledText::new(text).with_highlights(spans)
+    Prose::new(text).with_highlights(spans)
 }
 
 fn excerpt_text(excerpt: Excerpt) -> String {
