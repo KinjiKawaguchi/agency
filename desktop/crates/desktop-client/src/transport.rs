@@ -1,4 +1,4 @@
-use crate::{CLIENT_API, ClientIdentity, Error, Result};
+use crate::{CLIENT_API, ClientIdentity, Error, Result, talk::TalkWith};
 use reqwest::{
     blocking::{Client, RequestBuilder},
     redirect::Policy,
@@ -16,7 +16,18 @@ pub const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 pub enum ReadRoute {
     About,
     Me,
-    TeamView { org: String, team: String },
+    TeamView {
+        org: String,
+        team: String,
+    },
+    /// The agents the account may talk to.
+    Conversations,
+    /// The account's conversation with one agent.
+    Conversation {
+        org: String,
+        team: String,
+        target: TalkWith,
+    },
 }
 
 impl ReadRoute {
@@ -28,6 +39,15 @@ impl ReadRoute {
                 path_id(org)?;
                 path_id(team)?;
                 Ok(format!("/api/orgs/{org}/teams/{team}/view"))
+            }
+            Self::Conversations => Ok("/api/conversations".into()),
+            Self::Conversation { org, team, target } => {
+                path_id(org)?;
+                path_id(team)?;
+                Ok(format!(
+                    "/api/orgs/{org}/teams/{team}/conversations/{}",
+                    target.as_str()
+                ))
             }
         }
     }

@@ -195,6 +195,14 @@ cases = [
     ("cancel-flag", "signin/loopback.rs", "self.0.store(true, Ordering::SeqCst);", "self.0.store(false, Ordering::SeqCst);", "a_cancel_ends_the_wait_at_once_and_closes_the_port"),
     ("cancel-before-accept", "signin/loopback.rs", "            if cancel.is_cancelled() {\n                return Err(SignInError::Cancelled);\n            }\n            match self.listener.accept() {", "            match self.listener.accept() {", "a_callback_that_waits_in_the_queue_when_the_sign_in_was_cancelled_is_not_taken"),
     ("cancel-shared", "signin/loopback.rs", "#[derive(Clone, Debug, Default)]\npub struct Cancel(Arc<AtomicBool>);", "#[derive(Debug, Default)]\npub struct Cancel(Arc<AtomicBool>);\n\nimpl Clone for Cancel {\n    fn clone(&self) -> Self {\n        Self(Arc::new(AtomicBool::new(self.is_cancelled())))\n    }\n}", "a_cancel_ends_the_wait_at_once_and_closes_the_port"),
+    ("talk-capability", "lib.rs", "about.has_capability(AGENT_MESSAGES)", "about.has_capability(AGENT_MESSAGES) || true", "a_node_that_does_not_list_the_capability_has_no_talk_and_is_not_asked"),
+    ("talk-printable", "lib.rs", "Ok(made_printable(value))", "Ok(value)", "what_the_node_wrote_is_made_printable_and_a_reply_keeps_its_lines"),
+    ("talk-target-first", "talk/target.rs", "first.is_ascii_alphanumeric()", "true", "a_target_is_one_safe_path_segment"),
+    ("talk-agent-route", "talk/list.rs", 'part("talkWith").is_some_and(|target| TalkWith::new(target).is_ok())', "true", "an_agent_that_could_not_be_opened_by_a_safe_route_is_left_out"),
+    ("talk-unread", "talk/list.rs", '#[serde(default, deserialize_with = "or_nothing")]\n    pub unread', "#[serde(default)]\n    pub unread", "a_count_the_node_did_not_give_is_no_count"),
+    ("talk-asked-for", "talk/conversation.rs", "conversation.org == org", "true", "an_answer_for_another_conversation_is_not_the_answer"),
+    ("talk-entry-kinds", "talk/conversation.rs", ".is_some_and(|kind| KNOWN_KINDS.contains(&kind))", ".is_some()", "an_entry_of_a_kind_this_app_does_not_know_is_left_out_and_a_known_one_that_is_not_whole_fails"),
+    ("talk-only-true", "talk/lenient.rs", "== Some(Value::Bool(true))", "!= Some(Value::Bool(false))", "a_reply_written_again_and_a_stopped_ask_are_what_the_node_said"),
 ]
 
 
