@@ -5,6 +5,7 @@ use agency_proto::clock::OffsetDateTime;
 use async_trait::async_trait;
 
 mod built_in_plugin;
+mod development_source;
 mod diagnostics;
 mod keys;
 mod notices;
@@ -15,6 +16,7 @@ mod sources;
 mod store;
 
 pub use built_in_plugin::{BuiltInKey, BuiltInPlugin};
+pub use development_source::{DevelopmentSource, NotRead, TeamNumbers, TeamReading, UnitUnknown};
 pub use diagnostics::{Appended, DiagnosticStore, NotAppended};
 pub use keys::{RootKeys, RootSigner, SequencerKeys, UnitMark};
 pub use notices::{Journal, Notifier};
