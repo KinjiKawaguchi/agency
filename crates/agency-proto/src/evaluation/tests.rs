@@ -521,8 +521,19 @@ fn a_team_says_whether_its_usage_is_known_and_the_days_agree() {
         "an answer of an earlier release has none"
     );
 
+    let mut some_missing = known.clone();
+    some_missing.teams[0].by_day[0].cost_usd = None;
+    assert!(
+        some_missing.check(&acme(), 14).is_err(),
+        "a cost on some days and not on the others"
+    );
+
+    // No day has a cost, the summary has none: only the team's word says it is known, and the days do not agree.
     let mut disagrees = known;
-    disagrees.teams[0].by_day[0].cost_usd = None;
+    for day in &mut disagrees.teams[0].by_day {
+        day.cost_usd = None;
+    }
+    disagrees.teams[0].summary.cost_per_merged_pr_usd = None;
     assert!(
         disagrees.check(&acme(), 14).is_err(),
         "a team that says its usage is known has a cost on every day"
