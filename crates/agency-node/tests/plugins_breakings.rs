@@ -171,3 +171,64 @@ async fn a_unit_the_definition_no_longer_names_ends_its_breaking_at_the_next_rea
     alice.read_plugins().await;
     assert_eq!(open_units(&alice), ["product"]);
 }
+
+#[tokio::test]
+async fn attaching_again_with_no_action_ends_the_breaking_at_the_attach() {
+    let (alice, _dir) = broken().await;
+    assert_eq!(open(&alice).len(), 1);
+    let body = json!({ "settings": { "repos": ["acme/app"] }, "onBroken": ["mark"] });
+    let (status, answer) = owner(&alice, Method::PUT, ATTACHED, Some(body)).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(open(&alice), Vec::<Value>::new(), "ended by the attach, before any read");
+}
+
+/// `broken`, and `deps` attached in a second org, `beta`, with a breaking open there too, as a node that had both
+/// would keep them; beta's definition is `definition`, or none. A read of acme's attachment then follows them both.
+fn with_beta(alice: &common::Running, definition: Option<&str>) {
+    let path = alice.data_dir().join("plugins/state.json");
+    let mut state: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut attachment = state["attachments"][0].clone();
+    attachment["org"] = json!("beta");
+    state["attachments"].as_array_mut().unwrap().push(attachment);
+    std::fs::write(&path, state.to_string()).unwrap();
+    let mut written = record(alice);
+    let mut breaking = written["open"][0].clone();
+    breaking["rule"]["org"] = json!("beta");
+    written["open"].as_array_mut().unwrap().push(breaking);
+    std::fs::write(record_path(alice), written.to_string()).unwrap();
+    if let Some(text) = definition {
+        std::fs::write(alice.data_dir().join("orgs/beta.json"), text).unwrap();
+    }
+}
+
+/// The orgs of the open breakings.
+fn open_orgs(alice: &common::Running) -> Vec<String> {
+    let mut orgs: Vec<String> = open(alice)
+        .iter()
+        .map(|one| one["rule"]["org"].as_str().unwrap().to_owned())
+        .collect();
+    orgs.sort();
+    orgs
+}
+
+#[tokio::test]
+async fn a_definition_that_cannot_be_read_ends_no_breaking() {
+    let (alice, _dir) = broken().await;
+    with_beta(&alice, Some("not a definition"));
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(
+        open_orgs(&alice),
+        ["acme", "beta"],
+        "whether beta still names the unit is not known"
+    );
+}
+
+#[tokio::test]
+async fn an_org_whose_definition_is_gone_names_no_unit_and_its_breakings_end() {
+    let (alice, _dir) = broken().await;
+    with_beta(&alice, None);
+    later(&alice, 300);
+    alice.read_plugins().await;
+    assert_eq!(open_orgs(&alice), ["acme"]);
+}
