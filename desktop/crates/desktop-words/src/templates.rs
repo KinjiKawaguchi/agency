@@ -3,6 +3,13 @@ use crate::Words;
 
 #[rustfmt::skip]
 impl Words {
+    pub fn write_failure(self, head: &str, tail: &str) -> String {
+        match self {
+            Self::English => format!("{head} {tail}"),
+            Self::Japanese => format!("{head}{tail}"),
+        }
+    }
+
     pub fn org_all(self, org: &str) -> String {
         match self {
             Self::English => format!("{org} (all)"),

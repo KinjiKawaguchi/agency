@@ -1,18 +1,20 @@
 //! Where the open request is decided: the reason there is no box where no key can sign, a request that is only read,
 //! and the box kept through a read.
-use super::Signing;
+use super::confirm::{Ready, Signing};
 use super::element_ids::row_ending;
 use super::item_tests::team;
 use super::tests::{Answer, Harness, fixture, inbox, start};
-use agency_proto::{Id, PublicKey};
+use agency_proto::{Envelope, Id, PublicKey, Signed};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use desktop_decide::{Draft, Signer, Stage};
+use desktop_decide::{Draft, Outcome, Provider, SendFailure, SignRequest, Signer, Stage};
 use desktop_inbox::ItemKey;
 use desktop_words::Words;
 use gpui::{Focusable, TestAppContext};
-use p256::ecdsa::SigningKey;
+use p256::ecdsa::signature::hazmat::PrehashSigner;
+use p256::ecdsa::{Signature, SigningKey};
 use serde_json::json;
+use std::sync::{Arc, Mutex};
 
 /// The device of a key made for the tests, deciding for alice.
 pub(super) fn signer() -> Signer {
@@ -50,10 +52,63 @@ pub(super) fn decision_with_posts(text: &str, posts: usize) -> Answer {
     Answer::RichTeam(body)
 }
 
-pub(super) fn can_sign(app: &mut Harness<'_>) {
+/// A key that signs for the tests, as a platform key provider would: it asks nothing of anyone, and it keeps what it
+/// was asked, so that a test can say how often it was.
+pub(super) struct FakeKey {
+    key: SigningKey,
+    /// What it answers next: its signature, or this.
+    pub(super) answer: Option<Outcome>,
+    pub(super) asked: usize,
+}
+
+impl Provider for FakeKey {
+    fn sign(&mut self, request: &SignRequest) -> Outcome {
+        self.asked += 1;
+        if let Some(outcome) = self.answer.clone() {
+            return outcome;
+        }
+        let signature: Signature = self.key.sign_prehash(&request.digest).unwrap();
+        Outcome::Signed(signature.normalize_s().to_bytes().to_vec())
+    }
+}
+
+/// What the node was sent, and how it answers next.
+pub(super) struct FakeNode {
+    pub(super) taken: Vec<Signed<Envelope>>,
+    pub(super) answer: Result<(), SendFailure>,
+}
+
+/// The key and the node that a test's decisions go to.
+pub(super) struct Rig {
+    pub(super) key: Arc<Mutex<FakeKey>>,
+    pub(super) node: Arc<Mutex<FakeNode>>,
+}
+
+pub(super) fn can_sign(app: &mut Harness<'_>) -> Rig {
+    let key = Arc::new(Mutex::new(FakeKey {
+        key: SigningKey::from_slice(&[9; 32]).unwrap(),
+        answer: None,
+        asked: 0,
+    }));
+    let node = Arc::new(Mutex::new(FakeNode {
+        taken: Vec::new(),
+        answer: Ok(()),
+    }));
+    let provider: Arc<Mutex<dyn Provider + Send>> = key.clone();
+    let took = node.clone();
+    let ready = Ready {
+        signer: signer(),
+        provider,
+        deliver: Arc::new(move |document| {
+            let mut node = took.lock().unwrap();
+            node.taken.push(document.clone());
+            node.answer
+        }),
+    };
     app.view.update(&mut *app.visual, |view, _| {
-        view.signing = Signing::Ready(Box::new(signer()));
+        view.signing = Signing::Ready(Box::new(ready));
     });
+    Rig { key, node }
 }
 
 pub(super) fn press(app: &mut Harness<'_>, keys: &str) {
