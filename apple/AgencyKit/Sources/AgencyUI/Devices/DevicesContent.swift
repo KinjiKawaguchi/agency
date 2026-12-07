@@ -154,7 +154,8 @@ struct RequestCard: View {
     let held: String?
     let failure: String?
     let now: Date
-    let onConfirm: () -> Void
+    /// Called with the plan the card shows, which the approval is for.
+    let onConfirm: (DeviceFacts.AddPlan) -> Void
     @Environment(\.keyProtection) private var protection
 
     var body: some View {
@@ -174,8 +175,8 @@ struct RequestCard: View {
             }
             if let confirmed {
                 Label(confirmed, systemImage: "checkmark.circle.fill").font(.footnote).foregroundStyle(.green).wrapping()
-            } else if (held == nil || failure != nil) && plan?.canApprove != false {
-                Button(action: onConfirm) {
+            } else if let plan, plan.canApprove, held == nil || failure != nil {
+                Button { onConfirm(plan) } label: {
                     Text(isConfirming ? Ja.Devices.confirming : Ja.Devices.confirm)
                         .font(.headline).multilineTextAlignment(.center).lineLimit(3).wrapping().frame(maxWidth: .infinity)
                 }
@@ -230,7 +231,7 @@ struct DevicesContent: View {
     let now: Date
     let onAdd: () -> Void
     let onCheck: () -> Void
-    let onConfirm: (DeviceRequest) -> Void
+    let onConfirm: (DeviceRequest, DeviceFacts.AddPlan) -> Void
     /// What the removal of a device needs; `nil` where it is not offered.
     var removal: RemovalSupport?
 
@@ -260,7 +261,7 @@ struct DevicesContent: View {
                     RequestCard(
                         request: request, plan: plans[request.publicKey], isConfirming: confirming.contains(request.publicKey),
                         confirmed: confirmed[request.publicKey], held: held[request.publicKey], failure: confirmFailures[request.publicKey], now: now
-                    ) { onConfirm(request) }
+                    ) { shown in onConfirm(request, shown) }
                 }
             }
         }
@@ -350,7 +351,7 @@ public struct DevicesPane<Header: View, Footer: View>: View {
                         confirming: store.confirming, confirmed: store.confirmed, held: store.held, confirmFailures: store.confirmFailures, now: Date(),
                         onAdd: { Task { await pairing.requestAdd() } },
                         onCheck: { Task { await refresh(pairing) } },
-                        onConfirm: { request in Task { await store.confirm(request) } },
+                        onConfirm: { request, shown in Task { await store.confirm(request, shown: shown) } },
                         removal: store.offersRemoval ? RemovalSupport(
                             plan: { store.removalPlan(for: $0) }, removing: store.removing, notes: store.removalNotes,
                             failures: store.removalFailures, onRemove: { row in Task { await store.remove(row) } }

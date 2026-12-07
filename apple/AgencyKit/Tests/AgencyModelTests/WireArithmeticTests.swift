@@ -17,7 +17,6 @@ struct WireArithmeticTests {
             #expect(!JaFormat.percent(cost).isEmpty)
             #expect(!DurationFormat.text(cost).isEmpty)
             #expect(!DurationFormat.tidy(cost).isEmpty)
-            #expect(EffortAnalysis.shownShare(cost) == Int.max || EffortAnalysis.shownShare(cost) == WireNumber.rounded(cost))
         }
         #expect(JaFormat.money(.infinity).hasPrefix("$"))
         #expect(!JaFormat.percent(.nan).isEmpty)

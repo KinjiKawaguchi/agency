@@ -23,7 +23,7 @@ import kotlinx.coroutines.Dispatchers
 /** Selection belongs to this admitted organization session, not to an account-independent shell. */
 @Composable
 internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) -> Unit, source: UnitStates,
-    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null) {
+    reads: CoroutineContext = Dispatchers.IO, talk: OrganizationTalk? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null) {
     val links = rememberUnitTalkLinks(talk, reads)
     var selection by remember { mutableStateOf<TreePosition?>(null) }
     BackHandler(enabled = selection != null) { selection = null }
@@ -37,7 +37,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
                 { org, unit -> selection = TreePosition(org, unit) },
                 Modifier.then(if (wide) Modifier.width(360.dp) else Modifier.fillMaxWidth()), scroll)
             if (selection != null && chart != null) {
-                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads, links) { selection = null } }
+                key(selection) { UnitPageRoute(chart, selection!!.unit, source, !wide, reads, links, tasks = tasks, onBack = { selection = null }) }
             } else if (wide) {
                 val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
                 Text(words.text("page.choose"), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -48,6 +48,7 @@ internal fun OrganizationBrowser(read: OrganizationTreeRead, onRetry: (String?) 
 
 @Composable
 internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boolean, onBack: () -> Unit,
+    selectedTab: String = "state", tasksVisible: Boolean = false, onTab: (String) -> Unit = {},
     content: @Composable () -> Unit) {
     val words = OrganizationWords.forLanguage(LocalConfiguration.current.locales[0].language)
     val found = chart.units.find { it.id == unit }
@@ -63,11 +64,11 @@ internal fun UnitPageFrame(chart: OrganizationChart, unit: String, showBack: Boo
                 Text(words.text("page.head", "name" to shownLabel(it.label)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth().semantics { contentDescription = words.text("page.tabsLabel", "name" to shownLabel(found.label)) }) {
-                // Only implemented destinations exist in this row.
-                Column(Modifier.width(96.dp)) {
-                    Tab(selected = true, onClick = {}, text = { Text(words.text("page.tabs.state")) })
-                    HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)
-                }
+                val tabs = if (tasksVisible) listOf("state", "tasks") else listOf("state")
+                tabs.forEach { tab -> Column(Modifier.width(96.dp)) {
+                    Tab(selected = selectedTab == tab, onClick = { onTab(tab) }, text = { Text(words.text("page.tabs.$tab")) })
+                    if (selectedTab == tab) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.onSurface)
+                } }
             }
             HorizontalDivider()
             content()

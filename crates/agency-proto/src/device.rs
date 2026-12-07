@@ -37,6 +37,10 @@ pub enum DeviceOp {
     },
 }
 
+/// What a person is told when no device of theirs signed a change they sent: the way back when none of them can sign any
+/// more (docs/protocol.md, "A person whose every device is lost").
+pub const NO_LISTED_DEVICE_SIGNED: &str = "not signed by one of the person's devices; if none of them can sign any more, the org's owner resets them (`agency device-reset` on the root's node) and a first device is then added with the account key";
+
 /// The key a device change must be signed with. The account key signs only while the person has no
 /// devices, which leaves only adding the first one; after that, only their devices sign changes.
 fn change_key<'a>(person: &'a Person, signer: &Id) -> Result<&'a PublicKey, String> {
@@ -54,7 +58,7 @@ fn change_key<'a>(person: &'a Person, signer: &Id) -> Result<&'a PublicKey, Stri
         .iter()
         .find(|device| &device.id == signer)
         .map(|device| &device.public_key)
-        .ok_or_else(|| "not signed by one of the person's devices".into())
+        .ok_or_else(|| NO_LISTED_DEVICE_SIGNED.into())
 }
 
 /// The key a device change must be signed with, when the definition lists its org and member: the

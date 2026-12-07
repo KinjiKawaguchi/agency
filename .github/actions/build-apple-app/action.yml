@@ -28,6 +28,8 @@ runs:
       working-directory: apple
       run: xcodegen generate --quiet
     # A compiler message can hold text from a file of the pull request: the log is printed between stop-commands, so that none of it is read as a workflow command.
+    # Only arm64 is built: a generic destination builds every architecture the SDK has, which took twice the time (3 runs each on macos-15: the Mac app 246 s, 149 s with
+    # arm64 alone; the iPhone app 204 s, 168 s). The check looks for what Linux cannot compile, a SwiftUI or a target error, which does not depend on the architecture.
     - name: Build
       shell: bash
       working-directory: apple
@@ -41,7 +43,7 @@ runs:
         esac
         log="$RUNNER_TEMP/xcodebuild.log"
         if xcodebuild -project Agency.xcodeproj -scheme "$scheme" -destination "$destination" -configuration Debug \
-            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO build > "$log" 2>&1; then
+            -derivedDataPath "$RUNNER_TEMP/derived" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build > "$log" 2>&1; then
           tail -n 3 "$log"
         else
           token=$(uuidgen)

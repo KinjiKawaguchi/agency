@@ -6,6 +6,7 @@ mod filters;
 mod identity;
 pub mod links;
 mod list;
+mod signin;
 mod state;
 mod steps;
 mod time;
@@ -19,6 +20,7 @@ pub use explanation::{
 pub use filters::{Excerpt, Filters, Scope, highlights};
 pub use identity::{AccountKey, AuthorKey, ItemKey, OrgKey, TeamKey};
 pub use list::{Failure, List, Nothing, Summary};
+pub use signin::{Control, SignInFailure, SignInScreen};
 pub use state::{Inbox, ReadStatus, Refresh};
 pub use steps::Step;
 pub use time::utc_millis;
