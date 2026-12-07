@@ -217,6 +217,7 @@ for name, file, deciding, replacement, test in [
     ("skip-direct", "inbox/decide.rs", "if is_prepared {", "if false {", "with_the_confirmation_off_a_send_goes_straight_to_the_key"),
     ("skip-setting-toggle", "inbox/settings.rs", "Confirmation::Skip => Confirmation::Ask,", "Confirmation::Skip => Confirmation::Skip,", "the_switch_in_the_settings_turns_the_confirmation_off_and_back_on"),
     ("skip-setting-passed", "inbox/decide.rs", "deciding.send(kind, confirmation, &signer, id_at)", "deciding.send(kind, desktop_decide::Confirmation::Ask, &signer, id_at)", "with_the_confirmation_off_a_send_goes_straight_to_the_key"),
+    ("skip-only-false", "preferences.rs", 'value.get("confirmBefore") == Some(&serde_json::Value::Bool(false))', 'value.get("confirmBefore").is_some()', "only_the_web_s_off_value_turns_the_confirmation_off"),
     ("sheet-j", "inbox/mod.rs", "\"j\" | \"k\" if self.sheet.is_some() => return,", "\"j\" | \"k\" if false => return,", "under_the_sheet_the_page_does_not_run"),
 ]:
     run_case((name, file, deciding, replacement, test), "agency-desktop")
