@@ -8,6 +8,7 @@
 //! no spec to check it against.
 pub mod built_in;
 mod described;
+pub mod development;
 mod panels;
 mod readings;
 mod reads;
