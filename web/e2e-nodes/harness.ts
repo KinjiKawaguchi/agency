@@ -75,7 +75,15 @@ export class TestNode {
     const node = new TestNode(spec, port, root)
     for (const made of [node.stateDir, node.env.HOME, node.env.XDG_CONFIG_HOME]) mkdirSync(String(made), { recursive: true })
     node.agency('init', '--account', spec.account, '--label', spec.label, '--url', node.url, '--listen', `127.0.0.1:${port}`, '--scrum', join(here, 'fake-scrum.mjs'))
+    node.allowLocalOrigins()
     return node
+  }
+
+  /** Lets the node write, take and connect to a team's node at a loopback address, where these nodes run (`federation.allowLocalOrigins`). */
+  private allowLocalOrigins(): void {
+    const path = join(this.dir, 'config.json')
+    const config = JSON.parse(readFileSync(path, 'utf8')) as { federation?: object }
+    writeFileSync(path, JSON.stringify({ ...config, federation: { ...config.federation, allowLocalOrigins: true } }, null, 2))
   }
 
   /** Runs one of the node's commands on this node's data directory and gives what it printed. A command that fails throws, with its output. */
