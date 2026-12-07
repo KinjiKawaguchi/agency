@@ -7,10 +7,15 @@ calls every workflow `pr.yml` calls, with no condition, and a workflow it calls 
 
 from __future__ import annotations
 
+import sys
 import unittest
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'ci'))
+
+import main_reuse  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 
@@ -67,10 +72,15 @@ class MainRunsWhatPullRequestsRun(unittest.TestCase):
     def test_every_workflow_that_pr_yml_calls_is_called_by_main_yml(self) -> None:
         self.assertEqual(not_called(load('pr.yml'), load('main.yml')), set(), 'an area of pull requests that the run of main does not call: a break there is red on main and nobody is told')
 
-    def test_main_yml_calls_each_area_without_a_condition(self) -> None:
-        self.assertEqual(with_a_condition(load('main.yml')), set(), 'a run of everything has no `if` and no `needs`')
-        for name, job in load('main.yml')['jobs'].items():
-            self.assertIn('uses', job, f'{name} is not a call of a workflow')
+    def test_main_yml_calls_each_area_and_only_the_areas_a_merge_train_may_have_passed_have_a_condition(self) -> None:
+        jobs = load('main.yml')['jobs']
+        areas = {name: job for name, job in jobs.items() if 'uses' in job}
+        self.assertEqual(with_a_condition({'jobs': areas}), set(main_reuse.SKIPPABLE), 'the other areas are run whatever a train passed (scripts/ci/main_reuse.py says why)')
+        self.assertEqual(set(jobs) - set(areas), {'reuse', 'night-red'}, 'a job that is not a call of an area')
+        for name in main_reuse.SKIPPABLE:
+            self.assertEqual(areas[name]['needs'], 'reuse', name)
+            self.assertEqual(areas[name]['if'], "${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), '%s') }}" % name,
+                             f'{name}: the run goes on when `reuse` failed (an empty output) and stops when the run is cancelled')
 
     def test_a_workflow_called_by_main_yml_does_not_start_on_a_push_to_main_of_its_own(self) -> None:
         files = {name: load(name) for name in called(load('main.yml'))}

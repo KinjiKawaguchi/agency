@@ -6,10 +6,20 @@ name: main
 # was red on main with nobody told (agency#1838). A workflow called here has no trigger of its own on a push to main: its run would be a second one of the commit
 # that the daemon does not read. The checks that report beside pr-result (pr-advisory.yml: the mutants and the macOS tests) are not areas of this run: the mutants
 # of main are judged once a night (mutation-nightly.yml).
+#
+# A merge train puts its pull requests on main as new commits with the tree it tested, so most pushes have the tree of a train run of pr.yml. The first job, `reuse`
+# (scripts/ci/main_reuse.py), finds that run, and an area it passed is not run again here: the nine areas whose jobs have `needs: reuse`. The other four are always run,
+# since main has a reason of its own (the script says each). Any doubt runs everything. A run that is not a push (by hand, the nightly one below, a merge group) runs
+# every area, and the nightly one (main-full-start.yml, `night`) is the one that saves the caches that only a run of main saves (agency#3425).
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      night:
+        description: 'The nightly full run: when an area fails, an issue is opened.'
+        type: boolean
+        default: false
   # No merge queue is used (the merge daemon's trains are pull requests). If one is turned on, pr.yml must listen to merge_group too, since
   # pr-result is the required check; the workflows that write (release, release-please) must never listen to it.
   merge_group:
@@ -27,16 +37,42 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
+  # The areas that a merge train passed on the same tree of the pushed commit (scripts/ci/main_reuse.py); empty when it cannot tell, and for a run that is not a push.
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find the areas a merge train passed on this tree
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: python3 -I -B scripts/ci/main_reuse.py
+
   # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
   repo:
     uses: ./.github/workflows/repo.yml
 
   # Rust: format, tests, clippy and the generated bindings (rust.yml).
   rust:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'rust') }}
     uses: ./.github/workflows/rust.yml
 
   # The iPhone app's package and release scripts, tested on Linux (apple.yml).
   apple:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'apple') }}
     uses: ./.github/workflows/apple.yml
 
   # The Mac app and the iPhone app built with Xcode (apple-build.yml).
@@ -45,10 +81,14 @@ jobs:
 
   # The web client: tests and build (web.yml).
   web:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'web') }}
     uses: ./.github/workflows/web.yml
 
   # The end-to-end runs, against the mock node and against real nodes (e2e.yml).
   e2e:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'e2e') }}
     uses: ./.github/workflows/e2e.yml
 
   # A change to a workflow, read by the linters (workflows.yml).
@@ -57,9 +97,13 @@ jobs:
 
   # The Android checks: the client, the inbox and the native protocol (android-client.yml, android-inbox.yml, android-protocol.yml).
   android-client:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'android-client') }}
     uses: ./.github/workflows/android-client.yml
 
   android-inbox:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'android-inbox') }}
     uses: ./.github/workflows/android-inbox.yml
 
   android-protocol:
@@ -71,11 +115,38 @@ jobs:
 
   # The desktop's words against the web's (desktop-words.yml).
   desktop-words:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'desktop-words') }}
     uses: ./.github/workflows/desktop-words.yml
 
   # The Kani proofs of the protocol crate (proto-kani.yml) and the TLA+ and Quint models (tla-model.yml).
   proofs-kani:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'proofs-kani') }}
     uses: ./.github/workflows/proto-kani.yml
 
   proofs-tla:
+    needs: reuse
+    if: ${{ !cancelled() && !contains(fromJSON(needs.reuse.outputs.skip || '[]'), 'proofs-tla') }}
     uses: ./.github/workflows/tla-model.yml
+
+  # The nightly full run is read by nobody the way a push run is (the merge daemon reads push runs): when an area fails in it, an issue names the run and the failed jobs.
+  night-red:
+    needs: [reuse, repo, rust, apple, apple-build, web, e2e, workflows, android-client, android-inbox, android-protocol, desktop-prototype, desktop-words, proofs-kani, proofs-tla]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.night }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open an issue with the run and the failed jobs
+        if: ${{ contains(needs.*.result, 'failure') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          failed="$(gh api --paginate "repos/${REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name')"
+          printf 'The nightly full run of main failed: https://github.com/%s/actions/runs/%s\n\nFailed jobs:\n%s\n' "${REPO}" "${RUN_ID}" "${failed}" > body.md
+          gh issue create --repo "${REPO}" --title "ci: the nightly full run of main failed" --body-file body.md
