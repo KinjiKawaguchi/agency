@@ -25,6 +25,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/actions/**
       - scripts/systemd-unit.sh
       - scripts/release/**
       - docs/install.md
@@ -124,23 +125,12 @@ jobs:
           git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"
           tagged="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
           [ "$tagged" = "$SHA" ] || { echo "the tag $TAG names $tagged, not the commit that is built ($SHA)" >&2; exit 1; }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
+      - uses: ./.github/actions/setup-web
       # The node embeds the web client, so it is built first.
       - name: Build the web client
         working-directory: web
-        run: |
-          npm ci
-          npm run build
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-      # A pull request restores the cache of main and does not save one: the cache of the repository is 10 GB, and a copy of 200 to 400 MB for
-      # each pull request's merge ref filled it, so that GitHub evicted the one of main.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+        run: npm run build
+      - uses: ./.github/actions/setup-rust
       - name: Build the node
         run: cargo build --release --locked -p agency-node
       - name: Check the glibc floor
@@ -186,21 +176,12 @@ jobs:
           persist-credentials: false
       - name: Check that this is an Apple silicon runner
         run: '[ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
+      - uses: ./.github/actions/setup-web
       # The node embeds the web client, so it is built first.
       - name: Build the web client
         working-directory: web
-        run: |
-          npm ci
-          npm run build
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+        run: npm run build
+      - uses: ./.github/actions/setup-rust
       - name: Build the node
         run: cargo build --release --locked -p agency-node
       - name: Check that the build runs and serves the web client
