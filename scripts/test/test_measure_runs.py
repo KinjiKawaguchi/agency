@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 import unittest
 from datetime import datetime, timezone
@@ -99,6 +100,38 @@ class TheMeasure(unittest.TestCase):
 
     def test_a_run_without_a_finished_pr_result_is_not_measured(self) -> None:
         self.assertIsNone(mr.measure_run(fake(), REPO, NO_RESULT))
+
+
+class AFakeGhThatCannotGiveOneRunsJobs(FakeGh):
+    def get(self, path: str):
+        if path == jobs_path(PULL):
+            raise subprocess.CalledProcessError(1, ['gh', 'api'], stderr='gh: Server Error (HTTP 502)')
+        return super().get(path)
+
+
+class TheRunGitHubCannotAnswerFor(unittest.TestCase):
+    def cannot(self) -> FakeGh:
+        gh = fake()
+        return AFakeGhThatCannotGiveOneRunsJobs(gh.answers)
+
+    def test_it_is_left_out_as_a_run_without_a_pr_result_is_and_does_not_end_the_count(self) -> None:
+        self.assertIsNone(mr.measure_run(self.cannot(), REPO, PULL))
+        out = io.StringIO()
+        mr.main(['--repo', REPO, '--json'], gh=self.cannot(), now=NOW, out=out)
+        answer = json.loads(out.getvalue())
+        self.assertEqual([one['kind'] for one in answer['runs']], ['train'])
+        self.assertEqual(answer['leftOut'], 2)
+
+    def test_the_report_says_that_their_jobs_could_not_be_read(self) -> None:
+        out = io.StringIO()
+        mr.main(['--repo', REPO], gh=self.cannot(), now=NOW, out=out)
+        self.assertIn('2 runs had no finished `pr-result`, or their jobs could not be read, and are left out.', out.getvalue())
+
+    def test_an_error_that_is_not_a_failed_call_is_not_hidden(self) -> None:
+        gh = fake()
+        gh.answers.pop(jobs_path(PULL))
+        with self.assertRaises(KeyError):
+            mr.measure_run(gh, REPO, PULL)
 
 
 class TheReport(unittest.TestCase):
