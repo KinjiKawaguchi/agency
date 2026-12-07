@@ -66,7 +66,7 @@ pub enum RefusalCode {
 
 impl RefusalCode {
     /// Every code, in the order the protocol lists them.
-    pub const ALL: [RefusalCode; 25] = [
+    pub const ALL: &'static [RefusalCode] = &[
         Self::Invalid,
         Self::EnvelopeElsewhere,
         Self::EnvelopeExpired,
@@ -168,7 +168,7 @@ impl RefusalCode {
 
     /// The code a text names, or none for one this list does not hold.
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|code| code.as_str() == text)
+        Self::ALL.iter().copied().find(|code| code.as_str() == text)
     }
 }
 
