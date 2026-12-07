@@ -51,6 +51,18 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - if: steps.web.outputs.present == 'true'
+        id: week
+        name: Name this week for the cache of the system packages
+        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - if: steps.web.outputs.present == 'true'
+        uses: ./.github/actions/cache-on-main
+        with:
+          save: ${{ matrix.shard == 1 && 'true' || 'false' }}
+          path: /var/tmp/apt-debs/*.deb
+          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.week.outputs.value }}
+          restore-keys: |
+            playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-
+      - if: steps.web.outputs.present == 'true'
         uses: ./.github/actions/playwright
       - if: steps.web.outputs.present == 'true'
         name: Type-check the end-to-end tests
@@ -92,8 +104,7 @@ jobs:
           retention-days: 14
 
   # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine). A job of its own: it installs the
-  # three browsers, which the parts of `browser` do not need. The browsers are not cached: the repository's caches are nearly full, and a copy of the three
-  # browsers would push out ones that runs use.
+  # three browsers, which the parts of `browser` do not need.
   engines:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -102,6 +113,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-web
+      - id: week
+        name: Name this week for the cache of the system packages
+        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      # The three browsers' system packages are 176 MB from the Ubuntu mirror, which has answered a download in minutes and held this job to its time limit; the
+      # packages are cached, a week at a time, and the mirror is asked for the ones that changed since. The browsers themselves are not cached: the repository's caches are
+      # nearly full, and a copy of the three browsers would push out ones that runs use.
+      - uses: ./.github/actions/cache-on-main
+        with:
+          path: /var/tmp/apt-debs/*.deb
+          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-engines-${{ steps.week.outputs.value }}
+          restore-keys: |
+            playwright-debs-${{ runner.os }}-${{ runner.arch }}-engines-
       - uses: ./.github/actions/playwright
         with:
           browsers: chromium firefox webkit
@@ -138,6 +161,17 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - id: week
+        name: Name this week for the cache of the system packages
+        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      # The same entry as the parts of `browser` (the one browser, the same system packages): the part that saves it is the first of them, and this job only restores it.
+      - uses: ./.github/actions/cache-on-main
+        with:
+          save: 'false'
+          path: /var/tmp/apt-debs/*.deb
+          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.week.outputs.value }}
+          restore-keys: |
+            playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-
       - uses: ./.github/actions/playwright
       - name: Build the web client, which the node embeds
         working-directory: web
