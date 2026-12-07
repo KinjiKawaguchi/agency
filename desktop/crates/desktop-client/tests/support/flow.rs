@@ -5,7 +5,7 @@ use super::{
     server::{Server, response},
 };
 use desktop_client::{
-    Token,
+    NodeOrigin, Token,
     signin::{Browser, SignInError, StoreError, TokenKey, TokenStore},
 };
 use std::{
@@ -121,6 +121,15 @@ impl MemoryStore {
 }
 
 impl TokenStore for MemoryStore {
+    fn account_of(&self, origin: &NodeOrigin) -> Result<Option<String>, StoreError> {
+        self.call("account_of")?;
+        let kept = self.kept.lock().unwrap();
+        Ok(kept
+            .keys()
+            .find(|key| key.origin() == origin.text())
+            .map(|key| key.account().to_owned()))
+    }
+
     fn check(&self) -> Result<(), StoreError> {
         self.call("check")
     }
