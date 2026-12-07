@@ -63,9 +63,11 @@ private struct BackgroundBlock: View {
 }
 
 /// One part of the catalog. Each is the author's, in a block of its own with its title (when it has one, and never a heading without text).
-private struct PartBlock: View {
+struct PartBlock: View {
     let part: Explanation.Part
     let author: String
+    /// A table that does not fit the width stands as one block for each row, with its column names beside the cells, in place of a row that scrolls sideways.
+    var stacksTables = false
 
     var body: some View {
         switch part {
@@ -74,7 +76,7 @@ private struct PartBlock: View {
         case .delta(let title, let rows):
             authoredBlock(title) { DeltaRows(rows: rows) }
         case .table(let title, let columns, let rows, let recommended):
-            authoredBlock(title) { TableGrid(columns: columns, rows: rows, recommended: recommended) }
+            authoredBlock(title) { TableGrid(columns: columns, rows: rows, recommended: recommended, stacks: stacksTables) }
         case .bars(let title, let items, let decimals, let max, let unit):
             authoredBlock(title) { BarRows(items: items, decimals: decimals, max: max, unit: unit) }
         case .checklist(let title, let items):
@@ -162,12 +164,31 @@ private struct TableGrid: View {
     let columns: [String]
     let rows: [[String]]
     let recommended: Int?
+    var stacks = false
 
     var body: some View {
-        // The table as it is while it fits the width, and in a row that scrolls sideways when it does not.
+        // The table as it is while it fits the width, and when it does not, a block for each row or a row that scrolls sideways.
         ViewThatFits(in: .horizontal) {
             grid
-            ScrollView(.horizontal, showsIndicators: false) { grid }
+            if stacks { stacked } else { ScrollView(.horizontal, showsIndicators: false) { grid } }
+        }
+    }
+
+    /// One block for each row: its first cell names it, and each other cell stands under the name of its column.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                VStack(alignment: .leading, spacing: 4) {
+                    if let first = row.first { AuthoredText(text: first).font(.subheadline.weight(.semibold)).wrapping() }
+                    ForEach(Array(row.enumerated().dropFirst()), id: \.offset) { index, cell in
+                        VStack(alignment: .leading, spacing: 0) {
+                            if index < columns.count { AuthoredText(text: columns[index]).font(.caption).foregroundStyle(.secondary).wrapping() }
+                            AuthoredText(text: cell).font(.subheadline.monospacedDigit()).wrapping()
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 

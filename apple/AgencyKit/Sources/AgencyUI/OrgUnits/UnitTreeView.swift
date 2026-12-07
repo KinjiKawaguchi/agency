@@ -17,6 +17,8 @@ struct UnitTreeView: View {
     let rows: [UnitRow]
     let selected: String?
     let isReadingStates: Bool
+    /// Whether the node says to mark the unit with "!": a plugin of the unit breaks a rule it keeps.
+    var isMarked: (String) -> Bool = { _ in false }
     let onSelect: (String) -> Void
     let onToggleFold: (String) -> Void
     let onShowMore: (String) -> Void
@@ -90,7 +92,7 @@ struct UnitTreeView: View {
         case .unit(let id, let depth, let hasChildren, let isOpen):
             if let unit = tree.units[id] {
                 UnitNodeRow(
-                    unit: unit, depth: depth, hasChildren: hasChildren, isOpen: isOpen, isSelected: selected == id,
+                    unit: unit, depth: depth, hasChildren: hasChildren, isOpen: isOpen, isSelected: selected == id, isMarked: isMarked(id),
                     onSelect: { onSelect(id) }, onToggleFold: { onToggleFold(id) }
                 )
             }

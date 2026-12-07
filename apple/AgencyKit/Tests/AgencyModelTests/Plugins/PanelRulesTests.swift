@@ -36,19 +36,29 @@ struct PanelRulesTests {
         #expect(try PanelRules.standing(of: panel(state: "unreadable", reason: word, readAt: nil)) == .unreadable(failure))
     }
 
-    @Test("the parts are drawn only for an answer the panel has: current or stale, never waiting or unreadable, whatever else the node sent")
+    @Test("the parts are drawn only for a current answer: never for one that is waiting, old or cannot be read, whatever else the node sent")
     func partsShown() throws {
         #expect(try PanelRules.partsShown(of: panel(state: "ok")).count == 1)
-        #expect(try PanelRules.partsShown(of: panel(state: "stale")).count == 1)
+        #expect(try PanelRules.partsShown(of: panel(state: "stale")).isEmpty)
         #expect(try PanelRules.partsShown(of: panel(state: "waiting")).isEmpty)
         #expect(try PanelRules.partsShown(of: panel(state: "unreadable", reason: "failed")).isEmpty)
         #expect(try PanelRules.partsShown(of: panel(state: "paused")).isEmpty)
     }
 
+    @Test("a panel's body is bars while the first read has not ended, the parts of a current answer, and 'cannot be read' for every other state")
+    func body() throws {
+        #expect(try PanelRules.body(of: panel(state: "waiting", readAt: nil)) == .waiting)
+        guard case .parts(let parts) = try PanelRules.body(of: panel(state: "ok")) else { Issue.record("no parts"); return }
+        #expect(parts.count == 1)
+        #expect(try PanelRules.body(of: panel(state: "stale")) == .unread)
+        #expect(try PanelRules.body(of: panel(state: "unreadable", reason: "keyMissing", readAt: nil)) == .unread)
+        #expect(try PanelRules.body(of: panel(state: "paused", readAt: nil)) == .unread)
+    }
+
     @Test("a panel attached to another unit is a reference of the one shown")
     func reference() throws {
-        #expect(try PanelRules.isReference(panel(unit: "oss"), in: "oss-team"))
-        #expect(try !PanelRules.isReference(panel(unit: "oss"), in: "oss"))
+        #expect(try PanelRules.isReference(panel(unit: "app"), in: "app-team"))
+        #expect(try !PanelRules.isReference(panel(unit: "app"), in: "app"))
     }
 
     @Test("a rule is kept only when the node says ok: unknown is never kept, nor a word this release does not know")
@@ -63,12 +73,12 @@ struct PanelRulesTests {
     @Test("the rules of a unit are in the node's order, each with its plugin and where it is attached")
     func rulesToKeep() throws {
         let near = try panel(unit: "dev", rules: "[\(rule("a", state: "ok")),\(rule("b", state: "broken"))]", label: "Near")
-        let above = try panel(unit: "oss", rules: "[\(rule("c", state: "unknown"))]", label: "Above")
+        let above = try panel(unit: "app", rules: "[\(rule("c", state: "unknown"))]", label: "Above")
         let kept = PanelRules.rulesToKeep([near, above], in: "dev")
         #expect(kept.map(\.rule.rule) == ["a", "b", "c"])
         #expect(kept.map(\.standing) == [.kept, .broken, .unknown])
         #expect(kept.map(\.isReference) == [false, false, true])
-        #expect(kept.map(\.attachedTo) == ["dev", "dev", "oss"])
+        #expect(kept.map(\.attachedTo) == ["dev", "dev", "app"])
         #expect(kept.map(\.pluginLabel) == ["Near", "Near", "Above"])
         #expect(PanelRules.rulesToKeep([], in: "dev").isEmpty)
     }
@@ -86,27 +96,93 @@ struct PanelRulesTests {
         #expect(PanelRules.markedUnits(org) == ["a", "e"])
     }
 
-    @Test("what a panel says in the place of its answer, and nothing for a current one")
-    func notices() throws {
-        let zone = try #require(TimeZone(identifier: "Asia/Tokyo"))
-        let time = Date(timeIntervalSince1970: 1_796_559_000)
-        #expect(PanelRules.notice(for: .waiting, in: zone) == ["最初の読み取りを待っています。"])
-        #expect(PanelRules.notice(for: .ok(readAt: time), in: zone).isEmpty)
-        #expect(PanelRules.notice(for: .stale(readAt: time), in: zone) == ["読めた最後の答えです（12/6 21:10）。今の数字ではありません。", "次の読み取りで、もう一度読みます。"])
-        #expect(PanelRules.notice(for: .stale(readAt: nil), in: zone).first == "読めた最後の答えです。今の数字ではありません。")
-        #expect(PanelRules.notice(for: .unreadable(.timedOut), in: zone) == ["読み取りが時間内に終わりませんでした。"])
-        #expect(PanelRules.notice(for: .unreadable(.failed), in: zone) == ["読み取りに失敗しました。"])
-        #expect(PanelRules.notice(for: .unreadable(.badAnswer), in: zone) == ["プラグインの答えを読めませんでした。"])
-        #expect(PanelRules.notice(for: .unreadable(.keyMissing), in: zone) == ["外のサービスの鍵が、このノードにありません。", "ノードに鍵を入れると、読めます。"])
-        #expect(PanelRules.notice(for: .unreadable(.settingsChanged), in: zone) == ["プラグインの設定項目が変わったため、読んでいません。", "「設定」から付け直してください。"])
-        #expect(PanelRules.notice(for: .unreadable(nil), in: zone) == ["読めません。"])
-    }
-
     @Test("the word of a rule's standing: unknown is never said as kept")
     func ruleWords() {
         #expect(PanelRules.word(for: .kept) == "守れています")
         #expect(PanelRules.word(for: .broken) == "守れていません")
         #expect(PanelRules.word(for: .off) == "決めていません")
         #expect(PanelRules.word(for: .unknown) == "読めていません")
+    }
+}
+
+@Suite("The figures of a rule")
+struct RuleFiguresTests {
+    private func rule(_ state: String, unit: String = "count", measure: String? = "2", limit: String? = "1") throws -> PanelRule {
+        let figures = (measure.map { #","measure":"\#($0)""# } ?? "") + (limit.map { #","limit":"\#($0)""# } ?? "")
+        return try JSONDecoder().decode(PanelRule.self, from: Data(#"{"rule":"r","label":"R","kind":"atMost","unit":"\#(unit)","state":"\#(state)"\#(figures)}"#.utf8))
+    }
+
+    @Test("a figure is said in its rule's unit as the web says it: seconds under a minute, then the duration units, a count in 件, a percentage with %, a figure that is no number as it came")
+    func figureUnits() {
+        #expect(PanelRules.figureText(unit: "seconds", value: "2.4") == "2.4 秒")
+        #expect(PanelRules.figureText(unit: "seconds", value: String(198 * 86_400)) == "198日")
+        #expect(PanelRules.figureText(unit: "seconds", value: "604800") == "7日")
+        #expect(PanelRules.figureText(unit: "seconds", value: "5400") == "1.5時間")
+        #expect(PanelRules.figureText(unit: "seconds", value: "3000") == "50分")
+        #expect(PanelRules.figureText(unit: "seconds", value: "3599") == "60分")
+        #expect(PanelRules.figureText(unit: "seconds", value: "120") == "2分")
+        #expect(PanelRules.figureText(unit: "seconds", value: "7200") == "2時間")
+        #expect(PanelRules.figureText(unit: "seconds", value: "9000") == "2.5時間")
+        #expect(PanelRules.figureText(unit: "seconds", value: "129600") == "36時間")
+        #expect(PanelRules.figureText(unit: "seconds", value: "172800") == "2日")
+        #expect(PanelRules.figureText(unit: "seconds", value: "216000") == "2.5日")
+        #expect(PanelRules.figureText(unit: "seconds", value: "59") == "59 秒")
+        #expect(PanelRules.figureText(unit: "seconds", value: "60") == "1分")
+        #expect(PanelRules.figureText(unit: "seconds", value: "3600") == "1時間")
+        #expect(PanelRules.figureText(unit: "seconds", value: "9216") == "2.6時間")
+        #expect(PanelRules.figureText(unit: "seconds", value: "") == "0 秒")
+        #expect(PanelRules.figureText(unit: "seconds", value: "-30") == "-30 秒")
+        #expect(PanelRules.figureText(unit: "seconds", value: "0") == "0 秒")
+        #expect(PanelRules.figureText(unit: "seconds", value: "soon") == "soon")
+        #expect(PanelRules.figureText(unit: "seconds", value: "inf") == "inf")
+        #expect(PanelRules.figureText(unit: "count", value: "5") == "5 件")
+        #expect(PanelRules.figureText(unit: "percent", value: "62.5") == "62.5%")
+        #expect(PanelRules.figureText(unit: "ratio", value: "0.4") == "0.4")
+        #expect(PanelRules.figureText(unit: "dozens", value: "3") == "3")
+    }
+
+    @Test("the figures are the node's: the measure where it gave one and the limit where there is one, 'no limit' for an off rule without one, and no measure made up for a rule not read")
+    func figures() throws {
+        #expect(try PanelRules.figures(of: rule("broken")) == ["いま 2 件", "上限 1 件"])
+        #expect(try PanelRules.figures(of: rule("ok", measure: "0", limit: "0")) == ["いま 0 件", "上限 0 件"])
+        #expect(try PanelRules.figures(of: rule("off", measure: "5", limit: nil)) == ["いま 5 件", "上限がありません"])
+        #expect(try PanelRules.figures(of: rule("off", measure: nil, limit: nil)) == ["上限がありません"])
+        #expect(try PanelRules.figures(of: rule("unknown", measure: nil, limit: "1")) == ["上限 1 件"])
+        #expect(try PanelRules.figures(of: rule("ok", measure: "3", limit: nil)) == ["いま 3 件"])
+        #expect(try PanelRules.figures(of: rule("unknown", measure: nil, limit: nil)).isEmpty)
+    }
+
+    @Test("how often a panel reads, in the unit that says it exactly: whole days, then whole hours, then whole minutes, and seconds for the rest")
+    func every() {
+        #expect(Ja.Plugins.every(seconds: 300) == "5 分ごと")
+        #expect(Ja.Plugins.every(seconds: 3_600) == "1 時間ごと")
+        #expect(Ja.Plugins.every(seconds: 7_200) == "2 時間ごと")
+        #expect(Ja.Plugins.every(seconds: 86_400) == "1 日ごと")
+        #expect(Ja.Plugins.every(seconds: 5_400) == "90 分ごと")
+        #expect(Ja.Plugins.every(seconds: 90) == "90 秒ごと")
+        #expect(Ja.Plugins.every(seconds: 301) == "301 秒ごと")
+        #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: nil) == "プラグイン · R · 1 時間ごと")
+        #expect(Ja.Plugins.meta(reads: "R", every: "1 時間ごと", attachedTo: "App") == "プラグイン · R · 1 時間ごと · App に付いています")
+    }
+
+    @Test("the rules of a panel are one line, joined by a full stop")
+    func rulesLine() {
+        #expect(Ja.Plugins.rulesLine(["A を 0 件にする", "B をためない"]) == "守る決まり: A を 0 件にする。B をためない。")
+        #expect(Ja.Plugins.rulesLine(["A"]) == "守る決まり: A。")
+    }
+
+    @Test("a plugin is offered to attach only when it is on and every setting it takes has a default")
+    func attachable() throws {
+        func entry(_ id: String, isOn: Bool, settings: String) throws -> PluginEntry {
+            try JSONDecoder().decode(PluginEntry.self, from: Data(#"{"id":"\#(id)","label":"L","reads":"r","isOn":\#(isOn),"settings":\#(settings),"attachedTo":[]}"#.utf8))
+        }
+        let listed = try [
+            entry("none", isOn: true, settings: "[]"),
+            entry("defaults", isOn: true, settings: #"[{"name":"a","label":"A","kind":"text","default":"x"},{"name":"b","label":"B","kind":"integer","default":0}]"#),
+            entry("needs", isOn: true, settings: #"[{"name":"a","label":"A","kind":"text","default":"x"},{"name":"b","label":"B","kind":"lines"}]"#),
+            entry("null", isOn: true, settings: #"[{"name":"a","label":"A","kind":"text","default":null}]"#),
+            entry("off", isOn: false, settings: "[]"),
+        ]
+        #expect(PanelRules.attachable(listed).map(\.id) == ["none", "defaults"])
     }
 }

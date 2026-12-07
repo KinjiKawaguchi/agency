@@ -17,6 +17,8 @@ struct ShownLabelsGuardTests {
             "a route template or a call (`runtime view`) that the node writes itself, never something a person named",
         "AgencyKit/Sources/AgencyAPI/Wire/Evaluation.swift:ParticipantEvaluation.public let name: String":
             "a participant's name: its reader shows it with `NodeLabel.shown` as it decodes it (`ParticipantEvaluation.init(from:)`)",
+        "AgencyKit/Sources/AgencyAPI/Wire/Plugins.swift:SettingSpec.public let name: String":
+            "a setting's id, which the attachment names it by: matched and never drawn (the label beside it is shown)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let what: String?":
             "the node's words for a held change: its reader shows it with `NodeLabel.shown` (`RootChangeRef.init(from:)`)",
         "AgencyKit/Sources/AgencyAPI/Wire/RootChanges.swift:RootChangeRef.public let member: String?":
