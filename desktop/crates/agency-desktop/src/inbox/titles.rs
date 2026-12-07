@@ -15,6 +15,9 @@ pub fn root_title(words: Words, change: &RootChange) -> String {
         ("addMember", Some(label), _) => words.root_add_member(label, member),
         ("addDevice", Some(label), _) => words.root_add_device(label, member),
         ("removeDevice", _, Some(device)) => words.root_remove_device(device, member),
+        ("renameDevice", Some(label), Some(device)) => {
+            words.root_rename_device(device, label, member)
+        }
         _ if !change.what.trim().is_empty() => change.what.clone(),
         _ => words.root_unknown_change().to_owned(),
     }
@@ -68,6 +71,13 @@ mod tests {
             root_title(words, &change("removeDevice", None, Some("d-1"), node)),
             words.root_remove_device("d-1", "bob")
         );
+        assert_eq!(
+            root_title(
+                words,
+                &change("renameDevice", Some("Tablet"), Some("d-1"), node)
+            ),
+            "bob のブラウザやアプリ d-1 の名前を「Tablet」に変える"
+        );
     }
 
     #[test]
@@ -77,6 +87,13 @@ mod tests {
             root_title(
                 words,
                 &change("addDevice", None, Some("d-1"), "as the node says")
+            ),
+            "as the node says"
+        );
+        assert_eq!(
+            root_title(
+                words,
+                &change("renameDevice", None, Some("d-1"), "as the node says")
             ),
             "as the node says"
         );

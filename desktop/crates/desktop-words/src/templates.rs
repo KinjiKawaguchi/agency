@@ -52,6 +52,13 @@ impl Words {
         }
     }
 
+    pub fn root_rename_device(self, device: &str, label: &str, member: &str) -> String {
+        match self {
+            Self::English => format!("Rename device {device} of {member} to {label}"),
+            Self::Japanese => format!("{member} のブラウザやアプリ {device} の名前を「{label}」に変える"),
+        }
+    }
+
     pub fn from(self, name: &str, when: &str) -> String {
         match self {
             Self::English => format!("From {name} · {when}"),
