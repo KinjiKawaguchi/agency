@@ -78,6 +78,8 @@ class UnitTasksHostTest {
         compose.setContent { InboxTheme { OrganizationTreeRoute("session", { source }, null) } }
         compose.waitUntil(5000) { compose.onAllNodesWithText("app").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("app").performClick()
+        // The tab is drawn from an answer read off the main thread: wait for it before the click.
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Tasks").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Tasks").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Projects 1").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, reads.get())
