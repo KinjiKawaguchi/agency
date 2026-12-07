@@ -45,7 +45,7 @@
   "funding.noPace": "ペースはまだありません",
   "funding.noPaceTitle": "読み取りが足りないため、ペースはまだ出せません",
   "funding.sameTitle": "ノードの申告で、確かめられません",
-  "funding.reachesThreshold": "{time} に {percent}",
+  "funding.reachesThreshold": "{time} に {percent} の見込み",
   "funding.expected": "リセットまで約 {percent}",
   "funding.over": "{percent} を超えています",
   "funding.resets": "リセット {when}",

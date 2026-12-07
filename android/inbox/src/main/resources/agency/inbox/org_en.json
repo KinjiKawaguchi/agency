@@ -45,7 +45,7 @@
   "funding.noPace": "No pace yet",
   "funding.noPaceTitle": "Not enough readings to tell the pace yet",
   "funding.sameTitle": "The node’s own word; it cannot be checked",
-  "funding.reachesThreshold": "{percent} at {time}",
+  "funding.reachesThreshold": "Expected to reach {percent} at {time}",
   "funding.expected": "About {percent} by the reset",
   "funding.over": "Over {percent}",
   "funding.resets": "Resets {when}",
