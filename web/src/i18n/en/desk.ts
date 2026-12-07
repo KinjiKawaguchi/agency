@@ -80,7 +80,9 @@ export const desk = {
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
     cannotSign: {
       prompt: 'Add this device to decide or comment. What you wrote is kept.',
-      promptIn: (org: string) => `Add this device in ${org} to decide or comment there. What you wrote is kept.`,
+      promptIn: (org: string) => `This device is not added in ${org}, or was removed from it. Add it there to decide or comment. What you wrote is kept.`,
+      asked: (org: string) => `This device asked to be added in ${org}. A device of that org has to approve it before you can decide or comment there. What you wrote is kept.`,
+      askedHow: 'How it gets approved',
       add: 'Add this device',
       unsupported: 'This browser cannot make the key that signs decisions. Open the page in a current Chrome, Safari, or Firefox, over HTTPS. What you wrote is kept.',
     },

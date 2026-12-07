@@ -1,4 +1,4 @@
-import type { SigningState } from '../../device/useDecide'
+import { useHasAskedToBeAdded, type SigningState } from '../../device/useDecide'
 import { useI18n } from '../../i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '../../device/messageText'
 import { printable } from '../../shared/printable'
@@ -13,7 +13,7 @@ import { useOrgLabel } from '../../device/orgLabel'
 interface DecideBoxProps {
   item: DeskItem
   draft: Draft
-  /** Whether this device can sign the decision; when it cannot, the box says to add the device instead of offering to send. */
+  /** Whether this device can sign the decision; when it cannot, the box says why and the way on instead of offering to send. While the list of devices could not be read it is not known, and a press says what the node answered. */
   signing: SigningState
   onChange: (change: Partial<Draft>) => void
   /** Sends what was picked and written as it is, or as a comment only (what was picked is left out). */
@@ -43,13 +43,16 @@ export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | '
 
 function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupported'; org: string }) {
   const { t } = useI18n()
+  const words = t.desk.paper.cannotSign
   const labelOf = useOrgLabel()
+  const hasAsked = useHasAskedToBeAdded()
+  const sentence = signing === 'unsupported' ? words.unsupported : hasAsked ? words.asked(labelOf(org)) : words.promptIn(labelOf(org))
   return (
     <div className="doc-cannot-sign" role="status">
-      <p>{signing === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.promptIn(labelOf(org))}</p>
+      <p>{sentence}</p>
       {signing === 'not-added' ? (
         <Link className="btn primary" to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
-          {t.desk.paper.cannotSign.add}
+          {hasAsked ? words.askedHow : words.add}
         </Link>
       ) : null}
     </div>

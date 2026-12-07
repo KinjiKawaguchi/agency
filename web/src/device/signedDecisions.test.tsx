@@ -23,7 +23,7 @@ async function approve(user: ReturnType<typeof userEvent.setup>): Promise<void> 
 }
 
 /** The org the open request is in is named: the key may be in another org of the account, and only this one lacks it. */
-const ADD_IN_ORG = /^Add this device in .+ to decide or comment there\. What you wrote is kept\.$/
+const ADD_IN_ORG = /^This device is not added in .+, or was removed from it\. Add it there to decide or comment\. What you wrote is kept\.$/
 
 describe('deciding with the device key', () => {
   it('signs the decision with the key and sends it as an envelope the node accepts, notes beside it', async () => {
