@@ -27,4 +27,4 @@ runs:
         BROWSERS: ${{ inputs.browsers }}
       run: |
         read -r -a browsers <<< "$BROWSERS"
-        npx playwright install --with-deps "${browsers[@]}"
+        "$GITHUB_WORKSPACE/scripts/ci/install-playwright.sh" "${browsers[@]}"
