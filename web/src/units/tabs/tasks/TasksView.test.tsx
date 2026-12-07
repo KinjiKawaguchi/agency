@@ -118,6 +118,24 @@ describe('the team of a task', () => {
     expect(screen.getAllByText('Team Unit app').length).toBeGreaterThan(0)
   })
 
+  it('is, with the project and the person, a tag that carries its whole text as a title, since a narrow row cuts the tags before the title', async () => {
+    const user = userEvent.setup()
+    show(chart, 'top', twoTeams())
+    const tagsOf = (row: HTMLElement) => [...row.querySelectorAll('.ut-tag')].filter((tag) => !/^PR /.test(tag.textContent ?? '')).map((tag) => [tag.textContent, tag.getAttribute('title')])
+    const working = rowsOf(section('Tasks that are in progress'))[0] as HTMLElement
+    expect(tagsOf(working)).toEqual([
+      ['Sign in with a passkey', 'Sign in with a passkey'],
+      ['Team Unit app', 'Team Unit app'],
+      ['bob', 'bob'],
+    ])
+    await user.click(screen.getByRole('button', { name: 'Projects 1' }))
+    const project = screen.getAllByRole('button').find((button) => button.classList.contains('ut-project')) as HTMLElement
+    expect(tagsOf(project)).toEqual([
+      ['lead', 'lead'],
+      ['Team Unit app', 'Team Unit app'],
+    ])
+  })
+
   it('is not named where one team has them, and the unit of one team shows that team’s tasks only', () => {
     show(chart, 'web', twoTeams())
     expect(screen.getByText('A web task')).toBeInTheDocument()
