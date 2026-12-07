@@ -119,6 +119,25 @@ extension DeskStoreTests {
         #expect(store.draft(for: entry.itemID) == DeskDraft(), "nothing is kept under the priority's key")
     }
 
+    @Test("a new task that the node refused and the owner lets go of gives the desk no draft back: it answers no request of the pile")
+    func discardedNewTaskLeavesNoDraft() throws {
+        let store = makeStore()
+        let envelope = DecisionEnvelope(
+            id: String(repeating: "c", count: 32), kind: .createTicket, org: "acme", team: "app", target: "app#1", text: "Fix the link", choice: "high",
+            account: "alice", at: "2026-11-24T12:00:00Z"
+        )
+        var entry = PendingDecision(
+            itemID: PendingDecision.newTicketItemID(org: "acme", team: "app", id: envelope.id),
+            signed: SignedDecision(envelope: envelope, signer: "d-0123456789ab", signature: "AAAA", title: "Fix the link", choiceLabel: "高"),
+            isComment: false, createdAt: Date(timeIntervalSince1970: 0)
+        )
+        entry.failedForTest(PendingDecision.Failure(reason: "refused", isFinal: true, status: 403))
+        try store.outbox.keep(entry)
+        store.discardDecision(entry.id)
+        #expect(store.outbox.entries.isEmpty)
+        #expect(store.draft(for: entry.itemID) == DeskDraft(), "nothing is kept under the new task's key")
+    }
+
     private func log(_ state: String, target: String = "r-1") -> DecisionLog {
         let json = """
         {"entries":[{"choice":"a","decidedAt":"2026-11-27T10:00:00Z","id":"env-1","kind":"answer","org":"acme","state":\(state),
