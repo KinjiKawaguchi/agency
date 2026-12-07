@@ -113,7 +113,7 @@ class ThePlaywrightCache(unittest.TestCase):
         self.assertIn('Dir::Cache::archives \\"/var/tmp/apt-debs\\"', keep['run'].replace('"', '\\"').replace('\\\\', '\\'))
         self.assertIn('APT::Keep-Downloaded-Packages', keep['run'])
         names = [step.get('uses') or step.get('name') for step in action['runs']['steps']]
-        self.assertLess(names.index('./.github/actions/apt-retries'), names.index(keep['name']))
+        self.assertLess(names.index('./.github/actions/apt-setup'), names.index(keep['name']))
         self.assertLess(names.index(keep['name']), names.index('Install the browsers'))
 
     def test_the_install_action_has_no_cache_of_its_own(self) -> None:
