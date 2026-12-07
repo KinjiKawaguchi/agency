@@ -172,6 +172,7 @@ jobs:
     needs: [resolve, build, gate]
     # Pinned with `gate`.
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
