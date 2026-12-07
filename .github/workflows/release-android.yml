@@ -26,6 +26,7 @@ on:
       - android/release/**
       - 'android/tools/*gradle*'
       - 'android/*.gradle.kts'
+      - 'android/**/*.gradle.kts'
       - android/gradle.properties
       - 'android/gradlew*'
       - 'android/gradle/**'
