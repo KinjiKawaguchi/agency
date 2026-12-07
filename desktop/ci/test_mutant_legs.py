@@ -2,6 +2,7 @@
 
     python ci/test_mutant_legs.py
 """
+import json
 import os
 import pathlib
 import subprocess
@@ -43,22 +44,36 @@ for wrong in ("0/2", "3/2", "1", "a/b", "1/0"):
         continue
     raise AssertionError((wrong, "is not a leg"))
 
-assert mutant_legs.target_of("src/lib.rs") == ("--lib",)
-assert mutant_legs.target_of("src/main.rs") == ("--bins",)
-assert mutant_legs.target_of("tests/adapter.rs") == ("--test", "adapter")
-assert mutant_legs.target_of("tests/flows/main.rs") == ("--test", "flows")
+# Cargo's JSON messages: the test binary of each target that has tests, by the arguments that pick it; a build script or a plain library
+# has no test binary.
+def artifact(kind, name, executable, test=True):
+    return json.dumps({"reason": "compiler-artifact", "target": {"kind": [kind], "name": name}, "profile": {"test": test},
+                       "executable": executable})
 
-# A listing as cargo prints it: the targets that hold a test the filter picks, and no other.
-listing = """\
-     Running unittests src/lib.rs (target/debug/deps/desktop_inbox-1)
-state::tests::only_the_current_refresh_may_complete_once: test
-     Running tests/adapter.rs (target/debug/deps/adapter-2)
-account_identity_is_canonical_and_never_comes_from_labels: test
-root_changes_validate_org: test
-     Running tests/steps.rs (target/debug/deps/steps-3)
-root_changes_validate_org_again: test
-"""
-mutant_legs._listed["listed"] = mutant_legs.parse_listing(listing)
+
+messages = "\n".join([
+    json.dumps({"reason": "build-script-executed"}),
+    artifact("lib", "desktop_inbox", None, test=False),
+    artifact("custom-build", "build-script-build", "target/debug/build/x/build-script-build", test=False),
+    artifact("lib", "desktop_inbox", "target/debug/deps/desktop_inbox-1"),
+    artifact("bin", "agency-desktop", "target/debug/deps/agency_desktop-2"),
+    artifact("test", "adapter", "target/debug/deps/adapter-3"),
+    "warning: a line that is not a message",
+    json.dumps({"reason": "build-finished", "success": True}),
+])
+assert mutant_legs.test_binaries(messages) == {
+    ("--lib",): "target/debug/deps/desktop_inbox-1",
+    ("--bin", "agency-desktop"): "target/debug/deps/agency_desktop-2",
+    ("--test", "adapter"): "target/debug/deps/adapter-3",
+}
+assert mutant_legs.test_names("state::tests::one: test\ntwo: test\nbench_three: bench\n\n") == ["state::tests::one", "two"]
+
+# The targets that hold a test the filter picks, and no other.
+mutant_legs._listed["listed"] = {
+    ("--lib",): ["state::tests::only_the_current_refresh_may_complete_once"],
+    ("--test", "adapter"): ["account_identity_is_canonical_and_never_comes_from_labels", "root_changes_validate_org"],
+    ("--test", "steps"): ["root_changes_validate_org_again"],
+}
 assert mutant_legs.targets("listed", "account_identity_is_canonical") == ["--test", "adapter"]
 assert mutant_legs.targets("listed", "only_the_current_refresh") == ["--lib"]
 assert mutant_legs.targets("listed", "root_changes_validate_org") == ["--test", "adapter", "--test", "steps"]

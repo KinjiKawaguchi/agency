@@ -5,12 +5,14 @@ script, counted from 1, leaves k when divided by n (n, for k = n), so the legs t
 them all.
 
 A case's test is run from the targets that list a test whose full name holds the case's filter, the tests cargo's filter would run
-from every target: a change of a source then builds those targets alone, not every test binary and doc test of the package.
+from every target: a change of a source then builds those targets alone, not every test binary and doc test of the package. The
+targets and their binaries are cargo's JSON messages, and the tests each binary's terse list, the forms made for tools.
 
 With `MUTANTS_DRY_RUN=1` a script changes nothing and builds nothing: it says the cases its leg would run, for test_mutant_legs.py.
 """
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import re
@@ -45,49 +47,52 @@ def picked(name: str) -> bool:
     return mine and not IS_DRY_RUN
 
 
-# `Running unittests src/lib.rs (...)`, `Running unittests src/main.rs (...)`, `Running tests/adapter.rs (...)`
-_RUNNING = re.compile(r"^\s*Running (?:unittests )?(\S+) \(")
 _listed: dict[str, dict[tuple[str, ...], list[str]]] = {}
 
 
-def target_of(path: str) -> tuple[str, ...]:
-    """The cargo arguments that pick the target a `Running` line names."""
-    if path == "src/lib.rs":
-        return ("--lib",)
-    if path == "src/main.rs" or path.startswith("src/bin/"):
-        return ("--bins",)
-    match = re.fullmatch(r"tests/([^/]+?)(?:\.rs|/main\.rs)", path)
-    assert match, ("a test target cargo names", path)
-    return ("--test", match[1])
+def test_binaries(messages: str) -> dict[tuple[str, ...], str]:
+    """The cargo arguments that pick each test target, and its test binary, from `cargo test --no-run --message-format=json`."""
+    binaries: dict[tuple[str, ...], str] = {}
+    for line in messages.splitlines():
+        if not line.startswith("{"):
+            continue
+        message = json.loads(line)
+        if message.get("reason") != "compiler-artifact" or not message.get("executable") or not message["profile"]["test"]:
+            continue
+        kind, name = message["target"]["kind"][0], message["target"]["name"]
+        if kind == "lib":
+            binaries[("--lib",)] = message["executable"]
+        elif kind in ("bin", "test"):
+            binaries[(f"--{kind}", name)] = message["executable"]
+    return binaries
+
+
+def test_names(listing: str) -> list[str]:
+    """The tests a test binary lists with `--list --format terse`."""
+    return [line[: -len(": test")] for line in listing.splitlines() if line.endswith(": test")]
 
 
 def tests_by_target(package: str) -> dict[tuple[str, ...], list[str]]:
-    """Every test of the package by its target, as the test binaries list them (the build is the one the mutants start from)."""
+    """Every test of the package by its target, as its test binaries list them (the build is the one the mutants start from)."""
     if package not in _listed:
-        result = subprocess.run(["cargo", "test", "--locked", "-p", package, "--lib", "--bins", "--tests", "--", "--list"],
-                                cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        assert result.returncode == 0, (package, "its tests are listed", result.stdout)
-        _listed[package] = parse_listing(result.stdout)
+        built = subprocess.run(["cargo", "test", "--locked", "-p", package, "--lib", "--bins", "--tests", "--no-run",
+                                "--message-format=json"], cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        assert built.returncode == 0, (package, "its tests are built", built.stderr)
+        listed = {}
+        for target, binary in test_binaries(built.stdout).items():
+            listing = subprocess.run([binary, "--list", "--format", "terse"], cwd=ROOT / "crates" / package, text=True,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            assert listing.returncode == 0, (package, target, listing.stdout)
+            listed[target] = test_names(listing.stdout)
+        print(f"{package}: {sum(map(len, listed.values()))} tests in {len(listed)} targets", flush=True)
+        _listed[package] = listed
     return _listed[package]
-
-
-def parse_listing(text: str) -> dict[tuple[str, ...], list[str]]:
-    """The tests of each target in what `cargo test -- --list` prints."""
-    listed: dict[tuple[str, ...], list[str]] = {}
-    target: tuple[str, ...] | None = None
-    for line in text.splitlines():
-        running = _RUNNING.match(line)
-        if running:
-            target = target_of(running[1])
-            listed.setdefault(target, [])
-        elif target is not None and line.endswith(": test"):
-            listed[target].append(line[: -len(": test")])
-    return listed
 
 
 def targets(package: str, test: str, exact: bool = False) -> list[str]:
     """The cargo arguments for the targets that hold a test the filter `test` picks; a case whose filter picks none stops the run."""
     found = [target for target, names in tests_by_target(package).items()
              if any(name == test if exact else test in name for name in names)]
-    assert found, (package, "no test target holds a test named", test)
+    assert found, (package, "no test target holds a test named", test, {" ".join(target): len(names) for target, names in
+                                                                        tests_by_target(package).items()})
     return [word for target in found for word in target]
