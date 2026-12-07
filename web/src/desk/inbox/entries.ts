@@ -1,4 +1,5 @@
 import type { Me } from '../../api/clientApi'
+import { placeLabel } from '../../shared/orgMark'
 import { printable } from '../../shared/printable'
 import type { HeldChange } from '../../rootchange/changes'
 import { blockedPeople, lastAtOf, type DeskItem } from '../items'
@@ -66,7 +67,7 @@ export const signEntryOf = (me: Me, change: HeldChange): SignEntry => ({ type: '
 export const deciderOf = (item: DeskItem): string | undefined => (item.isMine ? undefined : (item.decider?.label ?? (item.request.to === undefined ? undefined : printable(item.request.to))))
 
 /** The place a request is from, as a card says it: the org too only for someone who belongs to more than one. */
-export const placeOf = (entry: RequestEntry, isManyOrgs: boolean): string => (isManyOrgs ? `${entry.orgLabel} / ${entry.teamLabel}` : entry.teamLabel)
+export const placeOf = (entry: RequestEntry, isManyOrgs: boolean): string => placeLabel(entry.orgLabel, entry.teamLabel, isManyOrgs)
 
 /** The org of a change that waits for a signature, as a tag says it. */
 export const placeLabelOf = (entry: SignEntry): string => entry.orgLabel

@@ -52,7 +52,8 @@ it('uses the enlarged frame and a named 100% mark when the node says over-alloca
 it('names the child total when the parent has no budget, with no percentage', async () => {
   show(answer({ givenUsd: 60 }))
   expect(await screen.findByText('この単位の週次予算は、まだ決まっていません。棒の右端は、下の単位に配った合計です。')).toBeInTheDocument()
-  expect(screen.getAllByText('配った合計 $60').length).toBeGreaterThan(0)
+  expect(screen.getAllByText('配った合計 $60')).toHaveLength(1)
+  expect(document.querySelector('.budget-allocation .budget-scale')).not.toBeNull()
   expect(screen.queryByText(/%/)).toBeNull()
 })
 it('keeps all-unset distinct from a genuine zero and avoids a fictional numeric scale', async () => {

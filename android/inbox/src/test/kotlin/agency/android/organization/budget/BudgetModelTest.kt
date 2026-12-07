@@ -31,11 +31,17 @@ class BudgetModelTest {
         assertEquals(listOf("app", "web"), huge.unread.map { it.id })
     }
 
-    @Test fun answersForDifferentWeeksAreNotAdded() {
-        val spend = spendOf(readings("product" to teamBudget(10.0), "app" to teamBudget(4.0, "2026-12-07"), "web" to null))
-        assertNull(spend.amount)
-        assertEquals(listOf("product", "app"), spend.differentWeeks!!.map { it.id })
-        assertEquals(listOf("web"), spend.unread.map { it.id })
+    @Test fun answersForDifferentWeeksAreNotAddedAndOnlyTheTeamsOffTheSharedWeekAreNamed() {
+        val tie = spendOf(readings("product" to teamBudget(10.0), "app" to teamBudget(4.0, "2026-12-07"), "web" to null))
+        assertNull(tie.amount)
+        assertEquals(listOf("product", "app"), tie.differentWeeks!!.map { it.id })
+        assertEquals(listOf("web"), tie.unread.map { it.id })
+        fun named(vararg weeks: String) = spendOf(readings(*listOf("product", "app", "web").zip(weeks.toList())
+            .map { (id, week) -> id to teamBudget(10.0, week) }.toTypedArray())).let { it.amount to it.differentWeeks?.map { unit -> unit.id } }
+        assertEquals(null to listOf("web"), named("2026-11-30", "2026-11-30", "2026-12-07"))
+        assertEquals(null to listOf("product"), named("2026-12-07", "2026-11-30", "2026-11-30"))
+        assertEquals(null to listOf("product", "app", "web"), named("2026-11-23", "2026-11-30", "2026-12-07"))
+        assertEquals(30.0 to null, named("2026-11-30", "2026-11-30", "2026-11-30"))
     }
 
     @Test fun theBreakdownIsEachChildsSubtreeAndTheUnitOnlyWhenItsOwnTeamSpent() {

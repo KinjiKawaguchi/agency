@@ -24,12 +24,13 @@ import kotlinx.coroutines.*
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
     reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, tasks: agency.android.client.organization.tasks.UnitTasks? = null,
     progress: agency.android.client.organization.progress.ProjectProgressReads? = null, clock: Clock = Clock.systemUTC(),
-    budgets: agency.android.client.organization.budget.BudgetReads? = null, onBack: () -> Unit) {
+    budgets: agency.android.client.organization.budget.BudgetReads? = null,
+    funding: agency.android.client.organization.budget.FundingReads? = null, onBack: () -> Unit) {
     var tab by remember(source, tasks, chart.org, unit) { mutableStateOf("state") }
     var attempt by remember(tasks, chart.org) { mutableIntStateOf(0) }
     val taskRead = rememberTasksReading(tasks, chart.org, tab == "tasks", attempt, reads)
     var budgetAttempt by remember(budgets, chart.org, unit) { mutableIntStateOf(0) }
-    val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads)
+    val budgetRead = rememberBudgetReadings(budgets, chart, unit, tab == "budget", budgetAttempt, reads, funding)
     val tasksVisible = taskRead is Reading.Complete && taskRead.value != TasksRead.Denied
     val tabs = listOfNotNull("state", "tasks".takeIf { tasksVisible }, "budget".takeIf { budgetTabShown(chart, unit, budgetRead) })
     val selected = if (tab in tabs) tab else "state"
@@ -66,7 +67,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
     UnitPageFrame(chart, unit, showBack, onBack, selected, tabs, { tab = it }) {
         when (selected) {
             "tasks" -> UnitTasksPanel(chart, unit, taskRead, progress, reads) { attempt++ }
-            "budget" -> UnitBudgetPanel(chart, unit, budgetRead) { budgetAttempt++ }
+            "budget" -> UnitBudgetPanel(chart, unit, budgetRead, clock.instant()) { budgetAttempt++ }
             else -> UnitStatePanel(chart, unit, agents, flows, links)
         }
     }

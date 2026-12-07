@@ -20,7 +20,8 @@ public struct UnitSpend: Equatable, Sendable {
     public let weekStart: String?
     /// The units whose teams were not read, or were read in part: named, never counted as none.
     public let unread: [String]
-    /// The units whose teams answered for another week than the others, which are not added; `nil` when all the weeks agree.
+    /// The units whose teams answered for another week than the one most teams answered for, and every team that answered when no week has more teams than another; none of
+    /// them is added. `nil` when all the weeks agree.
     public let differentWeeks: [String]?
 
     public init(amount: Double?, weekStart: String?, unread: [String], differentWeeks: [String]?) {
@@ -30,11 +31,24 @@ public struct UnitSpend: Equatable, Sendable {
         self.differentWeeks = differentWeeks
     }
 
+    /// The week most of the weeks are, which the others differ from; `nil` when two weeks have as many teams, as no week is then the rest's.
+    private static func sharedWeek(of weeks: [String]) -> String? {
+        let counts = Dictionary(weeks.map { ($0, 1) }, uniquingKeysWith: +)
+        let most = counts.values.max() ?? 0
+        let leaders = counts.filter { $0.value == most }.keys
+        return leaders.count == 1 ? leaders.first : nil
+    }
+
     public static func of(_ readings: [TeamReading]) -> UnitSpend {
         let known = readings.filter { $0.answer.map { !$0.team.isPartial } ?? false }
         let unread = readings.filter { $0.answer == nil || $0.answer?.team.isPartial == true }.map(\.unit)
-        let weeks = Set(known.compactMap { $0.answer?.weekStart })
-        if weeks.count > 1 { return UnitSpend(amount: nil, weekStart: nil, unread: unread, differentWeeks: known.map(\.unit)) }
+        let weeks = known.compactMap { $0.answer?.weekStart }
+        if Set(weeks).count > 1 {
+            // With no shared week every answer's week differs from it, so every team that answered is named.
+            let shared = sharedWeek(of: weeks)
+            let others = known.filter { $0.answer?.weekStart != shared }.map(\.unit)
+            return UnitSpend(amount: nil, weekStart: nil, unread: unread, differentWeeks: others)
+        }
         guard let first = known.first?.answer else { return UnitSpend(amount: nil, weekStart: nil, unread: unread, differentWeeks: nil) }
         var total = 0.0
         for reading in known { if let answer = reading.answer { total += answer.team.spentUsd } }
