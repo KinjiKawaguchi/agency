@@ -1,8 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import type { ActivityEvent } from '../api/activityApi'
-import type { ParticipantEvaluation } from '../api/evaluationApi'
 import { sampleTeamView, type TeamView } from '../api/teamview'
-import { ParticipantsSection } from '../evaluation/ParticipantsSection'
 import { I18nProvider } from '../i18n'
 import { FlowFeed } from '../units/tabs/state/FlowFeed'
 import { renderApp } from '../test/render'
@@ -67,19 +65,6 @@ describe('who a message of the Status tab’s feed is between', () => {
     )
     expect(document.body.textContent).toContain('gh?ost')
     expect(document.body.textContent).toContain('to?o')
-    expect(document.body.textContent).not.toContain(RLO)
-  })
-})
-
-describe('the name of a participant of the evaluation', () => {
-  it('is a mark', () => {
-    const participant = { name: RAW, busySeconds: 1, waitingSeconds: 1, idleSeconds: 1, costUsd: 1, tokens: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 }, merged: 0 } as ParticipantEvaluation
-    render(
-      <I18nProvider initial="en">
-        <ParticipantsSection participants={[participant]} unattributedMerged={undefined} />
-      </I18nProvider>,
-    )
-    expect(screen.getByRole('heading', { level: 4, name: SHOWN })).toBeInTheDocument()
     expect(document.body.textContent).not.toContain(RLO)
   })
 })

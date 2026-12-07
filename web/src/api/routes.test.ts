@@ -6,7 +6,6 @@ import templates from '../../../testdata/route-templates.json' with { type: 'jso
 import { at, UnsafeSegment } from './routes'
 import { activityCalls } from './calls/activity'
 import { claimCalls } from './calls/claim'
-import { evaluationCalls } from './calls/evaluation'
 import { metricsCalls } from './calls/metrics'
 import { outcomesCalls } from './calls/outcomes'
 import { ticketsCalls } from './calls/tickets'
@@ -141,7 +140,6 @@ describe('what each call of the client asks the node for', () => {
     ['teamSnapshot', (api) => api.teamSnapshot('acme', 'app'), 'GET /api/orgs/acme/teams/app/view'],
     ['orgDefinition', (api) => api.orgDefinition('acme'), 'GET /api/orgs/acme'],
     ['usage', (api) => api.calls(usageCalls).usage('acme', 'app', 7), 'GET /api/orgs/acme/teams/app/usage?days=7'],
-    ['evaluation', (api) => api.calls(evaluationCalls).evaluation('acme', 14), 'GET /api/orgs/acme/evaluation?days=14'],
     ['metrics', (api) => api.calls(metricsCalls).metrics(7, true), 'GET /api/metrics?days=7&hourBuckets=1'],
     ['metrics without buckets', (api) => api.calls(metricsCalls).metrics(30), 'GET /api/metrics?days=30'],
     ['activity', (api) => api.calls(activityCalls).activity('acme', 'app', '2026-11-24T10:00:00Z'), 'GET /api/orgs/acme/teams/app/activity?since=2026-11-24T10%3A00%3A00Z'],
@@ -149,7 +147,6 @@ describe('what each call of the client asks the node for', () => {
     ['readings', (api) => api.calls(outcomesCalls).readings('acme'), 'GET /api/orgs/acme/outcomes/readings'],
     ['numberHistory', (api) => api.calls(outcomesCalls).numberHistory('acme', 'revenue', 20), 'GET /api/orgs/acme/outcomes/observations?kpi=revenue&limit=20'],
     ['enterNumber', (api) => api.calls(outcomesCalls).enterNumber('acme', { kpi: 'revenue', date: '2026-11-24', value: 1 }), 'POST /api/orgs/acme/outcomes/observations'],
-    ['effort', (api) => api.calls(evaluationCalls).effort('acme', 14), 'GET /api/orgs/acme/effort?days=14'],
     ['decisions', (api) => api.decisions(10), 'GET /api/decisions?limit=10'],
     ['registerPushToken', (api) => api.registerPushToken({ token: 'ab', environment: 'sandbox', label: 'x' }), 'POST /api/push/tokens'],
     ['vapidKey', (api) => api.vapidKey(), 'GET /api/push/vapid'],

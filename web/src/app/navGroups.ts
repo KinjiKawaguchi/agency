@@ -1,7 +1,7 @@
 import type { Messages } from '../i18n/en'
 import type { IconName } from '../icons/names'
 
-export type PagePath = '/desk' | '/org/{-$org}/{-$unit}' | '/talk' | '/evaluation' | '/settings'
+export type PagePath = '/desk' | '/org/{-$org}/{-$unit}' | '/talk' | '/settings'
 
 export interface Group {
   key: 'desk' | 'talk' | 'organization' | 'settings'
@@ -15,7 +15,7 @@ export interface Group {
 
 /**
  * The main menu has four entries, in this order: the inbox, talk, the organization and settings. An entry is always there, also when the node cannot serve its
- * screen, which then says why. An entry opens one page and has no menu of its own; the organization's evaluation page has no item and is the organization's.
+ * screen, which then says why. An entry opens one page and has no menu of its own.
  */
 const DESK: Group = { key: 'desk', icon: 'inbox', label: (t) => t.nav.desk, pages: [{ to: '/desk', label: (t) => t.nav.desk }], others: [] }
 const TALK: Group = { key: 'talk', icon: 'chat', label: (t) => t.nav.talk, pages: [{ to: '/talk', label: (t) => t.nav.talk }], others: [] }
@@ -32,7 +32,7 @@ export const GROUPS: readonly Group[] = [
     icon: 'org',
     label: (t) => t.nav.organization,
     pages: [{ to: '/org/{-$org}/{-$unit}', label: (t) => t.nav.org }],
-    others: ['/evaluation'],
+    others: [],
   },
   SETTINGS,
 ]
