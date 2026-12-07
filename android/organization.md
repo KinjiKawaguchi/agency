@@ -66,3 +66,20 @@ walks `reportsTo` must stop at an already seen member. The tree's structural tes
 cover 100 levels, 300 children, and 100 generated trees of up to 100 units.
 The shared-word check includes the organization catalog.
 
+
+## Project progress reads
+
+`ProjectProgressReads` reads how far each project of one org moved in the last 24 hours
+(`GET /api/orgs/<org>/progress/projects`, docs/protocol.md "Progress by project"), from the
+admitted home node only, for the owner. A guest, a node that does not list `projectProgress`
+and an org the account does not have are `Denied` without a request. A 403 or 404 is `Denied`
+too and is not asked again for that org in this session; another org is still read. Other
+failures carry only a fixed failure kind, never the node's text, and may be read again.
+
+The answer is checked whole before any of it is drawn, as the web checks it: rising windows
+of at most a week, one count for each window from 0 to 5,000 and at least one item for each
+listed project, each project once, wire timestamps, team ids and a printable epic reference,
+which is kept as the node wrote it so that it joins with the tickets. Anything else fails the
+read. A project the answer does not list moved in no window. `unavailable` and `cut` keep the
+team ids; the node's reasons are not kept, since no screen says them. The bars that draw it on
+the Tasks tab are their own slice (#3155).
