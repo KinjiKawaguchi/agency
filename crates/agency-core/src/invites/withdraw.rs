@@ -33,17 +33,18 @@ fn listed(digest: &str, record: InviteRecord) -> OpenInvite {
     }
 }
 
-/// The invites of `org` that can still be used, soonest to end first. They are kept on the root key's node only.
-pub fn open_invites(node: &Node, org: &Id) -> Vec<OpenInvite> {
+/// The invites of `org` that can still be used, soonest to end first, or an error when one of them cannot be read.
+/// They are kept on the root key's node only.
+pub fn open_invites(node: &Node, org: &Id) -> Result<Vec<OpenInvite>> {
     let mut open: Vec<OpenInvite> = node
         .store()
-        .invites()
+        .invites()?
         .into_iter()
         .filter(|(_, record)| is_open(node, org, record))
         .map(|(digest, record)| listed(&digest, record))
         .collect();
     open.sort_by(|one, other| (&one.expires_at, &one.id).cmp(&(&other.expires_at, &other.id)));
-    open
+    Ok(open)
 }
 
 /// What the owner withdrew: the invite, and the join that used it and waits for the owner's signature, if there is one.
@@ -99,7 +100,7 @@ pub async fn withdraw_invite(node: &Node, org: &Id, which: &str) -> Result<Withd
     let digest = digest_named(node, org, which, &held)?;
     let mut record = node
         .store()
-        .load_invite(&digest)
+        .load_invite(&digest)?
         .filter(|record| is_withdrawable(node, org, &digest, record, &held))
         .ok_or_else(|| no_open_invite(which))?;
     record.withdrawn = true;
@@ -123,7 +124,7 @@ fn no_open_invite(which: &str) -> Error {
 /// The digest of the invite that `which` names: its code, or the start of its digest (its id).
 fn digest_named(node: &Node, org: &Id, which: &str, held: &[(String, String)]) -> Result<String> {
     let by_code = code_digest(which);
-    let by_code_record = node.store().load_invite(&by_code);
+    let by_code_record = node.store().load_invite(&by_code)?;
     if by_code_record.is_some_and(|record| is_withdrawable(node, org, &by_code, &record, held)) {
         return Ok(by_code);
     }
@@ -134,7 +135,7 @@ fn digest_named(node: &Node, org: &Id, which: &str, held: &[(String, String)]) -
     let wanted = which.to_ascii_lowercase();
     let mut named = node
         .store()
-        .invites()
+        .invites()?
         .into_iter()
         .filter(|(digest, record)| {
             digest.starts_with(&wanted) && is_withdrawable(node, org, digest, record, held)

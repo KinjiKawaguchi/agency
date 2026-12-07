@@ -63,7 +63,7 @@ async fn notify_guest(
     let Some(requests) = waiting_for(node, guest, is_hidden).await else {
         return Ok(());
     };
-    let Some(mut notified) = node.store().guest_notified(guest) else {
+    let Some(mut notified) = node.store().guest_notified(guest)? else {
         let keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         return node.store().save_guest_notified(guest, &keys);
     };
