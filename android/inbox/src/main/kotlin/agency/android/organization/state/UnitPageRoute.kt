@@ -13,7 +13,7 @@ import kotlinx.coroutines.*
 /** No timer survives closing the page, backgrounding the app, or replacing the admitted session. `reads` is where the blocking reads run. */
 @Composable
 internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitStates, showBack: Boolean,
-    reads: CoroutineContext = Dispatchers.IO, onBack: () -> Unit) {
+    reads: CoroutineContext = Dispatchers.IO, links: UnitTalkLinks? = null, onBack: () -> Unit) {
     val teams = remember(chart, unit) { teamsUnder(chart, unit) }
     var agents by remember(source, chart.org, unit, teams) { mutableStateOf(emptyMap<String, UnitRead<List<AgentState>>>()) }
     var flows by remember(source, chart.org, unit, teams) { mutableStateOf(teams.associate { it.id to FlowReading() }) }
@@ -41,7 +41,7 @@ internal fun UnitPageRoute(chart: OrganizationChart, unit: String, source: UnitS
             }
         }
     }
-    UnitPageFrame(chart, unit, showBack, onBack) { UnitStatePanel(chart, unit, agents, flows) }
+    UnitPageFrame(chart, unit, showBack, onBack) { UnitStatePanel(chart, unit, agents, flows, links) }
 }
 
 private suspend fun readActivityRound(source: UnitStates, org: String, team: String, previous: FlowReading,
