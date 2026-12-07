@@ -58,6 +58,12 @@ extension Ja {
         public static func now(_ value: String) -> String { "いま \(value)" }
         public static func limit(_ value: String) -> String { "上限 \(value)" }
         public static let noLimitGiven = "上限がありません"
+        /// The items that break a rule, as the mock draws them: the names under the rule, and at its right end how many there are.
+        public static let beyondLabel = "守れていない:"
+        public static let beyondSeparator = "、"
+        public static func beyondCount(_ count: Int) -> String { "\(count) つ" }
+        /// At the end of the names, when the node counts more than the names it gave.
+        public static func beyondMore(_ count: Int) -> String { "ほか \(count) つ" }
         public static func count(_ value: String) -> String { "\(value) 件" }
         public static func percent(_ value: String) -> String { "\(value)%" }
         public static func seconds(_ value: String) -> String { "\(value) 秒" }
