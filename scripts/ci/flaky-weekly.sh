@@ -48,13 +48,34 @@ for ago in $(seq "$days" -1 0); do
   done
 done
 
+# A read of GitHub that ends in a server error (HTTP 5xx) is made again, up to three times in all, GH_RETRY_PAUSE seconds apart (10 by default): the
+# script makes thousands of reads, and one such answer would otherwise end it without the week's list. Any other failure ends it at once, with gh's words.
+gh_read() {
+  local attempt answer errors status
+  errors="$(mktemp)"
+  for attempt in 1 2 3; do
+    [ "$attempt" -eq 1 ] || sleep "${GH_RETRY_PAUSE:-10}"
+    status=0
+    answer="$(gh api "$@" 2>"$errors")" || status=$?
+    if [ "$status" -eq 0 ]; then
+      rm -f "$errors"
+      printf '%s\n' "$answer"
+      return 0
+    fi
+    grep -Eq 'HTTP 5[0-9][0-9]' "$errors" || break
+  done
+  cat "$errors" >&2
+  rm -f "$errors"
+  return "$status"
+}
+
 rows="$(mktemp)" runs="$(mktemp)" cut=""
 trap 'rm -f "$rows" "$runs"' EXIT
 # A pull request's checks run in pr.yml, and the run after each push to main in main.yml (and, for the week the window reaches back over, in ci.yml, the name it
 # was run under).
 for window in $windows; do
   for workflow in pr.yml main.yml ci.yml; do
-    gh api "repos/$repo/actions/workflows/$workflow/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
+    gh_read "repos/$repo/actions/workflows/$workflow/runs" --method GET -f "created=$window" -f per_page=100 --paginate \
       | jq -r --arg window "$window" '.total_count as $total | .workflow_runs[] | [.id, .head_branch, .html_url, $total, $window] | @tsv' >> "$runs"
   done
 done
@@ -63,9 +84,9 @@ while IFS=$'\t' read -r id branch url total window; do
   [ "$total" -le 1000 ] || case "$cut" in *"$window"*) ;; *) cut="$cut $window ($total runs)" ;; esac
   # The jobs that write a flaky report: named for the job of the push's workflow alone before the checks became reusable workflows, `<job of main.yml> / <job>` since,
   # and `<job of pr.yml> / <job>` in a pull request's run. A job in parts (`e2e / browser (2)`) is one of its parts.
-  jobs="$(gh api "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | test("^(rust|web|e2e)$|^(area-)?(rust / test|web / test|e2e / browser)( \\([^)]*\\))?$")) | .id')"
+  jobs="$(gh_read "repos/$repo/actions/runs/$id/jobs" --paginate | jq -r '.jobs[] | select(.name | test("^(rust|web|e2e)$|^(area-)?(rust / test|web / test|e2e / browser)( \\([^)]*\\))?$")) | .id')"
   for job in $jobs; do
-    gh api "repos/$repo/check-runs/$job/annotations" --paginate \
+    gh_read "repos/$repo/check-runs/$job/annotations" --paginate \
       | jq -r --arg branch "$branch" --arg url "$url" '.[] | select(.title == "Flaky test") | [.message, $branch, $url] | @tsv' >> "$rows"
   done
 done < "$runs"
