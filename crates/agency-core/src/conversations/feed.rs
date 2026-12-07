@@ -64,7 +64,7 @@ pub fn member_feed(
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
     let (after, limit) = query.map_err(Error::bad_request)?;
     let records = if hosted.owner == reader.id {
-        node.store().conversation(org, team)
+        node.store().conversation(org, team)?
     } else {
         vec![]
     };

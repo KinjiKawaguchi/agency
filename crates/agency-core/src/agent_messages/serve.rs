@@ -39,7 +39,7 @@ pub fn read_back(
         .map(|grants| agent_keys::holding(&grants, now))
         .unwrap_or_default();
     node.store()
-        .agent_messages_sent(org)
+        .agent_messages_sent(org)?
         .into_iter()
         // Once the addressee's node took or refused it, no one needs it back.
         .filter(|record| record.state == SentState::Queued)

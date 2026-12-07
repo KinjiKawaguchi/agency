@@ -131,7 +131,7 @@ pub fn store(
     team: &Id,
     records: Vec<ConversationRecord>,
 ) -> crate::error::Result<()> {
-    let marks = node.store().conversation_marks(org, team);
+    let marks = node.store().conversation_marks(org, team)?;
     let (records, next_seq) = numbered(records, marks.next_seq);
     let records = pruned(records, node.now());
     node.store().save_conversation(org, team, &records)?;

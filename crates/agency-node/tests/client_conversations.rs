@@ -91,7 +91,7 @@ async fn a_conversation_here_shows_the_message_and_the_reply_and_says_when_it_wa
     assert_eq!(conversation["isAwaitingReply"], false);
     assert!(conversation["readAt"].is_string());
     // Another member's entry kept in the same team's file (as if bob had owned it before) is not alice's to read.
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     let theirs = ConversationRecord {
         member: id("bob"),
         seq: 0,
@@ -142,7 +142,7 @@ async fn a_team_elsewhere_is_shown_with_the_words_its_owner_signed_whatever_its_
     let lied: Vec<ConversationRecord> = bob
         .node
         .store()
-        .conversation(&id("acme"), &id("web"))
+        .conversation(&id("acme"), &id("web")).unwrap()
         .into_iter()
         .map(|record| match record.entry.clone() {
             RecordEntry::Message {

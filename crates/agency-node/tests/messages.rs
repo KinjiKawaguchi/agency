@@ -137,7 +137,7 @@ async fn the_owners_message_is_handed_to_the_runtime_and_kept_as_queued() {
         (handed[0].by.as_str(), handed[0].by_participant.as_str()),
         ("alice", "owner")
     );
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     assert!(matches!(&kept[..], [record] if record.participant == "lead"
         && matches!(record.entry, RecordEntry::Message { state: MessageState::Queued, .. })));
 }
@@ -295,7 +295,7 @@ async fn a_runtimes_refusal_is_final_and_kept_as_refused() {
         error.message, "no agent of this team takes messages at that target",
         "never the runtime's words"
     );
-    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    let kept = alice.node.store().conversation(&id("acme"), &id("app")).unwrap();
     assert!(matches!(&kept[..], [record] if matches!(&record.entry,
         RecordEntry::Message { state: MessageState::Refused, reason: Some(reason), .. } if !reason.contains('\u{1b}'))));
     assert_eq!(
@@ -367,7 +367,7 @@ async fn a_runtime_that_cannot_act_now_frees_the_slot_for_the_next_try() {
     assert!(alice
         .node
         .store()
-        .conversation(&id("acme"), &id("app"))
+        .conversation(&id("acme"), &id("app")).unwrap()
         .is_empty());
     memory.lock().unwrap().refuses_message = None;
     assert_eq!(
@@ -640,5 +640,5 @@ async fn a_team_that_moved_away_takes_no_message_for_its_agents() {
     );
     assert!(refused.message.contains("http://127.0.0.1:9"), "{refused:?}");
     assert!(memory.lock().unwrap().messages.is_empty(), "nothing reached the runtime");
-    assert!(alice.node.store().conversation(&id("acme"), &id("app")).is_empty());
+    assert!(alice.node.store().conversation(&id("acme"), &id("app")).unwrap().is_empty());
 }

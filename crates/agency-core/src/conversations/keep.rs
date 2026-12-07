@@ -43,7 +43,7 @@ pub fn keep_message(node: &Node, org: &Id, team: &Id, signed: Signed<Message>) -
     if node.store().put_parcel(&parcel).is_err() {
         if writes_copy {
             // Best effort: a conversation that cannot be read is left as it is.
-            if let Ok(kept) = node.store().conversation_to_keep(org, team) {
+            if let Ok(kept) = node.store().conversation(org, team) {
                 let others = kept
                     .into_iter()
                     .filter(|record| !record.is_message(&signed.body.id));
