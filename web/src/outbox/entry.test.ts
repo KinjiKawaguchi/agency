@@ -65,6 +65,18 @@ describe('a kept decision after a try', () => {
     expect(afterFailure(entry(), { kind: 'stop', reason: 'no status here' }, NOW)).not.toHaveProperty('status')
   })
 
+  it('keeps the code of the refusal that stopped it or made it wait, as it keeps the status, and drops it when it is tried again with none', () => {
+    const stopped = afterFailure(entry(), classify({ status: 409, message: 'the unit has that budget', code: 'budgetAlreadySet' }), NOW)
+    expect(stopped).toMatchObject({ phase: 'failed', status: 409, code: 'budgetAlreadySet' })
+    expect(sendAgain(stopped)).not.toHaveProperty('code')
+    expect(afterFailure(stopped, classify({ status: 503, message: 'busy' }), NOW)).not.toHaveProperty('code')
+    expect(afterFailure(stopped, { kind: 'retry', reason: 'no answer' }, NOW)).not.toHaveProperty('code')
+    expect(afterFailure(entry(), classify({ status: 409, message: 'no code from an older node' }), NOW)).not.toHaveProperty('code')
+    expect(classify({ status: 409, message: 'x', code: 'kpiExists' })).toEqual({ kind: 'stop', reason: 'x', status: 409, code: 'kpiExists' })
+    expect(classify({ status: 429, message: 'x', code: 'kpiExists' })).toMatchObject({ kind: 'retry', code: 'kpiExists' })
+    expect(classify({ message: 'Failed to fetch', isNetwork: true, code: 'kpiExists' })).not.toHaveProperty('code')
+  })
+
   it('names the decisions that set a priority, by the kind of the envelope, and keys them apart from a request’s', () => {
     expect(kindOfEnvelope(envelope)).toBe('answer')
     expect(kindOfEnvelope({ ...envelope, body: { ...envelope.body, kind: 'judge' } } as unknown as Signed<Envelope>)).toBe('answer')

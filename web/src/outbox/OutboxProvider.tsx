@@ -44,7 +44,7 @@ const itemKeyOf = (entry: DecisionEntry): string =>
 
 const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
   if (error instanceof SignInExpiredError) return { message: error.message, isSignIn: true }
-  if (error instanceof ApiError) return { status: error.status, message: error.message, ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }) }
+  if (error instanceof ApiError) return { status: error.status, message: error.message, ...(error.code === undefined ? {} : { code: error.code }), ...(error.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: error.retryAfterSeconds }) }
   return { message: error instanceof Error ? error.message : String(error), isNetwork: true }
 }
 
