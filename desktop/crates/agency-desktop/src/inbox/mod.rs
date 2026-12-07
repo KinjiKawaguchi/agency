@@ -3,7 +3,7 @@
 mod body;
 #[cfg(test)]
 mod column_tests;
-mod confirm;
+pub(crate) mod confirm;
 #[cfg(test)]
 mod confirm_tests;
 mod decide;

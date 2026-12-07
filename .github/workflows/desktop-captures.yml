@@ -36,8 +36,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libfontconfig1-dev libfreetype6-dev libssl-dev libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers libxcb-shape0-dev libxcb-xfixes0-dev libudev-dev protobuf-compiler xvfb xdotool imagemagick dbus-x11 gnome-keyring fonts-dejavu-core fonts-noto-cjk vulkan-tools
-      - name: Build the prototype and the app
-        run: cargo build --workspace --locked
+      # The app of the captures carries the throwaway signing key that the signed-in states need (`--development-signer`).
+      # Only this build turns the feature on: the builds of the checks and of the releases do not, and have no such flag.
+      - name: Build the prototype and the app, with the capture feature
+        run: cargo build --workspace --locked --features agency-desktop/capture-fixtures
       # One display serves every app the step starts, one after another. -noreset keeps it from starting a new server generation
       # each time its last client leaves, which drops a client that connects meanwhile ("Failed to initialize X11 client",
       # agency#3342); the server's own log goes with the captures.
