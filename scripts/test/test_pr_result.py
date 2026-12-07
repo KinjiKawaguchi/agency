@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import yaml
@@ -195,6 +196,36 @@ class Verdict(unittest.TestCase):
         ok, lines = RESULT.verdict(run_needs({'rust'}, {'area-rust': '::error::x\nfailure'}))
         self.assertFalse(ok)
         self.assertFalse(any('\n' in line for line in lines))
+
+
+class TimingsReadFailure(unittest.TestCase):
+    def run_timings(self, reader) -> tuple[int, str]:
+        import contextlib
+        import io
+        original, buffer = RESULT.read_jobs, io.StringIO()
+        RESULT.read_jobs = reader
+        try:
+            with contextlib.redirect_stdout(buffer):
+                status = RESULT.main(['pr_result.py', 'timings'])
+        finally:
+            RESULT.read_jobs = original
+        return status, buffer.getvalue()
+
+    def test_a_server_error_of_the_job_list_leaves_the_table_out_and_does_not_fail_the_step(self) -> None:
+        def broken(repo: str, run_id: str) -> list[dict]:
+            raise subprocess.CalledProcessError(1, ['gh', 'api'])
+        with unittest.mock.patch.dict(os.environ, {'REPO': 'acme/app', 'RUN_ID': '1'}):
+            status, output = self.run_timings(broken)
+        self.assertEqual(status, 0)
+        self.assertIn('could not be read', output)
+
+    def test_jobs_that_are_read_are_printed_as_a_table(self) -> None:
+        job = {'name': 'rust / test', 'conclusion': 'success', 'status': 'completed', 'created_at': '2026-12-03T10:00:00Z', 'started_at': '2026-12-03T10:00:20Z', 'completed_at': '2026-12-03T10:03:25Z'}
+        with unittest.mock.patch.dict(os.environ, {'REPO': 'acme/app', 'RUN_ID': '1'}):
+            status, output = self.run_timings(lambda repo, run_id: [job])
+        self.assertEqual(status, 0)
+        self.assertIn('rust / test', output)
+        self.assertNotIn('could not be read', output)
 
 
 class Timings(unittest.TestCase):
