@@ -212,10 +212,10 @@ fn check_invites(store: &dyn InviteStore, data: &Path) -> Result<(), String> {
 }
 
 fn check_push_state(store: &dyn PushStore, data: &Path) -> Result<(), String> {
-    if data.join("notified.json").exists() && store.notified().is_none() {
+    if data.join("notified.json").exists() && !matches!(store.notified(), Ok(Some(_))) {
         return Err("notified.json does not read".into());
     }
-    if data.join("desk-refresh.json").exists() && store.desk_refresh().is_none() {
+    if data.join("desk-refresh.json").exists() && !matches!(store.desk_refresh(), Ok(Some(_))) {
         return Err("desk-refresh.json does not read".into());
     }
     Ok(())

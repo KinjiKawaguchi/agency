@@ -109,11 +109,9 @@ pub fn register_push_token_as(
     }
     let registered_at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
-    let known = node
-        .store()
-        .push_tokens()
-        .into_iter()
-        .find(|one| one.token == token);
+    // Read once: what was known of this token, and the list the entry goes into.
+    let kept = node.store().push_tokens()?;
+    let known = kept.iter().find(|one| one.token == token).cloned();
     if known.as_ref().is_some_and(|one| one.guest != guest) {
         return Err(Error::new(
             crate::error::ErrorKind::Conflict,
@@ -133,9 +131,7 @@ pub fn register_push_token_as(
         guest,
         device,
     };
-    let mut tokens: Vec<PushToken> = node
-        .store()
-        .push_tokens()
+    let mut tokens: Vec<PushToken> = kept
         .into_iter()
         .filter(|one| one.token != entry.token)
         .collect();
@@ -163,7 +159,7 @@ pub fn remove_push_token_as(node: &Node, caller: &Caller, raw: &str) -> Result<(
     let guest = caller.guest_of();
     let gone: Vec<String> = node
         .store()
-        .push_tokens()
+        .push_tokens()?
         .into_iter()
         .filter(|one| one.guest == guest && is_named(&one.token))
         .map(|one| one.token)
@@ -178,7 +174,7 @@ pub(crate) fn remove_tokens(node: &Node, gone: &[String]) -> Result<()> {
     }
     let kept: Vec<PushToken> = node
         .store()
-        .push_tokens()
+        .push_tokens()?
         .into_iter()
         .filter(|one| !gone.contains(&one.token))
         .collect();
@@ -186,27 +182,27 @@ pub(crate) fn remove_tokens(node: &Node, gone: &[String]) -> Result<()> {
 }
 
 /// The registered tokens, each shortened to its last 8 characters and named by its `id`.
-pub fn push_tokens(node: &Node) -> PushTokenList {
+pub fn push_tokens(node: &Node) -> Result<PushTokenList> {
     push_tokens_of(node, &Caller::Owner)
 }
 
 /// The caller's own tokens (the owner's, or one guest's), each shortened to its last 8 characters.
-pub fn push_tokens_of(node: &Node, caller: &Caller) -> PushTokenList {
+pub fn push_tokens_of(node: &Node, caller: &Caller) -> Result<PushTokenList> {
     let guest = caller.guest_of();
     let shorten = |one: PushToken| PushToken {
         id: token_id(&one.token),
         token: one.token[one.token.len().saturating_sub(8)..].to_owned(),
         ..one
     };
-    PushTokenList {
+    Ok(PushTokenList {
         tokens: node
             .store()
-            .push_tokens()
+            .push_tokens()?
             .into_iter()
             .filter(|one| one.guest == guest)
             .map(shorten)
             .collect(),
-    }
+    })
 }
 
 /// Something to notify about, and its key in the notified list.
@@ -355,7 +351,7 @@ async fn send_to_tokens(
     whose: Option<&GuestRef>,
     pass: &mut Pass,
 ) -> Result<Outcome> {
-    let all = node.store().push_tokens();
+    let all = node.store().push_tokens()?;
     let mut devices = crate::push_devices::CurrentDevices::new(node);
     let mut wanting: Vec<&PushToken> = vec![];
     for token in &all {
@@ -425,7 +421,7 @@ pub(crate) fn record_token_sends(
     }
     let at =
         Timestamp::parse(&node.now_text()).map_err(|error| Error::internal(error.to_string()))?;
-    let mut all = node.store().push_tokens();
+    let mut all = node.store().push_tokens()?;
     let mut changed = false;
     for (token, answer) in results {
         let (Some(one), Some(sent)) = (
@@ -491,7 +487,7 @@ async fn wake_iphones(node: &Node, pass: &mut Pass) -> Result<bool> {
     // The owner's desk: a guest's app reads its own on its own schedule.
     let tokens: Vec<PushToken> = node
         .store()
-        .push_tokens()
+        .push_tokens()?
         .into_iter()
         .filter(|token| token.guest.is_none())
         .collect();
@@ -538,7 +534,7 @@ async fn refresh_desks(
             at: clock::format(now),
         })
     };
-    let Some(last) = node.store().desk_refresh() else {
+    let Some(last) = node.store().desk_refresh()? else {
         return record(waiting);
     };
     if was_woken {
@@ -672,7 +668,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     others.extend(decision_candidates(node, is_hidden)?);
     let replies = reply_candidates(node, is_hidden).await?;
     let units = unit_candidates(node, is_hidden)?;
-    let Some(mut notified) = node.store().notified() else {
+    let Some(mut notified) = node.store().notified()? else {
         let mut keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         keys.extend(others.into_iter().map(|one| one.key));
         keys.extend(replies.into_iter().map(|one| one.key));
@@ -698,6 +694,8 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         node.store().save_notified(&trimmed(keys))?;
         return Ok(pass);
     };
+    // Read before anything is sent: a pass that fails after it sent would send the same notices again at the next.
+    let earlier = node.store().push_retries()?;
     let is_upgrade = !notified.iter().any(|key| key == KINDS_MARKER);
     let mut pass = Pass::default();
     let mut candidates = requests;
@@ -733,7 +731,15 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let candidates_now = candidates;
     let sent = send_fresh(node, fresh, badge, &mut notified, &mut pass).await?;
     // The retries of earlier passes go before this pass's failures are added, so that nothing fails twice in a pass.
-    let retried = retry_failed(node, &candidates_now, badge, sent.failed, &mut pass).await?;
+    let retried = retry_failed(
+        node,
+        &candidates_now,
+        badge,
+        earlier,
+        sent.failed,
+        &mut pass,
+    )
+    .await?;
     let was_woken = sent.was_woken || retried.reached_iphone;
     node.store().save_notified(&trimmed(notified))?;
     refresh_desks(node, waiting, was_woken, &mut pass).await?;

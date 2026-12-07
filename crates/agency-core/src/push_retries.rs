@@ -46,7 +46,7 @@ async fn send_again(
         Destination::Token(token) => {
             let Some(found) = node
                 .store()
-                .push_tokens()
+                .push_tokens()?
                 .into_iter()
                 // Retries are the owner's notices: a guest's app is never sent one.
                 .find(|one| {
@@ -96,21 +96,22 @@ pub struct Retried {
     pub reached_iphone: bool,
 }
 
-/// Sends again to each destination that failed earlier, and keeps only the ones that failed again, with the ones
-/// this pass added (`failed`). An entry ends when the destination took the notice or is gone, is no longer
+/// Sends again to each destination that failed earlier (`earlier`, the kept retries, read before the pass sent
+/// anything), and keeps only the ones that failed again, with the ones this pass added (`failed`). An entry ends when the destination took the notice or is gone, is no longer
 /// registered or no longer wants the kind, the thing is no longer true (its key is not among the `candidates`),
 /// it is a day old, or the cap pushes it out.
 pub async fn retry_failed(
     node: &Node,
     candidates: &[Candidate],
     badge: u32,
+    earlier: Vec<Retry>,
     failed: Vec<Retry>,
     pass: &mut Pass,
 ) -> Result<Retried> {
     let now = node.now();
     let mut kept: Vec<Retry> = vec![];
     let mut reached_iphone = false;
-    for retry in node.store().push_retries() {
+    for retry in earlier {
         let Some(candidate) = candidates.iter().find(|one| one.key == retry.key) else {
             continue;
         };

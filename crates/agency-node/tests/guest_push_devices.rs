@@ -36,7 +36,7 @@ async fn register(running: &Running, email: &str, raw: &str, device: &str) -> (u
 }
 
 fn kept_tokens(running: &Running) -> Vec<String> {
-    let tokens = running.node.store().push_tokens();
+    let tokens = running.node.store().push_tokens().unwrap();
     tokens.into_iter().map(|one| one.token).collect()
 }
 
@@ -178,7 +178,7 @@ async fn a_send_to_a_guest_goes_only_to_registrations_of_devices_its_member_has(
     let phone_browser = alice
         .node
         .store()
-        .web_subscriptions()
+        .web_subscriptions().unwrap()
         .into_iter()
         .find(|one| one.device.as_ref() == Some(&phone_id))
         .unwrap()

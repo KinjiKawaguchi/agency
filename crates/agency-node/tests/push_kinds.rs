@@ -56,7 +56,7 @@ fn hide_titles(running: &Running) {
 async fn a_token_names_the_kinds_it_wants() {
     let (alice, _) = alice().await;
     let listed = |alice: &Running| {
-        let tokens = alice.node.store().push_tokens();
+        let tokens = alice.node.store().push_tokens().unwrap();
         tokens.into_iter().map(|one| one.events).collect::<Vec<_>>()
     };
     let (status, registered) = register(&alice, TOKEN_A, None).await;

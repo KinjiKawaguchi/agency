@@ -372,7 +372,7 @@ struct StaleRegistrations {
 }
 
 fn browser_of(running: &Running, device: &str) -> String {
-    let all = running.node.store().web_subscriptions();
+    let all = running.node.store().web_subscriptions().unwrap();
     let found = all
         .iter()
         .find(|one| one.device.as_ref().is_some_and(|id| id.as_str() == device));
@@ -429,7 +429,7 @@ async fn stale_registrations() -> StaleRegistrations {
 
 fn stored(running: &Running) -> (usize, usize) {
     let store = running.node.store();
-    (store.push_tokens().len(), store.web_subscriptions().len())
+    (store.push_tokens().unwrap().len(), store.web_subscriptions().unwrap().len())
 }
 
 fn sent_to_browsers(running: &Running) -> Vec<String> {
@@ -490,13 +490,12 @@ async fn a_retry_goes_only_to_registrations_of_devices_the_orgs_list() {
         .into_iter()
         .map(|destination| failure_of(key, destination, now))
         .collect();
-    alice.node.store().save_push_retries(&retries).unwrap();
     let candidate = Candidate {
         key: key.to_owned(),
         notice: device_notice(),
     };
     let mut pass = Pass::default();
-    retry_failed(&alice.node, &[candidate], 0, vec![], &mut pass)
+    retry_failed(&alice.node, &[candidate], 0, retries, vec![], &mut pass)
         .await
         .unwrap();
 

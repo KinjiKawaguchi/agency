@@ -72,7 +72,7 @@ async fn a_node_that_refuses_local_clients_answers_no_local_read_page_or_write()
     );
     let (status, answer) = local_write(&alice).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{answer}");
-    assert!(alice.node.store().push_tokens().is_empty());
+    assert!(alice.node.store().push_tokens().unwrap().is_empty());
 }
 
 #[tokio::test]
