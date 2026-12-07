@@ -42,8 +42,6 @@ final class NativeSession {
     /// Whether the home node took the kinds of push the owner chose; `false` for a node that sends requests only.
     /// Whether the home node sends the kinds the owner chose, or `nil` until it has answered the registration.
     private(set) var nodeSendsPushKinds: Bool?
-    /// The funding sources and each team's token use, read from the same client.
-    let costs: CostsStore
     /// The subscriptions the home node runs on, for the home node's page of the settings.
     let nodeSubscriptions: NodeSubscriptionsStore
     /// How fast each team ships, and where its effort goes, read from the same client.
@@ -153,7 +151,6 @@ final class NativeSession {
             sender: client, storage: DiagnosticFiles.storage(host: homeNode.host), client: DiagnosticDevice.client, deviceClass: DiagnosticDevice.deviceClass,
             standing: { [desk] in desk.standing }
         )
-        costs = CostsStore(source: cached)
         nodeSubscriptions = NodeSubscriptionsStore(source: client)
         evaluation = EvaluationStore(source: CachedEvaluationSource(cache: cache, client: client), nodeSpeed: NodeSpeedStore(source: client))
         orgChart = OrgChartStore(source: CachedOrgChartSource(cache: cache, client: client))
@@ -217,7 +214,6 @@ final class NativeSession {
             await pairing?.refresh()
             // A member the node hosts has the desk and the devices: the owner's screens are not offered, and what they read would be refused.
             guard !desk.standing.isGuest else { break }
-            await costs.refresh()
             await evaluation.refresh()
             await orgChart.refresh()
             await talk.refresh()

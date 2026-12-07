@@ -23,14 +23,12 @@ struct TicketsScreenGuardTests {
     /// What the organization screen has to say, each with why.
     static let required: [(code: String, why: String)] = [
         (".task { await tickets.refresh() await outcomes?.refresh() await talk?.store.refresh() }", "the stores are read when the tab opens; without it the tasks tab and \"Talk to\" are never offered"),
-        ("UnderlineTabs( items: OrganizationPage.allCases, title: \\.title,", "the switch lists the two pages the entry has"),
-        ("case .units: UnitsPage(store: orgChart, tickets: tickets", "the tree of units draws the chart the entry reads and the tasks it reads"),
-        ("case .costs: CostsPage(store: costs", "the costs are a page of the entry until a unit's page carries them"),
+        ("UnitsPage(store: orgChart, tickets: tickets", "the entry is the tree of units, drawn from the chart the entry reads and the tasks it reads"),
     ]
 
     /// What no line of the entry or of the shell may name: the screens that were removed from the organization entry.
     static let removed = [
-        "OverviewScreen", "PeopleScreen", "ResultsScreen", "TicketsPage", "OrgChartScreen", "OrgChartPage", "EvaluationScreen", "OutcomesPage",
+        "OverviewScreen", "PeopleScreen", "ResultsScreen", "TicketsPage", "OrgChartScreen", "OrgChartPage", "EvaluationScreen", "OutcomesPage", "CostsScreen", "CostsPage", "CostsStore", "OrganizationPage",
         "case .overview", "case .people", "case .results", "case .tickets", "case .orgChart",
     ]
 
@@ -70,16 +68,7 @@ struct TicketsScreenGuardTests {
     @Test("the scan sees a screen that misses a line, one that has them all however it is wrapped, a removed screen, and not a line in a comment")
     func scanSees() {
         let whole = """
-        UnderlineTabs(
-            items: OrganizationPage.allCases, title: \\.title,
-            label: Ja.Tabs.organization, selection: Binding(get: { page }, set: { unitToOpen = nil; page = $0 })
-        )
-        switch page {
-        case .units:
-            UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: t, toOpen: $unitToOpen, onSignInAgain: s)
-        case .costs:
-            CostsPage(store: costs, onSignInAgain: s)
-        }
+        UnitsPage(store: orgChart, tickets: tickets, outcomes: outcomes, talk: t, toOpen: $unitToOpen, onSignInAgain: s)
         .task {
             await tickets.refresh()
             await outcomes?.refresh()

@@ -131,13 +131,6 @@ struct TicketsScreenTests {
         #expect(!screen.isEmpty && screen.epicSections.isEmpty && screen.finishedTitle == "完了したプロジェクト(2)")
     }
 
-    @Test("the organization entry opens the unit tree first, and holds the costs until they have a place on a unit's page; no page of the old screens is left")
-    func pages() {
-        #expect(OrganizationPage.allCases == [.units, .costs])
-        #expect(OrganizationPage.units.title == Ja.OrgUnits.title)
-        #expect(OrganizationPage.costs.title == Ja.Tabs.costs)
-    }
-
     @Test("an org read now has no notice; one read before says when and why it was not read again; one never read says why, and is not empty")
     func notices() {
         let answer = Fixture.decode(OrgTicketsAnswer.self, "tickets")
