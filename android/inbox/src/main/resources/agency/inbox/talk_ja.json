@@ -98,6 +98,7 @@
   "team": "チーム {label}",
   "earlier": "前の {count} 件を見る",
   "toFirst": "最初の書き込みへ",
+  "talkToNamed": "{label}に話しかける",
   "readFailed": "このページを読み込めませんでした。",
   "retry": "もう一度読み込む",
   "open": "{label}との会話を開く",

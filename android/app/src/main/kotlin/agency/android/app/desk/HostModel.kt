@@ -7,6 +7,8 @@ import agency.android.app.talk.host.*
 import agency.android.client.inbox.*
 import agency.android.client.node.*
 import agency.android.client.reading.Reading
+import agency.android.client.talk.ConversationKey
+import agency.android.organization.state.OrganizationTalk
 import agency.android.inbox.*
 import agency.android.inbox.item.*
 import androidx.lifecycle.ViewModel
@@ -204,15 +206,24 @@ internal class HostModel(
         }
     }
 
-    fun openTalk() {
+    /** Opens the talk entry, on [select]'s conversation when one is named. */
+    fun openTalk(select: ConversationKey? = null) {
         val active = session ?: return
         if (active.guest || !current.value.canTalk || current.value.busy || departure.state.value != null) return
         val source = active.node as? ConversationHomeNode ?: return
-        talk.open {
+        talk.open(select) {
             val snapshot = readAdmitted(active)
             if (snapshot.me.account.id != active.scope.account || snapshot.me.isGuest) throw AccountChanged()
             source.conversations()
         }
+    }
+
+    /** Talking from the organization screens: null when this account is offered no talking. */
+    fun organizationTalk(): OrganizationTalk? {
+        val active = session ?: return null
+        if (active.guest || !current.value.canTalk) return null
+        val source = active.node as? ConversationHomeNode ?: return null
+        return OrganizationTalk({ source.conversations().list().agents }, { key -> openTalk(key) })
     }
 
     fun refreshTalk() {
