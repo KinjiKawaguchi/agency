@@ -25,6 +25,22 @@ pub enum SignInError {
     Listener,
     /// No callback came within the wait.
     TimedOut,
+    /// The node could not be reached.
+    Unreachable,
+    /// The node does not sign the desktop app in (the loopback callback is off, or the node has no sign-in at all).
+    NotSetUp,
+    /// The node did not take the code: it is unknown, used, expired, or the verifier was not its own.
+    Refused,
+    /// The node limited the tries from this address.
+    TooManyTries,
+    /// The node answered with a redirect, which is never followed.
+    Redirected,
+    /// The node's answer was not the protocol's.
+    BadAnswer,
+    /// The system browser could not be opened.
+    Browser,
+    /// This computer has no secret store to keep the sign-in in, so there is no sign-in.
+    NoSecretStore,
 }
 
 impl fmt::Display for SignInError {
@@ -33,6 +49,14 @@ impl fmt::Display for SignInError {
             Self::Random => "The system gave no random bytes.",
             Self::Listener => "The sign-in listener could not be used.",
             Self::TimedOut => "The browser did not answer in time.",
+            Self::Unreachable => "The node could not be reached.",
+            Self::NotSetUp => "This node does not sign the desktop app in.",
+            Self::Refused => "The node did not take the sign-in.",
+            Self::TooManyTries => "The node limited the tries; wait a minute.",
+            Self::Redirected => "The node redirected the sign-in.",
+            Self::BadAnswer => "The node's answer could not be read.",
+            Self::Browser => "The system browser could not be opened.",
+            Self::NoSecretStore => "This computer cannot keep the sign-in.",
         })
     }
 }
@@ -42,6 +66,12 @@ impl std::error::Error for SignInError {}
 /// The code the node handed over through the browser: worth nothing without the verifier, and never shown.
 #[derive(Clone, Eq, PartialEq)]
 pub struct Code(String);
+
+impl Code {
+    pub(crate) fn text(&self) -> &str {
+        &self.0
+    }
+}
 
 impl fmt::Debug for Code {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
