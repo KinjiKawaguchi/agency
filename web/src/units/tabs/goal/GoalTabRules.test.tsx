@@ -33,18 +33,20 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
     const withBeyond = (state: string, beyond: unknown) => [{ ...own, rules: [{ ...own?.rules[0], state, beyond }] }]
     const names = { count: 12, items: ['repo-a', 'repo-b'] }
 
-    it('are named under a broken rule, in the order the plugin gave them, with how many there are in all', async () => {
+    it('are named under a broken rule, in the order the plugin gave them, and how many there are in all stands at the right end in place of the state word', async () => {
       open('app', { unitPanels: withBeyond('broken', names) })
       const rule = within((await (await rules()).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
       expect(rule.getByText('Not kept: repo-a, repo-b')).toBeInTheDocument()
       expect(rule.getByText('12 in all')).toHaveClass('plugin-figure')
+      expect(rule.getByText('12 in all').closest('.plugin-rule-state')).not.toBeNull()
+      expect(rule.queryByText('Not kept')).not.toBeInTheDocument()
     })
 
     it('are told in Japanese with the Japanese comma', async () => {
       open('app', { unitPanels: withBeyond('broken', names) }, 'ja')
       const rule = within((await (await rules('守る決まり')).findAllByText('Answers within'))[0]?.closest('li') as HTMLElement)
       expect(rule.getByText('守れていない: repo-a、repo-b')).toBeInTheDocument()
-      expect(rule.getByText('全部で 12 件')).toBeInTheDocument()
+      expect(rule.getByText('12 つ').closest('.plugin-rule-state')).not.toBeNull()
     })
 
     it('are not drawn for a rule the node does not say is broken, or when the plugin named none', async () => {
