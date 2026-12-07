@@ -32,6 +32,13 @@ extension Ja {
 
         // MARK: Movement
 
+        /// Which way is better for a KPI that says so, as the web's results tab words it.
+        public static let higher = "高いほうが良い指標です。"
+        public static let lower = "低いほうが良い指標です。"
+        /// "11月3日 の 100 から +4 上がった。": the number before the period and its day, the change and the direction.
+        public static func movementFrom(_ direction: String, change: String, base: String, day: String) -> String { "\(day) の \(base) から \(change) \(direction)。" }
+        public static func movementSame(base: String, day: String) -> String { "\(day) の \(base) から変わっていません。" }
+
         public static let rose = "上がった"
         public static let fell = "下がった"
         public static let unchanged = "変わらず"
