@@ -6,7 +6,7 @@ name: apple-build
 # A pull request runs it through pr.yml (`area-apple-build`) when a file that the apps are built from changes (`apple/` but its tests, scripts, release files and notes: the
 # picker's rules), on `macos-15`, whose queue is the short one. `pr-result` judges it. Each night and by hand it runs on `macos-latest`, the newest image and its Xcode,
 # to show what a newer SDK says before a release, and on `xcode-27`, GitHub's image of Xcode 27 (the iOS 27 and macOS 27 SDKs, which App Store Connect asks for from April 2027,
-# agency#248), whose warnings each build writes to the run's summary. Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
+# agency#248), whose warnings each build writes to the log and the run's summary (the package's tests on that image are `optimized-xcode-27` of apple-optimized.yml). Nothing is cached: the build products did not save more than two runs of the same job differ among themselves.
 # The two runners are two jobs, each with a literal label, since a label held in an input would make the job count as one that may run self-hosted (docs/ci-runners.md).
 on:
   workflow_call:
@@ -80,34 +80,3 @@ jobs:
         with:
           app: ${{ matrix.app }}
           xcode: '27'
-
-  # The package's tests with the SDKs of Xcode 27 (the build above compiles the apps; this runs what `swift test` runs on Linux, and the Apple-only tests too): each night, and a run by hand.
-  package-xcode-27:
-    if: github.event_name == 'schedule' || inputs.runner == 'xcode-27'
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/select-xcode
-        with:
-          series: '27'
-      # The messages of a test can hold text from a file of the pull request: the log is printed between stop-commands, so that none of it is read as a workflow command.
-      - name: Test the package
-        working-directory: apple/AgencyKit
-        run: |
-          log="$RUNNER_TEMP/swift-test.log"
-          status=0
-          swift test -c release -Xswiftc -enable-testing > "$log" 2>&1 || status=$?
-          token=$(uuidgen)
-          echo "::stop-commands::$token"
-          echo "warnings of the build:"
-          grep -E ' warning: ' "$log" | sort -u | head -n 200 || true
-          if [ "$status" -ne 0 ]; then
-            grep -E 'error:|✘' "$log" | sort -u | head -n 60 || true
-          fi
-          echo '--- the end of the log ---'
-          tail -n 30 "$log"
-          echo "::$token::"
-          exit "$status"
