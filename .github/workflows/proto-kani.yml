@@ -1,17 +1,12 @@
 name: proto-kani
 
-# A run of main saves the cache the proofs restore (the build of the crate's dependencies under Kani); a pull request and a train only restore it. ci.yml does
-# not run the proofs, so main runs them here: after a push that changes this workflow, the actions it uses or the groups, whose keys and contents decide what is
-# cached, and by hand (`gh workflow run proto-kani.yml --ref main`) to renew the build, which GitHub drops after seven days without a read. A push that only
-# changes the crate needs no run of main: the crate is built again in every job whatever the cache holds.
+# A pull request runs the proofs only when it changes what they read (pick-checks.py, the area `kani`: the protocol crate, the workspace's dependencies, the groups,
+# this workflow and the actions it uses), and a merge train always does. Main runs them after every push, since `ci.yml` does not: a break across pull requests is found
+# once per merge, and the run saves the cache the proofs restore (the build of the crate's dependencies under Kani), which a pull request and a train only restore. A run by
+# hand (`gh workflow run proto-kani.yml --ref main`) renews that build, which GitHub drops after seven days without a read.
 on:
   push:
     branches: [main]
-    paths:
-      - .github/workflows/proto-kani.yml
-      - .github/actions/**
-      - scripts/ci/kani-groups.json
-      - scripts/ci/kani_groups.py
   workflow_dispatch:
   workflow_call:
 

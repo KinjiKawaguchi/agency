@@ -98,12 +98,20 @@ pub trait ClaimStore {
 pub trait ConversationStore {
     /// Whether a message with this id was taken. An id is kept for a message's replay window only
     /// (`message::REPLAY_WINDOW_SECONDS`): a copy after it is refused as expired before this is asked.
-    fn is_message_taken(&self, id: &EnvelopeId) -> bool;
+    /// Whether the id was taken. A record that is there and cannot be read is an error, never "not taken".
+    fn is_message_taken(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
     /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
     fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
     /// A team's conversations, oldest first.
     fn conversation(&self, org: &Id, team: &Id) -> Vec<crate::conversations::ConversationRecord>;
+    /// The same, for a read that is followed by a write of what was read with something added: a file that is there and
+    /// cannot be read is an error, so that it is not written over.
+    fn conversation_to_keep(
+        &self,
+        org: &Id,
+        team: &Id,
+    ) -> Result<Vec<crate::conversations::ConversationRecord>>;
     fn save_conversation(
         &self,
         org: &Id,
@@ -157,10 +165,14 @@ pub trait ConversationStore {
 
 /// The envelopes already applied, for replay protection.
 pub trait AppliedLog {
-    fn is_applied(&self, id: &EnvelopeId) -> bool;
+    /// Whether the envelope was applied. A record that is there and cannot be read is an error, never "not applied", and
+    /// is not written over by the records that follow.
+    fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
     /// The `at` of the last `prioritize` applied to `target` of a team, if its record is still kept.
-    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Option<String>;
+    /// A record that is there and cannot be read is an error, never "none", and is not written over by
+    /// `record_prioritized`.
+    fn last_prioritized(&self, org: &Id, team: &Id, target: &str) -> Result<Option<String>>;
     /// Records that a `prioritize` made at `at` was applied to `target` of a team, at `now`. The records of
     /// decisions made so long before `now` that an envelope of that age is refused as expired are dropped.
     fn record_prioritized(
@@ -182,6 +194,10 @@ pub trait OutboxStore {
     fn refuse_parcel(&self, parcel: &Parcel) -> Result<()>;
     /// Parcels the receiver refused, or an error when the folder or a file in it cannot be read.
     fn refused_parcels(&self) -> Result<Vec<Parcel>>;
+    /// Deletes the refused parcels that were refused more than `keep_days` days before `now`, and nothing else: not the
+    /// outbox, not a file in the refused folder that is not a parcel. Every one is tried; the first that could not be
+    /// deleted is the error.
+    fn prune_refused(&self, keep_days: u32, now: &str) -> Result<()>;
 }
 
 /// The lasting record of the decisions this node applied to the teams it runs (`applied_decisions`): appended
@@ -209,10 +225,13 @@ pub trait AuditStore {
 
 /// The decisions this node's account made, oldest first in storage.
 pub trait DecisionLogStore {
+    /// Adds the record. A log that is there and cannot be read is an error and is left as it is: it is never written
+    /// over with a log of the one record.
     fn append_decision(&self, record: &DecisionRecord) -> Result<()>;
-    /// At most `limit` records, newest first.
-    fn recent_decisions(&self, limit: usize) -> Vec<DecisionRecord>;
-    /// Replaces the record with the same id, if the log still has it.
+    /// At most `limit` records, newest first. A log that is there and cannot be read is an error, not an empty one.
+    fn recent_decisions(&self, limit: usize) -> Result<Vec<DecisionRecord>>;
+    /// Replaces the record with the same id, if the log still has it. A log that cannot be read is an error and is left
+    /// as it is.
     fn replace_decision(&self, record: &DecisionRecord) -> Result<()>;
 }
 
@@ -232,6 +251,14 @@ pub trait DeviceRequestStore {
     /// go (a command of the CLI); without, it tries for a couple of seconds and answers `None` while another still
     /// holds it (the node that serves, which never stalls on a holder that is alive).
     fn lock_device_requests(&self, wait: bool) -> Result<Option<Box<dyn Send>>>;
+    /// The first-device approvals this node took (`devices::first_device`), by the digest of each one's signed body,
+    /// with when it was taken; written under the same lock. No file is none taken; one that cannot be read or parsed is
+    /// an error, so that no approval passes for one not taken.
+    fn taken_approvals(&self) -> Result<std::collections::BTreeMap<String, String>>;
+    fn save_taken_approvals(
+        &self,
+        taken: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()>;
 }
 
 /// The agent keys this node's owner granted (`agent_keys`). A file that is not there is no grants; one that is there

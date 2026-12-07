@@ -27,7 +27,7 @@ fn refused_here_takes_the_write_lock_before_it_reads_and_stores() {
         .find("node.write_lock().lock().await")
         .expect("refused_here takes the node's write lock");
     let read = body
-        .find(".conversation(")
+        .find("conversation_to_keep(")
         .expect("refused_here reads the conversation");
     let stored = body
         .find("\n    store(")

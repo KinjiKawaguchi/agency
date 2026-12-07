@@ -124,11 +124,12 @@ jobs:
         env:
           RELEASE_WORKFLOW_SHARD: ${{ matrix.shard }}
         run: |
-          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/*
+          shellcheck -x scripts/test/sbom-and-checksums.sh scripts/test/release-workflow.sh scripts/test/release-checks-job.sh scripts/test/resolve-ref.sh scripts/release/resolve-ref.sh scripts/test/sbom-fakes/* scripts/test/release-publish.sh scripts/release/publish.sh scripts/test/publish-fakes/*
           scripts/test/sbom-and-checksums.sh
           scripts/test/release-workflow.sh
           scripts/test/release-checks-job.sh
           scripts/test/resolve-ref.sh
+          scripts/test/release-publish.sh
       # The commands of a release check are run on the kept signature of a real release (testdata/release-signature), in one share only,
       # with the cosign that scripts/release/fetch-cosign.sh pins (the runner has no tools for an installer action).
       - name: Test the commands that check a release signature, on the kept signature of a release

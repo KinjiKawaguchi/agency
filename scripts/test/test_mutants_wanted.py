@@ -1,4 +1,4 @@
-"""A mutation job whose pull request was closed or merged while it waited, or whose head has moved on, ends in seconds (the `wanted` step of mutation-rust.yml and mutation-web.yml).
+"""A mutation job whose pull request was closed or merged while it waited, or whose head has moved on, ends in seconds (the `wanted` step of mutation-rust.yml).
 
 The three runners of the label `agency-mutants` serve the shards of every pull request. A shard that starts for a pull request that is gone judges lines nobody reads and
 holds a runner for up to 38 minutes while the shards of the open ones wait, so the first step asks the API and the steps after it read its answer.
@@ -6,6 +6,7 @@ holds a runner for up to 38 minutes while the shards of the open ones wait, so t
 from __future__ import annotations
 
 import os
+import socket
 import stat
 import subprocess
 import tempfile
@@ -17,7 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / '.github' / 'workflows'
 # The jobs that run on the runners of the mutation jobs and do the work of a mutation run.
-JOBS = (('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'), ('mutation-web.yml', 'mutation-web'))
+JOBS = (('mutation-rust.yml', 'mutation-rust'), ('mutation-rust.yml', 'client-protocol'))
 HEAD = 'a' * 40
 MOVED = 'b' * 40
 
@@ -69,7 +70,10 @@ def run_step(answer: str | None, pull: str = '7', exit_code: int = 0) -> tuple[s
         fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
         output, summary = folder_path / 'output', folder_path / 'summary'
         env = {'PATH': f'{bin_dir}:{os.environ["PATH"]}', 'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary), 'GH_TOKEN': 'token', 'REPO': 'acme/app', 'PULL': pull, 'HEAD_SHA': HEAD}
-        subprocess.run(['bash', '-e', '-c', script], env=env, check=True, capture_output=True, text=True)
+        # No standard input: bash reads the user's ~/.bashrc, which puts /bin before the fake curl in PATH, when its standard input is a socket (it takes it for a remote shell),
+        # and the suite can leave a socket there for a test that runs later.
+        # With no standard input: bash reads ~/.bashrc when its input is a socket (it takes it for a remote shell), and that puts /bin before the fake curl in PATH.
+        subprocess.run(['bash', '-e', '-c', script], env=env, check=True, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         return output.read_text().strip(), summary.read_text() if summary.exists() else ''
 
 
@@ -96,6 +100,17 @@ class TheDecision(unittest.TestCase):
         for answer in (None, '', '{"message": "API rate limit exceeded"}', 'not json'):
             with self.subTest(answer=answer):
                 self.assertEqual(run_step(answer), ('go=true', ''))
+
+    def test_the_decision_is_the_same_when_the_standard_input_of_the_suite_is_a_socket(self) -> None:
+        # bash takes a shell whose standard input is a socket for a remote shell and reads ~/.bashrc, which can put another curl before the fake one in PATH.
+        mine, other = socket.socketpair()
+        saved = os.dup(0)
+        self.addCleanup(mine.close)
+        self.addCleanup(other.close)
+        self.addCleanup(os.close, saved)
+        self.addCleanup(os.dup2, saved, 0)
+        os.dup2(mine.fileno(), 0)
+        self.assertEqual(run_step(pull('closed', HEAD))[0], 'go=false')
 
     def test_a_run_with_no_pull_request_asks_nothing_and_goes_on(self) -> None:
         self.assertEqual(run_step(pull('closed', MOVED), pull=''), ('go=true', ''), 'a run by hand has no pull request to ask about')

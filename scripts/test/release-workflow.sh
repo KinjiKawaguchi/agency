@@ -53,6 +53,15 @@ in_place_of() {
   "$@"
   rm -rf "$place"
 }
+# broken_config <what is wrong> <sed script> <text the output must hold>: the same for release-please-config.json.
+broken_config() {
+  fresh_root
+  sed -i "$2" "$place/root/release-please-config.json"
+  if cmp -s release-please-config.json "$place/root/release-please-config.json"; then fail "$1: the change did not apply"; return; fi
+  run
+  [ "$status" -eq 1 ] || fail "$1: wanted a failure, got $status: $output"
+  case "$output" in *"$3"*) ;; *) fail "$1: the output does not hold '$3': $output" ;; esac
+}
 # spawn <command> [argument...]: runs the case in the background, in a place of its own, when fewer than $jobs_at_once are running.
 spawn() {
   mine || return 0
@@ -61,13 +70,14 @@ spawn() {
   cases=$((cases + 1))
 }
 
-# fresh_root: a copy of the workflow files and of the snapshot's pull request script, in $place/root.
+# fresh_root: a copy of the workflow files, of release-please's configuration and of the snapshot's pull request script, in $place/root.
 fresh_root() {
   rm -rf "$place/root"
   mkdir -p "$place/root/.github/workflows"
   cp .github/workflows/release.yml .github/workflows/release-please.yml .github/workflows/release-sbom.yml .github/workflows/release-android.yml .github/workflows/android-play-internal.yml .github/workflows/release-resolve-ref.yml .github/workflows/ci.yml .github/workflows/release-desktop.yml .github/workflows/release-snapshot.yml .github/workflows/pr.yml "$place/root/.github/workflows/"
   mkdir -p "$place/root/scripts/release"
   cp scripts/release/open-snapshot-pr.sh "$place/root/scripts/release/"
+  cp release-please-config.json "$place/root/"
 }
 run() { status=0; output="$("$check_script" "$place/root" 2>&1)" || status=$?; }
 
@@ -98,6 +108,12 @@ if mine; then
   [ "$status" -eq 0 ] || fail "a comment after the setting fails the check: $output"
 fi
 
+spawn broken "a Linux or macOS build of a run with no tag keeps the name of a release's file" release.yml '0,/pr-unverified-/s//unverified-/' "release.yml names 1 of its 2 installer uploads pr-unverified"
+spawn broken "the Android build of a run with no tag keeps the name of a release's file" release-android.yml 's/pr-unverified-/unverified-/' "release-android.yml names 0 of its 1 installer uploads pr-unverified"
+spawn broken "the desktop build of a run with no tag keeps the name of a release's file" release-desktop.yml 's/pr-unverified-/unverified-/' "release-desktop.yml names 0 of its 1 installer uploads pr-unverified"
+spawn broken "a Linux or macOS build of a run with no tag is kept 30 days" release.yml '0,/retention-days: .*inputs.tag/s//retention-days: 30 #/' "release.yml keeps 1 of its 2 installer uploads for one day"
+spawn broken "the Android build of a run with no tag is kept 30 days" release-android.yml 's/retention-days: \$.*inputs.tag.*/retention-days: 30/' "release-android.yml keeps 0 of its 1 installer uploads for one day"
+spawn broken "an upload of the desktop workflow is kept 30 days whatever the run" release-desktop.yml '0,/retention-days: 1$/s//retention-days: 30/' "release-desktop.yml keeps an upload for 30 days whatever the run"
 spawn broken "the SBOM script is not run" release-sbom.yml 's|scripts/release/sbom.sh|true|' "release-sbom.yml has no job 'sbom' that runs scripts/release/sbom.sh"
 spawn broken "the SBOM job is gone from the release workflow" release.yml '/^  sbom:/,/^  # Attaches the builds/{/^  sbom:/d;/^  # Attaches the builds/!d}' "release.yml has no job 'sbom'"
 spawn broken "the release workflow does not call release-sbom.yml" release.yml 's|uses: ./.github/workflows/release-sbom.yml|uses: ./.github/workflows/other.yml|' "release.yml has no job 'sbom' that calls release-sbom.yml"
@@ -138,6 +154,10 @@ spawn broken "the setting has another value than false" release-sbom.yml 's|pers
 spawn broken "a second checkout, written as a named step, keeps the token" release.yml '/^  linux:/,/^  sbom:/ s|^      - name: Trust the checkout|      - name: Fetch again\n        uses: actions/checkout@v0\n      - name: Trust the checkout|' "'linux' job does not set persist-credentials: false"
 spawn broken "the caller gives no id-token" release-please.yml 's|id-token: write|id-token: none|' "does not give id-token: write"
 
+spawn broken "a change of the Gradle files does not start the Android release build" release-android.yml "/'android\\/gradle\\/\\*\\*'/d" "release-android.yml does not start on a pull request that changes android/gradle/**"
+spawn broken "a change of the Gradle build scripts does not start the Android release build" release-android.yml "/android\\/\\*.gradle.kts/d" "release-android.yml does not start on a pull request that changes android/*.gradle.kts"
+spawn broken "a change of the Gradle properties does not start the Android release build" release-android.yml "/android\\/gradle.properties/d" "release-android.yml does not start on a pull request that changes android/gradle.properties"
+spawn broken "a change of the Gradle wrapper script does not start the Android release build" release-android.yml "/android\\/gradlew/d" "release-android.yml does not start on a pull request that changes android/gradlew*"
 spawn broken "the Android alignment is not checked" release-android.yml 's|android/release/check-alignment.sh|true|' "does not check the 16 KB alignment"
 spawn broken "the Android gate is not run" release-android.yml 's|android/release/emulator-gate.sh|true|' "does not run the start-up gate"
 spawn broken "the Android signing does not wait for the gate" release-android.yml 's|needs: \[resolve, build, gate\]|needs: build|' "does not wait for the 'gate' job"
@@ -220,7 +240,23 @@ spawn broken "the fetch does not take the tag from the environment" release.yml 
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "a run with a tag from another branch goes on" release.yml 's|\[ "$REF" = refs/heads/main \]|true|' "does not refuse a run with a tag that is not from main"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "a release that has files is built again" release.yml 's|\[ "$files" -eq 0 \]|true|' "does not refuse a release that already has files"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "a published release is built again" release.yml 's|\[ "$status" -ne 0 \] \|\| { echo "the release $TAG is published|true \|\| { echo "the release $TAG is published|' "does not refuse a release that is published"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release is not looked up by its tag" release.yml 's|releases/tags/$TAG|releases/latest|' "does not look the release up by its tag"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "any failure of the lookup goes on" release.yml 's|\*"HTTP 404"\*) ;;|*) ;;|' "does not stop when the lookup fails for another reason"
+spawn broken "the publish job is gone" release.yml 's|^  publish:|  announce:|' "'publish' job of release.yml does not"
+spawn broken "the release is published before its files are attached" release.yml '/^  publish:/,$ s|needs: \[resolve, attach\]|needs: [resolve]|' "does not wait for the 'attach' job"
+spawn broken "the publish job runs without a tag" release.yml '/^  publish:/,$ s|if: inputs.tag != ..$|if: true|' "does not run only for a tag"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the release is published without looking for its files" release.yml 's|scripts/release/publish.sh "$TAG"|gh release edit "$TAG" --draft=false|' "does not publish through scripts/release/publish.sh"
+spawn broken "the publish job may write more" release.yml '/^  publish:/,$ s|contents: write|contents: write\n      id-token: write|' "'publish' job of release.yml has permissions other than exactly"
+spawn broken_config "the node release is not a draft" '0,/"draft": true,/{/"draft": true,/d}' "does not make the node release a draft"
+spawn broken_config "the node release has no tag of its own while it is a draft" '0,/"force-tag-creation": true/{/"force-tag-creation": true/d}' "does not make the node release a draft"
+spawn broken "the publish checkout keeps the token" release.yml '/^  publish:/,$ s|persist-credentials: false|persist-credentials: true|' "'publish' job does not set persist-credentials: false"
+# shellcheck disable=SC2016  # the text is the workflow's
+spawn broken "the publish job checks out another commit" release.yml '/^  publish:/,$ s|ref: ${{ needs.resolve.outputs.sha }}|ref: ${{ github.sha }}|' "'publish' job of release.yml does not check out the commit"
 spawn broken "the release check may write" release.yml '/^  unattached:/,/^  resolve:/ s|contents: read|contents: write|' "'unattached' job of release.yml has permissions other than exactly 'contents: read'"
 # shellcheck disable=SC2016  # the text is the workflow's
 spawn broken "the release check takes any tag" release.yml 's|\[\[ "\$TAG" =~ \^v\[0-9\]+\\.\[0-9\]+\\.\[0-9\]+\$ \]\]|true|' "does not refuse a tag that is not v<major>.<minor>.<patch>"
@@ -272,10 +308,9 @@ fi
 }
 
 # The release pull requests get their check from the held run of pr.yml of their branches, which the 'checks' job approves.
-spawn broken "pr.yml cannot be dispatched" pr.yml 's|^  workflow_dispatch:|  # workflow_dispatch removed|' "pr.yml does not listen to workflow_dispatch"
 spawn broken "the checks job approves the run of ci.yml instead" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not approve the held run of pr.yml"
 spawn broken "the checks job waits for a run of ci.yml too" release-please.yml 's|for workflow in pr.yml; do|for workflow in ci.yml pr.yml; do|' "waits for a run of ci.yml"
-spawn broken "the snapshot checks job runs ci.yml instead" release-snapshot.yml 's|for workflow in pr.yml; do|for workflow in ci.yml; do|' "does not run pr.yml"
+spawn broken "the snapshot checks job looks for a run of another event" release-snapshot.yml 's|event=pull_request|event=push|' "does not look for the pull_request run of pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the held run is not approved" release-please.yml 's|actions/runs/\$run_id/approve|actions/runs/$run_id/other|' "does not approve the held pr.yml run"
 # shellcheck disable=SC2016  # the text of the workflow
@@ -436,7 +471,7 @@ spawn broken "the checks job has a pull-requests scope" release-snapshot.yml '/^
 spawn broken "the checks job checks out the repository" release-snapshot.yml '/^  checks:/,$ s|    steps:|    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1|' "checks out the repository"
 spawn broken "the checks job does not wait for the snapshot" release-snapshot.yml '/^  checks:/,$ s|    needs: snapshot|    needs: resolve|' "'checks' job of release-snapshot.yml does not wait for the 'snapshot' job"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "the checks job does not run pr.yml" release-snapshot.yml 's|gh workflow run "\$workflow" --ref|gh workflow list --ref|' "does not run each workflow on the branch"
+spawn broken "the snapshot checks job does not approve the held run" release-snapshot.yml 's|actions/runs/$run_id/approve|actions/runs/$run_id/other|' "does not approve the held run"
 # shellcheck disable=SC2016  # the text of the workflow
 spawn broken "the snapshot job does not pass the branch on" release-snapshot.yml 's|      branch: ${{ steps.pull-request.outputs.branch }}|      branch: ""|' "does not pass the branch on"
 spawn broken "the snapshot workflow does not resolve the commit" release-snapshot.yml 's|uses: ./.github/workflows/release-resolve-ref.yml|uses: ./.github/workflows/other.yml|' "'resolve' job of release-snapshot.yml does not call release-resolve-ref.yml"
@@ -467,9 +502,9 @@ spawn broken "the snapshot job can write statuses" release-snapshot.yml '/^  sna
 spawn broken "the snapshot job lacks pull-requests: write" release-snapshot.yml '/^  snapshot:/,/^    outputs:/ s|      pull-requests: write|      pull-requests: read|' "'snapshot' job of release-snapshot.yml has permissions other than exactly 'contents: write' and 'pull-requests: write'"
 spawn broken "a blank line hides a scope after it in the checks job" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n\n      statuses: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
 spawn broken "the checks job can write packages" release-snapshot.yml '/^  checks:/,$ s|      actions: write|      actions: write\n      packages: write|' "'checks' job of release-snapshot.yml has permissions other than exactly 'actions: write'"
-spawn broken "the guard counts every run of ci.yml, held ones included" release-snapshot.yml 's| --event workflow_dispatch||' "does not count only the runs made by workflow_dispatch"
+spawn broken "the snapshot checks job dispatches pr.yml again, which the ruleset does not count" release-snapshot.yml '/^  checks:/,$ s|^            exit 1$|            gh workflow run pr.yml\n            exit 1|' "dispatches pr.yml"
 # shellcheck disable=SC2016  # the text of the workflow
-spawn broken "the dispatch names a bare branch" release-snapshot.yml 's|--ref "refs/heads/$BRANCH"|--ref "$BRANCH"|' "by its full ref"
+spawn broken "the snapshot checks job looks for the run without the commit" release-snapshot.yml 's|&head_sha=$sha"|"|' "does not look for the pull_request run of pr.yml"
 
 # A check never pipes into `grep -q`: grep stops at its first match, the writer is cut off by SIGPIPE, and under pipefail the
 # pipeline fails. For `forbid` and `lacks` that reads as "not found" (a forbidden line near the top of a long file passed);

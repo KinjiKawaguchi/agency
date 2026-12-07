@@ -118,8 +118,9 @@ that is too low fails the harness. The bound is also about memory: at 66 the
 second harness of an agent's key needed 21 GB and a 16 GB runner was shut down
 under it; at 10 both need under 2 GB and under a minute.
 
-The proofs run as the job `area-proofs-kani / proto-kani (all)` of `pr.yml` when a change picks the proofs area, and `pr-result`
-counts it: a proof that fails stops the pull request (agency#2013). All the harnesses run in one `cargo kani` on seven parallel
+The proofs run as the job `area-proofs-kani / proto-kani (all)` of `pr.yml` when a change picks the `kani` area (what the
+proofs read: the protocol crate, the workspace's `Cargo.toml` and `Cargo.lock`, `.cargo/config.toml`, their groups, their workflow and the
+actions it uses) or when the pull request is a merge train (`train/...`), and `pr-result` counts it: a proof that fails stops the pull request (agency#2013). All the harnesses run in one `cargo kani` on seven parallel
 threads (`-j 7`, one for each harness): the set-up, the install of the verifier and the compile of the crate are paid once, and the job
 lasts as long as its longest harness. `scripts/ci/kani-groups.json` names the harnesses of the group (the file can hold more groups,
 each a job of the matrix of `proto-kani.yml`, `scripts/test/test_kani_groups.py`). Every job first runs
@@ -147,7 +148,7 @@ chain half's solver and preparation alone take 134 s there.
 
 The build of the crate's dependencies under Kani (`target/kani`, one entry for each week) is kept in a cache that only a run of
 main saves (`.github/actions/cache-on-main`); a job restores it and compiles the crate itself, so that it builds only what the
-cache lacks. Main runs the proofs after a push that changes the workflow, an action or the groups, to save it, and by hand
+cache lacks. Main runs the proofs after every push, which saves it, and by hand
 (`gh workflow run proto-kani.yml --ref main`) to renew it, since GitHub drops an entry after seven days without a read. The
 verifier is installed in every job and not cached: in twelve runs on the thalys runners restoring its 378 MB entry took 17 to 51 s
 (24 s the median, 27 s the mean), against 30 to 34 s to install it, a gain too small and too uneven for an entry of that size
@@ -195,3 +196,18 @@ replaced by nothing would still verify, which these breaks do not cover: the dif
 that.
 
 The message completion harness covers body kind, selected key, and signature binding; it does not prove cryptographic unforgeability.
+
+## Models in Quint
+
+`spec/seat-links/SeatLinks.qnt` is a safety model written in Quint. `scripts/ci/check_tla.py` compiles it with the Quint of
+`scripts/ci/check_tla_quint/package-lock.json` (`quint compile --target tlaplus`) and TLC checks the result and each break in
+`breaks.json`, as for a TLA+ model; a break edits the Quint and is compiled again. Quint starts Apalache to translate: it
+parses, types and translates the model, and it never checks one. The Apalache distribution is fetched once at 0.62.4, refused
+unless its SHA-256 is the pinned one, and kept where Quint looks for it, so Quint downloads nothing; a compile that says it did
+fails the check. `Apalache.tla` and `Variants.tla`, which the compiled module extends, are kept in `spec/vendor` and the check
+fails unless they are the ones in that distribution. A model that needs fairness, liveness or `ENABLED` stays in TLA+.
+
+What `SeatLinks` maps to: `leave` is a version that takes a seat out (`seat_links::end_for_changed_seats`), `host` is a version that
+hosts the seat (the claim a browser redeemed stays, as confirmed), `add` is a version that adds a seat. Proved, for two seats: no live
+link is of a seat the definition lacks, a confirmed claim is of a hosted member and was redeemed, and no seat is also a member.
+Assumed: the two seats stand for every seat, and the signing, the presence prompt and the store are not modelled.

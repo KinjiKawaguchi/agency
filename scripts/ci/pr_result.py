@@ -53,21 +53,22 @@ AREA_JOBS = {
     'desktop': ('area-desktop-prototype', 'area-desktop-installer'),
     'desktop-words': ('area-desktop-words',),
     # A proof that fails stops the pull request that picked it (agency#2013).
-    'proofs': ('area-proofs-kani', 'area-proofs-tla'),
+    'kani': ('area-proofs-kani',),
+    'proofs': ('area-proofs-tla',),
 }
 # The areas that run beside and are not judged: they take long and report only (a survivor of the mutants), so `pr-result` does not wait for them
 # and does not look at them. They may skip a train branch.
 ADVISORY_AREA_JOBS = {
     'desktop-mutants': ('area-desktop-mutants',),
-    'mutation': ('area-mutation-rust', 'area-mutation-web'),
+    'mutation': ('area-mutation-rust',),
     'mutation-python': ('area-mutation-python',),
     'macos': ('area-macos',),
 }
 JUDGED_JOBS = frozenset(job for jobs in AREA_JOBS.values() for job in jobs)
 ADVISORY_JOBS = frozenset(job for jobs in ADVISORY_AREA_JOBS.values() for job in jobs)
 PASSED = 'success'
-# A run by hand (workflow_dispatch) is for the branch of a release snapshot, which GitHub starts no checks for (release-snapshot.yml dispatches it
-# there). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
+# A run by hand (workflow_dispatch) is accepted for the branch of a release snapshot. It is not the pull request's own run, so the ruleset does not count
+# its pr-result (release-snapshot.yml approves the pull request's held pull_request run instead). On any other branch it checks the branch's own tip, not the merge with the default branch, and would put a `pr-result` on the pull
 # request's head that never tested that merge.
 DISPATCH_REF = re.compile(r'refs/heads/test/keep-data-v[0-9]+\.[0-9]+\.[0-9]+')
 LEFT_OUT = 'skipped'

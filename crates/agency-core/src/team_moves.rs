@@ -50,7 +50,7 @@ pub(crate) fn placed_at(
 /// Whether two places name the same origin as the node writes one (`home_node_origin`: the host lowercased, the
 /// scheme's default port left out), so that a version that only spells the place another way is no move. Places
 /// that are no such origin are compared as written.
-fn is_same_origin(one: &str, other: &str) -> bool {
+pub(crate) fn is_same_origin(one: &str, other: &str) -> bool {
     match (home_node_origin(one), home_node_origin(other)) {
         (Some(one), Some(other)) => one == other,
         _ => one == other,

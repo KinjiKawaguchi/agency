@@ -9,8 +9,9 @@ name: pr
 # ends at pr-result, and a run of the next push or edit never waits for a mutation job (.github/advisory-checks); the proof areas
 # are counted (agency#2013). merge_group is not listened to (no queue is used: the merge daemon's trains are pull requests).
 #
-# A run by hand (workflow_dispatch, on a branch) is for a pull request that GitHub starts no checks for: one opened with the workflow's own token
-# (release-snapshot.yml dispatches this on its branch). It picks every area, and pr-result counts it only on a snapshot branch.
+# A run by hand (workflow_dispatch, on a branch) reports on the branch's head but is not the pull request's own run, so the ruleset does not count its
+# pr-result; a pull request opened with the workflow's own token has its pull_request run held, and release-snapshot.yml approves that one. A run by
+# hand picks every area, and pr-result counts it only on a snapshot branch.
 #
 # The pick is made against the pull request's base, so a run is for one base: `edited` is the event of a base change, which runs everything again, and
 # pr-result fails for a base other than the default branch. `edited` is also the event of a title or body edit (github.event.changes has no `base`), which
@@ -54,6 +55,7 @@ jobs:
       desktop: ${{ steps.pick.outputs.desktop }}
       desktop-words: ${{ steps.pick.outputs.desktop-words }}
       proofs: ${{ steps.pick.outputs.proofs }}
+      kani: ${{ steps.pick.outputs.kani }}
       apple-build: ${{ steps.pick.outputs.apple-build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +69,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -o pipefail
           if [ "$EVENT_NAME" = workflow_dispatch ]; then
@@ -149,10 +152,12 @@ jobs:
     if: needs.changes.outputs.desktop-words == 'true'
     uses: ./.github/workflows/desktop-words.yml
 
-  # The proofs of a change that picks them (the protocol crate, the TLA+ model and the code it stands for) are counted by pr-result (agency#2013).
+  # The proofs of a change that picks them are counted by pr-result (agency#2013). The Kani proofs are picked by what they read (the protocol crate, the
+  # workspace's dependencies, their groups and workflow) and by every merge train; the TLA+ models by the models and the code they stand for.
+  # The second condition is for a pick made before the picker had the area `kani`: it has none, and the Kani proofs ran with the TLA+ models; the follow-up pull request removes it.
   area-proofs-kani:
     needs: changes
-    if: needs.changes.outputs.proofs == 'true'
+    if: needs.changes.outputs.kani == 'true' || (needs.changes.outputs.kani == '' && needs.changes.outputs.proofs == 'true')
     uses: ./.github/workflows/proto-kani.yml
 
   area-proofs-tla:

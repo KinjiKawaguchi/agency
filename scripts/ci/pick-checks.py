@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'macos', 'apple-build', 'mutation-python')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'kani', 'macos', 'apple-build', 'mutation-python')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -90,9 +90,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'a desktop check workflow: it runs, and is linted'),
     (('.github/workflows/desktop-words.yml',), ('desktop-words', 'workflows', 'repo'), "the desktop's word check workflow: it runs, and is linted"),
     (('.github/workflows/desktop-mutants.yml',), ('desktop-mutants', 'workflows', 'repo'), "the desktop's mutants workflow: it runs, and is linted"),
-    (('.github/workflows/mutation-rust.yml', '.github/workflows/mutation-web.yml'), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
+    (('.github/workflows/mutation-rust.yml',), ('mutation', 'workflows', 'repo'), 'a mutation workflow: it runs, and is linted'),
     (('.github/workflows/mutation-python.yml',), ('mutation-python', 'workflows', 'repo'), "the Python mutants' workflow: it runs, and is linted"),
-    (('.github/workflows/proto-kani.yml', '.github/workflows/tla-model.yml'), ('proofs', 'workflows', 'repo'), 'a proof workflow: it runs, and is linted'),
+    (('.github/workflows/proto-kani.yml',), ('kani', 'workflows', 'repo'), "the Kani proofs' workflow: it runs, and is linted"),
+    (('.github/workflows/tla-model.yml',), ('proofs', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/**',), ('workflows', 'repo'), 'a workflow: linted, and read by the release checks of the scripts'),
@@ -111,21 +112,22 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'the test runner of Rust on Linux (nextest), its settings and the parts it runs in'),
     (('scripts/ci/cargo-test-retry.sh', 'scripts/ci/flaky-summary.sh'), ('rust', 'web', 'repo', 'macos'), 'the test runners of Rust (on Linux and on macOS) and web'),
     (('scripts/ci/mutants-in-diff.sh', 'scripts/ci/mutants-shards.sh', 'scripts/ci/mutants_open.py'), ('mutation', 'repo'), 'runs the Rust mutants'),
-    (('scripts/ci/check_tla*', 'scripts/test/test_check_tla.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
+    (('scripts/ci/check_tla*', 'scripts/ci/check_tla_quint/**', 'scripts/test/test_check_tla*.py'), ('proofs', 'repo'), 'checks the models of the proofs'),
     (('scripts/ci/mutants_unjudged.py', 'scripts/ci/rust-items/**', 'scripts/test/mutants-unjudged/**', 'scripts/test/test_mutants_unjudged_live.py'), ('mutation', 'repo'), 'finds the lines no mutant is made of'),
     (('scripts/test/mutants-second-pass/**', 'scripts/test/test_mutants_open_live.py'), ('mutation', 'repo'), 'the second pass of the Rust mutants, run with the real cargo-mutants'),
     (('scripts/ci/check-zizmor-ignores.sh', 'scripts/test/zizmor-ignores.sh', 'scripts/ci/build-actionlint.sh', 'scripts/ci/check-actionlint-patch.sh',
       'scripts/test/actionlint-patch.sh', 'scripts/test/actionlint-parallel/**'), ('workflows', 'repo'), 'run by the job that lints the workflows'),
     (('scripts/ci/check-clean-tree.sh',), ('rust', 'web', 'e2e', 'repo'), 'the last step of the Rust, web and end-to-end jobs, which looks at the tree their tests left'),
+    (('scripts/ci/kani-groups.json', 'scripts/ci/kani_groups.py'), ('kani', 'repo'), 'the groups the Kani proofs run in, and the script that reads them'),
     (('scripts/ci/e2e-shards.py', 'scripts/test/test_e2e_shards.py'), ('e2e', 'repo'), 'cuts the end-to-end browser tests into the parts of equal time'),
     (('scripts/ci/check-e2e-screenshots.sh', 'scripts/test/test_check_e2e_screenshots.py'), ('e2e', 'repo'), 'a step of the end-to-end runs: the check of the screenshots taken outside the switch'),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.
-    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'proofs', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
-    (('crates/agency-proto/**',), ('rust', 'mutation', 'proofs', 'desktop', 'android-protocol') + CLIENTS,
-     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it)'),
-    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'proofs', 'android-protocol') + CLIENTS, 'the protocol'),
+    (('crates/agency-client-protocol/Cargo.toml',), ('rust', 'mutation', 'repo', 'android-protocol') + CLIENTS, 'the protocol; a test of the mutation workflow names this manifest'),
+    (('crates/agency-proto/**',), ('rust', 'mutation', 'kani', 'desktop', 'android-protocol') + CLIENTS,
+     'the protocol crate, which every client reads and the desktop builds (desktop-decide signs through it), and which the Kani proofs prove'),
+    (('crates/agency-client-protocol/**',), ('rust', 'mutation', 'android-protocol') + CLIENTS, 'the protocol'),
     (('testdata/releases/**',), ('repo', 'rust', 'web', 'apple', 'android', 'desktop'), 'the data a release keeps: the append-only check and the tests of today against earlier releases'),
     (('testdata/vectors.json',), ('rust', 'repo', 'android-protocol') + CLIENTS, 'the test vectors, which the native protocol library is tested against'),
     (('testdata/vectors-changed.txt',), ('rust', 'repo') + CLIENTS, 'the list of the test vectors that changed'),
@@ -133,10 +135,10 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('testdata/**',), ('rust', 'repo') + CLIENTS, 'test data that the tests of every area but the desktop read'),
     (('bindings/**',), ('rust', 'web'), 'the TypeScript bindings generated from the Rust types'),
     (('design/**',), CLIENTS, 'design assets'),
-    (('Cargo.toml',), ('rust', 'mutation', 'proofs', 'android', 'android-protocol', 'desktop'),
+    (('Cargo.toml',), ('rust', 'mutation', 'kani', 'android', 'android-protocol', 'desktop'),
      'the dependencies of the workspace, whose versions the protocol crate also takes when the desktop builds it'),
-    (('Cargo.lock',), ('rust', 'mutation', 'proofs', 'android', 'android-protocol'), 'the dependencies of the workspace'),
-    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace and the Android build'),
+    (('Cargo.lock',), ('rust', 'mutation', 'kani', 'android', 'android-protocol'), 'the dependencies of the workspace, which the Kani proofs build'),
+    (('.cargo/config.toml', '.cargo/config'), ('rust', 'mutation', 'kani', 'desktop', 'android', 'android-protocol'), 'Cargo settings, which Cargo merges into the desktop workspace, the Android build and the build of the Kani proofs'),
     (('.cargo/**',), ('rust', 'mutation'), 'the mutants settings'),
     (('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs', 'crates/agency-core/src/claims.rs'), ('rust', 'mutation', 'proofs'), 'the code the TLA+ models of the held owner change and of a seat\'s claim stand for'),
     (('crates/agency-core/src/conversations/refusal.rs',), ('rust', 'mutation', 'web'), 'the refusals the web page names word for word: a web test reads the file'),
@@ -237,9 +239,12 @@ def areas_of(path: str) -> tuple[frozenset[str], str]:
     return EVERYTHING, 'no rule names it'
 
 
-def pick(paths: list[str], from_lines: list[tuple[str, frozenset[str], str]] = ()) -> tuple[dict[str, bool], dict[str, list[str]]]:
-    """For each area whether the change selects it, and the first paths that selected it. `from_lines` is what lines_selected found: (path, areas, why)."""
+def pick(paths: list[str], from_lines: list[tuple[str, frozenset[str], str]] = (), train: bool = False) -> tuple[dict[str, bool], dict[str, list[str]]]:
+    """For each area whether the change selects it, and the first paths that selected it. `from_lines` is what lines_selected found: (path, areas, why).
+    A merge train (`train`) always selects the Kani proofs: it is the last check before main."""
     chosen: dict[str, list[str]] = {}
+    if train:
+        chosen['kani'] = ['a merge train (its branch is train/...): the proofs run whatever the paths']
     for path in paths:
         selected, why = areas_of(path)
         for area in selected:
@@ -317,6 +322,11 @@ def lines_selected(repo: str, start: str, head: str, paths: list[str]) -> list[t
     return found
 
 
+def is_train(branch: str) -> bool:
+    """Whether the pull request's branch is a draft of the merge daemon's train (train/...), as criteria.yml reads it."""
+    return branch.startswith('train/')
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description='Select the checks a change needs.')
     parser.add_argument('base', nargs='?')
@@ -337,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         detail = error.stderr.decode(errors='replace').strip() if isinstance(error, subprocess.CalledProcessError) else str(error)
         print(f'pick-checks: cannot read the change from {args.base} to {args.head}: {detail}', file=sys.stderr)
         return 2
-    selected, chosen = pick(paths, from_lines)
+    selected, chosen = pick(paths, from_lines, train=is_train(os.environ.get('HEAD_REF', '')))
     sys.stdout.write(lines(selected))
     print(f'pick-checks: {len(paths)} changed paths', file=sys.stderr)
     for area in AREAS:

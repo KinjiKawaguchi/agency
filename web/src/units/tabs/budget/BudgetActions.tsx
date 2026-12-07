@@ -15,6 +15,8 @@ const OwnerBudgetActions = lazy(() => import('./OwnerBudgetActions'))
 export interface BudgetControls {
   /** What the heading of the section holds: the notices of a change that waits and the button that sets or edits the budget. */
   heading: ReactNode
+  /** The button that takes the budget off, for the line of the amount: nothing while there is no budget to take off. */
+  remove: ReactNode
 }
 
 /**
@@ -28,9 +30,9 @@ export function BudgetActions({ children, ...props }: TabProps & { budgets: Unit
   const { reading, failure } = useReadDetail({ ...meQuery(api), enabled: supported, retry: false,
     refetchInterval: query => refused(query.state.error) ? false : POLL_MS,
   })
-  if (!supported || refused(failure) || !canChangeBudget(completeOf(reading), props.org)) return <>{children({ heading: null })}</>
+  if (!supported || refused(failure) || !canChangeBudget(completeOf(reading), props.org)) return <>{children({ heading: null, remove: null })}</>
   // While the owner's controls load, the section is drawn whole with a bar where the button will be.
-  return <Suspense fallback={<>{children({ heading: <Loading><Skeleton kind="short" /></Loading> })}</>}><OwnerBudgetActions {...props}>{children}</OwnerBudgetActions></Suspense>
+  return <Suspense fallback={<>{children({ heading: <Loading><Skeleton kind="short" /></Loading>, remove: null })}</>}><OwnerBudgetActions {...props}>{children}</OwnerBudgetActions></Suspense>
 }
 
 

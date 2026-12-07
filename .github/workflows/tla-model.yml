@@ -1,8 +1,9 @@
 name: tla-model
 
-# TLC checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the plugin runner's slots (spec/plugin-slots), of the move of a
+# TLC checks the TLA+ and Quint models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the plugin runner's slots (spec/plugin-slots), of the move of a
 # device key (spec/key-move), of the Android app's organization reads (spec/android-organization-reads) and of its talk host (spec/android-*), and that
-# each deliberate break of a model is caught (scripts/ci/check_tla.py). pr.yml calls it when a change picks the proofs area, and pr-result counts it (agency#2013).
+# each deliberate break of a model is caught (scripts/ci/check_tla.py). A model in Quint is made into TLA+ first (scripts/ci/check_tla_lower.py): Apalache runs there
+# as the translator of `quint compile` and never checks a model. pr.yml calls it when a change picks the proofs area, and pr-result counts it (agency#2013).
 on:
   workflow_call:
 
@@ -24,9 +25,22 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          # Apalache 0.62 (the translator of Quint) is compiled for Java 21.
+          java-version: '21'
+      - uses: ./.github/actions/setup-web
+        with:
+          install: none
+      # The Quint compiler is the version of the lockfile; its install scripts do not run.
+      - name: Install the Quint compiler
+        run: npm ci --ignore-scripts --prefix scripts/ci/check_tla_quint
+      - name: Restore the Apalache distribution
+        uses: ./.github/actions/cache-on-main
+        with:
+          path: ~/.cache/quint
+          key: quint-apalache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/ci/check_tla_lower.py') }}
       - name: Test the checker
-        run: python3 -I -m unittest discover -s scripts/test -p 'test_check_tla.py'
-      # The script fetches the TLA+ tools at a pinned release and refuses them unless their SHA-256 is the pinned one.
+        run: python3 -I -m unittest discover -s scripts/test -p 'test_check_tla*.py'
+      # The script fetches the TLA+ tools and the Apalache distribution (the translator of Quint, never a checker) at pinned releases and refuses them
+      # unless their SHA-256 is the pinned one; Quint downloads nothing itself, and a run in which it says it did fails.
       - name: Check the models and their deliberate breaks with TLC
         run: python3 -I scripts/ci/check_tla.py --jar "$RUNNER_TEMP/tla/tla2tools.jar" --workers 4

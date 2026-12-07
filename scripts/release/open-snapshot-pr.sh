@@ -2,9 +2,8 @@
 # Opens the pull request that keeps what a release wrote, once scripts/release/snapshot-data.sh has made
 # testdata/releases/<tag>/ in the working tree (docs/releasing.md, "Keeping what the release wrote"): it commits
 # that directory to test/keep-data-<tag> and opens "test: keep the data of <tag>" with the label fix-main, so that the
-# merge daemon takes it while main is red for want of it, and runs pr.yml on the branch, since a pull request opened with the
-# workflow's own token starts no checks (the workflow runs pr.yml on the branch in a job of its own: this script says the branch
-# in the step output `branch`). Nothing new in the directory (it is kept already) opens nothing and says no branch. A branch that
+# merge daemon takes it while main is red for want of it. The pull request opened with the workflow's own token gets a held run of pr.yml,
+# which a job of the workflow approves (this script says the branch in the step output `branch`). Nothing new in the directory (it is kept already) opens nothing and says no branch. A branch that
 # exists is not pushed again, and the pull request is made if it is missing, so that a rerun finishes what a run that stopped
 # half way began. usage:
 #
@@ -61,14 +60,14 @@ Upgrades are forward-only, so every later build must read what $tag wrote and an
 ## What
 \`scripts/release/snapshot-data.sh $tag\`, run by the release flow: the tag's client answers, and the data directories of two throwaway nodes of that build (test keys made by the run; nothing of a real node).
 
-This pull request was opened by the workflow's own token, which starts no checks, so the release flow runs \`pr.yml\` on its branch (\`workflow_dispatch\`): its check \`pr-result\` reports on this head. If none appears, close the pull request and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request. Merge it after a reviewer's go.
+This pull request was opened by the workflow's own token, so its \`pr.yml\` run is held for approval, and the release flow approves it: its check \`pr-result\` reports on this head. If none appears, close the pull request and reopen it (\`gh pr close\` and \`gh pr reopen\`), as for the release pull request. Merge it after a reviewer's go.
 BODY
   gh pr create --base main --head "$branch" --title "test: keep the data of $tag" --label fix-main --body "$body"
 else
   echo "a pull request from $branch exists already"
 fi
 
-# The branch is told to the next job, which runs pr.yml on it: a pull request opened with the workflow's own token starts no checks, and the job
+# The branch is told to the next job, which approves the held pr.yml run: a pull request opened with the workflow's own token has its runs held, and the job
 # that holds this token's write scopes must not also start workflows.
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "branch=$branch" >> "$GITHUB_OUTPUT"

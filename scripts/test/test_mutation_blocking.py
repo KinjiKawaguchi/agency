@@ -17,7 +17,6 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / '.github' / 'workflows'
 STEPS = [
     ('mutation-rust.yml', 'mutation-rust', 'MUTANTS_BLOCKING'),
     ('mutation-rust.yml', 'client-protocol', 'MUTANTS_BLOCKING'),
-    ('mutation-web.yml', 'mutation-web', 'MUTATION_BLOCKING'),
 ]
 
 

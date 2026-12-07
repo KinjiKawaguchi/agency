@@ -10,6 +10,7 @@ import { completeOf } from '../../../reading/reading'
 import { useReadDetail } from '../../../reading/useRead'
 import { Loading, Skeleton } from '../../../shared/Skeleton'
 import type { BudgetControls } from './BudgetActions'
+import { RemoveBudget } from './RemoveBudget'
 import { BudgetExceeded, exceededBudgets, type ExceededBudget } from './BudgetExceeded'
 import type { BudgetChangeAnswer } from './budgetChanges'
 
@@ -53,8 +54,9 @@ export default function OwnerBudgetActions({ children, ...props }: TabProps & { 
     {receipt !== undefined && (waiting || receipt.answer.kind === 'changed') ? <BudgetExceeded rows={receipt.exceeded} held={receipt.answer.kind === 'held'} /> : null}
     <button className="btn" onClick={() => setOpen(true)} disabled={waiting}>{cap === undefined ? t.unitBudgetEditor.setBudget : t.unitBudgetEditor.editBudget}</button>
   </div>
+  const remove = cap === undefined ? null : <RemoveBudget org={props.org} unit={props.unit} isWaiting={waiting} onComplete={completed} />
   return <>
-    {children({ heading })}
+    {children({ heading, remove })}
     {open ? <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}><BudgetSheet {...props} onClose={() => setOpen(false)} onComplete={completed} /></Suspense> : null}
   </>
 }

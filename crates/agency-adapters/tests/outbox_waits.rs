@@ -23,6 +23,7 @@ async fn an_applied_id_is_kept_while_its_envelope_can_still_be_sent_and_dropped_
             .node
             .store()
             .is_applied(&EnvelopeId::from_bytes([byte; 16]))
+            .unwrap()
     };
     let applied = || alice.runtime.0.lock().unwrap().applied.len();
     let at = |plus: Duration| {

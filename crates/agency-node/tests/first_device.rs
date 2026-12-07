@@ -175,6 +175,65 @@ async fn a_key_no_request_names_is_not_added() {
     assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
 }
 
+/// Removes `key` from alice's devices in `org`, signed by that device itself, and signs what the root holds.
+async fn remove_from(alice: &Running, org: &str, key: &AccountKey) {
+    let change = DeviceChange {
+        org: id(org),
+        account: id("alice"),
+        op: DeviceOp::Remove { device: key.public().device_id() },
+        at: Timestamp::parse(&alice.node.now_text()).unwrap(),
+    };
+    let signed = Signed::sign(Kind::Device, change, key.public().device_id(), key).unwrap();
+    agency_core::devices::submit_device_change(&alice.node, signed).await.unwrap();
+    if !pending_root::waiting(&alice.node).unwrap().is_empty() {
+        sign_held(alice, org).await;
+    }
+}
+
+/// An approval is taken once: once the device it added is removed, within the approval's hour and with the request
+/// still open, the same approval sent again is refused as taken, before the node signs anything for it.
+#[tokio::test]
+async fn an_approval_is_taken_once_even_after_the_device_it_added_is_removed() {
+    let (alice, phone, _, laptop) = ready().await;
+    let approved = approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true);
+    approve_first_device(&alice.node, approved.clone()).await.unwrap();
+    sign_held(&alice, "beta").await;
+    assert_eq!(devices_in(&alice, "beta").len(), 1, "added");
+    remove_from(&alice, "beta", &laptop).await;
+    assert!(devices_in(&alice, "beta").is_empty(), "removed");
+
+    let error = approve_first_device(&alice.node, approved).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    assert!(devices_in(&alice, "beta").is_empty(), "the same approval adds nothing");
+}
+
+/// The record of approvals taken that cannot be read refuses every approval, so that none passes for one not taken.
+#[tokio::test]
+async fn an_unreadable_record_of_approvals_taken_refuses_the_approval() {
+    let (alice, phone, _, laptop) = ready().await;
+    std::fs::write(alice.data_dir().join("first-device-approvals.json"), "not json").unwrap();
+    let approved = approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true);
+    approve_first_device(&alice.node, approved).await.unwrap_err();
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    assert!(devices_in(&alice, "beta").is_empty());
+}
+
+/// The check and the record of an approval are made under the device requests' lock: while another holds it (a
+/// command of the CLI), the node that serves takes nothing and says to try again, so two copies sent at once are
+/// never both taken.
+#[tokio::test]
+async fn an_approval_is_not_taken_while_another_holds_the_requests_lock() {
+    let (alice, phone, _, laptop) = ready().await;
+    let held = alice.node.store().lock_device_requests(true).unwrap();
+    let approved = approval(&alice, "beta", &laptop, Some(Custody::Browser), &phone, true);
+    let error = approve_first_device(&alice.node, approved.clone()).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unavailable, "{error:?}");
+    assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+    drop(held);
+    approve_first_device(&alice.node, approved).await.unwrap();
+}
+
 async fn call(running: &Running, email: &str, body: &Value) -> (u16, Value) {
     let response = reqwest::Client::new()
         .post(format!("{}/api/devices/first", running.url()))

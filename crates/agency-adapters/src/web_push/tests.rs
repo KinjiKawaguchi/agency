@@ -527,49 +527,100 @@ fn a_reference_a_runtime_chose_travels_only_when_it_is_a_plain_identifier() {
     }
 }
 
-/// A stand-in push service that answers after a while and counts how many requests it holds at once.
-async fn slow_stand_in() -> (String, Arc<std::sync::atomic::AtomicUsize>) {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let (now, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
-    let (held, highest) = (now.clone(), most.clone());
-    let handler = move |axum::extract::Path((code, millis)): axum::extract::Path<(u16, u64)>| {
-        let (held, highest) = (held.clone(), highest.clone());
-        async move {
-            let inside = held.fetch_add(1, Ordering::SeqCst) + 1;
-            highest.fetch_max(inside, Ordering::SeqCst);
-            tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
-            held.fetch_sub(1, Ordering::SeqCst);
-            StatusCode::from_u16(code).unwrap().into_response()
+/// A stand-in push service that holds every request at a gate until the test opens it, then answers after a while, and
+/// counts the requests it holds.
+struct GatedStandIn {
+    url: String,
+    inside: Arc<std::sync::atomic::AtomicUsize>,
+    most: Arc<std::sync::atomic::AtomicUsize>,
+    gate: tokio::sync::watch::Sender<bool>,
+}
+
+impl GatedStandIn {
+    async fn new() -> Self {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (inside, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let (gate, opened) = tokio::sync::watch::channel(false);
+        let (held, highest) = (inside.clone(), most.clone());
+        let handler =
+            move |axum::extract::Path((code, millis)): axum::extract::Path<(u16, u64)>| {
+                let (held, highest, mut opened) = (held.clone(), highest.clone(), opened.clone());
+                async move {
+                    let now = held.fetch_add(1, Ordering::SeqCst) + 1;
+                    highest.fetch_max(now, Ordering::SeqCst);
+                    opened.wait_for(|is_open| *is_open).await.unwrap();
+                    tokio::time::sleep(std::time::Duration::from_millis(millis)).await;
+                    held.fetch_sub(1, Ordering::SeqCst);
+                    StatusCode::from_u16(code).unwrap().into_response()
+                }
+            };
+        let app =
+            axum::Router::new().route("/status/{code}/{millis}", axum::routing::post(handler));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        Self {
+            url,
+            inside,
+            most,
+            gate,
         }
-    };
-    let app = axum::Router::new().route("/status/{code}/{millis}", axum::routing::post(handler));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    (url, most)
+    }
+
+    fn inside(&self) -> usize {
+        self.inside.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn most(&self) -> usize {
+        self.most.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Waits until `count` requests are held, for at most 20 seconds.
+    async fn until_held(&self, count: usize) {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while self.inside() < count {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{} held, not {count}",
+                self.inside()
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    }
 }
 
 #[tokio::test]
 async fn several_subscriptions_are_sent_to_a_few_at_once_and_answered_in_their_own_order() {
-    let delay = std::time::Duration::from_millis(300);
-    let (url, most) = slow_stand_in().await;
+    let stand_in = GatedStandIn::new().await;
     let browser = Browser::new();
     // Even ones are taken, odd ones are gone, and the earlier a subscription the longer its push service takes, so that the
     // answers finish in the opposite order: they must still come back in the order of the subscriptions.
     let subscriptions: Vec<WebSubscription> = (0..12u64)
         .map(|n| {
             browser.subscription(&format!(
-                "{url}/status/{}/{}",
+                "{}/status/{}/{}",
+                stand_in.url,
                 if n % 2 == 0 { 201 } else { 410 },
                 300 - n * 20
             ))
         })
         .collect();
-    let started = std::time::Instant::now();
-    let answers = web_push()
-        .send_many(&subscriptions, &request_notice())
-        .await;
-    let took = started.elapsed();
+    let sending = tokio::spawn(async move {
+        web_push()
+            .send_many(&subscriptions, &request_notice())
+            .await
+    });
+    // The gate holds every request, so how many are sent at once does not depend on how fast the machine is: AT_ONCE are
+    // held, and no other is sent while they are.
+    stand_in.until_held(AT_ONCE).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(
+        stand_in.inside(),
+        AT_ONCE,
+        "no more are sent while AT_ONCE are held"
+    );
+    stand_in.gate.send(true).unwrap();
+    let answers = sending.await.unwrap();
     let expected: Vec<Result<(), PushError>> = (0..12)
         .map(|n| {
             if n % 2 == 0 {
@@ -580,12 +631,8 @@ async fn several_subscriptions_are_sent_to_a_few_at_once_and_answered_in_their_o
         })
         .collect();
     assert_eq!(answers, expected);
-    assert!(
-        took < delay * 6,
-        "twelve at 300 ms, four at once, take about 900 ms and not 3.6 s: {took:?}"
-    );
     assert_eq!(
-        most.load(std::sync::atomic::Ordering::SeqCst),
+        stand_in.most(),
         AT_ONCE,
         "no more than AT_ONCE are held at once"
     );
