@@ -1,0 +1,81 @@
+name: main
+
+# The run after each push to main: every area that pr.yml can pick, whatever the change, so that a break across areas is found once per merge (the merge daemon
+# reads this run to know whether main is red). A pull request is checked by pr.yml, whose pr-result is the one required check. The areas here are the ones pr.yml
+# calls, and scripts/test/test_main_runs_every_area.py fails for an area that pr.yml gets and this file does not: a check that ran on pull requests and not here
+# was red on main with nobody told (agency#1838). A workflow called here has no trigger of its own on a push to main: its run would be a second one of the commit
+# that the daemon does not read. The checks that report beside pr-result (pr-advisory.yml: the mutants and the macOS tests) are not areas of this run: the mutants
+# of main are judged once a night (mutation-nightly.yml).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # No merge queue is used (the merge daemon's trains are pull requests). If one is turned on, pr.yml must listen to merge_group too, since
+  # pr-result is the required check; the workflows that write (release, release-please) must never listen to it.
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Only the newest commit of main is tested: a train merges up to eight pull requests at once, and a run for each would run the same checks eight times
+  # side by side on the same runners, where the load makes tests that depend on time fail. A push to main takes the group of main, and its newer run cancels
+  # the older one (the merge daemon reads the newest run that finished with a success or a failure, so a cancelled run is skipped, never read as red).
+  # A merge group is a verdict on its commit: it is never cancelled, and its group is the commit, so that a newer run does not take the place of one that
+  # waits. A run by hand is not cancelled either; two of them on one commit share the group, and the newer one replaces the one that waits.
+  group: main-${{ github.event_name == 'push' && 'main' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  # The text checks, the append-only test vectors and the tests of the scripts (repo.yml).
+  repo:
+    uses: ./.github/workflows/repo.yml
+
+  # Rust: format, tests, clippy and the generated bindings (rust.yml).
+  rust:
+    uses: ./.github/workflows/rust.yml
+
+  # The iPhone app's package and release scripts, tested on Linux (apple.yml).
+  apple:
+    uses: ./.github/workflows/apple.yml
+
+  # The Mac app and the iPhone app built with Xcode (apple-build.yml).
+  apple-build:
+    uses: ./.github/workflows/apple-build.yml
+
+  # The web client: tests and build (web.yml).
+  web:
+    uses: ./.github/workflows/web.yml
+
+  # The end-to-end runs, against the mock node and against real nodes (e2e.yml).
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
+  # A change to a workflow, read by the linters (workflows.yml).
+  workflows:
+    uses: ./.github/workflows/workflows.yml
+
+  # The Android checks: the client, the inbox and the native protocol (android-client.yml, android-inbox.yml, android-protocol.yml).
+  android-client:
+    uses: ./.github/workflows/android-client.yml
+
+  android-inbox:
+    uses: ./.github/workflows/android-inbox.yml
+
+  android-protocol:
+    uses: ./.github/workflows/android-protocol.yml
+
+  # The desktop client on Linux (desktop-prototype.yml); its Windows checks and installer run off pull requests (desktop-windows.yml).
+  desktop-prototype:
+    uses: ./.github/workflows/desktop-prototype.yml
+
+  # The desktop's words against the web's (desktop-words.yml).
+  desktop-words:
+    uses: ./.github/workflows/desktop-words.yml
+
+  # The Kani proofs of the protocol crate (proto-kani.yml) and the TLA+ and Quint models (tla-model.yml).
+  proofs-kani:
+    uses: ./.github/workflows/proto-kani.yml
+
+  proofs-tla:
+    uses: ./.github/workflows/tla-model.yml

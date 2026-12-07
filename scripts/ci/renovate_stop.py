@@ -7,7 +7,7 @@ it puts the label Renovate stops updating a branch for (`stopUpdatingLabel` of r
 undo it, when
 
   - a judged job (pr_result.py JUDGED_JOBS, not an advisory one) failed in the same step in this run and in the run of the branch's previous push,
-  - main's newest push run of ci.yml is not red (a red main is a reason outside the change), and
+  - main's newest push run of main.yml (or of ci.yml, the name it was run under) is not red (a red main is a reason outside the change), and
   - the pull request does not have the label yet.
 
 A first failure, a failure in another job or step than the previous one, and a failure of a job that only reports are left alone: the branch is
@@ -32,6 +32,8 @@ from pr_result import JUDGED_JOBS  # noqa: E402
 
 STOP_LABEL = 'stop-updating'
 WORKFLOW_PATH = '.github/workflows/pr.yml'
+# The run after each push to main, which the merge daemon reads: main.yml, and ci.yml, the name it was run under.
+MAIN_WORKFLOWS = ('main.yml', 'ci.yml')
 SHOWN_LINES = 5
 SHOWN_JOBS = 5
 SHOWN_WIDTH = 220
@@ -131,7 +133,7 @@ def previous_run(runs: list[dict], head_sha: str, repo: str, pull: str) -> dict 
 
 
 def main_is_red(runs: list[dict]) -> bool:
-    """As the merge daemon reads it: the newest push run of ci.yml on main that ended in success or failure says it."""
+    """As the merge daemon reads it: the newest push run of main.yml (or ci.yml) on main that ended in success or failure says it."""
     ended = [run for run in runs if run['conclusion'] in ('success', 'failure')]
     return bool(ended) and max(ended, key=lambda run: run['created_at'])['conclusion'] == 'failure'
 
@@ -145,7 +147,7 @@ def run(gh: Gh, repo: str, pull: str, run_id: str, branch: str, head_sha: str) -
     if earlier is None:
         return 'a first push: nothing to compare with'
     previous = failures_of(gh.pages(f"repos/{repo}/actions/runs/{earlier['id']}/jobs?per_page=100", 'jobs'))
-    main_runs = gh.get(f'repos/{repo}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10')['workflow_runs']
+    main_runs = [one for workflow in MAIN_WORKFLOWS for one in gh.get(f'repos/{repo}/actions/workflows/{workflow}/runs?branch=main&event=push&per_page=10')['workflow_runs']]
     labels = [label['name'] for label in gh.get(f'repos/{repo}/issues/{pull}')['labels']]
     stopped = should_stop(current, previous, main_is_red(main_runs), labels)
     if not stopped:

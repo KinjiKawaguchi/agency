@@ -1,20 +1,6 @@
 name: android-client
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/android-client.yml'
-      - '.github/actions/**'
-      - 'android/*.gradle.kts'
-      - 'android/gradle.properties'
-      - 'android/gradle/**'
-      - 'android/gradlew*'
-      - 'android/tools/*gradle*'
-      - 'android/client/**'
-      - 'testdata/client/**'
-      - 'testdata/request-explanation.sample.json'
-      - 'testdata/label-hidden-chars.json'
   workflow_dispatch:
   workflow_call:
 
@@ -22,9 +8,8 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its older run. A push to main or a merge group is a verdict on its commit: it is never cancelled, and its group is
-  # the commit, so that a newer run does not take the place of one that waits. A run by hand is not cancelled either; two of them on one commit share
-  # the group, and the newer one replaces the one that waits.
+  # A new push to a pull request cancels its older run. A call by main.yml (the run after a push to main) is cancelled with that run, which a newer push cancels;
+  # a merge group and a run by hand are verdicts on their commit: each has the commit's group, and two of them on one commit share it, the newer replacing the one that waits.
   group: android-client-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

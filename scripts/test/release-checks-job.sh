@@ -25,7 +25,7 @@ cat > "$work/bin/gh" <<'GH'
 # api --paginate repos/o/r/pulls?state=open...: the pull requests of the file pulls.json of the test, as the API answers.
 # api repos/o/r/git/ref/heads/<branch> --jq .object.sha: the newest commit, "sha-<branch>" (none for a branch in FAKE_NO_REF).
 # api repos/o/r/actions/workflows/<file>/runs?...: the file runs/<branch>.json of the test for pr.yml, as the API answers, after FAKE_LATE calls;
-# no run for another file (ci.yml runs on no pull request).
+# no run for another file (main.yml runs on no pull request).
 # api -X POST repos/o/r/actions/runs/<id>/approve: noted; fails for an id in FAKE_FAIL.
 [ "$1" = api ] || { echo "gh stand-in: unexpected $*" >&2; exit 64; }
 case "$*" in
@@ -149,11 +149,11 @@ for bad in "release-please--branches--main--components--Agency" "release-please-
 done
 run
 [ "$status" -ne 0 ] || fail "no release pull request must fail the job, not pass quietly"
-# Only the run of pr.yml is looked for: ci.yml runs on no pull request (pr-result is the one required check), so a wait for its run would fail every release.
+# Only the run of pr.yml is looked for: main.yml runs on no pull request (pr-result is the one required check), so a wait for its run would fail every release.
 runs_of "$node" "$(held 11)"
 run "$node"
 { [ "$status" -eq 0 ] && grep -q "actions/workflows/pr.yml/runs?branch=$node&event=pull_request&head_sha=sha-$node" "$work/log"; } || fail "the run of pr.yml is looked for by the branch, the event and the commit: $status $(cat "$work/log")"
-! grep -q "workflows/ci.yml" "$work/log" || fail "a run of ci.yml is waited for: $(cat "$work/log")"
+! grep -q "workflows/main.yml" "$work/log" || fail "a run of main.yml is waited for: $(cat "$work/log")"
 
 [ "$failures" -eq 0 ] && echo "release checks job: ok"
 exit "$failures"

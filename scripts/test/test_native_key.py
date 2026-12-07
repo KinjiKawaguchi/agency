@@ -21,7 +21,7 @@ sys.modules[_SPEC.name] = PICK
 _SPEC.loader.exec_module(PICK)
 
 WORKFLOW = yaml.safe_load((ROOT / '.github' / 'workflows' / 'android-protocol.yml').read_text())
-PUSH_PATHS = (WORKFLOW.get(True) or WORKFLOW.get('on'))['push']['paths']
+MAIN = yaml.safe_load((ROOT / '.github' / 'workflows' / 'main.yml').read_text())
 INBOX = (ROOT / '.github' / 'workflows' / 'android-inbox.yml').read_text()
 FILES = {'crates/agency-proto/src/lib.rs': b'a', 'Cargo.lock': b'lock', 'android/tools/native_protocol.py': b'build'}
 
@@ -54,15 +54,15 @@ class TheDigest(unittest.TestCase):
 
 
 class TheInputsAndTheRunsOfMain(unittest.TestCase):
-    def test_every_file_the_key_reads_is_one_android_protocol_starts_on_main_for_so_that_a_change_of_the_key_has_a_run_that_saves_it(self) -> None:
-        patterns = [PICK.glob_regex(path) for path in PUSH_PATHS]
+    def test_every_push_to_main_runs_android_protocol_so_that_a_change_of_the_key_has_a_run_that_saves_it(self) -> None:
         read = KEY.tracked_files(ROOT)
         self.assertGreater(len(read), 5)
         for name in KEY.INPUTS:
             self.assertTrue(any(file == name or file.startswith(name + '/') for file in read), f'{name} is a tracked file or folder')
-        for name in read:
-            with self.subTest(name):
-                self.assertTrue(any(pattern.match(name) for pattern in patterns), f'{name} changes the key and starts no run of main')
+        calls = [job for job in MAIN['jobs'].values() if job.get('uses') == './.github/workflows/android-protocol.yml']
+        self.assertEqual(len(calls), 1, 'main.yml calls the native protocol workflow once')
+        self.assertNotIn('if', calls[0], 'a condition on the call leaves a change of the key without a run of main that saves it')
+        self.assertNotIn('push', WORKFLOW.get(True) or WORKFLOW.get('on'), 'a push of its own is a second run of the commit')
 
     def test_the_picker_picks_the_native_protocol_check_for_each_file_the_key_reads(self) -> None:
         for name in KEY.tracked_files(ROOT):
@@ -79,7 +79,6 @@ class TheInputsAndTheRunsOfMain(unittest.TestCase):
         files = {**FILES, workflow: text}
         self.assertNotEqual(KEY.digest(files, 't', 'n'), KEY.digest({**files, workflow: text.replace(b'CARGO_BUILD_JOBS: 4', b'CARGO_BUILD_JOBS: 2')}, 't', 'n'))
         self.assertIn(b'CARGO_BUILD_JOBS: 4', text, 'the edit this test makes is one of the file')
-        self.assertIn(workflow, PUSH_PATHS, 'a run of main saves the outputs after an edit of it')
 
     def test_the_key_names_the_builder_the_ndk_the_toolchain_and_itself(self) -> None:
         self.assertIn('android/tools/native_protocol.py', KEY.INPUTS)

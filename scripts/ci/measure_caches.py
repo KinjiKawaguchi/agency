@@ -3,8 +3,8 @@
 
     measure_caches.py --repo OWNER/NAME [--hours 24 | --from DATE --to DATE] [--sample N] [--cache DIR] [--json]
 
-For the finished runs in the window (`pr.yml` on a pull request, apart for the drafts of the merge train (`train/...`), which are their own kind; and `ci.yml`
-on a push to main) it reads the log of each job that took at least `--least` minutes (a job that runs for seconds has no cache worth the call) and finds each cache
+For the finished runs in the window (`pr.yml` on a pull request, apart for the drafts of the merge train (`train/...`), which are their own kind; and `main.yml`
+on a push to main, and `ci.yml`, the name it was run under) it reads the log of each job that took at least `--least` minutes (a job that runs for seconds has no cache worth the call) and finds each cache
 it restored, from the lines the cache actions print:
 
   exact     `Cache hit for: KEY` where KEY is the key the step asked for first
@@ -123,7 +123,7 @@ def days_between(start: datetime, end: datetime) -> list[tuple[datetime, datetim
 
 
 def runs_in(gh, repo: str, start: datetime, end: datetime) -> list[dict]:
-    queries = ('pr.yml', 'event=pull_request'), ('ci.yml', 'event=push&branch=main')
+    queries = ('pr.yml', 'event=pull_request'), ('main.yml', 'event=push&branch=main'), ('ci.yml', 'event=push&branch=main')
     found: list[dict] = []
     for part_start, part_end in days_between(start, end):
         window = f'{part_start.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}..{part_end.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}'

@@ -5,8 +5,8 @@
 The digest is of what the build reads: the sources of the two crates, the dependencies and the Cargo settings, the test vectors the crates' tests read, the builder and this
 script, the workflow that runs the build (its environment and the arguments of its steps), the NDK the Android libraries are linked with, and the Rust toolchain (`rustc --version --verbose`). The workflows name their cache entries by it:
 `android-native-host-<digest>` holds `host-libs/` and `generated/` (the library for this machine and the Kotlin made from it), `android-native-android-<digest>`
-holds `jniLibs/`. `android-protocol.yml` builds and saves them on main; `android-inbox.yml` restores the host entry. Every input is a path that
-android-protocol.yml starts on main for (scripts/test/test_native_key.py holds that), so a change of the digest always has a run of main that saves it.
+holds `jniLibs/`. `android-protocol.yml` builds and saves them on main; `android-inbox.yml` restores the host entry.
+main.yml calls it on each push to main (scripts/test/test_native_key.py holds that), so a change of the digest always has a run of main that saves it.
 """
 import hashlib
 import subprocess
