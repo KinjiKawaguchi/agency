@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Checks the TLA+ models of the held owner change (spec/owner-changes), of the claim of a seat (spec/claims), of the
-plugin runner's slots (spec/plugin-slots) and of the place of a plugin built into the node (spec/plugin-slots/built-in), of the reads of a plugin attachment (spec/plugin-reads), of the move of a
-device key (spec/key-move), of the Android app's organization reads (spec/android-organization-reads) and of its talk
-host (spec/android-*: drafts and their editor, signing, signed-message retention, delivery, admitted conversation calls,
-disconnect and voice capture) with TLC. A model is written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint
-(`<Module>.qnt`, made into TLA+ by scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
+plugin runner's slots (spec/plugin-slots) and of the place of a plugin built into the node
+(spec/plugin-slots/built-in), of the reads of a plugin attachment (spec/plugin-reads), of what a broken rule does
+(spec/rule-breakings), of the move of a device key (spec/key-move), of the Android app's organization reads
+(spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
+signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) with TLC. A model is
+written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
+scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
 
 For each configuration of a model (`<Config>.cfg`, with its breaks in `breaks.json`, or in `<Config>.breaks.json` when
 the configuration is not the module's own):
@@ -54,6 +56,8 @@ MODELS = (
     ("plugin-slots", "PluginSlots", "PluginSlots"),
     ("plugin-slots/built-in", "BuiltInSlot", "BuiltInSlot"),
     ("plugin-reads", "PluginReads", "PluginReads"),
+    ("rule-breakings", "RuleBreakings", "RuleBreakings"),
+    ("rule-breakings", "RuleBreakings", "RuleBreakingsNode"),
     ("android-organization-reads", "OrganizationReads", "OrganizationReads"),
     ("android-drafts", "MessageDrafts", "MessageDrafts"),
     ("android-drafts/editor", "DraftEditor", "DraftEditor"),
@@ -151,10 +155,11 @@ def unmatched(config: str, checked: list[str], breaks: list[dict]) -> list[str]:
 
 
 def is_caught(one: dict, output: str) -> bool:
-    """Whether TLC's output holds the counterexample to what the break names."""
+    """Whether TLC's output holds the counterexample to what the break names: an invariant's, a temporal property's, or
+    an action property's (`[][A]_vars`, which TLC names)."""
     if "invariant" in one:
         return f"Invariant {one['invariant']} is violated" in output
-    return "Temporal properties were violated" in output
+    return "Temporal properties were violated" in output or f"Action property {one['property']} is violated" in output
 
 
 class Check(NamedTuple):
