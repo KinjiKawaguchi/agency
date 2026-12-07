@@ -23,7 +23,7 @@ fn reviewed(written: &Draft, send: SendKind) -> Envelope {
         team: id("app"),
         target: "r-1".to_owned(),
         payload: Payload {
-            text: written.text.clone(),
+            text: written.text.trim().to_owned(),
             choice: (send == SendKind::Decide)
                 .then(|| written.choice.clone())
                 .flatten(),
@@ -113,6 +113,21 @@ proptest! {
         prop_assert_eq!(&document.body.payload.choice, &None);
         prop_assert_eq!(document.body.validate(), Ok(()));
     }
+}
+
+/// The words signed are the words the confirmation shows: without the blank lines and spaces around them, such as
+/// the new line a key that sends leaves in the note.
+#[test]
+fn the_words_signed_have_no_blank_around_them() {
+    let prepared = prepare(
+        &decidable(&OPTIONS, "first"),
+        &draft(Some("ship"), "\n  Go ahead.\n"),
+        SendKind::Decide,
+        &signer(KEY),
+        envelope_id(1),
+    )
+    .unwrap();
+    assert_eq!(prepared.envelope().payload.text, "Go ahead.");
 }
 
 #[test]

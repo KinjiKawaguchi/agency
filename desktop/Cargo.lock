@@ -33,16 +33,20 @@ dependencies = [
 name = "agency-desktop"
 version = "0.0.0"
 dependencies = [
+ "agency-proto",
  "anyhow",
+ "base64 0.23.1",
  "desktop-client",
  "desktop-components",
  "desktop-decide",
  "desktop-inbox",
  "desktop-words",
  "futures",
+ "getrandom 0.4.3",
  "gpui",
  "gpui-component",
  "log",
+ "p256",
  "serde_json",
  "url",
 ]

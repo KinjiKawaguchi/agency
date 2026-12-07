@@ -219,6 +219,22 @@ cases = [
     ("decisions-over-sent", "decisions.rs", "matches!(next.stage(), Stage::Gone | Stage::Sent)", "matches!(next.stage(), Stage::Gone)", "a_sent_decision_stays_while_its_request_is_listed_and_goes_when_it_is_not"),
     ("decisions-step", "decisions.rs", "Some(deciding) => self.with(key, step(deciding.clone())),", "Some(_) => self.clone(),", "what_was_written_is_kept_through_a_read_of_the_same_request"),
     ("start-check", "start.rs", "if let Err(error) = store.check() {", "if let Err(error) = Ok::<(), desktop_client::signin::StoreError>(()) {", "a_store_that_cannot_be_used_is_told_before_anything_is_asked_of_it"),
+    ("act-limit", "actions.rs", ".saturating_sub(MAX_TEXT)", ".saturating_sub(MAX_TEXT + 1)", "words_past_the_limit_send_nothing_and_the_limit_is_counted_as_the_node_counts"),
+    ("act-trim", "actions.rs", "text.trim().chars().count()", "text.chars().count()", "words_past_the_limit_send_nothing_and_the_limit_is_counted_as_the_node_counts"),
+    ("act-question", "actions.rs", "let is_question = self.row.group == Group::Question;", "let is_question = self.row.group == Group::Decision;", "a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment"),
+    ("act-has-text", "actions.rs", "let has_text = !draft.text.trim().is_empty() && is_within_limit;", "let has_text = !draft.text.is_empty() && is_within_limit;", "a_decision_without_options_is_answered_with_words"),
+    ("act-text-limit", "actions.rs", "let has_text = !draft.text.trim().is_empty() && is_within_limit;", "let has_text = !draft.text.trim().is_empty();", "words_past_the_limit_send_nothing_and_the_limit_is_counted_as_the_node_counts"),
+    ("act-primary-limit", "actions.rs", "is_primary_ready: is_within_limit", "is_primary_ready: true", "words_past_the_limit_send_nothing_and_the_limit_is_counted_as_the_node_counts"),
+    ("act-reply-pick", "actions.rs", "has_choice || has_text", "has_text", "a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment"),
+    ("act-options", "actions.rs", "} else if has_options {", "} else if !has_options {", "a_decision_without_options_is_answered_with_words"),
+    ("act-comment", "actions.rs", "has_comment: !is_question && has_options,", "has_comment: has_options,", "a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment"),
+    ("act-primary", "actions.rs", "primary: if is_question {", "primary: if !is_question {", "a_question_is_replied_to_with_a_pick_or_words_and_has_no_comment"),
+    ("act-comment-ready", "actions.rs", "is_comment_ready: has_text,", "is_comment_ready: has_choice,", "a_decision_with_options_needs_one_picked_and_offers_a_comment"),
+    ("time-text-clamp", "time.rs", "millis.clamp(0, LAST)", "millis.clamp(i64::MIN, LAST)", "a_moment_is_said_in_the_protocols_form"),
+    ("time-text-last", "time.rs", "const LAST: i64 = 253_402_300_799_000;", "const LAST: i64 = 253_402_300_800_000;", "a_moment_is_said_in_the_protocols_form"),
+    ("time-text-minutes", "time.rs", "second_of_day % 3_600 / 60,", "second_of_day / 60,", "a_moment_is_said_in_the_protocols_form"),
+    ("time-text-month", "time.rs", "i64::from(month <= 2)", "i64::from(month < 2)", "a_moment_said_is_read_back"),
+    ("time-text-day", "time.rs", "let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;", "let day = day_of_year - (153 * month_from_march + 2) / 5 + 2;", "a_moment_is_said_in_the_protocols_form"),
 ]
 
 
