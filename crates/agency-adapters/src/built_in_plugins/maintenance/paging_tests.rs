@@ -236,3 +236,45 @@ async fn a_host_that_gives_pull_request_pages_shorter_than_asked_is_read_to_the_
     let (rows, _) = table(&answer);
     assert_eq!(rows[0][5], "12, oldest 1 d");
 }
+
+#[tokio::test]
+async fn a_later_page_of_pull_requests_that_fails_or_is_over_the_bound_leaves_the_updates_not_read()
+{
+    let over_the_bound = " ".repeat(256 * 1024 + 1);
+    let later = [
+        ("over 256 KiB", StatusCode::OK, over_the_bound),
+        (
+            "a failure",
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "[]".to_owned(),
+        ),
+        ("not a list", StatusCode::OK, "{}".to_owned()),
+    ];
+    for (what, code, text) in later {
+        let (port, _) = host(move |target: &str| {
+            if !target.contains("/pulls") {
+                return ok(json!([alert("low")]));
+            }
+            if query_of(target, "page") == Some("1") {
+                let page = ok(json!(vec![
+                    pull("renovate[bot]", "2026-12-07T00:00:00Z");
+                    10
+                ]));
+                return with_next(
+                    page,
+                    "<https://api.github.com/x?page=2>; rel=\"next\"".to_owned(),
+                );
+            }
+            (code, text.clone()).into_response()
+        })
+        .await;
+        let answer = read(&plugin(port), &["acme/app"]).await;
+        let (rows, _) = table(&answer);
+        assert_eq!(rows[0][5], "cannot be read", "{what}");
+        assert!(
+            measure(&answer, "oldest-update-seconds").is_none(),
+            "{what}"
+        );
+        assert!(measure(&answer, "urgent-alerts").is_some(), "{what}");
+    }
+}
