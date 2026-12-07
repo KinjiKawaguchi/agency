@@ -24,7 +24,7 @@ for (const language of ['en', 'ja']) {
   const expected = {
     'page.tabs.tasks': words.page.tabs.tasks, 'page.tabs.budget': words.page.tabs.budget,
     ...Object.fromEntries(['weekly', 'allocation', 'notSet', 'allocationEmpty', 'allocationUncapped', 'overAllocation', 'overSpend', 'noBudget',
-      'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self'].map(key => [`budget.${key}`, budget[key]])),
+      'noSpend', 'partial', 'breakdown', 'breakdownHint', 'self', 'couldNotRead'].map(key => [`budget.${key}`, budget[key]])),
     ...Object.fromEntries(['unitCap', 'unitCapPercent', 'givenTotal', 'cap', 'capPercent', 'spentTotal', 'remaining', 'beyond', 'total']
       .map(key => [`budget.${key}`, budget[key]('{amount}')])),
     'budget.since': budget.since('{date}'), 'budget.differentWeeks': budget.differentWeeks('{names}'), 'budget.unread': budget.unread('{names}'),
