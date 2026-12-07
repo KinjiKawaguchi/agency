@@ -62,10 +62,7 @@ impl<T: ReadTransport> ReadClient<T> {
     /// explanation is kept only when the node lists `richRequests`, as the web draws it only then: a node that does not
     /// list it has none to give, and the request's `context` says what it says.
     pub fn inbox(&self) -> Result<InboxSnapshot> {
-        let about = self.about()?;
-        if let Some(about) = &about {
-            about.check(&self.identity).require_compatible()?;
-        }
+        let about = self.checked_about()?;
         let is_rich = about
             .as_ref()
             .is_some_and(|about| about.has_capability(RICH_REQUESTS));
@@ -137,13 +134,19 @@ impl<T: ReadTransport> ReadClient<T> {
         Conversation::read(answer, org, team, talk_with).map(Some)
     }
 
-    /// Discovery first, as for the inbox: an app or node that needs an update stops before any talk read.
     fn offers_talk(&self) -> Result<bool> {
-        let Some(about) = self.about()? else {
-            return Ok(false);
-        };
-        about.check(&self.identity).require_compatible()?;
-        Ok(about.has_capability(AGENT_MESSAGES))
+        Ok(self
+            .checked_about()?
+            .is_some_and(|about| about.has_capability(AGENT_MESSAGES)))
+    }
+
+    /// Discovery first, for every read that follows it: an app or node that needs an update stops here.
+    fn checked_about(&self) -> Result<Option<About>> {
+        let about = self.about()?;
+        if let Some(about) = &about {
+            about.check(&self.identity).require_compatible()?;
+        }
+        Ok(about)
     }
 
     /// An answer of the node as JSON with every string in it made printable.
