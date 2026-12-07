@@ -20,11 +20,11 @@ mod titles;
 use desktop_client::{
     ClientIdentity, DevelopmentTransport, ReadClient, Result, inbox::InboxSnapshot,
 };
-use desktop_inbox::{AccountKey, Inbox, ItemKey, List, Step};
+use desktop_inbox::{AccountKey, Inbox, ItemKey, List, SignInScreen, Step};
 use desktop_words::Words;
 use gpui::{
-    Div, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, ScrollHandle, Subscription,
-    Task, Window, div, point, prelude::*, px,
+    Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent, ScrollHandle,
+    Subscription, Task, Window, div, point, prelude::*, px,
 };
 use gpui_component::{
     ActiveTheme, Sizable,
@@ -53,6 +53,12 @@ fn system_millis() -> i64 {
             i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
         })
 }
+
+/// A read found the kept sign-in gone (the node sent it back to sign in, or answered for another account): the
+/// app shows the sign-in screen again.
+pub struct SignInGone;
+
+impl EventEmitter<SignInGone> for InboxView {}
 
 pub struct InboxView {
     inbox: Inbox,
@@ -185,6 +191,19 @@ impl InboxView {
         view
     }
 
+    /// The inbox of a signed-in account, read with `read` as soon as it is shown.
+    pub fn signed_in(
+        account: AccountKey,
+        read: Read,
+        words: Words,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut view = Self::new(account, read, words, window, cx);
+        view.refresh(cx);
+        view
+    }
+
     /// Starts a read that supersedes any read under way. The answer is applied to the state as it is then.
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let (inbox, refresh) = self.inbox.begin_refresh();
@@ -194,6 +213,14 @@ impl InboxView {
         self.task = Some(cx.spawn(async move |this, cx| {
             let result = answer.await;
             this.update(cx, |this, cx| {
+                if result
+                    .as_ref()
+                    .err()
+                    .and_then(|error| SignInScreen::from_read(*error))
+                    .is_some()
+                {
+                    cx.emit(SignInGone);
+                }
                 let words = this.words;
                 this.inbox = this
                     .inbox
