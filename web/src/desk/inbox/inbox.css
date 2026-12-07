@@ -101,27 +101,6 @@
   padding: 4px 0;
 }
 
-.inbox-tchip {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--raised);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-
-.inbox-tchip.is-org {
-  font-weight: 700;
-}
-
-.inbox-tchip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
 .inbox-filters select {
   min-height: 40px;
   padding: 0 8px;

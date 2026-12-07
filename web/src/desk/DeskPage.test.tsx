@@ -12,6 +12,28 @@ const PENDING = 'Drop support for the old export format?'
 
 const inbox = async () => within(await screen.findByRole('region', { name: 'Inbox' }))
 
+describe('decision desk filtered to an org', () => {
+  afterEach(() => window.localStorage.clear())
+
+  it('keeps the org chosen for the next time the desk opens, and goes back to every org with one step', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(await screen.findByRole('button', { name: 'Lab (all)' }))
+    expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
+    expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
+    cleanup()
+    renderApp({ path: '/desk', moreOrgs: true })
+    expect(await screen.findByRole('button', { name: 'Filter (1)' })).toHaveClass('is-on')
+    expect(await (await inbox()).findByRole('option', { name: /Publish the notebook under the lab’s name\?/ })).toBeInTheDocument()
+    expect((await inbox()).queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove Lab' }))
+    expect(await (await inbox()).findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
+    expect(Object.keys(window.localStorage).filter((key) => key.startsWith('agency.orgs.chosen'))).toEqual([])
+  })
+})
+
 describe('decision desk filtered to a team', () => {
   it('shows only that team’s requests, and says so as a chip of the filter band that takes the team away', async () => {
     const user = userEvent.setup()
